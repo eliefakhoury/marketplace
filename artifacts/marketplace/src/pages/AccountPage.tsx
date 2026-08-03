@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useSellModal } from '@/context/SellModalContext';
 import { useAuth } from '@/hooks/useAuth';
-import { useGetMyListings, useDeleteListing, useUpdateMe, useMarkListingAsSold, useRenewListing, useGetListingFees } from '@workspace/api-client-react';
+import { useGetMyListings, useDeleteListing, useUpdateMe, useMarkListingAsSold, useRenewListing, useGetListingFees, usePayPremiumFeature } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -14,7 +14,8 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   User, Heart, Settings, Plus, Trash2, Edit3, Eye,
-  Clock, CheckCircle, XCircle, Building2, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle, CheckCircle2
+  Clock, CheckCircle, XCircle, Building2, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle, CheckCircle2,
+  Zap, Star, TrendingUp
 } from 'lucide-react';
 
 type Tab = 'annonces' | 'favoris' | 'parametres';
@@ -146,6 +147,157 @@ function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: ()
   );
 }
 
+const BOOST_DURATIONS = [7, 15, 30] as const;
+
+const BOOST_OPTIONS = [
+  {
+    key: 'sponsored_banner' as const,
+    label: 'À la une',
+    description: "Votre annonce apparaît dans le bandeau d'accueil vu par tous les visiteurs.",
+    icon: Star,
+    priceXof: 25000,
+    color: 'amber',
+  },
+  {
+    key: 'top_category' as const,
+    label: 'Top catégorie',
+    description: "Votre annonce s'affiche en tête de sa catégorie dans les résultats.",
+    icon: TrendingUp,
+    priceXof: 15000,
+    color: 'blue',
+  },
+] as const;
+
+function BoostModal({ listing, onClose, onBoosted }: { listing: any; onClose: () => void; onBoosted: () => void }) {
+  const { toast } = useToast();
+  const [type, setType] = useState<'sponsored_banner' | 'top_category'>('sponsored_banner');
+  const [days, setDays] = useState<number>(7);
+  const [reference, setReference] = useState('');
+  const { mutate: payPremium, isPending } = usePayPremiumFeature();
+
+  const selected = BOOST_OPTIONS.find(o => o.key === type)!;
+  const totalXof = selected.priceXof * (days / 7); // simple scaling per week
+
+  const handleBoost = () => {
+    if (!reference.trim()) {
+      toast({ title: 'Référence requise', description: 'Entrez la référence de votre paiement mobile money.', variant: 'destructive' });
+      return;
+    }
+    payPremium(
+      { data: { listingId: listing.id, featureType: type, durationDays: days, reference: reference.trim() } },
+      {
+        onSuccess: () => {
+          toast({ title: '🚀 Annonce boostée !', description: `Elle apparaîtra "${selected.label}" sous 24h.` });
+          onBoosted();
+          onClose();
+        },
+        onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+      },
+    );
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
+      <div className="bg-card rounded-2xl border shadow-xl p-6 w-full max-w-sm space-y-5" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
+            <Zap className="w-5 h-5 text-amber-600" />
+          </div>
+          <div>
+            <h3 className="font-bold text-lg leading-tight">Booster l'annonce</h3>
+            <p className="text-xs text-muted-foreground line-clamp-1">{listing.title}</p>
+          </div>
+        </div>
+
+        {/* Placement type */}
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Type de mise en avant</p>
+          <div className="space-y-2">
+            {BOOST_OPTIONS.map(opt => {
+              const Icon = opt.icon;
+              const isSelected = type === opt.key;
+              return (
+                <button key={opt.key} type="button" onClick={() => setType(opt.key)}
+                  className={`w-full text-left flex items-start gap-3 p-3 rounded-xl border-2 transition-all ${
+                    isSelected ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40'
+                  }`}>
+                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                    opt.color === 'amber' ? 'bg-amber-100' : 'bg-blue-100'
+                  }`}>
+                    <Icon className={`w-4 h-4 ${opt.color === 'amber' ? 'text-amber-600' : 'text-blue-600'}`} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between">
+                      <span className={`text-sm font-semibold ${isSelected ? 'text-primary' : ''}`}>{opt.label}</span>
+                      <span className={`text-xs font-bold ${isSelected ? 'text-primary' : 'text-muted-foreground'}`}>
+                        {new Intl.NumberFormat('fr-FR').format(opt.priceXof)} FCFA/sem
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{opt.description}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Duration */}
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Durée</p>
+          <div className="grid grid-cols-3 gap-2">
+            {BOOST_DURATIONS.map(d => (
+              <button key={d} type="button" onClick={() => setDays(d)}
+                className={`flex flex-col items-center py-2 rounded-lg border-2 text-xs font-medium transition-all ${
+                  days === d ? 'border-primary bg-primary/5 text-primary' : 'border-border text-muted-foreground hover:border-primary/40'
+                }`}>
+                <span className="text-sm font-bold">{d}</span>
+                <span>jours</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Summary */}
+        <div className="rounded-xl bg-muted/60 border px-4 py-3 space-y-1.5 text-sm">
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Placement</span>
+            <span className="font-medium">{selected.label}</span>
+          </div>
+          <div className="flex justify-between border-t pt-1.5 mt-1.5">
+            <span className="text-muted-foreground">Total</span>
+            <span className="font-bold text-base">{new Intl.NumberFormat('fr-FR').format(totalXof)} FCFA</span>
+          </div>
+          <p className="text-xs text-muted-foreground pt-0.5">Payez par mobile money, puis entrez la référence ci-dessous.</p>
+        </div>
+
+        {/* Payment reference */}
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium">Référence de paiement</label>
+          <Input
+            placeholder="Ex: CI240803-XXXXXX"
+            value={reference}
+            onChange={e => setReference(e.target.value)}
+            className="h-9 text-sm"
+          />
+        </div>
+
+        <div className="flex gap-2">
+          <Button variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>Annuler</Button>
+          <Button
+            className="flex-1 bg-amber-500 hover:bg-amber-600 text-white gap-1.5"
+            onClick={handleBoost}
+            disabled={isPending || !reference.trim()}
+          >
+            {isPending
+              ? <><Zap className="w-4 h-4 animate-pulse" />...</>
+              : <><Zap className="w-4 h-4" />Booster</>}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function StatusBadge({ status }: { status: string }) {
   const cfg = STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] ?? STATUS_CONFIG.pending;
   const Icon = cfg.icon;
@@ -176,6 +328,7 @@ function MesAnnonces() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [renewListing, setRenewListing] = useState<any | null>(null);
+  const [boostListing, setBoostListing] = useState<any | null>(null);
   const { openSellModal } = useSellModal();
 
   const handleDelete = (id: number, title: string) => {
@@ -210,6 +363,13 @@ function MesAnnonces() {
           listing={renewListing}
           onClose={() => setRenewListing(null)}
           onRenewed={() => refetch()}
+        />
+      )}
+      {boostListing && (
+        <BoostModal
+          listing={boostListing}
+          onClose={() => setBoostListing(null)}
+          onBoosted={() => refetch()}
         />
       )}
       <div className="flex items-center justify-between mb-6">
@@ -275,11 +435,26 @@ function MesAnnonces() {
                     <MapPin className="w-3 h-3" />{listing.location}
                   </span>
                   {listing.status === 'live' && <ExpiryInfo expiresAt={listing.expiresAt} />}
+                  {listing.status === 'live' && listing.isFeatured && listing.featuredUntil && new Date(listing.featuredUntil) > new Date() && (
+                    <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold border border-amber-200">
+                      <Star className="w-3 h-3" />À la une
+                    </span>
+                  )}
+                  {listing.status === 'live' && listing.isTopCategory && listing.featuredUntil && new Date(listing.featuredUntil) > new Date() && (
+                    <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold border border-blue-200">
+                      <TrendingUp className="w-3 h-3" />Top catégorie
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="flex flex-col gap-2 flex-shrink-0">
                 {listing.status === 'live' && (
                   <>
+                    <Button size="sm"
+                      className="h-8 bg-amber-500 hover:bg-amber-600 text-white text-xs px-2.5 gap-1"
+                      onClick={() => setBoostListing(listing)}>
+                      <Zap className="w-3 h-3" />Booster
+                    </Button>
                     <Button size="sm"
                       className="h-8 bg-green-600 hover:bg-green-700 text-white text-xs px-2.5 gap-1"
                       onClick={() => handleMarkSold(listing.id, listing.title)}>
