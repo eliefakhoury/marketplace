@@ -47,6 +47,31 @@ vi.mock("../lib/twilio.js", () => ({
   generateOtp: vi.fn().mockReturnValue("123456"),
 }));
 
+// ─── Mock ObjectStorageService so no real GCS calls are made in tests ─────────
+const { mockDeleteObjectEntity } = vi.hoisted(() => ({
+  mockDeleteObjectEntity: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("../lib/objectStorage.js", () => {
+  // vi.hoisted guarantees mockDeleteObjectEntity is defined before this factory runs.
+  function MockObjectStorageService(this: Record<string, unknown>) {
+    this.deleteObjectEntity = mockDeleteObjectEntity;
+    this.getObjectEntityUploadURL = vi.fn().mockResolvedValue("https://fake-upload-url/");
+    this.getObjectEntityUploadURLForSubPath = vi.fn().mockResolvedValue("https://fake-upload-url/sub");
+    this.getObjectEntityFile = vi.fn().mockResolvedValue({});
+    this.trySetObjectEntityAclPolicy = vi.fn().mockResolvedValue("/objects/fake");
+    this.canAccessObjectEntity = vi.fn().mockResolvedValue(true);
+    this.searchPublicObject = vi.fn().mockResolvedValue(null);
+    this.downloadObject = vi.fn().mockResolvedValue(new Response("", { status: 200 }));
+  }
+
+  class ObjectNotFoundError extends Error {
+    constructor() { super("Object not found"); this.name = "ObjectNotFoundError"; }
+  }
+
+  return { ObjectStorageService: MockObjectStorageService, ObjectNotFoundError };
+});
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 async function createUser(overrides: {
@@ -106,6 +131,7 @@ beforeEach(() => {
   createdSubscriptionIds = [];
   mockSendNotification.mockClear();
   mockSendWhatsAppMessage.mockClear();
+  mockDeleteObjectEntity.mockClear();
 });
 
 afterEach(async () => {
@@ -669,5 +695,121 @@ describe("Retirer flow — DELETE /listings/:id", () => {
       .from(listingsTable)
       .where(eq(listingsTable.id, listing.id));
     expect(rows).toHaveLength(1);
+  });
+});
+
+// ─── Photo management via PATCH ───────────────────────────────────────────────
+
+describe("Photo management — image removal via PATCH /listings/:id", () => {
+  it("removes the deleted image URL from the DB and calls deleteObjectEntity for scoped storage objects", async () => {
+    const seller = await createUser();
+    createdUserIds.push(seller.id);
+    const session = await createSession(seller.id);
+
+    // Seed the listing with two scoped image URLs and one legacy (non-scoped) URL
+    const [listing] = await db
+      .insert(listingsTable)
+      .values({
+        userId: seller.id,
+        title: "Photo Removal Test Car",
+        make: "Honda",
+        model: "Civic",
+        year: 2022,
+        price: 6_000_000,
+        location: "Abidjan",
+        vehicleType: "car",
+        condition: "used",
+        status: "live",
+        durationDays: 30,
+        // Filled after insert so we can use the real listingId in the URL path
+        images: [],
+      })
+      .returning();
+    createdListingIds.push(listing.id);
+
+    const keepUrl    = `/api/storage/objects/listings/${listing.id}/keep.jpg`;
+    const removeUrl  = `/api/storage/objects/listings/${listing.id}/remove.jpg`;
+    const legacyUrl  = `/uploads/legacy-image.jpg`; // not scoped → must NOT be deleted
+
+    await db
+      .update(listingsTable)
+      .set({ images: [keepUrl, removeUrl, legacyUrl] })
+      .where(eq(listingsTable.id, listing.id));
+
+    // Act — PATCH with removeUrl omitted from the new images array
+    const res = await request(app)
+      .patch(`/api/listings/${listing.id}`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ images: [keepUrl, legacyUrl] });
+
+    expect(res.status).toBe(200);
+    expect(res.body.images).toEqual([keepUrl, legacyUrl]);
+
+    // DB must reflect the new images array
+    const [dbRow] = await db
+      .select()
+      .from(listingsTable)
+      .where(eq(listingsTable.id, listing.id))
+      .limit(1);
+
+    expect(dbRow.images).toEqual([keepUrl, legacyUrl]);
+
+    // deleteObjectEntity must have been called exactly once — for the scoped URL only
+    expect(mockDeleteObjectEntity).toHaveBeenCalledTimes(1);
+    expect(mockDeleteObjectEntity).toHaveBeenCalledWith(
+      `/objects/listings/${listing.id}/remove.jpg`,
+    );
+  });
+
+  it("does NOT call deleteObjectEntity and does NOT touch existing images when PATCH omits the images key entirely", async () => {
+    const seller = await createUser();
+    createdUserIds.push(seller.id);
+    const session = await createSession(seller.id);
+
+    const [listing] = await db
+      .insert(listingsTable)
+      .values({
+        userId: seller.id,
+        title: "Non-Destructive Edit Car",
+        make: "Nissan",
+        model: "Sentra",
+        year: 2021,
+        price: 4_800_000,
+        location: "Dakar",
+        vehicleType: "car",
+        condition: "used",
+        status: "live",
+        durationDays: 30,
+        images: [],
+      })
+      .returning();
+    createdListingIds.push(listing.id);
+
+    const img1 = `/api/storage/objects/listings/${listing.id}/photo1.jpg`;
+    const img2 = `/api/storage/objects/listings/${listing.id}/photo2.jpg`;
+    await db
+      .update(listingsTable)
+      .set({ images: [img1, img2] })
+      .where(eq(listingsTable.id, listing.id));
+
+    // Act — PATCH that only changes the title, no images key sent
+    const res = await request(app)
+      .patch(`/api/listings/${listing.id}`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ title: "Non-Destructive Edit Car — Updated Title" });
+
+    expect(res.status).toBe(200);
+
+    // deleteObjectEntity must never have been called
+    expect(mockDeleteObjectEntity).not.toHaveBeenCalled();
+
+    // DB must still have both original images intact
+    const [dbRow] = await db
+      .select()
+      .from(listingsTable)
+      .where(eq(listingsTable.id, listing.id))
+      .limit(1);
+
+    expect(dbRow.images).toEqual([img1, img2]);
   });
 });
