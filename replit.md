@@ -83,6 +83,7 @@ db ────────────────────► api-server (d
 | `TWILIO_ACCOUNT_SID` | ⚠️ prod | Twilio account SID for WhatsApp OTP |
 | `TWILIO_AUTH_TOKEN` | ⚠️ prod | Twilio auth token |
 | `TWILIO_WHATSAPP_FROM` | ⚠️ prod | Sender number e.g. `whatsapp:+14155238886` |
+| `TWILIO_SMS_FROM` | ⚠️ prod | Twilio SMS sender number (plain SMS for boost approval/rejection notifications) |
 
 > **Dev without Twilio:** OTPs are printed to the API server console log. No WhatsApp message is sent. This is intentional — add the Twilio secrets when you're ready for production.
 

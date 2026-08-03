@@ -50,6 +50,27 @@ async function runAvailabilityCheck(): Promise<void> {
     logger.info({ count: listings.length }, "Sending availability check notifications");
 
     for (const listing of listings) {
+      // Atomically claim this listing before sending by updating availabilityCheckSentAt
+      // only if it still matches the pre-read value (null or old timestamp).
+      // This prevents duplicate sends when multiple API instances run concurrently.
+      const [claimed] = await db
+        .update(listingsTable)
+        .set({ availabilityCheckSentAt: now })
+        .where(
+          and(
+            eq(listingsTable.id, listing.id),
+            eq(listingsTable.status, "live"),
+            or(
+              isNull(listingsTable.availabilityCheckSentAt),
+              lte(listingsTable.availabilityCheckSentAt, resendThreshold),
+            ),
+          ),
+        )
+        .returning({ id: listingsTable.id });
+
+      // Another worker already claimed this listing — skip
+      if (!claimed) continue;
+
       const pushPayload = {
         title: "Votre véhicule est-il toujours à vendre ?",
         body:  `"${listing.title}" est en ligne depuis plus d'une semaine. Confirmez sa disponibilité.`,
@@ -69,12 +90,6 @@ async function runAvailabilityCheck(): Promise<void> {
         sendWhatsAppMessage(listing.phone, whatsappMsg)
           .catch(err => logger.warn({ err, listingId: listing.id }, "whatsapp failed (availability check)")),
       ]);
-
-      // Record send time so we don't re-send for another 7 days
-      await db
-        .update(listingsTable)
-        .set({ availabilityCheckSentAt: now })
-        .where(eq(listingsTable.id, listing.id));
     }
   } catch (err) {
     logger.error({ err }, "Listing availability check failed");

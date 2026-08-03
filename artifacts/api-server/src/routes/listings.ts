@@ -439,7 +439,8 @@ router.post("/listings/:listingId/confirm-available", requireAuth, async (req, r
 
   const [updated] = await db
     .update(listingsTable)
-    .set({ availabilityCheckSentAt: null })
+    // Set to now so the checker won't re-select this listing for another 7 days
+    .set({ availabilityCheckSentAt: new Date() })
     .where(and(eq(listingsTable.id, listingId), eq(listingsTable.userId, user.id)))
     .returning();
 

@@ -10,6 +10,7 @@ import {
 import { requireAdmin, requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 import { sendPushToUser } from "../lib/pushNotifications";
 import { sendWebPushToUser } from "../lib/webPush";
+import { sendSms } from "../lib/twilio";
 
 const VALID_DURATIONS = [7, 15, 30, 60, 90] as const;
 
@@ -380,7 +381,23 @@ router.post("/admin/boosts/:id/approve", requireAdmin, async (req, res): Promise
   if (!payment) { res.status(404).json({ error: "Boost not found" }); return; }
   if (payment.status !== "pending") { res.status(400).json({ error: "Only pending boosts can be approved" }); return; }
 
-  const durationDays = parseInt(payment.externalRef ?? '7', 10);
+  // Two creation paths store durationDays differently:
+  //   /payments/premium           → externalRef = String(durationDays) (authoritative, e.g. "7"),
+  //                                 reference   = client-provided text (arbitrary, not a duration)
+  //   /payments/mobile-money/initiate → reference = String(durationDays) (server-authoritative),
+  //                                     externalRef = provider token (overwritten post-initiation)
+  // Use exact string comparison (not parseInt) to avoid provider tokens like "7f4a..." being parsed
+  // as 7. Check externalRef first (authoritative for the premium path); fall back to reference when
+  // externalRef is not an exact duration string (mobile-money path, externalRef = provider token).
+  const BOOST_VALID_DURATION_STRINGS = ["7", "15", "30", "60", "90"] as const;
+  type ValidDuration = typeof BOOST_VALID_DURATION_STRINGS[number];
+  const extRef = payment.externalRef ?? '';
+  const ref    = payment.reference   ?? '';
+  const durStr: ValidDuration | undefined =
+    BOOST_VALID_DURATION_STRINGS.includes(extRef as ValidDuration) ? extRef as ValidDuration
+    : BOOST_VALID_DURATION_STRINGS.includes(ref as ValidDuration)  ? ref  as ValidDuration
+    : undefined;
+  const durationDays = durStr ? parseInt(durStr, 10) : 7;
   const featuredUntil = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
 
   if (payment.listingId) {
@@ -401,6 +418,16 @@ router.post("/admin/boosts/:id/approve", requireAdmin, async (req, res): Promise
   const [listing] = payment.listingId
     ? await db.select().from(listingsTable).where(eq(listingsTable.id, payment.listingId)).limit(1)
     : [null];
+
+  // SMS notification — graceful degrade (logs to console when Twilio not configured)
+  if (user?.phone) {
+    const boostLabel = updated.type === "sponsored_banner" ? "À la une" : "Top catégorie";
+    const listingTitle = listing?.title ?? "(annonce supprimée)";
+    const smsBody = `Votre boost [${boostLabel}] pour '${listingTitle}' est maintenant actif pour ${durationDays} jours.`;
+    sendSms(user.phone, smsBody).catch((e) =>
+      req.log.warn({ e, userId: user.id }, "boost approval SMS failed"),
+    );
+  }
 
   res.json({
     id: updated.id, listingId: updated.listingId,
@@ -432,6 +459,15 @@ router.post("/admin/boosts/:id/reject", requireAdmin, async (req, res): Promise<
   const [listing] = payment.listingId
     ? await db.select().from(listingsTable).where(eq(listingsTable.id, payment.listingId)).limit(1)
     : [null];
+
+  // SMS notification — graceful degrade (logs to console when Twilio not configured)
+  if (user?.phone) {
+    const listingTitle = listing?.title ?? "(annonce supprimée)";
+    const smsBody = `Votre demande de boost pour '${listingTitle}' n'a pas pu être validée. Contactez-nous pour plus d'infos.`;
+    sendSms(user.phone, smsBody).catch((e) =>
+      req.log.warn({ e, userId: user.id }, "boost rejection SMS failed"),
+    );
+  }
 
   res.json({
     id: updated.id, listingId: updated.listingId,

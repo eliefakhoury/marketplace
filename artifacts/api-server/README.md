@@ -72,3 +72,4 @@ router.get('/protected', requireAuth, (req, res) => {
 | `TWILIO_ACCOUNT_SID` | ⚠️ prod only |
 | `TWILIO_AUTH_TOKEN` | ⚠️ prod only |
 | `TWILIO_WHATSAPP_FROM` | ⚠️ prod only |
+| `TWILIO_SMS_FROM` | ⚠️ prod only |
