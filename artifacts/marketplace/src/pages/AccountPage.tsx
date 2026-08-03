@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useSellModal } from '@/context/SellModalContext';
 import { useAuth } from '@/hooks/useAuth';
-import { useGetMyListings, useDeleteListing, useUpdateMe } from '@workspace/api-client-react';
+import { useGetMyListings, useDeleteListing, useUpdateMe, useMarkListingAsSold } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   User, Heart, Settings, Plus, Trash2, Edit3, Eye,
-  Clock, CheckCircle, XCircle, Building2, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle
+  Clock, CheckCircle, XCircle, Building2, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle, CheckCircle2
 } from 'lucide-react';
 
 type Tab = 'annonces' | 'favoris' | 'parametres';
@@ -24,6 +24,7 @@ const STATUS_CONFIG = {
   pending:  { label: 'En attente',   icon: Clock,         className: 'bg-amber-100 text-amber-700 border-amber-200' },
   rejected: { label: 'Rejetée',      icon: XCircle,       className: 'bg-red-100 text-red-700 border-red-200' },
   expired:  { label: 'Expirée',      icon: AlertTriangle, className: 'bg-orange-100 text-orange-700 border-orange-200' },
+  sold:     { label: 'Vendu',        icon: CheckCircle2,  className: 'bg-blue-100 text-blue-700 border-blue-200' },
 } as const;
 
 const DURATION_OPTIONS = [7, 15, 30, 60, 90] as const;
@@ -131,6 +132,7 @@ function MesAnnonces() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const { data, isLoading, refetch } = useGetMyListings({ params: { status: statusFilter as any, limit: 50 } });
   const { mutate: deleteListing } = useDeleteListing();
+  const { mutate: markSold }      = useMarkListingAsSold();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [renewListing, setRenewListing] = useState<any | null>(null);
@@ -139,17 +141,26 @@ function MesAnnonces() {
   const handleDelete = (id: number, title: string) => {
     if (!confirm(`Supprimer "${title}" ?`)) return;
     deleteListing({ listingId: id }, {
-      onSuccess: () => toast({ title: 'Annonce supprimée' }),
+      onSuccess: () => { refetch(); toast({ title: 'Annonce supprimée' }); },
+      onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+    });
+  };
+
+  const handleMarkSold = (id: number, title: string) => {
+    if (!confirm(`Marquer "${title}" comme vendu ? Cette action est irréversible.`)) return;
+    markSold({ listingId: id }, {
+      onSuccess: () => { refetch(); toast({ title: '🎉 Vendu !', description: 'Félicitations pour votre vente !' }); },
       onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
     });
   };
 
   const filters = [
-    { key: 'all', label: 'Toutes' },
-    { key: 'live', label: 'En ligne' },
-    { key: 'pending', label: 'En attente' },
+    { key: 'all',      label: 'Toutes' },
+    { key: 'live',     label: 'En ligne' },
+    { key: 'pending',  label: 'En attente' },
     { key: 'rejected', label: 'Rejetées' },
-    { key: 'expired', label: 'Expirées' },
+    { key: 'expired',  label: 'Expirées' },
+    { key: 'sold',     label: 'Vendues' },
   ];
 
   return (
@@ -227,19 +238,28 @@ function MesAnnonces() {
                 </div>
               </div>
               <div className="flex flex-col gap-2 flex-shrink-0">
-                {(listing.status === 'expired') ? (
+                {listing.status === 'live' && (
+                  <Button size="sm"
+                    className="h-8 bg-green-600 hover:bg-green-700 text-white text-xs px-2.5 gap-1"
+                    onClick={() => handleMarkSold(listing.id, listing.title)}>
+                    <CheckCircle2 className="w-3 h-3" />Vendu !
+                  </Button>
+                )}
+                {listing.status === 'expired' ? (
                   <Button size="sm" className="h-8 bg-accent text-accent-foreground hover:bg-accent/90 text-xs px-2.5"
                     onClick={() => setRenewListing(listing)}>
                     <RefreshCw className="w-3 h-3 mr-1" />Renouveler
                   </Button>
-                ) : (
+                ) : listing.status !== 'sold' && (
                   <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setLocation(`/listings/${listing.id}`)}>
                     <Eye className="w-4 h-4" />
                   </Button>
                 )}
-                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => handleDelete(listing.id, listing.title)}>
-                  <Trash2 className="w-4 h-4" />
-                </Button>
+                {listing.status !== 'sold' && (
+                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => handleDelete(listing.id, listing.title)}>
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                )}
               </div>
             </div>
           ))}
