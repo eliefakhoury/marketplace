@@ -1764,11 +1764,14 @@ export const AdminGetStatsResponse = zod.object({
 
 
 
+
 export const RequestUploadUrlBody = zod.object({
   "name": zod.string().min(1),
   "size": zod.number().min(1),
-  "contentType": zod.string().min(1)
+  "contentType": zod.string().min(1),
+  "listingId": zod.number().min(1).optional().describe('Optional listing ID — when provided the file is stored under a listing-scoped path (listings\/{id}\/uploads\/{uuid}) so the server can verify ownership before deleting removed images. The caller must own the listing.\n')
 })
+
 
 
 
@@ -1781,7 +1784,8 @@ export const RequestUploadUrlResponse = zod.object({
   "metadata": zod.object({
   "name": zod.string().min(1),
   "size": zod.number().min(1),
-  "contentType": zod.string().min(1)
+  "contentType": zod.string().min(1),
+  "listingId": zod.number().min(1).optional().describe('Optional listing ID — when provided the file is stored under a listing-scoped path (listings\/{id}\/uploads\/{uuid}) so the server can verify ownership before deleting removed images. The caller must own the listing.\n')
 }).optional()
 })
 

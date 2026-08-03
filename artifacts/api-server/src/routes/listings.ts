@@ -9,6 +9,9 @@ import {
   SetListingOfferBody,
 } from "@workspace/api-zod";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
+import { ObjectStorageService } from "../lib/objectStorage";
+
+const objectStorageService = new ObjectStorageService();
 
 const router: IRouter = Router();
 
@@ -272,10 +275,34 @@ router.patch("/listings/:listingId", requireAuth, async (req, res): Promise<void
   if (existing.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
 
   const updates = parsed.data;
+
+  // Update the database FIRST so the listing always has a consistent state.
   const [updated] = await db.update(listingsTable)
     .set({ ...updates, status: "pending" }) // Re-submit for review on edit
     .where(eq(listingsTable.id, listingId))
     .returning();
+
+  // After a successful DB commit, clean up storage objects for removed images.
+  // Security: only delete objects that were stored under the listing-scoped path
+  //   /api/storage/objects/listings/{listingId}/
+  // This prevents an IDOR attack where an attacker could plant another listing's
+  // image URL into their own listing and then trigger deletion by removing it.
+  // Images uploaded before this scoping convention (plain /uploads/{uuid}) are
+  // intentionally skipped — they are orphaned but never incorrectly deleted.
+  if (updates.images !== undefined && existing.images && existing.images.length > 0) {
+    const listingImagePrefix = `/api/storage/objects/listings/${listingId}/`;
+    const removedUrls = existing.images.filter(
+      url => !updates.images!.includes(url) && url.startsWith(listingImagePrefix),
+    );
+    for (const url of removedUrls) {
+      try {
+        const objectPath = url.replace('/api/storage', '');
+        await objectStorageService.deleteObjectEntity(objectPath);
+      } catch (err) {
+        req.log.warn({ err, url }, 'Failed to delete removed listing image from storage');
+      }
+    }
+  }
 
   res.json(formatListing(updated));
 });

@@ -812,6 +812,11 @@ export interface UploadUrlRequest {
   size: number;
   /** @minLength 1 */
   contentType: string;
+  /**
+     * Optional listing ID — when provided the file is stored under a listing-scoped path (listings/{id}/uploads/{uuid}) so the server can verify ownership before deleting removed images. The caller must own the listing.
+     * @minimum 1
+     */
+  listingId?: number;
 }
 
 export interface UploadUrlResponse {

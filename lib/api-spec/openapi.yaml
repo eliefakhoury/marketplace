@@ -2452,6 +2452,14 @@ components:
         contentType:
           type: string
           minLength: 1
+        listingId:
+          type: integer
+          minimum: 1
+          description: >
+            Optional listing ID — when provided the file is stored under a
+            listing-scoped path (listings/{id}/uploads/{uuid}) so the server
+            can verify ownership before deleting removed images.
+            The caller must own the listing.
     UploadUrlResponse:
       type: object
       required: [uploadURL, objectPath]

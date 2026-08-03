@@ -133,6 +133,25 @@ export class ObjectStorageService {
     });
   }
 
+  /**
+   * Get a presigned PUT URL for a specific sub-path within the private object dir.
+   * Used for scoped uploads (e.g. "listings/42/uploads/{uuid}") so the calling code
+   * can later verify ownership by checking the path prefix.
+   */
+  async getObjectEntityUploadURLForSubPath(subPath: string): Promise<string> {
+    const privateObjectDir = this.getPrivateObjectDir();
+
+    const fullPath = `${privateObjectDir}/${subPath}`;
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+
+    return signObjectURL({
+      bucketName,
+      objectName,
+      method: 'PUT',
+      ttlSec: 900,
+    });
+  }
+
   async getObjectEntityFile(objectPath: string): Promise<File> {
     if (!objectPath.startsWith('/objects/')) {
       throw new ObjectNotFoundError();
@@ -208,6 +227,20 @@ export class ObjectStorageService {
       objectFile,
       requestedPermission: requestedPermission ?? ObjectPermission.READ,
     });
+  }
+
+  /**
+   * Delete an object entity from storage by its objectPath (/objects/...).
+   * Silently ignores if the object does not exist.
+   */
+  async deleteObjectEntity(objectPath: string): Promise<void> {
+    try {
+      const objectFile = await this.getObjectEntityFile(objectPath);
+      await objectFile.delete({ ignoreNotFound: true });
+    } catch (err) {
+      if (err instanceof ObjectNotFoundError) return;
+      throw err;
+    }
   }
 }
 

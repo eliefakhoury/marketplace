@@ -4,6 +4,8 @@ import {
   RequestUploadUrlResponse,
 } from '@workspace/api-zod';
 import { Router, type IRouter, type Request, type Response } from 'express';
+import { eq, and } from 'drizzle-orm';
+import { db, listingsTable } from '@workspace/db';
 
 import {
   ObjectNotFoundError,
@@ -36,7 +38,35 @@ router.post(
     try {
       const { name, size, contentType } = parsed.data;
 
-      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      // Optional listing-scoped upload path — when provided, the file is stored
+      // under listings/{listingId}/uploads/{uuid} so the PATCH handler can verify
+      // ownership by checking the path prefix before deleting removed images.
+      const listingId = parsed.data.listingId ?? null;
+
+      let uploadURL: string;
+      if (listingId !== null) {
+        // Verify the caller owns this listing before issuing a listing-scoped URL.
+        // Without this check, any authenticated user could mint an upload URL scoped
+        // to another seller's listing, which would allow cross-listing storage manipulation.
+        const caller = (req as AuthenticatedRequest).user;
+        const [listing] = await db
+          .select({ userId: listingsTable.userId })
+          .from(listingsTable)
+          .where(and(eq(listingsTable.id, listingId), eq(listingsTable.userId, caller.id)))
+          .limit(1);
+
+        if (!listing) {
+          res.status(403).json({ error: 'Listing not found or access denied' });
+          return;
+        }
+
+        const { randomUUID } = await import('crypto');
+        const subPath = `listings/${listingId}/uploads/${randomUUID()}`;
+        uploadURL = await objectStorageService.getObjectEntityUploadURLForSubPath(subPath);
+      } else {
+        uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      }
+
       const objectPath =
         objectStorageService.normalizeObjectEntityPath(uploadURL);
 

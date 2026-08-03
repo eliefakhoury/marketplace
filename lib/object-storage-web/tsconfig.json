@@ -8,8 +8,7 @@
     "jsx": "preserve",
     "lib": ["esnext", "dom", "dom.iterable"],
     "moduleResolution": "bundler",
-    "allowImportingTsExtensions": true,
-    "noEmit": true
+    "allowImportingTsExtensions": true
   },
   "include": ["src/**/*"]
 }

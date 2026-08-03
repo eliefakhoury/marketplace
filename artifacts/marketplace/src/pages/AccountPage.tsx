@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useSellModal } from '@/context/SellModalContext';
 import { useAuth } from '@/hooks/useAuth';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
-import { useGetMyListings, useDeleteListing, useUpdateMe, useRenewListing, useGetListingFees, useInitiateMobileMoneyPayment, useSetListingOffer, useUpdateListing } from '@workspace/api-client-react';
+import React, { useState, useRef, useCallback } from 'react';
+import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, usePayPremiumFeature, useInitiateMobileMoneyPayment, useSetListingOffer, useUpdateListing } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -19,9 +19,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  Heart, Settings, Plus, Trash2, Edit3, Eye,
+  User, Heart, Settings, Plus, Trash2, Edit3, Eye,
   Clock, CheckCircle, XCircle, Building2, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle,
-  Zap, Star, TrendingUp, Tag, Pencil
+  Zap, Star, TrendingUp, Tag, Pencil, Info, Loader2, ImagePlus, X, AlertCircle
 } from 'lucide-react';
 
 type Tab = 'annonces' | 'favoris' | 'parametres';
@@ -599,6 +599,61 @@ function EditListingModal({
   const [paymentMethods, setPaymentMethods] = useState<string[]>(listing.paymentMethods ?? []);
   const [done, setDone] = useState(false);
 
+  // ── Image management ────────────────────────────────────────────────────
+  const [existingImages, setExistingImages] = useState<string[]>(listing.images ?? []);
+  const [newImages, setNewImages] = useState<MediaFile[]>([]);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const token = localStorage.getItem('automoto_token') ?? '';
+
+  const totalImageCount = existingImages.length + newImages.length;
+
+  const uploadMedia = useCallback(async (mf: MediaFile, update: (u: Partial<MediaFile>) => void) => {
+    update({ status: 'uploading', progress: 10 });
+    try {
+      // Pass listingId so the file is stored under a listing-scoped path.
+      // This lets the server safely verify ownership before deleting removed images.
+      const { uploadURL, objectPath } = await requestPresignedUrl(mf.file, token, listing.id);
+      update({ progress: 40 });
+      await uploadToPresignedUrl(mf.file, uploadURL);
+      update({ status: 'done', objectPath, progress: 100 });
+    } catch (err: any) {
+      update({ status: 'error', error: err.message ?? 'Erreur upload' });
+    }
+  }, [token, listing.id]);
+
+  const handleImagePick = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (!picked.length) return;
+    const slots = MAX_LISTING_IMAGES - totalImageCount;
+    if (slots <= 0) return;
+    const toAdd = picked.slice(0, slots);
+    const newFiles: MediaFile[] = toAdd.map(f => ({
+      id: crypto.randomUUID(), file: f,
+      previewUrl: URL.createObjectURL(f), objectPath: null,
+      status: 'pending' as const, progress: 0,
+    }));
+    setNewImages(prev => [...prev, ...newFiles]);
+    for (const mf of newFiles) {
+      uploadMedia(mf, u => setNewImages(prev => prev.map(x => x.id === mf.id ? { ...x, ...u } : x)));
+    }
+  }, [totalImageCount, uploadMedia]);
+
+  const removeExistingImage = (url: string) => {
+    setExistingImages(prev => prev.filter(u => u !== url));
+  };
+
+  const removeNewImage = (id: string) => {
+    setNewImages(prev => {
+      const r = prev.find(x => x.id === id);
+      if (r) URL.revokeObjectURL(r.previewUrl);
+      return prev.filter(x => x.id !== id);
+    });
+  };
+
+  const anyUploading = newImages.some(m => m.status === 'uploading' || m.status === 'pending');
+  // ─────────────────────────────────────────────────────────────────────────
+
   const toggleFeature = (key: string) =>
     setFeatures(f => f.includes(key) ? f.filter(x => x !== key) : [...f, key]);
   const togglePayment = (key: string) =>
@@ -606,6 +661,15 @@ function EditListingModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (anyUploading) {
+      toast({ title: 'Upload en cours', description: 'Attendez la fin des uploads avant de sauvegarder.', variant: 'destructive' });
+      return;
+    }
+    const doneNewImages = newImages
+      .filter(m => m.status === 'done' && m.objectPath)
+      .map(m => `/api/storage${m.objectPath}`);
+    const finalImages = [...existingImages, ...doneNewImages];
+
     updateListing(
       {
         listingId: listing.id,
@@ -624,6 +688,7 @@ function EditListingModal({
           description: form.description,
           features,
           paymentMethods,
+          images:      finalImages,
         },
       },
       {
@@ -663,6 +728,83 @@ function EditListingModal({
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
             <div className="flex-1 overflow-y-auto">
+
+              {/* ── Photos ── */}
+              <div className="p-6 space-y-3 border-b">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Photos</h3>
+                  <span className="text-xs text-muted-foreground">{totalImageCount}/{MAX_LISTING_IMAGES}</span>
+                </div>
+
+                {totalImageCount === 0 && (
+                  <p className="text-sm text-muted-foreground">Aucune photo. Ajoutez jusqu'à {MAX_LISTING_IMAGES} photos.</p>
+                )}
+
+                <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                  {/* Existing images */}
+                  {existingImages.map((url, idx) => (
+                    <div key={url} className={`relative aspect-square rounded-lg overflow-hidden bg-muted group border-2 ${idx === 0 ? 'border-primary' : 'border-border'}`}>
+                      <img src={url} alt="" className="w-full h-full object-cover" />
+                      {idx === 0 && existingImages.length + newImages.length > 1 && (
+                        <span className="absolute bottom-0 left-0 right-0 text-center text-[9px] font-semibold bg-primary/80 text-white py-0.5 leading-tight">
+                          Principale
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => removeExistingImage(url)}
+                        className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+
+                  {/* New images being uploaded */}
+                  {newImages.map(img => (
+                    <div key={img.id} className="relative aspect-square rounded-lg overflow-hidden bg-muted group border-2 border-border">
+                      <img src={img.previewUrl} alt="" className="w-full h-full object-cover" />
+                      {img.status === 'uploading' && (
+                        <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-1">
+                          <Loader2 className="w-4 h-4 text-white animate-spin" />
+                          <span className="text-white text-xs">{img.progress}%</span>
+                        </div>
+                      )}
+                      {img.status === 'error' && (
+                        <div className="absolute inset-0 bg-red-900/60 flex items-center justify-center">
+                          <AlertCircle className="w-4 h-4 text-red-200" />
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => removeNewImage(img.id)}
+                        className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+
+                  {/* Add photo button */}
+                  {totalImageCount < MAX_LISTING_IMAGES && (
+                    <button
+                      type="button"
+                      onClick={() => imageInputRef.current?.click()}
+                      className="aspect-square rounded-lg border-2 border-dashed border-border hover:border-primary/50 flex flex-col items-center justify-center gap-1 text-muted-foreground hover:text-primary transition-colors"
+                    >
+                      <ImagePlus className="w-5 h-5" />
+                      <span className="text-xs">Ajouter</span>
+                    </button>
+                  )}
+                </div>
+                <input ref={imageInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleImagePick} />
+                {anyUploading && (
+                  <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                    <Loader2 className="w-3 h-3 animate-spin" />Upload en cours…
+                  </p>
+                )}
+              </div>
+
               {/* ── Champs principaux ── */}
               <div className="p-6 space-y-4 border-b">
                 <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Informations principales</h3>
@@ -807,8 +949,8 @@ function EditListingModal({
             {/* ── Footer ── */}
             <div className="flex gap-3 px-6 py-4 border-t flex-shrink-0">
               <Button type="button" variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>Annuler</Button>
-              <Button type="submit" className="flex-1" disabled={isPending}>
-                {isPending ? 'Enregistrement…' : <><Pencil className="w-4 h-4 mr-1.5" />Enregistrer les modifications</>}
+              <Button type="submit" className="flex-1" disabled={isPending || anyUploading}>
+                {isPending ? 'Enregistrement…' : anyUploading ? <><Loader2 className="w-4 h-4 mr-1.5 animate-spin" />Upload…</> : <><Pencil className="w-4 h-4 mr-1.5" />Enregistrer les modifications</>}
               </Button>
             </div>
           </form>
@@ -822,6 +964,7 @@ function MesAnnonces() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const { data, isLoading, refetch } = useGetMyListings({ params: { status: statusFilter as any, limit: 50 } });
   const { mutate: deleteListing } = useDeleteListing();
+  const { mutate: markAsSold } = useMarkListingAsSold();
 
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -836,6 +979,14 @@ function MesAnnonces() {
     deleteListing({ listingId: id }, {
       onSuccess: () => { refetch(); toast({ title: 'Annonce supprimée' }); },
       onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+    });
+  };
+
+  const handleMarkSold = (id: number, title: string) => {
+    if (!confirm(`Marquer "${title}" comme vendu ?\n\nL'annonce sera retirée des résultats de recherche.`)) return;
+    markAsSold({ listingId: id }, {
+      onSuccess: () => { refetch(); toast({ title: 'Annonce marquée vendue', description: 'Félicitations pour votre vente !' }); },
+      onError: () => toast({ title: 'Erreur', variant: 'destructive', description: 'Impossible de marquer cette annonce.' }),
     });
   };
 
@@ -1004,6 +1155,11 @@ function MesAnnonces() {
                       className="h-8 text-xs px-2.5 gap-1 border-primary/40 text-primary hover:bg-primary/5"
                       onClick={() => setRenewListing(listing)}>
                       <RefreshCw className="w-3 h-3" />Prolonger
+                    </Button>
+                    <Button size="sm" variant="outline"
+                      className="h-8 text-xs px-2.5 gap-1 border-blue-600/40 text-blue-700 hover:bg-blue-50"
+                      onClick={() => handleMarkSold(listing.id, listing.title)}>
+                      <CheckCircle className="w-3 h-3" />Vendu
                     </Button>
                   </>
                 )}
@@ -1275,4 +1431,40 @@ export default function AccountPage() {
       </div>
     </div>
   );
+}
+
+const MAX_LISTING_IMAGES = 10;
+
+async function requestPresignedUrl(file: File, token: string, listingId?: number) {
+  const res = await fetch('/api/storage/uploads/request-url', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({
+      name: file.name,
+      size: file.size,
+      contentType: file.type || 'application/octet-stream',
+      ...(listingId !== undefined ? { listingId } : {}),
+    }),
+  });
+  if (!res.ok) throw new Error("Impossible d'obtenir l'URL d'upload");
+  return res.json() as Promise<{ uploadURL: string; objectPath: string }>;
+}
+
+interface MediaFile {
+  id: string;
+  file: File;
+  previewUrl: string;
+  objectPath: string | null;
+  status: 'pending' | 'uploading' | 'done' | 'error';
+  progress: number;
+  error?: string;
+}
+
+async function uploadToPresignedUrl(file: File, uploadURL: string) {
+  const res = await fetch(uploadURL, {
+    method: 'PUT',
+    body: file,
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+  });
+  if (!res.ok) throw new Error("Échec de l'upload");
 }
