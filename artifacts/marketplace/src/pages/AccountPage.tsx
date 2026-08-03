@@ -559,7 +559,6 @@ function EditListingModal({
   const { mutate: updateListing, isPending } = useUpdateListing();
 
   const [form, setForm] = useState({
-    title:       listing.title ?? '',
     make:        listing.make ?? '',
     model:       listing.model ?? '',
     year:        String(listing.year ?? new Date().getFullYear()),
@@ -587,7 +586,7 @@ function EditListingModal({
       {
         listingId: listing.id,
         data: {
-          title:       form.title,
+          title:       `${form.make} ${form.model} ${form.year}`.trim(),
           make:        form.make,
           model:       form.model,
           year:        parseInt(form.year),
@@ -644,10 +643,6 @@ function EditListingModal({
               <div className="p-6 space-y-4 border-b">
                 <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Informations principales</h3>
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="col-span-2 space-y-1.5">
-                    <label className="text-sm font-medium">Titre *</label>
-                    <Input required value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="Ex: Toyota Corolla 2019 – Très bon état" />
-                  </div>
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Type de véhicule *</label>
                     <Select value={form.vehicleType} onValueChange={v => setForm(f => ({ ...f, vehicleType: v }))}>
