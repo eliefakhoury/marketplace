@@ -224,10 +224,11 @@ export default function SellPage() {
       <h1 className="text-3xl font-bold mb-2">Déposer une annonce</h1>
       <p className="text-muted-foreground mb-8">Jusqu'à {MAX_IMAGES} photos et 1 vidéo</p>
 
-      <form onSubmit={handleSubmit} className="space-y-8">
+      <form onSubmit={handleSubmit}>
+        <div className="bg-card rounded-2xl border shadow-sm divide-y divide-border">
 
         {/* ── MEDIA SECTION ──────────────────────────────────────────────── */}
-        <div className="bg-card rounded-2xl border p-6 shadow-sm space-y-4">
+        <div className="p-6 space-y-4">
           <h2 className="font-semibold text-lg">Photos & Vidéo</h2>
 
           {/* Images grid */}
@@ -346,7 +347,7 @@ export default function SellPage() {
         </div>
 
         {/* ── DURATION ────────────────────────────────────────────────────── */}
-        <div className="bg-card rounded-2xl border p-6 shadow-sm space-y-4">
+        <div className="p-6 space-y-4">
           <div>
             <h2 className="font-semibold text-lg">Durée de publication</h2>
             <p className="text-sm text-muted-foreground mt-0.5">
@@ -378,7 +379,7 @@ export default function SellPage() {
         </div>
 
         {/* ── VEHICLE INFO ────────────────────────────────────────────────── */}
-        <div className="bg-card rounded-2xl border p-6 shadow-sm space-y-4">
+        <div className="p-6 space-y-4">
           <h2 className="font-semibold text-lg">Informations du véhicule</h2>
 
           <div className="grid grid-cols-2 gap-4">
@@ -464,9 +465,11 @@ export default function SellPage() {
           </div>
         </div>
 
+        </div>{/* end single card */}
+
         <Button
           type="submit"
-          className="w-full h-12 text-base bg-accent text-accent-foreground hover:bg-accent/90"
+          className="w-full h-12 text-base mt-6 bg-accent text-accent-foreground hover:bg-accent/90"
           disabled={submitting || allUploading}
         >
           {submitting ? (
