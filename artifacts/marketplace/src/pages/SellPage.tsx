@@ -479,12 +479,9 @@ export default function SellModal({ open, onClose }: SellModalProps) {
               </div>
 
               {/* ── MODES DE PAIEMENT ─────────────────────────────────────── */}
-              <div className="p-6 space-y-4 border-t">
-                <div>
-                  <h3 className="font-semibold">Modes de paiement acceptés</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">Indiquez comment l'acheteur peut vous régler.</p>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
+              <div className="px-6 py-4 space-y-2.5 border-t">
+                <p className="text-sm font-semibold">Modes de paiement acceptés</p>
+                <div className="flex flex-wrap gap-2">
                   {PAYMENT_METHODS.map(method => {
                     const selected = paymentMethods.includes(method.key);
                     const soon = !method.available;
@@ -494,29 +491,21 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                         type="button"
                         disabled={soon}
                         onClick={() => !soon && togglePayment(method.key)}
-                        className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl border-2 text-sm font-medium transition-all text-left ${
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-all ${
                           soon
-                            ? 'border-border/50 text-muted-foreground/50 cursor-not-allowed bg-muted/20'
+                            ? 'border-border/40 text-muted-foreground/40 cursor-not-allowed'
                             : selected
-                            ? 'border-primary bg-primary/5 text-primary'
-                            : 'border-border text-foreground hover:border-primary/40'
+                            ? 'border-primary bg-primary/8 text-primary'
+                            : 'border-border text-muted-foreground hover:border-primary/50 hover:text-foreground'
                         }`}
                       >
-                        <div className={`w-4 h-4 rounded border-2 flex-shrink-0 flex items-center justify-center transition-colors ${
-                          selected && !soon ? 'bg-primary border-primary' : 'border-current opacity-40'
-                        }`}>
-                          {selected && !soon && (
-                            <svg className="w-2.5 h-2.5 text-primary-foreground" fill="none" viewBox="0 0 10 8">
-                              <path d="M1 4l3 3 5-6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                            </svg>
-                          )}
-                        </div>
-                        <span className="flex-1">{method.label}</span>
-                        {soon && (
-                          <span className="text-[10px] font-semibold bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full">
-                            Bientôt
-                          </span>
+                        {selected && !soon && (
+                          <svg className="w-2.5 h-2.5 flex-shrink-0" fill="none" viewBox="0 0 10 8">
+                            <path d="M1 4l3 3 5-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                          </svg>
                         )}
+                        {method.label}
+                        {soon && <span className="text-[9px] opacity-60">·bientôt</span>}
                       </button>
                     );
                   })}
