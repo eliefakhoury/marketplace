@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   User, Heart, Settings, Plus, Trash2, Edit3, Eye,
@@ -207,138 +208,157 @@ function BoostModal({ listing, onClose, onBoosted }: { listing: any; onClose: ()
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto" onClick={onClose}>
-      <div className="bg-card rounded-2xl border shadow-xl p-6 w-full max-w-sm space-y-5 my-4" onClick={e => e.stopPropagation()}>
+    <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-2xl w-full p-0 gap-0 overflow-hidden max-h-[90vh] flex flex-col">
 
-        {/* Header */}
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
-            <Zap className="w-5 h-5 text-amber-600" />
+        {/* Header — mirrors SellPage exactly */}
+        <DialogHeader className="px-6 pt-6 pb-4 border-b flex-shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
+              <Zap className="w-4 h-4 text-amber-600" />
+            </div>
+            <div>
+              <DialogTitle className="text-xl font-bold">Booster l'annonce</DialogTitle>
+              <DialogDescription className="line-clamp-1">{listing.title}</DialogDescription>
+            </div>
           </div>
-          <div>
-            <h3 className="font-bold text-lg leading-tight">Booster l'annonce</h3>
-            <p className="text-xs text-muted-foreground line-clamp-1">{listing.title}</p>
+        </DialogHeader>
+
+        {/* Scrollable body */}
+        <div className="overflow-y-auto flex-1">
+          <div className="divide-y divide-border">
+
+            {/* Placement type */}
+            <div className="p-6 space-y-3">
+              <h3 className="font-semibold">① Type de mise en avant</h3>
+              <div className="space-y-2">
+                {BOOST_OPTIONS.map(opt => {
+                  const Icon = opt.icon;
+                  const isSelected = type === opt.key;
+                  return (
+                    <button key={opt.key} type="button" onClick={() => setType(opt.key)}
+                      className={`w-full text-left flex items-start gap-3 p-4 rounded-xl border-2 transition-all ${
+                        isSelected ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40'
+                      }`}>
+                      <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${opt.color === 'amber' ? 'bg-amber-100' : 'bg-blue-100'}`}>
+                        <Icon className={`w-5 h-5 ${opt.color === 'amber' ? 'text-amber-600' : 'text-blue-600'}`} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`font-semibold ${isSelected ? 'text-primary' : ''}`}>{opt.label}</span>
+                          <span className={`text-sm font-bold flex-shrink-0 ${isSelected ? 'text-primary' : 'text-muted-foreground'}`}>
+                            {new Intl.NumberFormat('fr-FR').format(opt.priceXof)} FCFA / sem
+                          </span>
+                        </div>
+                        <p className="text-sm text-muted-foreground mt-0.5">{opt.description}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Duration */}
+            <div className="p-6 space-y-3">
+              <h3 className="font-semibold">② Durée</h3>
+              <div className="grid grid-cols-3 gap-3">
+                {BOOST_DURATIONS.map(d => (
+                  <button key={d} type="button" onClick={() => setDays(d)}
+                    className={`flex flex-col items-center py-3 rounded-xl border-2 text-sm font-medium transition-all ${
+                      days === d ? 'border-primary bg-primary/5 text-primary' : 'border-border text-muted-foreground hover:border-primary/40'
+                    }`}>
+                    <span className="text-lg font-bold">{d}</span>
+                    <span>jours</span>
+                    <span className={`text-xs mt-0.5 ${days === d ? 'text-primary/70' : 'text-muted-foreground'}`}>
+                      {new Intl.NumberFormat('fr-FR').format(selected.priceXof * d / 7)} FCFA
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Total summary */}
+            <div className="p-6">
+              <div className="rounded-xl bg-amber-50 border border-amber-200 px-5 py-4 flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">Total à régler</p>
+                  <p className="text-xs text-amber-700 mt-0.5">{selected.label} · {days} jours</p>
+                </div>
+                <span className="text-2xl font-bold text-amber-700">
+                  {new Intl.NumberFormat('fr-FR').format(totalXof)} FCFA
+                </span>
+              </div>
+            </div>
+
+            {/* Payment method */}
+            <div className="p-6 space-y-3">
+              <h3 className="font-semibold">③ Mode de paiement</h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {PAYMENT_METHODS.filter(m => m.available).concat(PAYMENT_METHODS.filter(m => !m.available)).map(m => (
+                  <button key={m.key} type="button"
+                    onClick={() => m.available && setPaymentMethod(m.key)}
+                    className={`flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
+                      !m.available
+                        ? 'border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed'
+                        : paymentMethod === m.key
+                        ? 'border-primary bg-primary/5 text-primary'
+                        : 'border-border text-muted-foreground hover:border-primary/40'
+                    }`}>
+                    <span>{m.label}</span>
+                    {!m.available && <span className="text-[10px] text-muted-foreground/50 ml-1">Bientôt</span>}
+                  </button>
+                ))}
+              </div>
+              {!PAYMENT_METHODS.some(m => m.available) && (
+                <p className="text-sm text-muted-foreground bg-muted/50 rounded-lg px-4 py-3">
+                  Les paiements en ligne arrivent bientôt. Contactez-nous sur WhatsApp pour un paiement manuel.
+                </p>
+              )}
+            </div>
+
+            {/* Transaction reference */}
+            <div className="p-6 space-y-3">
+              <h3 className="font-semibold">④ Référence de transaction</h3>
+              <Input
+                placeholder="Ex: CI240803-XXXXXX"
+                value={reference}
+                onChange={e => setReference(e.target.value)}
+                className="h-10"
+              />
+              <p className="text-sm text-muted-foreground">Recopiez la référence reçue par SMS après votre paiement.</p>
+            </div>
+
+            {/* How it works */}
+            <div className="p-6">
+              <div className="rounded-xl bg-muted/60 border px-5 py-4 space-y-1.5 text-sm text-muted-foreground">
+                <p className="font-semibold text-foreground">Comment ça marche ?</p>
+                <p>1. Effectuez le paiement via votre opérateur mobile money.</p>
+                <p>2. Entrez la référence de transaction ci-dessus.</p>
+                <p>3. Notre équipe valide votre paiement sous 24h et active le boost.</p>
+              </div>
+            </div>
+
           </div>
         </div>
 
-        {/* Placement type */}
-        <div className="space-y-2">
-          <p className="text-sm font-medium">① Type de mise en avant</p>
-          <div className="space-y-2">
-            {BOOST_OPTIONS.map(opt => {
-              const Icon = opt.icon;
-              const isSelected = type === opt.key;
-              return (
-                <button key={opt.key} type="button" onClick={() => setType(opt.key)}
-                  className={`w-full text-left flex items-start gap-3 p-3 rounded-xl border-2 transition-all ${
-                    isSelected ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40'
-                  }`}>
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${opt.color === 'amber' ? 'bg-amber-100' : 'bg-blue-100'}`}>
-                    <Icon className={`w-4 h-4 ${opt.color === 'amber' ? 'text-amber-600' : 'text-blue-600'}`} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <span className={`text-sm font-semibold ${isSelected ? 'text-primary' : ''}`}>{opt.label}</span>
-                      <span className={`text-xs font-bold ${isSelected ? 'text-primary' : 'text-muted-foreground'}`}>
-                        {new Intl.NumberFormat('fr-FR').format(opt.priceXof)} FCFA/sem
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{opt.description}</p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Duration */}
-        <div className="space-y-2">
-          <p className="text-sm font-medium">② Durée</p>
-          <div className="grid grid-cols-3 gap-2">
-            {BOOST_DURATIONS.map(d => (
-              <button key={d} type="button" onClick={() => setDays(d)}
-                className={`flex flex-col items-center py-2 rounded-lg border-2 text-xs font-medium transition-all ${
-                  days === d ? 'border-primary bg-primary/5 text-primary' : 'border-border text-muted-foreground hover:border-primary/40'
-                }`}>
-                <span className="text-sm font-bold">{d}</span>
-                <span>jours</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Summary */}
-        <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 space-y-1 text-sm">
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Placement</span>
-            <span className="font-medium">{selected.label} · {days}j</span>
-          </div>
-          <div className="flex justify-between items-center border-t border-amber-200 pt-1.5 mt-1">
-            <span className="text-muted-foreground">À régler</span>
-            <span className="font-bold text-lg text-amber-700">{new Intl.NumberFormat('fr-FR').format(totalXof)} FCFA</span>
-          </div>
-        </div>
-
-        {/* Payment method */}
-        <div className="space-y-2">
-          <p className="text-sm font-medium">③ Payez maintenant via</p>
-          <div className="grid grid-cols-2 gap-2">
-            {PAYMENT_METHODS.filter(m => m.available).concat(PAYMENT_METHODS.filter(m => !m.available)).map(m => (
-              <button key={m.key} type="button"
-                onClick={() => m.available && setPaymentMethod(m.key)}
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg border-2 text-xs font-medium transition-all text-left ${
-                  !m.available
-                    ? 'border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed'
-                    : paymentMethod === m.key
-                    ? 'border-primary bg-primary/5 text-primary'
-                    : 'border-border text-muted-foreground hover:border-primary/40'
-                }`}>
-                <span className="flex-1">{m.label}</span>
-                {!m.available && <span className="text-[9px] text-muted-foreground/50">Bientôt</span>}
-              </button>
-            ))}
-          </div>
-          {!PAYMENT_METHODS.some(m => m.available) && (
-            <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg px-3 py-2">
-              Les paiements en ligne arrivent bientôt. En attendant, contactez-nous sur WhatsApp pour procéder au paiement manuel.
-            </p>
-          )}
-        </div>
-
-        {/* Transaction reference */}
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium">④ Référence de transaction</label>
-          <Input
-            placeholder="Ex: CI240803-XXXXXX"
-            value={reference}
-            onChange={e => setReference(e.target.value)}
-            className="h-9 text-sm"
-          />
-          <p className="text-xs text-muted-foreground">Recopiez la référence reçue par SMS après votre paiement.</p>
-        </div>
-
-        {/* Info */}
-        <div className="rounded-xl bg-muted/60 border px-4 py-3 text-xs text-muted-foreground space-y-1">
-          <p className="font-medium text-foreground">Comment ça marche ?</p>
-          <p>1. Effectuez le paiement via votre opérateur.</p>
-          <p>2. Entrez la référence ci-dessus et soumettez.</p>
-          <p>3. Notre équipe valide votre paiement sous 24h et active le boost.</p>
-        </div>
-
-        <div className="flex gap-2">
-          <Button variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>Annuler</Button>
+        {/* Footer — sticky, mirrors SellPage */}
+        <div className="px-6 py-4 border-t flex-shrink-0 flex gap-3 bg-card">
+          <Button variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>
+            Annuler
+          </Button>
           <Button
-            className="flex-1 bg-amber-500 hover:bg-amber-600 text-white gap-1.5"
+            className="flex-1 bg-amber-500 hover:bg-amber-600 text-white gap-2"
             onClick={handleBoost}
             disabled={!canSubmit}
           >
             {isPending
-              ? <><Zap className="w-4 h-4 animate-pulse" />Envoi…</>
+              ? <><Zap className="w-4 h-4 animate-pulse" />Envoi en cours…</>
               : <><Zap className="w-4 h-4" />Soumettre la demande</>}
           </Button>
         </div>
-      </div>
-    </div>
+
+      </DialogContent>
+    </Dialog>
   );
 }
 
