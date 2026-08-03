@@ -116,48 +116,56 @@ export default function MessagesPage() {
           </div>
           <div className="flex-1 overflow-y-auto">
             {conversations.map((conv: any) => {
-              const isMe = (id: number) => id === user?.id;
-              const otherName = conv.otherUser?.name ?? conv.otherUser?.phone ?? 'Utilisateur';
+              const otherName = conv.otherUser?.name ?? 'Utilisateur';
+              const otherInitials = otherName.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2);
               const thumb = conv.listing?.images?.[0];
               const isActive = conv.id === activeId;
               const hasUnread = conv.unreadCount > 0;
+              const isSeller = conv.sellerId === user?.id;
 
               return (
                 <button
                   key={conv.id}
                   onClick={() => setLocation(`/messages/${conv.id}`)}
-                  className={`w-full text-left flex items-center gap-3 px-4 py-3 border-b hover:bg-muted/50 transition-colors ${isActive ? 'bg-primary/5 border-l-2 border-l-primary' : ''}`}
+                  className={`w-full text-left border-b transition-colors hover:bg-muted/40 ${isActive ? 'bg-primary/5 border-l-2 border-l-primary' : ''}`}
                 >
-                  {/* Listing thumbnail */}
-                  <div className="w-12 h-12 rounded-lg overflow-hidden flex-shrink-0 bg-muted">
-                    {thumb
-                      ? <img src={thumb} alt="" className="w-full h-full object-cover" />
-                      : <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">🚗</div>
-                    }
-                  </div>
-
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`text-sm truncate ${hasUnread ? 'font-semibold text-foreground' : 'text-foreground'}`}>
-                        {otherName}
-                      </span>
-                      <span className="text-xs text-muted-foreground flex-shrink-0">
-                        {conv.lastMessage ? formatTime(conv.lastMessage.createdAt) : ''}
-                      </span>
+                  {/* Vehicle banner */}
+                  <div className="flex items-center gap-3 px-4 pt-3 pb-2">
+                    <div className="w-16 h-14 rounded-xl overflow-hidden flex-shrink-0 bg-muted border">
+                      {thumb
+                        ? <img src={thumb} alt="" className="w-full h-full object-cover" />
+                        : <div className="w-full h-full flex items-center justify-center text-xl">🚗</div>
+                      }
                     </div>
-                    <p className="text-xs text-muted-foreground truncate mt-0.5">
-                      {conv.listing?.title ?? ''}
-                    </p>
-                    <p className={`text-xs truncate mt-0.5 ${hasUnread ? 'text-foreground font-medium' : 'text-muted-foreground'}`}>
+                    <div className="flex-1 min-w-0">
+                      <p className={`text-sm leading-snug truncate ${hasUnread ? 'font-bold text-foreground' : 'font-semibold text-foreground'}`}>
+                        {conv.listing?.title ?? 'Véhicule'}
+                      </p>
+                      {/* Buyer / seller identity */}
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <div className="w-5 h-5 rounded-full bg-accent/20 flex items-center justify-center flex-shrink-0">
+                          <span className="text-[9px] font-bold text-accent-foreground/70">{otherInitials}</span>
+                        </div>
+                        <span className="text-xs text-muted-foreground truncate">
+                          <span className="font-medium text-foreground/70">{isSeller ? 'Acheteur' : 'Vendeur'} :</span> {otherName}
+                        </span>
+                        {hasUnread && (
+                          <span className="ml-auto flex-shrink-0 w-5 h-5 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
+                            {conv.unreadCount > 9 ? '9+' : conv.unreadCount}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  {/* Last message + time */}
+                  <div className="flex items-center justify-between gap-2 px-4 pb-3">
+                    <p className={`text-xs truncate flex-1 ${hasUnread ? 'text-foreground font-medium' : 'text-muted-foreground'}`}>
                       {conv.lastMessage?.body ?? 'Démarrez la conversation…'}
                     </p>
-                  </div>
-
-                  {hasUnread && (
-                    <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center flex-shrink-0">
-                      {conv.unreadCount > 9 ? '9+' : conv.unreadCount}
+                    <span className="text-[10px] text-muted-foreground flex-shrink-0">
+                      {conv.lastMessage ? formatTime(conv.lastMessage.createdAt) : ''}
                     </span>
-                  )}
+                  </div>
                 </button>
               );
             })}
