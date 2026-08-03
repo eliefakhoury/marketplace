@@ -943,7 +943,10 @@ function MesAnnonces() {
                     <p className="font-semibold text-foreground truncate">{listing.title}</p>
                     <PriceDisplay price={listing.price} className="text-sm mt-0.5" />
                   </div>
-                  <StatusBadge status={listing.status} />
+                  <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                    <StatusBadge status={listing.status} />
+                    {listing.status === 'live' && <ExpiryInfo expiresAt={listing.expiresAt} />}
+                  </div>
                 </div>
                 {listing.rejectionReason && (
                   <p className="text-xs text-red-600 mt-1 line-clamp-1">Motif : {listing.rejectionReason}</p>
@@ -973,7 +976,6 @@ function MesAnnonces() {
                   <span className="flex items-center gap-1 text-xs text-muted-foreground">
                     <MapPin className="w-3 h-3" />{listing.location}
                   </span>
-                  {listing.status === 'live' && <ExpiryInfo expiresAt={listing.expiresAt} />}
                   {listing.status === 'live' && listing.isFeatured && listing.featuredUntil && new Date(listing.featuredUntil) > new Date() && (
                     <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold border border-amber-200">
                       <Star className="w-3 h-3" />À la une
