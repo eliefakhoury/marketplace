@@ -430,6 +430,24 @@ router.delete("/listings/:listingId/save", requireAuth, async (req, res): Promis
 });
 
 // POST /listings/:id/view
+// POST /listings/:listingId/confirm-available — seller confirms vehicle is still for sale
+router.post("/listings/:listingId/confirm-available", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const raw = Array.isArray(req.params.listingId) ? req.params.listingId[0] : req.params.listingId;
+  const listingId = parseInt(raw, 10);
+  if (isNaN(listingId)) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  const [updated] = await db
+    .update(listingsTable)
+    .set({ availabilityCheckSentAt: null })
+    .where(and(eq(listingsTable.id, listingId), eq(listingsTable.userId, user.id)))
+    .returning();
+
+  if (!updated) { res.status(404).json({ error: "Listing not found" }); return; }
+  req.log.info({ listingId, userId: user.id }, "Listing availability confirmed by seller");
+  res.json({ ok: true });
+});
+
 router.post("/listings/:listingId/view", async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.listingId) ? req.params.listingId[0] : req.params.listingId;
   const listingId = parseInt(raw, 10);

@@ -819,6 +819,20 @@ function MesAnnonces() {
     });
   };
 
+  const handleConfirmAvailable = async (id: number) => {
+    const token = localStorage.getItem('automoto_token') ?? '';
+    try {
+      await fetch(`/api/listings/${id}/confirm-available`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      refetch();
+      toast({ title: 'Disponibilité confirmée', description: 'Merci, votre annonce reste en ligne.' });
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    }
+  };
+
   const filters = [
     { key: 'all',      label: 'Toutes' },
     { key: 'live',     label: 'En ligne' },
@@ -912,6 +926,24 @@ function MesAnnonces() {
                 </div>
                 {listing.rejectionReason && (
                   <p className="text-xs text-red-600 mt-1 line-clamp-1">Motif : {listing.rejectionReason}</p>
+                )}
+                {listing.availabilityCheckSentAt && listing.status === 'live' && (
+                  <div className="mt-2 flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
+                    <p className="text-xs text-amber-800 font-medium flex-1">Ce véhicule est-il toujours à vendre ?</p>
+                    <button
+                      onClick={() => handleConfirmAvailable(listing.id)}
+                      className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 px-2 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 transition-colors"
+                    >
+                      Oui
+                    </button>
+                    <button
+                      onClick={() => handleDelete(listing.id, listing.title)}
+                      className="text-xs font-semibold text-red-600 hover:text-red-700 px-2 py-0.5 rounded bg-red-50 hover:bg-red-100 transition-colors"
+                    >
+                      Retirer
+                    </button>
+                  </div>
                 )}
                 <div className="flex items-center gap-3 mt-2 flex-wrap">
                   <span className="flex items-center gap-1 text-xs text-muted-foreground">

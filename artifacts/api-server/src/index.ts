@@ -1,6 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { startExpiryChecker } from "./lib/listingExpiry";
+import { startAvailabilityChecker } from "./lib/listingAvailabilityChecker";
 
 const rawPort = process.env["PORT"];
 
@@ -24,4 +25,5 @@ app.listen(port, (err) => {
 
   logger.info({ port }, "Server listening");
   startExpiryChecker();
+  startAvailabilityChecker();
 });
