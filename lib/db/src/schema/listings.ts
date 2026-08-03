@@ -34,6 +34,7 @@ export const listingsTable = pgTable("listings", {
   vehicleType: vehicleTypeEnum("vehicle_type").notNull(),
   condition: conditionEnum("condition").notNull(),
   fuelType: fuelTypeEnum("fuel_type"),
+  engineSize: text("engine_size"),
   description: text("description"),
   images: text("images").array().notNull().default([]),
   features: text("features").array().notNull().default([]),

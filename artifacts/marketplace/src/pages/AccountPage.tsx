@@ -569,6 +569,9 @@ function OfferModal({ listing, onClose, onSaved }: { listing: any; onClose: () =
   );
 }
 
+const ENGINE_SIZES_CAR  = ['660','1000','1200','1300','1400','1500','1600','1800','2000','2200','2500','2700','3000','3500','4000','4500','5000+'];
+const ENGINE_SIZES_MOTO = ['50','100','110','125','150','200','250','300','400','500','600','750','1000+'];
+
 // ── EditListingModal ──────────────────────────────────────────────────────────
 function EditListingModal({
   listing,
@@ -593,6 +596,7 @@ function EditListingModal({
     vehicleType: listing.vehicleType ?? 'car',
     condition:   listing.condition ?? 'used',
     fuelType:    listing.fuelType ?? 'essence',
+    engineSize:  listing.engineSize ?? '',
     description: listing.description ?? '',
   });
   const [features, setFeatures] = useState<string[]>(listing.features ?? []);
@@ -685,6 +689,7 @@ function EditListingModal({
           vehicleType: form.vehicleType as any,
           condition:   form.condition as any,
           fuelType:    form.vehicleType !== 'ev' ? form.fuelType as any : null,
+          engineSize:  form.vehicleType !== 'ev' ? (form.engineSize || undefined) : null,
           description: form.description,
           features,
           paymentMethods,
@@ -842,6 +847,19 @@ function EditListingModal({
                           <SelectItem value="hybride">Hybride</SelectItem>
                           <SelectItem value="gpl">GPL</SelectItem>
                           <SelectItem value="autre">Autre</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                  {form.vehicleType !== 'ev' && (
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-medium">Cylindrée</label>
+                      <Select value={form.engineSize} onValueChange={v => setForm(f => ({ ...f, engineSize: v }))}>
+                        <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
+                        <SelectContent>
+                          {(form.vehicleType === 'motorbike' ? ENGINE_SIZES_MOTO : ENGINE_SIZES_CAR).map(s => (
+                            <SelectItem key={s} value={s}>{s} cc</SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>

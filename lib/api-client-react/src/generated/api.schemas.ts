@@ -176,6 +176,11 @@ export interface Listing {
   condition: ListingCondition;
   /** Fuel type — omitted for electric vehicles */
   fuelType?: ListingFuelType;
+  /**
+     * Engine displacement in cc (e.g. "1600") — omitted for electric vehicles
+     * @nullable
+     */
+  engineSize?: string | null;
   /** @nullable */
   description?: string | null;
   images?: string[];
@@ -284,6 +289,8 @@ export interface ListingInput {
   condition: ListingInputCondition;
   /** Fuel type — omit or null for electric vehicles */
   fuelType?: ListingInputFuelType;
+  /** Engine displacement in cc (e.g. "1600") — omit for electric vehicles */
+  engineSize?: string | null;
   description?: string;
   images?: string[];
   /** List of vehicle option codes */
@@ -341,6 +348,8 @@ export interface ListingUpdate {
   videoUrl?: string | null;
   /** Fuel type — omit or null for electric vehicles */
   fuelType?: ListingUpdateFuelType;
+  /** Engine displacement in cc (e.g. "1600") — omit for electric vehicles */
+  engineSize?: string | null;
   /** List of vehicle option codes */
   features?: string[];
   /** Payment methods the seller accepts */

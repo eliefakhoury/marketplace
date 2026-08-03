@@ -1716,6 +1716,9 @@ components:
           enum: [essence, diesel, hybride, gpl, autre]
           nullable: true
           description: Fuel type — omitted for electric vehicles
+        engineSize:
+          type: ["string", "null"]
+          description: Engine displacement in cc (e.g. "1600") — omitted for electric vehicles
         description:
           type: ["string", "null"]
         images:
@@ -1829,6 +1832,10 @@ components:
           enum: [essence, diesel, hybride, gpl, autre]
           nullable: true
           description: Fuel type — omit or null for electric vehicles
+        engineSize:
+          type: string
+          nullable: true
+          description: Engine displacement in cc (e.g. "1600") — omit for electric vehicles
         description:
           type: string
         images:
@@ -1886,6 +1893,10 @@ components:
           enum: [essence, diesel, hybride, gpl, autre]
           nullable: true
           description: Fuel type — omit or null for electric vehicles
+        engineSize:
+          type: string
+          nullable: true
+          description: Engine displacement in cc (e.g. "1600") — omit for electric vehicles
         features:
           type: array
           items:

@@ -22,6 +22,9 @@ import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, St
 const MAX_IMAGES = 10;
 const MAX_VIDEO_MB = 100;
 
+const ENGINE_SIZES_CAR = ['660','1000','1200','1300','1400','1500','1600','1800','2000','2200','2500','2700','3000','3500','4000','4500','5000+'];
+const ENGINE_SIZES_MOTO = ['50','100','110','125','150','200','250','300','400','500','600','750','1000+'];
+
 interface MediaFile {
   id: string;
   file: File;
@@ -69,7 +72,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
     make: '', model: '',
     year: new Date().getFullYear().toString(),
     price: '', minPrice: '', mileage: '', location: '',
-    vehicleType: 'car', condition: 'used', fuelType: 'essence', description: '',
+    vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', description: '',
     durationDays: 30,
   });
   const [features, setFeatures] = useState<string[]>([]);
@@ -157,7 +160,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
   const removeVideo = () => { if (video) URL.revokeObjectURL(video.previewUrl); setVideo(null); };
 
   const reset = () => {
-    setFormData({ make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', description: '', durationDays: 30 });
+    setFormData({ make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', description: '', durationDays: 30 });
     setFeatures([]);
     setPaymentMethods([]);
     setImages([]); setVideo(null); setMainImageId(null);
@@ -186,6 +189,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
             location: formData.location, vehicleType: formData.vehicleType as any,
             condition: formData.condition as any,
             fuelType: formData.vehicleType !== 'ev' ? formData.fuelType as any : undefined,
+            engineSize: formData.vehicleType !== 'ev' ? (formData.engineSize || undefined) : undefined,
             description: formData.description,
             durationDays: formData.durationDays as any,
             features,
@@ -366,6 +370,19 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                           <SelectItem value="hybride">Hybride</SelectItem>
                           <SelectItem value="gpl">GPL</SelectItem>
                           <SelectItem value="autre">Autre</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                  {formData.vehicleType !== 'ev' && (
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-medium">Cylindrée</label>
+                      <Select value={formData.engineSize} onValueChange={v => setFormData(f => ({ ...f, engineSize: v }))}>
+                        <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
+                        <SelectContent>
+                          {(formData.vehicleType === 'motorbike' ? ENGINE_SIZES_MOTO : ENGINE_SIZES_CAR).map(s => (
+                            <SelectItem key={s} value={s}>{s} cc</SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>
