@@ -3,9 +3,28 @@ import { eq, and } from "drizzle-orm";
 import { db, paymentsTable, listingsTable } from "@workspace/db";
 import { PayListingFeeBody, PayPremiumFeatureBody } from "@workspace/api-zod";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
-import { initiate, verifyWebhookSignature, parseWebhook, type MobileMoneyProvider } from "../lib/mobileMoney";
+import {
+  initiate, verifyPayment, verifyWebhookSignature, parseWebhook,
+  DEV_MODE, type MobileMoneyProvider,
+} from "../lib/mobileMoney";
 
 const router: IRouter = Router();
+
+// ── Pricing constants (single source of truth on the server) ─────────────────
+// All prices are integral XOF — no fractional amounts allowed (CinetPay requires integer).
+const BOOST_PRICES: Record<"sponsored_banner" | "top_category", Record<7 | 15 | 30, number>> = {
+  sponsored_banner: { 7: 25_000, 15: 45_000, 30: 80_000 },
+  top_category:     { 7: 15_000, 15: 27_000, 30: 48_000 },
+};
+const ALLOWED_BOOST_DURATIONS = [7, 15, 30] as const;
+const LISTING_FEE_XOF = 10_000;
+
+function computeBoostAmount(
+  featureType: "sponsored_banner" | "top_category",
+  durationDays: 7 | 15 | 30,
+): number {
+  return BOOST_PRICES[featureType][durationDays];
+}
 
 // POST /payments/listing-fee
 router.post("/payments/listing-fee", requireAuth, async (req, res): Promise<void> => {
@@ -18,7 +37,6 @@ router.post("/payments/listing-fee", requireAuth, async (req, res): Promise<void
   const user = (req as AuthenticatedRequest).user;
   const { listingId, reference } = parsed.data;
 
-  // Verify the listing belongs to this user
   const [listing] = await db
     .select()
     .from(listingsTable)
@@ -36,7 +54,7 @@ router.post("/payments/listing-fee", requireAuth, async (req, res): Promise<void
       userId: user.id,
       listingId,
       type: "listing_fee",
-      amount: 10000, // 10,000 XOF
+      amount: LISTING_FEE_XOF,
       currency: "XOF",
       status: "completed",
       reference,
@@ -69,11 +87,15 @@ router.post("/payments/premium", requireAuth, async (req, res): Promise<void> =>
     return;
   }
 
-  // Pricing: sponsored_banner = 25,000 XOF/week, top_category = 15,000 XOF/week
-  const basePrice = featureType === "sponsored_banner" ? 25000 : 15000;
-  const amount = basePrice * (durationDays / 7);
+  // Only allow boosting live listings — prevent sellers from being charged for
+  // listings that are pending, rejected, expired, or already sold.
+  if (listing.status !== "live") {
+    res.status(400).json({ error: "Only live listings can be boosted" });
+    return;
+  }
 
-  // Payment is created as PENDING — admin must approve before the boost activates
+  const amount = computeBoostAmount(featureType as "sponsored_banner" | "top_category", durationDays as 7 | 15 | 30);
+
   const [payment] = await db
     .insert(paymentsTable)
     .values({
@@ -85,7 +107,6 @@ router.post("/payments/premium", requireAuth, async (req, res): Promise<void> =>
       status: "pending",
       reference,
       provider: paymentMethod as any,
-      // store durationDays in externalRef as a simple workaround (no schema change needed)
       externalRef: String(durationDays),
     })
     .returning();
@@ -96,10 +117,17 @@ router.post("/payments/premium", requireAuth, async (req, res): Promise<void> =>
 // POST /payments/mobile-money/initiate
 router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
-  const { listingId, provider, phone, amount, returnUrl } = req.body ?? {};
+  const {
+    listingId,
+    provider,
+    phone,
+    returnUrl,
+    featureType,   // "sponsored_banner" | "top_category" | undefined (listing_fee)
+    durationDays:  rawDuration,
+  } = req.body ?? {};
 
-  if (!listingId || !provider || !phone || !amount) {
-    res.status(400).json({ error: "listingId, provider, phone and amount are required" });
+  if (!listingId || !provider || !phone) {
+    res.status(400).json({ error: "listingId, provider and phone are required" });
     return;
   }
 
@@ -112,43 +140,82 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
 
   if (!listing) { res.status(404).json({ error: "Listing not found" }); return; }
 
-  // Create a pending payment record first so we have an ID for the aggregator
+  // ── Server-side pricing — never trust client-supplied amount ────────────────
+  let paymentType: "listing_fee" | "sponsored_banner" | "top_category" = "listing_fee";
+  let amount: number;
+  let durationDays: number | null = null;
+
+  if (featureType === "sponsored_banner" || featureType === "top_category") {
+    const dur = Number(rawDuration);
+    if (!ALLOWED_BOOST_DURATIONS.includes(dur as any)) {
+      res.status(400).json({
+        error: `durationDays must be one of ${ALLOWED_BOOST_DURATIONS.join(", ")} for boost payments`,
+      });
+      return;
+    }
+    paymentType  = featureType;
+    durationDays = dur;
+    amount       = computeBoostAmount(featureType, dur as 7 | 15 | 30);
+  } else {
+    amount = LISTING_FEE_XOF;
+  }
+
+  // Create a pending payment record — amount and duration are server-computed
   const [payment] = await db
     .insert(paymentsTable)
     .values({
-      userId:   user.id,
-      listingId: Number(listingId),
-      type:     "listing_fee",
-      amount:   Number(amount),
-      currency: "XOF",
-      status:   "pending",
-      provider: provider as MobileMoneyProvider,
+      userId:     user.id,
+      listingId:  Number(listingId),
+      type:       paymentType,
+      amount,
+      currency:   "XOF",
+      status:     "pending",
+      provider:   provider as MobileMoneyProvider,
       payerPhone: String(phone),
+      // Store the server-authoritative durationDays for the webhook to use
+      reference:  durationDays !== null ? String(durationDays) : null,
     })
     .returning();
 
   const baseUrl = `${req.protocol}://${req.get("host")}`;
-  const result = await initiate({
-    internalRef: String(payment.id),
-    provider:    provider as MobileMoneyProvider,
-    phone:       String(phone),
-    amount:      Number(amount),
-    description: `Publication annonce #${listingId} — AutoMoto`,
-    notifyUrl:   `${baseUrl}/api/payments/mobile-money/webhook`,
-    returnUrl:   returnUrl ?? `${baseUrl}/account`,
-  });
+  const description = paymentType === "listing_fee"
+    ? `Publication annonce #${listingId} — AutoMoto`
+    : `Boost "${paymentType === "sponsored_banner" ? "À la une" : "Top catégorie"}" ${durationDays}j — annonce #${listingId}`;
 
-  // Persist the aggregator reference
+  let result;
+  try {
+    result = await initiate({
+      internalRef:    String(payment.id),
+      provider:       provider as MobileMoneyProvider,
+      phone:          String(phone),
+      amount,
+      description,
+      notifyUrl:      `${baseUrl}/api/payments/mobile-money/webhook`,
+      returnUrl:      returnUrl ?? `${baseUrl}/account?boost_pending=1`,
+      devCompleteUrl: `${baseUrl}/api/payments/mobile-money/dev-complete/${payment.id}`,
+    });
+  } catch (err: any) {
+    // Clean up the pending record if the aggregator call fails
+    await db.delete(paymentsTable).where(eq(paymentsTable.id, payment.id));
+    req.log.error({ err: err.message }, "Aggregator initiate failed");
+    res.status(502).json({ error: "Payment gateway error — please try again." });
+    return;
+  }
+
+  // Persist the aggregator payment_token
   await db
     .update(paymentsTable)
     .set({ externalRef: result.externalRef })
     .where(eq(paymentsTable.id, payment.id));
 
-  req.log.info({ paymentId: payment.id, provider, externalRef: result.externalRef }, "Mobile money payment initiated");
+  req.log.info(
+    { paymentId: payment.id, provider, paymentType, amount, externalRef: result.externalRef },
+    "Mobile money payment initiated",
+  );
   res.json({ paymentId: payment.id, externalRef: result.externalRef, redirectUrl: result.redirectUrl });
 });
 
-// POST /payments/mobile-money/webhook  (called by the aggregator, no auth)
+// POST /payments/mobile-money/webhook  (called by CinetPay, no auth)
 router.post("/payments/mobile-money/webhook", async (req, res): Promise<void> => {
   const rawBody = JSON.stringify(req.body);
   const sig     = req.headers["x-token"] as string | undefined;
@@ -161,28 +228,200 @@ router.post("/payments/mobile-money/webhook", async (req, res): Promise<void> =>
   const payload = parseWebhook(req.body);
   if (!payload) { res.status(400).json({ error: "Unrecognised webhook shape" }); return; }
 
-  // Find our payment by aggregator reference
+  // Correlate using our internal payment ID (= the transaction_id we submitted)
+  const paymentId = parseInt(payload.internalId, 10);
+  if (isNaN(paymentId)) { res.status(400).json({ error: "Invalid internalId" }); return; }
+
   const [payment] = await db
     .select()
     .from(paymentsTable)
-    .where(eq(paymentsTable.externalRef, payload.externalRef))
+    .where(eq(paymentsTable.id, paymentId))
     .limit(1);
 
   if (!payment) { res.status(404).json({ error: "Payment not found" }); return; }
 
+  // Idempotency guard: only process when still pending
+  if (payment.status !== "pending") {
+    req.log.info({ paymentId, status: payment.status }, "Webhook ignored — payment already processed");
+    res.json({ ok: true });
+    return;
+  }
+
+  // Always verify via CinetPay's check API before any terminal state transition.
+  // We never trust the webhook body's declared status (completed, failed, cancelled)
+  // because the endpoint is unauthenticated — a forged "REFUSED" could permanently
+  // cancel a legitimate paid payment.  Only dev mode skips this.
+  let confirmedStatus: string;
+  if (DEV_MODE) {
+    confirmedStatus = payload.status;
+  } else {
+    try {
+      const verification = await verifyPayment(payload.internalId);
+      if (!verification) {
+        req.log.warn({ paymentId }, "CinetPay verification returned null — leaving payment pending");
+        res.status(500).json({ error: "Verification unavailable — will retry" });
+        return;
+      }
+      // Derive final status solely from the verified response
+      confirmedStatus = verification.status;
+
+      // Additional integrity checks on the verified data
+      if (verification.status === "completed") {
+        if (verification.amount !== payment.amount) {
+          req.log.warn(
+            { paymentId, expected: payment.amount, got: verification.amount },
+            "CinetPay amount mismatch — marking failed",
+          );
+          confirmedStatus = "failed";
+        } else if (verification.currency !== "XOF") {
+          req.log.warn(
+            { paymentId, currency: verification.currency },
+            "CinetPay currency mismatch — marking failed",
+          );
+          confirmedStatus = "failed";
+        }
+      }
+      // site_id correlation is implicit — API key is site-scoped
+    } catch (err: any) {
+      req.log.error({ paymentId, err: err.message }, "CinetPay verification call failed — leaving payment pending");
+      // Leave payment pending so CinetPay retries the webhook
+      res.status(500).json({ error: "Verification failed — will retry" });
+      return;
+    }
+  }
+
+  // Only transition pending → a terminal status; leave pending if still unresolved
+  if (confirmedStatus === "pending") {
+    req.log.info({ paymentId }, "CinetPay reports payment still pending — no state change");
+    res.json({ ok: true });
+    return;
+  }
+
+  // Atomic compare-and-swap: pending → confirmedStatus.
+  // `.returning()` returns the updated row only when the WHERE matched —
+  // i.e. this callback "won" the race.  Concurrent duplicates get 0 rows
+  // and must NOT activate the boost.
+  const updated = await db
+    .update(paymentsTable)
+    .set({ status: confirmedStatus as "completed" | "failed" | "cancelled", updatedAt: new Date() })
+    .where(and(eq(paymentsTable.id, payment.id), eq(paymentsTable.status, "pending")))
+    .returning({ id: paymentsTable.id });
+
+  const didUpdate = updated.length > 0;
+
+  if (!didUpdate) {
+    req.log.info({ paymentId }, "Webhook ignored — concurrent update already processed this payment");
+    res.json({ ok: true });
+    return;
+  }
+
+  // Only the callback that won the CAS activates the boost.
+  if (confirmedStatus === "completed" && payment.listingId) {
+    if (payment.type === "sponsored_banner" || payment.type === "top_category") {
+      // Re-verify listing is still live before activating — guards against the
+      // edge case where a listing was taken down between initiation and callback.
+      const [currentListing] = await db
+        .select({ id: listingsTable.id, status: listingsTable.status })
+        .from(listingsTable)
+        .where(eq(listingsTable.id, payment.listingId))
+        .limit(1);
+
+      if (!currentListing || currentListing.status !== "live") {
+        req.log.warn(
+          { paymentId, listingId: payment.listingId, listingStatus: currentListing?.status },
+          "Boost activation skipped — listing is no longer live",
+        );
+        // Payment is completed (money received) but boost not applied; admin review needed
+        res.json({ ok: true });
+        return;
+      }
+
+      const durationDays = payment.reference ? parseInt(payment.reference, 10) : 7;
+      const featuredUntil = new Date();
+      featuredUntil.setDate(featuredUntil.getDate() + durationDays);
+
+      const listingUpdate =
+        payment.type === "sponsored_banner"
+          ? { isFeatured: true,    featuredUntil }
+          : { isTopCategory: true, featuredUntil };
+
+      await db
+        .update(listingsTable)
+        .set(listingUpdate)
+        .where(and(eq(listingsTable.id, payment.listingId), eq(listingsTable.status, "live")));
+
+      req.log.info(
+        { paymentId, listingId: payment.listingId, type: payment.type, durationDays, featuredUntil },
+        "Boost auto-activated after successful payment",
+      );
+    }
+  }
+
+  req.log.info({ paymentId, status: confirmedStatus }, "Mobile money webhook processed");
+  res.json({ ok: true });
+});
+
+// GET /payments/mobile-money/dev-complete/:paymentId
+// Dev-only endpoint: simulates a completed CinetPay callback so boosts actually
+// activate during local development without real credentials.
+// Requires authentication and ownership — only the payment owner may call this.
+router.get("/payments/mobile-money/dev-complete/:paymentId", requireAuth, async (req, res): Promise<void> => {
+  if (!DEV_MODE) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+
+  const user      = (req as AuthenticatedRequest).user;
+  const paymentId = parseInt(req.params.paymentId as string, 10);
+  // Always redirect to the account page — never follow caller-supplied URLs
+  const returnUrl = "/account?boost_pending=1";
+
+  if (isNaN(paymentId)) { res.redirect(returnUrl); return; }
+
+  // Ownership check: only the payment owner may trigger dev completion
+  const [payment] = await db
+    .select()
+    .from(paymentsTable)
+    .where(and(
+      eq(paymentsTable.id, paymentId),
+      eq(paymentsTable.userId, user.id),
+      eq(paymentsTable.status, "pending"),
+    ))
+    .limit(1);
+
+  if (!payment) { res.redirect(returnUrl); return; }
+
+  // Conditional update: pending → completed (idempotent)
   await db
     .update(paymentsTable)
-    .set({ status: payload.status, updatedAt: new Date() })
-    .where(eq(paymentsTable.id, payment.id));
+    .set({ status: "completed", updatedAt: new Date() })
+    .where(and(eq(paymentsTable.id, payment.id), eq(paymentsTable.status, "pending")));
 
-  req.log.info({ paymentId: payment.id, status: payload.status }, "Mobile money webhook processed");
-  res.json({ ok: true });
+  // Auto-activate boost
+  if (payment.listingId && (payment.type === "sponsored_banner" || payment.type === "top_category")) {
+    const durationDays = payment.reference ? parseInt(payment.reference, 10) : 7;
+    const featuredUntil = new Date();
+    featuredUntil.setDate(featuredUntil.getDate() + durationDays);
+
+    const listingUpdate =
+      payment.type === "sponsored_banner"
+        ? { isFeatured: true,    featuredUntil }
+        : { isTopCategory: true, featuredUntil };
+
+    await db
+      .update(listingsTable)
+      .set(listingUpdate)
+      .where(eq(listingsTable.id, payment.listingId));
+  }
+
+  req.log.info({ paymentId }, "[DEV] Payment auto-completed");
+  res.redirect(returnUrl);
 });
 
 // GET /payments/mobile-money/status/:paymentId
 router.get("/payments/mobile-money/status/:paymentId", requireAuth, async (req, res): Promise<void> => {
   const user      = (req as AuthenticatedRequest).user;
-  const paymentId = parseInt(req.params.paymentId, 10);
+  const paymentId = parseInt(req.params.paymentId as string, 10);
   if (isNaN(paymentId)) { res.status(400).json({ error: "Invalid paymentId" }); return; }
 
   const [payment] = await db

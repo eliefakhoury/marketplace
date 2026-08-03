@@ -280,7 +280,6 @@ export const createListingBodyMinPriceMin = 0;
 export const createListingBodyMileageMin = 0;
 
 
-
 export const CreateListingBody = zod.object({
   "title": zod.string().min(createListingBodyTitleMin),
   "durationDays": zod.union([zod.literal(7),zod.literal(15),zod.literal(30),zod.literal(60),zod.literal(90)]).describe('How many days the listing stays live before auto-expiring'),
@@ -866,7 +865,6 @@ export const GetDealersResponse = zod.object({
 export const createDealerBodyNameMin = 2;
 
 
-
 export const CreateDealerBody = zod.object({
   "name": zod.string().min(createDealerBodyNameMin),
   "description": zod.string().optional(),
@@ -1190,8 +1188,10 @@ export const PayPremiumFeatureResponse = zod.object({
 export const InitiateMobileMoneyPaymentBody = zod.object({
   "listingId": zod.number(),
   "provider": zod.enum(['wave', 'orange_money', 'mtn_momo', 'moov_money', 'free_money', 'airtel_money', 'prepaid_visa']),
-  "phone": zod.string().describe('Buyer\'s phone number for the mobile money prompt'),
-  "amount": zod.number().describe('Amount in XOF'),
+  "phone": zod.string().describe('Payer\'s phone number for the mobile money prompt'),
+  "amount": zod.number().optional().describe('Amount in XOF — ignored by the server for boost payments (server derives price from featureType + durationDays). Pass 0 or omit when featureType is set.'),
+  "featureType": zod.enum(['sponsored_banner', 'top_category']).optional().describe('Boost type. Omit for a generic listing-fee payment.'),
+  "durationDays": zod.union([zod.literal(7),zod.literal(15),zod.literal(30)]).optional().describe('Boost duration in days. Required when featureType is set.'),
   "returnUrl": zod.string().optional().describe('Browser redirect URL after payment completes')
 })
 
@@ -1742,18 +1742,11 @@ export const AdminGetStatsResponse = zod.object({
  */
 
 
-
-
-
 export const RequestUploadUrlBody = zod.object({
   "name": zod.string().min(1),
   "size": zod.number().min(1),
   "contentType": zod.string().min(1)
 })
-
-
-
-
 
 
 export const RequestUploadUrlResponse = zod.object({

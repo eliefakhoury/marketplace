@@ -1,18 +1,22 @@
 /**
- * Mobile Money Aggregator abstraction layer.
+ * Mobile Money Aggregator abstraction layer — CinetPay implementation.
  *
  * In dev (no AGGREGATOR_API_KEY set) every call is a no-op that logs to
- * console, matching the Twilio graceful-degrade pattern.
+ * console and returns a fake redirect URL pointing to our own dev-complete
+ * endpoint, matching the Twilio graceful-degrade pattern.
  *
- * To connect a real aggregator (CinetPay, Kkiapay, PayDunya, Bizao…):
- *   1. Set AGGREGATOR_API_KEY + AGGREGATOR_SITE_ID in Replit secrets
- *   2. Replace the stub body in `initiate()` with the provider's SDK call
- *   3. Implement `verifyWebhookSignature()` using the provider's secret
+ * Production setup:
+ *   1. Set AGGREGATOR_API_KEY  (CinetPay apikey)
+ *   2. Set AGGREGATOR_SITE_ID  (CinetPay site_id)
+ *   in Replit Secrets, then restart the API Server workflow.
  */
 
 const API_KEY  = process.env.AGGREGATOR_API_KEY;
 const SITE_ID  = process.env.AGGREGATOR_SITE_ID;
-const DEV_MODE = !API_KEY;
+export const DEV_MODE = !API_KEY;
+
+const CINETPAY_CHECKOUT_URL  = "https://api-checkout.cinetpay.com/v2/payment";
+const CINETPAY_VERIFY_URL    = "https://api-checkout.cinetpay.com/v2/payment/check";
 
 export type MobileMoneyProvider =
   | "wave" | "orange_money" | "mtn_momo"
@@ -21,96 +25,204 @@ export type MobileMoneyProvider =
 export interface InitiatePaymentParams {
   internalRef:  string;   // our payments.id cast to string
   provider:     MobileMoneyProvider;
-  phone:        string;   // buyer's phone number
-  amount:       number;   // XOF
+  phone:        string;   // payer's phone number
+  amount:       number;   // XOF — server-computed
   description:  string;
   notifyUrl:    string;   // webhook URL we pass to the aggregator
   returnUrl:    string;   // browser redirect after payment
+  devCompleteUrl: string; // dev-only: used instead of notifyUrl in DEV mode
 }
 
 export interface InitiatePaymentResult {
-  externalRef:  string;   // aggregator transaction ID
+  externalRef:  string;   // aggregator payment_token
   redirectUrl:  string;   // send buyer here to complete payment
 }
 
 export interface WebhookPayload {
-  externalRef:  string;
+  /** Our internal payment ID (= the transaction_id we submitted to CinetPay). */
+  internalId:   string;
   status:       "completed" | "failed" | "cancelled";
-  amount:       number;
+  /** Amount reported by the aggregator (XOF). Verify against stored amount. */
+  reportedAmount: number;
   provider:     MobileMoneyProvider;
 }
 
-/** Start a payment with the aggregator. */
+export interface VerifyResult {
+  status:       "completed" | "failed" | "cancelled" | "pending";
+  amount:       number;
+  currency:     string;
+  siteId:       string;
+}
+
+/** Map our provider keys to CinetPay channel strings. */
+function providerToChannel(provider: MobileMoneyProvider): string {
+  const map: Record<MobileMoneyProvider, string> = {
+    wave:         "WAVE_CI",
+    orange_money: "ORANGE_MONEY_CI",
+    mtn_momo:     "MTN",
+    moov_money:   "MOOV",
+    free_money:   "FREE_MONEY_CI",
+    airtel_money: "AIRTEL_MONEY",
+    prepaid_visa: "CREDIT_CARD",
+  };
+  return map[provider] ?? "ALL";
+}
+
+/** Start a payment with CinetPay. */
 export async function initiate(params: InitiatePaymentParams): Promise<InitiatePaymentResult> {
   if (DEV_MODE) {
     const fakeRef = `DEV-${params.internalRef}-${Date.now()}`;
-    console.log("[MobileMoney] DEV — would initiate payment:", {
+    console.log("[MobileMoney] DEV — would initiate CinetPay payment:", {
       ...params,
       apiKey: "***",
     });
     console.log(`[MobileMoney] DEV — fake externalRef: ${fakeRef}`);
-    // In dev we return a redirect URL pointing back at our own return endpoint
-    return { externalRef: fakeRef, redirectUrl: params.returnUrl + `?status=completed&ref=${fakeRef}` };
+    // In dev, redirect to our own dev-complete endpoint so the payment record
+    // is actually updated and the boost activates, simulating a real webhook.
+    return {
+      externalRef: fakeRef,
+      redirectUrl:  params.devCompleteUrl,
+    };
   }
 
-  // ── Real aggregator call goes here ───────────────────────────────────────
-  // Example CinetPay shape — replace with actual SDK / fetch call:
-  //
-  // const res = await fetch("https://api-checkout.cinetpay.com/v2/payment", {
-  //   method: "POST",
-  //   headers: { "Content-Type": "application/json" },
-  //   body: JSON.stringify({
-  //     apikey:        API_KEY,
-  //     site_id:       SITE_ID,
-  //     transaction_id: params.internalRef,
-  //     amount:        params.amount,
-  //     currency:      "XOF",
-  //     description:   params.description,
-  //     notify_url:    params.notifyUrl,
-  //     return_url:    params.returnUrl,
-  //     customer_phone_number: params.phone,
-  //     channels:      providerToChannel(params.provider),
-  //   }),
-  // });
-  // const json = await res.json();
-  // return { externalRef: json.data.payment_token, redirectUrl: json.data.payment_url };
-  // ─────────────────────────────────────────────────────────────────────────
+  // ── Real CinetPay checkout ────────────────────────────────────────────────
+  const res = await fetch(CINETPAY_CHECKOUT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      apikey:                API_KEY,
+      site_id:               SITE_ID,
+      transaction_id:        params.internalRef,
+      amount:                params.amount,
+      currency:              "XOF",
+      description:           params.description,
+      notify_url:            params.notifyUrl,
+      return_url:            params.returnUrl,
+      customer_phone_number: params.phone,
+      channels:              providerToChannel(params.provider),
+      mode:                  "PRODUCTION",
+    }),
+  });
 
-  throw new Error("Aggregator not configured — set AGGREGATOR_API_KEY and AGGREGATOR_SITE_ID");
+  if (!res.ok) {
+    const text = await res.text().catch(() => res.statusText);
+    throw new Error(`CinetPay checkout error ${res.status}: ${text}`);
+  }
+
+  const json = await res.json() as {
+    code:    string;
+    message: string;
+    data: {
+      payment_token: string;
+      payment_url:   string;
+    };
+  };
+
+  if (json.code !== "201") {
+    throw new Error(`CinetPay error [${json.code}]: ${json.message}`);
+  }
+
+  return {
+    externalRef: json.data.payment_token,
+    redirectUrl: json.data.payment_url,
+  };
 }
 
 /**
- * Verify that an incoming webhook actually came from the aggregator.
- * Returns true in dev. In production, check HMAC / token from the aggregator.
+ * Independently verify a transaction via CinetPay's payment-check API (POST).
+ * Must be called in production before activating any entitlement.
+ * Credentials are sent in the request body — never in the URL.
+ * Returns null in dev mode (verification is skipped there).
  */
-export function verifyWebhookSignature(
-  rawBody: string,
-  signatureHeader: string | undefined,
-): boolean {
-  if (DEV_MODE) return true;
+export async function verifyPayment(
+  internalId: string,
+): Promise<VerifyResult | null> {
+  if (DEV_MODE) return null;
 
-  // Example: CinetPay sends X-Token header equal to API_KEY
-  // return signatureHeader === API_KEY;
-  return signatureHeader === API_KEY;
+  // CinetPay payment-check API requires POST with JSON body
+  const res = await fetch(CINETPAY_VERIFY_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      apikey:         API_KEY,
+      site_id:        SITE_ID,
+      transaction_id: internalId,
+      lang:           "fr",
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`CinetPay verify error ${res.status}: ${res.statusText}`);
+  }
+
+  const json = await res.json() as {
+    code:    string;
+    message: string;
+    data: {
+      /** "ACCEPTED" | "REFUSED" | "CANCELLED" | "PENDING" */
+      status:          string;
+      amount:          number;
+      currency:        string;
+      payment_method?: string;
+      description?:    string;
+      metadata?:       unknown;
+      operator_id?:    string | null;
+      payment_date?:   string;
+    };
+  };
+
+  // CinetPay v2 payment-check API uses data.status with ACCEPTED/REFUSED/CANCELLED
+  const statusMap: Record<string, VerifyResult["status"]> = {
+    ACCEPTED:  "completed",
+    REFUSED:   "failed",
+    CANCELLED: "cancelled",
+    PENDING:   "pending",
+  };
+
+  return {
+    status:   statusMap[String(json.data?.status).toUpperCase()] ?? "pending",
+    amount:   Number(json.data?.amount ?? 0),
+    currency: String(json.data?.currency ?? "XOF"),
+    // site_id is not returned by the check API; verified implicitly via API key auth
+    siteId:   SITE_ID ?? "",
+  };
 }
 
-/** Parse the aggregator's webhook body into a normalised WebhookPayload. */
-export function parseWebhook(body: Record<string, any>): WebhookPayload | null {
-  // Adapt this to whichever aggregator you connect.
-  // CinetPay example shape:
-  //   { cpm_trans_id, cpm_result, cpm_amount, payment_method }
+/**
+ * Log-only header check — CinetPay does not document a stable signing contract.
+ * The real guard is independent payment-check verification before activation.
+ * Returns true always so a missing/unexpected X-Token never blocks a real callback;
+ * callers should log `false` results but still proceed to payment-check verification.
+ */
+export function verifyWebhookSignature(
+  _rawBody: string,
+  _signatureHeader: string | undefined,
+): boolean {
+  return true;
+}
+
+/**
+ * Parse CinetPay's webhook body into a normalised WebhookPayload.
+ *
+ * CinetPay POST shape:
+ *   { cpm_trans_id, cpm_result, cpm_amount, payment_method, cpm_site_id, ... }
+ *
+ * IMPORTANT: `cpm_trans_id` is the `transaction_id` we submitted at checkout
+ * (our internal payment ID), NOT the aggregator's payment_token.
+ */
+export function parseWebhook(body: Record<string, unknown>): WebhookPayload | null {
   if (!body.cpm_trans_id) return null;
 
   const statusMap: Record<string, WebhookPayload["status"]> = {
-    "00": "completed",
-    "REFUSED": "failed",
+    "00":        "completed",
+    "REFUSED":   "failed",
     "CANCELLED": "cancelled",
   };
 
   return {
-    externalRef: body.cpm_trans_id,
-    status:      statusMap[body.cpm_result] ?? "failed",
-    amount:      Number(body.cpm_amount ?? 0),
-    provider:    body.payment_method ?? "wave",
+    internalId:     String(body.cpm_trans_id),
+    status:         statusMap[String(body.cpm_result)] ?? "failed",
+    reportedAmount: Number(body.cpm_amount ?? 0),
+    provider:       (body.payment_method as MobileMoneyProvider) ?? "wave",
   };
 }

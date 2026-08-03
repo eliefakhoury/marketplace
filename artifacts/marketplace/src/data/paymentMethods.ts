@@ -4,12 +4,14 @@ export interface PaymentMethod {
   available: boolean; // false = coming soon
 }
 
+// CinetPay supports Wave, Orange Money, MTN MoMo, Moov Money, and Airtel Money
+// in West Africa. Free Money and prepaid Visa are not yet wired to CinetPay.
 export const PAYMENT_METHODS: PaymentMethod[] = [
-  { key: 'wave',          label: 'Wave',                 available: false },
-  { key: 'orange_money',  label: 'Orange Money',         available: false },
-  { key: 'mtn_momo',      label: 'MTN Mobile Money',     available: false },
-  { key: 'moov_money',    label: 'Moov Money',           available: false },
-  { key: 'free_money',    label: 'Free Money',           available: false },
-  { key: 'airtel_money',  label: 'Airtel Money',         available: false },
+  { key: 'wave',          label: 'Wave',                      available: true  },
+  { key: 'orange_money',  label: 'Orange Money',              available: true  },
+  { key: 'mtn_momo',      label: 'MTN Mobile Money',          available: true  },
+  { key: 'moov_money',    label: 'Moov Money',                available: true  },
+  { key: 'airtel_money',  label: 'Airtel Money',              available: true  },
+  { key: 'free_money',    label: 'Free Money',                available: false },
   { key: 'prepaid_visa',  label: 'Visa / Mastercard prépayée', available: false },
 ];

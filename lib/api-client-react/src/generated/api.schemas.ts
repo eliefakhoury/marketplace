@@ -444,13 +444,21 @@ export const MobileMoneyInitiateInputProvider = {
   prepaid_visa: 'prepaid_visa',
 } as const;
 
+/**
+ * Boost type. Omit for a generic listing-fee payment.
+ */
+export type MobileMoneyInitiateInputFeatureType = typeof MobileMoneyInitiateInputFeatureType[keyof typeof MobileMoneyInitiateInputFeatureType];
 export interface MobileMoneyInitiateInput {
   listingId: number;
   provider: MobileMoneyInitiateInputProvider;
-  /** Buyer's phone number for the mobile money prompt */
+  /** Payer's phone number for the mobile money prompt */
   phone: string;
-  /** Amount in XOF */
-  amount: number;
+  /** Amount in XOF — ignored by the server for boost payments (server derives price from featureType + durationDays). Pass 0 or omit when featureType is set. */
+  amount?: number;
+  /** Boost type. Omit for a generic listing-fee payment. */
+  featureType?: MobileMoneyInitiateInputFeatureType;
+  /** Boost duration in days. Required when featureType is set. */
+  durationDays?: MobileMoneyInitiateInputDurationDays;
   /** Browser redirect URL after payment completes */
   returnUrl?: string;
 }
@@ -956,3 +964,19 @@ export type UnsubscribePushBody = {
   endpoint: string;
 };
 
+
+export const MobileMoneyInitiateInputFeatureType = {
+  sponsored_banner: 'sponsored_banner',
+  top_category: 'top_category',
+} as const;
+
+/**
+ * Boost duration in days. Required when featureType is set.
+ */
+export type MobileMoneyInitiateInputDurationDays = typeof MobileMoneyInitiateInputDurationDays[keyof typeof MobileMoneyInitiateInputDurationDays];
+
+export const MobileMoneyInitiateInputDurationDays = {
+  NUMBER_7: 7,
+  NUMBER_15: 15,
+  NUMBER_30: 30,
+} as const;

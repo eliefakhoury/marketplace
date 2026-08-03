@@ -2046,7 +2046,7 @@ components:
 
     MobileMoneyInitiateInput:
       type: object
-      required: [listingId, provider, phone, amount]
+      required: [listingId, provider, phone]
       properties:
         listingId:
           type: number
@@ -2055,10 +2055,18 @@ components:
           enum: [wave, orange_money, mtn_momo, moov_money, free_money, airtel_money, prepaid_visa]
         phone:
           type: string
-          description: Buyer's phone number for the mobile money prompt
+          description: Payer's phone number for the mobile money prompt
         amount:
           type: number
-          description: Amount in XOF
+          description: "Amount in XOF — ignored by the server for boost payments (server derives price from featureType + durationDays). Pass 0 or omit when featureType is set."
+        featureType:
+          type: string
+          enum: [sponsored_banner, top_category]
+          description: "Boost type. Omit for a generic listing-fee payment."
+        durationDays:
+          type: number
+          enum: [7, 15, 30]
+          description: "Boost duration in days. Required when featureType is set."
         returnUrl:
           type: string
           description: Browser redirect URL after payment completes

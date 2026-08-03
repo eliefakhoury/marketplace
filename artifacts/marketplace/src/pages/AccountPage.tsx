@@ -23,6 +23,7 @@ import {
   Clock, CheckCircle, XCircle, Building2, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle,
   Zap, Star, TrendingUp, Tag, Pencil, Info
 } from 'lucide-react';
+import { useGetMyListings, useDeleteListing, useUpdateMe, useMarkListingAsSold, useRenewListing, useGetListingFees, useInitiateMobileMoneyPayment, useSetListingOffer } from '@workspace/api-client-react';
 
 type Tab = 'annonces' | 'favoris' | 'parametres';
 
@@ -176,37 +177,56 @@ const BOOST_OPTIONS = [
 
 function BoostModal({ listing, onClose, onBoosted }: { listing: any; onClose: () => void; onBoosted: () => void }) {
   const { toast } = useToast();
-  const [type, setType]               = useState<'sponsored_banner' | 'top_category'>('sponsored_banner');
-  const [days, setDays]               = useState<number>(7);
-  const [paymentMethod, setPaymentMethod] = useState<string>('');
-  const [reference, setReference]     = useState('');
-  const { mutate: payPremium, isPending } = usePayPremiumFeature();
+  const { user } = useAuth();
+  const [type, setType]         = useState<'sponsored_banner' | 'top_category'>('sponsored_banner');
+  const [days, setDays]         = useState<number>(7);
+  const [provider, setProvider] = useState<string>('');
+  const [phone, setPhone]       = useState(user?.phone ?? '');
+  const { mutate: initiateMobileMoney, isPending } = useInitiateMobileMoneyPayment();
 
-  const selected = BOOST_OPTIONS.find(o => o.key === type)!;
-  const totalXof = selected.priceXof * (days / 7);
-  const canSubmit = paymentMethod && reference.trim() && !isPending;
+  // Integer pricing lookup — must mirror server-side BOOST_PRICES exactly
+  const BOOST_DURATION_PRICES: Record<string, Record<number, number>> = {
+    sponsored_banner: { 7: 25_000, 15: 45_000, 30: 80_000 },
+    top_category:     { 7: 15_000, 15: 27_000, 30: 48_000 },
+  };
+  const selected    = BOOST_OPTIONS.find(o => o.key === type)!;
+  const totalXof    = BOOST_DURATION_PRICES[type]?.[days] ?? selected.priceXof;
+  const available   = PAYMENT_METHODS.filter(m => m.available);
+  const unavailable = PAYMENT_METHODS.filter(m => !m.available);
+  const canSubmit   = !!provider && !!phone.trim() && !isPending;
 
   const handleBoost = () => {
-    if (!paymentMethod) {
-      toast({ title: 'Mode de paiement requis', description: 'Choisissez votre opérateur mobile money.', variant: 'destructive' });
+    if (!provider) {
+      toast({ title: 'Opérateur requis', description: 'Choisissez votre opérateur mobile money.', variant: 'destructive' });
       return;
     }
-    if (!reference.trim()) {
-      toast({ title: 'Référence requise', description: 'Entrez la référence de transaction reçue après paiement.', variant: 'destructive' });
+    if (!phone.trim()) {
+      toast({ title: 'Numéro requis', description: 'Entrez votre numéro mobile money.', variant: 'destructive' });
       return;
     }
-    payPremium(
-      { data: { listingId: listing.id, featureType: type, durationDays: days, paymentMethod, reference: reference.trim() } },
+
+    initiateMobileMoney(
       {
-        onSuccess: () => {
-          toast({
-            title: '✅ Demande envoyée',
-            description: "Notre équipe vérifie votre paiement et activera le boost sous 24h.",
-          });
-          onBoosted();
-          onClose();
+        data: {
+          listingId:    listing.id,
+          provider:     provider as any,
+          phone:        phone.trim(),
+          // amount sent for schema validation; server derives the authoritative price
+          amount:       totalXof,
+          returnUrl:    `${window.location.origin}/account?boost_pending=1`,
+          featureType:  type as any,
+          durationDays: days as any,
         },
-        onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+      },
+      {
+        onSuccess: (result) => {
+          onBoosted(); // optimistic refresh
+          window.location.href = result.redirectUrl;
+        },
+        onError: (err: any) => {
+          const msg = err?.response?.data?.error ?? "Erreur lors de l'initialisation du paiement.";
+          toast({ title: 'Erreur', description: msg, variant: 'destructive' });
+        },
       },
     );
   };
@@ -215,7 +235,7 @@ function BoostModal({ listing, onClose, onBoosted }: { listing: any; onClose: ()
     <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
       <DialogContent className="max-w-2xl w-full p-0 gap-0 overflow-hidden max-h-[90vh] flex flex-col">
 
-        {/* Header — mirrors SellPage exactly */}
+        {/* Header */}
         <DialogHeader className="px-6 pt-6 pb-4 border-b flex-shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
@@ -285,7 +305,7 @@ function BoostModal({ listing, onClose, onBoosted }: { listing: any; onClose: ()
             <div className="p-6">
               <div className="rounded-xl bg-amber-50 border border-amber-200 px-5 py-4 flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-muted-foreground">Total à régler</p>
+                  <p className="text-sm text-muted-foreground">Total à payer</p>
                   <p className="text-xs text-amber-700 mt-0.5">{selected.label} · {days} jours</p>
                 </div>
                 <span className="text-2xl font-bold text-amber-700">
@@ -294,58 +314,58 @@ function BoostModal({ listing, onClose, onBoosted }: { listing: any; onClose: ()
               </div>
             </div>
 
-            {/* Payment method */}
+            {/* Payment provider */}
             <div className="p-6 space-y-3">
-              <h3 className="font-semibold">③ Mode de paiement</h3>
+              <h3 className="font-semibold">③ Opérateur mobile money</h3>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {PAYMENT_METHODS.filter(m => m.available).concat(PAYMENT_METHODS.filter(m => !m.available)).map(m => (
+                {available.map(m => (
                   <button key={m.key} type="button"
-                    onClick={() => m.available && setPaymentMethod(m.key)}
+                    onClick={() => setProvider(m.key)}
                     className={`flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
-                      !m.available
-                        ? 'border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed'
-                        : paymentMethod === m.key
+                      provider === m.key
                         ? 'border-primary bg-primary/5 text-primary'
                         : 'border-border text-muted-foreground hover:border-primary/40'
                     }`}>
+                    {m.label}
+                  </button>
+                ))}
+                {unavailable.map(m => (
+                  <button key={m.key} type="button" disabled
+                    className="flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed">
                     <span>{m.label}</span>
-                    {!m.available && <span className="text-[10px] text-muted-foreground/50 ml-1">Bientôt</span>}
+                    <span className="text-[10px] text-muted-foreground/50 ml-1">Bientôt</span>
                   </button>
                 ))}
               </div>
-              {!PAYMENT_METHODS.some(m => m.available) && (
-                <p className="text-sm text-muted-foreground bg-muted/50 rounded-lg px-4 py-3">
-                  Les paiements en ligne arrivent bientôt. Contactez-nous sur WhatsApp pour un paiement manuel.
-                </p>
-              )}
             </div>
 
-            {/* Transaction reference */}
+            {/* Phone number */}
             <div className="p-6 space-y-3">
-              <h3 className="font-semibold">④ Référence de transaction</h3>
+              <h3 className="font-semibold">④ Numéro mobile money</h3>
               <Input
-                placeholder="Ex: CI240803-XXXXXX"
-                value={reference}
-                onChange={e => setReference(e.target.value)}
+                placeholder="+225 07 00 00 00 00"
+                value={phone}
+                onChange={e => setPhone(e.target.value)}
                 className="h-10"
+                type="tel"
               />
-              <p className="text-sm text-muted-foreground">Recopiez la référence reçue par SMS après votre paiement.</p>
+              <p className="text-sm text-muted-foreground">Le numéro associé à votre compte mobile money.</p>
             </div>
 
             {/* How it works */}
             <div className="p-6">
               <div className="rounded-xl bg-muted/60 border px-5 py-4 space-y-1.5 text-sm text-muted-foreground">
                 <p className="font-semibold text-foreground">Comment ça marche ?</p>
-                <p>1. Effectuez le paiement via votre opérateur mobile money.</p>
-                <p>2. Entrez la référence de transaction ci-dessus.</p>
-                <p>3. Notre équipe valide votre paiement sous 24h et active le boost.</p>
+                <p>1. Cliquez sur "Payer" — vous serez redirigé vers la page de paiement sécurisée.</p>
+                <p>2. Confirmez le paiement sur votre téléphone.</p>
+                <p>3. Le boost s'active automatiquement dès réception du paiement.</p>
               </div>
             </div>
 
           </div>
         </div>
 
-        {/* Footer — sticky, mirrors SellPage */}
+        {/* Footer — sticky */}
         <div className="px-6 py-4 border-t flex-shrink-0 flex gap-3 bg-card">
           <Button variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>
             Annuler
@@ -356,8 +376,8 @@ function BoostModal({ listing, onClose, onBoosted }: { listing: any; onClose: ()
             disabled={!canSubmit}
           >
             {isPending
-              ? <><Zap className="w-4 h-4 animate-pulse" />Envoi en cours…</>
-              : <><Zap className="w-4 h-4" />Soumettre la demande</>}
+              ? <><Zap className="w-4 h-4 animate-pulse" />Redirection…</>
+              : <><Zap className="w-4 h-4" />Payer {new Intl.NumberFormat('fr-FR').format(totalXof)} FCFA</>}
           </Button>
         </div>
 
@@ -767,7 +787,7 @@ function MesAnnonces() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const { data, isLoading, refetch } = useGetMyListings({ params: { status: statusFilter as any, limit: 50 } });
   const { mutate: deleteListing } = useDeleteListing();
-
+  const { mutate: markSold }      = useMarkListingAsSold();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [renewListing, setRenewListing] = useState<any | null>(null);
@@ -780,6 +800,14 @@ function MesAnnonces() {
     if (!confirm(`⚠️ Supprimer "${title}" ?\n\nCette action est définitive et irréversible. L'annonce sera supprimée immédiatement et ne pourra pas être récupérée.`)) return;
     deleteListing({ listingId: id }, {
       onSuccess: () => { refetch(); toast({ title: 'Annonce supprimée' }); },
+      onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+    });
+  };
+
+  const handleMarkSold = (id: number, title: string) => {
+    if (!confirm(`Marquer "${title}" comme vendu ? Cette action est irréversible.`)) return;
+    markSold({ listingId: id }, {
+      onSuccess: () => { refetch(); toast({ title: '🎉 Vendu !', description: 'Félicitations pour votre vente !' }); },
       onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
     });
   };
@@ -906,6 +934,11 @@ function MesAnnonces() {
                       className="h-8 bg-amber-500 hover:bg-amber-600 text-white text-xs px-2.5 gap-1"
                       onClick={() => setBoostListing(listing)}>
                       <Zap className="w-3 h-3" />Booster
+                    </Button>
+                    <Button size="sm"
+                      className="h-8 bg-green-600 hover:bg-green-700 text-white text-xs px-2.5 gap-1"
+                      onClick={() => handleMarkSold(listing.id, listing.title)}>
+                      <CheckCircle className="w-3 h-3" />Vendu !
                     </Button>
                     <Button size="sm" variant="outline"
                       className="h-8 text-xs px-2.5 gap-1 border-green-600/60 text-green-700 hover:bg-green-50"
@@ -1108,6 +1141,22 @@ export default function AccountPage() {
   const { user } = useAuth();
   const { openSellModal } = useSellModal();
   const [activeTab, setActiveTab] = useState<Tab>('annonces');
+  const { toast } = useToast();
+
+  // Show a toast when the user returns from the CinetPay payment page
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('boost_pending')) {
+      toast({
+        title: '⏳ Paiement en cours de vérification',
+        description: 'Votre boost sera activé automatiquement dès que le paiement sera confirmé.',
+        duration: 8000,
+      });
+      // Clean the query param without a page reload
+      const clean = window.location.pathname;
+      window.history.replaceState({}, '', clean);
+    }
+  }, []);  // eslint-disable-line react-hooks/exhaustive-deps
   const { data: myListings } = useGetMyListings({ params: { status: 'all' as any, limit: 1 } });
   const { data: saved } = useGetSavedListings();
 

@@ -2,3 +2,4 @@
 - [Post-codegen Zod v3 patch](post-codegen-zod-fix.md) — after every orval run, patch api-zod generated file: `sed -i 's/zod\.int()/zod.number().int()/g; s/zod\.url()/zod.string().url()/g'`; also never import zod directly in api-server routes — use @workspace/api-zod schemas
 - [API server Twilio graceful-degrade](twilio-graceful-degrade.md) — Twilio client logs OTP to console when creds missing; no crash in dev
 - [DB composite build required](db-composite-build.md) — lib/db uses composite:true; must run tsc before api-server typecheck resolves exported table names
+- [CinetPay webhook security model](cinetpay-webhook-security.md) — always call payment-check API for ALL terminal transitions; never trust webhook body status
