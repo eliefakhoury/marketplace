@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
-import { db, usersTable, listingsTable } from "@workspace/db";
+import { db, usersTable, listingsTable, deviceTokensTable } from "@workspace/db";
 import { UpdateMeBody } from "@workspace/api-zod";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 
@@ -69,6 +69,36 @@ router.get("/users/:userId/listings", async (req, res): Promise<void> => {
     page,
     limit,
   });
+});
+
+// POST /users/me/device-token  — mobile app registers its Expo push token
+router.post("/users/me/device-token", requireAuth, async (req, res): Promise<void> => {
+  const user  = (req as AuthenticatedRequest).user;
+  const { token, platform } = req.body ?? {};
+  if (!token || typeof token !== "string") {
+    res.status(400).json({ error: "token is required" });
+    return;
+  }
+  // Upsert: if the token already exists for another user it gets re-assigned
+  await db
+    .insert(deviceTokensTable)
+    .values({ userId: user.id, token, platform: platform ?? null })
+    .onConflictDoUpdate({
+      target: deviceTokensTable.token,
+      set: { userId: user.id, platform: platform ?? null },
+    });
+  res.json({ ok: true });
+});
+
+// DELETE /users/me/device-token  — mobile app unregisters on logout
+router.delete("/users/me/device-token", requireAuth, async (req, res): Promise<void> => {
+  const user  = (req as AuthenticatedRequest).user;
+  const { token } = req.body ?? {};
+  if (!token) { res.status(400).json({ error: "token is required" }); return; }
+  await db
+    .delete(deviceTokensTable)
+    .where(and(eq(deviceTokensTable.token, token), eq(deviceTokensTable.userId, user.id)));
+  res.json({ ok: true });
 });
 
 export default router;

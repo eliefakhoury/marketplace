@@ -1,56 +1,105 @@
 /**
  * Background job: expires live listings whose expiresAt has passed,
- * then notifies the seller via WhatsApp asking if they want to renew.
+ * then notifies the seller via WhatsApp + push notification.
+ *
+ * Also sends a 3-day advance warning (once) to give sellers time to renew.
  */
-import { lt, and, isNotNull, eq } from "drizzle-orm";
+import { lt, and, isNotNull, eq, gte, lte } from "drizzle-orm";
 import { db, listingsTable, usersTable } from "@workspace/db";
 import { sendWhatsAppMessage } from "./twilio";
+import { sendPushToUser } from "./pushNotifications";
 import { logger } from "./logger";
 
 const CHECK_INTERVAL_MS = 60 * 60 * 1000; // every hour
+const WARNING_DAYS      = 3;              // send warning this many days before expiry
 
 async function runExpiryCheck(): Promise<void> {
   try {
-    // Find all live listings whose expiry has passed
+    const now = new Date();
+
+    // ── 1. Expire listings whose time has passed ──────────────────────────
     const expired = await db
-      .select({
-        id: listingsTable.id,
-        title: listingsTable.title,
-        userId: listingsTable.userId,
-        phone: usersTable.phone,
-      })
+      .select({ id: listingsTable.id, title: listingsTable.title, userId: listingsTable.userId, phone: usersTable.phone })
       .from(listingsTable)
       .innerJoin(usersTable, eq(listingsTable.userId, usersTable.id))
-      .where(
-        and(
-          eq(listingsTable.status, "live"),
-          isNotNull(listingsTable.expiresAt),
-          lt(listingsTable.expiresAt, new Date()),
-        ),
-      );
+      .where(and(
+        eq(listingsTable.status, "live"),
+        isNotNull(listingsTable.expiresAt),
+        lt(listingsTable.expiresAt, now),
+      ));
 
-    if (expired.length === 0) return;
+    if (expired.length > 0) {
+      logger.info({ count: expired.length }, "Expiring listings");
 
-    logger.info({ count: expired.length }, "Expiring listings");
+      for (const listing of expired) {
+        await db.update(listingsTable)
+          .set({ status: "expired" })
+          .where(eq(listingsTable.id, listing.id));
 
-    // Mark them all expired in one query
-    const ids = expired.map((r) => r.id);
-    for (const id of ids) {
-      await db
-        .update(listingsTable)
-        .set({ status: "expired" })
-        .where(eq(listingsTable.id, id));
+        const msg =
+          `⏰ Votre annonce AutoMoto *"${listing.title}"* a expiré et n'est plus visible.\n\n` +
+          `Souhaitez-vous la renouveler ? Connectez-vous sur AutoMoto et cliquez sur « Renouveler ».`;
+
+        await sendWhatsAppMessage(listing.phone, msg).catch((err) =>
+          logger.warn({ err, listingId: listing.id }, "Failed to send expiry WhatsApp"),
+        );
+
+        await sendPushToUser(listing.userId, {
+          title: "Annonce expirée",
+          body: `Votre annonce "${listing.title}" n'est plus visible. Renouvelez-la maintenant.`,
+          data: { screen: "Account", listingId: listing.id, action: "renew" },
+          badge: 1,
+        }).catch((err) =>
+          logger.warn({ err, listingId: listing.id }, "Failed to send expiry push"),
+        );
+      }
     }
 
-    // Notify each seller
-    for (const listing of expired) {
-      const message =
-        `⏰ Votre annonce AutoMoto *"${listing.title}"* a expiré et n'est plus visible.\n\n` +
-        `Souhaitez-vous la renouveler ? Connectez-vous sur AutoMoto et cliquez sur « Renouveler » depuis votre espace compte.`;
+    // ── 2. Send advance warning for listings expiring in ≤ WARNING_DAYS ──
+    const warningCutoff = new Date(now.getTime() + WARNING_DAYS * 24 * 60 * 60 * 1000);
 
-      await sendWhatsAppMessage(listing.phone, message).catch((err) => {
-        logger.warn({ err, listingId: listing.id }, "Failed to send expiry notification");
-      });
+    const expiringSoon = await db
+      .select({ id: listingsTable.id, title: listingsTable.title, userId: listingsTable.userId, phone: usersTable.phone, expiresAt: listingsTable.expiresAt })
+      .from(listingsTable)
+      .innerJoin(usersTable, eq(listingsTable.userId, usersTable.id))
+      .where(and(
+        eq(listingsTable.status, "live"),
+        eq(listingsTable.expiryWarningSent, false),
+        isNotNull(listingsTable.expiresAt),
+        gte(listingsTable.expiresAt, now),
+        lte(listingsTable.expiresAt, warningCutoff),
+      ));
+
+    if (expiringSoon.length > 0) {
+      logger.info({ count: expiringSoon.length }, "Sending expiry warnings");
+
+      for (const listing of expiringSoon) {
+        const daysLeft = Math.ceil(
+          (listing.expiresAt!.getTime() - now.getTime()) / (24 * 60 * 60 * 1000),
+        );
+        const dayWord = daysLeft <= 1 ? "demain" : `dans ${daysLeft} jours`;
+
+        const msg =
+          `⚠️ Votre annonce AutoMoto *"${listing.title}"* expire *${dayWord}*.\n\n` +
+          `Renouvelez-la dès maintenant pour rester visible.`;
+
+        await sendWhatsAppMessage(listing.phone, msg).catch((err) =>
+          logger.warn({ err, listingId: listing.id }, "Failed to send warning WhatsApp"),
+        );
+
+        await sendPushToUser(listing.userId, {
+          title: `Annonce expire ${dayWord}`,
+          body: `"${listing.title}" — pensez à la renouveler avant qu'elle disparaisse.`,
+          data: { screen: "Account", listingId: listing.id, action: "renew" },
+        }).catch((err) =>
+          logger.warn({ err, listingId: listing.id }, "Failed to send warning push"),
+        );
+
+        // Mark warning sent so we don't repeat it every hour
+        await db.update(listingsTable)
+          .set({ expiryWarningSent: true })
+          .where(eq(listingsTable.id, listing.id));
+      }
     }
   } catch (err) {
     logger.error({ err }, "Listing expiry check failed");
@@ -58,7 +107,6 @@ async function runExpiryCheck(): Promise<void> {
 }
 
 export function startExpiryChecker(): void {
-  // Run once on startup (catches anything missed while server was down)
   runExpiryCheck();
   setInterval(runExpiryCheck, CHECK_INTERVAL_MS);
   logger.info("Listing expiry checker started (interval: 1h)");

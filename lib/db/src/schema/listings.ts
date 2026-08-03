@@ -44,6 +44,7 @@ export const listingsTable = pgTable("listings", {
   featuredUntil: timestamp("featured_until"),
   views: integer("views").notNull().default(0),
   rejectionReason: text("rejection_reason"),
+  expiryWarningSent: boolean("expiry_warning_sent").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
