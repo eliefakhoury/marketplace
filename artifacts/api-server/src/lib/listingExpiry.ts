@@ -103,21 +103,32 @@ async function runExpiryCheck(): Promise<void> {
           .where(eq(listingsTable.id, listing.id));
       }
     }
-    // ── 3. Hard-delete sold/expired listings older than 90 days ─────────
+    // ── 3. Hard-delete stale listings to keep the DB clean ───────────────
+    //   • expired → 90-day window starts from expiresAt, so sellers keep the
+    //               full renewal window before the listing is permanently gone.
+    //   • sold    → 90-day window starts from createdAt (can't be reactivated).
     const purgeThreshold = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
 
-    const purged = await db
-      .delete(listingsTable)
-      .where(
-        and(
-          inArray(listingsTable.status, ["sold", "expired"]),
-          lt(listingsTable.createdAt, purgeThreshold),
-        ),
-      )
-      .returning({ id: listingsTable.id });
+    const [purgedExpired, purgedSold] = await Promise.all([
+      db.delete(listingsTable)
+        .where(and(
+          eq(listingsTable.status, "expired"),
+          isNotNull(listingsTable.expiresAt),
+          lt(listingsTable.expiresAt, purgeThreshold),
+        ))
+        .returning({ id: listingsTable.id }),
 
-    if (purged.length > 0) {
-      logger.info({ count: purged.length }, "Purged old sold/expired listings");
+      db.delete(listingsTable)
+        .where(and(
+          eq(listingsTable.status, "sold"),
+          lt(listingsTable.createdAt, purgeThreshold),
+        ))
+        .returning({ id: listingsTable.id }),
+    ]);
+
+    const totalPurged = purgedExpired.length + purgedSold.length;
+    if (totalPurged > 0) {
+      logger.info({ purgedExpired: purgedExpired.length, purgedSold: purgedSold.length }, "Purged old sold/expired listings");
     }
   } catch (err) {
     logger.error({ err }, "Listing expiry check failed");
