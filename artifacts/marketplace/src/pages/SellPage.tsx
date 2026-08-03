@@ -294,46 +294,6 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                 </div>
               </div>
 
-              {/* ── DURATION ──────────────────────────────────────────────── */}
-              <div className="p-6 space-y-3">
-                <div>
-                  <h3 className="font-semibold">Durée de publication</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">L'annonce est retirée automatiquement et vous recevrez un WhatsApp pour la renouveler.</p>
-                </div>
-                <div className="grid grid-cols-5 gap-2">
-                  {([7, 15, 30, 60, 90] as const).map(days => {
-                    const price = feeMap[days];
-                    const selected = formData.durationDays === days;
-                    return (
-                      <button key={days} type="button" onClick={() => setFormData(f => ({ ...f, durationDays: days }))}
-                        className={`flex flex-col items-center py-2.5 px-1 rounded-xl border-2 text-sm font-medium transition-all ${
-                          selected
-                            ? 'border-primary bg-primary/5 text-primary'
-                            : 'border-border text-muted-foreground hover:border-primary/40'
-                        }`}>
-                        <span className="text-base font-bold">{days}</span>
-                        <span className="text-xs">jours</span>
-                        {price !== undefined && (
-                          <span className={`text-[10px] mt-0.5 leading-tight font-semibold ${selected ? 'text-primary' : 'text-muted-foreground'}`}>
-                            {price === 0 ? 'Gratuit' : new Intl.NumberFormat('fr-FR').format(price)}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Expire le : <span className="font-medium text-foreground">
-                    {new Date(Date.now() + formData.durationDays * 86400000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
-                  </span></span>
-                  {feeMap[formData.durationDays] !== undefined && (
-                    <span className="font-semibold text-foreground">
-                      Frais : {feeMap[formData.durationDays] === 0 ? 'Gratuit' : new Intl.NumberFormat('fr-FR').format(feeMap[formData.durationDays]) + ' FCFA'}
-                    </span>
-                  )}
-                </div>
-              </div>
-
               {/* ── VEHICLE INFO ──────────────────────────────────────────── */}
               <div className="p-6 space-y-4">
                 <h3 className="font-semibold">Informations du véhicule</h3>
@@ -476,6 +436,46 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                     </div>
                   </div>
                 ))}
+              </div>
+
+              {/* ── DURATION ──────────────────────────────────────────────── */}
+              <div className="p-6 space-y-3 border-t">
+                <div>
+                  <h3 className="font-semibold">Durée de publication</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">L'annonce est retirée automatiquement et vous recevrez un WhatsApp pour la renouveler.</p>
+                </div>
+                <div className="grid grid-cols-5 gap-2">
+                  {([7, 15, 30, 60, 90] as const).map(days => {
+                    const price = feeMap[days];
+                    const selected = formData.durationDays === days;
+                    return (
+                      <button key={days} type="button" onClick={() => setFormData(f => ({ ...f, durationDays: days }))}
+                        className={`flex flex-col items-center py-2.5 px-1 rounded-xl border-2 text-sm font-medium transition-all ${
+                          selected
+                            ? 'border-primary bg-primary/5 text-primary'
+                            : 'border-border text-muted-foreground hover:border-primary/40'
+                        }`}>
+                        <span className="text-base font-bold">{days}</span>
+                        <span className="text-xs">jours</span>
+                        {price !== undefined && (
+                          <span className={`text-[10px] mt-0.5 leading-tight font-semibold ${selected ? 'text-primary' : 'text-muted-foreground'}`}>
+                            {price === 0 ? 'Gratuit' : new Intl.NumberFormat('fr-FR').format(price)}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Expire le : <span className="font-medium text-foreground">
+                    {new Date(Date.now() + formData.durationDays * 86400000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                  </span></span>
+                  {feeMap[formData.durationDays] !== undefined && (
+                    <span className="font-semibold text-foreground">
+                      Frais : {feeMap[formData.durationDays] === 0 ? 'Gratuit' : new Intl.NumberFormat('fr-FR').format(feeMap[formData.durationDays]) + ' FCFA'}
+                    </span>
+                  )}
+                </div>
               </div>
 
               {/* ── MODES DE PAIEMENT ─────────────────────────────────────── */}
