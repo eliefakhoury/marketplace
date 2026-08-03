@@ -1017,6 +1017,35 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AdminBoost" }
 
+  /listings/{id}/offer:
+    post:
+      operationId: setListingOffer
+      tags: [listings]
+      summary: Seller — set a price-drop offer (or cancel it by sending a higher price)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: number }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newPrice]
+              properties:
+                newPrice:
+                  type: integer
+                  description: New price in XOF. If lower than current price, an offer is created; if equal or higher, the offer is cleared.
+      responses:
+        "200":
+          description: Updated listing
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Listing" }
+
   /admin/boosts/{id}/reject:
     post:
       operationId: adminRejectBoost
@@ -1664,6 +1693,9 @@ components:
           type: number
         rejectionReason:
           type: ["string", "null"]
+        originalPrice:
+          type: ["integer", "null"]
+          description: Pre-offer price in XOF; non-null means a price-drop offer is active
         createdAt:
           type: string
           format: date-time

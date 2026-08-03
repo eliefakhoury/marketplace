@@ -154,14 +154,14 @@ export const GetUserListingsResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "dealerId": zod.number().nullish(),
+  "dealerId": zod.number().int().nullish(),
   "title": zod.string(),
   "make": zod.string(),
   "model": zod.string(),
   "year": zod.number(),
   "price": zod.number().describe('Price in XOF CFA'),
-  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
-  "mileage": zod.number().nullish().describe('Mileage in km'),
+  "minPrice": zod.number().int().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
+  "mileage": zod.number().int().nullish().describe('Mileage in km'),
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
@@ -177,6 +177,7 @@ export const GetUserListingsResponse = zod.object({
   "featuredUntil": zod.coerce.date().nullish(),
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
+  "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -222,14 +223,14 @@ export const GetListingsResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "dealerId": zod.number().nullish(),
+  "dealerId": zod.number().int().nullish(),
   "title": zod.string(),
   "make": zod.string(),
   "model": zod.string(),
   "year": zod.number(),
   "price": zod.number().describe('Price in XOF CFA'),
-  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
-  "mileage": zod.number().nullish().describe('Mileage in km'),
+  "minPrice": zod.number().int().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
+  "mileage": zod.number().int().nullish().describe('Mileage in km'),
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
@@ -245,6 +246,7 @@ export const GetListingsResponse = zod.object({
   "featuredUntil": zod.coerce.date().nullish(),
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
+  "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -301,14 +303,14 @@ export const CreateListingBody = zod.object({
 export const CreateListingResponse = zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "dealerId": zod.number().nullish(),
+  "dealerId": zod.number().int().nullish(),
   "title": zod.string(),
   "make": zod.string(),
   "model": zod.string(),
   "year": zod.number(),
   "price": zod.number().describe('Price in XOF CFA'),
-  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
-  "mileage": zod.number().nullish().describe('Mileage in km'),
+  "minPrice": zod.number().int().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
+  "mileage": zod.number().int().nullish().describe('Mileage in km'),
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
@@ -324,6 +326,7 @@ export const CreateListingResponse = zod.object({
   "featuredUntil": zod.coerce.date().nullish(),
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
+  "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -345,14 +348,14 @@ export const CreateListingResponse = zod.object({
 export const GetFeaturedListingsResponseItem = zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "dealerId": zod.number().nullish(),
+  "dealerId": zod.number().int().nullish(),
   "title": zod.string(),
   "make": zod.string(),
   "model": zod.string(),
   "year": zod.number(),
   "price": zod.number().describe('Price in XOF CFA'),
-  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
-  "mileage": zod.number().nullish().describe('Mileage in km'),
+  "minPrice": zod.number().int().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
+  "mileage": zod.number().int().nullish().describe('Mileage in km'),
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
@@ -368,6 +371,7 @@ export const GetFeaturedListingsResponseItem = zod.object({
   "featuredUntil": zod.coerce.date().nullish(),
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
+  "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -396,14 +400,14 @@ export const GetRecentListingsQueryParams = zod.object({
 export const GetRecentListingsResponseItem = zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "dealerId": zod.number().nullish(),
+  "dealerId": zod.number().int().nullish(),
   "title": zod.string(),
   "make": zod.string(),
   "model": zod.string(),
   "year": zod.number(),
   "price": zod.number().describe('Price in XOF CFA'),
-  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
-  "mileage": zod.number().nullish().describe('Mileage in km'),
+  "minPrice": zod.number().int().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
+  "mileage": zod.number().int().nullish().describe('Mileage in km'),
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
@@ -419,6 +423,7 @@ export const GetRecentListingsResponseItem = zod.object({
   "featuredUntil": zod.coerce.date().nullish(),
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
+  "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -480,14 +485,14 @@ export const GetMyListingsResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "dealerId": zod.number().nullish(),
+  "dealerId": zod.number().int().nullish(),
   "title": zod.string(),
   "make": zod.string(),
   "model": zod.string(),
   "year": zod.number(),
   "price": zod.number().describe('Price in XOF CFA'),
-  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
-  "mileage": zod.number().nullish().describe('Mileage in km'),
+  "minPrice": zod.number().int().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
+  "mileage": zod.number().int().nullish().describe('Mileage in km'),
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
@@ -503,6 +508,7 @@ export const GetMyListingsResponse = zod.object({
   "featuredUntil": zod.coerce.date().nullish(),
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
+  "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -532,14 +538,14 @@ export const GetListingParams = zod.object({
 export const GetListingResponse = zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "dealerId": zod.number().nullish(),
+  "dealerId": zod.number().int().nullish(),
   "title": zod.string(),
   "make": zod.string(),
   "model": zod.string(),
   "year": zod.number(),
   "price": zod.number().describe('Price in XOF CFA'),
-  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
-  "mileage": zod.number().nullish().describe('Mileage in km'),
+  "minPrice": zod.number().int().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
+  "mileage": zod.number().int().nullish().describe('Mileage in km'),
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
@@ -555,6 +561,7 @@ export const GetListingResponse = zod.object({
   "featuredUntil": zod.coerce.date().nullish(),
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
+  "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -595,14 +602,14 @@ export const UpdateListingBody = zod.object({
 export const UpdateListingResponse = zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "dealerId": zod.number().nullish(),
+  "dealerId": zod.number().int().nullish(),
   "title": zod.string(),
   "make": zod.string(),
   "model": zod.string(),
   "year": zod.number(),
   "price": zod.number().describe('Price in XOF CFA'),
-  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
-  "mileage": zod.number().nullish().describe('Mileage in km'),
+  "minPrice": zod.number().int().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
+  "mileage": zod.number().int().nullish().describe('Mileage in km'),
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
@@ -618,6 +625,7 @@ export const UpdateListingResponse = zod.object({
   "featuredUntil": zod.coerce.date().nullish(),
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
+  "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -655,14 +663,14 @@ export const MarkListingAsSoldParams = zod.object({
 export const MarkListingAsSoldResponse = zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "dealerId": zod.number().nullish(),
+  "dealerId": zod.number().int().nullish(),
   "title": zod.string(),
   "make": zod.string(),
   "model": zod.string(),
   "year": zod.number(),
   "price": zod.number().describe('Price in XOF CFA'),
-  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
-  "mileage": zod.number().nullish().describe('Mileage in km'),
+  "minPrice": zod.number().int().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
+  "mileage": zod.number().int().nullish().describe('Mileage in km'),
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
@@ -678,6 +686,7 @@ export const MarkListingAsSoldResponse = zod.object({
   "featuredUntil": zod.coerce.date().nullish(),
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
+  "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -707,14 +716,14 @@ export const RenewListingBody = zod.object({
 export const RenewListingResponse = zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "dealerId": zod.number().nullish(),
+  "dealerId": zod.number().int().nullish(),
   "title": zod.string(),
   "make": zod.string(),
   "model": zod.string(),
   "year": zod.number(),
   "price": zod.number().describe('Price in XOF CFA'),
-  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
-  "mileage": zod.number().nullish().describe('Mileage in km'),
+  "minPrice": zod.number().int().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
+  "mileage": zod.number().int().nullish().describe('Mileage in km'),
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
@@ -730,6 +739,7 @@ export const RenewListingResponse = zod.object({
   "featuredUntil": zod.coerce.date().nullish(),
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
+  "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -759,14 +769,14 @@ export const AddListingImageBody = zod.object({
 export const AddListingImageResponse = zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "dealerId": zod.number().nullish(),
+  "dealerId": zod.number().int().nullish(),
   "title": zod.string(),
   "make": zod.string(),
   "model": zod.string(),
   "year": zod.number(),
   "price": zod.number().describe('Price in XOF CFA'),
-  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
-  "mileage": zod.number().nullish().describe('Mileage in km'),
+  "minPrice": zod.number().int().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
+  "mileage": zod.number().int().nullish().describe('Mileage in km'),
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
@@ -782,6 +792,7 @@ export const AddListingImageResponse = zod.object({
   "featuredUntil": zod.coerce.date().nullish(),
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
+  "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -1017,14 +1028,14 @@ export const GetDealerListingsResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "dealerId": zod.number().nullish(),
+  "dealerId": zod.number().int().nullish(),
   "title": zod.string(),
   "make": zod.string(),
   "model": zod.string(),
   "year": zod.number(),
   "price": zod.number().describe('Price in XOF CFA'),
-  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
-  "mileage": zod.number().nullish().describe('Mileage in km'),
+  "minPrice": zod.number().int().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
+  "mileage": zod.number().int().nullish().describe('Mileage in km'),
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
@@ -1040,6 +1051,7 @@ export const GetDealerListingsResponse = zod.object({
   "featuredUntil": zod.coerce.date().nullish(),
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
+  "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -1131,7 +1143,7 @@ export const payListingFeeResponseCurrencyDefault = `XOF`;
 export const PayListingFeeResponse = zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "listingId": zod.number().nullish(),
+  "listingId": zod.number().int().nullish(),
   "type": zod.enum(['listing_fee', 'sponsored_banner', 'top_category']),
   "amount": zod.number().describe('Amount in XOF CFA'),
   "currency": zod.string().default(payListingFeeResponseCurrencyDefault),
@@ -1159,7 +1171,7 @@ export const payPremiumFeatureResponseCurrencyDefault = `XOF`;
 export const PayPremiumFeatureResponse = zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "listingId": zod.number().nullish(),
+  "listingId": zod.number().int().nullish(),
   "type": zod.enum(['listing_fee', 'sponsored_banner', 'top_category']),
   "amount": zod.number().describe('Amount in XOF CFA'),
   "currency": zod.string().default(payPremiumFeatureResponseCurrencyDefault),
@@ -1205,7 +1217,7 @@ export const getMobileMoneyPaymentStatusResponseCurrencyDefault = `XOF`;
 export const GetMobileMoneyPaymentStatusResponse = zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "listingId": zod.number().nullish(),
+  "listingId": zod.number().int().nullish(),
   "type": zod.enum(['listing_fee', 'sponsored_banner', 'top_category']),
   "amount": zod.number().describe('Amount in XOF CFA'),
   "currency": zod.string().default(getMobileMoneyPaymentStatusResponseCurrencyDefault),
@@ -1223,7 +1235,7 @@ export const getMyPaymentsResponseCurrencyDefault = `XOF`;
 export const GetMyPaymentsResponseItem = zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "listingId": zod.number().nullish(),
+  "listingId": zod.number().int().nullish(),
   "type": zod.enum(['listing_fee', 'sponsored_banner', 'top_category']),
   "amount": zod.number().describe('Amount in XOF CFA'),
   "currency": zod.string().default(getMyPaymentsResponseCurrencyDefault),
@@ -1315,6 +1327,59 @@ export const AdminApproveBoostResponse = zod.object({
 
 
 /**
+ * @summary Seller — set a price-drop offer (or cancel it by sending a higher price)
+ */
+export const SetListingOfferParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const SetListingOfferBody = zod.object({
+  "newPrice": zod.number().int().describe('New price in XOF. If lower than current price, an offer is created; if equal or higher, the offer is cleared.')
+})
+
+export const SetListingOfferResponse = zod.object({
+  "id": zod.number(),
+  "userId": zod.number(),
+  "dealerId": zod.number().int().nullish(),
+  "title": zod.string(),
+  "make": zod.string(),
+  "model": zod.string(),
+  "year": zod.number(),
+  "price": zod.number().describe('Price in XOF CFA'),
+  "minPrice": zod.number().int().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
+  "mileage": zod.number().int().nullish().describe('Mileage in km'),
+  "location": zod.string().optional(),
+  "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
+  "condition": zod.enum(['new', 'used']),
+  "description": zod.string().nullish(),
+  "images": zod.array(zod.string()).optional(),
+  "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
+  "paymentMethods": zod.array(zod.string()).optional().describe('Payment methods the seller accepts (e.g. wave, orange_money, cash)'),
+  "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
+  "status": zod.enum(['pending', 'live', 'rejected', 'expired']),
+  "expiresAt": zod.coerce.date().nullish().describe('Date at which the listing auto-expires and is removed from live'),
+  "isFeatured": zod.boolean().optional(),
+  "isTopCategory": zod.boolean().optional(),
+  "featuredUntil": zod.coerce.date().nullish(),
+  "views": zod.number().optional(),
+  "rejectionReason": zod.string().nullish(),
+  "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
+  "createdAt": zod.coerce.date(),
+  "seller": zod.object({
+  "id": zod.number(),
+  "name": zod.string().nullish(),
+  "avatarUrl": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+}).optional(),
+  "dealer": zod.object({
+  "id": zod.number().optional(),
+  "name": zod.string().optional(),
+  "logoUrl": zod.string().nullish()
+}).nullish()
+})
+
+
+/**
  * @summary Admin — reject a pending boost request
  */
 export const AdminRejectBoostParams = zod.object({
@@ -1376,14 +1441,14 @@ export const AdminGetListingsResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "dealerId": zod.number().nullish(),
+  "dealerId": zod.number().int().nullish(),
   "title": zod.string(),
   "make": zod.string(),
   "model": zod.string(),
   "year": zod.number(),
   "price": zod.number().describe('Price in XOF CFA'),
-  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
-  "mileage": zod.number().nullish().describe('Mileage in km'),
+  "minPrice": zod.number().int().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
+  "mileage": zod.number().int().nullish().describe('Mileage in km'),
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
@@ -1399,6 +1464,7 @@ export const AdminGetListingsResponse = zod.object({
   "featuredUntil": zod.coerce.date().nullish(),
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
+  "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -1433,14 +1499,14 @@ export const AdminUpdateListingStatusBody = zod.object({
 export const AdminUpdateListingStatusResponse = zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "dealerId": zod.number().nullish(),
+  "dealerId": zod.number().int().nullish(),
   "title": zod.string(),
   "make": zod.string(),
   "model": zod.string(),
   "year": zod.number(),
   "price": zod.number().describe('Price in XOF CFA'),
-  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
-  "mileage": zod.number().nullish().describe('Mileage in km'),
+  "minPrice": zod.number().int().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
+  "mileage": zod.number().int().nullish().describe('Mileage in km'),
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
@@ -1456,6 +1522,7 @@ export const AdminUpdateListingStatusResponse = zod.object({
   "featuredUntil": zod.coerce.date().nullish(),
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
+  "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -1677,7 +1744,7 @@ export const AdminGetStatsResponse = zod.object({
 
 export const RequestUploadUrlBody = zod.object({
   "name": zod.string().min(1),
-  "size": zod.number().min(1),
+  "size": zod.number().int().min(1),
   "contentType": zod.string().min(1)
 })
 
@@ -1687,11 +1754,11 @@ export const RequestUploadUrlBody = zod.object({
 
 
 export const RequestUploadUrlResponse = zod.object({
-  "uploadURL": zod.string(),
+  "uploadURL": zod.string().url(),
   "objectPath": zod.string(),
   "metadata": zod.object({
   "name": zod.string().min(1),
-  "size": zod.number().min(1),
+  "size": zod.number().int().min(1),
   "contentType": zod.string().min(1)
 }).optional()
 })

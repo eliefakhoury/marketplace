@@ -179,6 +179,11 @@ export interface Listing {
   views?: number;
   /** @nullable */
   rejectionReason?: string | null;
+  /**
+     * Pre-offer price in XOF; non-null means a price-drop offer is active
+     * @nullable
+     */
+  originalPrice?: number | null;
   createdAt: string;
   seller?: ListingSeller;
   /** @nullable */
@@ -864,6 +869,11 @@ export const AdminGetBoostsStatus = {
 
 export type AdminGetBoosts200 = {
   items: AdminBoost[];
+};
+
+export type SetListingOfferBody = {
+  /** New price in XOF. If lower than current price, an offer is created; if equal or higher, the offer is cleared. */
+  newPrice: number;
 };
 
 export type AdminGetListingsParams = {

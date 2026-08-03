@@ -20,6 +20,7 @@ interface ListingCardProps {
     model: string;
     year: number;
     price: number;
+    originalPrice?: number | null;
     mileage?: number | null;
     location: string;
     condition: string;
@@ -129,7 +130,7 @@ export default function ListingCard({ listing, hideSave = false }: ListingCardPr
         </h3>
 
         {isAuthenticated
-          ? <PriceDisplay price={listing.price} className="text-xl mb-4" />
+          ? <PriceDisplay price={listing.price} originalPrice={listing.originalPrice} className="text-xl mb-4" />
           : (
             <div className="flex items-center gap-2 mb-4 text-sm text-muted-foreground">
               <Lock className="w-4 h-4" />

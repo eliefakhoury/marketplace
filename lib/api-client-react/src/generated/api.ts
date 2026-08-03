@@ -73,6 +73,7 @@ import type {
   RenewListingBody,
   ReportUserInput,
   SendMessageInput,
+  SetListingOfferBody,
   StartConversationInput,
   SuccessResponse,
   UploadUrlRequest,
@@ -3425,6 +3426,78 @@ export const useAdminApproveBoost = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAdminApproveBoostMutationOptions(options));
+    }
+
+export const getSetListingOfferUrl = (id: number,) => {
+
+
+
+
+  return `/api/listings/${id}/offer`
+}
+
+/**
+ * @summary Seller — set a price-drop offer (or cancel it by sending a higher price)
+ */
+export const setListingOffer = async (id: number,
+    setListingOfferBody: SetListingOfferBody, options?: Parameters<typeof customFetch>[1]): Promise<Listing> => {
+
+  return customFetch<Listing>(getSetListingOfferUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(setListingOfferBody)
+  }
+);}
+
+
+
+
+
+export const getSetListingOfferMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setListingOffer>>, TError,{id: number;data: BodyType<SetListingOfferBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setListingOffer>>, TError,{id: number;data: BodyType<SetListingOfferBody>}, TContext> => {
+
+const mutationKey = ['setListingOffer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setListingOffer>>, {id: number;data: BodyType<SetListingOfferBody>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setListingOffer(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetListingOfferMutationResult = NonNullable<Awaited<ReturnType<typeof setListingOffer>>>
+    export type SetListingOfferMutationBody = BodyType<SetListingOfferBody>
+    export type SetListingOfferMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Seller — set a price-drop offer (or cancel it by sending a higher price)
+ */
+export const useSetListingOffer = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setListingOffer>>, TError,{id: number;data: BodyType<SetListingOfferBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setListingOffer>>,
+        TError,
+        {id: number;data: BodyType<SetListingOfferBody>},
+        TContext
+      > => {
+      return useMutation(getSetListingOfferMutationOptions(options));
     }
 
 export const getAdminRejectBoostUrl = (id: number,) => {

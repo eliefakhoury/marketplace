@@ -3,7 +3,7 @@ import { Link, useLocation } from 'wouter';
 import { useSellModal } from '@/context/SellModalContext';
 import { useAuth } from '@/hooks/useAuth';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
-import { useGetMyListings, useDeleteListing, useUpdateMe, useRenewListing, useGetListingFees, usePayPremiumFeature } from '@workspace/api-client-react';
+import { useGetMyListings, useDeleteListing, useUpdateMe, useRenewListing, useGetListingFees, usePayPremiumFeature, useSetListingOffer } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -17,7 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import {
   User, Heart, Settings, Plus, Trash2, Edit3, Eye,
   Clock, CheckCircle, XCircle, Building2, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle,
-  Zap, Star, TrendingUp
+  Zap, Star, TrendingUp, Tag
 } from 'lucide-react';
 
 type Tab = 'annonces' | 'favoris' | 'parametres';
@@ -384,6 +384,144 @@ function UserAvatar({ user }: { user: { name?: string | null; phone: string } })
 }
 
 // ── Tab: Mes Annonces ──────────────────────────────────────────────────────────
+function OfferModal({ listing, onClose, onSaved }: { listing: any; onClose: () => void; onSaved: () => void }) {
+  const { toast } = useToast();
+  const [newPrice, setNewPrice] = useState<string>(String(listing.price));
+  const { mutate: setOffer, isPending } = useSetListingOffer();
+
+  const numericPrice = parseInt(newPrice.replace(/\s/g, ''), 10);
+  const isLower   = !isNaN(numericPrice) && numericPrice < listing.price;
+  const isHigher  = !isNaN(numericPrice) && numericPrice > (listing.originalPrice ?? listing.price);
+  const isValid   = !isNaN(numericPrice) && numericPrice > 0;
+
+  const handleSubmit = () => {
+    if (!isValid) {
+      toast({ title: 'Prix invalide', variant: 'destructive' });
+      return;
+    }
+    setOffer(
+      { id: listing.id, data: { newPrice: numericPrice } },
+      {
+        onSuccess: () => {
+          if (isLower) {
+            toast({ title: '🏷️ Offre créée !', description: 'Le nouveau prix est affiché avec le prix barré sur l\'annonce.' });
+          } else {
+            toast({ title: 'Prix mis à jour', description: 'L\'offre a été retirée, le nouveau prix est affiché.' });
+          }
+          onSaved();
+        },
+        onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+      },
+    );
+  };
+
+  const hasActiveOffer = listing.originalPrice != null;
+  const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n) + ' FCFA';
+
+  return (
+    <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-md w-full">
+        <DialogHeader>
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
+              <Tag className="w-4 h-4 text-green-700" />
+            </div>
+            <div>
+              <DialogTitle className="text-lg font-bold">Créer une offre</DialogTitle>
+              <DialogDescription className="line-clamp-1">{listing.title}</DialogDescription>
+            </div>
+          </div>
+        </DialogHeader>
+
+        <div className="space-y-4 pt-2">
+          {/* Current price state */}
+          <div className="rounded-xl bg-muted/60 border px-4 py-3 text-sm space-y-1">
+            {hasActiveOffer ? (
+              <>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Prix original</span>
+                  <span className="line-through text-muted-foreground">{fmt(listing.originalPrice)}</span>
+                </div>
+                <div className="flex justify-between font-medium">
+                  <span>Prix actuel (offre)</span>
+                  <span className="text-green-700">{fmt(listing.price)}</span>
+                </div>
+              </>
+            ) : (
+              <div className="flex justify-between font-medium">
+                <span>Prix actuel</span>
+                <span>{fmt(listing.price)}</span>
+              </div>
+            )}
+          </div>
+
+          {/* New price input */}
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium">Nouveau prix (FCFA)</label>
+            <Input
+              type="number"
+              min={1}
+              value={newPrice}
+              onChange={e => setNewPrice(e.target.value)}
+              className="h-10 text-base"
+              placeholder="Ex: 4 500 000"
+            />
+            {isValid && isLower && (
+              <p className="text-xs text-green-700 font-medium flex items-center gap-1">
+                <Tag className="w-3 h-3" />
+                Le badge "Réduit" et le prix barré apparaîtront instantanément sur l'annonce.
+              </p>
+            )}
+            {isValid && isHigher && (
+              <p className="text-xs text-muted-foreground">
+                Le prix augmente — l'offre sera retirée et le nouveau prix affiché normalement.
+              </p>
+            )}
+            {isValid && !isLower && !isHigher && numericPrice !== listing.price && (
+              <p className="text-xs text-muted-foreground">Le prix ne change pas.</p>
+            )}
+          </div>
+
+          {hasActiveOffer && (
+            <button
+              type="button"
+              className="w-full text-sm text-muted-foreground hover:text-destructive underline underline-offset-2 text-left"
+              onClick={() => {
+                setOffer(
+                  { id: listing.id, data: { newPrice: listing.originalPrice } },
+                  {
+                    onSuccess: () => {
+                      toast({ title: 'Offre retirée', description: 'Le prix original est rétabli.' });
+                      onSaved();
+                    },
+                    onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+                  },
+                );
+              }}
+              disabled={isPending}
+            >
+              Retirer l'offre et rétablir le prix original
+            </button>
+          )}
+
+          <div className="flex gap-3 pt-1">
+            <Button variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>
+              Annuler
+            </Button>
+            <Button
+              className="flex-1 bg-green-600 hover:bg-green-700 text-white gap-1.5"
+              onClick={handleSubmit}
+              disabled={!isValid || isPending || numericPrice === listing.price}
+            >
+              {isPending ? 'Enregistrement…' : isLower ? <><Tag className="w-4 h-4" />Créer l'offre</> : 'Mettre à jour'}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function MesAnnonces() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const { data, isLoading, refetch } = useGetMyListings({ params: { status: statusFilter as any, limit: 50 } });
@@ -393,6 +531,7 @@ function MesAnnonces() {
   const [, setLocation] = useLocation();
   const [renewListing, setRenewListing] = useState<any | null>(null);
   const [boostListing, setBoostListing] = useState<any | null>(null);
+  const [offerListing, setOfferListing] = useState<any | null>(null);
   const { openSellModal } = useSellModal();
 
   const handleDelete = (id: number, title: string) => {
@@ -427,6 +566,13 @@ function MesAnnonces() {
           listing={boostListing}
           onClose={() => setBoostListing(null)}
           onBoosted={() => refetch()}
+        />
+      )}
+      {offerListing && (
+        <OfferModal
+          listing={offerListing}
+          onClose={() => setOfferListing(null)}
+          onSaved={() => { refetch(); setOfferListing(null); }}
         />
       )}
       <div className="flex items-center justify-between mb-6">
@@ -511,6 +657,11 @@ function MesAnnonces() {
                       className="h-8 bg-amber-500 hover:bg-amber-600 text-white text-xs px-2.5 gap-1"
                       onClick={() => setBoostListing(listing)}>
                       <Zap className="w-3 h-3" />Booster
+                    </Button>
+                    <Button size="sm" variant="outline"
+                      className="h-8 text-xs px-2.5 gap-1 border-green-600/60 text-green-700 hover:bg-green-50"
+                      onClick={() => setOfferListing(listing)}>
+                      <Tag className="w-3 h-3" />Offre
                     </Button>
                     <Button size="sm" variant="outline"
                       className="h-8 text-xs px-2.5 gap-1 border-primary/40 text-primary hover:bg-primary/5"

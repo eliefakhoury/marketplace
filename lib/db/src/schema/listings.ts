@@ -44,6 +44,8 @@ export const listingsTable = pgTable("listings", {
   featuredUntil: timestamp("featured_until"),
   views: integer("views").notNull().default(0),
   rejectionReason: text("rejection_reason"),
+  /** Set when seller creates a price-drop offer; cleared when price rises back. */
+  originalPrice: integer("original_price"),
   expiryWarningSent: boolean("expiry_warning_sent").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

@@ -106,7 +106,7 @@ export default function ListingDetailPage() {
               </Badge>
               <h1 className="text-2xl font-bold leading-tight mb-2">{listing.title}</h1>
               {isAuthenticated
-                ? <PriceDisplay price={listing.price} className="text-3xl" />
+                ? <PriceDisplay price={listing.price} originalPrice={listing.originalPrice} className="text-3xl" />
                 : (
                   <div className="flex items-center gap-2 text-muted-foreground mt-1">
                     <Lock className="w-4 h-4" />
