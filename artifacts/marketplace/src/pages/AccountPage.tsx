@@ -569,6 +569,7 @@ function EditListingModal({
     location:    listing.location ?? '',
     vehicleType: listing.vehicleType ?? 'car',
     condition:   listing.condition ?? 'used',
+    fuelType:    listing.fuelType ?? 'essence',
     description: listing.description ?? '',
   });
   const [features, setFeatures] = useState<string[]>(listing.features ?? []);
@@ -596,6 +597,7 @@ function EditListingModal({
           location:    form.location,
           vehicleType: form.vehicleType as any,
           condition:   form.condition as any,
+          fuelType:    form.vehicleType !== 'ev' ? form.fuelType as any : null,
           description: form.description,
           features,
           paymentMethods,
@@ -668,6 +670,21 @@ function EditListingModal({
                       </SelectContent>
                     </Select>
                   </div>
+                  {form.vehicleType !== 'ev' && (
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-medium">Carburant *</label>
+                      <Select value={form.fuelType} onValueChange={v => setForm(f => ({ ...f, fuelType: v }))}>
+                        <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="essence">Essence</SelectItem>
+                          <SelectItem value="diesel">Diesel</SelectItem>
+                          <SelectItem value="hybride">Hybride</SelectItem>
+                          <SelectItem value="gpl">GPL</SelectItem>
+                          <SelectItem value="autre">Autre</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Marque *</label>
                     <Select value={form.make} onValueChange={v => setForm(f => ({ ...f, make: v, model: '' }))}>

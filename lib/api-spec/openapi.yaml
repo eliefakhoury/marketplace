@@ -1711,6 +1711,11 @@ components:
         condition:
           type: string
           enum: [new, used]
+        fuelType:
+          type: string
+          enum: [essence, diesel, hybride, gpl, autre]
+          nullable: true
+          description: Fuel type — omitted for electric vehicles
         description:
           type: ["string", "null"]
         images:
@@ -1819,6 +1824,11 @@ components:
         condition:
           type: string
           enum: [new, used]
+        fuelType:
+          type: string
+          enum: [essence, diesel, hybride, gpl, autre]
+          nullable: true
+          description: Fuel type — omit or null for electric vehicles
         description:
           type: string
         images:
@@ -1871,6 +1881,11 @@ components:
           type: string
           nullable: true
           description: Serving URL of the uploaded video
+        fuelType:
+          type: string
+          enum: [essence, diesel, hybride, gpl, autre]
+          nullable: true
+          description: Fuel type — omit or null for electric vehicles
         features:
           type: array
           items:

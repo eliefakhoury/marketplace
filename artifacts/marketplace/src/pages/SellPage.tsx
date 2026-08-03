@@ -73,7 +73,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
     title: '', make: '', model: '',
     year: new Date().getFullYear().toString(),
     price: '', minPrice: '', mileage: '', location: '',
-    vehicleType: 'car', condition: 'used', description: '',
+    vehicleType: 'car', condition: 'used', fuelType: 'essence', description: '',
     durationDays: 30,
   });
   const [features, setFeatures] = useState<string[]>([]);
@@ -150,7 +150,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
   const removeVideo = () => { if (video) URL.revokeObjectURL(video.previewUrl); setVideo(null); };
 
   const reset = () => {
-    setFormData({ title: '', make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', description: '', durationDays: 30 });
+    setFormData({ title: '', make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', description: '', durationDays: 30 });
     setFeatures([]);
     setPaymentMethods([]);
     setImages([]); setVideo(null);
@@ -177,7 +177,9 @@ export default function SellModal({ open, onClose }: SellModalProps) {
             minPrice: formData.minPrice ? parseInt(formData.minPrice) : undefined,
             mileage: formData.mileage ? parseInt(formData.mileage) : undefined,
             location: formData.location, vehicleType: formData.vehicleType as any,
-            condition: formData.condition as any, description: formData.description,
+            condition: formData.condition as any,
+            fuelType: formData.vehicleType !== 'ev' ? formData.fuelType as any : undefined,
+            description: formData.description,
             durationDays: formData.durationDays as any,
             features,
             paymentMethods,
@@ -328,6 +330,21 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                       </SelectContent>
                     </Select>
                   </div>
+                  {formData.vehicleType !== 'ev' && (
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-medium">Carburant *</label>
+                      <Select value={formData.fuelType} onValueChange={v => setFormData(f => ({ ...f, fuelType: v }))}>
+                        <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="essence">Essence</SelectItem>
+                          <SelectItem value="diesel">Diesel</SelectItem>
+                          <SelectItem value="hybride">Hybride</SelectItem>
+                          <SelectItem value="gpl">GPL</SelectItem>
+                          <SelectItem value="autre">Autre</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Marque *</label>
                     <Select

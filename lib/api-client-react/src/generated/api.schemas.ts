@@ -109,6 +109,20 @@ export const ListingCondition = {
   used: 'used',
 } as const;
 
+/**
+ * Fuel type — omitted for electric vehicles
+ */
+export type ListingFuelType = typeof ListingFuelType[keyof typeof ListingFuelType] | null;
+
+
+export const ListingFuelType = {
+  essence: 'essence',
+  diesel: 'diesel',
+  hybride: 'hybride',
+  gpl: 'gpl',
+  autre: 'autre',
+} as const;
+
 export type ListingStatus = typeof ListingStatus[keyof typeof ListingStatus];
 
 
@@ -160,6 +174,8 @@ export interface Listing {
   location?: string;
   vehicleType: ListingVehicleType;
   condition: ListingCondition;
+  /** Fuel type — omitted for electric vehicles */
+  fuelType?: ListingFuelType;
   /** @nullable */
   description?: string | null;
   images?: string[];
@@ -228,6 +244,20 @@ export const ListingInputCondition = {
   used: 'used',
 } as const;
 
+/**
+ * Fuel type — omit or null for electric vehicles
+ */
+export type ListingInputFuelType = typeof ListingInputFuelType[keyof typeof ListingInputFuelType] | null;
+
+
+export const ListingInputFuelType = {
+  essence: 'essence',
+  diesel: 'diesel',
+  hybride: 'hybride',
+  gpl: 'gpl',
+  autre: 'autre',
+} as const;
+
 export interface ListingInput {
   /** @minLength 3 */
   title: string;
@@ -252,6 +282,8 @@ export interface ListingInput {
   location: string;
   vehicleType: ListingInputVehicleType;
   condition: ListingInputCondition;
+  /** Fuel type — omit or null for electric vehicles */
+  fuelType?: ListingInputFuelType;
   description?: string;
   images?: string[];
   /** List of vehicle option codes */
@@ -279,6 +311,20 @@ export const ListingUpdateCondition = {
   used: 'used',
 } as const;
 
+/**
+ * Fuel type — omit or null for electric vehicles
+ */
+export type ListingUpdateFuelType = typeof ListingUpdateFuelType[keyof typeof ListingUpdateFuelType] | null;
+
+
+export const ListingUpdateFuelType = {
+  essence: 'essence',
+  diesel: 'diesel',
+  hybride: 'hybride',
+  gpl: 'gpl',
+  autre: 'autre',
+} as const;
+
 export interface ListingUpdate {
   title?: string;
   make?: string;
@@ -293,6 +339,8 @@ export interface ListingUpdate {
   images?: string[];
   /** Serving URL of the uploaded video */
   videoUrl?: string | null;
+  /** Fuel type — omit or null for electric vehicles */
+  fuelType?: ListingUpdateFuelType;
   /** List of vehicle option codes */
   features?: string[];
   /** Payment methods the seller accepts */
@@ -448,6 +496,25 @@ export const MobileMoneyInitiateInputProvider = {
  * Boost type. Omit for a generic listing-fee payment.
  */
 export type MobileMoneyInitiateInputFeatureType = typeof MobileMoneyInitiateInputFeatureType[keyof typeof MobileMoneyInitiateInputFeatureType];
+
+
+export const MobileMoneyInitiateInputFeatureType = {
+  sponsored_banner: 'sponsored_banner',
+  top_category: 'top_category',
+} as const;
+
+/**
+ * Boost duration in days. Required when featureType is set.
+ */
+export type MobileMoneyInitiateInputDurationDays = typeof MobileMoneyInitiateInputDurationDays[keyof typeof MobileMoneyInitiateInputDurationDays];
+
+
+export const MobileMoneyInitiateInputDurationDays = {
+  NUMBER_7: 7,
+  NUMBER_15: 15,
+  NUMBER_30: 30,
+} as const;
+
 export interface MobileMoneyInitiateInput {
   listingId: number;
   provider: MobileMoneyInitiateInputProvider;
@@ -964,19 +1031,3 @@ export type UnsubscribePushBody = {
   endpoint: string;
 };
 
-
-export const MobileMoneyInitiateInputFeatureType = {
-  sponsored_banner: 'sponsored_banner',
-  top_category: 'top_category',
-} as const;
-
-/**
- * Boost duration in days. Required when featureType is set.
- */
-export type MobileMoneyInitiateInputDurationDays = typeof MobileMoneyInitiateInputDurationDays[keyof typeof MobileMoneyInitiateInputDurationDays];
-
-export const MobileMoneyInitiateInputDurationDays = {
-  NUMBER_7: 7,
-  NUMBER_15: 15,
-  NUMBER_30: 30,
-} as const;

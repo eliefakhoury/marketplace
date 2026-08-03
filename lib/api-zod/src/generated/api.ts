@@ -165,6 +165,7 @@ export const GetUserListingsResponse = zod.object({
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
+  "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -234,6 +235,7 @@ export const GetListingsResponse = zod.object({
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
+  "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -280,6 +282,7 @@ export const createListingBodyMinPriceMin = 0;
 export const createListingBodyMileageMin = 0;
 
 
+
 export const CreateListingBody = zod.object({
   "title": zod.string().min(createListingBodyTitleMin),
   "durationDays": zod.union([zod.literal(7),zod.literal(15),zod.literal(30),zod.literal(60),zod.literal(90)]).describe('How many days the listing stays live before auto-expiring'),
@@ -292,6 +295,7 @@ export const CreateListingBody = zod.object({
   "location": zod.string(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
+  "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omit or null for electric vehicles'),
   "description": zod.string().optional(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes'),
@@ -313,6 +317,7 @@ export const CreateListingResponse = zod.object({
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
+  "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -358,6 +363,7 @@ export const GetFeaturedListingsResponseItem = zod.object({
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
+  "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -410,6 +416,7 @@ export const GetRecentListingsResponseItem = zod.object({
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
+  "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -495,6 +502,7 @@ export const GetMyListingsResponse = zod.object({
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
+  "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -548,6 +556,7 @@ export const GetListingResponse = zod.object({
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
+  "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -596,6 +605,7 @@ export const UpdateListingBody = zod.object({
   "description": zod.string().optional(),
   "images": zod.array(zod.string()).optional(),
   "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video'),
+  "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omit or null for electric vehicles'),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes'),
   "paymentMethods": zod.array(zod.string()).optional().describe('Payment methods the seller accepts'),
   "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private)')
@@ -615,6 +625,7 @@ export const UpdateListingResponse = zod.object({
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
+  "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -676,6 +687,7 @@ export const MarkListingAsSoldResponse = zod.object({
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
+  "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -729,6 +741,7 @@ export const RenewListingResponse = zod.object({
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
+  "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -782,6 +795,7 @@ export const AddListingImageResponse = zod.object({
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
+  "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -863,6 +877,7 @@ export const GetDealersResponse = zod.object({
  * @summary Register a new dealership
  */
 export const createDealerBodyNameMin = 2;
+
 
 
 export const CreateDealerBody = zod.object({
@@ -1040,6 +1055,7 @@ export const GetDealerListingsResponse = zod.object({
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
+  "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -1354,6 +1370,7 @@ export const SetListingOfferResponse = zod.object({
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
+  "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -1455,6 +1472,7 @@ export const AdminGetListingsResponse = zod.object({
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
+  "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -1513,6 +1531,7 @@ export const AdminUpdateListingStatusResponse = zod.object({
   "location": zod.string().optional(),
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
   "condition": zod.enum(['new', 'used']),
+  "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -1742,11 +1761,18 @@ export const AdminGetStatsResponse = zod.object({
  */
 
 
+
+
+
 export const RequestUploadUrlBody = zod.object({
   "name": zod.string().min(1),
   "size": zod.number().min(1),
   "contentType": zod.string().min(1)
 })
+
+
+
+
 
 
 export const RequestUploadUrlResponse = zod.object({
