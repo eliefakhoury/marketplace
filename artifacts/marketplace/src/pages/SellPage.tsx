@@ -8,7 +8,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle } from 'lucide-react';
-import { customFetch } from '@workspace/api-client-react';
 
 const MAX_IMAGES = 10;
 const MAX_VIDEO = 1;

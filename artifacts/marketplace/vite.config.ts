@@ -64,6 +64,14 @@ export default defineConfig({
     outDir: path.resolve(import.meta.dirname, 'dist/public'),
     emptyOutDir: true,
   },
+  optimizeDeps: {
+    include: [
+      '@uppy/core',
+      '@uppy/aws-s3',
+      '@uppy/dashboard',
+      '@uppy/react',
+    ],
+  },
   server: {
     port,
     strictPort: true,
