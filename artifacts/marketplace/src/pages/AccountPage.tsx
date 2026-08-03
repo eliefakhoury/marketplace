@@ -22,8 +22,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   User, Heart, Settings, Plus, Trash2, Edit3, Eye,
-  Clock, CheckCircle, XCircle, Building2, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle,
-  Zap, Star, TrendingUp, Tag, Pencil, Info, Loader2, ImagePlus, X, AlertCircle
+  Clock, CheckCircle, XCircle, Building2, ChevronLeft, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle,
+  Zap, Star, TrendingUp, Tag, Pencil, Info, Loader2, ImagePlus, X, AlertCircle, GripVertical
 } from 'lucide-react';
 
 type Tab = 'annonces' | 'favoris' | 'parametres';
@@ -603,12 +603,19 @@ function EditListingModal({
   const [done, setDone] = useState(false);
 
   // ── Image management ────────────────────────────────────────────────────
-  const [existingImages, setExistingImages] = useState<string[]>(listing.images ?? []);
-  const [newImages, setNewImages] = useState<MediaFile[]>([]);
+  type PhotoSlot =
+    | { kind: 'existing'; url: string }
+    | { kind: 'new'; mf: MediaFile };
+
+  const [photos, setPhotos] = useState<PhotoSlot[]>(
+    (listing.images ?? []).map((url: string) => ({ kind: 'existing' as const, url })),
+  );
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const dragIndexRef = useRef<number | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const token = localStorage.getItem('automoto_token') ?? '';
 
-  const totalImageCount = existingImages.length + newImages.length;
+  const totalImageCount = photos.length;
 
   const uploadMedia = useCallback(async (mf: MediaFile, update: (u: Partial<MediaFile>) => void) => {
     update({ status: 'uploading', progress: 10 });
@@ -636,25 +643,60 @@ function EditListingModal({
       previewUrl: URL.createObjectURL(f), objectPath: null,
       status: 'pending' as const, progress: 0,
     }));
-    setNewImages(prev => [...prev, ...newFiles]);
+    setPhotos(prev => [...prev, ...newFiles.map(mf => ({ kind: 'new' as const, mf }))]);
     for (const mf of newFiles) {
-      uploadMedia(mf, u => setNewImages(prev => prev.map(x => x.id === mf.id ? { ...x, ...u } : x)));
+      uploadMedia(mf, u =>
+        setPhotos(prev => prev.map(slot =>
+          slot.kind === 'new' && slot.mf.id === mf.id
+            ? { kind: 'new', mf: { ...slot.mf, ...u } }
+            : slot,
+        )),
+      );
     }
   }, [totalImageCount, uploadMedia]);
 
-  const removeExistingImage = (url: string) => {
-    setExistingImages(prev => prev.filter(u => u !== url));
-  };
-
-  const removeNewImage = (id: string) => {
-    setNewImages(prev => {
-      const r = prev.find(x => x.id === id);
-      if (r) URL.revokeObjectURL(r.previewUrl);
-      return prev.filter(x => x.id !== id);
+  const removePhoto = (index: number) => {
+    setPhotos(prev => {
+      const slot = prev[index];
+      if (slot.kind === 'new') URL.revokeObjectURL(slot.mf.previewUrl);
+      return prev.filter((_, i) => i !== index);
     });
   };
 
-  const anyUploading = newImages.some(m => m.status === 'uploading' || m.status === 'pending');
+  const movePhoto = (from: number, to: number) => {
+    if (to < 0 || to >= photos.length) return;
+    setPhotos(prev => {
+      const next = [...prev];
+      const [item] = next.splice(from, 1);
+      next.splice(to, 0, item);
+      return next;
+    });
+  };
+
+  // Drag-and-drop handlers
+  const handleDragStart = (e: React.DragEvent, idx: number) => {
+    dragIndexRef.current = idx;
+    e.dataTransfer.effectAllowed = 'move';
+  };
+  const handleDragOver = (e: React.DragEvent, idx: number) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    setDragOverIdx(idx);
+  };
+  const handleDragLeave = () => setDragOverIdx(null);
+  const handleDrop = (e: React.DragEvent, idx: number) => {
+    e.preventDefault();
+    setDragOverIdx(null);
+    if (dragIndexRef.current === null || dragIndexRef.current === idx) return;
+    movePhoto(dragIndexRef.current, idx);
+    dragIndexRef.current = null;
+  };
+  const handleDragEnd = () => {
+    dragIndexRef.current = null;
+    setDragOverIdx(null);
+  };
+
+  const anyUploading = photos.some(s => s.kind === 'new' && (s.mf.status === 'uploading' || s.mf.status === 'pending'));
   // ─────────────────────────────────────────────────────────────────────────
 
   const toggleFeature = (key: string) =>
@@ -668,10 +710,12 @@ function EditListingModal({
       toast({ title: 'Upload en cours', description: 'Attendez la fin des uploads avant de sauvegarder.', variant: 'destructive' });
       return;
     }
-    const doneNewImages = newImages
-      .filter(m => m.status === 'done' && m.objectPath)
-      .map(m => `/api/storage${m.objectPath}`);
-    const finalImages = [...existingImages, ...doneNewImages];
+    const finalImages = photos
+      .filter(s =>
+        s.kind === 'existing' ||
+        (s.kind === 'new' && s.mf.status === 'done' && s.mf.objectPath),
+      )
+      .map(s => s.kind === 'existing' ? s.url : `/api/storage${s.mf.objectPath!}`);
 
     updateListing(
       {
@@ -744,50 +788,94 @@ function EditListingModal({
                   <p className="text-sm text-muted-foreground">Aucune photo. Ajoutez jusqu'à {MAX_LISTING_IMAGES} photos.</p>
                 )}
 
-                <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                  {/* Existing images */}
-                  {existingImages.map((url, idx) => (
-                    <div key={url} className={`relative aspect-square rounded-lg overflow-hidden bg-muted group border-2 ${idx === 0 ? 'border-primary' : 'border-border'}`}>
-                      <img src={url} alt="" className="w-full h-full object-cover" />
-                      {idx === 0 && existingImages.length + newImages.length > 1 && (
-                        <span className="absolute bottom-0 left-0 right-0 text-center text-[9px] font-semibold bg-primary/80 text-white py-0.5 leading-tight">
-                          Principale
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => removeExistingImage(url)}
-                        className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ))}
+                {photos.length > 1 && (
+                  <p className="text-xs text-muted-foreground flex items-center gap-1">
+                    <GripVertical className="w-3 h-3 flex-shrink-0" />
+                    Glissez-déposez pour réorganiser · La 1ère photo sera la photo principale.
+                  </p>
+                )}
 
-                  {/* New images being uploaded */}
-                  {newImages.map(img => (
-                    <div key={img.id} className="relative aspect-square rounded-lg overflow-hidden bg-muted group border-2 border-border">
-                      <img src={img.previewUrl} alt="" className="w-full h-full object-cover" />
-                      {img.status === 'uploading' && (
-                        <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-1">
-                          <Loader2 className="w-4 h-4 text-white animate-spin" />
-                          <span className="text-white text-xs">{img.progress}%</span>
-                        </div>
-                      )}
-                      {img.status === 'error' && (
-                        <div className="absolute inset-0 bg-red-900/60 flex items-center justify-center">
-                          <AlertCircle className="w-4 h-4 text-red-200" />
-                        </div>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => removeNewImage(img.id)}
-                        className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600"
+                <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                  {photos.map((slot, idx) => {
+                    const previewUrl = slot.kind === 'existing' ? slot.url : slot.mf.previewUrl;
+                    const isUploading = slot.kind === 'new' && (slot.mf.status === 'uploading' || slot.mf.status === 'pending');
+                    const isError = slot.kind === 'new' && slot.mf.status === 'error';
+                    const progress = slot.kind === 'new' ? slot.mf.progress : 100;
+                    const isFirst = idx === 0;
+                    const isDragTarget = dragOverIdx === idx;
+
+                    return (
+                      <div
+                        key={slot.kind === 'existing' ? slot.url : slot.mf.id}
+                        draggable
+                        onDragStart={e => handleDragStart(e, idx)}
+                        onDragOver={e => handleDragOver(e, idx)}
+                        onDragLeave={handleDragLeave}
+                        onDrop={e => handleDrop(e, idx)}
+                        onDragEnd={handleDragEnd}
+                        className={`relative aspect-square rounded-lg overflow-hidden bg-muted group border-2 cursor-grab active:cursor-grabbing transition-all
+                          ${isFirst ? 'border-primary' : 'border-border'}
+                          ${isDragTarget ? 'ring-2 ring-primary ring-offset-1 scale-105' : ''}
+                        `}
                       >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ))}
+                        <img src={previewUrl} alt="" className="w-full h-full object-cover pointer-events-none" />
+
+                        {/* Upload overlay */}
+                        {isUploading && (
+                          <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-1">
+                            <Loader2 className="w-4 h-4 text-white animate-spin" />
+                            <span className="text-white text-xs">{progress}%</span>
+                          </div>
+                        )}
+                        {isError && (
+                          <div className="absolute inset-0 bg-red-900/60 flex items-center justify-center">
+                            <AlertCircle className="w-4 h-4 text-red-200" />
+                          </div>
+                        )}
+
+                        {/* "Principale" label on first image */}
+                        {isFirst && photos.length > 1 && !isUploading && (
+                          <span className="absolute bottom-0 left-0 right-0 text-center text-[9px] font-semibold bg-primary/80 text-white py-0.5 leading-tight">
+                            Principale
+                          </span>
+                        )}
+
+                        {/* Remove button */}
+                        <button
+                          type="button"
+                          onClick={() => removePhoto(idx)}
+                          className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 z-10"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+
+                        {/* Arrow reorder buttons — always visible on touch, hover on desktop */}
+                        {photos.length > 1 && !isUploading && (
+                          <div className="absolute bottom-0 left-0 right-0 flex justify-between px-0.5 pb-0.5 opacity-0 group-hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity z-10"
+                            style={{ bottom: isFirst && photos.length > 1 ? '1rem' : undefined }}>
+                            <button
+                              type="button"
+                              onClick={() => movePhoto(idx, idx - 1)}
+                              disabled={idx === 0}
+                              className="w-5 h-5 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80 disabled:opacity-30 disabled:cursor-not-allowed"
+                              title="Déplacer à gauche"
+                            >
+                              <ChevronLeft className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => movePhoto(idx, idx + 1)}
+                              disabled={idx === photos.length - 1}
+                              className="w-5 h-5 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80 disabled:opacity-30 disabled:cursor-not-allowed"
+                              title="Déplacer à droite"
+                            >
+                              <ChevronRight className="w-3 h-3" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
 
                   {/* Add photo button */}
                   {totalImageCount < MAX_LISTING_IMAGES && (
