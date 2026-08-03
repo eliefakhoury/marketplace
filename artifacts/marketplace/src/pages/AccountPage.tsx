@@ -5,7 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
-import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, usePayPremiumFeature, useInitiateMobileMoneyPayment, useSetListingOffer, useUpdateListing } from '@workspace/api-client-react';
+import { useGetMyListings, useDeleteListing, useUpdateMe, useRenewListing, useGetListingFees, usePayPremiumFeature, useInitiateMobileMoneyPayment, useSetListingOffer, useUpdateListing } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -822,7 +822,7 @@ function MesAnnonces() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const { data, isLoading, refetch } = useGetMyListings({ params: { status: statusFilter as any, limit: 50 } });
   const { mutate: deleteListing } = useDeleteListing();
-  const { mutate: markAsSold } = useMarkListingAsSold();
+
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [renewListing, setRenewListing] = useState<any | null>(null);
@@ -851,14 +851,6 @@ function MesAnnonces() {
     } catch {
       toast({ title: 'Erreur', variant: 'destructive' });
     }
-  };
-
-  const handleMarkSold = (id: number, title: string) => {
-    if (!confirm(`Marquer "${title}" comme vendu ?\n\nL'annonce sera retirée des résultats de recherche.`)) return;
-    markAsSold({ listingId: id }, {
-      onSuccess: () => { refetch(); toast({ title: 'Annonce marquée vendue', description: 'Félicitations pour votre vente !' }); },
-      onError: () => toast({ title: 'Erreur', variant: 'destructive', description: 'Impossible de marquer cette annonce.' }),
-    });
   };
 
   const filters = [
@@ -1012,11 +1004,6 @@ function MesAnnonces() {
                       className="h-8 text-xs px-2.5 gap-1 border-primary/40 text-primary hover:bg-primary/5"
                       onClick={() => setRenewListing(listing)}>
                       <RefreshCw className="w-3 h-3" />Prolonger
-                    </Button>
-                    <Button size="sm" variant="outline"
-                      className="h-8 text-xs px-2.5 gap-1 border-blue-600/60 text-blue-700 hover:bg-blue-50"
-                      onClick={() => handleMarkSold(listing.id, listing.title)}>
-                      <CheckCircle className="w-3 h-3" />Vendu !
                     </Button>
                   </>
                 )}
