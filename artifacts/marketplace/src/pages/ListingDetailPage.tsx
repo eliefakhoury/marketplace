@@ -3,7 +3,7 @@ import { useParams, useLocation } from 'wouter';
 import { useGetListing, useIncrementListingView, useStartConversation, useInitiateCall } from '@workspace/api-client-react';
 import { useAuth } from '@/hooks/useAuth';
 import PriceDisplay from '@/components/PriceDisplay';
-import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock } from 'lucide-react';
+import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -131,6 +131,18 @@ export default function ListingDetailPage() {
                   <div className="font-medium">{listing.mileage?.toLocaleString('fr-FR')} km</div>
                 </div>
               </div>
+              {listing.fuelType && listing.vehicleType !== 'ev' && (
+                <div className="flex items-center gap-2 text-sm">
+                  <Fuel className="w-4 h-4 text-primary" />
+                  <div>
+                    <div className="text-muted-foreground text-xs">Carburant</div>
+                    <div className="font-medium">
+                      {listing.fuelType === 'gpl' ? 'GPL'
+                        : listing.fuelType.charAt(0).toUpperCase() + listing.fuelType.slice(1)}
+                    </div>
+                  </div>
+                </div>
+              )}
               <div className="flex items-center gap-2 text-sm">
                 <Settings className="w-4 h-4 text-primary" />
                 <div>

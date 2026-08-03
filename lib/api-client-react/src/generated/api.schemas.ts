@@ -869,6 +869,7 @@ maxPrice?: number;
 minYear?: number;
 maxYear?: number;
 condition?: GetListingsCondition;
+fuelType?: GetListingsFuelType;
 location?: string;
 dealerId?: number;
 page?: number;
@@ -892,6 +893,17 @@ export type GetListingsCondition = typeof GetListingsCondition[keyof typeof GetL
 export const GetListingsCondition = {
   new: 'new',
   used: 'used',
+} as const;
+
+export type GetListingsFuelType = typeof GetListingsFuelType[keyof typeof GetListingsFuelType];
+
+
+export const GetListingsFuelType = {
+  essence: 'essence',
+  diesel: 'diesel',
+  hybride: 'hybride',
+  gpl: 'gpl',
+  autre: 'autre',
 } as const;
 
 export type GetListingsSort = typeof GetListingsSort[keyof typeof GetListingsSort];

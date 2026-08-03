@@ -271,6 +271,11 @@ paths:
           schema:
             type: string
             enum: [new, used]
+        - name: fuelType
+          in: query
+          schema:
+            type: string
+            enum: [essence, diesel, hybride, gpl, autre]
         - name: location
           in: query
           schema:

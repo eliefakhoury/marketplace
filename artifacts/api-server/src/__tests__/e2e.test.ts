@@ -332,3 +332,65 @@ describe("Boost payment initiation flow (mobile-money)", () => {
     expect(res.body.error).toMatch(/durationDays/i);
   });
 });
+
+describe("Fuel type filter", () => {
+  it("returns only listings matching the requested fuelType", async () => {
+    const seller = await createUser();
+    createdUserIds.push(seller.id);
+
+    // Two live listings — one diesel, one essence
+    const [diesel] = await db
+      .insert(listingsTable)
+      .values({
+        userId: seller.id,
+        title: "Diesel Car",
+        make: "Peugeot",
+        model: "308",
+        year: 2019,
+        price: 4_500_000,
+        location: "Dakar",
+        vehicleType: "car",
+        condition: "used",
+        fuelType: "diesel",
+        status: "live",
+        durationDays: 30,
+      })
+      .returning();
+    createdListingIds.push(diesel.id);
+
+    const [essence] = await db
+      .insert(listingsTable)
+      .values({
+        userId: seller.id,
+        title: "Essence Car",
+        make: "Toyota",
+        model: "Yaris",
+        year: 2021,
+        price: 3_800_000,
+        location: "Dakar",
+        vehicleType: "car",
+        condition: "used",
+        fuelType: "essence",
+        status: "live",
+        durationDays: 30,
+      })
+      .returning();
+    createdListingIds.push(essence.id);
+
+    // Filter by diesel — should return only the diesel listing
+    const res = await request(app).get("/api/listings?fuelType=diesel");
+    expect(res.status).toBe(200);
+
+    const ids = (res.body.items as { id: number }[]).map((l) => l.id);
+    expect(ids).toContain(diesel.id);
+    expect(ids).not.toContain(essence.id);
+
+    // Filter by essence — should return only the essence listing
+    const res2 = await request(app).get("/api/listings?fuelType=essence");
+    expect(res2.status).toBe(200);
+
+    const ids2 = (res2.body.items as { id: number }[]).map((l) => l.id);
+    expect(ids2).toContain(essence.id);
+    expect(ids2).not.toContain(diesel.id);
+  });
+});

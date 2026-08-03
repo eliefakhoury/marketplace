@@ -15,19 +15,21 @@ export default function ListingsPage() {
     vehicleType: searchParams.get('vehicleType') || '',
     make: searchParams.get('make') || '',
     condition: searchParams.get('condition') || '',
+    fuelType: searchParams.get('fuelType') || '',
     minPrice: searchParams.get('minPrice') || '',
     maxPrice: searchParams.get('maxPrice') || '',
   });
 
-  const { data: listingsData, isLoading } = useGetListings({ 
-    query: {
-      vehicleType: filters.vehicleType as any || undefined,
+  const { data: listingsData, isLoading } = useGetListings(
+    {
+      vehicleType: (filters.vehicleType as any) || undefined,
       make: filters.make || undefined,
-      condition: filters.condition as any || undefined,
+      condition: (filters.condition as any) || undefined,
+      fuelType: (filters.fuelType as any) || undefined,
       minPrice: filters.minPrice ? Number(filters.minPrice) : undefined,
       maxPrice: filters.maxPrice ? Number(filters.maxPrice) : undefined,
-    } 
-  });
+    }
+  );
 
   return (
     <div className="container mx-auto px-4 py-8 flex flex-col md:flex-row gap-8">
@@ -65,6 +67,24 @@ export default function ListingsPage() {
               </Select>
             </div>
             
+            {/* Hide fuel filter for electric-only browsing */}
+            {filters.vehicleType !== 'ev' && (
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Carburant</label>
+                <Select value={filters.fuelType} onValueChange={(v) => setFilters({...filters, fuelType: v === 'all' ? '' : v})}>
+                  <SelectTrigger><SelectValue placeholder="Tous" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tous</SelectItem>
+                    <SelectItem value="essence">Essence</SelectItem>
+                    <SelectItem value="diesel">Diesel</SelectItem>
+                    <SelectItem value="hybride">Hybride</SelectItem>
+                    <SelectItem value="gpl">GPL</SelectItem>
+                    <SelectItem value="autre">Autre</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
             <div className="space-y-2">
               <label className="text-sm font-medium">Marque</label>
               <Input 
@@ -107,7 +127,7 @@ export default function ListingsPage() {
         ) : (
           <div className="text-center py-20 bg-muted/30 rounded-xl border border-dashed">
             <p className="text-lg text-muted-foreground">Aucune annonce ne correspond à vos critères.</p>
-            <Button variant="outline" className="mt-4" onClick={() => setFilters({vehicleType:'', make:'', condition:'', minPrice:'', maxPrice:''})}>
+            <Button variant="outline" className="mt-4" onClick={() => setFilters({vehicleType:'', make:'', condition:'', fuelType:'', minPrice:'', maxPrice:''})}>
               Réinitialiser les filtres
             </Button>
           </div>

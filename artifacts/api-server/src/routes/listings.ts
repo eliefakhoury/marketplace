@@ -153,7 +153,7 @@ router.get("/listings/my", requireAuth, async (req, res): Promise<void> => {
 
 // GET /listings — main browse
 router.get("/listings", async (req, res): Promise<void> => {
-  const { vehicleType, make, model, minPrice, maxPrice, minYear, maxYear, condition, location, dealerId, sort } = req.query;
+  const { vehicleType, make, model, minPrice, maxPrice, minYear, maxYear, condition, fuelType, location, dealerId, sort } = req.query;
   const page = Math.max(1, parseInt(String(req.query.page ?? "1"), 10));
   const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit ?? "20"), 10)));
   const offset = (page - 1) * limit;
@@ -168,6 +168,7 @@ router.get("/listings", async (req, res): Promise<void> => {
     minYear ? gte(listingsTable.year, parseInt(String(minYear), 10)) : undefined,
     maxYear ? lte(listingsTable.year, parseInt(String(maxYear), 10)) : undefined,
     condition ? eq(listingsTable.condition, condition as "new" | "used") : undefined,
+    fuelType ? eq(listingsTable.fuelType, fuelType as "essence" | "diesel" | "hybride" | "gpl" | "autre") : undefined,
     location ? like(listingsTable.location, `%${String(location)}%`) : undefined,
     dealerId ? eq(listingsTable.dealerId, parseInt(String(dealerId), 10)) : undefined,
   ].filter(Boolean);
