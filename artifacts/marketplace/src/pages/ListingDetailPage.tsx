@@ -188,8 +188,8 @@ export default function ListingDetailPage() {
               </div>
             )}
 
-            {/* Seller card */}
-            {listing.seller && (
+            {/* Seller card — only visible to authenticated users */}
+            {isAuthenticated && listing.seller && (
               <div className="mt-4 pt-4 border-t flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 overflow-hidden">
                   {listing.seller.avatarUrl
