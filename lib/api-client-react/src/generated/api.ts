@@ -24,6 +24,7 @@ import type {
   AdminGetListingsParams,
   AdminGetUsersParams,
   AdminStats,
+  AdminUpdateListingFeesBody,
   AdminUserUpdate,
   AuthResult,
   Dealer,
@@ -44,6 +45,7 @@ import type {
   GetUserListingsParams,
   HealthStatus,
   Listing,
+  ListingFee,
   ListingFeeInput,
   ListingImageInput,
   ListingInput,
@@ -2602,6 +2604,154 @@ export function useGetMyPayments<TData = Awaited<ReturnType<typeof getMyPayments
 
 
 
+
+export const getGetListingFeesUrl = () => {
+
+
+
+
+  return `/api/listing-fees`
+}
+
+/**
+ * @summary Get publication fee for each duration (public)
+ */
+export const getListingFees = async ( options?: Parameters<typeof customFetch>[1]): Promise<ListingFee[]> => {
+
+  return customFetch<ListingFee[]>(getGetListingFeesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetListingFeesQueryKey = () => {
+    return [
+    `/api/listing-fees`
+    ] as const;
+    }
+
+
+export const getGetListingFeesQueryOptions = <TData = Awaited<ReturnType<typeof getListingFees>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getListingFees>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetListingFeesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getListingFees>>> = ({ signal }) => getListingFees({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getListingFees>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetListingFeesQueryResult = NonNullable<Awaited<ReturnType<typeof getListingFees>>>
+export type GetListingFeesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get publication fee for each duration (public)
+ */
+
+export function useGetListingFees<TData = Awaited<ReturnType<typeof getListingFees>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getListingFees>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetListingFeesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAdminUpdateListingFeesUrl = () => {
+
+
+
+
+  return `/api/admin/listing-fees`
+}
+
+/**
+ * @summary Admin — set publication fees per duration
+ */
+export const adminUpdateListingFees = async (adminUpdateListingFeesBody: AdminUpdateListingFeesBody, options?: Parameters<typeof customFetch>[1]): Promise<ListingFee[]> => {
+
+  return customFetch<ListingFee[]>(getAdminUpdateListingFeesUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(adminUpdateListingFeesBody)
+  }
+);}
+
+
+
+
+
+export const getAdminUpdateListingFeesMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateListingFees>>, TError,{data: BodyType<AdminUpdateListingFeesBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminUpdateListingFees>>, TError,{data: BodyType<AdminUpdateListingFeesBody>}, TContext> => {
+
+const mutationKey = ['adminUpdateListingFees'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminUpdateListingFees>>, {data: BodyType<AdminUpdateListingFeesBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminUpdateListingFees(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminUpdateListingFeesMutationResult = NonNullable<Awaited<ReturnType<typeof adminUpdateListingFees>>>
+    export type AdminUpdateListingFeesMutationBody = BodyType<AdminUpdateListingFeesBody>
+    export type AdminUpdateListingFeesMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Admin — set publication fees per duration
+ */
+export const useAdminUpdateListingFees = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateListingFees>>, TError,{data: BodyType<AdminUpdateListingFeesBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminUpdateListingFees>>,
+        TError,
+        {data: BodyType<AdminUpdateListingFeesBody>},
+        TContext
+      > => {
+      return useMutation(getAdminUpdateListingFeesMutationOptions(options));
+    }
 
 export const getAdminGetListingsUrl = (params?: AdminGetListingsParams,) => {
   const normalizedParams = new URLSearchParams();

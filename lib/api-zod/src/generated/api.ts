@@ -1105,6 +1105,33 @@ export const GetMyPaymentsResponse = zod.array(GetMyPaymentsResponseItem)
 
 
 /**
+ * @summary Get publication fee for each duration (public)
+ */
+export const GetListingFeesResponseItem = zod.object({
+  "durationDays": zod.number().describe('Duration in days (7, 15, 30, 60, 90)'),
+  "priceXof": zod.number().describe('Publication fee in XOF FCFA')
+})
+export const GetListingFeesResponse = zod.array(GetListingFeesResponseItem)
+
+
+/**
+ * @summary Admin — set publication fees per duration
+ */
+export const AdminUpdateListingFeesBody = zod.object({
+  "fees": zod.array(zod.object({
+  "durationDays": zod.number().describe('Duration in days (7, 15, 30, 60, 90)'),
+  "priceXof": zod.number().describe('Publication fee in XOF FCFA')
+}))
+})
+
+export const AdminUpdateListingFeesResponseItem = zod.object({
+  "durationDays": zod.number().describe('Duration in days (7, 15, 30, 60, 90)'),
+  "priceXof": zod.number().describe('Publication fee in XOF FCFA')
+})
+export const AdminUpdateListingFeesResponse = zod.array(AdminUpdateListingFeesResponseItem)
+
+
+/**
  * @summary Admin — list all listings with status filter
  */
 export const adminGetListingsQueryStatusDefault = `pending`;

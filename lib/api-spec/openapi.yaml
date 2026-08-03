@@ -796,6 +796,49 @@ paths:
                 items:
                   $ref: "#/components/schemas/Payment"
 
+  # ── LISTING FEES ──────────────────────────────────────────────────────────
+  /listing-fees:
+    get:
+      operationId: getListingFees
+      tags: [listings]
+      summary: Get publication fee for each duration (public)
+      responses:
+        "200":
+          description: Array of fees per duration
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ListingFee"
+
+  /admin/listing-fees:
+    put:
+      operationId: adminUpdateListingFees
+      tags: [admin]
+      summary: Admin — set publication fees per duration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fees]
+              properties:
+                fees:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/ListingFee"
+      responses:
+        "200":
+          description: Updated fees
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ListingFee"
+
   # ── ADMIN ─────────────────────────────────────────────────────────────────
   /admin/listings:
     get:
@@ -1543,6 +1586,17 @@ components:
         createdAt:
           type: string
           format: date-time
+
+    ListingFee:
+      type: object
+      required: [durationDays, priceXof]
+      properties:
+        durationDays:
+          type: number
+          description: "Duration in days (7, 15, 30, 60, 90)"
+        priceXof:
+          type: number
+          description: "Publication fee in XOF FCFA"
 
     ListingFeeInput:
       type: object

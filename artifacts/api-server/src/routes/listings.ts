@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, desc, asc, sql, like, gte, lte, count } from "drizzle-orm";
-import { db, listingsTable, usersTable, dealersTable, savedListingsTable } from "@workspace/db";
+import { db, listingsTable, usersTable, dealersTable, savedListingsTable, listingFeesTable } from "@workspace/db";
 import {
   CreateListingBody,
   UpdateListingBody,
@@ -22,6 +22,12 @@ function formatListing(listing: typeof listingsTable.$inferSelect, seller?: type
       : null,
   };
 }
+
+// GET /listing-fees — public, no auth required
+router.get("/listing-fees", async (_req, res): Promise<void> => {
+  const fees = await db.select().from(listingFeesTable).orderBy(listingFeesTable.durationDays);
+  res.json(fees);
+});
 
 // GET /listings/featured — MUST come before /:id
 router.get("/listings/featured", async (req, res): Promise<void> => {

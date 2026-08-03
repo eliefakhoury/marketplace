@@ -480,6 +480,13 @@ export interface Payment {
   createdAt: string;
 }
 
+export interface ListingFee {
+  /** Duration in days (7, 15, 30, 60, 90) */
+  durationDays: number;
+  /** Publication fee in XOF FCFA */
+  priceXof: number;
+}
+
 export interface ListingFeeInput {
   listingId: number;
   /** Payment reference/proof from mobile money provider */
@@ -630,6 +637,10 @@ location?: string;
 export type GetDealerListingsParams = {
 page?: number;
 limit?: number;
+};
+
+export type AdminUpdateListingFeesBody = {
+  fees: ListingFee[];
 };
 
 export type AdminGetListingsParams = {

@@ -1,12 +1,14 @@
 import { Router, type IRouter } from "express";
 import { eq, ilike, desc, count, sum } from "drizzle-orm";
-import { db, listingsTable, usersTable, dealersTable, paymentsTable } from "@workspace/db";
+import { db, listingsTable, usersTable, dealersTable, paymentsTable, listingFeesTable } from "@workspace/db";
 import {
   AdminUpdateListingStatusBody,
   AdminUpdateUserBody,
   AdminUpdateDealerStatusBody,
 } from "@workspace/api-zod";
-import { requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
+import { requireAdmin, requireAuth, AuthenticatedRequest } from "../middlewares/auth";
+
+const VALID_DURATIONS = [7, 15, 30, 60, 90] as const;
 
 const router: IRouter = Router();
 
@@ -175,6 +177,32 @@ router.get("/admin/stats", requireAdmin, async (req, res): Promise<void> => {
     newUsersThisWeek: Number(newUsers[0].cnt),
     listingsByType: byType.map(r => ({ type: r.type, count: Number(r.count) })),
   });
+});
+
+// GET /admin/listing-fees — admin view (same data, behind auth)
+router.get("/admin/listing-fees", requireAdmin, async (_req, res): Promise<void> => {
+  const fees = await db.select().from(listingFeesTable).orderBy(listingFeesTable.durationDays);
+  res.json(fees);
+});
+
+// PUT /admin/listing-fees
+router.put("/admin/listing-fees", requireAdmin, async (req, res): Promise<void> => {
+  const fees = req.body?.fees;
+  if (!Array.isArray(fees)) { res.status(400).json({ error: "fees must be an array" }); return; }
+
+  for (const fee of fees) {
+    const days = Number(fee.durationDays);
+    const price = Number(fee.priceXof);
+    if (!VALID_DURATIONS.includes(days as any) || isNaN(price) || price < 0) {
+      res.status(400).json({ error: `Invalid fee entry: ${JSON.stringify(fee)}` }); return;
+    }
+    await db.update(listingFeesTable)
+      .set({ priceXof: price })
+      .where(eq(listingFeesTable.durationDays, days));
+  }
+
+  const updated = await db.select().from(listingFeesTable).orderBy(listingFeesTable.durationDays);
+  res.json(updated);
 });
 
 export default router;
