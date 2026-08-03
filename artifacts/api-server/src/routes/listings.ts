@@ -5,6 +5,7 @@ import {
   CreateListingBody,
   UpdateListingBody,
   AddListingImageBody,
+  RenewListingBody,
 } from "@workspace/api-zod";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 
@@ -199,6 +200,9 @@ router.post("/listings", requireAuth, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
   const data = parsed.data;
 
+  const expiresAt = new Date();
+  expiresAt.setDate(expiresAt.getDate() + (data.durationDays ?? 30));
+
   const [listing] = await db
     .insert(listingsTable)
     .values({
@@ -216,6 +220,7 @@ router.post("/listings", requireAuth, async (req, res): Promise<void> => {
       description: data.description ?? null,
       images: data.images ?? [],
       status: "pending",
+      expiresAt,
     })
     .returning();
 
@@ -276,6 +281,32 @@ router.delete("/listings/:listingId", requireAuth, async (req, res): Promise<voi
 
   await db.delete(listingsTable).where(eq(listingsTable.id, listingId));
   res.json({ success: true });
+});
+
+// POST /listings/:id/renew
+router.post("/listings/:listingId/renew", requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.listingId) ? req.params.listingId[0] : req.params.listingId;
+  const listingId = parseInt(raw, 10);
+  if (isNaN(listingId)) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  const parsed = RenewListingBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+  const [existing] = await db.select().from(listingsTable).where(eq(listingsTable.id, listingId)).limit(1);
+  if (!existing) { res.status(404).json({ error: "Listing not found" }); return; }
+  if (existing.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+
+  const newExpiresAt = new Date();
+  newExpiresAt.setDate(newExpiresAt.getDate() + parsed.data.durationDays);
+
+  const [updated] = await db
+    .update(listingsTable)
+    .set({ status: "pending", expiresAt: newExpiresAt })
+    .where(eq(listingsTable.id, listingId))
+    .returning();
+
+  res.json(formatListing(updated));
 });
 
 // POST /listings/:id/images

@@ -58,6 +58,7 @@ export default function SellPage() {
     year: new Date().getFullYear().toString(),
     price: '', mileage: '', location: '',
     vehicleType: 'car', condition: 'used', description: '',
+    durationDays: 30,
   });
 
   const [images, setImages] = useState<MediaFile[]>([]);
@@ -175,6 +176,7 @@ export default function SellPage() {
             vehicleType: formData.vehicleType as any,
             condition: formData.condition as any,
             description: formData.description,
+            durationDays: formData.durationDays as any,
           }
         }, { onSuccess: resolve, onError: reject });
       });
@@ -341,6 +343,38 @@ export default function SellPage() {
               onChange={handleVideoPick}
             />
           </div>
+        </div>
+
+        {/* ── DURATION ────────────────────────────────────────────────────── */}
+        <div className="bg-card rounded-2xl border p-6 shadow-sm space-y-4">
+          <div>
+            <h2 className="font-semibold text-lg">Durée de publication</h2>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              L'annonce sera automatiquement retirée à la fin de la période. Vous recevrez un message WhatsApp pour la renouveler.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            {([7, 15, 30, 60, 90] as const).map(days => (
+              <button
+                key={days}
+                type="button"
+                onClick={() => setFormData(f => ({ ...f, durationDays: days }))}
+                className={`flex flex-col items-center justify-center py-3 px-2 rounded-xl border-2 text-sm font-medium transition-all ${
+                  formData.durationDays === days
+                    ? 'border-primary bg-primary/5 text-primary'
+                    : 'border-border text-muted-foreground hover:border-primary/40 hover:text-foreground'
+                }`}
+              >
+                <span className="text-lg font-bold">{days}</span>
+                <span className="text-xs">jours</span>
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Expire le : <span className="font-medium text-foreground">
+              {new Date(Date.now() + formData.durationDays * 24 * 60 * 60 * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+            </span>
+          </p>
         </div>
 
         {/* ── VEHICLE INFO ────────────────────────────────────────────────── */}

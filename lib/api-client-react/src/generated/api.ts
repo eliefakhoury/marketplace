@@ -56,6 +56,7 @@ import type {
   OtpVerify,
   Payment,
   PremiumFeatureInput,
+  RenewListingBody,
   SuccessResponse,
   UploadUrlRequest,
   UploadUrlResponse,
@@ -1397,6 +1398,78 @@ export const useDeleteListing = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDeleteListingMutationOptions(options));
+    }
+
+export const getRenewListingUrl = (listingId: number,) => {
+
+
+
+
+  return `/api/listings/${listingId}/renew`
+}
+
+/**
+ * @summary Renew an expired listing for a new duration
+ */
+export const renewListing = async (listingId: number,
+    renewListingBody: RenewListingBody, options?: Parameters<typeof customFetch>[1]): Promise<Listing> => {
+
+  return customFetch<Listing>(getRenewListingUrl(listingId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(renewListingBody)
+  }
+);}
+
+
+
+
+
+export const getRenewListingMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renewListing>>, TError,{listingId: number;data: BodyType<RenewListingBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof renewListing>>, TError,{listingId: number;data: BodyType<RenewListingBody>}, TContext> => {
+
+const mutationKey = ['renewListing'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof renewListing>>, {listingId: number;data: BodyType<RenewListingBody>}> = (props) => {
+          const {listingId,data} = props ?? {};
+
+          return  renewListing(listingId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RenewListingMutationResult = NonNullable<Awaited<ReturnType<typeof renewListing>>>
+    export type RenewListingMutationBody = BodyType<RenewListingBody>
+    export type RenewListingMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Renew an expired listing for a new duration
+ */
+export const useRenewListing = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renewListing>>, TError,{listingId: number;data: BodyType<RenewListingBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof renewListing>>,
+        TError,
+        {listingId: number;data: BodyType<RenewListingBody>},
+        TContext
+      > => {
+      return useMutation(getRenewListingMutationOptions(options));
     }
 
 export const getAddListingImageUrl = (listingId: number,) => {

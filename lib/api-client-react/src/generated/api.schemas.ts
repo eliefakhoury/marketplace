@@ -110,6 +110,7 @@ export const ListingStatus = {
   pending: 'pending',
   live: 'live',
   rejected: 'rejected',
+  expired: 'expired',
 } as const;
 
 /**
@@ -150,6 +151,11 @@ export interface Listing {
      */
   videoUrl?: string | null;
   status: ListingStatus;
+  /**
+     * Date at which the listing auto-expires and is removed from live
+     * @nullable
+     */
+  expiresAt?: string | null;
   isFeatured?: boolean;
   isTopCategory?: boolean;
   /** @nullable */
@@ -162,6 +168,20 @@ export interface Listing {
   /** @nullable */
   dealer?: ListingDealer;
 }
+
+/**
+ * How many days the listing stays live before auto-expiring
+ */
+export type ListingInputDurationDays = typeof ListingInputDurationDays[keyof typeof ListingInputDurationDays];
+
+
+export const ListingInputDurationDays = {
+  NUMBER_7: 7,
+  NUMBER_15: 15,
+  NUMBER_30: 30,
+  NUMBER_60: 60,
+  NUMBER_90: 90,
+} as const;
 
 export type ListingInputVehicleType = typeof ListingInputVehicleType[keyof typeof ListingInputVehicleType];
 
@@ -184,6 +204,8 @@ export const ListingInputCondition = {
 export interface ListingInput {
   /** @minLength 3 */
   title: string;
+  /** How many days the listing stays live before auto-expiring */
+  durationDays: ListingInputDurationDays;
   make: string;
   model: string;
   /** @minimum 1900 */
@@ -235,6 +257,25 @@ export interface ListingUpdate {
   images?: string[];
   /** Serving URL of the uploaded video */
   videoUrl?: string | null;
+}
+
+/**
+ * Number of days to extend from now
+ */
+export type RenewListingBodyDurationDays = typeof RenewListingBodyDurationDays[keyof typeof RenewListingBodyDurationDays];
+
+
+export const RenewListingBodyDurationDays = {
+  NUMBER_7: 7,
+  NUMBER_15: 15,
+  NUMBER_30: 30,
+  NUMBER_60: 60,
+  NUMBER_90: 90,
+} as const;
+
+export interface RenewListingBody {
+  /** Number of days to extend from now */
+  durationDays: RenewListingBodyDurationDays;
 }
 
 export type ListingStatusUpdateStatus = typeof ListingStatusUpdateStatus[keyof typeof ListingStatusUpdateStatus];

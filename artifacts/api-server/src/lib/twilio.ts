@@ -37,3 +37,15 @@ export async function sendWhatsAppOtp(phone: string, otp: string): Promise<void>
 
   logger.info({ phone }, "WhatsApp OTP sent");
 }
+
+/** Send any WhatsApp message (used for expiry notifications etc.) */
+export async function sendWhatsAppMessage(phone: string, body: string): Promise<void> {
+  if (!accountSid || !authToken) {
+    logger.info({ phone, body }, "Twilio not configured — notification logged (dev only)");
+    return;
+  }
+
+  const to = phone.startsWith("whatsapp:") ? phone : `whatsapp:${phone}`;
+  await getClient().messages.create({ from: fromNumber, to, body });
+  logger.info({ phone }, "WhatsApp notification sent");
+}

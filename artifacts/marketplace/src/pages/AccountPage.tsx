@@ -13,16 +13,96 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   User, Heart, Settings, Plus, Trash2, Edit3, Eye,
-  Clock, CheckCircle, XCircle, Building2, ChevronRight, LogOut, MapPin
+  Clock, CheckCircle, XCircle, Building2, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle
 } from 'lucide-react';
 
 type Tab = 'annonces' | 'favoris' | 'parametres';
 
 const STATUS_CONFIG = {
-  live:     { label: 'En ligne',     icon: CheckCircle, className: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
-  pending:  { label: 'En attente',   icon: Clock,       className: 'bg-amber-100 text-amber-700 border-amber-200' },
-  rejected: { label: 'Rejetée',      icon: XCircle,     className: 'bg-red-100 text-red-700 border-red-200' },
+  live:     { label: 'En ligne',     icon: CheckCircle,   className: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
+  pending:  { label: 'En attente',   icon: Clock,         className: 'bg-amber-100 text-amber-700 border-amber-200' },
+  rejected: { label: 'Rejetée',      icon: XCircle,       className: 'bg-red-100 text-red-700 border-red-200' },
+  expired:  { label: 'Expirée',      icon: AlertTriangle, className: 'bg-orange-100 text-orange-700 border-orange-200' },
 } as const;
+
+const DURATION_OPTIONS = [7, 15, 30, 60, 90] as const;
+
+function ExpiryInfo({ expiresAt }: { expiresAt?: string | null }) {
+  if (!expiresAt) return null;
+  const date = new Date(expiresAt);
+  const now = new Date();
+  const daysLeft = Math.ceil((date.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  if (daysLeft < 0) return null;
+  const urgent = daysLeft <= 3;
+  return (
+    <span className={`flex items-center gap-1 text-xs ${urgent ? 'text-orange-600 font-medium' : 'text-muted-foreground'}`}>
+      <Clock className="w-3 h-3" />
+      {urgent ? `Expire dans ${daysLeft}j` : `Expire le ${date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`}
+    </span>
+  );
+}
+
+function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: () => void; onRenewed: () => void }) {
+  const [days, setDays] = React.useState<number>(30);
+  const [loading, setLoading] = React.useState(false);
+  const { toast } = useToast();
+  const token = localStorage.getItem('automoto_token') ?? '';
+
+  const handleRenew = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/listings/${listing.id}/renew`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ durationDays: days }),
+      });
+      if (!res.ok) throw new Error('Erreur serveur');
+      toast({ title: 'Annonce renouvelée ✓', description: `Elle sera en ligne après validation.` });
+      onRenewed();
+      onClose();
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
+      <div className="bg-card rounded-2xl border shadow-xl p-6 w-full max-w-sm space-y-5" onClick={e => e.stopPropagation()}>
+        <div>
+          <h3 className="font-bold text-lg">Renouveler l'annonce</h3>
+          <p className="text-sm text-muted-foreground mt-1 line-clamp-1">{listing.title}</p>
+        </div>
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Choisir une durée</p>
+          <div className="grid grid-cols-5 gap-1.5">
+            {DURATION_OPTIONS.map(d => (
+              <button key={d} type="button" onClick={() => setDays(d)}
+                className={`flex flex-col items-center py-2 rounded-lg border-2 text-xs font-medium transition-all ${
+                  days === d ? 'border-primary bg-primary/5 text-primary' : 'border-border text-muted-foreground hover:border-primary/40'
+                }`}>
+                <span className="text-sm font-bold">{d}</span>
+                <span>jours</span>
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Nouvelle expiration : <span className="font-medium text-foreground">
+              {new Date(Date.now() + days * 86400000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+            </span>
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" className="flex-1" onClick={onClose} disabled={loading}>Annuler</Button>
+          <Button className="flex-1 bg-accent text-accent-foreground hover:bg-accent/90" onClick={handleRenew} disabled={loading}>
+            {loading ? <><RefreshCw className="w-4 h-4 mr-1.5 animate-spin" />...</> : 'Renouveler'}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function StatusBadge({ status }: { status: string }) {
   const cfg = STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] ?? STATUS_CONFIG.pending;
@@ -48,10 +128,11 @@ function UserAvatar({ user }: { user: { name?: string | null; phone: string } })
 // ── Tab: Mes Annonces ──────────────────────────────────────────────────────────
 function MesAnnonces() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const { data, isLoading } = useGetMyListings({ params: { status: statusFilter as any, limit: 50 } });
+  const { data, isLoading, refetch } = useGetMyListings({ params: { status: statusFilter as any, limit: 50 } });
   const { mutate: deleteListing } = useDeleteListing();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const [renewListing, setRenewListing] = useState<any | null>(null);
 
   const handleDelete = (id: number, title: string) => {
     if (!confirm(`Supprimer "${title}" ?`)) return;
@@ -66,10 +147,18 @@ function MesAnnonces() {
     { key: 'live', label: 'En ligne' },
     { key: 'pending', label: 'En attente' },
     { key: 'rejected', label: 'Rejetées' },
+    { key: 'expired', label: 'Expirées' },
   ];
 
   return (
     <div>
+      {renewListing && (
+        <RenewModal
+          listing={renewListing}
+          onClose={() => setRenewListing(null)}
+          onRenewed={() => refetch()}
+        />
+      )}
       <div className="flex items-center justify-between mb-6">
         <div className="flex gap-2 flex-wrap">
           {filters.map(f => (
@@ -125,19 +214,27 @@ function MesAnnonces() {
                 {listing.rejectionReason && (
                   <p className="text-xs text-red-600 mt-1 line-clamp-1">Motif : {listing.rejectionReason}</p>
                 )}
-                <div className="flex items-center gap-3 mt-2">
+                <div className="flex items-center gap-3 mt-2 flex-wrap">
                   <span className="flex items-center gap-1 text-xs text-muted-foreground">
                     <Eye className="w-3 h-3" />{listing.views} vues
                   </span>
                   <span className="flex items-center gap-1 text-xs text-muted-foreground">
                     <MapPin className="w-3 h-3" />{listing.location}
                   </span>
+                  {listing.status === 'live' && <ExpiryInfo expiresAt={listing.expiresAt} />}
                 </div>
               </div>
               <div className="flex flex-col gap-2 flex-shrink-0">
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setLocation(`/listings/${listing.id}`)}>
-                  <Eye className="w-4 h-4" />
-                </Button>
+                {(listing.status === 'expired') ? (
+                  <Button size="sm" className="h-8 bg-accent text-accent-foreground hover:bg-accent/90 text-xs px-2.5"
+                    onClick={() => setRenewListing(listing)}>
+                    <RefreshCw className="w-3 h-3 mr-1" />Renouveler
+                  </Button>
+                ) : (
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setLocation(`/listings/${listing.id}`)}>
+                    <Eye className="w-4 h-4" />
+                  </Button>
+                )}
                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => handleDelete(listing.id, listing.title)}>
                   <Trash2 className="w-4 h-4" />
                 </Button>

@@ -12,7 +12,7 @@ import { dealersTable } from "./dealers";
 
 export const vehicleTypeEnum = pgEnum("vehicle_type", ["car", "van", "motorbike", "ev"]);
 export const conditionEnum = pgEnum("condition", ["new", "used"]);
-export const listingStatusEnum = pgEnum("listing_status", ["pending", "live", "rejected"]);
+export const listingStatusEnum = pgEnum("listing_status", ["pending", "live", "rejected", "expired"]);
 
 export const listingsTable = pgTable("listings", {
   id: serial("id").primaryKey(),
@@ -34,6 +34,7 @@ export const listingsTable = pgTable("listings", {
   description: text("description"),
   images: text("images").array().notNull().default([]),
   videoUrl: text("video_url"),
+  expiresAt: timestamp("expires_at"),
   status: listingStatusEnum("status").notNull().default("pending"),
   isFeatured: boolean("is_featured").notNull().default(false),
   isTopCategory: boolean("is_top_category").notNull().default(false),

@@ -434,6 +434,43 @@ paths:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
 
+  /listings/{listingId}/renew:
+    post:
+      operationId: renewListing
+      tags: [listings]
+      summary: Renew an expired listing for a new duration
+      parameters:
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenewListingBody"
+      responses:
+        "200":
+          description: Renewed listing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Listing"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /listings/{listingId}/images:
     post:
       operationId: addListingImage
@@ -1146,7 +1183,11 @@ components:
           description: Serving URL of the uploaded video (e.g. /api/storage/objects/...)
         status:
           type: string
-          enum: [pending, live, rejected]
+          enum: [pending, live, rejected, expired]
+        expiresAt:
+          type: ["string", "null"]
+          format: date-time
+          description: Date at which the listing auto-expires and is removed from live
         isFeatured:
           type: boolean
         isTopCategory:
@@ -1175,11 +1216,15 @@ components:
 
     ListingInput:
       type: object
-      required: [title, make, model, year, price, vehicleType, condition, location]
+      required: [title, make, model, year, price, vehicleType, condition, location, durationDays]
       properties:
         title:
           type: string
           minLength: 3
+        durationDays:
+          type: number
+          enum: [7, 15, 30, 60, 90]
+          description: "How many days the listing stays live before auto-expiring"
         make:
           type: string
         model:
@@ -1244,6 +1289,15 @@ components:
           type: string
           nullable: true
           description: Serving URL of the uploaded video
+
+    RenewListingBody:
+      type: object
+      required: [durationDays]
+      properties:
+        durationDays:
+          type: number
+          enum: [7, 15, 30, 60, 90]
+          description: "Number of days to extend from now"
 
     ListingStatusUpdate:
       type: object

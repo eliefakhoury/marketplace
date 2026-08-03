@@ -126,7 +126,8 @@ export const GetUserListingsResponse = zod.object({
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
-  "status": zod.enum(['pending', 'live', 'rejected']),
+  "status": zod.enum(['pending', 'live', 'rejected', 'expired']),
+  "expiresAt": zod.coerce.date().nullish().describe('Date at which the listing auto-expires and is removed from live'),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
   "featuredUntil": zod.coerce.date().nullish(),
@@ -194,7 +195,8 @@ export const GetListingsResponse = zod.object({
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
-  "status": zod.enum(['pending', 'live', 'rejected']),
+  "status": zod.enum(['pending', 'live', 'rejected', 'expired']),
+  "expiresAt": zod.coerce.date().nullish().describe('Date at which the listing auto-expires and is removed from live'),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
   "featuredUntil": zod.coerce.date().nullish(),
@@ -238,6 +240,7 @@ export const createListingBodyMileageMin = 0;
 
 export const CreateListingBody = zod.object({
   "title": zod.string().min(createListingBodyTitleMin),
+  "durationDays": zod.union([zod.literal(7),zod.literal(15),zod.literal(30),zod.literal(60),zod.literal(90)]).describe('How many days the listing stays live before auto-expiring'),
   "make": zod.string(),
   "model": zod.string(),
   "year": zod.number().min(createListingBodyYearMin),
@@ -267,7 +270,8 @@ export const CreateListingResponse = zod.object({
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
-  "status": zod.enum(['pending', 'live', 'rejected']),
+  "status": zod.enum(['pending', 'live', 'rejected', 'expired']),
+  "expiresAt": zod.coerce.date().nullish().describe('Date at which the listing auto-expires and is removed from live'),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
   "featuredUntil": zod.coerce.date().nullish(),
@@ -311,7 +315,8 @@ export const GetFeaturedListingsResponseItem = zod.object({
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
-  "status": zod.enum(['pending', 'live', 'rejected']),
+  "status": zod.enum(['pending', 'live', 'rejected', 'expired']),
+  "expiresAt": zod.coerce.date().nullish().describe('Date at which the listing auto-expires and is removed from live'),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
   "featuredUntil": zod.coerce.date().nullish(),
@@ -362,7 +367,8 @@ export const GetRecentListingsResponseItem = zod.object({
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
-  "status": zod.enum(['pending', 'live', 'rejected']),
+  "status": zod.enum(['pending', 'live', 'rejected', 'expired']),
+  "expiresAt": zod.coerce.date().nullish().describe('Date at which the listing auto-expires and is removed from live'),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
   "featuredUntil": zod.coerce.date().nullish(),
@@ -446,7 +452,8 @@ export const GetMyListingsResponse = zod.object({
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
-  "status": zod.enum(['pending', 'live', 'rejected']),
+  "status": zod.enum(['pending', 'live', 'rejected', 'expired']),
+  "expiresAt": zod.coerce.date().nullish().describe('Date at which the listing auto-expires and is removed from live'),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
   "featuredUntil": zod.coerce.date().nullish(),
@@ -498,7 +505,8 @@ export const GetListingResponse = zod.object({
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
-  "status": zod.enum(['pending', 'live', 'rejected']),
+  "status": zod.enum(['pending', 'live', 'rejected', 'expired']),
+  "expiresAt": zod.coerce.date().nullish().describe('Date at which the listing auto-expires and is removed from live'),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
   "featuredUntil": zod.coerce.date().nullish(),
@@ -561,7 +569,8 @@ export const UpdateListingResponse = zod.object({
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
-  "status": zod.enum(['pending', 'live', 'rejected']),
+  "status": zod.enum(['pending', 'live', 'rejected', 'expired']),
+  "expiresAt": zod.coerce.date().nullish().describe('Date at which the listing auto-expires and is removed from live'),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
   "featuredUntil": zod.coerce.date().nullish(),
@@ -599,6 +608,59 @@ export const DeleteListingResponse = zod.object({
 
 
 /**
+ * @summary Renew an expired listing for a new duration
+ */
+export const RenewListingParams = zod.object({
+  "listingId": zod.coerce.number()
+})
+
+export const RenewListingBody = zod.object({
+  "durationDays": zod.union([zod.literal(7),zod.literal(15),zod.literal(30),zod.literal(60),zod.literal(90)]).describe('Number of days to extend from now')
+})
+
+export const RenewListingResponse = zod.object({
+  "id": zod.number(),
+  "userId": zod.number(),
+  "dealerId": zod.number().nullish(),
+  "title": zod.string(),
+  "make": zod.string(),
+  "model": zod.string(),
+  "year": zod.number(),
+  "price": zod.number().describe('Price in XOF CFA'),
+  "mileage": zod.number().nullish().describe('Mileage in km'),
+  "location": zod.string().optional(),
+  "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
+  "condition": zod.enum(['new', 'used']),
+  "description": zod.string().nullish(),
+  "images": zod.array(zod.string()).optional(),
+  "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
+  "status": zod.enum(['pending', 'live', 'rejected', 'expired']),
+  "expiresAt": zod.coerce.date().nullish().describe('Date at which the listing auto-expires and is removed from live'),
+  "isFeatured": zod.boolean().optional(),
+  "isTopCategory": zod.boolean().optional(),
+  "featuredUntil": zod.coerce.date().nullish(),
+  "views": zod.number().optional(),
+  "rejectionReason": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "seller": zod.object({
+  "id": zod.number(),
+  "phone": zod.string(),
+  "name": zod.string().nullish(),
+  "email": zod.string().nullish(),
+  "avatarUrl": zod.string().nullish(),
+  "role": zod.enum(['user', 'admin']),
+  "isBanned": zod.boolean().optional(),
+  "createdAt": zod.coerce.date()
+}).optional(),
+  "dealer": zod.object({
+  "id": zod.number().optional(),
+  "name": zod.string().optional(),
+  "logoUrl": zod.string().nullish()
+}).nullish()
+})
+
+
+/**
  * @summary Add image URL to a listing
  */
 export const AddListingImageParams = zod.object({
@@ -625,7 +687,8 @@ export const AddListingImageResponse = zod.object({
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
-  "status": zod.enum(['pending', 'live', 'rejected']),
+  "status": zod.enum(['pending', 'live', 'rejected', 'expired']),
+  "expiresAt": zod.coerce.date().nullish().describe('Date at which the listing auto-expires and is removed from live'),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
   "featuredUntil": zod.coerce.date().nullish(),
@@ -883,7 +946,8 @@ export const GetDealerListingsResponse = zod.object({
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
-  "status": zod.enum(['pending', 'live', 'rejected']),
+  "status": zod.enum(['pending', 'live', 'rejected', 'expired']),
+  "expiresAt": zod.coerce.date().nullish().describe('Date at which the listing auto-expires and is removed from live'),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
   "featuredUntil": zod.coerce.date().nullish(),
@@ -1070,7 +1134,8 @@ export const AdminGetListingsResponse = zod.object({
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
-  "status": zod.enum(['pending', 'live', 'rejected']),
+  "status": zod.enum(['pending', 'live', 'rejected', 'expired']),
+  "expiresAt": zod.coerce.date().nullish().describe('Date at which the listing auto-expires and is removed from live'),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
   "featuredUntil": zod.coerce.date().nullish(),
@@ -1127,7 +1192,8 @@ export const AdminUpdateListingStatusResponse = zod.object({
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
-  "status": zod.enum(['pending', 'live', 'rejected']),
+  "status": zod.enum(['pending', 'live', 'rejected', 'expired']),
+  "expiresAt": zod.coerce.date().nullish().describe('Date at which the listing auto-expires and is removed from live'),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
   "featuredUntil": zod.coerce.date().nullish(),
