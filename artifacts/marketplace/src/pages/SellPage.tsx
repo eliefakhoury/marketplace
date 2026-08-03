@@ -201,7 +201,11 @@ export default function SellModal({ open, onClose }: SellModalProps) {
         });
       }
 
-      toast({ title: 'Annonce créée ! 🎉', description: 'Votre annonce est en cours de validation.' });
+      toast({
+        title: '🎉 Annonce soumise !',
+        description: 'Notre équipe la vérifie et vous notifiera dès qu\'elle sera publiée.',
+        duration: 6000,
+      });
       handleClose();
       setLocation(`/listings/${listing.id}`);
     } catch {

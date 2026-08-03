@@ -21,3 +21,10 @@ timeoutMs = 20000
 
 [nix]
 channel = "stable-25_05"
+
+[userenv]
+
+[userenv.shared]
+VAPID_PRIVATE_KEY = "bxS2S2pVw6k2aOga2nfxUXzeY_PTgaiPfDtQmNyhTfY"
+VAPID_PUBLIC_KEY = "BBvnIqCoKJTPkvQfBjFjVy5rELICJBRPTfTpeeSACVwxKgZpfFUzogQmeUHfOpJk_aKUgQkTT82CQjti42UAiYc"
+VITE_VAPID_PUBLIC_KEY = "BBvnIqCoKJTPkvQfBjFjVy5rELICJBRPTfTpeeSACVwxKgZpfFUzogQmeUHfOpJk_aKUgQkTT82CQjti42UAiYc"

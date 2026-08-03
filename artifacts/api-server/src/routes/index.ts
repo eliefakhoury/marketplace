@@ -8,6 +8,7 @@ import paymentsRouter from "./payments";
 import adminRouter from "./admin";
 import storageRouter from "./storage";
 import conversationsRouter from "./conversations";
+import pushRouter from "./push";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(paymentsRouter);
 router.use(adminRouter);
 router.use(storageRouter);
 router.use(conversationsRouter);
+router.use(pushRouter);
 
 export default router;

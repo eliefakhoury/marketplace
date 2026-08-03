@@ -13,6 +13,12 @@ export interface ErrorResponse {
   error: string;
 }
 
+export interface PushSubscribeBody {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
 export interface SuccessResponse {
   success: boolean;
 }
@@ -287,6 +293,12 @@ export interface ListingUpdate {
   images?: string[];
   /** Serving URL of the uploaded video */
   videoUrl?: string | null;
+  /** List of vehicle option codes */
+  features?: string[];
+  /** Payment methods the seller accepts */
+  paymentMethods?: string[];
+  /** Minimum price the seller will accept (private) */
+  minPrice?: number | null;
 }
 
 /**
@@ -939,4 +951,8 @@ export const AdminGetDealersStatus = {
   rejected: 'rejected',
   all: 'all',
 } as const;
+
+export type UnsubscribePushBody = {
+  endpoint: string;
+};
 

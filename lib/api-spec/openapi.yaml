@@ -1503,6 +1503,50 @@ paths:
               schema:
                 $ref: "#/components/schemas/CallSessionResult"
 
+  /push/subscribe:
+    post:
+      operationId: subscribePush
+      tags: [push]
+      summary: Register a Web Push subscription for the authenticated user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushSubscribeBody"
+      responses:
+        "200":
+          description: Subscription registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+    delete:
+      operationId: unsubscribePush
+      tags: [push]
+      summary: Remove a Web Push subscription for the authenticated user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint]
+              properties:
+                endpoint:
+                  type: string
+      responses:
+        "200":
+          description: Subscription removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -1517,6 +1561,17 @@ components:
       required: [error]
       properties:
         error:
+          type: string
+
+    PushSubscribeBody:
+      type: object
+      required: [endpoint, p256dh, auth]
+      properties:
+        endpoint:
+          type: string
+        p256dh:
+          type: string
+        auth:
           type: string
 
     SuccessResponse:
@@ -1816,6 +1871,20 @@ components:
           type: string
           nullable: true
           description: Serving URL of the uploaded video
+        features:
+          type: array
+          items:
+            type: string
+          description: List of vehicle option codes
+        paymentMethods:
+          type: array
+          items:
+            type: string
+          description: Payment methods the seller accepts
+        minPrice:
+          type: integer
+          nullable: true
+          description: Minimum price the seller will accept (private)
 
     RenewListingBody:
       type: object

@@ -3,21 +3,25 @@ import { Link, useLocation } from 'wouter';
 import { useSellModal } from '@/context/SellModalContext';
 import { useAuth } from '@/hooks/useAuth';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
-import { useGetMyListings, useDeleteListing, useUpdateMe, useRenewListing, useGetListingFees, usePayPremiumFeature, useSetListingOffer } from '@workspace/api-client-react';
+import { MAKES, modelsForMake } from '@/data/vehicleData';
+import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
+import { useGetMyListings, useDeleteListing, useUpdateMe, useRenewListing, useGetListingFees, usePayPremiumFeature, useSetListingOffer, useUpdateListing } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
 import PriceDisplay from '@/components/PriceDisplay';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   User, Heart, Settings, Plus, Trash2, Edit3, Eye,
   Clock, CheckCircle, XCircle, Building2, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle,
-  Zap, Star, TrendingUp, Tag
+  Zap, Star, TrendingUp, Tag, Pencil, Info
 } from 'lucide-react';
 
 type Tab = 'annonces' | 'favoris' | 'parametres';
@@ -522,6 +526,243 @@ function OfferModal({ listing, onClose, onSaved }: { listing: any; onClose: () =
   );
 }
 
+// ── EditListingModal ──────────────────────────────────────────────────────────
+function EditListingModal({
+  listing,
+  onClose,
+  onSaved,
+}: {
+  listing: any;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { toast } = useToast();
+  const { mutate: updateListing, isPending } = useUpdateListing();
+
+  const [form, setForm] = useState({
+    title:       listing.title ?? '',
+    make:        listing.make ?? '',
+    model:       listing.model ?? '',
+    year:        String(listing.year ?? new Date().getFullYear()),
+    price:       String(listing.price ?? ''),
+    minPrice:    listing.minPrice ? String(listing.minPrice) : '',
+    mileage:     listing.mileage ? String(listing.mileage) : '',
+    location:    listing.location ?? '',
+    vehicleType: listing.vehicleType ?? 'car',
+    condition:   listing.condition ?? 'used',
+    description: listing.description ?? '',
+  });
+  const [features, setFeatures] = useState<string[]>(listing.features ?? []);
+  const [paymentMethods, setPaymentMethods] = useState<string[]>(listing.paymentMethods ?? []);
+  const [done, setDone] = useState(false);
+
+  const toggleFeature = (key: string) =>
+    setFeatures(f => f.includes(key) ? f.filter(x => x !== key) : [...f, key]);
+  const togglePayment = (key: string) =>
+    setPaymentMethods(f => f.includes(key) ? f.filter(x => x !== key) : [...f, key]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateListing(
+      {
+        listingId: listing.id,
+        data: {
+          title:       form.title,
+          make:        form.make,
+          model:       form.model,
+          year:        parseInt(form.year),
+          price:       parseInt(form.price),
+          minPrice:    form.minPrice ? parseInt(form.minPrice) : undefined,
+          mileage:     form.mileage ? parseInt(form.mileage) : undefined,
+          location:    form.location,
+          vehicleType: form.vehicleType as any,
+          condition:   form.condition as any,
+          description: form.description,
+          features,
+          paymentMethods,
+        },
+      },
+      {
+        onSuccess: () => {
+          setDone(true);
+          toast({ title: '✅ Annonce modifiée', description: 'Elle repassera en vérification avant d\'être publiée.' });
+          onSaved();
+        },
+        onError: () => toast({ title: 'Erreur', description: 'Impossible de modifier l\'annonce.', variant: 'destructive' }),
+      },
+    );
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0 gap-0">
+        <DialogHeader className="px-6 pt-6 pb-4 flex-shrink-0 border-b">
+          <DialogTitle className="text-lg font-semibold flex items-center gap-2">
+            <Pencil className="w-4 h-4" />Modifier l'annonce
+          </DialogTitle>
+          <DialogDescription className="text-sm text-muted-foreground">
+            Après modification, l'annonce sera soumise à vérification avant d'être republiée.
+          </DialogDescription>
+        </DialogHeader>
+
+        {done ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6 py-12 text-center">
+            <div className="w-14 h-14 rounded-full bg-amber-100 flex items-center justify-center">
+              <Clock className="w-7 h-7 text-amber-600" />
+            </div>
+            <div>
+              <p className="text-base font-semibold">En cours de vérification</p>
+              <p className="text-sm text-muted-foreground mt-1">Votre annonce modifiée est examinée par notre équipe. Vous serez notifié dès qu'elle sera publiée.</p>
+            </div>
+            <Button onClick={onClose}>Fermer</Button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+            <div className="flex-1 overflow-y-auto">
+              {/* ── Champs principaux ── */}
+              <div className="p-6 space-y-4 border-b">
+                <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Informations principales</h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="col-span-2 space-y-1.5">
+                    <label className="text-sm font-medium">Titre *</label>
+                    <Input required value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="Ex: Toyota Corolla 2019 – Très bon état" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Type de véhicule *</label>
+                    <Select value={form.vehicleType} onValueChange={v => setForm(f => ({ ...f, vehicleType: v }))}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="car">Voiture</SelectItem>
+                        <SelectItem value="van">Fourgon / Van</SelectItem>
+                        <SelectItem value="motorbike">Moto</SelectItem>
+                        <SelectItem value="ev">Véhicule électrique</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">État *</label>
+                    <Select value={form.condition} onValueChange={v => setForm(f => ({ ...f, condition: v }))}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="used">Occasion</SelectItem>
+                        <SelectItem value="new">Neuf</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Marque *</label>
+                    <Select value={form.make} onValueChange={v => setForm(f => ({ ...f, make: v, model: '' }))}>
+                      <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
+                      <SelectContent className="max-h-60">
+                        {MAKES.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Modèle *</label>
+                    {form.make && modelsForMake(form.make).length > 0 ? (
+                      <Select value={form.model} onValueChange={v => setForm(f => ({ ...f, model: v }))}>
+                        <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
+                        <SelectContent className="max-h-60">
+                          {modelsForMake(form.make).map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                          <SelectItem value="Autre">Autre</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input required value={form.model} onChange={e => setForm(f => ({ ...f, model: e.target.value }))} placeholder={form.make ? 'Saisir le modèle' : 'Choisir la marque d\'abord'} disabled={!form.make} />
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Année *</label>
+                    <Input required type="number" min="1900" max={new Date().getFullYear() + 1} value={form.year} onChange={e => setForm(f => ({ ...f, year: e.target.value }))} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Kilométrage (km)</label>
+                    <Input type="number" min="0" value={form.mileage} onChange={e => setForm(f => ({ ...f, mileage: e.target.value }))} placeholder="Ex: 45 000" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Prix affiché (FCFA) *</label>
+                    <Input required type="number" min="0" value={form.price} onChange={e => setForm(f => ({ ...f, price: e.target.value }))} placeholder="Ex: 7 500 000" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Prix minimum accepté (FCFA)</label>
+                    <Input type="number" min="0" value={form.minPrice} onChange={e => setForm(f => ({ ...f, minPrice: e.target.value }))} placeholder="Ex: 6 500 000" />
+                    <p className="text-[11px] text-muted-foreground">Confidentiel — visible uniquement par vous.</p>
+                  </div>
+                  <div className="col-span-2 space-y-1.5">
+                    <label className="text-sm font-medium">Localisation *</label>
+                    <Input required autoCapitalize="words" value={form.location} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} placeholder="Ex: Abidjan, Cocody" />
+                  </div>
+                  <div className="col-span-2 space-y-1.5">
+                    <label className="text-sm font-medium">Description</label>
+                    <Textarea rows={3} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="Équipements, historique, état général…" />
+                  </div>
+                </div>
+              </div>
+
+              {/* ── Options & équipements ── */}
+              <div className="p-6 space-y-4 border-b">
+                <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Options &amp; équipements</h3>
+                {VEHICLE_OPTIONS.map(group => (
+                  <div key={group.group} className="space-y-2">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{group.group}</p>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                      {group.options.map(opt => (
+                        <label key={opt.key} className="flex items-center gap-2.5 cursor-pointer group" onClick={() => toggleFeature(opt.key)}>
+                          <div className={`w-4 h-4 rounded border-2 flex-shrink-0 flex items-center justify-center transition-colors ${features.includes(opt.key) ? 'bg-primary border-primary' : 'border-border group-hover:border-primary/50'}`}>
+                            {features.includes(opt.key) && (
+                              <svg className="w-2.5 h-2.5 text-primary-foreground" fill="none" viewBox="0 0 10 8">
+                                <path d="M1 4l3 3 5-6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                              </svg>
+                            )}
+                          </div>
+                          <span className="text-sm">{opt.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* ── Modes de paiement ── */}
+              <div className="p-6 space-y-3">
+                <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Modes de paiement acceptés</h3>
+                <div className="flex flex-wrap gap-2">
+                  {PAYMENT_METHODS.map(method => {
+                    const selected = paymentMethods.includes(method.key);
+                    const soon = !method.available;
+                    return (
+                      <button key={method.key} type="button" disabled={soon}
+                        onClick={() => !soon && togglePayment(method.key)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-all ${soon ? 'border-border/40 text-muted-foreground/40 cursor-not-allowed' : selected ? 'border-primary bg-primary/8 text-primary' : 'border-border text-muted-foreground hover:border-primary/50 hover:text-foreground'}`}
+                      >
+                        {selected && !soon && (
+                          <svg className="w-2.5 h-2.5 flex-shrink-0" fill="none" viewBox="0 0 10 8">
+                            <path d="M1 4l3 3 5-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                          </svg>
+                        )}
+                        {method.label}{soon && ' (bientôt)'}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* ── Footer ── */}
+            <div className="flex gap-3 px-6 py-4 border-t flex-shrink-0">
+              <Button type="button" variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>Annuler</Button>
+              <Button type="submit" className="flex-1" disabled={isPending}>
+                {isPending ? 'Enregistrement…' : <><Pencil className="w-4 h-4 mr-1.5" />Enregistrer les modifications</>}
+              </Button>
+            </div>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function MesAnnonces() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const { data, isLoading, refetch } = useGetMyListings({ params: { status: statusFilter as any, limit: 50 } });
@@ -532,6 +773,7 @@ function MesAnnonces() {
   const [renewListing, setRenewListing] = useState<any | null>(null);
   const [boostListing, setBoostListing] = useState<any | null>(null);
   const [offerListing, setOfferListing] = useState<any | null>(null);
+  const [editListing, setEditListing] = useState<any | null>(null);
   const { openSellModal } = useSellModal();
 
   const handleDelete = (id: number, title: string) => {
@@ -573,6 +815,13 @@ function MesAnnonces() {
           listing={offerListing}
           onClose={() => setOfferListing(null)}
           onSaved={() => { refetch(); setOfferListing(null); }}
+        />
+      )}
+      {editListing && (
+        <EditListingModal
+          listing={editListing}
+          onClose={() => setEditListing(null)}
+          onSaved={() => { refetch(); setEditListing(null); }}
         />
       )}
       <div className="flex items-center justify-between mb-6">
@@ -670,12 +919,20 @@ function MesAnnonces() {
                     </Button>
                   </>
                 )}
+                {/* Modifier button — available for live, pending, and rejected listings */}
+                {(listing.status === 'live' || listing.status === 'pending' || listing.status === 'rejected') && (
+                  <Button size="sm" variant="outline"
+                    className="h-8 text-xs px-2.5 gap-1"
+                    onClick={() => setEditListing(listing)}>
+                    <Pencil className="w-3 h-3" />Modifier
+                  </Button>
+                )}
                 {listing.status === 'expired' ? (
                   <Button size="sm" className="h-8 bg-accent text-accent-foreground hover:bg-accent/90 text-xs px-2.5"
                     onClick={() => setRenewListing(listing)}>
                     <RefreshCw className="w-3 h-3 mr-1" />Renouveler
                   </Button>
-                ) : listing.status !== 'sold' && listing.status !== 'live' && (
+                ) : listing.status !== 'sold' && listing.status !== 'live' && listing.status !== 'pending' && listing.status !== 'rejected' && (
                   <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setLocation(`/listings/${listing.id}`)}>
                     <Eye className="w-4 h-4" />
                   </Button>

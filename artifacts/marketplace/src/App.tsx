@@ -4,6 +4,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { Route, Switch, Router as WouterRouter } from 'wouter';
 import { AuthProvider } from '@/hooks/useAuth';
 import { SellModalProvider, useSellModal } from '@/context/SellModalContext';
+import { usePushNotifications } from '@/hooks/usePushNotifications';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import ProtectedRoute from '@/components/ProtectedRoute';
@@ -53,6 +54,7 @@ function Router() {
 
 function AppShell() {
   const { open, closeSellModal } = useSellModal();
+  usePushNotifications();
   return (
     <>
       <div className="flex flex-col min-h-[100dvh]">

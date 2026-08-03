@@ -8,6 +8,8 @@ import {
   AdminUpdateDealerStatusBody,
 } from "@workspace/api-zod";
 import { requireAdmin, requireAuth, AuthenticatedRequest } from "../middlewares/auth";
+import { sendPushToUser } from "../lib/pushNotifications";
+import { sendWebPushToUser } from "../lib/webPush";
 
 const VALID_DURATIONS = [7, 15, 30, 60, 90] as const;
 
@@ -63,6 +65,35 @@ router.patch("/admin/listings/:listingId/status", requireAdmin, async (req, res)
 
   if (!updated) { res.status(404).json({ error: "Listing not found" }); return; }
   req.log.info({ listingId, status: parsed.data.status, adminId: (req as AuthenticatedRequest).user.id }, "Listing status updated");
+
+  // Fire push notifications to the seller — graceful degrade on any failure
+  const newStatus = parsed.data.status;
+  if (newStatus === "live" || newStatus === "rejected") {
+    const isApproved = newStatus === "live";
+    const pushPayload = isApproved
+      ? {
+          title: "✅ Votre annonce est en ligne !",
+          body: `"${updated.title}" est maintenant visible par tous les acheteurs.`,
+          url: `/listings/${updated.id}`,
+        }
+      : {
+          title: "❌ Votre annonce a été rejetée",
+          body: parsed.data.rejectionReason
+            ? `"${updated.title}" — ${parsed.data.rejectionReason}`
+            : `"${updated.title}" n'a pas pu être publiée.`,
+          url: `/account`,
+        };
+
+    Promise.all([
+      sendPushToUser(updated.userId, pushPayload).catch((e) =>
+        req.log.warn({ e, userId: updated.userId }, "expo push failed after status change"),
+      ),
+      sendWebPushToUser(updated.userId, pushPayload).catch((e) =>
+        req.log.warn({ e, userId: updated.userId }, "web push failed after status change"),
+      ),
+    ]).catch(() => {});
+  }
+
   res.json(updated);
 });
 
