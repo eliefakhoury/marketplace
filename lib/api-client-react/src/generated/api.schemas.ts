@@ -522,6 +522,7 @@ export type ConversationListItemListing = {
 export type ConversationListItemOtherUser = {
   id?: number;
   name?: string | null;
+  phone?: string | null;
 } | null;
 
 export type ConversationListItemLastMessage = {

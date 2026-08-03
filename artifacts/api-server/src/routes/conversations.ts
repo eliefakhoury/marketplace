@@ -59,7 +59,7 @@ router.get("/conversations", requireAuth, async (req, res): Promise<void> => {
       .from(listingsTable).where(eq(listingsTable.id, conv.listingId)).limit(1);
 
     const [otherUser] = await db
-      .select({ id: usersTable.id, name: usersTable.name })
+      .select({ id: usersTable.id, name: usersTable.name, phone: usersTable.phone })
       .from(usersTable).where(eq(usersTable.id, otherUserId)).limit(1);
 
     const [lastMsg] = await db

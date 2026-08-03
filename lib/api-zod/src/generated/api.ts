@@ -1503,7 +1503,8 @@ export const GetConversationsResponseItem = zod.object({
 }).nullish(),
   "otherUser": zod.object({
   "id": zod.number().optional(),
-  "name": zod.string().nullish()
+  "name": zod.string().nullish(),
+  "phone": zod.string().nullish()
 }).nullish(),
   "lastMessage": zod.object({
   "body": zod.string().optional(),

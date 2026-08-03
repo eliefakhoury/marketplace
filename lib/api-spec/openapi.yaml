@@ -1861,6 +1861,9 @@ components:
             name:
               type: string
               nullable: true
+            phone:
+              type: string
+              nullable: true
         lastMessage:
           type: object
           nullable: true

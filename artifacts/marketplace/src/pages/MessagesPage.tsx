@@ -176,27 +176,46 @@ export default function MessagesPage() {
         {activeId ? (
           <div className={`flex-1 flex flex-col ${activeId ? 'flex' : 'hidden md:flex'}`}>
             {/* Thread header */}
-            <div className="flex items-center gap-3 px-4 py-3 border-b flex-shrink-0">
-              <button className="md:hidden p-1 -ml-1 text-muted-foreground" onClick={() => setLocation('/messages')}>
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-sm truncate">
-                  {activeConv?.otherUser?.name ?? activeConv?.otherUser?.phone ?? 'Vendeur'}
-                </p>
-                {activeConv?.listing?.title && (
-                  <p className="text-xs text-muted-foreground truncate">{activeConv.listing.title}</p>
-                )}
+            <div className="px-4 py-3 border-b flex-shrink-0">
+              <div className="flex items-start gap-3">
+                <button className="md:hidden p-1 -ml-1 text-muted-foreground mt-1" onClick={() => setLocation('/messages')}>
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+
+                {/* Avatar */}
+                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                  <span className="text-primary font-bold text-sm">
+                    {(activeConv?.otherUser?.name ?? '?')
+                      .split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2) || '?'}
+                  </span>
+                </div>
+
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-sm leading-tight">
+                    {activeConv?.otherUser?.name ?? 'Utilisateur'}
+                  </p>
+                  {activeConv?.otherUser?.phone && (
+                    <p className="text-xs text-muted-foreground font-mono mt-0.5">
+                      {activeConv.otherUser.phone}
+                    </p>
+                  )}
+                  {activeConv?.listing?.title && (
+                    <p className="text-xs text-primary/80 mt-0.5 truncate">
+                      📌 {activeConv.listing.title}
+                    </p>
+                  )}
+                </div>
+
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="flex-shrink-0 gap-1.5 mt-0.5"
+                  onClick={() => handleCall(activeId)}
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Appel masqué</span>
+                </Button>
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                className="flex-shrink-0 gap-1.5"
-                onClick={() => handleCall(activeId)}
-              >
-                <Phone className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Appel masqué</span>
-              </Button>
             </div>
 
             {/* Messages */}
