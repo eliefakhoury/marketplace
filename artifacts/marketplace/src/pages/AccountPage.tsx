@@ -3,7 +3,7 @@ import { Link, useLocation } from 'wouter';
 import { useSellModal } from '@/context/SellModalContext';
 import { useAuth } from '@/hooks/useAuth';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
-import { useGetMyListings, useDeleteListing, useUpdateMe, useMarkListingAsSold, useRenewListing, useGetListingFees, usePayPremiumFeature } from '@workspace/api-client-react';
+import { useGetMyListings, useDeleteListing, useUpdateMe, useRenewListing, useGetListingFees, usePayPremiumFeature } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   User, Heart, Settings, Plus, Trash2, Edit3, Eye,
-  Clock, CheckCircle, XCircle, Building2, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle, CheckCircle2,
+  Clock, CheckCircle, XCircle, Building2, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle,
   Zap, Star, TrendingUp
 } from 'lucide-react';
 
@@ -27,7 +27,7 @@ const STATUS_CONFIG = {
   pending:  { label: 'En attente',   icon: Clock,         className: 'bg-amber-100 text-amber-700 border-amber-200' },
   rejected: { label: 'Rejetée',      icon: XCircle,       className: 'bg-red-100 text-red-700 border-red-200' },
   expired:  { label: 'Expirée',      icon: AlertTriangle, className: 'bg-orange-100 text-orange-700 border-orange-200' },
-  sold:     { label: 'Vendu',        icon: CheckCircle2,  className: 'bg-blue-100 text-blue-700 border-blue-200' },
+  sold:     { label: 'Vendu',        icon: CheckCircle,   className: 'bg-blue-100 text-blue-700 border-blue-200' },
 } as const;
 
 const DURATION_OPTIONS = [7, 15, 30, 60, 90] as const;
@@ -388,7 +388,7 @@ function MesAnnonces() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const { data, isLoading, refetch } = useGetMyListings({ params: { status: statusFilter as any, limit: 50 } });
   const { mutate: deleteListing } = useDeleteListing();
-  const { mutate: markSold }      = useMarkListingAsSold();
+
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [renewListing, setRenewListing] = useState<any | null>(null);
@@ -403,13 +403,6 @@ function MesAnnonces() {
     });
   };
 
-  const handleMarkSold = (id: number, title: string) => {
-    if (!confirm(`Marquer "${title}" comme vendu ? Cette action est irréversible.`)) return;
-    markSold({ listingId: id }, {
-      onSuccess: () => { refetch(); toast({ title: '🎉 Vendu !', description: 'Félicitations pour votre vente !' }); },
-      onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
-    });
-  };
 
   const filters = [
     { key: 'all',      label: 'Toutes' },
@@ -518,11 +511,6 @@ function MesAnnonces() {
                       className="h-8 bg-amber-500 hover:bg-amber-600 text-white text-xs px-2.5 gap-1"
                       onClick={() => setBoostListing(listing)}>
                       <Zap className="w-3 h-3" />Booster
-                    </Button>
-                    <Button size="sm"
-                      className="h-8 bg-green-600 hover:bg-green-700 text-white text-xs px-2.5 gap-1"
-                      onClick={() => handleMarkSold(listing.id, listing.title)}>
-                      <CheckCircle2 className="w-3 h-3" />Vendu !
                     </Button>
                     <Button size="sm" variant="outline"
                       className="h-8 text-xs px-2.5 gap-1 border-primary/40 text-primary hover:bg-primary/5"
