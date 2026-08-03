@@ -1,0 +1,367 @@
+import React, { useState } from 'react';
+import { Link, useLocation } from 'wouter';
+import { useAuth } from '@/hooks/useAuth';
+import { useGetMyListings, useDeleteListing, useUpdateMe } from '@workspace/api-client-react';
+import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
+import { useToast } from '@/hooks/use-toast';
+import ListingCard from '@/components/ListingCard';
+import PriceDisplay from '@/components/PriceDisplay';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  User, Heart, Settings, Plus, Trash2, Edit3, Eye,
+  Clock, CheckCircle, XCircle, Building2, ChevronRight, LogOut, MapPin
+} from 'lucide-react';
+
+type Tab = 'annonces' | 'favoris' | 'parametres';
+
+const STATUS_CONFIG = {
+  live:     { label: 'En ligne',     icon: CheckCircle, className: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
+  pending:  { label: 'En attente',   icon: Clock,       className: 'bg-amber-100 text-amber-700 border-amber-200' },
+  rejected: { label: 'Rejetée',      icon: XCircle,     className: 'bg-red-100 text-red-700 border-red-200' },
+} as const;
+
+function StatusBadge({ status }: { status: string }) {
+  const cfg = STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] ?? STATUS_CONFIG.pending;
+  const Icon = cfg.icon;
+  return (
+    <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full border ${cfg.className}`}>
+      <Icon className="w-3 h-3" />{cfg.label}
+    </span>
+  );
+}
+
+function UserAvatar({ user }: { user: { name?: string | null; phone: string } }) {
+  const initials = user.name
+    ? user.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2)
+    : user.phone.slice(-2);
+  return (
+    <div className="w-16 h-16 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-xl flex-shrink-0">
+      {initials}
+    </div>
+  );
+}
+
+// ── Tab: Mes Annonces ──────────────────────────────────────────────────────────
+function MesAnnonces() {
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const { data, isLoading } = useGetMyListings({ params: { status: statusFilter as any, limit: 50 } });
+  const { mutate: deleteListing } = useDeleteListing();
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
+
+  const handleDelete = (id: number, title: string) => {
+    if (!confirm(`Supprimer "${title}" ?`)) return;
+    deleteListing({ listingId: id }, {
+      onSuccess: () => toast({ title: 'Annonce supprimée' }),
+      onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+    });
+  };
+
+  const filters = [
+    { key: 'all', label: 'Toutes' },
+    { key: 'live', label: 'En ligne' },
+    { key: 'pending', label: 'En attente' },
+    { key: 'rejected', label: 'Rejetées' },
+  ];
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <div className="flex gap-2 flex-wrap">
+          {filters.map(f => (
+            <button
+              key={f.key}
+              onClick={() => setStatusFilter(f.key)}
+              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors border ${
+                statusFilter === f.key
+                  ? 'bg-primary text-primary-foreground border-primary'
+                  : 'bg-background text-muted-foreground border-border hover:border-primary/50'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <Button asChild size="sm" className="bg-accent text-accent-foreground hover:bg-accent/90 hidden sm:flex">
+          <Link href="/sell"><Plus className="w-4 h-4 mr-1.5" />Nouvelle annonce</Link>
+        </Button>
+      </div>
+
+      {isLoading ? (
+        <div className="space-y-3">
+          {[1,2,3].map(i => <Skeleton key={i} className="h-24 w-full rounded-xl" />)}
+        </div>
+      ) : !data?.items?.length ? (
+        <div className="text-center py-16 border-2 border-dashed border-border rounded-2xl">
+          <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
+            <Plus className="w-6 h-6 text-muted-foreground" />
+          </div>
+          <p className="text-muted-foreground font-medium mb-4">Vous n'avez pas encore d'annonces</p>
+          <Button asChild className="bg-accent text-accent-foreground hover:bg-accent/90">
+            <Link href="/sell">Déposer ma première annonce</Link>
+          </Button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {data.items.map((listing: any) => (
+            <div key={listing.id} className="flex gap-4 bg-card border border-border rounded-xl p-4 hover:border-primary/30 transition-colors">
+              <img
+                src={listing.images?.[0] || 'https://placehold.co/120x80/eeeeee/aaaaaa?text=Photo'}
+                alt={listing.title}
+                className="w-24 h-16 object-cover rounded-lg flex-shrink-0"
+              />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-foreground truncate">{listing.title}</p>
+                    <PriceDisplay price={listing.price} className="text-sm mt-0.5" />
+                  </div>
+                  <StatusBadge status={listing.status} />
+                </div>
+                {listing.rejectionReason && (
+                  <p className="text-xs text-red-600 mt-1 line-clamp-1">Motif : {listing.rejectionReason}</p>
+                )}
+                <div className="flex items-center gap-3 mt-2">
+                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Eye className="w-3 h-3" />{listing.views} vues
+                  </span>
+                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <MapPin className="w-3 h-3" />{listing.location}
+                  </span>
+                </div>
+              </div>
+              <div className="flex flex-col gap-2 flex-shrink-0">
+                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setLocation(`/listings/${listing.id}`)}>
+                  <Eye className="w-4 h-4" />
+                </Button>
+                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => handleDelete(listing.id, listing.title)}>
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Mobile CTA */}
+      <div className="sm:hidden mt-6">
+        <Button asChild className="w-full bg-accent text-accent-foreground hover:bg-accent/90">
+          <Link href="/sell"><Plus className="w-4 h-4 mr-2" />Nouvelle annonce</Link>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ── Tab: Mes Favoris ──────────────────────────────────────────────────────────
+function MesFavoris() {
+  const { data: saved, isLoading } = useGetSavedListings();
+  const { mutate: unsave } = useUnsaveListing();
+  const { toast } = useToast();
+
+  const handleUnsave = (listingId: number) => {
+    unsave(listingId, {
+      onSuccess: () => toast({ title: 'Retiré des favoris' }),
+    });
+  };
+
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {[1,2,3,4].map(i => <Skeleton key={i} className="h-64 rounded-xl" />)}
+      </div>
+    );
+  }
+
+  if (!saved?.length) {
+    return (
+      <div className="text-center py-16 border-2 border-dashed border-border rounded-2xl">
+        <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
+          <Heart className="w-6 h-6 text-muted-foreground" />
+        </div>
+        <p className="text-muted-foreground font-medium mb-1">Aucun favori pour l'instant</p>
+        <p className="text-sm text-muted-foreground mb-4">Sauvegardez des annonces en cliquant sur le cœur</p>
+        <Button asChild variant="outline">
+          <Link href="/listings">Parcourir les annonces</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {saved.map((item) => (
+        <div key={item.id} className="relative">
+          <ListingCard listing={item.listing as any} />
+          <button
+            onClick={() => handleUnsave(item.listingId)}
+            className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-background/90 backdrop-blur-sm flex items-center justify-center hover:bg-background transition-colors shadow-sm"
+            title="Retirer des favoris"
+          >
+            <Heart className="w-4 h-4 fill-red-500 text-red-500" />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── Tab: Paramètres ───────────────────────────────────────────────────────────
+function Parametres() {
+  const { user, logout } = useAuth();
+  const [, setLocation] = useLocation();
+  const { mutate: updateMe, isPending } = useUpdateMe();
+  const { toast } = useToast();
+  const [name, setName] = useState(user?.name ?? '');
+  const [email, setEmail] = useState(user?.email ?? '');
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateMe(
+      { data: { name: name || undefined, email: email || undefined } },
+      {
+        onSuccess: () => toast({ title: 'Profil mis à jour ✓' }),
+        onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+      },
+    );
+  };
+
+  const handleLogout = () => {
+    logout();
+    setLocation('/');
+  };
+
+  return (
+    <div className="max-w-md space-y-8">
+      <form onSubmit={handleSave} className="space-y-5">
+        <div className="space-y-1.5">
+          <Label htmlFor="phone">Numéro WhatsApp</Label>
+          <Input id="phone" value={user?.phone ?? ''} disabled className="bg-muted" />
+          <p className="text-xs text-muted-foreground">Le numéro ne peut pas être modifié</p>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="name">Nom complet</Label>
+          <Input
+            id="name"
+            value={name}
+            onChange={e => setName(e.target.value)}
+            placeholder="Votre nom"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="email">Email (facultatif)</Label>
+          <Input
+            id="email"
+            type="email"
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+            placeholder="votre@email.com"
+          />
+        </div>
+        <Button type="submit" disabled={isPending} className="w-full bg-primary hover:bg-primary/90">
+          {isPending ? 'Enregistrement…' : 'Sauvegarder les modifications'}
+        </Button>
+      </form>
+
+      <div className="border-t pt-6 space-y-3">
+        <p className="text-sm font-medium text-foreground">Espace professionnel</p>
+        <button
+          onClick={() => setLocation('/dealer/register')}
+          className="w-full flex items-center justify-between p-4 bg-accent/5 border border-accent/20 rounded-xl hover:bg-accent/10 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <Building2 className="w-5 h-5 text-accent" />
+            <div className="text-left">
+              <p className="text-sm font-medium text-foreground">Devenir concessionnaire</p>
+              <p className="text-xs text-muted-foreground">Ouvrez votre espace professionnel</p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-muted-foreground" />
+        </button>
+      </div>
+
+      <div className="border-t pt-6">
+        <button
+          onClick={handleLogout}
+          className="flex items-center gap-2 text-destructive hover:text-destructive/80 transition-colors text-sm font-medium"
+        >
+          <LogOut className="w-4 h-4" />
+          Se déconnecter
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Main AccountPage ──────────────────────────────────────────────────────────
+export default function AccountPage() {
+  const { user } = useAuth();
+  const [activeTab, setActiveTab] = useState<Tab>('annonces');
+  const { data: myListings } = useGetMyListings({ params: { status: 'all' as any, limit: 1 } });
+  const { data: saved } = useGetSavedListings();
+
+  const tabs: { key: Tab; label: string; icon: React.ElementType; count?: number }[] = [
+    { key: 'annonces', label: 'Mes annonces', icon: Edit3, count: myListings?.total },
+    { key: 'favoris',  label: 'Mes favoris',  icon: Heart,  count: saved?.length },
+    { key: 'parametres', label: 'Paramètres', icon: Settings },
+  ];
+
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="max-w-4xl mx-auto px-4 py-8">
+
+        {/* Profile header */}
+        <div className="flex items-center gap-5 mb-8 p-6 bg-card border border-border rounded-2xl">
+          <UserAvatar user={user!} />
+          <div className="flex-1 min-w-0">
+            <h1 className="text-xl font-bold text-foreground">
+              {user?.name || 'Mon compte'}
+            </h1>
+            <p className="text-muted-foreground text-sm">{user?.phone}</p>
+            {user?.email && <p className="text-muted-foreground text-sm">{user.email}</p>}
+          </div>
+          <Button asChild size="sm" className="hidden sm:flex bg-accent text-accent-foreground hover:bg-accent/90">
+            <Link href="/sell"><Plus className="w-4 h-4 mr-1.5" />Déposer une annonce</Link>
+          </Button>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex gap-1 border-b border-border mb-8 overflow-x-auto">
+          {tabs.map(tab => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.key}
+                onClick={() => setActiveTab(tab.key)}
+                className={`flex items-center gap-2 px-4 py-3 text-sm font-medium whitespace-nowrap border-b-2 transition-colors -mb-px ${
+                  activeTab === tab.key
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                {tab.label}
+                {tab.count !== undefined && tab.count > 0 && (
+                  <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${
+                    activeTab === tab.key ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
+                  }`}>
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Tab content */}
+        {activeTab === 'annonces' && <MesAnnonces />}
+        {activeTab === 'favoris' && <MesFavoris />}
+        {activeTab === 'parametres' && <Parametres />}
+      </div>
+    </div>
+  );
+}

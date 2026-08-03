@@ -1,67 +1,133 @@
 import React from 'react';
-import { Link } from 'wouter';
-import { Listing } from '@workspace/api-client-react';
-import PriceDisplay from './PriceDisplay';
-import { MapPin, Calendar, Gauge } from 'lucide-react';
+import { useLocation } from 'wouter';
+import { MapPin, Calendar, Gauge, Heart } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import PriceDisplay from './PriceDisplay';
+import { useAuth } from '@/hooks/useAuth';
+import { useIsSaved, useSaveListing, useUnsaveListing } from '@/hooks/useSavedListings';
+import { useToast } from '@/hooks/use-toast';
 
+// Accept a flexible shape so it works with both full Listing objects and
+// the slimmer shapes returned by featured/recent/saved endpoints.
 interface ListingCardProps {
-  listing: Listing;
+  listing: {
+    id: number;
+    title: string;
+    make: string;
+    model: string;
+    year: number;
+    price: number;
+    mileage?: number | null;
+    location: string;
+    condition: string;
+    images?: string[];
+    isFeatured?: boolean;
+    status?: string;
+  };
+  /** When true the save/heart button is hidden (e.g. inside the saved list itself) */
+  hideSave?: boolean;
 }
 
-export default function ListingCard({ listing }: ListingCardProps) {
-  const mainImage = listing.images && listing.images.length > 0 
-    ? listing.images[0] 
-    : 'https://placehold.co/600x400/eeeeee/aaaaaa?text=Pas+d%27image';
+export default function ListingCard({ listing, hideSave = false }: ListingCardProps) {
+  const [, setLocation] = useLocation();
+  const { isAuthenticated } = useAuth();
+  const { toast } = useToast();
+  const isSaved = useIsSaved(listing.id);
+  const { mutate: save,   isPending: saving }   = useSaveListing();
+  const { mutate: unsave, isPending: unsaving } = useUnsaveListing();
+
+  const mainImage =
+    listing.images && listing.images.length > 0
+      ? listing.images[0]
+      : 'https://placehold.co/600x400/eeeeee/aaaaaa?text=Pas+d%27image';
+
+  const handleSaveToggle = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!isAuthenticated) {
+      setLocation('/login');
+      return;
+    }
+    if (isSaved) {
+      unsave(listing.id, {
+        onSuccess: () => toast({ title: 'Retiré des favoris' }),
+      });
+    } else {
+      save(listing.id, {
+        onSuccess: () => toast({ title: 'Ajouté aux favoris ♥' }),
+      });
+    }
+  };
 
   return (
-    <Link href={`/listings/${listing.id}`}>
-      <div className="group bg-card rounded-xl border border-border overflow-hidden hover:shadow-lg transition-all duration-300 hover:border-accent/50 cursor-pointer flex flex-col h-full">
-        <div className="relative aspect-[4/3] overflow-hidden bg-muted">
-          <img 
-            src={mainImage} 
-            alt={listing.title} 
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          />
-          <div className="absolute top-2 left-2 flex flex-col gap-1">
-            {listing.isFeatured && (
-              <Badge className="bg-accent text-accent-foreground border-none font-semibold">À la Une</Badge>
-            )}
-            <Badge variant="secondary" className="backdrop-blur-sm bg-background/80 capitalize">
-              {listing.condition === 'new' ? 'Neuf' : 'Occasion'}
+    <div
+      onClick={() => setLocation(`/listings/${listing.id}`)}
+      className="group bg-card rounded-xl border border-border overflow-hidden hover:shadow-lg transition-all duration-300 hover:border-accent/50 cursor-pointer flex flex-col h-full"
+    >
+      <div className="relative aspect-[4/3] overflow-hidden bg-muted">
+        <img
+          src={mainImage}
+          alt={listing.title}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+        />
+
+        {/* Badges — top left */}
+        <div className="absolute top-2 left-2 flex flex-col gap-1">
+          {listing.isFeatured && (
+            <Badge className="bg-accent text-accent-foreground border-none font-semibold">
+              À la Une
             </Badge>
-          </div>
+          )}
+          <Badge
+            variant="secondary"
+            className="backdrop-blur-sm bg-background/80 capitalize"
+          >
+            {listing.condition === 'new' ? 'Neuf' : 'Occasion'}
+          </Badge>
         </div>
-        
-        <div className="p-4 flex flex-col flex-grow">
-          <div className="flex justify-between items-start mb-2 gap-2">
-            <h3 className="font-bold text-foreground text-lg leading-tight line-clamp-2">
-              {listing.title}
-            </h3>
+
+        {/* Save button — top right */}
+        {!hideSave && (
+          <button
+            onClick={handleSaveToggle}
+            disabled={saving || unsaving}
+            aria-label={isSaved ? 'Retirer des favoris' : 'Sauvegarder'}
+            className="absolute top-2 right-2 w-8 h-8 rounded-full bg-background/80 backdrop-blur-sm flex items-center justify-center hover:bg-background transition-colors shadow-sm disabled:opacity-50"
+          >
+            <Heart
+              className={`w-4 h-4 transition-colors ${
+                isSaved ? 'fill-red-500 text-red-500' : 'text-muted-foreground'
+              }`}
+            />
+          </button>
+        )}
+      </div>
+
+      <div className="p-4 flex flex-col flex-grow">
+        <h3 className="font-bold text-foreground text-lg leading-tight line-clamp-2 mb-2">
+          {listing.title}
+        </h3>
+
+        <PriceDisplay price={listing.price} className="text-xl mb-4" />
+
+        <div className="mt-auto grid grid-cols-2 gap-2 text-sm text-muted-foreground">
+          <div className="flex items-center gap-1.5">
+            <Calendar className="w-4 h-4 text-primary/70" />
+            <span>{listing.year}</span>
           </div>
-          
-          <PriceDisplay price={listing.price} className="text-xl mb-4" />
-          
-          <div className="mt-auto grid grid-cols-2 gap-2 text-sm text-muted-foreground">
+          {listing.mileage != null && (
             <div className="flex items-center gap-1.5">
-              <Calendar className="w-4 h-4 text-primary/70" />
-              <span>{listing.year}</span>
+              <Gauge className="w-4 h-4 text-primary/70" />
+              <span>{listing.mileage.toLocaleString('fr-FR')} km</span>
             </div>
-            {listing.mileage !== null && listing.mileage !== undefined && (
-              <div className="flex items-center gap-1.5">
-                <Gauge className="w-4 h-4 text-primary/70" />
-                <span>{listing.mileage.toLocaleString('fr-FR')} km</span>
-              </div>
-            )}
-            {listing.location && (
-              <div className="flex items-center gap-1.5 col-span-2">
-                <MapPin className="w-4 h-4 text-primary/70" />
-                <span className="truncate">{listing.location}</span>
-              </div>
-            )}
-          </div>
+          )}
+          {listing.location && (
+            <div className="flex items-center gap-1.5 col-span-2">
+              <MapPin className="w-4 h-4 text-primary/70" />
+              <span className="truncate">{listing.location}</span>
+            </div>
+          )}
         </div>
       </div>
-    </Link>
+    </div>
   );
 }

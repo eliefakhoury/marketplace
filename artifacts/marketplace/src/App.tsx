@@ -9,33 +9,38 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 
 import HomePage from '@/pages/HomePage';
 import LoginPage from '@/pages/LoginPage';
+import OnboardingPage from '@/pages/OnboardingPage';
+import AccountPage from '@/pages/AccountPage';
 import ListingsPage from '@/pages/ListingsPage';
 import ListingDetailPage from '@/pages/ListingDetailPage';
 import SellPage from '@/pages/SellPage';
-import MyListingsPage from '@/pages/MyListingsPage';
 import DealersPage from '@/pages/DealersPage';
 import DealerPage from '@/pages/DealerPage';
 import DealerRegisterPage from '@/pages/DealerRegisterPage';
 import DealerDashboardPage from '@/pages/DealerDashboardPage';
-import ProfilePage from '@/pages/ProfilePage';
 import NotFound from '@/pages/not-found';
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30000, retry: 1 } } });
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { staleTime: 30000, retry: 1 } },
+});
+
+// Pages that should render without the shared Navbar/Footer
+const BARE_PAGES = ['/login', '/onboarding'];
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={HomePage} />
       <Route path="/login" component={LoginPage} />
+      <Route path="/onboarding" component={() => <ProtectedRoute><OnboardingPage /></ProtectedRoute>} />
+      <Route path="/account" component={() => <ProtectedRoute><AccountPage /></ProtectedRoute>} />
       <Route path="/listings" component={ListingsPage} />
       <Route path="/listings/:id" component={ListingDetailPage} />
       <Route path="/sell" component={() => <ProtectedRoute><SellPage /></ProtectedRoute>} />
-      <Route path="/my-listings" component={() => <ProtectedRoute><MyListingsPage /></ProtectedRoute>} />
       <Route path="/dealers" component={DealersPage} />
       <Route path="/dealers/:id" component={DealerPage} />
       <Route path="/dealer/register" component={() => <ProtectedRoute><DealerRegisterPage /></ProtectedRoute>} />
       <Route path="/dealer/dashboard" component={() => <ProtectedRoute><DealerDashboardPage /></ProtectedRoute>} />
-      <Route path="/profile" component={() => <ProtectedRoute><ProfilePage /></ProtectedRoute>} />
       <Route component={NotFound} />
     </Switch>
   );

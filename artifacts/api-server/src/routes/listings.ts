@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, desc, asc, sql, like, gte, lte, count } from "drizzle-orm";
-import { db, listingsTable, usersTable, dealersTable } from "@workspace/db";
+import { db, listingsTable, usersTable, dealersTable, savedListingsTable } from "@workspace/db";
 import {
   CreateListingBody,
   UpdateListingBody,
@@ -95,6 +95,27 @@ router.get("/listings/makes", async (req, res): Promise<void> => {
     .orderBy(asc(listingsTable.make));
 
   res.json(rows.map(r => r.make));
+});
+
+// GET /listings/saved — must come before /:id
+router.get("/listings/saved", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+
+  const rows = await db
+    .select({ saved: savedListingsTable, listing: listingsTable })
+    .from(savedListingsTable)
+    .innerJoin(listingsTable, eq(savedListingsTable.listingId, listingsTable.id))
+    .where(eq(savedListingsTable.userId, user.id))
+    .orderBy(desc(savedListingsTable.createdAt));
+
+  res.json(
+    rows.map((r) => ({
+      id: r.saved.id,
+      listingId: r.saved.listingId,
+      createdAt: r.saved.createdAt,
+      listing: r.listing,
+    })),
+  );
 });
 
 // GET /listings/my
@@ -274,6 +295,40 @@ router.post("/listings/:listingId/images", requireAuth, async (req, res): Promis
   const updatedImages = [...(existing.images ?? []), parsed.data.imageUrl];
   const [updated] = await db.update(listingsTable).set({ images: updatedImages }).where(eq(listingsTable.id, listingId)).returning();
   res.json(formatListing(updated));
+});
+
+// PUT /listings/:id/save — save a listing
+router.put("/listings/:listingId/save", requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.listingId) ? req.params.listingId[0] : req.params.listingId;
+  const listingId = parseInt(raw, 10);
+  if (isNaN(listingId)) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+
+  const [existing] = await db.select().from(listingsTable).where(eq(listingsTable.id, listingId)).limit(1);
+  if (!existing) { res.status(404).json({ error: "Listing not found" }); return; }
+
+  // Upsert — ignore conflict if already saved
+  await db
+    .insert(savedListingsTable)
+    .values({ userId: user.id, listingId })
+    .onConflictDoNothing();
+
+  res.json({ saved: true });
+});
+
+// DELETE /listings/:id/save — unsave a listing
+router.delete("/listings/:listingId/save", requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.listingId) ? req.params.listingId[0] : req.params.listingId;
+  const listingId = parseInt(raw, 10);
+  if (isNaN(listingId)) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+  await db
+    .delete(savedListingsTable)
+    .where(and(eq(savedListingsTable.userId, user.id), eq(savedListingsTable.listingId, listingId)));
+
+  res.json({ saved: false });
 });
 
 // POST /listings/:id/view
