@@ -535,7 +535,7 @@ function MesAnnonces() {
   const { openSellModal } = useSellModal();
 
   const handleDelete = (id: number, title: string) => {
-    if (!confirm(`Supprimer "${title}" ?`)) return;
+    if (!confirm(`⚠️ Supprimer "${title}" ?\n\nCette action est définitive et irréversible. L'annonce sera supprimée immédiatement et ne pourra pas être récupérée.`)) return;
     deleteListing({ listingId: id }, {
       onSuccess: () => { refetch(); toast({ title: 'Annonce supprimée' }); },
       onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
