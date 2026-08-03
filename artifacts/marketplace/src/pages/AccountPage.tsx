@@ -5,7 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
-import { useGetMyListings, useDeleteListing, useUpdateMe, useRenewListing, useGetListingFees, usePayPremiumFeature, useSetListingOffer, useUpdateListing } from '@workspace/api-client-react';
+import { useGetMyListings, useDeleteListing, useUpdateMe, useMarkListingAsSold, useRenewListing, useGetListingFees, usePayPremiumFeature, useInitiateMobileMoneyPayment, useSetListingOffer, useUpdateListing } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -23,7 +23,6 @@ import {
   Clock, CheckCircle, XCircle, Building2, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle,
   Zap, Star, TrendingUp, Tag, Pencil, Info
 } from 'lucide-react';
-import { useGetMyListings, useDeleteListing, useUpdateMe, useMarkListingAsSold, useRenewListing, useGetListingFees, useInitiateMobileMoneyPayment, useSetListingOffer } from '@workspace/api-client-react';
 
 type Tab = 'annonces' | 'favoris' | 'parametres';
 
