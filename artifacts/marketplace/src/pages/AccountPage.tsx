@@ -585,7 +585,7 @@ function EditListingModal({
       {
         onSuccess: () => {
           setDone(true);
-          toast({ title: '✅ Annonce modifiée', description: 'Elle repassera en vérification avant d\'être publiée.' });
+          toast({ title: 'Annonce mise à jour', description: 'Votre annonce est en cours d\'examen. Elle sera publiée après validation par notre équipe.' });
           onSaved();
         },
         onError: () => toast({ title: 'Erreur', description: 'Impossible de modifier l\'annonce.', variant: 'destructive' }),
@@ -601,7 +601,7 @@ function EditListingModal({
             <Pencil className="w-4 h-4" />Modifier l'annonce
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
-            Après modification, l'annonce sera soumise à vérification avant d'être republiée.
+            Toute modification entraîne une nouvelle validation par notre équipe avant republication.
           </DialogDescription>
         </DialogHeader>
 
@@ -611,8 +611,8 @@ function EditListingModal({
               <Clock className="w-7 h-7 text-amber-600" />
             </div>
             <div>
-              <p className="text-base font-semibold">En cours de vérification</p>
-              <p className="text-sm text-muted-foreground mt-1">Votre annonce modifiée est examinée par notre équipe. Vous serez notifié dès qu'elle sera publiée.</p>
+              <p className="text-base font-semibold">Modification soumise avec succès</p>
+              <p className="text-sm text-muted-foreground mt-1">Votre annonce est en cours d'examen par notre équipe. Vous recevrez une notification dès sa publication.</p>
             </div>
             <Button onClick={onClose}>Fermer</Button>
           </div>
