@@ -399,6 +399,7 @@ function Parametres() {
 // ── Main AccountPage ──────────────────────────────────────────────────────────
 export default function AccountPage() {
   const { user } = useAuth();
+  const { openSellModal } = useSellModal();
   const [activeTab, setActiveTab] = useState<Tab>('annonces');
   const { data: myListings } = useGetMyListings({ params: { status: 'all' as any, limit: 1 } });
   const { data: saved } = useGetSavedListings();
