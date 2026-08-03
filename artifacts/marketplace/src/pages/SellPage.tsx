@@ -336,6 +336,10 @@ export default function SellModal({ open, onClose }: SellModalProps) {
               <div className="p-6 space-y-4">
                 <h3 className="font-semibold">Informations du véhicule</h3>
                 <div className="grid grid-cols-2 gap-4">
+                  <div className="col-span-2 space-y-1.5">
+                    <label className="text-sm font-medium">Localisation *</label>
+                    <Input required autoCapitalize="words" value={formData.location} onChange={e => setFormData(f => ({ ...f, location: e.target.value }))} placeholder="Ex: Abidjan, Cocody" />
+                  </div>
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Type *</label>
                     <Select value={formData.vehicleType} onValueChange={v => setFormData(f => ({ ...f, vehicleType: v }))}>
@@ -457,10 +461,6 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                     <p className="text-[11px] text-muted-foreground leading-tight">
                       Confidentiel — visible uniquement par vous. Sert à guider vos négociations.
                     </p>
-                  </div>
-                  <div className="col-span-2 space-y-1.5">
-                    <label className="text-sm font-medium">Localisation *</label>
-                    <Input required autoCapitalize="words" value={formData.location} onChange={e => setFormData(f => ({ ...f, location: e.target.value }))} placeholder="Ex: Abidjan, Cocody" />
                   </div>
                   <div className="col-span-2 space-y-1.5">
                     <label className="text-sm font-medium">Description</label>
