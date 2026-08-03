@@ -144,6 +144,11 @@ export interface Listing {
   /** @nullable */
   description?: string | null;
   images?: string[];
+  /**
+     * Serving URL of the uploaded video (e.g. /api/storage/objects/...)
+     * @nullable
+     */
+  videoUrl?: string | null;
   status: ListingStatus;
   isFeatured?: boolean;
   isTopCategory?: boolean;
@@ -228,6 +233,8 @@ export interface ListingUpdate {
   condition?: ListingUpdateCondition;
   description?: string;
   images?: string[];
+  /** Serving URL of the uploaded video */
+  videoUrl?: string | null;
 }
 
 export type ListingStatusUpdateStatus = typeof ListingStatusUpdateStatus[keyof typeof ListingStatusUpdateStatus];
@@ -452,6 +459,21 @@ export interface PremiumFeatureInput {
   durationDays?: number;
   /** Payment reference/proof */
   reference: string;
+}
+
+export interface UploadUrlRequest {
+  /** @minLength 1 */
+  name: string;
+  /** @minimum 1 */
+  size: number;
+  /** @minLength 1 */
+  contentType: string;
+}
+
+export interface UploadUrlResponse {
+  uploadURL: string;
+  objectPath: string;
+  metadata?: UploadUrlRequest;
 }
 
 export type AdminStatsListingsByTypeItem = {

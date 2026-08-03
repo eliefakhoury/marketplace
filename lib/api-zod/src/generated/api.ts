@@ -125,6 +125,7 @@ export const GetUserListingsResponse = zod.object({
   "condition": zod.enum(['new', 'used']),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
+  "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
   "status": zod.enum(['pending', 'live', 'rejected']),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
@@ -192,6 +193,7 @@ export const GetListingsResponse = zod.object({
   "condition": zod.enum(['new', 'used']),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
+  "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
   "status": zod.enum(['pending', 'live', 'rejected']),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
@@ -264,6 +266,7 @@ export const CreateListingResponse = zod.object({
   "condition": zod.enum(['new', 'used']),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
+  "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
   "status": zod.enum(['pending', 'live', 'rejected']),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
@@ -307,6 +310,7 @@ export const GetFeaturedListingsResponseItem = zod.object({
   "condition": zod.enum(['new', 'used']),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
+  "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
   "status": zod.enum(['pending', 'live', 'rejected']),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
@@ -357,6 +361,7 @@ export const GetRecentListingsResponseItem = zod.object({
   "condition": zod.enum(['new', 'used']),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
+  "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
   "status": zod.enum(['pending', 'live', 'rejected']),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
@@ -440,6 +445,7 @@ export const GetMyListingsResponse = zod.object({
   "condition": zod.enum(['new', 'used']),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
+  "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
   "status": zod.enum(['pending', 'live', 'rejected']),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
@@ -491,6 +497,7 @@ export const GetListingResponse = zod.object({
   "condition": zod.enum(['new', 'used']),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
+  "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
   "status": zod.enum(['pending', 'live', 'rejected']),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
@@ -534,7 +541,8 @@ export const UpdateListingBody = zod.object({
   "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']).optional(),
   "condition": zod.enum(['new', 'used']).optional(),
   "description": zod.string().optional(),
-  "images": zod.array(zod.string()).optional()
+  "images": zod.array(zod.string()).optional(),
+  "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video')
 })
 
 export const UpdateListingResponse = zod.object({
@@ -552,6 +560,7 @@ export const UpdateListingResponse = zod.object({
   "condition": zod.enum(['new', 'used']),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
+  "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
   "status": zod.enum(['pending', 'live', 'rejected']),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
@@ -615,6 +624,7 @@ export const AddListingImageResponse = zod.object({
   "condition": zod.enum(['new', 'used']),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
+  "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
   "status": zod.enum(['pending', 'live', 'rejected']),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
@@ -872,6 +882,7 @@ export const GetDealerListingsResponse = zod.object({
   "condition": zod.enum(['new', 'used']),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
+  "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
   "status": zod.enum(['pending', 'live', 'rejected']),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
@@ -1058,6 +1069,7 @@ export const AdminGetListingsResponse = zod.object({
   "condition": zod.enum(['new', 'used']),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
+  "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
   "status": zod.enum(['pending', 'live', 'rejected']),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
@@ -1114,6 +1126,7 @@ export const AdminUpdateListingStatusResponse = zod.object({
   "condition": zod.enum(['new', 'used']),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
+  "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
   "status": zod.enum(['pending', 'live', 'rejected']),
   "isFeatured": zod.boolean().optional(),
   "isTopCategory": zod.boolean().optional(),
@@ -1283,3 +1296,43 @@ export const AdminGetStatsResponse = zod.object({
   "count": zod.number()
 })).optional()
 })
+
+
+/**
+ * @summary Request a presigned URL for file upload
+ */
+
+
+
+
+
+export const RequestUploadUrlBody = zod.object({
+  "name": zod.string().min(1),
+  "size": zod.number().min(1),
+  "contentType": zod.string().min(1)
+})
+
+
+
+
+
+
+export const RequestUploadUrlResponse = zod.object({
+  "uploadURL": zod.string(),
+  "objectPath": zod.string(),
+  "metadata": zod.object({
+  "name": zod.string().min(1),
+  "size": zod.number().min(1),
+  "contentType": zod.string().min(1)
+}).optional()
+})
+
+
+/**
+ * @summary Serve an uploaded object
+ */
+export const GetStorageObjectParams = zod.object({
+  "objectPath": zod.coerce.string()
+})
+
+export const GetStorageObjectResponse = zod.unknown()

@@ -33,6 +33,7 @@ export const listingsTable = pgTable("listings", {
   condition: conditionEnum("condition").notNull(),
   description: text("description"),
   images: text("images").array().notNull().default([]),
+  videoUrl: text("video_url"),
   status: listingStatusEnum("status").notNull().default("pending"),
   isFeatured: boolean("is_featured").notNull().default(false),
   isTopCategory: boolean("is_top_category").notNull().default(false),
