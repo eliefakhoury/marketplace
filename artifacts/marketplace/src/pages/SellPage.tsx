@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { MAKES, modelsForMake } from '@/data/vehicleData';
 import {
   Dialog,
   DialogContent,
@@ -352,11 +353,47 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Marque *</label>
-                    <Input required autoCapitalize="words" value={formData.make} onChange={e => setFormData(f => ({ ...f, make: e.target.value }))} placeholder="Toyota, Honda..." />
+                    <Select
+                      value={formData.make}
+                      onValueChange={v => setFormData(f => ({ ...f, make: v, model: '' }))}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Sélectionner une marque" />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-60">
+                        {MAKES.map(make => (
+                          <SelectItem key={make} value={make}>{make}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Modèle *</label>
-                    <Input required autoCapitalize="words" value={formData.model} onChange={e => setFormData(f => ({ ...f, model: e.target.value }))} placeholder="Corolla, Civic..." />
+                    {formData.make && modelsForMake(formData.make).length > 0 ? (
+                      <Select
+                        value={formData.model}
+                        onValueChange={v => setFormData(f => ({ ...f, model: v }))}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Sélectionner un modèle" />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-60">
+                          {modelsForMake(formData.make).map(model => (
+                            <SelectItem key={model} value={model}>{model}</SelectItem>
+                          ))}
+                          <SelectItem value="Autre">Autre</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input
+                        required
+                        autoCapitalize="words"
+                        value={formData.model}
+                        onChange={e => setFormData(f => ({ ...f, model: e.target.value }))}
+                        placeholder={formData.make ? 'Saisir le modèle' : 'Choisir la marque d\'abord'}
+                        disabled={!formData.make}
+                      />
+                    )}
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Année *</label>
