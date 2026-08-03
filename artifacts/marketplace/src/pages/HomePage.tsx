@@ -28,11 +28,14 @@ export default function HomePage() {
     setLocation(`/listings?${params.toString()}`);
   };
 
+  const countByType = (type: string) =>
+    summary?.byType?.find((r: { type: string; count: number }) => r.type === type)?.count ?? 0;
+
   const categories = [
-    { id: 'car', icon: CarFront, label: 'Voitures', count: summary?.totalCars || 0 },
-    { id: 'van', icon: Truck, label: 'Vans & Camions', count: summary?.totalVans || 0 },
-    { id: 'motorbike', icon: Bike, label: 'Motos', count: summary?.totalMotorbikes || 0 },
-    { id: 'ev', icon: Zap, label: 'Électriques', count: summary?.totalEvs || 0 },
+    { id: 'car',       icon: CarFront, label: 'Voitures',        count: countByType('car') },
+    { id: 'van',       icon: Truck,    label: 'Vans & Camions',   count: countByType('van') },
+    { id: 'motorbike', icon: Bike,     label: 'Motos',            count: countByType('motorbike') },
+    { id: 'ev',        icon: Zap,      label: 'Électriques',      count: countByType('ev') },
   ];
 
   return (
