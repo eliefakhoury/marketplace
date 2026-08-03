@@ -83,6 +83,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
   const togglePayment = (key: string) =>
     setPaymentMethods(f => f.includes(key) ? f.filter(x => x !== key) : [...f, key]);
   const [images, setImages] = useState<MediaFile[]>([]);
+  const [mainImageId, setMainImageId] = useState<string | null>(null);
   const [video, setVideo] = useState<MediaFile | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -124,7 +125,12 @@ export default function SellModal({ open, onClose }: SellModalProps) {
       previewUrl: URL.createObjectURL(f), objectPath: null,
       status: 'pending', progress: 0,
     }));
-    setImages(prev => [...prev, ...newFiles]);
+    setImages(prev => {
+      const next = [...prev, ...newFiles];
+      if (!mainImageId && next.length > 0) setMainImageId(next[0].id);
+      return next;
+    });
+    if (!mainImageId && newFiles.length > 0) setMainImageId(prev => prev ?? newFiles[0].id);
     for (const mf of newFiles) {
       uploadMedia(mf, u => setImages(prev => prev.map(x => x.id === mf.id ? { ...x, ...u } : x)));
     }
@@ -144,7 +150,13 @@ export default function SellModal({ open, onClose }: SellModalProps) {
   }, [uploadMedia, toast]);
 
   const removeImage = (id: string) => {
-    setImages(prev => { const r = prev.find(x => x.id === id); if (r) URL.revokeObjectURL(r.previewUrl); return prev.filter(x => x.id !== id); });
+    setImages(prev => {
+      const r = prev.find(x => x.id === id);
+      if (r) URL.revokeObjectURL(r.previewUrl);
+      const next = prev.filter(x => x.id !== id);
+      if (id === mainImageId) setMainImageId(next[0]?.id ?? null);
+      return next;
+    });
   };
 
   const removeVideo = () => { if (video) URL.revokeObjectURL(video.previewUrl); setVideo(null); };
@@ -153,7 +165,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
     setFormData({ make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', description: '', durationDays: 30 });
     setFeatures([]);
     setPaymentMethods([]);
-    setImages([]); setVideo(null);
+    setImages([]); setVideo(null); setMainImageId(null);
   };
 
   const handleClose = () => { reset(); onClose(); };
@@ -187,7 +199,10 @@ export default function SellModal({ open, onClose }: SellModalProps) {
         }, { onSuccess: resolve, onError: reject });
       });
 
-      for (const img of images.filter(m => m.status === 'done' && m.objectPath)) {
+      const orderedImages = mainImageId
+        ? [...images.filter(m => m.id === mainImageId), ...images.filter(m => m.id !== mainImageId)]
+        : images;
+      for (const img of orderedImages.filter(m => m.status === 'done' && m.objectPath)) {
         await fetch(`/api/listings/${listing.id}/images`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -236,27 +251,46 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                 <h3 className="font-semibold">Photos & Vidéo</h3>
 
                 <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                  {images.map(img => (
-                    <div key={img.id} className="relative aspect-square rounded-lg overflow-hidden border bg-muted group">
-                      <img src={img.previewUrl} alt="" className="w-full h-full object-cover" />
-                      {img.status === 'uploading' && (
-                        <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-1">
-                          <Loader2 className="w-4 h-4 text-white animate-spin" />
-                          <span className="text-white text-xs">{img.progress}%</span>
-                        </div>
-                      )}
-                      {img.status === 'done' && <div className="absolute bottom-1 right-1"><CheckCircle2 className="w-3.5 h-3.5 text-green-400 drop-shadow" /></div>}
-                      {img.status === 'error' && (
-                        <div className="absolute inset-0 bg-red-900/60 flex items-center justify-center">
-                          <AlertCircle className="w-4 h-4 text-red-200" />
-                        </div>
-                      )}
-                      <button type="button" onClick={() => removeImage(img.id)}
-                        className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600">
-                        <X className="w-2.5 h-2.5" />
-                      </button>
-                    </div>
-                  ))}
+                  {images.map(img => {
+                    const isMain = img.id === mainImageId;
+                    return (
+                      <div key={img.id} className={`relative aspect-square rounded-lg overflow-hidden bg-muted group border-2 transition-colors ${isMain ? 'border-primary' : 'border-border'}`}>
+                        <img src={img.previewUrl} alt="" className="w-full h-full object-cover" />
+                        {img.status === 'uploading' && (
+                          <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-1">
+                            <Loader2 className="w-4 h-4 text-white animate-spin" />
+                            <span className="text-white text-xs">{img.progress}%</span>
+                          </div>
+                        )}
+                        {img.status === 'error' && (
+                          <div className="absolute inset-0 bg-red-900/60 flex items-center justify-center">
+                            <AlertCircle className="w-4 h-4 text-red-200" />
+                          </div>
+                        )}
+                        {/* Main image star — always visible when main, hover-visible otherwise */}
+                        {images.length > 1 && (
+                          <button type="button" onClick={() => setMainImageId(img.id)}
+                            className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full flex items-center justify-center transition-all ${
+                              isMain
+                                ? 'bg-primary text-white opacity-100'
+                                : 'bg-black/50 text-yellow-300 opacity-0 group-hover:opacity-100 hover:bg-black/70'
+                            }`}
+                            title={isMain ? 'Photo principale' : 'Définir comme photo principale'}>
+                            <Star className={`w-3 h-3 ${isMain ? 'fill-white' : 'fill-yellow-300'}`} />
+                          </button>
+                        )}
+                        {isMain && images.length > 1 && (
+                          <span className="absolute bottom-0 left-0 right-0 text-center text-[9px] font-semibold bg-primary/80 text-white py-0.5 leading-tight">
+                            Principale
+                          </span>
+                        )}
+                        <button type="button" onClick={() => removeImage(img.id)}
+                          className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600">
+                          <X className="w-2.5 h-2.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
                   {images.length < MAX_IMAGES && (
                     <button type="button" onClick={() => imageInputRef.current?.click()}
                       className="aspect-square rounded-lg border-2 border-dashed border-border hover:border-primary/50 flex flex-col items-center justify-center gap-1 text-muted-foreground hover:text-primary transition-colors">
