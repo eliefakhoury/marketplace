@@ -219,6 +219,7 @@ router.post("/listings", requireAuth, async (req, res): Promise<void> => {
       model: data.model,
       year: data.year,
       price: data.price,
+      minPrice: data.minPrice ?? null,
       mileage: data.mileage ?? null,
       location: data.location,
       vehicleType: data.vehicleType,

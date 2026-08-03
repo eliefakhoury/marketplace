@@ -135,6 +135,11 @@ export interface Listing {
   /** Price in XOF CFA */
   price: number;
   /**
+     * Minimum price the seller will accept (private, only shown to seller)
+     * @nullable
+     */
+  minPrice?: number | null;
+  /**
      * Mileage in km
      * @nullable
      */
@@ -215,6 +220,11 @@ export interface ListingInput {
      * @minimum 0
      */
   price: number;
+  /**
+     * Minimum price the seller will accept (private)
+     * @minimum 0
+     */
+  minPrice?: number;
   /** @minimum 0 */
   mileage?: number;
   location: string;

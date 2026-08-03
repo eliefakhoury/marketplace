@@ -70,7 +70,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
   const [formData, setFormData] = useState({
     title: '', make: '', model: '',
     year: new Date().getFullYear().toString(),
-    price: '', mileage: '', location: '',
+    price: '', minPrice: '', mileage: '', location: '',
     vehicleType: 'car', condition: 'used', description: '',
     durationDays: 30,
   });
@@ -164,6 +164,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
           data: {
             title: formData.title, make: formData.make, model: formData.model,
             year: parseInt(formData.year), price: parseInt(formData.price),
+            minPrice: formData.minPrice ? parseInt(formData.minPrice) : undefined,
             mileage: formData.mileage ? parseInt(formData.mileage) : undefined,
             location: formData.location, vehicleType: formData.vehicleType as any,
             condition: formData.condition as any, description: formData.description,
@@ -403,9 +404,22 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                     <label className="text-sm font-medium">Kilométrage</label>
                     <Input type="number" min="0" value={formData.mileage} onChange={e => setFormData(f => ({ ...f, mileage: e.target.value }))} placeholder="Ex: 45000" />
                   </div>
-                  <div className="col-span-2 space-y-1.5">
-                    <label className="text-sm font-medium">Prix (FCFA) *</label>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Prix affiché (FCFA) *</label>
                     <Input required type="number" min="0" value={formData.price} onChange={e => setFormData(f => ({ ...f, price: e.target.value }))} placeholder="Ex: 7500000" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Prix minimum accepté (FCFA)</label>
+                    <Input
+                      type="number"
+                      min="0"
+                      value={formData.minPrice}
+                      onChange={e => setFormData(f => ({ ...f, minPrice: e.target.value }))}
+                      placeholder="Ex: 6500000"
+                    />
+                    <p className="text-[11px] text-muted-foreground leading-tight">
+                      Confidentiel — visible uniquement par vous. Sert à guider vos négociations.
+                    </p>
                   </div>
                   <div className="col-span-2 space-y-1.5">
                     <label className="text-sm font-medium">Localisation *</label>

@@ -27,6 +27,7 @@ export const listingsTable = pgTable("listings", {
   model: text("model").notNull(),
   year: integer("year").notNull(),
   price: integer("price").notNull(),
+  minPrice: integer("min_price"),
   mileage: integer("mileage"),
   location: text("location").notNull(),
   vehicleType: vehicleTypeEnum("vehicle_type").notNull(),

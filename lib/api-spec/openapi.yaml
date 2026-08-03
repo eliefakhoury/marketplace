@@ -1204,6 +1204,9 @@ components:
         price:
           type: number
           description: Price in XOF CFA
+        minPrice:
+          type: ["integer", "null"]
+          description: Minimum price the seller will accept (private, only shown to seller)
         mileage:
           type: ["integer", "null"]
           description: Mileage in km
@@ -1279,6 +1282,10 @@ components:
           type: number
           minimum: 0
           description: Price in XOF CFA
+        minPrice:
+          type: number
+          minimum: 0
+          description: Minimum price the seller will accept (private)
         mileage:
           type: number
           minimum: 0
