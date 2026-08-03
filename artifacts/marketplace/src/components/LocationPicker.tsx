@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { MapPin, Locate, Loader2 } from 'lucide-react';
+import { Locate, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { CI_CITIES, communesForCity } from '@/data/ivoryCoastLocations';
+import { CI_CITIES, communesForCity, nearestCity } from '@/data/ivoryCoastLocations';
 
 interface LocationPickerProps {
   value: string;           // stored as "Ville, Commune" or just "Ville"
@@ -11,8 +11,8 @@ interface LocationPickerProps {
 }
 
 function parseLocation(value: string): { ville: string; commune: string } {
-  const [ville = '', commune = ''] = value.split(', ');
-  return { ville: ville.trim(), commune: commune.trim() };
+  const parts = value.split(', ');
+  return { ville: parts[0]?.trim() ?? '', commune: parts[1]?.trim() ?? '' };
 }
 
 export default function LocationPicker({ value, onChange, required }: LocationPickerProps) {
@@ -22,7 +22,7 @@ export default function LocationPicker({ value, onChange, required }: LocationPi
   const [locating, setLocating] = useState(false);
   const [gpsError, setGpsError] = useState('');
 
-  // Keep internal state in sync when value changes externally (e.g. form reset)
+  // Sync internal state when parent resets value (e.g. form reset)
   useEffect(() => {
     const p = parseLocation(value);
     setVille(p.ville);
@@ -44,67 +44,39 @@ export default function LocationPicker({ value, onChange, required }: LocationPi
     onChange(compose(ville, c));
   }
 
-  async function handleGPS() {
+  function handleGPS() {
     if (!navigator.geolocation) {
       setGpsError('Géolocalisation non supportée par votre navigateur.');
       return;
     }
     setLocating(true);
     setGpsError('');
+
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const { latitude, longitude } = pos.coords;
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json&accept-language=fr`,
-            { headers: { 'User-Agent': 'AutoMoto-CI/1.0' } },
-          );
-          const data = await res.json();
-          const addr = data.address ?? {};
-          // Try to match a known city
-          const detectedCity: string =
-            addr.city || addr.town || addr.village || addr.county || '';
-          const detectedSuburb: string =
-            addr.suburb || addr.neighbourhood || addr.quarter || '';
-
-          // Find best matching CI city (case-insensitive)
-          const matchedVille =
-            CI_CITIES.find(
-              (c) =>
-                c !== 'Autre' &&
-                detectedCity.toLowerCase().includes(c.toLowerCase()),
-            ) ?? '';
-
-          const communes = communesForCity(matchedVille);
-          const matchedCommune =
-            communes.find((c) =>
-              detectedSuburb.toLowerCase().includes(c.toLowerCase()),
-            ) ?? '';
-
-          if (matchedVille) {
-            setVille(matchedVille);
-            setCommune(matchedCommune);
-            onChange(compose(matchedVille, matchedCommune));
-          } else {
-            // Fallback: use raw nominatim string
-            const fallback = [detectedCity, detectedSuburb]
-              .filter(Boolean)
-              .join(', ');
-            setVille('Autre');
-            setCommune('');
-            onChange(fallback || compose('Autre', ''));
-          }
-        } catch {
-          setGpsError('Impossible de déterminer votre position. Sélectionnez manuellement.');
-        } finally {
-          setLocating(false);
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        // Offline nearest-city lookup — no external fetch needed
+        const city = nearestCity(latitude, longitude);
+        if (city) {
+          setVille(city);
+          setCommune('');
+          onChange(compose(city, ''));
+        } else {
+          setGpsError('Position détectée mais hors de Côte d\'Ivoire. Sélectionnez votre ville manuellement.');
         }
-      },
-      () => {
-        setGpsError('Accès à la position refusé. Sélectionnez manuellement.');
         setLocating(false);
       },
-      { timeout: 8000, maximumAge: 60000 },
+      (err) => {
+        if (err.code === err.PERMISSION_DENIED) {
+          setGpsError('Accès à la position refusé. Autorisez la localisation dans votre navigateur ou sélectionnez manuellement.');
+        } else if (err.code === err.TIMEOUT) {
+          setGpsError('Délai dépassé. Vérifiez votre signal GPS et réessayez.');
+        } else {
+          setGpsError('Position indisponible. Sélectionnez votre ville manuellement.');
+        }
+        setLocating(false);
+      },
+      { timeout: 8000, maximumAge: 60000, enableHighAccuracy: false },
     );
   }
 
@@ -121,32 +93,23 @@ export default function LocationPicker({ value, onChange, required }: LocationPi
         onClick={handleGPS}
         disabled={locating}
       >
-        {locating ? (
-          <Loader2 className="w-4 h-4 animate-spin" />
-        ) : (
-          <Locate className="w-4 h-4" />
-        )}
+        {locating
+          ? <Loader2 className="w-4 h-4 animate-spin" />
+          : <Locate className="w-4 h-4" />}
         {locating ? 'Localisation en cours…' : 'Utiliser ma position actuelle'}
       </Button>
 
       {gpsError && (
-        <p className="text-xs text-destructive">{gpsError}</p>
+        <p className="text-xs text-destructive leading-snug">{gpsError}</p>
       )}
 
       <div className="grid grid-cols-2 gap-2">
         {/* Ville */}
         <div className="space-y-1">
           <label className="text-xs text-muted-foreground">Ville *</label>
-          <Select value={ville} onValueChange={handleVilleChange} required={required}>
+          <Select value={ville} onValueChange={handleVilleChange}>
             <SelectTrigger>
-              <SelectValue placeholder="Sélectionner">
-                {ville ? (
-                  <span className="flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-                    {ville}
-                  </span>
-                ) : undefined}
-              </SelectValue>
+              <SelectValue placeholder="Sélectionner" />
             </SelectTrigger>
             <SelectContent className="max-h-64">
               {CI_CITIES.map((city) => (
@@ -176,7 +139,7 @@ export default function LocationPicker({ value, onChange, required }: LocationPi
         </div>
       </div>
 
-      {/* Hidden native input to satisfy HTML5 required validation */}
+      {/* Hidden input satisfies HTML5 required validation on the form */}
       <input
         type="text"
         required={required}
