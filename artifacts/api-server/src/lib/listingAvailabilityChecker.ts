@@ -101,3 +101,7 @@ export function startAvailabilityChecker(): void {
   setInterval(runAvailabilityCheck, CHECK_INTERVAL_MS);
   logger.info("Listing availability checker started (interval: 1h)");
 }
+
+// Exported for integration testing — allows tests to trigger one check cycle
+// without spinning up the full interval timer.
+export { runAvailabilityCheck };

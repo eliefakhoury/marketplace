@@ -35,6 +35,18 @@ vi.mock("web-push", () => ({
   },
 }));
 
+// ─── Mock Twilio so no real SMS/WhatsApp calls are made in tests ─────────────
+const { mockSendWhatsAppMessage } = vi.hoisted(() => ({
+  mockSendWhatsAppMessage: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("../lib/twilio.js", () => ({
+  sendWhatsAppMessage: mockSendWhatsAppMessage,
+  sendWhatsAppOtp: vi.fn().mockResolvedValue(undefined),
+  sendSms: vi.fn().mockResolvedValue(undefined),
+  generateOtp: vi.fn().mockReturnValue("123456"),
+}));
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 async function createUser(overrides: {
@@ -93,6 +105,7 @@ beforeEach(() => {
   createdPaymentIds = [];
   createdSubscriptionIds = [];
   mockSendNotification.mockClear();
+  mockSendWhatsAppMessage.mockClear();
 });
 
 afterEach(async () => {
@@ -392,5 +405,269 @@ describe("Fuel type filter", () => {
     const ids2 = (res2.body.items as { id: number }[]).map((l) => l.id);
     expect(ids2).toContain(essence.id);
     expect(ids2).not.toContain(diesel.id);
+  });
+});
+
+// ─── Helpers for availability tests ──────────────────────────────────────────
+
+const EIGHT_DAYS_MS  = 8  * 86_400_000;
+const THREE_DAYS_MS  = 3  * 86_400_000;
+
+/** Backdate a listing's createdAt so the availability checker considers it overdue. */
+async function backdateListing(
+  listingId: number,
+  opts: { createdAtMsAgo?: number; availabilityCheckSentAtMsAgo?: number | null } = {},
+) {
+  const { createdAtMsAgo = EIGHT_DAYS_MS, availabilityCheckSentAtMsAgo = undefined } = opts;
+
+  const updates: Record<string, unknown> = {
+    createdAt: new Date(Date.now() - createdAtMsAgo),
+  };
+
+  if (availabilityCheckSentAtMsAgo !== undefined) {
+    updates.availabilityCheckSentAt =
+      availabilityCheckSentAtMsAgo === null
+        ? null
+        : new Date(Date.now() - availabilityCheckSentAtMsAgo);
+  }
+
+  await db
+    .update(listingsTable)
+    .set(updates as Parameters<typeof db.update>[0] extends infer T ? any : any)
+    .where(eq(listingsTable.id, listingId));
+}
+
+// ─── Listing availability checker ────────────────────────────────────────────
+
+describe("Listing availability checker", () => {
+  it("sends WhatsApp + sets availabilityCheckSentAt for listings older than 7 days with no prior check", async () => {
+    // Import the exported runner (vi.mock hoisting means the mocks are already active)
+    const { runAvailabilityCheck } = await import(
+      "../lib/listingAvailabilityChecker.js"
+    );
+
+    const seller = await createUser({ phone: "+2250700000001" });
+    createdUserIds.push(seller.id);
+
+    const listing = await createListing(seller.id, "live");
+    createdListingIds.push(listing.id);
+
+    // Backdate — no prior availability check sent
+    await backdateListing(listing.id, { createdAtMsAgo: EIGHT_DAYS_MS });
+
+    await runAvailabilityCheck();
+
+    // availabilityCheckSentAt should now be set
+    const [row] = await db
+      .select({ availabilityCheckSentAt: listingsTable.availabilityCheckSentAt })
+      .from(listingsTable)
+      .where(eq(listingsTable.id, listing.id))
+      .limit(1);
+
+    expect(row.availabilityCheckSentAt).not.toBeNull();
+    // Should be within the last 10 seconds
+    const age = Date.now() - new Date(row.availabilityCheckSentAt!).getTime();
+    expect(age).toBeLessThan(10_000);
+
+    // WhatsApp notification must have been sent
+    expect(mockSendWhatsAppMessage).toHaveBeenCalledWith(
+      seller.phone,
+      expect.stringContaining(listing.title),
+    );
+  });
+
+  it("does NOT re-send within the 7-day window (availabilityCheckSentAt < 7 days ago)", async () => {
+    const { runAvailabilityCheck } = await import(
+      "../lib/listingAvailabilityChecker.js"
+    );
+
+    const seller = await createUser({ phone: "+2250700000002" });
+    createdUserIds.push(seller.id);
+
+    const listing = await createListing(seller.id, "live");
+    createdListingIds.push(listing.id);
+
+    // Created 8 days ago, last check was only 3 days ago — still within the 7-day window
+    await backdateListing(listing.id, {
+      createdAtMsAgo: EIGHT_DAYS_MS,
+      availabilityCheckSentAtMsAgo: THREE_DAYS_MS,
+    });
+
+    await runAvailabilityCheck();
+
+    // No WhatsApp should be sent for this listing
+    const calls = mockSendWhatsAppMessage.mock.calls.filter(
+      ([phone]: [string]) => phone === seller.phone,
+    );
+    expect(calls).toHaveLength(0);
+  });
+
+  it("re-sends after the 7-day re-check window has elapsed", async () => {
+    const { runAvailabilityCheck } = await import(
+      "../lib/listingAvailabilityChecker.js"
+    );
+
+    const seller = await createUser({ phone: "+2250700000003" });
+    createdUserIds.push(seller.id);
+
+    const listing = await createListing(seller.id, "live");
+    createdListingIds.push(listing.id);
+
+    // Created 15 days ago, last check was 8 days ago → window elapsed, must re-notify
+    await backdateListing(listing.id, {
+      createdAtMsAgo: 15 * 86_400_000,
+      availabilityCheckSentAtMsAgo: EIGHT_DAYS_MS,
+    });
+
+    await runAvailabilityCheck();
+
+    expect(mockSendWhatsAppMessage).toHaveBeenCalledWith(
+      seller.phone,
+      expect.stringContaining(listing.title),
+    );
+  });
+
+  it("does not select pending or sold listings", async () => {
+    const { runAvailabilityCheck } = await import(
+      "../lib/listingAvailabilityChecker.js"
+    );
+
+    const seller = await createUser({ phone: "+2250700000004" });
+    createdUserIds.push(seller.id);
+
+    // One pending listing — should never trigger availability checks
+    const pending = await createListing(seller.id, "pending");
+    createdListingIds.push(pending.id);
+    await backdateListing(pending.id, { createdAtMsAgo: EIGHT_DAYS_MS });
+
+    await runAvailabilityCheck();
+
+    const calls = mockSendWhatsAppMessage.mock.calls.filter(
+      ([phone]: [string]) => phone === seller.phone,
+    );
+    expect(calls).toHaveLength(0);
+  });
+});
+
+// ─── confirm-available endpoint ───────────────────────────────────────────────
+
+describe("POST /listings/:id/confirm-available", () => {
+  it("sets availabilityCheckSentAt to now so the checker skips the listing for another 7 days", async () => {
+    const seller = await createUser();
+    createdUserIds.push(seller.id);
+    const session = await createSession(seller.id);
+
+    const listing = await createListing(seller.id, "live");
+    createdListingIds.push(listing.id);
+
+    // Simulate the listing having received a check notification 8 days ago
+    await backdateListing(listing.id, {
+      createdAtMsAgo: EIGHT_DAYS_MS,
+      availabilityCheckSentAtMsAgo: EIGHT_DAYS_MS,
+    });
+
+    // Seller taps "Oui" in the Account page
+    const res = await request(app)
+      .post(`/api/listings/${listing.id}/confirm-available`)
+      .set("Authorization", `Bearer ${session.token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true });
+
+    // DB must have updated availabilityCheckSentAt to ~now
+    const [row] = await db
+      .select({ availabilityCheckSentAt: listingsTable.availabilityCheckSentAt })
+      .from(listingsTable)
+      .where(eq(listingsTable.id, listing.id))
+      .limit(1);
+
+    expect(row.availabilityCheckSentAt).not.toBeNull();
+    const age = Date.now() - new Date(row.availabilityCheckSentAt!).getTime();
+    expect(age).toBeLessThan(10_000);
+  });
+
+  it("returns 401 when called without authentication", async () => {
+    const seller = await createUser();
+    createdUserIds.push(seller.id);
+
+    const listing = await createListing(seller.id, "live");
+    createdListingIds.push(listing.id);
+
+    const res = await request(app)
+      .post(`/api/listings/${listing.id}/confirm-available`);
+
+    expect(res.status).toBe(401);
+  });
+
+  it("returns 404 when the listing belongs to a different user", async () => {
+    const owner = await createUser();
+    createdUserIds.push(owner.id);
+
+    const attacker = await createUser();
+    createdUserIds.push(attacker.id);
+    const attackerSession = await createSession(attacker.id);
+
+    const listing = await createListing(owner.id, "live");
+    createdListingIds.push(listing.id);
+
+    const res = await request(app)
+      .post(`/api/listings/${listing.id}/confirm-available`)
+      .set("Authorization", `Bearer ${attackerSession.token}`);
+
+    // The where clause includes userId check — no matching row → 404
+    expect(res.status).toBe(404);
+  });
+});
+
+// ─── Retirer flow (delete listing) ───────────────────────────────────────────
+
+describe("Retirer flow — DELETE /listings/:id", () => {
+  it("deletes the listing immediately when the seller taps Retirer", async () => {
+    const seller = await createUser();
+    createdUserIds.push(seller.id);
+    const session = await createSession(seller.id);
+
+    const listing = await createListing(seller.id, "live");
+    // NOTE: do NOT push to createdListingIds — the test itself deletes it
+
+    const res = await request(app)
+      .delete(`/api/listings/${listing.id}`)
+      .set("Authorization", `Bearer ${session.token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ success: true });
+
+    // Verify the row is gone from the database
+    const rows = await db
+      .select()
+      .from(listingsTable)
+      .where(eq(listingsTable.id, listing.id));
+
+    expect(rows).toHaveLength(0);
+  });
+
+  it("returns 403 when a different user tries to delete the listing", async () => {
+    const owner = await createUser();
+    createdUserIds.push(owner.id);
+
+    const attacker = await createUser();
+    createdUserIds.push(attacker.id);
+    const attackerSession = await createSession(attacker.id);
+
+    const listing = await createListing(owner.id, "live");
+    createdListingIds.push(listing.id);
+
+    const res = await request(app)
+      .delete(`/api/listings/${listing.id}`)
+      .set("Authorization", `Bearer ${attackerSession.token}`);
+
+    expect(res.status).toBe(403);
+
+    // Listing must still exist in DB
+    const rows = await db
+      .select()
+      .from(listingsTable)
+      .where(eq(listingsTable.id, listing.id));
+    expect(rows).toHaveLength(1);
   });
 });
