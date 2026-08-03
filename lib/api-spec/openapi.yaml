@@ -1431,7 +1431,7 @@ components:
           type: string
           format: date-time
         seller:
-          $ref: "#/components/schemas/User"
+          $ref: "#/components/schemas/ListingSeller"
         dealer:
           type: ["object", "null"]
           properties:
@@ -1441,6 +1441,22 @@ components:
               type: string
             logoUrl:
               type: ["string", "null"]
+
+    ListingSeller:
+      type: object
+      required: [id, createdAt]
+      properties:
+        id:
+          type: number
+        name:
+          type: string
+          nullable: true
+        avatarUrl:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
 
     ListingInput:
       type: object

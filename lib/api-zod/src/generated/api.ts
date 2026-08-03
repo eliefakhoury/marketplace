@@ -139,12 +139,8 @@ export const GetUserListingsResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
-  "phone": zod.string(),
   "name": zod.string().nullish(),
-  "email": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
-  "role": zod.enum(['user', 'admin']),
-  "isBanned": zod.boolean().optional(),
   "createdAt": zod.coerce.date()
 }).optional(),
   "dealer": zod.object({
@@ -211,12 +207,8 @@ export const GetListingsResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
-  "phone": zod.string(),
   "name": zod.string().nullish(),
-  "email": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
-  "role": zod.enum(['user', 'admin']),
-  "isBanned": zod.boolean().optional(),
   "createdAt": zod.coerce.date()
 }).optional(),
   "dealer": zod.object({
@@ -294,12 +286,8 @@ export const CreateListingResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
-  "phone": zod.string(),
   "name": zod.string().nullish(),
-  "email": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
-  "role": zod.enum(['user', 'admin']),
-  "isBanned": zod.boolean().optional(),
   "createdAt": zod.coerce.date()
 }).optional(),
   "dealer": zod.object({
@@ -342,12 +330,8 @@ export const GetFeaturedListingsResponseItem = zod.object({
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
-  "phone": zod.string(),
   "name": zod.string().nullish(),
-  "email": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
-  "role": zod.enum(['user', 'admin']),
-  "isBanned": zod.boolean().optional(),
   "createdAt": zod.coerce.date()
 }).optional(),
   "dealer": zod.object({
@@ -397,12 +381,8 @@ export const GetRecentListingsResponseItem = zod.object({
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
-  "phone": zod.string(),
   "name": zod.string().nullish(),
-  "email": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
-  "role": zod.enum(['user', 'admin']),
-  "isBanned": zod.boolean().optional(),
   "createdAt": zod.coerce.date()
 }).optional(),
   "dealer": zod.object({
@@ -485,12 +465,8 @@ export const GetMyListingsResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
-  "phone": zod.string(),
   "name": zod.string().nullish(),
-  "email": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
-  "role": zod.enum(['user', 'admin']),
-  "isBanned": zod.boolean().optional(),
   "createdAt": zod.coerce.date()
 }).optional(),
   "dealer": zod.object({
@@ -541,12 +517,8 @@ export const GetListingResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
-  "phone": zod.string(),
   "name": zod.string().nullish(),
-  "email": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
-  "role": zod.enum(['user', 'admin']),
-  "isBanned": zod.boolean().optional(),
   "createdAt": zod.coerce.date()
 }).optional(),
   "dealer": zod.object({
@@ -608,12 +580,8 @@ export const UpdateListingResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
-  "phone": zod.string(),
   "name": zod.string().nullish(),
-  "email": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
-  "role": zod.enum(['user', 'admin']),
-  "isBanned": zod.boolean().optional(),
   "createdAt": zod.coerce.date()
 }).optional(),
   "dealer": zod.object({
@@ -676,12 +644,8 @@ export const RenewListingResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
-  "phone": zod.string(),
   "name": zod.string().nullish(),
-  "email": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
-  "role": zod.enum(['user', 'admin']),
-  "isBanned": zod.boolean().optional(),
   "createdAt": zod.coerce.date()
 }).optional(),
   "dealer": zod.object({
@@ -732,12 +696,8 @@ export const AddListingImageResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
-  "phone": zod.string(),
   "name": zod.string().nullish(),
-  "email": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
-  "role": zod.enum(['user', 'admin']),
-  "isBanned": zod.boolean().optional(),
   "createdAt": zod.coerce.date()
 }).optional(),
   "dealer": zod.object({
@@ -994,12 +954,8 @@ export const GetDealerListingsResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
-  "phone": zod.string(),
   "name": zod.string().nullish(),
-  "email": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
-  "role": zod.enum(['user', 'admin']),
-  "isBanned": zod.boolean().optional(),
   "createdAt": zod.coerce.date()
 }).optional(),
   "dealer": zod.object({
@@ -1258,12 +1214,8 @@ export const AdminGetListingsResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
-  "phone": zod.string(),
   "name": zod.string().nullish(),
-  "email": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
-  "role": zod.enum(['user', 'admin']),
-  "isBanned": zod.boolean().optional(),
   "createdAt": zod.coerce.date()
 }).optional(),
   "dealer": zod.object({
@@ -1319,12 +1271,8 @@ export const AdminUpdateListingStatusResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
-  "phone": zod.string(),
   "name": zod.string().nullish(),
-  "email": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
-  "role": zod.enum(['user', 'admin']),
-  "isBanned": zod.boolean().optional(),
   "createdAt": zod.coerce.date()
 }).optional(),
   "dealer": zod.object({

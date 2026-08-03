@@ -123,6 +123,13 @@ export type ListingDealer = {
   logoUrl?: string | null;
 } | null;
 
+export interface ListingSeller {
+  id: number;
+  name?: string | null;
+  avatarUrl?: string | null;
+  createdAt: string;
+}
+
 export interface Listing {
   id: number;
   userId: number;
@@ -173,7 +180,7 @@ export interface Listing {
   /** @nullable */
   rejectionReason?: string | null;
   createdAt: string;
-  seller?: User;
+  seller?: ListingSeller;
   /** @nullable */
   dealer?: ListingDealer;
 }

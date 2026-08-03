@@ -170,6 +170,30 @@ export default function ListingDetailPage() {
               </div>
             )}
 
+            {/* Seller card */}
+            {listing.seller && (
+              <div className="mt-4 pt-4 border-t flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                  {listing.seller.avatarUrl
+                    ? <img src={listing.seller.avatarUrl} alt="" className="w-full h-full object-cover" />
+                    : <span className="text-primary font-bold text-sm">
+                        {listing.seller.name
+                          ? listing.seller.name.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2)
+                          : '?'}
+                      </span>
+                  }
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold truncate">
+                    {listing.seller.name ?? 'Vendeur particulier'}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Membre depuis {new Date(listing.seller.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
+                  </p>
+                </div>
+              </div>
+            )}
+
             <div className="mt-4 flex items-center justify-center gap-2 text-sm text-muted-foreground">
               <ShieldCheck className="w-4 h-4 text-primary" />
               Numéros masqués — votre vie privée est protégée

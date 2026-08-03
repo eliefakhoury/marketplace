@@ -15,7 +15,7 @@ function formatListing(listing: typeof listingsTable.$inferSelect, seller?: type
   return {
     ...listing,
     seller: seller
-      ? { id: seller.id, phone: seller.phone, name: seller.name, email: seller.email, avatarUrl: seller.avatarUrl, role: seller.role, isBanned: seller.isBanned, createdAt: seller.createdAt }
+      ? { id: seller.id, name: seller.name, avatarUrl: seller.avatarUrl, createdAt: seller.createdAt }
       : undefined,
     dealer: dealer
       ? { id: dealer.id, name: dealer.name, logoUrl: dealer.logoUrl }
