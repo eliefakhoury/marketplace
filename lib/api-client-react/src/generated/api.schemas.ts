@@ -152,6 +152,8 @@ export interface Listing {
   images?: string[];
   /** List of vehicle option codes (e.g. aircon, abs, leather) */
   features?: string[];
+  /** Payment methods the seller accepts (e.g. wave, orange_money, cash) */
+  paymentMethods?: string[];
   /**
      * Serving URL of the uploaded video (e.g. /api/storage/objects/...)
      * @nullable
@@ -236,6 +238,8 @@ export interface ListingInput {
   images?: string[];
   /** List of vehicle option codes */
   features?: string[];
+  /** Payment methods accepted by the seller */
+  paymentMethods?: string[];
   dealerId?: number;
 }
 

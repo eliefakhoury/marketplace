@@ -1229,6 +1229,11 @@ components:
           items:
             type: string
           description: List of vehicle option codes (e.g. aircon, abs, leather)
+        paymentMethods:
+          type: array
+          items:
+            type: string
+          description: Payment methods the seller accepts (e.g. wave, orange_money, cash)
         videoUrl:
           type: ["string", "null"]
           description: Serving URL of the uploaded video (e.g. /api/storage/objects/...)
@@ -1313,6 +1318,11 @@ components:
           items:
             type: string
           description: List of vehicle option codes
+        paymentMethods:
+          type: array
+          items:
+            type: string
+          description: Payment methods accepted by the seller
         dealerId:
           type: number
 

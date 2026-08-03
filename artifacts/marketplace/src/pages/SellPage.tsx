@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
+import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import {
   Dialog,
   DialogContent,
@@ -78,6 +79,9 @@ export default function SellModal({ open, onClose }: SellModalProps) {
   const [features, setFeatures] = useState<string[]>([]);
   const toggleFeature = (key: string) =>
     setFeatures(f => f.includes(key) ? f.filter(x => x !== key) : [...f, key]);
+  const [paymentMethods, setPaymentMethods] = useState<string[]>(['cash']);
+  const togglePayment = (key: string) =>
+    setPaymentMethods(f => f.includes(key) ? f.filter(x => x !== key) : [...f, key]);
   const [images, setImages] = useState<MediaFile[]>([]);
   const [video, setVideo] = useState<MediaFile | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -146,7 +150,9 @@ export default function SellModal({ open, onClose }: SellModalProps) {
   const removeVideo = () => { if (video) URL.revokeObjectURL(video.previewUrl); setVideo(null); };
 
   const reset = () => {
-    setFormData({ title: '', make: '', model: '', year: new Date().getFullYear().toString(), price: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', description: '', durationDays: 30 });
+    setFormData({ title: '', make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', description: '', durationDays: 30 });
+    setFeatures([]);
+    setPaymentMethods(['cash']);
     setImages([]); setVideo(null);
   };
 
@@ -174,6 +180,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
             condition: formData.condition as any, description: formData.description,
             durationDays: formData.durationDays as any,
             features,
+            paymentMethods,
           }
         }, { onSuccess: resolve, onError: reject });
       });
@@ -469,6 +476,51 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                     </div>
                   </div>
                 ))}
+              </div>
+
+              {/* ── MODES DE PAIEMENT ─────────────────────────────────────── */}
+              <div className="p-6 space-y-4 border-t">
+                <div>
+                  <h3 className="font-semibold">Modes de paiement acceptés</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">Indiquez comment l'acheteur peut vous régler.</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  {PAYMENT_METHODS.map(method => {
+                    const selected = paymentMethods.includes(method.key);
+                    const soon = !method.available;
+                    return (
+                      <button
+                        key={method.key}
+                        type="button"
+                        disabled={soon}
+                        onClick={() => !soon && togglePayment(method.key)}
+                        className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl border-2 text-sm font-medium transition-all text-left ${
+                          soon
+                            ? 'border-border/50 text-muted-foreground/50 cursor-not-allowed bg-muted/20'
+                            : selected
+                            ? 'border-primary bg-primary/5 text-primary'
+                            : 'border-border text-foreground hover:border-primary/40'
+                        }`}
+                      >
+                        <div className={`w-4 h-4 rounded border-2 flex-shrink-0 flex items-center justify-center transition-colors ${
+                          selected && !soon ? 'bg-primary border-primary' : 'border-current opacity-40'
+                        }`}>
+                          {selected && !soon && (
+                            <svg className="w-2.5 h-2.5 text-primary-foreground" fill="none" viewBox="0 0 10 8">
+                              <path d="M1 4l3 3 5-6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                            </svg>
+                          )}
+                        </div>
+                        <span className="flex-1">{method.label}</span>
+                        {soon && (
+                          <span className="text-[10px] font-semibold bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full">
+                            Bientôt
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
             </div>
