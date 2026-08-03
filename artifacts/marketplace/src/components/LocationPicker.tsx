@@ -15,6 +15,14 @@ function parseLocation(value: string): { ville: string; commune: string } {
   return { ville: parts[0]?.trim() ?? '', commune: parts[1]?.trim() ?? '' };
 }
 
+/** Try to match a raw place name against a list of known names (case/accent-insensitive) */
+function fuzzyMatch(raw: string, candidates: string[]): string {
+  const norm = (s: string) =>
+    s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const n = norm(raw);
+  return candidates.find((c) => norm(c) === n || n.includes(norm(c)) || norm(c).includes(n)) ?? '';
+}
+
 export default function LocationPicker({ value, onChange, required }: LocationPickerProps) {
   const parsed = parseLocation(value);
   const [ville, setVille] = useState(parsed.ville);
@@ -44,6 +52,32 @@ export default function LocationPicker({ value, onChange, required }: LocationPi
     onChange(compose(ville, c));
   }
 
+  function applyResult(detectedCity: string, detectedSuburb: string) {
+    const matchedVille = fuzzyMatch(detectedCity, CI_CITIES);
+    if (!matchedVille) return false;
+    const communes = communesForCity(matchedVille);
+    const matchedCommune = detectedSuburb ? fuzzyMatch(detectedSuburb, communes) : '';
+    setVille(matchedVille);
+    setCommune(matchedCommune);
+    onChange(compose(matchedVille, matchedCommune));
+    return true;
+  }
+
+  async function reverseGeocode(lat: number, lng: number): Promise<boolean> {
+    // BigDataCloud — free, no key, CORS-enabled
+    const res = await fetch(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=fr`,
+    );
+    if (!res.ok) return false;
+    const data = await res.json();
+    const city: string = data.city || data.locality || data.principalSubdivision || '';
+    const suburb: string = data.locality || data.neighbourhood || '';
+    // city and suburb may be the same; try suburb first when city is Abidjan-like
+    const cityToMatch = city || suburb;
+    const suburbToMatch = city !== suburb ? suburb : '';
+    return applyResult(cityToMatch, suburbToMatch);
+  }
+
   function handleGPS() {
     if (!navigator.geolocation) {
       setGpsError('Géolocalisation non supportée par votre navigateur.');
@@ -53,22 +87,44 @@ export default function LocationPicker({ value, onChange, required }: LocationPi
     setGpsError('');
 
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
         const { latitude, longitude } = pos.coords;
-        // Offline nearest-city lookup — no external fetch needed
-        const city = nearestCity(latitude, longitude);
-        if (city) {
-          setVille(city);
-          setCommune('');
-          onChange(compose(city, ''));
-        } else {
-          setGpsError('Position détectée mais hors de Côte d\'Ivoire. Sélectionnez votre ville manuellement.');
+        try {
+          // 1️⃣ Try accurate reverse geocoding
+          const ok = await reverseGeocode(latitude, longitude);
+          if (!ok) {
+            // 2️⃣ Fall back to offline nearest-city
+            const city = nearestCity(latitude, longitude);
+            if (city) {
+              setVille(city);
+              setCommune('');
+              onChange(compose(city, ''));
+            } else {
+              setGpsError(
+                "Position détectée mais hors de Côte d'Ivoire. Sélectionnez votre ville manuellement.",
+              );
+            }
+          }
+        } catch {
+          // Network failure → offline fallback
+          const city = nearestCity(latitude, longitude);
+          if (city) {
+            setVille(city);
+            setCommune('');
+            onChange(compose(city, ''));
+          } else {
+            setGpsError(
+              "Position détectée mais hors de Côte d'Ivoire. Sélectionnez votre ville manuellement.",
+            );
+          }
         }
         setLocating(false);
       },
       (err) => {
         if (err.code === err.PERMISSION_DENIED) {
-          setGpsError('Accès à la position refusé. Autorisez la localisation dans votre navigateur ou sélectionnez manuellement.');
+          setGpsError(
+            'Accès à la position refusé. Autorisez la localisation dans votre navigateur ou sélectionnez manuellement.',
+          );
         } else if (err.code === err.TIMEOUT) {
           setGpsError('Délai dépassé. Vérifiez votre signal GPS et réessayez.');
         } else {
@@ -76,7 +132,7 @@ export default function LocationPicker({ value, onChange, required }: LocationPi
         }
         setLocating(false);
       },
-      { timeout: 8000, maximumAge: 60000, enableHighAccuracy: false },
+      { timeout: 10000, maximumAge: 60000, enableHighAccuracy: true },
     );
   }
 
