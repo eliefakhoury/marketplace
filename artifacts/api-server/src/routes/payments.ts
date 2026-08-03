@@ -146,6 +146,14 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
   let durationDays: number | null = null;
 
   if (featureType === "sponsored_banner" || featureType === "top_category") {
+    // Mirror the /payments/premium guard: only live listings can be boosted.
+    // Without this check a seller can pay for a boost on a pending/rejected
+    // listing; the webhook would mark the payment completed but skip activation
+    // (listing not live), so the seller pays and gets nothing.
+    if (listing.status !== "live") {
+      res.status(400).json({ error: "Only live listings can be boosted" });
+      return;
+    }
     const dur = Number(rawDuration);
     if (!ALLOWED_BOOST_DURATIONS.includes(dur as any)) {
       res.status(400).json({
