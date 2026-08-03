@@ -292,6 +292,26 @@ router.delete("/listings/:listingId", requireAuth, async (req, res): Promise<voi
   res.json({ success: true });
 });
 
+// POST /listings/:id/sold  — seller marks their listing as sold
+router.post("/listings/:listingId/sold", requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.listingId) ? req.params.listingId[0] : req.params.listingId;
+  const listingId = parseInt(raw, 10);
+  if (isNaN(listingId)) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+  const [existing] = await db.select().from(listingsTable).where(eq(listingsTable.id, listingId)).limit(1);
+  if (!existing) { res.status(404).json({ error: "Listing not found" }); return; }
+  if (existing.userId !== user.id) { res.status(403).json({ error: "Forbidden" }); return; }
+  if (existing.status !== "live") { res.status(400).json({ error: "Only live listings can be marked as sold" }); return; }
+
+  const [updated] = await db.update(listingsTable)
+    .set({ status: "sold" })
+    .where(eq(listingsTable.id, listingId))
+    .returning();
+
+  res.json(formatListing(updated));
+});
+
 // POST /listings/:id/renew
 router.post("/listings/:listingId/renew", requireAuth, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.listingId) ? req.params.listingId[0] : req.params.listingId;

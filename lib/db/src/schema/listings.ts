@@ -12,7 +12,7 @@ import { dealersTable } from "./dealers";
 
 export const vehicleTypeEnum = pgEnum("vehicle_type", ["car", "van", "motorbike", "ev"]);
 export const conditionEnum = pgEnum("condition", ["new", "used"]);
-export const listingStatusEnum = pgEnum("listing_status", ["pending", "live", "rejected", "expired"]);
+export const listingStatusEnum = pgEnum("listing_status", ["pending", "live", "rejected", "expired", "sold"]);
 
 export const listingsTable = pgTable("listings", {
   id: serial("id").primaryKey(),

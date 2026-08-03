@@ -646,6 +646,54 @@ export const DeleteListingResponse = zod.object({
 
 
 /**
+ * @summary Seller marks their live listing as sold
+ */
+export const MarkListingAsSoldParams = zod.object({
+  "listingId": zod.coerce.number()
+})
+
+export const MarkListingAsSoldResponse = zod.object({
+  "id": zod.number(),
+  "userId": zod.number(),
+  "dealerId": zod.number().nullish(),
+  "title": zod.string(),
+  "make": zod.string(),
+  "model": zod.string(),
+  "year": zod.number(),
+  "price": zod.number().describe('Price in XOF CFA'),
+  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private, only shown to seller)'),
+  "mileage": zod.number().nullish().describe('Mileage in km'),
+  "location": zod.string().optional(),
+  "vehicleType": zod.enum(['car', 'van', 'motorbike', 'ev']),
+  "condition": zod.enum(['new', 'used']),
+  "description": zod.string().nullish(),
+  "images": zod.array(zod.string()).optional(),
+  "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
+  "paymentMethods": zod.array(zod.string()).optional().describe('Payment methods the seller accepts (e.g. wave, orange_money, cash)'),
+  "videoUrl": zod.string().nullish().describe('Serving URL of the uploaded video (e.g. \/api\/storage\/objects\/...)'),
+  "status": zod.enum(['pending', 'live', 'rejected', 'expired']),
+  "expiresAt": zod.coerce.date().nullish().describe('Date at which the listing auto-expires and is removed from live'),
+  "isFeatured": zod.boolean().optional(),
+  "isTopCategory": zod.boolean().optional(),
+  "featuredUntil": zod.coerce.date().nullish(),
+  "views": zod.number().optional(),
+  "rejectionReason": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "seller": zod.object({
+  "id": zod.number(),
+  "name": zod.string().nullish(),
+  "avatarUrl": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+}).optional(),
+  "dealer": zod.object({
+  "id": zod.number().optional(),
+  "name": zod.string().optional(),
+  "logoUrl": zod.string().nullish()
+}).nullish()
+})
+
+
+/**
  * @summary Renew an expired listing for a new duration
  */
 export const RenewListingParams = zod.object({

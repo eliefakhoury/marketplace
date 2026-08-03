@@ -1628,6 +1628,77 @@ export const useDeleteListing = <TError = ErrorType<unknown>,
       return useMutation(getDeleteListingMutationOptions(options));
     }
 
+export const getMarkListingAsSoldUrl = (listingId: number,) => {
+
+
+
+
+  return `/api/listings/${listingId}/sold`
+}
+
+/**
+ * @summary Seller marks their live listing as sold
+ */
+export const markListingAsSold = async (listingId: number, options?: Parameters<typeof customFetch>[1]): Promise<Listing> => {
+
+  return customFetch<Listing>(getMarkListingAsSoldUrl(listingId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkListingAsSoldMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markListingAsSold>>, TError,{listingId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markListingAsSold>>, TError,{listingId: number}, TContext> => {
+
+const mutationKey = ['markListingAsSold'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markListingAsSold>>, {listingId: number}> = (props) => {
+          const {listingId} = props ?? {};
+
+          return  markListingAsSold(listingId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkListingAsSoldMutationResult = NonNullable<Awaited<ReturnType<typeof markListingAsSold>>>
+
+    export type MarkListingAsSoldMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Seller marks their live listing as sold
+ */
+export const useMarkListingAsSold = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markListingAsSold>>, TError,{listingId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markListingAsSold>>,
+        TError,
+        {listingId: number},
+        TContext
+      > => {
+      return useMutation(getMarkListingAsSoldMutationOptions(options));
+    }
+
 export const getRenewListingUrl = (listingId: number,) => {
 
 

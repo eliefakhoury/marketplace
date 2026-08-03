@@ -493,6 +493,34 @@ paths:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
 
+  /listings/{listingId}/sold:
+    post:
+      operationId: markListingAsSold
+      tags: [listings]
+      summary: Seller marks their live listing as sold
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: listingId
+          in: path
+          required: true
+          schema: { type: number }
+      responses:
+        "200":
+          description: Updated listing
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Listing" }
+        "400":
+          description: Not a live listing
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
   /listings/{listingId}/renew:
     post:
       operationId: renewListing
