@@ -35,11 +35,17 @@ function ExpiryInfo({ expiresAt }: { expiresAt?: string | null }) {
   const now = new Date();
   const daysLeft = Math.ceil((date.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
   if (daysLeft < 0) return null;
-  const urgent = daysLeft <= 3;
+  const urgent = daysLeft <= 5;
   return (
-    <span className={`flex items-center gap-1 text-xs ${urgent ? 'text-orange-600 font-medium' : 'text-muted-foreground'}`}>
+    <span className={`flex items-center gap-1 text-xs px-2 py-0.5 rounded-full ${
+      urgent ? 'bg-orange-100 text-orange-700 font-semibold' : 'bg-muted text-muted-foreground'
+    }`}>
       <Clock className="w-3 h-3" />
-      {urgent ? `Expire dans ${daysLeft}j` : `Expire le ${date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`}
+      {daysLeft <= 1
+        ? 'Expire demain !'
+        : daysLeft <= 5
+        ? `Expire dans ${daysLeft}j`
+        : `Expire le ${date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}`}
     </span>
   );
 }
@@ -239,18 +245,30 @@ function MesAnnonces() {
               </div>
               <div className="flex flex-col gap-2 flex-shrink-0">
                 {listing.status === 'live' && (
-                  <Button size="sm"
-                    className="h-8 bg-green-600 hover:bg-green-700 text-white text-xs px-2.5 gap-1"
-                    onClick={() => handleMarkSold(listing.id, listing.title)}>
-                    <CheckCircle2 className="w-3 h-3" />Vendu !
-                  </Button>
+                  <>
+                    <Button size="sm"
+                      className="h-8 bg-green-600 hover:bg-green-700 text-white text-xs px-2.5 gap-1"
+                      onClick={() => handleMarkSold(listing.id, listing.title)}>
+                      <CheckCircle2 className="w-3 h-3" />Vendu !
+                    </Button>
+                    <Button size="sm" variant="outline"
+                      className="h-8 text-xs px-2.5 gap-1 border-primary/40 text-primary hover:bg-primary/5"
+                      onClick={() => setRenewListing(listing)}>
+                      <RefreshCw className="w-3 h-3" />Prolonger
+                    </Button>
+                  </>
                 )}
                 {listing.status === 'expired' ? (
                   <Button size="sm" className="h-8 bg-accent text-accent-foreground hover:bg-accent/90 text-xs px-2.5"
                     onClick={() => setRenewListing(listing)}>
                     <RefreshCw className="w-3 h-3 mr-1" />Renouveler
                   </Button>
-                ) : listing.status !== 'sold' && (
+                ) : listing.status !== 'sold' && listing.status !== 'live' && (
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setLocation(`/listings/${listing.id}`)}>
+                    <Eye className="w-4 h-4" />
+                  </Button>
+                )}
+                {listing.status === 'live' && (
                   <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setLocation(`/listings/${listing.id}`)}>
                     <Eye className="w-4 h-4" />
                   </Button>
