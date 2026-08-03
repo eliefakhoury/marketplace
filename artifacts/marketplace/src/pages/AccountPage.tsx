@@ -5,7 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
-import { useGetMyListings, useDeleteListing, useUpdateMe, useMarkListingAsSold, useRenewListing, useGetListingFees, usePayPremiumFeature, useInitiateMobileMoneyPayment, useSetListingOffer, useUpdateListing } from '@workspace/api-client-react';
+import { useGetMyListings, useDeleteListing, useUpdateMe, useRenewListing, useGetListingFees, usePayPremiumFeature, useInitiateMobileMoneyPayment, useSetListingOffer, useUpdateListing } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -786,7 +786,6 @@ function MesAnnonces() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const { data, isLoading, refetch } = useGetMyListings({ params: { status: statusFilter as any, limit: 50 } });
   const { mutate: deleteListing } = useDeleteListing();
-  const { mutate: markSold }      = useMarkListingAsSold();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [renewListing, setRenewListing] = useState<any | null>(null);
@@ -802,15 +801,6 @@ function MesAnnonces() {
       onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
     });
   };
-
-  const handleMarkSold = (id: number, title: string) => {
-    if (!confirm(`Marquer "${title}" comme vendu ? Cette action est irréversible.`)) return;
-    markSold({ listingId: id }, {
-      onSuccess: () => { refetch(); toast({ title: '🎉 Vendu !', description: 'Félicitations pour votre vente !' }); },
-      onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
-    });
-  };
-
 
   const filters = [
     { key: 'all',      label: 'Toutes' },
@@ -933,11 +923,6 @@ function MesAnnonces() {
                       className="h-8 bg-amber-500 hover:bg-amber-600 text-white text-xs px-2.5 gap-1"
                       onClick={() => setBoostListing(listing)}>
                       <Zap className="w-3 h-3" />Booster
-                    </Button>
-                    <Button size="sm"
-                      className="h-8 bg-green-600 hover:bg-green-700 text-white text-xs px-2.5 gap-1"
-                      onClick={() => handleMarkSold(listing.id, listing.title)}>
-                      <CheckCircle className="w-3 h-3" />Vendu !
                     </Button>
                     <Button size="sm" variant="outline"
                       className="h-8 text-xs px-2.5 gap-1 border-green-600/60 text-green-700 hover:bg-green-50"
