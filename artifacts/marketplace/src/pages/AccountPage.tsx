@@ -6,7 +6,7 @@ import { MAKES, modelsForMake } from '@/data/vehicleData';
 import LocationPicker from '@/components/LocationPicker';
 import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, usePayPremiumFeature, useInitiateMobileMoneyPayment, useSetListingOffer, useUpdateListing } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
@@ -602,6 +602,15 @@ function EditListingModal({
   const [paymentMethods, setPaymentMethods] = useState<string[]>(listing.paymentMethods ?? []);
   const [done, setDone] = useState(false);
 
+  // Snapshot initial values so we can detect dirty state without extra state
+  const initialFormRef       = useRef(form);
+  const initialFeaturesRef   = useRef(features);
+  const initialPaymentRef    = useRef(paymentMethods);
+  // Snapshot the initial existing-photo URL order so removals and reorders are detected
+  const initialPhotoUrlsRef  = useRef<string[]>(
+    (listing.images ?? []).map((url: string) => url),
+  );
+
   // ── Image management ────────────────────────────────────────────────────
   type PhotoSlot =
     | { kind: 'existing'; url: string }
@@ -697,6 +706,31 @@ function EditListingModal({
   };
 
   const anyUploading = photos.some(s => s.kind === 'new' && (s.mf.status === 'uploading' || s.mf.status === 'pending'));
+
+  // ── Unsaved-changes guard ────────────────────────────────────────────────
+  const hasNewPhotos = photos.some(s => s.kind === 'new');
+  const formTouched  =
+    JSON.stringify(form)           !== JSON.stringify(initialFormRef.current)     ||
+    JSON.stringify(features)       !== JSON.stringify(initialFeaturesRef.current) ||
+    JSON.stringify(paymentMethods) !== JSON.stringify(initialPaymentRef.current);
+  // Detect existing-photo removals or reorders by comparing current URL sequence
+  const currentExistingUrls = photos.filter(s => s.kind === 'existing').map(s => s.url);
+  const photosEdited = JSON.stringify(currentExistingUrls) !== JSON.stringify(initialPhotoUrlsRef.current);
+  const shouldWarn = anyUploading || hasNewPhotos || formTouched || photosEdited;
+
+  // Attach a beforeunload handler whenever there are unsaved changes so the
+  // browser shows its native "Leave site?" dialog if the user refreshes or
+  // closes the tab mid-edit.
+  useEffect(() => {
+    if (!shouldWarn) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      // Setting returnValue is required for Chrome / older browsers
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [shouldWarn]);
   // ─────────────────────────────────────────────────────────────────────────
 
   const toggleFeature = (key: string) =>
@@ -750,8 +784,13 @@ function EditListingModal({
     );
   };
 
+  const handleDialogClose = () => {
+    if (shouldWarn && !window.confirm('Vous avez des modifications non sauvegardées. Quitter quand même ?')) return;
+    onClose();
+  };
+
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog open onOpenChange={(o) => { if (!o) handleDialogClose(); }}>
       <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0 gap-0">
         <DialogHeader className="px-6 pt-6 pb-4 flex-shrink-0 border-b">
           <DialogTitle className="text-lg font-semibold flex items-center gap-2">
