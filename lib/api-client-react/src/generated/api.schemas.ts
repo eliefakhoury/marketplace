@@ -407,6 +407,39 @@ export interface DealerUpdate {
   licenseNumber?: string;
 }
 
+export type MobileMoneyInitiateInputProvider = typeof MobileMoneyInitiateInputProvider[keyof typeof MobileMoneyInitiateInputProvider];
+
+
+export const MobileMoneyInitiateInputProvider = {
+  wave: 'wave',
+  orange_money: 'orange_money',
+  mtn_momo: 'mtn_momo',
+  moov_money: 'moov_money',
+  free_money: 'free_money',
+  airtel_money: 'airtel_money',
+  prepaid_visa: 'prepaid_visa',
+} as const;
+
+export interface MobileMoneyInitiateInput {
+  listingId: number;
+  provider: MobileMoneyInitiateInputProvider;
+  /** Buyer's phone number for the mobile money prompt */
+  phone: string;
+  /** Amount in XOF */
+  amount: number;
+  /** Browser redirect URL after payment completes */
+  returnUrl?: string;
+}
+
+export interface MobileMoneyInitiateResult {
+  /** Internal payment record ID (use to poll status) */
+  paymentId: number;
+  /** Transaction ID from the aggregator */
+  externalRef: string;
+  /** Send the buyer to this URL to complete payment */
+  redirectUrl: string;
+}
+
 export type DealerStatusUpdateStatus = typeof DealerStatusUpdateStatus[keyof typeof DealerStatusUpdateStatus];
 
 

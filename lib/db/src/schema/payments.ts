@@ -7,7 +7,10 @@ export const paymentTypeEnum = pgEnum("payment_type", [
   "sponsored_banner",
   "top_category",
 ]);
-export const paymentStatusEnum = pgEnum("payment_status", ["pending", "completed", "failed"]);
+export const paymentStatusEnum = pgEnum("payment_status", ["pending", "completed", "failed", "cancelled"]);
+export const mobileMoneyProviderEnum = pgEnum("mobile_money_provider", [
+  "wave", "orange_money", "mtn_momo", "moov_money", "free_money", "airtel_money", "prepaid_visa",
+]);
 
 export const paymentsTable = pgTable("payments", {
   id: serial("id").primaryKey(),
@@ -22,6 +25,13 @@ export const paymentsTable = pgTable("payments", {
   currency: text("currency").notNull().default("XOF"),
   status: paymentStatusEnum("status").notNull().default("pending"),
   reference: text("reference"),
+  /** Provider key (wave, orange_money, etc.) */
+  provider: mobileMoneyProviderEnum("provider"),
+  /** Transaction ID returned by the aggregator */
+  externalRef: text("external_ref"),
+  /** Phone number used for mobile money payment */
+  payerPhone: text("payer_phone"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

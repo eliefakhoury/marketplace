@@ -781,6 +781,53 @@ paths:
               schema:
                 $ref: "#/components/schemas/Payment"
 
+  /payments/mobile-money/initiate:
+    post:
+      operationId: initiateMobileMoneyPayment
+      tags: [payments]
+      summary: Initiate a mobile money or prepaid card payment via aggregator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileMoneyInitiateInput"
+      responses:
+        "200":
+          description: Payment initiated — redirect the user to redirectUrl
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileMoneyInitiateResult"
+
+  /payments/mobile-money/webhook:
+    post:
+      operationId: mobileMoneyWebhook
+      tags: [payments]
+      summary: Aggregator webhook — called when payment status changes
+      responses:
+        "200":
+          description: Acknowledged
+
+  /payments/mobile-money/status/{paymentId}:
+    get:
+      operationId: getMobileMoneyPaymentStatus
+      tags: [payments]
+      summary: Poll payment status by internal payment ID
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Payment record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+
   /payments/my:
     get:
       operationId: getMyPayments
@@ -1517,6 +1564,39 @@ components:
           type: string
         licenseNumber:
           type: string
+
+    MobileMoneyInitiateInput:
+      type: object
+      required: [listingId, provider, phone, amount]
+      properties:
+        listingId:
+          type: number
+        provider:
+          type: string
+          enum: [wave, orange_money, mtn_momo, moov_money, free_money, airtel_money, prepaid_visa]
+        phone:
+          type: string
+          description: Buyer's phone number for the mobile money prompt
+        amount:
+          type: number
+          description: Amount in XOF
+        returnUrl:
+          type: string
+          description: Browser redirect URL after payment completes
+
+    MobileMoneyInitiateResult:
+      type: object
+      required: [paymentId, externalRef, redirectUrl]
+      properties:
+        paymentId:
+          type: number
+          description: Internal payment record ID (use to poll status)
+        externalRef:
+          type: string
+          description: Transaction ID from the aggregator
+        redirectUrl:
+          type: string
+          description: Send the buyer to this URL to complete payment
 
     DealerStatusUpdate:
       type: object

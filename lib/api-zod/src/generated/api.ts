@@ -1124,6 +1124,52 @@ export const PayPremiumFeatureResponse = zod.object({
 
 
 /**
+ * @summary Initiate a mobile money or prepaid card payment via aggregator
+ */
+export const InitiateMobileMoneyPaymentBody = zod.object({
+  "listingId": zod.number(),
+  "provider": zod.enum(['wave', 'orange_money', 'mtn_momo', 'moov_money', 'free_money', 'airtel_money', 'prepaid_visa']),
+  "phone": zod.string().describe('Buyer\'s phone number for the mobile money prompt'),
+  "amount": zod.number().describe('Amount in XOF'),
+  "returnUrl": zod.string().optional().describe('Browser redirect URL after payment completes')
+})
+
+export const InitiateMobileMoneyPaymentResponse = zod.object({
+  "paymentId": zod.number().describe('Internal payment record ID (use to poll status)'),
+  "externalRef": zod.string().describe('Transaction ID from the aggregator'),
+  "redirectUrl": zod.string().describe('Send the buyer to this URL to complete payment')
+})
+
+
+/**
+ * @summary Aggregator webhook — called when payment status changes
+ */
+export const MobileMoneyWebhookResponse = zod.unknown()
+
+
+/**
+ * @summary Poll payment status by internal payment ID
+ */
+export const GetMobileMoneyPaymentStatusParams = zod.object({
+  "paymentId": zod.coerce.number()
+})
+
+export const getMobileMoneyPaymentStatusResponseCurrencyDefault = `XOF`;
+
+export const GetMobileMoneyPaymentStatusResponse = zod.object({
+  "id": zod.number(),
+  "userId": zod.number(),
+  "listingId": zod.number().nullish(),
+  "type": zod.enum(['listing_fee', 'sponsored_banner', 'top_category']),
+  "amount": zod.number().describe('Amount in XOF CFA'),
+  "currency": zod.string().default(getMobileMoneyPaymentStatusResponseCurrencyDefault),
+  "status": zod.enum(['pending', 'completed', 'failed']),
+  "reference": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
  * @summary Get current user's payment history
  */
 export const getMyPaymentsResponseCurrencyDefault = `XOF`;

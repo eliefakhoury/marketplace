@@ -53,6 +53,8 @@ import type {
   ListingStatusUpdate,
   ListingUpdate,
   ListingsSummary,
+  MobileMoneyInitiateInput,
+  MobileMoneyInitiateResult,
   OtpRequest,
   OtpRequestResult,
   OtpVerify,
@@ -2527,6 +2529,225 @@ export const usePayPremiumFeature = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getPayPremiumFeatureMutationOptions(options));
     }
+
+export const getInitiateMobileMoneyPaymentUrl = () => {
+
+
+
+
+  return `/api/payments/mobile-money/initiate`
+}
+
+/**
+ * @summary Initiate a mobile money or prepaid card payment via aggregator
+ */
+export const initiateMobileMoneyPayment = async (mobileMoneyInitiateInput: MobileMoneyInitiateInput, options?: Parameters<typeof customFetch>[1]): Promise<MobileMoneyInitiateResult> => {
+
+  return customFetch<MobileMoneyInitiateResult>(getInitiateMobileMoneyPaymentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(mobileMoneyInitiateInput)
+  }
+);}
+
+
+
+
+
+export const getInitiateMobileMoneyPaymentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof initiateMobileMoneyPayment>>, TError,{data: BodyType<MobileMoneyInitiateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof initiateMobileMoneyPayment>>, TError,{data: BodyType<MobileMoneyInitiateInput>}, TContext> => {
+
+const mutationKey = ['initiateMobileMoneyPayment'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof initiateMobileMoneyPayment>>, {data: BodyType<MobileMoneyInitiateInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  initiateMobileMoneyPayment(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type InitiateMobileMoneyPaymentMutationResult = NonNullable<Awaited<ReturnType<typeof initiateMobileMoneyPayment>>>
+    export type InitiateMobileMoneyPaymentMutationBody = BodyType<MobileMoneyInitiateInput>
+    export type InitiateMobileMoneyPaymentMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Initiate a mobile money or prepaid card payment via aggregator
+ */
+export const useInitiateMobileMoneyPayment = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof initiateMobileMoneyPayment>>, TError,{data: BodyType<MobileMoneyInitiateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof initiateMobileMoneyPayment>>,
+        TError,
+        {data: BodyType<MobileMoneyInitiateInput>},
+        TContext
+      > => {
+      return useMutation(getInitiateMobileMoneyPaymentMutationOptions(options));
+    }
+
+export const getMobileMoneyWebhookUrl = () => {
+
+
+
+
+  return `/api/payments/mobile-money/webhook`
+}
+
+/**
+ * @summary Aggregator webhook — called when payment status changes
+ */
+export const mobileMoneyWebhook = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getMobileMoneyWebhookUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMobileMoneyWebhookMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mobileMoneyWebhook>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof mobileMoneyWebhook>>, TError,void, TContext> => {
+
+const mutationKey = ['mobileMoneyWebhook'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mobileMoneyWebhook>>, void> = () => {
+
+
+          return  mobileMoneyWebhook(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MobileMoneyWebhookMutationResult = NonNullable<Awaited<ReturnType<typeof mobileMoneyWebhook>>>
+
+    export type MobileMoneyWebhookMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Aggregator webhook — called when payment status changes
+ */
+export const useMobileMoneyWebhook = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mobileMoneyWebhook>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof mobileMoneyWebhook>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getMobileMoneyWebhookMutationOptions(options));
+    }
+
+export const getGetMobileMoneyPaymentStatusUrl = (paymentId: number,) => {
+
+
+
+
+  return `/api/payments/mobile-money/status/${paymentId}`
+}
+
+/**
+ * @summary Poll payment status by internal payment ID
+ */
+export const getMobileMoneyPaymentStatus = async (paymentId: number, options?: Parameters<typeof customFetch>[1]): Promise<Payment> => {
+
+  return customFetch<Payment>(getGetMobileMoneyPaymentStatusUrl(paymentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMobileMoneyPaymentStatusQueryKey = (paymentId: number,) => {
+    return [
+    `/api/payments/mobile-money/status/${paymentId}`
+    ] as const;
+    }
+
+
+export const getGetMobileMoneyPaymentStatusQueryOptions = <TData = Awaited<ReturnType<typeof getMobileMoneyPaymentStatus>>, TError = ErrorType<unknown>>(paymentId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMobileMoneyPaymentStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMobileMoneyPaymentStatusQueryKey(paymentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMobileMoneyPaymentStatus>>> = ({ signal }) => getMobileMoneyPaymentStatus(paymentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: paymentId !== null && paymentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMobileMoneyPaymentStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMobileMoneyPaymentStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getMobileMoneyPaymentStatus>>>
+export type GetMobileMoneyPaymentStatusQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Poll payment status by internal payment ID
+ */
+
+export function useGetMobileMoneyPaymentStatus<TData = Awaited<ReturnType<typeof getMobileMoneyPaymentStatus>>, TError = ErrorType<unknown>>(
+ paymentId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMobileMoneyPaymentStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMobileMoneyPaymentStatusQueryOptions(paymentId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetMyPaymentsUrl = () => {
 

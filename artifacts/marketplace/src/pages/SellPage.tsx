@@ -79,7 +79,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
   const [features, setFeatures] = useState<string[]>([]);
   const toggleFeature = (key: string) =>
     setFeatures(f => f.includes(key) ? f.filter(x => x !== key) : [...f, key]);
-  const [paymentMethods, setPaymentMethods] = useState<string[]>(['cash']);
+  const [paymentMethods, setPaymentMethods] = useState<string[]>([]);
   const togglePayment = (key: string) =>
     setPaymentMethods(f => f.includes(key) ? f.filter(x => x !== key) : [...f, key]);
   const [images, setImages] = useState<MediaFile[]>([]);
@@ -152,7 +152,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
   const reset = () => {
     setFormData({ title: '', make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', description: '', durationDays: 30 });
     setFeatures([]);
-    setPaymentMethods(['cash']);
+    setPaymentMethods([]);
     setImages([]); setVideo(null);
   };
 
