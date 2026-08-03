@@ -37,22 +37,48 @@ const STATUS_CONFIG = {
 const DURATION_OPTIONS = [7, 15, 30, 60, 90] as const;
 
 function ExpiryInfo({ expiresAt }: { expiresAt?: string | null }) {
+  const [now, setNow] = React.useState(() => Date.now());
+
+  React.useEffect(() => {
+    if (!expiresAt) return;
+    const target = new Date(expiresAt).getTime();
+    // Tick every second when ≤ 2 days remain, otherwise every minute
+    const ms = target - Date.now() <= 2 * 24 * 60 * 60 * 1000 ? 1000 : 60_000;
+    const id = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(id);
+  }, [expiresAt]);
+
   if (!expiresAt) return null;
-  const date = new Date(expiresAt);
-  const now = new Date();
-  const daysLeft = Math.ceil((date.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-  if (daysLeft < 0) return null;
-  const urgent = daysLeft <= 5;
+  const target = new Date(expiresAt).getTime();
+  const diff = target - now;
+  if (diff <= 0) return null;
+
+  const totalSecs = Math.floor(diff / 1000);
+  const days  = Math.floor(totalSecs / 86400);
+  const hours = Math.floor((totalSecs % 86400) / 3600);
+  const mins  = Math.floor((totalSecs % 3600) / 60);
+  const secs  = totalSecs % 60;
+
+  const urgent  = days < 3;
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  let label: string;
+  if (days >= 3) {
+    label = `${days}j ${pad(hours)}h ${pad(mins)}m`;
+  } else if (days >= 1) {
+    label = `${days}j ${pad(hours)}h ${pad(mins)}m ${pad(secs)}s`;
+  } else {
+    label = `${pad(hours)}:${pad(mins)}:${pad(secs)}`;
+  }
+
   return (
-    <span className={`flex items-center gap-1 text-xs px-2 py-0.5 rounded-full ${
-      urgent ? 'bg-orange-100 text-orange-700 font-semibold' : 'bg-muted text-muted-foreground'
+    <span className={`flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-mono ${
+      urgent
+        ? 'bg-orange-100 text-orange-700 font-semibold ring-1 ring-orange-300'
+        : 'bg-muted text-muted-foreground'
     }`}>
-      <Clock className="w-3 h-3" />
-      {daysLeft <= 1
-        ? 'Expire demain !'
-        : daysLeft <= 5
-        ? `Expire dans ${daysLeft}j`
-        : `Expire le ${date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}`}
+      <Clock className="w-3 h-3 flex-shrink-0" />
+      {label}
     </span>
   );
 }
