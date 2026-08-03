@@ -55,10 +55,23 @@ router.patch("/admin/listings/:listingId/status", requireAdmin, async (req, res)
   const parsed = AdminUpdateListingStatusBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
+  // When approving, set expiresAt based on the listing's requested durationDays
+  const approving = parsed.data.status === "live";
+  let expiresAt: Date | undefined;
+  if (approving) {
+    const existing = await db.select({ durationDays: listingsTable.durationDays, expiresAt: listingsTable.expiresAt })
+      .from(listingsTable).where(eq(listingsTable.id, listingId)).limit(1);
+    if (existing[0] && !existing[0].expiresAt) {
+      const days = existing[0].durationDays ?? 30;
+      expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    }
+  }
+
   const [updated] = await db.update(listingsTable)
     .set({
       status: parsed.data.status,
       rejectionReason: parsed.data.rejectionReason ?? null,
+      ...(expiresAt ? { expiresAt } : {}),
     })
     .where(eq(listingsTable.id, listingId))
     .returning();
