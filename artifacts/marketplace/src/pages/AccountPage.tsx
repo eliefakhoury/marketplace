@@ -1014,24 +1014,24 @@ function MesAnnonces() {
                     <Pencil className="w-3 h-3" />Modifier
                   </Button>
                 )}
-                {listing.status === 'expired' ? (
-                  <Button size="sm" className="h-8 bg-accent text-accent-foreground hover:bg-accent/90 text-xs px-2.5"
+                {listing.status === 'expired' && (
+                  <Button size="sm" className="h-8 bg-accent text-accent-foreground hover:bg-accent/90 text-xs px-2.5 gap-1"
                     onClick={() => setRenewListing(listing)}>
-                    <RefreshCw className="w-3 h-3 mr-1" />Renouveler
-                  </Button>
-                ) : listing.status !== 'sold' && listing.status !== 'live' && listing.status !== 'pending' && listing.status !== 'rejected' && (
-                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setLocation(`/listings/${listing.id}`)}>
-                    <Eye className="w-4 h-4" />
+                    <RefreshCw className="w-3 h-3" />Renouveler
                   </Button>
                 )}
                 {listing.status === 'live' && (
-                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setLocation(`/listings/${listing.id}`)}>
-                    <Eye className="w-4 h-4" />
+                  <Button size="sm" variant="outline"
+                    className="h-8 text-xs px-2.5 gap-1"
+                    onClick={() => setLocation(`/listings/${listing.id}`)}>
+                    <Eye className="w-3 h-3" />Voir
                   </Button>
                 )}
                 {listing.status !== 'sold' && (
-                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => handleDelete(listing.id, listing.title)}>
-                    <Trash2 className="w-4 h-4" />
+                  <Button size="sm" variant="outline"
+                    className="h-8 text-xs px-2.5 gap-1 border-destructive/40 text-destructive hover:bg-destructive/5"
+                    onClick={() => handleDelete(listing.id, listing.title)}>
+                    <Trash2 className="w-3 h-3" />Supprimer
                   </Button>
                 )}
               </div>
