@@ -65,6 +65,7 @@ export default function LocationPicker({ value, onChange, required }: LocationPi
 
   async function reverseGeocode(lat: number, lng: number): Promise<boolean> {
     const key = import.meta.env.VITE_OPENCAGE_API_KEY;
+    console.log('[LocationPicker] key present:', !!key);
     if (key) {
       // OpenCage — precise commune-level data for CI
       const res = await fetch(
@@ -73,25 +74,33 @@ export default function LocationPicker({ value, onChange, required }: LocationPi
       if (res.ok) {
         const data = await res.json();
         const comp = data.results?.[0]?.components ?? {};
+        console.log('[LocationPicker] OpenCage comp:', JSON.stringify(comp));
         // OpenCage component hierarchy for CI: city / town / suburb / neighbourhood
         const city: string =
           comp.city || comp.town || comp.municipality || comp.county || '';
         const suburb: string =
           comp.suburb || comp.neighbourhood || comp.quarter || comp.city_district || '';
+        console.log('[LocationPicker] city:', city, 'suburb:', suburb);
         if (city || suburb) return applyResult(city || suburb, city ? suburb : '');
       }
     }
     // Fallback: BigDataCloud — free, no key, CORS-enabled
-    const res = await fetch(
+    const bdcRes = await fetch(
       `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=fr`,
     );
-    if (!res.ok) return false;
-    const data = await res.json();
-    const city: string = data.city || data.locality || data.principalSubdivision || '';
-    const suburb: string = data.locality || data.neighbourhood || '';
-    const cityToMatch = city || suburb;
-    const suburbToMatch = city !== suburb ? suburb : '';
-    return applyResult(cityToMatch, suburbToMatch);
+    if (!bdcRes.ok) return false;
+    const bdc = await bdcRes.json();
+    console.log('[LocationPicker] BigDataCloud:', JSON.stringify({ city: bdc.city, locality: bdc.locality, admin: bdc.localityInfo?.administrative }));
+    // Use the administrative hierarchy: adminLevel 8 = commune in CI
+    const adminEntries: { name: string; adminLevel: number; description?: string }[] =
+      bdc.localityInfo?.administrative ?? [];
+    const communeEntry = adminEntries.find(
+      (e) => e.adminLevel === 8 ||
+        (e.description ?? '').toLowerCase().includes('commune'),
+    );
+    const bdcCity: string = bdc.city || bdc.locality || bdc.principalSubdivision || '';
+    const bdcSuburb: string = communeEntry?.name || bdc.locality || '';
+    return applyResult(bdcCity, bdcCity !== bdcSuburb ? bdcSuburb : '');
   }
 
   function handleGPS() {
