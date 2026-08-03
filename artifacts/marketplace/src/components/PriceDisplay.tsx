@@ -19,7 +19,7 @@ export default function PriceDisplay({ price, originalPrice, className = '' }: P
           <span className={`text-accent font-bold ${className}`}>{fmt(price)}</span>
           <Badge className="bg-red-500 hover:bg-red-500 text-white text-[10px] px-1.5 py-0 h-5 gap-0.5 flex-shrink-0">
             <TrendingDown className="w-3 h-3" />
-            Réduit
+            Réduction
           </Badge>
         </div>
         <span className="text-muted-foreground line-through text-sm leading-tight">{fmt(originalPrice)}</span>
