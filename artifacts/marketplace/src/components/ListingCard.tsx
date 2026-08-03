@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useLocation } from 'wouter';
-import { MapPin, Calendar, Gauge, Heart, MessageCircle, Loader2 } from 'lucide-react';
+import { MapPin, Calendar, Gauge, Heart, MessageCircle, Loader2, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import PriceDisplay from './PriceDisplay';
@@ -128,7 +128,15 @@ export default function ListingCard({ listing, hideSave = false }: ListingCardPr
           {listing.title}
         </h3>
 
-        <PriceDisplay price={listing.price} className="text-xl mb-4" />
+        {isAuthenticated
+          ? <PriceDisplay price={listing.price} className="text-xl mb-4" />
+          : (
+            <div className="flex items-center gap-2 mb-4 text-sm text-muted-foreground">
+              <Lock className="w-4 h-4" />
+              <span className="italic">Connectez-vous pour voir le prix</span>
+            </div>
+          )
+        }
 
         <div className="mt-auto grid grid-cols-2 gap-2 text-sm text-muted-foreground">
           <div className="flex items-center gap-1.5">
@@ -150,19 +158,31 @@ export default function ListingCard({ listing, hideSave = false }: ListingCardPr
         </div>
 
         {!isOwner && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-3 w-full gap-2"
-            onClick={handleContact}
-            disabled={contacting}
-          >
-            {contacting
-              ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              : <MessageCircle className="w-3.5 h-3.5" />
-            }
-            Contacter le vendeur
-          </Button>
+          isAuthenticated ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-3 w-full gap-2"
+              onClick={handleContact}
+              disabled={contacting}
+            >
+              {contacting
+                ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                : <MessageCircle className="w-3.5 h-3.5" />
+              }
+              Contacter le vendeur
+            </Button>
+          ) : (
+            <Button
+              variant="default"
+              size="sm"
+              className="mt-3 w-full gap-2"
+              onClick={e => { e.stopPropagation(); setLocation('/login'); }}
+            >
+              <Lock className="w-3.5 h-3.5" />
+              Créer un compte pour contacter
+            </Button>
+          )
         )}
       </div>
     </div>

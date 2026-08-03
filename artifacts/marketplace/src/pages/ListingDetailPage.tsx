@@ -3,7 +3,7 @@ import { useParams, useLocation } from 'wouter';
 import { useGetListing, useIncrementListingView, useStartConversation, useInitiateCall } from '@workspace/api-client-react';
 import { useAuth } from '@/hooks/useAuth';
 import PriceDisplay from '@/components/PriceDisplay';
-import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2 } from 'lucide-react';
+import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -105,7 +105,15 @@ export default function ListingDetailPage() {
                 {listing.condition === 'new' ? 'Neuf' : 'Occasion'}
               </Badge>
               <h1 className="text-2xl font-bold leading-tight mb-2">{listing.title}</h1>
-              <PriceDisplay price={listing.price} className="text-3xl" />
+              {isAuthenticated
+                ? <PriceDisplay price={listing.price} className="text-3xl" />
+                : (
+                  <div className="flex items-center gap-2 text-muted-foreground mt-1">
+                    <Lock className="w-4 h-4" />
+                    <span className="italic text-sm">Connectez-vous pour voir le prix</span>
+                  </div>
+                )
+              }
             </div>
 
             <div className="grid grid-cols-2 gap-4 py-6 border-y my-6">
@@ -139,7 +147,17 @@ export default function ListingDetailPage() {
               </div>
             </div>
 
-            {isOwner ? (
+            {!isAuthenticated ? (
+              <div className="space-y-3">
+                <Button className="w-full h-12 text-base" onClick={() => setLocation('/login')}>
+                  <Lock className="w-4 h-4 mr-2" />
+                  Créer un compte pour contacter
+                </Button>
+                <p className="text-xs text-center text-muted-foreground">
+                  Inscription gratuite — accédez aux prix et contactez les vendeurs
+                </p>
+              </div>
+            ) : isOwner ? (
               <p className="text-sm text-center text-muted-foreground py-2">C'est votre annonce</p>
             ) : (
               <div className="space-y-3">
