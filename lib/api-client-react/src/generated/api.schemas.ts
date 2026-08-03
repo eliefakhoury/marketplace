@@ -654,12 +654,63 @@ export const PremiumFeatureInputFeatureType = {
   top_category: 'top_category',
 } as const;
 
+/**
+ * Mobile money provider used for payment
+ */
+export type PremiumFeatureInputPaymentMethod = typeof PremiumFeatureInputPaymentMethod[keyof typeof PremiumFeatureInputPaymentMethod];
+
+
+export const PremiumFeatureInputPaymentMethod = {
+  wave: 'wave',
+  orange_money: 'orange_money',
+  mtn_momo: 'mtn_momo',
+  moov_money: 'moov_money',
+  free_money: 'free_money',
+  airtel_money: 'airtel_money',
+  prepaid_visa: 'prepaid_visa',
+} as const;
+
 export interface PremiumFeatureInput {
   listingId: number;
   featureType: PremiumFeatureInputFeatureType;
   durationDays?: number;
-  /** Payment reference/proof */
+  /** Mobile money provider used for payment */
+  paymentMethod: PremiumFeatureInputPaymentMethod;
+  /** Transaction reference from the mobile money provider */
   reference: string;
+}
+
+export type AdminBoostFeatureType = typeof AdminBoostFeatureType[keyof typeof AdminBoostFeatureType];
+
+
+export const AdminBoostFeatureType = {
+  sponsored_banner: 'sponsored_banner',
+  top_category: 'top_category',
+} as const;
+
+export type AdminBoostStatus = typeof AdminBoostStatus[keyof typeof AdminBoostStatus];
+
+
+export const AdminBoostStatus = {
+  pending: 'pending',
+  completed: 'completed',
+  failed: 'failed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface AdminBoost {
+  id: number;
+  listingId: number | null;
+  listingTitle: string;
+  sellerName: string | null;
+  sellerPhone: string;
+  featureType: AdminBoostFeatureType;
+  amount: number;
+  paymentMethod: string | null;
+  reference: string | null;
+  status: AdminBoostStatus;
+  durationDays: number;
+  createdAt: string;
 }
 
 export interface UploadUrlRequest {
@@ -794,6 +845,25 @@ limit?: number;
 
 export type AdminUpdateListingFeesBody = {
   fees: ListingFee[];
+};
+
+export type AdminGetBoostsParams = {
+status?: AdminGetBoostsStatus;
+};
+
+export type AdminGetBoostsStatus = typeof AdminGetBoostsStatus[keyof typeof AdminGetBoostsStatus];
+
+
+export const AdminGetBoostsStatus = {
+  pending: 'pending',
+  completed: 'completed',
+  failed: 'failed',
+  cancelled: 'cancelled',
+  all: 'all',
+} as const;
+
+export type AdminGetBoosts200 = {
+  items: AdminBoost[];
 };
 
 export type AdminGetListingsParams = {

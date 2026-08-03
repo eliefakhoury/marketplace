@@ -56,7 +56,7 @@ router.post("/payments/premium", requireAuth, async (req, res): Promise<void> =>
   }
 
   const user = (req as AuthenticatedRequest).user;
-  const { listingId, featureType, durationDays = 7, reference } = parsed.data;
+  const { listingId, featureType, durationDays = 7, paymentMethod, reference } = parsed.data;
 
   const [listing] = await db
     .select()
@@ -69,18 +69,11 @@ router.post("/payments/premium", requireAuth, async (req, res): Promise<void> =>
     return;
   }
 
-  // Pricing: sponsored_banner = 25,000 XOF, top_category = 15,000 XOF
-  const amount = featureType === "sponsored_banner" ? 25000 : 15000;
-  const featuredUntil = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
+  // Pricing: sponsored_banner = 25,000 XOF/week, top_category = 15,000 XOF/week
+  const basePrice = featureType === "sponsored_banner" ? 25000 : 15000;
+  const amount = basePrice * (durationDays / 7);
 
-  await db
-    .update(listingsTable)
-    .set({
-      ...(featureType === "sponsored_banner" ? { isFeatured: true, featuredUntil } : {}),
-      ...(featureType === "top_category" ? { isTopCategory: true, featuredUntil } : {}),
-    })
-    .where(eq(listingsTable.id, listingId));
-
+  // Payment is created as PENDING — admin must approve before the boost activates
   const [payment] = await db
     .insert(paymentsTable)
     .values({
@@ -89,8 +82,11 @@ router.post("/payments/premium", requireAuth, async (req, res): Promise<void> =>
       type: featureType,
       amount,
       currency: "XOF",
-      status: "completed",
+      status: "pending",
       reference,
+      provider: paymentMethod as any,
+      // store durationDays in externalRef as a simple workaround (no schema change needed)
+      externalRef: String(durationDays),
     })
     .returning();
 

@@ -289,4 +289,116 @@ router.patch("/admin/reports/:id/status", requireAdmin, async (req, res): Promis
   res.json(updated);
 });
 
+// GET /admin/boosts — list boost payment requests
+router.get("/admin/boosts", requireAdmin, async (req, res): Promise<void> => {
+  const status = (req.query.status as string) ?? "pending";
+  const statusFilter = status !== "all" ? eq(paymentsTable.status, status as any) : undefined;
+
+  const rows = await db
+    .select({ payment: paymentsTable, user: usersTable, listing: listingsTable })
+    .from(paymentsTable)
+    .leftJoin(usersTable, eq(paymentsTable.userId, usersTable.id))
+    .leftJoin(listingsTable, eq(paymentsTable.listingId, listingsTable.id))
+    .where(
+      statusFilter
+        ? (statusFilter as any)
+        : undefined
+    )
+    .orderBy(desc(paymentsTable.createdAt));
+
+  // Only return premium-type payments
+  const boosts = rows
+    .filter(r => r.payment.type === "sponsored_banner" || r.payment.type === "top_category")
+    .map(r => ({
+      id:            r.payment.id,
+      listingId:     r.payment.listingId,
+      listingTitle:  r.listing?.title ?? '(annonce supprimée)',
+      sellerName:    r.user?.name ?? null,
+      sellerPhone:   r.user?.phone ?? '',
+      featureType:   r.payment.type,
+      amount:        r.payment.amount,
+      paymentMethod: r.payment.provider ?? null,
+      reference:     r.payment.reference ?? null,
+      status:        r.payment.status,
+      durationDays:  parseInt(r.payment.externalRef ?? '7', 10),
+      createdAt:     r.payment.createdAt,
+    }));
+
+  res.json({ items: boosts });
+});
+
+// POST /admin/boosts/:id/approve — activate the boost on the listing
+router.post("/admin/boosts/:id/approve", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(String(req.params.id), 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const [payment] = await db.select().from(paymentsTable).where(eq(paymentsTable.id, id)).limit(1);
+  if (!payment) { res.status(404).json({ error: "Boost not found" }); return; }
+  if (payment.status !== "pending") { res.status(400).json({ error: "Only pending boosts can be approved" }); return; }
+
+  const durationDays = parseInt(payment.externalRef ?? '7', 10);
+  const featuredUntil = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
+
+  if (payment.listingId) {
+    await db.update(listingsTable)
+      .set({
+        ...(payment.type === "sponsored_banner" ? { isFeatured: true, featuredUntil } : {}),
+        ...(payment.type === "top_category"     ? { isTopCategory: true, featuredUntil } : {}),
+      })
+      .where(eq(listingsTable.id, payment.listingId));
+  }
+
+  const [updated] = await db.update(paymentsTable)
+    .set({ status: "completed" })
+    .where(eq(paymentsTable.id, id))
+    .returning();
+
+  const [user]    = await db.select().from(usersTable).where(eq(usersTable.id, updated.userId)).limit(1);
+  const [listing] = payment.listingId
+    ? await db.select().from(listingsTable).where(eq(listingsTable.id, payment.listingId)).limit(1)
+    : [null];
+
+  res.json({
+    id: updated.id, listingId: updated.listingId,
+    listingTitle:  listing?.title ?? '(annonce supprimée)',
+    sellerName:    user?.name ?? null, sellerPhone: user?.phone ?? '',
+    featureType:   updated.type, amount: updated.amount,
+    paymentMethod: updated.provider ?? null, reference: updated.reference ?? null,
+    status:        updated.status,
+    durationDays:  parseInt(updated.externalRef ?? '7', 10),
+    createdAt:     updated.createdAt,
+  });
+});
+
+// POST /admin/boosts/:id/reject — reject the boost request
+router.post("/admin/boosts/:id/reject", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(String(req.params.id), 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const [payment] = await db.select().from(paymentsTable).where(eq(paymentsTable.id, id)).limit(1);
+  if (!payment) { res.status(404).json({ error: "Boost not found" }); return; }
+  if (payment.status !== "pending") { res.status(400).json({ error: "Only pending boosts can be rejected" }); return; }
+
+  const [updated] = await db.update(paymentsTable)
+    .set({ status: "failed" })
+    .where(eq(paymentsTable.id, id))
+    .returning();
+
+  const [user]    = await db.select().from(usersTable).where(eq(usersTable.id, updated.userId)).limit(1);
+  const [listing] = payment.listingId
+    ? await db.select().from(listingsTable).where(eq(listingsTable.id, payment.listingId)).limit(1)
+    : [null];
+
+  res.json({
+    id: updated.id, listingId: updated.listingId,
+    listingTitle:  listing?.title ?? '(annonce supprimée)',
+    sellerName:    user?.name ?? null, sellerPhone: user?.phone ?? '',
+    featureType:   updated.type, amount: updated.amount,
+    paymentMethod: updated.provider ?? null, reference: updated.reference ?? null,
+    status:        updated.status,
+    durationDays:  parseInt(updated.externalRef ?? '7', 10),
+    createdAt:     updated.createdAt,
+  });
+});
+
 export default router;

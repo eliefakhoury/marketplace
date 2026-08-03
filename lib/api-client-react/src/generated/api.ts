@@ -20,6 +20,9 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdminBoost,
+  AdminGetBoosts200,
+  AdminGetBoostsParams,
   AdminGetDealersParams,
   AdminGetListingsParams,
   AdminGetReports200,
@@ -3267,6 +3270,232 @@ export const useAdminUpdateListingFees = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAdminUpdateListingFeesMutationOptions(options));
+    }
+
+export const getAdminGetBoostsUrl = (params?: AdminGetBoostsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/boosts?${stringifiedParams}` : `/api/admin/boosts`
+}
+
+/**
+ * @summary Admin — list boost payment requests
+ */
+export const adminGetBoosts = async (params?: AdminGetBoostsParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminGetBoosts200> => {
+
+  return customFetch<AdminGetBoosts200>(getAdminGetBoostsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminGetBoostsQueryKey = (params?: AdminGetBoostsParams,) => {
+    return [
+    `/api/admin/boosts`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getAdminGetBoostsQueryOptions = <TData = Awaited<ReturnType<typeof adminGetBoosts>>, TError = ErrorType<unknown>>(params?: AdminGetBoostsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminGetBoosts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminGetBoostsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetBoosts>>> = ({ signal }) => adminGetBoosts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminGetBoosts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type AdminGetBoostsQueryResult = NonNullable<Awaited<ReturnType<typeof adminGetBoosts>>>
+export type AdminGetBoostsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Admin — list boost payment requests
+ */
+
+export function useAdminGetBoosts<TData = Awaited<ReturnType<typeof adminGetBoosts>>, TError = ErrorType<unknown>>(
+ params?: AdminGetBoostsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminGetBoosts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getAdminGetBoostsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAdminApproveBoostUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/boosts/${id}/approve`
+}
+
+/**
+ * @summary Admin — approve a pending boost, activate feature on listing
+ */
+export const adminApproveBoost = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<AdminBoost> => {
+
+  return customFetch<AdminBoost>(getAdminApproveBoostUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminApproveBoostMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminApproveBoost>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminApproveBoost>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['adminApproveBoost'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminApproveBoost>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  adminApproveBoost(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminApproveBoostMutationResult = NonNullable<Awaited<ReturnType<typeof adminApproveBoost>>>
+
+    export type AdminApproveBoostMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Admin — approve a pending boost, activate feature on listing
+ */
+export const useAdminApproveBoost = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminApproveBoost>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminApproveBoost>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getAdminApproveBoostMutationOptions(options));
+    }
+
+export const getAdminRejectBoostUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/boosts/${id}/reject`
+}
+
+/**
+ * @summary Admin — reject a pending boost request
+ */
+export const adminRejectBoost = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<AdminBoost> => {
+
+  return customFetch<AdminBoost>(getAdminRejectBoostUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminRejectBoostMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminRejectBoost>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminRejectBoost>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['adminRejectBoost'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminRejectBoost>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  adminRejectBoost(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminRejectBoostMutationResult = NonNullable<Awaited<ReturnType<typeof adminRejectBoost>>>
+
+    export type AdminRejectBoostMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Admin — reject a pending boost request
+ */
+export const useAdminRejectBoost = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminRejectBoost>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminRejectBoost>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getAdminRejectBoostMutationOptions(options));
     }
 
 export const getAdminStartPromoUrl = () => {

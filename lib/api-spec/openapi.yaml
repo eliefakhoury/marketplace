@@ -973,6 +973,68 @@ paths:
                 items:
                   $ref: "#/components/schemas/ListingFee"
 
+  /admin/boosts:
+    get:
+      operationId: adminGetBoosts
+      tags: [admin]
+      summary: Admin — list boost payment requests
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, completed, failed, cancelled, all]
+            default: pending
+      responses:
+        "200":
+          description: List of boost requests
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/AdminBoost" }
+
+  /admin/boosts/{id}/approve:
+    post:
+      operationId: adminApproveBoost
+      tags: [admin]
+      summary: Admin — approve a pending boost, activate feature on listing
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: number }
+      responses:
+        "200":
+          description: Boost approved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminBoost" }
+
+  /admin/boosts/{id}/reject:
+    post:
+      operationId: adminRejectBoost
+      tags: [admin]
+      summary: Admin — reject a pending boost request
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: number }
+      responses:
+        "200":
+          description: Boost rejected
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminBoost" }
+
   /admin/listing-fees/promo/start:
     post:
       operationId: adminStartPromo
@@ -2199,7 +2261,7 @@ components:
 
     PremiumFeatureInput:
       type: object
-      required: [listingId, featureType, reference]
+      required: [listingId, featureType, paymentMethod, reference]
       properties:
         listingId:
           type: number
@@ -2209,9 +2271,48 @@ components:
         durationDays:
           type: number
           default: 7
+        paymentMethod:
+          type: string
+          enum: [wave, orange_money, mtn_momo, moov_money, free_money, airtel_money, prepaid_visa]
+          description: Mobile money provider used for payment
         reference:
           type: string
-          description: Payment reference/proof
+          description: Transaction reference from the mobile money provider
+
+    AdminBoost:
+      type: object
+      required: [id, listingId, listingTitle, sellerName, sellerPhone, featureType, amount, paymentMethod, reference, status, durationDays, createdAt]
+      properties:
+        id:
+          type: number
+        listingId:
+          type: number
+          nullable: true
+        listingTitle:
+          type: string
+        sellerName:
+          type: string
+          nullable: true
+        sellerPhone:
+          type: string
+        featureType:
+          type: string
+          enum: [sponsored_banner, top_category]
+        amount:
+          type: number
+        paymentMethod:
+          type: string
+          nullable: true
+        reference:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [pending, completed, failed, cancelled]
+        durationDays:
+          type: number
+        createdAt:
+          type: string
 
     # ── STORAGE SCHEMAS ───────────────────────────────────────────────────
     UploadUrlRequest:

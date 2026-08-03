@@ -1150,7 +1150,8 @@ export const PayPremiumFeatureBody = zod.object({
   "listingId": zod.number(),
   "featureType": zod.enum(['sponsored_banner', 'top_category']),
   "durationDays": zod.number().default(payPremiumFeatureBodyDurationDaysDefault),
-  "reference": zod.string().describe('Payment reference\/proof')
+  "paymentMethod": zod.enum(['wave', 'orange_money', 'mtn_momo', 'moov_money', 'free_money', 'airtel_money', 'prepaid_visa']).describe('Mobile money provider used for payment'),
+  "reference": zod.string().describe('Transaction reference from the mobile money provider')
 })
 
 export const payPremiumFeatureResponseCurrencyDefault = `XOF`;
@@ -1261,6 +1262,79 @@ export const AdminUpdateListingFeesResponseItem = zod.object({
   "standardPriceXof": zod.number().nullish().describe('Pre-promo price — non-null means promo is currently active')
 })
 export const AdminUpdateListingFeesResponse = zod.array(AdminUpdateListingFeesResponseItem)
+
+
+/**
+ * @summary Admin — list boost payment requests
+ */
+export const adminGetBoostsQueryStatusDefault = `pending`;
+
+export const AdminGetBoostsQueryParams = zod.object({
+  "status": zod.enum(['pending', 'completed', 'failed', 'cancelled', 'all']).default(adminGetBoostsQueryStatusDefault)
+})
+
+export const AdminGetBoostsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "listingId": zod.number().nullable(),
+  "listingTitle": zod.string(),
+  "sellerName": zod.string().nullable(),
+  "sellerPhone": zod.string(),
+  "featureType": zod.enum(['sponsored_banner', 'top_category']),
+  "amount": zod.number(),
+  "paymentMethod": zod.string().nullable(),
+  "reference": zod.string().nullable(),
+  "status": zod.enum(['pending', 'completed', 'failed', 'cancelled']),
+  "durationDays": zod.number(),
+  "createdAt": zod.string()
+}))
+})
+
+
+/**
+ * @summary Admin — approve a pending boost, activate feature on listing
+ */
+export const AdminApproveBoostParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const AdminApproveBoostResponse = zod.object({
+  "id": zod.number(),
+  "listingId": zod.number().nullable(),
+  "listingTitle": zod.string(),
+  "sellerName": zod.string().nullable(),
+  "sellerPhone": zod.string(),
+  "featureType": zod.enum(['sponsored_banner', 'top_category']),
+  "amount": zod.number(),
+  "paymentMethod": zod.string().nullable(),
+  "reference": zod.string().nullable(),
+  "status": zod.enum(['pending', 'completed', 'failed', 'cancelled']),
+  "durationDays": zod.number(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Admin — reject a pending boost request
+ */
+export const AdminRejectBoostParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const AdminRejectBoostResponse = zod.object({
+  "id": zod.number(),
+  "listingId": zod.number().nullable(),
+  "listingTitle": zod.string(),
+  "sellerName": zod.string().nullable(),
+  "sellerPhone": zod.string(),
+  "featureType": zod.enum(['sponsored_banner', 'top_category']),
+  "amount": zod.number(),
+  "paymentMethod": zod.string().nullable(),
+  "reference": zod.string().nullable(),
+  "status": zod.enum(['pending', 'completed', 'failed', 'cancelled']),
+  "durationDays": zod.number(),
+  "createdAt": zod.string()
+})
 
 
 /**

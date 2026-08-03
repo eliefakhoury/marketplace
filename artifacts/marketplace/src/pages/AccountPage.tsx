@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useSellModal } from '@/context/SellModalContext';
 import { useAuth } from '@/hooks/useAuth';
+import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { useGetMyListings, useDeleteListing, useUpdateMe, useMarkListingAsSold, useRenewListing, useGetListingFees, usePayPremiumFeature } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
@@ -170,24 +171,33 @@ const BOOST_OPTIONS = [
 
 function BoostModal({ listing, onClose, onBoosted }: { listing: any; onClose: () => void; onBoosted: () => void }) {
   const { toast } = useToast();
-  const [type, setType] = useState<'sponsored_banner' | 'top_category'>('sponsored_banner');
-  const [days, setDays] = useState<number>(7);
-  const [reference, setReference] = useState('');
+  const [type, setType]               = useState<'sponsored_banner' | 'top_category'>('sponsored_banner');
+  const [days, setDays]               = useState<number>(7);
+  const [paymentMethod, setPaymentMethod] = useState<string>('');
+  const [reference, setReference]     = useState('');
   const { mutate: payPremium, isPending } = usePayPremiumFeature();
 
   const selected = BOOST_OPTIONS.find(o => o.key === type)!;
-  const totalXof = selected.priceXof * (days / 7); // simple scaling per week
+  const totalXof = selected.priceXof * (days / 7);
+  const canSubmit = paymentMethod && reference.trim() && !isPending;
 
   const handleBoost = () => {
+    if (!paymentMethod) {
+      toast({ title: 'Mode de paiement requis', description: 'Choisissez votre opérateur mobile money.', variant: 'destructive' });
+      return;
+    }
     if (!reference.trim()) {
-      toast({ title: 'Référence requise', description: 'Entrez la référence de votre paiement mobile money.', variant: 'destructive' });
+      toast({ title: 'Référence requise', description: 'Entrez la référence de transaction reçue après paiement.', variant: 'destructive' });
       return;
     }
     payPremium(
-      { data: { listingId: listing.id, featureType: type, durationDays: days, reference: reference.trim() } },
+      { data: { listingId: listing.id, featureType: type, durationDays: days, paymentMethod, reference: reference.trim() } },
       {
         onSuccess: () => {
-          toast({ title: '🚀 Annonce boostée !', description: `Elle apparaîtra "${selected.label}" sous 24h.` });
+          toast({
+            title: '✅ Demande envoyée',
+            description: "Notre équipe vérifie votre paiement et activera le boost sous 24h.",
+          });
           onBoosted();
           onClose();
         },
@@ -197,8 +207,10 @@ function BoostModal({ listing, onClose, onBoosted }: { listing: any; onClose: ()
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
-      <div className="bg-card rounded-2xl border shadow-xl p-6 w-full max-w-sm space-y-5" onClick={e => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto" onClick={onClose}>
+      <div className="bg-card rounded-2xl border shadow-xl p-6 w-full max-w-sm space-y-5 my-4" onClick={e => e.stopPropagation()}>
+
+        {/* Header */}
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
             <Zap className="w-5 h-5 text-amber-600" />
@@ -211,7 +223,7 @@ function BoostModal({ listing, onClose, onBoosted }: { listing: any; onClose: ()
 
         {/* Placement type */}
         <div className="space-y-2">
-          <p className="text-sm font-medium">Type de mise en avant</p>
+          <p className="text-sm font-medium">① Type de mise en avant</p>
           <div className="space-y-2">
             {BOOST_OPTIONS.map(opt => {
               const Icon = opt.icon;
@@ -221,9 +233,7 @@ function BoostModal({ listing, onClose, onBoosted }: { listing: any; onClose: ()
                   className={`w-full text-left flex items-start gap-3 p-3 rounded-xl border-2 transition-all ${
                     isSelected ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40'
                   }`}>
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                    opt.color === 'amber' ? 'bg-amber-100' : 'bg-blue-100'
-                  }`}>
+                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${opt.color === 'amber' ? 'bg-amber-100' : 'bg-blue-100'}`}>
                     <Icon className={`w-4 h-4 ${opt.color === 'amber' ? 'text-amber-600' : 'text-blue-600'}`} />
                   </div>
                   <div className="flex-1 min-w-0">
@@ -243,7 +253,7 @@ function BoostModal({ listing, onClose, onBoosted }: { listing: any; onClose: ()
 
         {/* Duration */}
         <div className="space-y-2">
-          <p className="text-sm font-medium">Durée</p>
+          <p className="text-sm font-medium">② Durée</p>
           <div className="grid grid-cols-3 gap-2">
             {BOOST_DURATIONS.map(d => (
               <button key={d} type="button" onClick={() => setDays(d)}
@@ -258,27 +268,61 @@ function BoostModal({ listing, onClose, onBoosted }: { listing: any; onClose: ()
         </div>
 
         {/* Summary */}
-        <div className="rounded-xl bg-muted/60 border px-4 py-3 space-y-1.5 text-sm">
+        <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 space-y-1 text-sm">
           <div className="flex justify-between">
             <span className="text-muted-foreground">Placement</span>
-            <span className="font-medium">{selected.label}</span>
+            <span className="font-medium">{selected.label} · {days}j</span>
           </div>
-          <div className="flex justify-between border-t pt-1.5 mt-1.5">
-            <span className="text-muted-foreground">Total</span>
-            <span className="font-bold text-base">{new Intl.NumberFormat('fr-FR').format(totalXof)} FCFA</span>
+          <div className="flex justify-between items-center border-t border-amber-200 pt-1.5 mt-1">
+            <span className="text-muted-foreground">À régler</span>
+            <span className="font-bold text-lg text-amber-700">{new Intl.NumberFormat('fr-FR').format(totalXof)} FCFA</span>
           </div>
-          <p className="text-xs text-muted-foreground pt-0.5">Payez par mobile money, puis entrez la référence ci-dessous.</p>
         </div>
 
-        {/* Payment reference */}
+        {/* Payment method */}
+        <div className="space-y-2">
+          <p className="text-sm font-medium">③ Payez maintenant via</p>
+          <div className="grid grid-cols-2 gap-2">
+            {PAYMENT_METHODS.filter(m => m.available).concat(PAYMENT_METHODS.filter(m => !m.available)).map(m => (
+              <button key={m.key} type="button"
+                onClick={() => m.available && setPaymentMethod(m.key)}
+                className={`flex items-center gap-2 px-3 py-2 rounded-lg border-2 text-xs font-medium transition-all text-left ${
+                  !m.available
+                    ? 'border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed'
+                    : paymentMethod === m.key
+                    ? 'border-primary bg-primary/5 text-primary'
+                    : 'border-border text-muted-foreground hover:border-primary/40'
+                }`}>
+                <span className="flex-1">{m.label}</span>
+                {!m.available && <span className="text-[9px] text-muted-foreground/50">Bientôt</span>}
+              </button>
+            ))}
+          </div>
+          {!PAYMENT_METHODS.some(m => m.available) && (
+            <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg px-3 py-2">
+              Les paiements en ligne arrivent bientôt. En attendant, contactez-nous sur WhatsApp pour procéder au paiement manuel.
+            </p>
+          )}
+        </div>
+
+        {/* Transaction reference */}
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">Référence de paiement</label>
+          <label className="text-sm font-medium">④ Référence de transaction</label>
           <Input
             placeholder="Ex: CI240803-XXXXXX"
             value={reference}
             onChange={e => setReference(e.target.value)}
             className="h-9 text-sm"
           />
+          <p className="text-xs text-muted-foreground">Recopiez la référence reçue par SMS après votre paiement.</p>
+        </div>
+
+        {/* Info */}
+        <div className="rounded-xl bg-muted/60 border px-4 py-3 text-xs text-muted-foreground space-y-1">
+          <p className="font-medium text-foreground">Comment ça marche ?</p>
+          <p>1. Effectuez le paiement via votre opérateur.</p>
+          <p>2. Entrez la référence ci-dessus et soumettez.</p>
+          <p>3. Notre équipe valide votre paiement sous 24h et active le boost.</p>
         </div>
 
         <div className="flex gap-2">
@@ -286,11 +330,11 @@ function BoostModal({ listing, onClose, onBoosted }: { listing: any; onClose: ()
           <Button
             className="flex-1 bg-amber-500 hover:bg-amber-600 text-white gap-1.5"
             onClick={handleBoost}
-            disabled={isPending || !reference.trim()}
+            disabled={!canSubmit}
           >
             {isPending
-              ? <><Zap className="w-4 h-4 animate-pulse" />...</>
-              : <><Zap className="w-4 h-4" />Booster</>}
+              ? <><Zap className="w-4 h-4 animate-pulse" />Envoi…</>
+              : <><Zap className="w-4 h-4" />Soumettre la demande</>}
           </Button>
         </div>
       </div>
