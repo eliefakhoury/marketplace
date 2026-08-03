@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
+import { useSellModal } from '@/context/SellModalContext';
 import { Button } from '@/components/ui/button';
 import { Menu, X, User, LogOut, LayoutDashboard } from 'lucide-react';
 import {
@@ -15,6 +16,7 @@ export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
   const [, setLocation] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { openSellModal } = useSellModal();
 
   const close = () => setMobileOpen(false);
 
@@ -51,8 +53,8 @@ export default function Navbar() {
 
         {/* Desktop right side */}
         <div className="hidden md:flex items-center gap-3">
-          <Button asChild variant="default" className="bg-accent text-accent-foreground hover:bg-accent/90">
-            <Link href="/sell">Déposer une annonce</Link>
+          <Button variant="default" className="bg-accent text-accent-foreground hover:bg-accent/90" onClick={openSellModal}>
+            Déposer une annonce
           </Button>
 
           {isAuthenticated ? (
@@ -141,11 +143,10 @@ export default function Navbar() {
           )}
 
           <Button
-            asChild
             className="w-full mt-2 bg-accent text-accent-foreground hover:bg-accent/90"
-            onClick={close}
+            onClick={() => { close(); openSellModal(); }}
           >
-            <Link href="/sell">Déposer une annonce</Link>
+            Déposer une annonce
           </Button>
         </div>
       )}

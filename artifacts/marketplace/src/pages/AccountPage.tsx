@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'wouter';
+import { useSellModal } from '@/context/SellModalContext';
 import { useAuth } from '@/hooks/useAuth';
 import { useGetMyListings, useDeleteListing, useUpdateMe } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
@@ -133,6 +134,7 @@ function MesAnnonces() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [renewListing, setRenewListing] = useState<any | null>(null);
+  const { openSellModal } = useSellModal();
 
   const handleDelete = (id: number, title: string) => {
     if (!confirm(`Supprimer "${title}" ?`)) return;
@@ -175,8 +177,8 @@ function MesAnnonces() {
             </button>
           ))}
         </div>
-        <Button asChild size="sm" className="bg-accent text-accent-foreground hover:bg-accent/90 hidden sm:flex">
-          <Link href="/sell"><Plus className="w-4 h-4 mr-1.5" />Nouvelle annonce</Link>
+        <Button size="sm" className="bg-accent text-accent-foreground hover:bg-accent/90 hidden sm:flex" onClick={openSellModal}>
+          <Plus className="w-4 h-4 mr-1.5" />Nouvelle annonce
         </Button>
       </div>
 
@@ -190,8 +192,8 @@ function MesAnnonces() {
             <Plus className="w-6 h-6 text-muted-foreground" />
           </div>
           <p className="text-muted-foreground font-medium mb-4">Vous n'avez pas encore d'annonces</p>
-          <Button asChild className="bg-accent text-accent-foreground hover:bg-accent/90">
-            <Link href="/sell">Déposer ma première annonce</Link>
+          <Button className="bg-accent text-accent-foreground hover:bg-accent/90" onClick={openSellModal}>
+            Déposer ma première annonce
           </Button>
         </div>
       ) : (
@@ -246,8 +248,8 @@ function MesAnnonces() {
 
       {/* Mobile CTA */}
       <div className="sm:hidden mt-6">
-        <Button asChild className="w-full bg-accent text-accent-foreground hover:bg-accent/90">
-          <Link href="/sell"><Plus className="w-4 h-4 mr-2" />Nouvelle annonce</Link>
+        <Button className="w-full bg-accent text-accent-foreground hover:bg-accent/90" onClick={openSellModal}>
+          <Plus className="w-4 h-4 mr-2" />Nouvelle annonce
         </Button>
       </div>
     </div>
@@ -421,8 +423,8 @@ export default function AccountPage() {
             <p className="text-muted-foreground text-sm">{user?.phone}</p>
             {user?.email && <p className="text-muted-foreground text-sm">{user.email}</p>}
           </div>
-          <Button asChild size="sm" className="hidden sm:flex bg-accent text-accent-foreground hover:bg-accent/90">
-            <Link href="/sell"><Plus className="w-4 h-4 mr-1.5" />Déposer une annonce</Link>
+          <Button size="sm" className="hidden sm:flex bg-accent text-accent-foreground hover:bg-accent/90" onClick={openSellModal}>
+            <Plus className="w-4 h-4 mr-1.5" />Déposer une annonce
           </Button>
         </div>
 
