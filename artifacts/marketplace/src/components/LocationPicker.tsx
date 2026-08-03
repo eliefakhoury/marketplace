@@ -75,13 +75,14 @@ export default function LocationPicker({ value, onChange, required }: LocationPi
         const data = await res.json();
         const comp = data.results?.[0]?.components ?? {};
         console.log('[LocationPicker] OpenCage comp:', JSON.stringify(comp));
-        // OpenCage component hierarchy for CI: city / town / suburb / neighbourhood
+        // For CI, city is often in `state`; fall through each level
         const city: string =
-          comp.city || comp.town || comp.municipality || comp.county || '';
+          comp.city || comp.town || comp.municipality || comp.county || comp.state || '';
         const suburb: string =
           comp.suburb || comp.neighbourhood || comp.quarter || comp.city_district || '';
         console.log('[LocationPicker] city:', city, 'suburb:', suburb);
-        if (city || suburb) return applyResult(city || suburb, city ? suburb : '');
+        // Only return true on a confirmed match; otherwise fall through to BigDataCloud
+        if ((city || suburb) && applyResult(city || suburb, city ? suburb : '')) return true;
       }
     }
     // Fallback: BigDataCloud — free, no key, CORS-enabled
