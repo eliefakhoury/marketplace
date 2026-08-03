@@ -326,7 +326,11 @@ router.post("/listings/:listingId/renew", requireAuth, async (req, res): Promise
   if (!existing) { res.status(404).json({ error: "Listing not found" }); return; }
   if (existing.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
 
-  const newExpiresAt = new Date();
+  // For live listings, stack days on top of the existing expiry — don't reset to today
+  const base = (existing.status === "live" && existing.expiresAt && new Date(existing.expiresAt) > new Date())
+    ? new Date(existing.expiresAt)
+    : new Date();
+  const newExpiresAt = new Date(base);
   newExpiresAt.setDate(newExpiresAt.getDate() + parsed.data.durationDays);
 
   const [updated] = await db

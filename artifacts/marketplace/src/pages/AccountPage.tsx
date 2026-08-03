@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useSellModal } from '@/context/SellModalContext';
 import { useAuth } from '@/hooks/useAuth';
-import { useGetMyListings, useDeleteListing, useUpdateMe, useMarkListingAsSold } from '@workspace/api-client-react';
+import { useGetMyListings, useDeleteListing, useUpdateMe, useMarkListingAsSold, useRenewListing, useGetListingFees } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -52,59 +52,93 @@ function ExpiryInfo({ expiresAt }: { expiresAt?: string | null }) {
 
 function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: () => void; onRenewed: () => void }) {
   const [days, setDays] = React.useState<number>(30);
-  const [loading, setLoading] = React.useState(false);
   const { toast } = useToast();
-  const token = localStorage.getItem('automoto_token') ?? '';
+  const { data: fees = [] } = useGetListingFees();
+  const { mutate: renewListing, isPending } = useRenewListing();
 
-  const handleRenew = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/listings/${listing.id}/renew`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ durationDays: days }),
-      });
-      if (!res.ok) throw new Error('Erreur serveur');
-      toast({ title: 'Annonce renouvelée ✓', description: `Elle sera en ligne après validation.` });
-      onRenewed();
-      onClose();
-    } catch {
-      toast({ title: 'Erreur', variant: 'destructive' });
-    } finally {
-      setLoading(false);
-    }
+  // Fee for the selected duration
+  const feeEntry = fees.find((f: any) => f.durationDays === days);
+  const feeXof: number = feeEntry?.priceXof ?? 0;
+
+  // Stack days on top of current expiry (same logic as the API)
+  const base = (listing.status === 'live' && listing.expiresAt && new Date(listing.expiresAt) > new Date())
+    ? new Date(listing.expiresAt)
+    : new Date();
+  const newExpiry = new Date(base);
+  newExpiry.setDate(newExpiry.getDate() + days);
+
+  const handleRenew = () => {
+    renewListing(
+      { listingId: listing.id, data: { durationDays: days } },
+      {
+        onSuccess: () => {
+          toast({ title: 'Prolongation demandée ✓', description: 'Elle sera visible après validation.' });
+          onRenewed();
+          onClose();
+        },
+        onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+      },
+    );
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
       <div className="bg-card rounded-2xl border shadow-xl p-6 w-full max-w-sm space-y-5" onClick={e => e.stopPropagation()}>
         <div>
-          <h3 className="font-bold text-lg">Renouveler l'annonce</h3>
+          <h3 className="font-bold text-lg">Prolonger l'annonce</h3>
           <p className="text-sm text-muted-foreground mt-1 line-clamp-1">{listing.title}</p>
         </div>
+
         <div className="space-y-2">
           <p className="text-sm font-medium">Choisir une durée</p>
           <div className="grid grid-cols-5 gap-1.5">
-            {DURATION_OPTIONS.map(d => (
-              <button key={d} type="button" onClick={() => setDays(d)}
-                className={`flex flex-col items-center py-2 rounded-lg border-2 text-xs font-medium transition-all ${
-                  days === d ? 'border-primary bg-primary/5 text-primary' : 'border-border text-muted-foreground hover:border-primary/40'
-                }`}>
-                <span className="text-sm font-bold">{d}</span>
-                <span>jours</span>
-              </button>
-            ))}
+            {DURATION_OPTIONS.map(d => {
+              const f = fees.find((x: any) => x.durationDays === d);
+              return (
+                <button key={d} type="button" onClick={() => setDays(d)}
+                  className={`flex flex-col items-center py-2 rounded-lg border-2 text-xs font-medium transition-all ${
+                    days === d ? 'border-primary bg-primary/5 text-primary' : 'border-border text-muted-foreground hover:border-primary/40'
+                  }`}>
+                  <span className="text-sm font-bold">{d}</span>
+                  <span>jours</span>
+                  {f && (
+                    <span className={`mt-0.5 text-[9px] ${days === d ? 'text-primary/70' : 'text-muted-foreground'}`}>
+                      {f.priceXof === 0 ? 'Gratuit' : `${(f.priceXof / 1000).toFixed(0)}k`}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
-          <p className="text-xs text-muted-foreground">
-            Nouvelle expiration : <span className="font-medium text-foreground">
-              {new Date(Date.now() + days * 86400000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
-            </span>
-          </p>
         </div>
+
+        {/* Summary */}
+        <div className="rounded-xl bg-muted/60 border px-4 py-3 space-y-1.5 text-sm">
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Nouvelle expiration</span>
+            <span className="font-semibold">
+              {newExpiry.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+            </span>
+          </div>
+          <div className="flex justify-between items-center border-t pt-1.5 mt-1.5">
+            <span className="text-muted-foreground">Frais de prolongation</span>
+            <span className={`font-bold text-base ${feeXof === 0 ? 'text-green-600' : 'text-foreground'}`}>
+              {feeXof === 0 ? 'Gratuit' : `${new Intl.NumberFormat('fr-FR').format(feeXof)} FCFA`}
+            </span>
+          </div>
+          {feeXof > 0 && (
+            <p className="text-xs text-muted-foreground pt-0.5">
+              Règlement par mobile money ou en agence après soumission.
+            </p>
+          )}
+        </div>
+
         <div className="flex gap-2">
-          <Button variant="outline" className="flex-1" onClick={onClose} disabled={loading}>Annuler</Button>
-          <Button className="flex-1 bg-accent text-accent-foreground hover:bg-accent/90" onClick={handleRenew} disabled={loading}>
-            {loading ? <><RefreshCw className="w-4 h-4 mr-1.5 animate-spin" />...</> : 'Renouveler'}
+          <Button variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>Annuler</Button>
+          <Button className="flex-1 bg-accent text-accent-foreground hover:bg-accent/90" onClick={handleRenew} disabled={isPending}>
+            {isPending
+              ? <><RefreshCw className="w-4 h-4 mr-1.5 animate-spin" />...</>
+              : feeXof === 0 ? 'Prolonger gratuitement' : `Prolonger — ${new Intl.NumberFormat('fr-FR').format(feeXof)} FCFA`}
           </Button>
         </div>
       </div>
