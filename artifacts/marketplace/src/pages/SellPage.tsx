@@ -70,7 +70,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
   const createListing = useCreateListing();
 
   const [formData, setFormData] = useState({
-    title: '', make: '', model: '',
+    make: '', model: '',
     year: new Date().getFullYear().toString(),
     price: '', minPrice: '', mileage: '', location: '',
     vehicleType: 'car', condition: 'used', fuelType: 'essence', description: '',
@@ -150,7 +150,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
   const removeVideo = () => { if (video) URL.revokeObjectURL(video.previewUrl); setVideo(null); };
 
   const reset = () => {
-    setFormData({ title: '', make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', description: '', durationDays: 30 });
+    setFormData({ make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', description: '', durationDays: 30 });
     setFeatures([]);
     setPaymentMethods([]);
     setImages([]); setVideo(null);
@@ -172,7 +172,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
       const listing = await new Promise<any>((resolve, reject) => {
         createListing.mutate({
           data: {
-            title: formData.title, make: formData.make, model: formData.model,
+            title: `${formData.make} ${formData.model} ${formData.year}`.trim(), make: formData.make, model: formData.model,
             year: parseInt(formData.year), price: parseInt(formData.price),
             minPrice: formData.minPrice ? parseInt(formData.minPrice) : undefined,
             mileage: formData.mileage ? parseInt(formData.mileage) : undefined,
@@ -304,10 +304,6 @@ export default function SellModal({ open, onClose }: SellModalProps) {
               <div className="p-6 space-y-4">
                 <h3 className="font-semibold">Informations du véhicule</h3>
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="col-span-2 space-y-1.5">
-                    <label className="text-sm font-medium">Titre *</label>
-                    <Input required autoCapitalize="words" value={formData.title} onChange={e => setFormData(f => ({ ...f, title: e.target.value }))} placeholder="Ex: Toyota Corolla 2018 très propre" />
-                  </div>
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Type *</label>
                     <Select value={formData.vehicleType} onValueChange={v => setFormData(f => ({ ...f, vehicleType: v }))}>
