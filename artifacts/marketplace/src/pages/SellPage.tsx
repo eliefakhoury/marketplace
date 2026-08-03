@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
+import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import {
@@ -22,8 +23,6 @@ import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, St
 const MAX_IMAGES = 10;
 const MAX_VIDEO_MB = 100;
 
-const ENGINE_SIZES_CAR = ['660','1000','1200','1300','1400','1500','1600','1800','2000','2200','2500','2700','3000','3500','4000','4500','5000+'];
-const ENGINE_SIZES_MOTO = ['50','100','110','125','150','200','250','300','400','500','600','750','1000+'];
 
 interface MediaFile {
   id: string;
@@ -374,24 +373,11 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                       </Select>
                     </div>
                   )}
-                  {formData.vehicleType !== 'ev' && (
-                    <div className="space-y-1.5">
-                      <label className="text-sm font-medium">Cylindrée</label>
-                      <Select value={formData.engineSize} onValueChange={v => setFormData(f => ({ ...f, engineSize: v }))}>
-                        <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
-                        <SelectContent>
-                          {(formData.vehicleType === 'motorbike' ? ENGINE_SIZES_MOTO : ENGINE_SIZES_CAR).map(s => (
-                            <SelectItem key={s} value={s}>{s} cc</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Marque *</label>
                     <Select
                       value={formData.make}
-                      onValueChange={v => setFormData(f => ({ ...f, make: v, model: '' }))}
+                      onValueChange={v => setFormData(f => ({ ...f, make: v, model: '', engineSize: '' }))}
                     >
                       <SelectTrigger>
                         <SelectValue placeholder="Sélectionner une marque" />
@@ -408,7 +394,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                     {formData.make && modelsForMake(formData.make).length > 0 ? (
                       <Select
                         value={formData.model}
-                        onValueChange={v => setFormData(f => ({ ...f, model: v }))}
+                        onValueChange={v => setFormData(f => ({ ...f, model: v, engineSize: '' }))}
                       >
                         <SelectTrigger>
                           <SelectValue placeholder="Sélectionner un modèle" />
@@ -425,12 +411,28 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                         required
                         autoCapitalize="words"
                         value={formData.model}
-                        onChange={e => setFormData(f => ({ ...f, model: e.target.value }))}
+                        onChange={e => setFormData(f => ({ ...f, model: e.target.value, engineSize: '' }))}
                         placeholder={formData.make ? 'Saisir le modèle' : 'Choisir la marque d\'abord'}
                         disabled={!formData.make}
                       />
                     )}
                   </div>
+                  {(() => {
+                    const engines = enginesForModel(formData.make, formData.model);
+                    return engines.length > 0 ? (
+                      <div className="space-y-1.5">
+                        <label className="text-sm font-medium">Motorisation</label>
+                        <Select value={formData.engineSize} onValueChange={v => setFormData(f => ({ ...f, engineSize: v }))}>
+                          <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
+                          <SelectContent>
+                            {engines.map(e => (
+                              <SelectItem key={e} value={e}>{e}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    ) : null;
+                  })()}
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Année *</label>
                     <Input required type="number" min="1900" max={new Date().getFullYear() + 1} value={formData.year} onChange={e => setFormData(f => ({ ...f, year: e.target.value }))} />

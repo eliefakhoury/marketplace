@@ -3,6 +3,7 @@ import { useSellModal } from '@/context/SellModalContext';
 import { useAuth } from '@/hooks/useAuth';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
+import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import React, { useState, useRef, useCallback } from 'react';
 import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, usePayPremiumFeature, useInitiateMobileMoneyPayment, useSetListingOffer, useUpdateListing } from '@workspace/api-client-react';
@@ -569,9 +570,6 @@ function OfferModal({ listing, onClose, onSaved }: { listing: any; onClose: () =
   );
 }
 
-const ENGINE_SIZES_CAR  = ['660','1000','1200','1300','1400','1500','1600','1800','2000','2200','2500','2700','3000','3500','4000','4500','5000+'];
-const ENGINE_SIZES_MOTO = ['50','100','110','125','150','200','250','300','400','500','600','750','1000+'];
-
 // ── EditListingModal ──────────────────────────────────────────────────────────
 function EditListingModal({
   listing,
@@ -851,22 +849,9 @@ function EditListingModal({
                       </Select>
                     </div>
                   )}
-                  {form.vehicleType !== 'ev' && (
-                    <div className="space-y-1.5">
-                      <label className="text-sm font-medium">Cylindrée</label>
-                      <Select value={form.engineSize} onValueChange={v => setForm(f => ({ ...f, engineSize: v }))}>
-                        <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
-                        <SelectContent>
-                          {(form.vehicleType === 'motorbike' ? ENGINE_SIZES_MOTO : ENGINE_SIZES_CAR).map(s => (
-                            <SelectItem key={s} value={s}>{s} cc</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Marque *</label>
-                    <Select value={form.make} onValueChange={v => setForm(f => ({ ...f, make: v, model: '' }))}>
+                    <Select value={form.make} onValueChange={v => setForm(f => ({ ...f, make: v, model: '', engineSize: '' }))}>
                       <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
                       <SelectContent className="max-h-60">
                         {MAKES.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
@@ -876,7 +861,7 @@ function EditListingModal({
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Modèle *</label>
                     {form.make && modelsForMake(form.make).length > 0 ? (
-                      <Select value={form.model} onValueChange={v => setForm(f => ({ ...f, model: v }))}>
+                      <Select value={form.model} onValueChange={v => setForm(f => ({ ...f, model: v, engineSize: '' }))}>
                         <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
                         <SelectContent className="max-h-60">
                           {modelsForMake(form.make).map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
@@ -884,9 +869,25 @@ function EditListingModal({
                         </SelectContent>
                       </Select>
                     ) : (
-                      <Input required value={form.model} onChange={e => setForm(f => ({ ...f, model: e.target.value }))} placeholder={form.make ? 'Saisir le modèle' : 'Choisir la marque d\'abord'} disabled={!form.make} />
+                      <Input required value={form.model} onChange={e => setForm(f => ({ ...f, model: e.target.value, engineSize: '' }))} placeholder={form.make ? 'Saisir le modèle' : 'Choisir la marque d\'abord'} disabled={!form.make} />
                     )}
                   </div>
+                  {(() => {
+                    const engines = enginesForModel(form.make, form.model);
+                    return engines.length > 0 ? (
+                      <div className="space-y-1.5">
+                        <label className="text-sm font-medium">Motorisation</label>
+                        <Select value={form.engineSize} onValueChange={v => setForm(f => ({ ...f, engineSize: v }))}>
+                          <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
+                          <SelectContent>
+                            {engines.map(e => (
+                              <SelectItem key={e} value={e}>{e}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    ) : null;
+                  })()}
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Année *</label>
                     <Input required type="number" min="1900" max={new Date().getFullYear() + 1} value={form.year} onChange={e => setForm(f => ({ ...f, year: e.target.value }))} />
