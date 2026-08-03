@@ -15,6 +15,7 @@ export const VEHICLE_OPTIONS: { group: string; options: VehicleOption[] }[] = [
       { key: 'electric_mirrors', label: 'Rétroviseurs électriques' },
       { key: 'keyless_entry', label: 'Accès sans clé' },
       { key: 'start_stop', label: 'Démarrage sans clé' },
+      { key: 'spare_key', label: 'Clé de rechange' },
     ],
   },
   {
@@ -58,6 +59,13 @@ export const VEHICLE_OPTIONS: { group: string; options: VehicleOption[] }[] = [
       { key: 'roof_rack', label: 'Barres de toit' },
       { key: 'led_lights', label: 'Phares LED / Xénon' },
       { key: 'fog_lights', label: 'Feux anti-brouillard' },
+    ],
+  },
+  {
+    group: 'Documents',
+    options: [
+      { key: 'carte_grise', label: 'Carte grise présente et en règle' },
+      { key: 'vignette', label: 'Vignette présente et en date' },
     ],
   },
 ];
