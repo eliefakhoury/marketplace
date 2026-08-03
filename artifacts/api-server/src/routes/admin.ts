@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, ilike, desc, count, sum } from "drizzle-orm";
+import { eq, ilike, desc, count, sum, gte } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, listingsTable, usersTable, dealersTable, paymentsTable, listingFeesTable, reportsTable } from "@workspace/db";
 import {
@@ -204,8 +204,8 @@ router.get("/admin/stats", requireAdmin, async (req, res): Promise<void> => {
     db.select({ cnt: count() }).from(dealersTable).where(eq(dealersTable.status, "pending")),
     db.select({ cnt: count() }).from(dealersTable).where(eq(dealersTable.status, "approved")),
     db.select({ total: sum(paymentsTable.amount) }).from(paymentsTable).where(eq(paymentsTable.status, "completed")),
-    db.select({ total: sum(paymentsTable.amount) }).from(paymentsTable).where(eq(paymentsTable.status, "completed")),
-    db.select({ cnt: count() }).from(usersTable),
+    db.select({ total: sum(paymentsTable.amount) }).from(paymentsTable).where(eq(paymentsTable.status, "completed") && gte(paymentsTable.createdAt, new Date(new Date().getFullYear(), new Date().getMonth(), 1))),
+    db.select({ cnt: count() }).from(usersTable).where(gte(usersTable.createdAt, new Date(Date.now() - 7 * 86_400_000))),
     db.select({ type: listingsTable.vehicleType, count: count() }).from(listingsTable).where(eq(listingsTable.status, "live")).groupBy(listingsTable.vehicleType),
   ]);
 

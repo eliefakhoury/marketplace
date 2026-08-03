@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star } from 'lucide-react';
 
 const MAX_IMAGES = 10;
 const MAX_VIDEO_MB = 100;
@@ -53,10 +53,6 @@ async function uploadToGcs(file: File, uploadURL: string) {
 
 type FeeMap = Record<number, number>;
 
-function formatXof(n: number) {
-  if (n === 0) return 'Gratuit';
-  return new Intl.NumberFormat('fr-FR').format(n) + ' FCFA';
-}
 
 interface SellModalProps {
   open: boolean;
@@ -130,7 +126,6 @@ export default function SellModal({ open, onClose }: SellModalProps) {
       if (!mainImageId && next.length > 0) setMainImageId(next[0].id);
       return next;
     });
-    if (!mainImageId && newFiles.length > 0) setMainImageId(prev => prev ?? newFiles[0].id);
     for (const mf of newFiles) {
       uploadMedia(mf, u => setImages(prev => prev.map(x => x.id === mf.id ? { ...x, ...u } : x)));
     }
@@ -481,7 +476,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                               </svg>
                             )}
                           </div>
-                          <span className="text-sm" onClick={() => toggleFeature(opt.key)}>{opt.label}</span>
+                          <span className="text-sm">{opt.label}</span>
                         </label>
                       ))}
                     </div>

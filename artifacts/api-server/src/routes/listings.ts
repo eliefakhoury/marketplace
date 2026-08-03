@@ -225,10 +225,12 @@ router.post("/listings", requireAuth, async (req, res): Promise<void> => {
       location: data.location,
       vehicleType: data.vehicleType,
       condition: data.condition,
+      fuelType: data.fuelType ?? null,
       description: data.description ?? null,
       images: data.images ?? [],
       features: (data.features as string[] | undefined) ?? [],
       paymentMethods: (data.paymentMethods as string[] | undefined) ?? [],
+      durationDays: data.durationDays ?? 30,
       status: "pending",
       expiresAt,
     })

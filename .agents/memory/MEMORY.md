@@ -3,3 +3,4 @@
 - [API server Twilio graceful-degrade](twilio-graceful-degrade.md) — Twilio client logs OTP to console when creds missing; no crash in dev
 - [DB composite build required](db-composite-build.md) — lib/db uses composite:true; must run tsc before api-server typecheck resolves exported table names
 - [CinetPay webhook security model](cinetpay-webhook-security.md) — always call payment-check API for ALL terminal transitions; never trust webhook body status
+- [API body vs DB schema drift](api-db-schema-drift.md) — new field needs wiring in OpenAPI spec, DB schema column, AND route .values()/.set(); missing any one silently discards the field

@@ -48,6 +48,7 @@ export const listingsTable = pgTable("listings", {
   rejectionReason: text("rejection_reason"),
   /** Set when seller creates a price-drop offer; cleared when price rises back. */
   originalPrice: integer("original_price"),
+  durationDays: integer("duration_days").notNull().default(30),
   expiryWarningSent: boolean("expiry_warning_sent").notNull().default(false),
   /** Set when the weekly "still available?" check notification is sent; cleared when seller confirms. */
   availabilityCheckSentAt: timestamp("availability_check_sent_at"),
