@@ -95,6 +95,47 @@ export const UpdateMeResponse = zod.object({
 
 
 /**
+ * @summary Block a user
+ */
+export const BlockUserParams = zod.object({
+  "userId": zod.coerce.number()
+})
+
+export const BlockUserResponse = zod.object({
+  "success": zod.boolean()
+})
+
+
+/**
+ * @summary Unblock a user
+ */
+export const UnblockUserParams = zod.object({
+  "userId": zod.coerce.number()
+})
+
+export const UnblockUserResponse = zod.object({
+  "success": zod.boolean()
+})
+
+
+/**
+ * @summary Report a user
+ */
+export const ReportUserParams = zod.object({
+  "userId": zod.coerce.number()
+})
+
+export const ReportUserBody = zod.object({
+  "reason": zod.string(),
+  "conversationId": zod.number().nullish()
+})
+
+export const ReportUserResponse = zod.object({
+  "success": zod.boolean()
+})
+
+
+/**
  * @summary Get public listings by a user
  */
 export const GetUserListingsParams = zod.object({
@@ -1338,6 +1379,56 @@ export const AdminUpdateUserResponse = zod.object({
 
 
 /**
+ * @summary Admin — list user reports
+ */
+export const adminGetReportsQueryStatusDefault = `pending`;
+export const adminGetReportsQueryPageDefault = 1;
+export const adminGetReportsQueryLimitDefault = 30;
+
+export const AdminGetReportsQueryParams = zod.object({
+  "status": zod.coerce.string().default(adminGetReportsQueryStatusDefault),
+  "page": zod.coerce.number().default(adminGetReportsQueryPageDefault),
+  "limit": zod.coerce.number().default(adminGetReportsQueryLimitDefault)
+})
+
+export const AdminGetReportsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "reporterId": zod.number(),
+  "reportedId": zod.number(),
+  "conversationId": zod.number().nullish(),
+  "reason": zod.string(),
+  "status": zod.enum(['pending', 'reviewed', 'dismissed']),
+  "createdAt": zod.coerce.date(),
+  "reporterName": zod.string().nullish(),
+  "reporterPhone": zod.string().nullish(),
+  "reportedName": zod.string().nullish(),
+  "reportedPhone": zod.string().nullish(),
+  "reportedBanned": zod.boolean().nullish()
+})).optional(),
+  "total": zod.number().optional(),
+  "page": zod.number().optional(),
+  "limit": zod.number().optional()
+})
+
+
+/**
+ * @summary Admin — update report status
+ */
+export const AdminUpdateReportStatusParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const AdminUpdateReportStatusBody = zod.object({
+  "status": zod.enum(['pending', 'reviewed', 'dismissed'])
+})
+
+export const AdminUpdateReportStatusResponse = zod.object({
+  "success": zod.boolean()
+})
+
+
+/**
  * @summary Admin — list all dealerships with status filter
  */
 export const adminGetDealersQueryStatusDefault = `pending`;
@@ -1509,7 +1600,9 @@ export const GetConversationsResponseItem = zod.object({
   "lastMessage": zod.object({
   "body": zod.string().optional(),
   "createdAt": zod.string().optional()
-}).nullish()
+}).nullish(),
+  "isBlockedByMe": zod.boolean().optional(),
+  "isBlockedByThem": zod.boolean().optional()
 })
 export const GetConversationsResponse = zod.array(GetConversationsResponseItem)
 

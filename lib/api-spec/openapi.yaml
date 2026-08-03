@@ -144,6 +144,63 @@ paths:
               schema:
                 $ref: "#/components/schemas/User"
 
+  /users/{userId}/block:
+    post:
+      operationId: blockUser
+      tags: [users]
+      summary: Block a user
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: number }
+      responses:
+        "200":
+          description: Blocked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuccessResponse" }
+    delete:
+      operationId: unblockUser
+      tags: [users]
+      summary: Unblock a user
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: number }
+      responses:
+        "200":
+          description: Unblocked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuccessResponse" }
+
+  /users/{userId}/report:
+    post:
+      operationId: reportUser
+      tags: [users]
+      summary: Report a user
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: number }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReportUserInput" }
+      responses:
+        "200":
+          description: Reported
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuccessResponse" }
+
   /users/{userId}/listings:
     get:
       operationId: getUserListings
@@ -996,6 +1053,66 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/User"
+
+  /admin/reports:
+    get:
+      operationId: adminGetReports
+      tags: [admin]
+      summary: Admin — list user reports
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, default: pending }
+        - name: page
+          in: query
+          schema: { type: number, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: number, default: 30 }
+      responses:
+        "200":
+          description: Reports
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/AdminReport" }
+                  total: { type: number }
+                  page: { type: number }
+                  limit: { type: number }
+
+  /admin/reports/{id}/status:
+    patch:
+      operationId: adminUpdateReportStatus
+      tags: [admin]
+      summary: Admin — update report status
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: number }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [pending, reviewed, dismissed]
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuccessResponse" }
 
   /admin/dealers:
     get:
@@ -1872,6 +1989,10 @@ components:
               type: string
             createdAt:
               type: string
+        isBlockedByMe:
+          type: boolean
+        isBlockedByThem:
+          type: boolean
 
     Message:
       type: object
@@ -1890,6 +2011,53 @@ components:
           nullable: true
         createdAt:
           type: string
+
+    ReportUserInput:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+        conversationId:
+          type: number
+          nullable: true
+
+    AdminReport:
+      type: object
+      required: [id, reporterId, reportedId, reason, status, createdAt]
+      properties:
+        id:
+          type: number
+        reporterId:
+          type: number
+        reportedId:
+          type: number
+        conversationId:
+          type: number
+          nullable: true
+        reason:
+          type: string
+        status:
+          type: string
+          enum: [pending, reviewed, dismissed]
+        createdAt:
+          type: string
+          format: date-time
+        reporterName:
+          type: string
+          nullable: true
+        reporterPhone:
+          type: string
+          nullable: true
+        reportedName:
+          type: string
+          nullable: true
+        reportedPhone:
+          type: string
+          nullable: true
+        reportedBanned:
+          type: boolean
+          nullable: true
 
     StartConversationInput:
       type: object

@@ -22,9 +22,12 @@ import type {
 import type {
   AdminGetDealersParams,
   AdminGetListingsParams,
+  AdminGetReports200,
+  AdminGetReportsParams,
   AdminGetUsersParams,
   AdminStats,
   AdminUpdateListingFeesBody,
+  AdminUpdateReportStatusBody,
   AdminUserUpdate,
   AuthResult,
   CallSessionResult,
@@ -65,6 +68,7 @@ import type {
   Payment,
   PremiumFeatureInput,
   RenewListingBody,
+  ReportUserInput,
   SendMessageInput,
   StartConversationInput,
   SuccessResponse,
@@ -538,6 +542,220 @@ export const useUpdateMe = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getUpdateMeMutationOptions(options));
+    }
+
+export const getBlockUserUrl = (userId: number,) => {
+
+
+
+
+  return `/api/users/${userId}/block`
+}
+
+/**
+ * @summary Block a user
+ */
+export const blockUser = async (userId: number, options?: Parameters<typeof customFetch>[1]): Promise<SuccessResponse> => {
+
+  return customFetch<SuccessResponse>(getBlockUserUrl(userId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getBlockUserMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof blockUser>>, TError,{userId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof blockUser>>, TError,{userId: number}, TContext> => {
+
+const mutationKey = ['blockUser'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof blockUser>>, {userId: number}> = (props) => {
+          const {userId} = props ?? {};
+
+          return  blockUser(userId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BlockUserMutationResult = NonNullable<Awaited<ReturnType<typeof blockUser>>>
+
+    export type BlockUserMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Block a user
+ */
+export const useBlockUser = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof blockUser>>, TError,{userId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof blockUser>>,
+        TError,
+        {userId: number},
+        TContext
+      > => {
+      return useMutation(getBlockUserMutationOptions(options));
+    }
+
+export const getUnblockUserUrl = (userId: number,) => {
+
+
+
+
+  return `/api/users/${userId}/block`
+}
+
+/**
+ * @summary Unblock a user
+ */
+export const unblockUser = async (userId: number, options?: Parameters<typeof customFetch>[1]): Promise<SuccessResponse> => {
+
+  return customFetch<SuccessResponse>(getUnblockUserUrl(userId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnblockUserMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unblockUser>>, TError,{userId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unblockUser>>, TError,{userId: number}, TContext> => {
+
+const mutationKey = ['unblockUser'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unblockUser>>, {userId: number}> = (props) => {
+          const {userId} = props ?? {};
+
+          return  unblockUser(userId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnblockUserMutationResult = NonNullable<Awaited<ReturnType<typeof unblockUser>>>
+
+    export type UnblockUserMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Unblock a user
+ */
+export const useUnblockUser = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unblockUser>>, TError,{userId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof unblockUser>>,
+        TError,
+        {userId: number},
+        TContext
+      > => {
+      return useMutation(getUnblockUserMutationOptions(options));
+    }
+
+export const getReportUserUrl = (userId: number,) => {
+
+
+
+
+  return `/api/users/${userId}/report`
+}
+
+/**
+ * @summary Report a user
+ */
+export const reportUser = async (userId: number,
+    reportUserInput: ReportUserInput, options?: Parameters<typeof customFetch>[1]): Promise<SuccessResponse> => {
+
+  return customFetch<SuccessResponse>(getReportUserUrl(userId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(reportUserInput)
+  }
+);}
+
+
+
+
+
+export const getReportUserMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportUser>>, TError,{userId: number;data: BodyType<ReportUserInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reportUser>>, TError,{userId: number;data: BodyType<ReportUserInput>}, TContext> => {
+
+const mutationKey = ['reportUser'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reportUser>>, {userId: number;data: BodyType<ReportUserInput>}> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  reportUser(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReportUserMutationResult = NonNullable<Awaited<ReturnType<typeof reportUser>>>
+    export type ReportUserMutationBody = BodyType<ReportUserInput>
+    export type ReportUserMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Report a user
+ */
+export const useReportUser = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportUser>>, TError,{userId: number;data: BodyType<ReportUserInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reportUser>>,
+        TError,
+        {userId: number;data: BodyType<ReportUserInput>},
+        TContext
+      > => {
+      return useMutation(getReportUserMutationOptions(options));
     }
 
 export const getGetUserListingsUrl = (userId: number,
@@ -3290,6 +3508,162 @@ export const useAdminUpdateUser = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAdminUpdateUserMutationOptions(options));
+    }
+
+export const getAdminGetReportsUrl = (params?: AdminGetReportsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/reports?${stringifiedParams}` : `/api/admin/reports`
+}
+
+/**
+ * @summary Admin — list user reports
+ */
+export const adminGetReports = async (params?: AdminGetReportsParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminGetReports200> => {
+
+  return customFetch<AdminGetReports200>(getAdminGetReportsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminGetReportsQueryKey = (params?: AdminGetReportsParams,) => {
+    return [
+    `/api/admin/reports`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getAdminGetReportsQueryOptions = <TData = Awaited<ReturnType<typeof adminGetReports>>, TError = ErrorType<unknown>>(params?: AdminGetReportsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminGetReports>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminGetReportsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetReports>>> = ({ signal }) => adminGetReports(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminGetReports>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type AdminGetReportsQueryResult = NonNullable<Awaited<ReturnType<typeof adminGetReports>>>
+export type AdminGetReportsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Admin — list user reports
+ */
+
+export function useAdminGetReports<TData = Awaited<ReturnType<typeof adminGetReports>>, TError = ErrorType<unknown>>(
+ params?: AdminGetReportsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminGetReports>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getAdminGetReportsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAdminUpdateReportStatusUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/reports/${id}/status`
+}
+
+/**
+ * @summary Admin — update report status
+ */
+export const adminUpdateReportStatus = async (id: number,
+    adminUpdateReportStatusBody: AdminUpdateReportStatusBody, options?: Parameters<typeof customFetch>[1]): Promise<SuccessResponse> => {
+
+  return customFetch<SuccessResponse>(getAdminUpdateReportStatusUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(adminUpdateReportStatusBody)
+  }
+);}
+
+
+
+
+
+export const getAdminUpdateReportStatusMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateReportStatus>>, TError,{id: number;data: BodyType<AdminUpdateReportStatusBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminUpdateReportStatus>>, TError,{id: number;data: BodyType<AdminUpdateReportStatusBody>}, TContext> => {
+
+const mutationKey = ['adminUpdateReportStatus'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminUpdateReportStatus>>, {id: number;data: BodyType<AdminUpdateReportStatusBody>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adminUpdateReportStatus(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminUpdateReportStatusMutationResult = NonNullable<Awaited<ReturnType<typeof adminUpdateReportStatus>>>
+    export type AdminUpdateReportStatusMutationBody = BodyType<AdminUpdateReportStatusBody>
+    export type AdminUpdateReportStatusMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Admin — update report status
+ */
+export const useAdminUpdateReportStatus = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminUpdateReportStatus>>, TError,{id: number;data: BodyType<AdminUpdateReportStatusBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminUpdateReportStatus>>,
+        TError,
+        {id: number;data: BodyType<AdminUpdateReportStatusBody>},
+        TContext
+      > => {
+      return useMutation(getAdminUpdateReportStatusMutationOptions(options));
     }
 
 export const getAdminGetDealersUrl = (params?: AdminGetDealersParams,) => {

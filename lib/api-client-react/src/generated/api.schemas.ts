@@ -541,6 +541,8 @@ export interface ConversationListItem {
   listing?: ConversationListItemListing;
   otherUser?: ConversationListItemOtherUser;
   lastMessage?: ConversationListItemLastMessage;
+  isBlockedByMe?: boolean;
+  isBlockedByThem?: boolean;
 }
 
 export interface Message {
@@ -550,6 +552,35 @@ export interface Message {
   body: string;
   readAt?: string | null;
   createdAt: string;
+}
+
+export interface ReportUserInput {
+  reason: string;
+  conversationId?: number | null;
+}
+
+export type AdminReportStatus = typeof AdminReportStatus[keyof typeof AdminReportStatus];
+
+
+export const AdminReportStatus = {
+  pending: 'pending',
+  reviewed: 'reviewed',
+  dismissed: 'dismissed',
+} as const;
+
+export interface AdminReport {
+  id: number;
+  reporterId: number;
+  reportedId: number;
+  conversationId?: number | null;
+  reason: string;
+  status: AdminReportStatus;
+  createdAt: string;
+  reporterName?: string | null;
+  reporterPhone?: string | null;
+  reportedName?: string | null;
+  reportedPhone?: string | null;
+  reportedBanned?: boolean | null;
 }
 
 export interface StartConversationInput {
@@ -783,6 +814,32 @@ export type AdminGetUsersParams = {
 page?: number;
 limit?: number;
 search?: string;
+};
+
+export type AdminGetReportsParams = {
+status?: string;
+page?: number;
+limit?: number;
+};
+
+export type AdminGetReports200 = {
+  items?: AdminReport[];
+  total?: number;
+  page?: number;
+  limit?: number;
+};
+
+export type AdminUpdateReportStatusBodyStatus = typeof AdminUpdateReportStatusBodyStatus[keyof typeof AdminUpdateReportStatusBodyStatus];
+
+
+export const AdminUpdateReportStatusBodyStatus = {
+  pending: 'pending',
+  reviewed: 'reviewed',
+  dismissed: 'dismissed',
+} as const;
+
+export type AdminUpdateReportStatusBody = {
+  status: AdminUpdateReportStatusBodyStatus;
 };
 
 export type AdminGetDealersParams = {

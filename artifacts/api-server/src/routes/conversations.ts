@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, or, desc, isNull, ne, sql } from "drizzle-orm";
-import { db, conversationsTable, messagesTable, listingsTable, usersTable } from "@workspace/db";
+import { db, conversationsTable, messagesTable, listingsTable, usersTable, blocksTable } from "@workspace/db";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 import { createCallSession } from "../lib/voipProxy";
 
@@ -78,12 +78,19 @@ router.get("/conversations", requireAuth, async (req, res): Promise<void> => {
         isNull(messagesTable.readAt),
       ));
 
+    const [blockByMe]   = await db.select({ id: blocksTable.id }).from(blocksTable)
+      .where(and(eq(blocksTable.blockerId, user.id), eq(blocksTable.blockedId, otherUserId))).limit(1);
+    const [blockByThem] = await db.select({ id: blocksTable.id }).from(blocksTable)
+      .where(and(eq(blocksTable.blockerId, otherUserId), eq(blocksTable.blockedId, user.id))).limit(1);
+
     return {
       ...conv,
-      listing:      listing ?? null,
-      otherUser:    otherUser ?? null,
-      lastMessage:  lastMsg ?? null,
-      unreadCount:  unreadCount ?? 0,
+      listing:         listing ?? null,
+      otherUser:       otherUser ?? null,
+      lastMessage:     lastMsg ?? null,
+      unreadCount:     unreadCount ?? 0,
+      isBlockedByMe:   !!blockByMe,
+      isBlockedByThem: !!blockByThem,
     };
   }));
 
@@ -124,6 +131,16 @@ router.post("/conversations/:id/messages", requireAuth, async (req, res): Promis
   if (!conv) { res.status(404).json({ error: "Conversation not found" }); return; }
   if (conv.buyerId !== user.id && conv.sellerId !== user.id) {
     res.status(403).json({ error: "Forbidden" }); return;
+  }
+
+  // Block check — either direction prevents messaging
+  const otherUserId = conv.buyerId === user.id ? conv.sellerId : conv.buyerId;
+  const [blockByMe]   = await db.select({ id: blocksTable.id }).from(blocksTable)
+    .where(and(eq(blocksTable.blockerId, user.id), eq(blocksTable.blockedId, otherUserId))).limit(1);
+  const [blockByThem] = await db.select({ id: blocksTable.id }).from(blocksTable)
+    .where(and(eq(blocksTable.blockerId, otherUserId), eq(blocksTable.blockedId, user.id))).limit(1);
+  if (blockByMe || blockByThem) {
+    res.status(403).json({ error: "Messaging is blocked" }); return;
   }
 
   const [message] = await db

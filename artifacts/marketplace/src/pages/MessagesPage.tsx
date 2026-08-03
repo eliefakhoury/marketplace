@@ -7,9 +7,13 @@ import {
   useSendMessage,
   useMarkConversationRead,
   useInitiateCall,
+  useBlockUser,
+  useUnblockUser,
+  useReportUser,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
-import { MessageCircle, Phone, ChevronLeft, Send, Loader2 } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { MessageCircle, Phone, ChevronLeft, Send, Loader2, Ban, Flag, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 export default function MessagesPage() {
@@ -28,13 +32,18 @@ export default function MessagesPage() {
     { query: { enabled: !!activeId, refetchInterval: 5000 } },
   );
 
-  const sendMessage = useSendMessage();
-  const markRead = useMarkConversationRead();
+  const sendMessage  = useSendMessage();
+  const markRead     = useMarkConversationRead();
   const initiateCall = useInitiateCall();
+  const blockUser    = useBlockUser();
+  const unblockUser  = useUnblockUser();
+  const reportUser   = useReportUser();
 
   const [draft, setDraft] = useState('');
+  const [reportOpen, setReportOpen]   = useState(false);
+  const [reportReason, setReportReason] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const inputRef  = useRef<HTMLTextAreaElement>(null);
 
   const activeConv = conversations.find((c: any) => c.id === activeId);
 
@@ -84,6 +93,33 @@ export default function MessagesPage() {
     );
   };
 
+  const handleBlock = () => {
+    if (!activeConv) return;
+    const otherId = activeConv.otherUser?.id;
+    if (!otherId) return;
+    if ((activeConv as any).isBlockedByMe) {
+      unblockUser.mutate({ userId: otherId }, { onSuccess: () => refetchList() });
+    } else {
+      blockUser.mutate({ userId: otherId }, { onSuccess: () => refetchList() });
+    }
+  };
+
+  const handleReport = () => {
+    if (!activeConv || !reportReason.trim()) return;
+    const otherId = activeConv.otherUser?.id;
+    if (!otherId) return;
+    reportUser.mutate(
+      { userId: otherId, data: { reason: reportReason.trim(), conversationId: activeConv.id } },
+      {
+        onSuccess: () => {
+          setReportOpen(false);
+          setReportReason('');
+          toast({ title: 'Signalement envoyé', description: 'Notre équipe examinera ce signalement.' });
+        },
+      },
+    );
+  };
+
   const formatTime = (dt: string) => {
     const d = new Date(dt);
     const now = new Date();
@@ -105,7 +141,7 @@ export default function MessagesPage() {
     );
   }
 
-  return (
+  return (<>
     <div className="container mx-auto px-0 md:px-4 py-0 md:py-8 max-w-5xl">
       <div className="flex h-[calc(100dvh-4rem)] md:h-[calc(100dvh-8rem)] md:rounded-2xl border overflow-hidden bg-card">
 
@@ -196,7 +232,7 @@ export default function MessagesPage() {
                   </p>
                   {activeConv?.otherUser?.createdAt && (
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Membre depuis {new Date(activeConv.otherUser.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
+                      Membre depuis {new Date((activeConv as any).otherUser.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
                     </p>
                   )}
                   {activeConv?.listing?.title && (
@@ -206,15 +242,31 @@ export default function MessagesPage() {
                   )}
                 </div>
 
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="flex-shrink-0 gap-1.5 mt-0.5"
-                  onClick={() => handleCall(activeId)}
-                >
-                  <Phone className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Appel masqué</span>
-                </Button>
+                <div className="flex items-center gap-1.5 flex-shrink-0 mt-0.5">
+                  <Button size="sm" variant="outline" className="gap-1.5"
+                    onClick={() => handleCall(activeId)}>
+                    <Phone className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Appel masqué</span>
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className={`w-8 h-8 rounded-lg ${(activeConv as any)?.isBlockedByMe ? 'text-destructive' : 'text-muted-foreground hover:text-destructive'}`}
+                    title={(activeConv as any)?.isBlockedByMe ? 'Débloquer' : 'Bloquer'}
+                    onClick={handleBlock}
+                  >
+                    <Ban className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="w-8 h-8 rounded-lg text-muted-foreground hover:text-orange-500"
+                    title="Signaler"
+                    onClick={() => setReportOpen(true)}
+                  >
+                    <Flag className="w-4 h-4" />
+                  </Button>
+                </div>
               </div>
             </div>
 
@@ -240,35 +292,57 @@ export default function MessagesPage() {
               <div ref={bottomRef} />
             </div>
 
+            {/* Blocked banners */}
+            {(activeConv as any)?.isBlockedByMe && (
+              <div className="flex items-center gap-2 px-4 py-2.5 bg-destructive/8 border-t text-destructive text-sm">
+                <Ban className="w-4 h-4 flex-shrink-0" />
+                <span>Vous avez bloqué cet utilisateur. <button className="underline font-medium" onClick={handleBlock}>Débloquer</button></span>
+              </div>
+            )}
+            {(activeConv as any)?.isBlockedByThem && !(activeConv as any)?.isBlockedByMe && (
+              <div className="flex items-center gap-2 px-4 py-2.5 bg-muted border-t text-muted-foreground text-sm">
+                <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                <span>Vous ne pouvez plus envoyer de messages à cet utilisateur.</span>
+              </div>
+            )}
+
             {/* Input */}
-            <div className="border-t p-3 flex gap-2 items-end flex-shrink-0">
-              <textarea
-                ref={inputRef}
-                value={draft}
-                onChange={e => setDraft(e.target.value)}
-                onKeyDown={handleKey}
-                placeholder="Votre message…"
-                rows={1}
-                className="flex-1 resize-none rounded-xl border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary min-h-[40px] max-h-32"
-                style={{ height: 'auto' }}
-                onInput={e => {
-                  const el = e.currentTarget;
-                  el.style.height = 'auto';
-                  el.style.height = Math.min(el.scrollHeight, 128) + 'px';
-                }}
-              />
-              <Button
-                size="icon"
-                className="h-10 w-10 rounded-xl flex-shrink-0 bg-primary"
-                onClick={handleSend}
-                disabled={!draft.trim() || sendMessage.isPending}
-              >
-                {sendMessage.isPending
-                  ? <Loader2 className="w-4 h-4 animate-spin" />
-                  : <Send className="w-4 h-4" />
-                }
-              </Button>
-            </div>
+            {!(activeConv as any)?.isBlockedByMe && !(activeConv as any)?.isBlockedByThem ? (
+              <div className="border-t p-3 flex gap-2 items-end flex-shrink-0">
+                <textarea
+                  ref={inputRef}
+                  value={draft}
+                  onChange={e => setDraft(e.target.value)}
+                  onKeyDown={handleKey}
+                  placeholder="Votre message…"
+                  rows={1}
+                  className="flex-1 resize-none rounded-xl border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary min-h-[40px] max-h-32"
+                  style={{ height: 'auto' }}
+                  onInput={e => {
+                    const el = e.currentTarget;
+                    el.style.height = 'auto';
+                    el.style.height = Math.min(el.scrollHeight, 128) + 'px';
+                  }}
+                />
+                <Button
+                  size="icon"
+                  className="h-10 w-10 rounded-xl flex-shrink-0 bg-primary"
+                  onClick={handleSend}
+                  disabled={!draft.trim() || sendMessage.isPending}
+                >
+                  {sendMessage.isPending
+                    ? <Loader2 className="w-4 h-4 animate-spin" />
+                    : <Send className="w-4 h-4" />
+                  }
+                </Button>
+              </div>
+            ) : (
+              <div className="border-t p-3 flex-shrink-0">
+                <div className="rounded-xl bg-muted px-3 py-2.5 text-sm text-muted-foreground text-center">
+                  Messagerie désactivée
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="hidden md:flex flex-1 items-center justify-center text-muted-foreground">
@@ -280,5 +354,53 @@ export default function MessagesPage() {
         )}
       </div>
     </div>
-  );
+
+    {/* Report dialog */}
+    <Dialog open={reportOpen} onOpenChange={setReportOpen}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Flag className="w-4 h-4 text-orange-500" />
+            Signaler cet utilisateur
+          </DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3 py-2">
+          <p className="text-sm text-muted-foreground">
+            Décrivez le problème. Notre équipe examinera ce signalement sous 24h.
+          </p>
+          <div className="space-y-2">
+            {['Comportement inapproprié', 'Arnaque ou fraude', 'Harcèlement', 'Fausse annonce', 'Autre'].map(r => (
+              <button
+                key={r}
+                onClick={() => setReportReason(r)}
+                className={`w-full text-left px-3 py-2 rounded-lg text-sm border transition-colors
+                  ${reportReason === r ? 'border-primary bg-primary/5 text-primary font-medium' : 'border-transparent bg-muted hover:bg-muted/80'}`}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+          <textarea
+            value={reportReason}
+            onChange={e => setReportReason(e.target.value)}
+            placeholder="Ou décrivez librement le problème…"
+            rows={3}
+            className="w-full resize-none rounded-xl border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+          />
+        </div>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={() => { setReportOpen(false); setReportReason(''); }}>
+            Annuler
+          </Button>
+          <Button
+            className="bg-orange-500 hover:bg-orange-600 text-white"
+            disabled={!reportReason.trim() || reportUser.isPending}
+            onClick={handleReport}
+          >
+            {reportUser.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Envoyer le signalement'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  </>);
 }

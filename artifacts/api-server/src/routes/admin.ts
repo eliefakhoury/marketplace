@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, ilike, desc, count, sum } from "drizzle-orm";
-import { db, listingsTable, usersTable, dealersTable, paymentsTable, listingFeesTable } from "@workspace/db";
+import { alias } from "drizzle-orm/pg-core";
+import { db, listingsTable, usersTable, dealersTable, paymentsTable, listingFeesTable, reportsTable } from "@workspace/db";
 import {
   AdminUpdateListingStatusBody,
   AdminUpdateUserBody,
@@ -202,6 +203,58 @@ router.put("/admin/listing-fees", requireAdmin, async (req, res): Promise<void> 
   }
 
   const updated = await db.select().from(listingFeesTable).orderBy(listingFeesTable.durationDays);
+  res.json(updated);
+});
+
+// GET /admin/reports
+router.get("/admin/reports", requireAdmin, async (req, res): Promise<void> => {
+  const status = String(req.query.status ?? "pending");
+  const page  = Math.max(1, parseInt(String(req.query.page  ?? "1"),  10));
+  const limit = Math.min(100, parseInt(String(req.query.limit ?? "30"), 10));
+  const offset = (page - 1) * limit;
+
+  const reporter = alias(usersTable, "reporter");
+  const reported = alias(usersTable, "reported");
+
+  const where = status !== "all" ? eq(reportsTable.status, status) : undefined;
+
+  const [rows, [{ cnt }]] = await Promise.all([
+    db.select({
+      id:             reportsTable.id,
+      reason:         reportsTable.reason,
+      status:         reportsTable.status,
+      conversationId: reportsTable.conversationId,
+      createdAt:      reportsTable.createdAt,
+      reporterId:     reportsTable.reporterId,
+      reportedId:     reportsTable.reportedId,
+      reporterName:   reporter.name,
+      reporterPhone:  reporter.phone,
+      reportedName:   reported.name,
+      reportedPhone:  reported.phone,
+      reportedBanned: reported.isBanned,
+    })
+    .from(reportsTable)
+    .leftJoin(reporter, eq(reportsTable.reporterId, reporter.id))
+    .leftJoin(reported, eq(reportsTable.reportedId, reported.id))
+    .where(where)
+    .orderBy(desc(reportsTable.createdAt))
+    .limit(limit).offset(offset),
+    db.select({ cnt: count() }).from(reportsTable).where(where),
+  ]);
+
+  res.json({ items: rows, total: Number(cnt), page, limit });
+});
+
+// PATCH /admin/reports/:id/status
+router.patch("/admin/reports/:id/status", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(String(req.params.id), 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const status = String(req.body?.status ?? "");
+  if (!["pending", "reviewed", "dismissed"].includes(status)) {
+    res.status(400).json({ error: "status must be pending | reviewed | dismissed" }); return;
+  }
+  const [updated] = await db.update(reportsTable).set({ status }).where(eq(reportsTable.id, id)).returning();
+  if (!updated) { res.status(404).json({ error: "Report not found" }); return; }
   res.json(updated);
 });
 

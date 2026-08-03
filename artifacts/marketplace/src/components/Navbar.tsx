@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useSellModal } from '@/context/SellModalContext';
 import { useGetConversations } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
-import { Menu, X, User, LogOut, LayoutDashboard, MessageCircle } from 'lucide-react';
+import { Menu, X, User, LogOut, LayoutDashboard, MessageCircle, Shield } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -91,10 +91,16 @@ export default function Navbar() {
                   Mon compte
                 </DropdownMenuItem>
                 {user?.role === 'admin' && (
-                  <DropdownMenuItem onClick={() => setLocation('/dealer/dashboard')}>
-                    <LayoutDashboard className="mr-2 h-4 w-4" />
-                    Espace pro
-                  </DropdownMenuItem>
+                  <>
+                    <DropdownMenuItem onClick={() => setLocation('/dealer/dashboard')}>
+                      <LayoutDashboard className="mr-2 h-4 w-4" />
+                      Espace pro
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setLocation('/admin')}>
+                      <Shield className="mr-2 h-4 w-4" />
+                      Modération
+                    </DropdownMenuItem>
+                  </>
                 )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
@@ -141,9 +147,14 @@ export default function Navbar() {
                 Mon compte
               </Link>
               {user?.role === 'admin' && (
-                <Link href="/dealer/dashboard" className="text-foreground py-1" onClick={close}>
-                  Espace pro
-                </Link>
+                <>
+                  <Link href="/dealer/dashboard" className="text-foreground py-1" onClick={close}>
+                    Espace pro
+                  </Link>
+                  <Link href="/admin" className="text-foreground py-1" onClick={close}>
+                    Modération
+                  </Link>
+                </>
               )}
               <button
                 onClick={handleLogout}

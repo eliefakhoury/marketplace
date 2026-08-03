@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
-import { db, usersTable, listingsTable, deviceTokensTable } from "@workspace/db";
+import { db, usersTable, listingsTable, deviceTokensTable, blocksTable, reportsTable } from "@workspace/db";
 import { UpdateMeBody } from "@workspace/api-zod";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 
@@ -99,6 +99,43 @@ router.delete("/users/me/device-token", requireAuth, async (req, res): Promise<v
     .delete(deviceTokensTable)
     .where(and(eq(deviceTokensTable.token, token), eq(deviceTokensTable.userId, user.id)));
   res.json({ ok: true });
+});
+
+// POST /users/:userId/block
+router.post("/users/:userId/block", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const targetId = parseInt(String(req.params.userId), 10);
+  if (isNaN(targetId)) { res.status(400).json({ error: "Invalid userId" }); return; }
+  if (targetId === user.id) { res.status(400).json({ error: "Cannot block yourself" }); return; }
+  await db.insert(blocksTable).values({ blockerId: user.id, blockedId: targetId }).onConflictDoNothing();
+  res.json({ success: true });
+});
+
+// DELETE /users/:userId/block
+router.delete("/users/:userId/block", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const targetId = parseInt(String(req.params.userId), 10);
+  if (isNaN(targetId)) { res.status(400).json({ error: "Invalid userId" }); return; }
+  await db.delete(blocksTable).where(and(eq(blocksTable.blockerId, user.id), eq(blocksTable.blockedId, targetId)));
+  res.json({ success: true });
+});
+
+// POST /users/:userId/report
+router.post("/users/:userId/report", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const targetId = parseInt(String(req.params.userId), 10);
+  if (isNaN(targetId)) { res.status(400).json({ error: "Invalid userId" }); return; }
+  if (targetId === user.id) { res.status(400).json({ error: "Cannot report yourself" }); return; }
+  const reason = String(req.body?.reason ?? "").trim();
+  if (!reason) { res.status(400).json({ error: "reason required" }); return; }
+  const conversationId = req.body?.conversationId ? Number(req.body.conversationId) : null;
+  await db.insert(reportsTable).values({
+    reporterId: user.id,
+    reportedId: targetId,
+    ...(conversationId ? { conversationId } : {}),
+    reason,
+  });
+  res.json({ success: true });
 });
 
 export default router;
