@@ -634,8 +634,10 @@ export interface Payment {
 export interface ListingFee {
   /** Duration in days (7, 15, 30, 60, 90) */
   durationDays: number;
-  /** Publication fee in XOF FCFA */
+  /** Current active fee in XOF FCFA (0 during a promo) */
   priceXof: number;
+  /** Pre-promo price — non-null means promo is currently active */
+  standardPriceXof?: number | null;
 }
 
 export interface ListingFeeInput {

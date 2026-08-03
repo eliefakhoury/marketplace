@@ -3269,6 +3269,148 @@ export const useAdminUpdateListingFees = <TError = ErrorType<unknown>,
       return useMutation(getAdminUpdateListingFeesMutationOptions(options));
     }
 
+export const getAdminStartPromoUrl = () => {
+
+
+
+
+  return `/api/admin/listing-fees/promo/start`
+}
+
+/**
+ * @summary Admin — activate free-extension promo (sets all fees to 0, saves originals)
+ */
+export const adminStartPromo = async ( options?: Parameters<typeof customFetch>[1]): Promise<ListingFee[]> => {
+
+  return customFetch<ListingFee[]>(getAdminStartPromoUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminStartPromoMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminStartPromo>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminStartPromo>>, TError,void, TContext> => {
+
+const mutationKey = ['adminStartPromo'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminStartPromo>>, void> = () => {
+
+
+          return  adminStartPromo(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminStartPromoMutationResult = NonNullable<Awaited<ReturnType<typeof adminStartPromo>>>
+
+    export type AdminStartPromoMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Admin — activate free-extension promo (sets all fees to 0, saves originals)
+ */
+export const useAdminStartPromo = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminStartPromo>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminStartPromo>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getAdminStartPromoMutationOptions(options));
+    }
+
+export const getAdminEndPromoUrl = () => {
+
+
+
+
+  return `/api/admin/listing-fees/promo/end`
+}
+
+/**
+ * @summary Admin — end promo and restore original fees
+ */
+export const adminEndPromo = async ( options?: Parameters<typeof customFetch>[1]): Promise<ListingFee[]> => {
+
+  return customFetch<ListingFee[]>(getAdminEndPromoUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminEndPromoMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminEndPromo>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminEndPromo>>, TError,void, TContext> => {
+
+const mutationKey = ['adminEndPromo'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminEndPromo>>, void> = () => {
+
+
+          return  adminEndPromo(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminEndPromoMutationResult = NonNullable<Awaited<ReturnType<typeof adminEndPromo>>>
+
+    export type AdminEndPromoMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Admin — end promo and restore original fees
+ */
+export const useAdminEndPromo = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminEndPromo>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminEndPromo>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getAdminEndPromoMutationOptions(options));
+    }
+
 export const getAdminGetListingsUrl = (params?: AdminGetListingsParams,) => {
   const normalizedParams = new URLSearchParams();
 

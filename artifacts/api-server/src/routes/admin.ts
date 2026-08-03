@@ -186,6 +186,37 @@ router.get("/admin/listing-fees", requireAdmin, async (_req, res): Promise<void>
   res.json(fees);
 });
 
+// POST /admin/listing-fees/promo/start — save originals → set all fees to 0
+router.post("/admin/listing-fees/promo/start", requireAdmin, async (_req, res): Promise<void> => {
+  const fees = await db.select().from(listingFeesTable).orderBy(listingFeesTable.durationDays);
+  // Only save originals for rows that aren't already in a promo
+  await Promise.all(fees.map(f =>
+    db.update(listingFeesTable)
+      .set({
+        standardPriceXof: f.standardPriceXof ?? f.priceXof, // keep existing backup if already set
+        priceXof: 0,
+      })
+      .where(eq(listingFeesTable.durationDays, f.durationDays))
+  ));
+  const updated = await db.select().from(listingFeesTable).orderBy(listingFeesTable.durationDays);
+  res.json(updated);
+});
+
+// POST /admin/listing-fees/promo/end — restore original prices
+router.post("/admin/listing-fees/promo/end", requireAdmin, async (_req, res): Promise<void> => {
+  const fees = await db.select().from(listingFeesTable).orderBy(listingFeesTable.durationDays);
+  await Promise.all(fees.map(f =>
+    db.update(listingFeesTable)
+      .set({
+        priceXof: f.standardPriceXof ?? f.priceXof,
+        standardPriceXof: null,
+      })
+      .where(eq(listingFeesTable.durationDays, f.durationDays))
+  ));
+  const updated = await db.select().from(listingFeesTable).orderBy(listingFeesTable.durationDays);
+  res.json(updated);
+});
+
 // PUT /admin/listing-fees
 router.put("/admin/listing-fees", requireAdmin, async (req, res): Promise<void> => {
   const fees = req.body?.fees;

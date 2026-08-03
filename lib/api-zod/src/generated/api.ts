@@ -1238,7 +1238,8 @@ export const GetMyPaymentsResponse = zod.array(GetMyPaymentsResponseItem)
  */
 export const GetListingFeesResponseItem = zod.object({
   "durationDays": zod.number().describe('Duration in days (7, 15, 30, 60, 90)'),
-  "priceXof": zod.number().describe('Publication fee in XOF FCFA')
+  "priceXof": zod.number().describe('Current active fee in XOF FCFA (0 during a promo)'),
+  "standardPriceXof": zod.number().nullish().describe('Pre-promo price — non-null means promo is currently active')
 })
 export const GetListingFeesResponse = zod.array(GetListingFeesResponseItem)
 
@@ -1249,15 +1250,39 @@ export const GetListingFeesResponse = zod.array(GetListingFeesResponseItem)
 export const AdminUpdateListingFeesBody = zod.object({
   "fees": zod.array(zod.object({
   "durationDays": zod.number().describe('Duration in days (7, 15, 30, 60, 90)'),
-  "priceXof": zod.number().describe('Publication fee in XOF FCFA')
+  "priceXof": zod.number().describe('Current active fee in XOF FCFA (0 during a promo)'),
+  "standardPriceXof": zod.number().nullish().describe('Pre-promo price — non-null means promo is currently active')
 }))
 })
 
 export const AdminUpdateListingFeesResponseItem = zod.object({
   "durationDays": zod.number().describe('Duration in days (7, 15, 30, 60, 90)'),
-  "priceXof": zod.number().describe('Publication fee in XOF FCFA')
+  "priceXof": zod.number().describe('Current active fee in XOF FCFA (0 during a promo)'),
+  "standardPriceXof": zod.number().nullish().describe('Pre-promo price — non-null means promo is currently active')
 })
 export const AdminUpdateListingFeesResponse = zod.array(AdminUpdateListingFeesResponseItem)
+
+
+/**
+ * @summary Admin — activate free-extension promo (sets all fees to 0, saves originals)
+ */
+export const AdminStartPromoResponseItem = zod.object({
+  "durationDays": zod.number().describe('Duration in days (7, 15, 30, 60, 90)'),
+  "priceXof": zod.number().describe('Current active fee in XOF FCFA (0 during a promo)'),
+  "standardPriceXof": zod.number().nullish().describe('Pre-promo price — non-null means promo is currently active')
+})
+export const AdminStartPromoResponse = zod.array(AdminStartPromoResponseItem)
+
+
+/**
+ * @summary Admin — end promo and restore original fees
+ */
+export const AdminEndPromoResponseItem = zod.object({
+  "durationDays": zod.number().describe('Duration in days (7, 15, 30, 60, 90)'),
+  "priceXof": zod.number().describe('Current active fee in XOF FCFA (0 during a promo)'),
+  "standardPriceXof": zod.number().nullish().describe('Pre-promo price — non-null means promo is currently active')
+})
+export const AdminEndPromoResponse = zod.array(AdminEndPromoResponseItem)
 
 
 /**

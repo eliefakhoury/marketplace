@@ -973,6 +973,36 @@ paths:
                 items:
                   $ref: "#/components/schemas/ListingFee"
 
+  /admin/listing-fees/promo/start:
+    post:
+      operationId: adminStartPromo
+      tags: [admin]
+      summary: Admin — activate free-extension promo (sets all fees to 0, saves originals)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Updated fees
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ListingFee" }
+
+  /admin/listing-fees/promo/end:
+    post:
+      operationId: adminEndPromo
+      tags: [admin]
+      summary: Admin — end promo and restore original fees
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Restored fees
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ListingFee" }
+
   # ── ADMIN ─────────────────────────────────────────────────────────────────
   /admin/listings:
     get:
@@ -2151,7 +2181,11 @@ components:
           description: "Duration in days (7, 15, 30, 60, 90)"
         priceXof:
           type: number
-          description: "Publication fee in XOF FCFA"
+          description: "Current active fee in XOF FCFA (0 during a promo)"
+        standardPriceXof:
+          type: number
+          nullable: true
+          description: "Pre-promo price — non-null means promo is currently active"
 
     ListingFeeInput:
       type: object
