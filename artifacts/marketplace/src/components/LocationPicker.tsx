@@ -64,7 +64,24 @@ export default function LocationPicker({ value, onChange, required }: LocationPi
   }
 
   async function reverseGeocode(lat: number, lng: number): Promise<boolean> {
-    // BigDataCloud — free, no key, CORS-enabled
+    const key = import.meta.env.VITE_OPENCAGE_API_KEY;
+    if (key) {
+      // OpenCage — precise commune-level data for CI
+      const res = await fetch(
+        `https://api.opencagedata.com/geocode/v1/json?q=${lat}+${lng}&key=${key}&language=fr&limit=1&no_annotations=1`,
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const comp = data.results?.[0]?.components ?? {};
+        // OpenCage component hierarchy for CI: city / town / suburb / neighbourhood
+        const city: string =
+          comp.city || comp.town || comp.municipality || comp.county || '';
+        const suburb: string =
+          comp.suburb || comp.neighbourhood || comp.quarter || comp.city_district || '';
+        if (city || suburb) return applyResult(city || suburb, city ? suburb : '');
+      }
+    }
+    // Fallback: BigDataCloud — free, no key, CORS-enabled
     const res = await fetch(
       `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=fr`,
     );
@@ -72,7 +89,6 @@ export default function LocationPicker({ value, onChange, required }: LocationPi
     const data = await res.json();
     const city: string = data.city || data.locality || data.principalSubdivision || '';
     const suburb: string = data.locality || data.neighbourhood || '';
-    // city and suburb may be the same; try suburb first when city is Abidjan-like
     const cityToMatch = city || suburb;
     const suburbToMatch = city !== suburb ? suburb : '';
     return applyResult(cityToMatch, suburbToMatch);
