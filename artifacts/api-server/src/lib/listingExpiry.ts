@@ -3,8 +3,10 @@
  * then notifies the seller via WhatsApp + push notification.
  *
  * Also sends a 3-day advance warning (once) to give sellers time to renew.
+ *
+ * Also hard-deletes sold/expired listings older than 90 days to keep the DB clean.
  */
-import { lt, and, isNotNull, eq, gte, lte } from "drizzle-orm";
+import { lt, and, isNotNull, eq, gte, lte, inArray } from "drizzle-orm";
 import { db, listingsTable, usersTable } from "@workspace/db";
 import { sendWhatsAppMessage } from "./twilio";
 import { sendPushToUser } from "./pushNotifications";
@@ -100,6 +102,22 @@ async function runExpiryCheck(): Promise<void> {
           .set({ expiryWarningSent: true })
           .where(eq(listingsTable.id, listing.id));
       }
+    }
+    // ── 3. Hard-delete sold/expired listings older than 90 days ─────────
+    const purgeThreshold = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+
+    const purged = await db
+      .delete(listingsTable)
+      .where(
+        and(
+          inArray(listingsTable.status, ["sold", "expired"]),
+          lt(listingsTable.createdAt, purgeThreshold),
+        ),
+      )
+      .returning({ id: listingsTable.id });
+
+    if (purged.length > 0) {
+      logger.info({ count: purged.length }, "Purged old sold/expired listings");
     }
   } catch (err) {
     logger.error({ err }, "Listing expiry check failed");
