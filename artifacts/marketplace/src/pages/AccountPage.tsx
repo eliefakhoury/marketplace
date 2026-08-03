@@ -63,12 +63,10 @@ function ExpiryInfo({ expiresAt }: { expiresAt?: string | null }) {
   const pad = (n: number) => String(n).padStart(2, '0');
 
   let label: string;
-  if (days >= 3) {
-    label = `${days}j ${pad(hours)}h ${pad(mins)}m`;
-  } else if (days >= 1) {
-    label = `${days}j ${pad(hours)}h ${pad(mins)}m ${pad(secs)}s`;
+  if (days >= 1) {
+    label = `${days}j`;
   } else {
-    label = `${pad(hours)}:${pad(mins)}:${pad(secs)}`;
+    label = `${pad(hours)}h ${pad(mins)}m`;
   }
 
   return (
