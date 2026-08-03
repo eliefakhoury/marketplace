@@ -1,2 +1,3 @@
 export * from "./generated/api";
-export * from "./generated/types";
+// with the same names as the Zod schemas in ./generated/api, causing TS2308
+// duplicate-export collisions. Zod schema inference provides equivalent types.

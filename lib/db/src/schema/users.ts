@@ -1,0 +1,17 @@
+import { pgTable, serial, text, boolean, timestamp, pgEnum } from "drizzle-orm/pg-core";
+
+export const userRoleEnum = pgEnum("user_role", ["user", "admin"]);
+
+export const usersTable = pgTable("users", {
+  id: serial("id").primaryKey(),
+  phone: text("phone").notNull().unique(),
+  name: text("name"),
+  email: text("email"),
+  avatarUrl: text("avatar_url"),
+  role: userRoleEnum("role").notNull().default("user"),
+  isBanned: boolean("is_banned").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export type InsertUser = typeof usersTable.$inferInsert;
+export type User = typeof usersTable.$inferSelect;

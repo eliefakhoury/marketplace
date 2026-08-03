@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "AutoMoto — Vehicle Marketplace"
+description = "User-facing vehicle marketplace web app for West Africa. Buyers browse and search vehicle listings (cars, vans, motorbikes, EVs), sellers post vehicles for sale, and dealerships have branded storefronts. All prices in XOF CFA. Authentication via WhatsApp OTP."
+version = "1.0.0"
+id = "artifacts/marketplace"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20787
+
+[services.development]
+run = "pnpm --filter @workspace/marketplace run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/marketplace", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/marketplace/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20787"
+BASE_PATH = "/"

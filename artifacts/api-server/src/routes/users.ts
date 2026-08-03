@@ -1,0 +1,74 @@
+import { Router, type IRouter } from "express";
+import { eq, and } from "drizzle-orm";
+import { db, usersTable, listingsTable } from "@workspace/db";
+import { UpdateMeBody } from "@workspace/api-zod";
+import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
+
+const router: IRouter = Router();
+
+// PATCH /users/me
+router.patch("/users/me", requireAuth, async (req, res): Promise<void> => {
+  const parsed = UpdateMeBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const user = (req as AuthenticatedRequest).user;
+  const { name, email, avatarUrl } = parsed.data;
+
+  const [updated] = await db
+    .update(usersTable)
+    .set({
+      ...(name !== undefined && { name }),
+      ...(email !== undefined && { email }),
+      ...(avatarUrl !== undefined && { avatarUrl }),
+    })
+    .where(eq(usersTable.id, user.id))
+    .returning();
+
+  res.json({
+    id: updated.id,
+    phone: updated.phone,
+    name: updated.name,
+    email: updated.email,
+    avatarUrl: updated.avatarUrl,
+    role: updated.role,
+    isBanned: updated.isBanned,
+    createdAt: updated.createdAt,
+  });
+});
+
+// GET /users/:userId/listings
+router.get("/users/:userId/listings", async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.userId) ? req.params.userId[0] : req.params.userId;
+  const userId = parseInt(raw, 10);
+  if (isNaN(userId)) {
+    res.status(400).json({ error: "Invalid userId" });
+    return;
+  }
+
+  const page = Math.max(1, parseInt(String(req.query.page ?? "1"), 10));
+  const limit = Math.min(50, Math.max(1, parseInt(String(req.query.limit ?? "20"), 10)));
+  const offset = (page - 1) * limit;
+
+  const listings = await db
+    .select()
+    .from(listingsTable)
+    .where(and(eq(listingsTable.userId, userId), eq(listingsTable.status, "live")))
+    .limit(limit)
+    .offset(offset);
+
+  const [{ count }] = await db
+    .select({ count: db.$count(listingsTable, and(eq(listingsTable.userId, userId), eq(listingsTable.status, "live"))) })
+    .from(listingsTable);
+
+  res.json({
+    items: listings,
+    total: Number(count),
+    page,
+    limit,
+  });
+});
+
+export default router;

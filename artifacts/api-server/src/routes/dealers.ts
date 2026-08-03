@@ -1,0 +1,189 @@
+import { Router, type IRouter } from "express";
+import { eq, and, desc, count, sum } from "drizzle-orm";
+import { db, dealersTable, listingsTable, dealerStaffTable, usersTable } from "@workspace/db";
+import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
+import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
+
+const router: IRouter = Router();
+
+function formatDealer(dealer: typeof dealersTable.$inferSelect, totalListings?: number) {
+  return { ...dealer, totalListings: totalListings ?? 0 };
+}
+
+async function getDealerListingCount(dealerId: number): Promise<number> {
+  const [{ cnt }] = await db.select({ cnt: count() }).from(listingsTable)
+    .where(eq(listingsTable.dealerId, dealerId));
+  return Number(cnt);
+}
+
+// GET /dealers/featured — MUST come before /:id
+router.get("/dealers/featured", async (req, res): Promise<void> => {
+  const dealers = await db.select().from(dealersTable)
+    .where(and(eq(dealersTable.status, "approved"), eq(dealersTable.isFeatured, true)))
+    .orderBy(desc(dealersTable.createdAt)).limit(6);
+
+  const result = await Promise.all(dealers.map(async d => formatDealer(d, await getDealerListingCount(d.id))));
+  res.json(result);
+});
+
+// GET /dealers/my — MUST come before /:id
+router.get("/dealers/my", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select().from(dealersTable)
+    .where(eq(dealersTable.userId, user.id)).limit(1);
+
+  if (!dealer) { res.status(404).json({ error: "No dealership found for this account" }); return; }
+  res.json(formatDealer(dealer, await getDealerListingCount(dealer.id)));
+});
+
+// GET /dealers
+router.get("/dealers", async (req, res): Promise<void> => {
+  const page = Math.max(1, parseInt(String(req.query.page ?? "1"), 10));
+  const limit = Math.min(50, Math.max(1, parseInt(String(req.query.limit ?? "20"), 10)));
+  const offset = (page - 1) * limit;
+  const location = req.query.location as string | undefined;
+
+  const where = and(
+    eq(dealersTable.status, "approved"),
+    location ? eq(dealersTable.city, location) : undefined,
+  );
+
+  const [dealers, [{ cnt }]] = await Promise.all([
+    db.select().from(dealersTable).where(where).orderBy(desc(dealersTable.createdAt)).limit(limit).offset(offset),
+    db.select({ cnt: count() }).from(dealersTable).where(where),
+  ]);
+
+  const items = await Promise.all(dealers.map(async d => formatDealer(d, await getDealerListingCount(d.id))));
+  res.json({ items, total: Number(cnt), page, limit });
+});
+
+// POST /dealers
+router.post("/dealers", requireAuth, async (req, res): Promise<void> => {
+  const parsed = CreateDealerBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+
+  const existing = await db.select().from(dealersTable).where(eq(dealersTable.userId, user.id)).limit(1);
+  if (existing.length > 0) { res.status(409).json({ error: "You already have a dealership registered" }); return; }
+
+  const [dealer] = await db.insert(dealersTable).values({ userId: user.id, ...parsed.data }).returning();
+  res.status(201).json(formatDealer(dealer, 0));
+});
+
+// GET /dealers/:id
+router.get("/dealers/:dealerId", async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const dealerId = parseInt(raw, 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+
+  res.json(formatDealer(dealer, await getDealerListingCount(dealerId)));
+});
+
+// PATCH /dealers/:id
+router.patch("/dealers/:dealerId", requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const dealerId = parseInt(raw, 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+
+  const parsed = UpdateDealerBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+  if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+
+  const [updated] = await db.update(dealersTable).set(parsed.data).where(eq(dealersTable.id, dealerId)).returning();
+  res.json(formatDealer(updated, await getDealerListingCount(dealerId)));
+});
+
+// GET /dealers/:id/listings
+router.get("/dealers/:dealerId/listings", async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const dealerId = parseInt(raw, 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+
+  const page = Math.max(1, parseInt(String(req.query.page ?? "1"), 10));
+  const limit = Math.min(50, Math.max(1, parseInt(String(req.query.limit ?? "20"), 10)));
+  const offset = (page - 1) * limit;
+
+  const [listings, [{ cnt }]] = await Promise.all([
+    db.select().from(listingsTable).where(and(eq(listingsTable.dealerId, dealerId), eq(listingsTable.status, "live"))).orderBy(desc(listingsTable.createdAt)).limit(limit).offset(offset),
+    db.select({ cnt: count() }).from(listingsTable).where(and(eq(listingsTable.dealerId, dealerId), eq(listingsTable.status, "live"))),
+  ]);
+
+  res.json({ items: listings, total: Number(cnt), page, limit });
+});
+
+// GET /dealers/:id/stats
+router.get("/dealers/:dealerId/stats", requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const dealerId = parseInt(raw, 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+
+  const [all, live, pending, rejected, views] = await Promise.all([
+    db.select({ cnt: count() }).from(listingsTable).where(eq(listingsTable.dealerId, dealerId)),
+    db.select({ cnt: count() }).from(listingsTable).where(and(eq(listingsTable.dealerId, dealerId), eq(listingsTable.status, "live"))),
+    db.select({ cnt: count() }).from(listingsTable).where(and(eq(listingsTable.dealerId, dealerId), eq(listingsTable.status, "pending"))),
+    db.select({ cnt: count() }).from(listingsTable).where(and(eq(listingsTable.dealerId, dealerId), eq(listingsTable.status, "rejected"))),
+    db.select({ total: sum(listingsTable.views) }).from(listingsTable).where(eq(listingsTable.dealerId, dealerId)),
+  ]);
+
+  res.json({
+    totalListings: Number(all[0].cnt),
+    liveListings: Number(live[0].cnt),
+    pendingListings: Number(pending[0].cnt),
+    rejectedListings: Number(rejected[0].cnt),
+    totalViews: Number(views[0].total ?? 0),
+  });
+});
+
+// POST /dealers/:id/staff
+router.post("/dealers/:dealerId/staff", requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const dealerId = parseInt(raw, 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+
+  const parsed = AddDealerStaffBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+  if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+
+  // Find user by phone
+  const [targetUser] = await db.select().from(usersTable).where(eq(usersTable.phone, parsed.data.phone)).limit(1);
+  if (!targetUser) { res.status(404).json({ error: "User not found with that phone number" }); return; }
+
+  const [staff] = await db.insert(dealerStaffTable).values({
+    dealerId,
+    userId: targetUser.id,
+    role: parsed.data.role,
+  }).returning();
+
+  res.status(201).json({ ...staff, user: targetUser });
+});
+
+// DELETE /dealers/:id/staff/:staffId
+router.delete("/dealers/:dealerId/staff/:staffId", requireAuth, async (req, res): Promise<void> => {
+  const rawDealer = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const rawStaff = Array.isArray(req.params.staffId) ? req.params.staffId[0] : req.params.staffId;
+  const dealerId = parseInt(rawDealer, 10);
+  const staffId = parseInt(rawStaff, 10);
+  if (isNaN(dealerId) || isNaN(staffId)) { res.status(400).json({ error: "Invalid params" }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+  if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+
+  await db.delete(dealerStaffTable).where(and(eq(dealerStaffTable.id, staffId), eq(dealerStaffTable.dealerId, dealerId)));
+  res.json({ success: true });
+});
+
+export default router;

@@ -3,20 +3,32 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: AutoMoto XOF — Vehicle marketplace API for West Africa
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: WhatsApp OTP authentication
+  - name: users
+    description: User profile management
+  - name: listings
+    description: Vehicle listings
+  - name: dealers
+    description: Dealership management
+  - name: payments
+    description: Payments and premium features
+  - name: admin
+    description: Admin operations
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +36,1463 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ── AUTH ──────────────────────────────────────────────────────────────────
+  /auth/otp/request:
+    post:
+      operationId: requestOtp
+      tags: [auth]
+      summary: Send WhatsApp OTP to phone number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OtpRequest"
+      responses:
+        "200":
+          description: OTP sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OtpRequestResult"
+        "400":
+          description: Invalid phone number
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/otp/verify:
+    post:
+      operationId: verifyOtp
+      tags: [auth]
+      summary: Verify OTP and get session token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OtpVerify"
+      responses:
+        "200":
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResult"
+        "401":
+          description: Invalid or expired OTP
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current authenticated user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Log out current session
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  # ── USERS ─────────────────────────────────────────────────────────────────
+  /users/me:
+    patch:
+      operationId: updateMe
+      tags: [users]
+      summary: Update current user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserUpdate"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /users/{userId}/listings:
+    get:
+      operationId: getUserListings
+      tags: [users]
+      summary: Get public listings by a user
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: number
+        - name: page
+          in: query
+          schema:
+            type: number
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: number
+            default: 20
+      responses:
+        "200":
+          description: Listings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListingPage"
+
+  # ── LISTINGS ──────────────────────────────────────────────────────────────
+  /listings:
+    get:
+      operationId: getListings
+      tags: [listings]
+      summary: Browse live vehicle listings
+      parameters:
+        - name: vehicleType
+          in: query
+          schema:
+            type: string
+            enum: [car, van, motorbike, ev]
+        - name: make
+          in: query
+          schema:
+            type: string
+        - name: model
+          in: query
+          schema:
+            type: string
+        - name: minPrice
+          in: query
+          schema:
+            type: number
+        - name: maxPrice
+          in: query
+          schema:
+            type: number
+        - name: minYear
+          in: query
+          schema:
+            type: number
+        - name: maxYear
+          in: query
+          schema:
+            type: number
+        - name: condition
+          in: query
+          schema:
+            type: string
+            enum: [new, used]
+        - name: location
+          in: query
+          schema:
+            type: string
+        - name: dealerId
+          in: query
+          schema:
+            type: number
+        - name: page
+          in: query
+          schema:
+            type: number
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: number
+            default: 20
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [newest, price_asc, price_desc, mileage_asc]
+      responses:
+        "200":
+          description: Paginated listings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListingPage"
+
+    post:
+      operationId: createListing
+      tags: [listings]
+      summary: Create a new vehicle listing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListingInput"
+      responses:
+        "201":
+          description: Created listing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Listing"
+        "402":
+          description: Listing fee required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /listings/featured:
+    get:
+      operationId: getFeaturedListings
+      tags: [listings]
+      summary: Get sponsored and featured listings for homepage banner
+      responses:
+        "200":
+          description: Featured listings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Listing"
+
+  /listings/recent:
+    get:
+      operationId: getRecentListings
+      tags: [listings]
+      summary: Get recently added listings
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: number
+            default: 12
+      responses:
+        "200":
+          description: Recent listings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Listing"
+
+  /listings/summary:
+    get:
+      operationId: getListingsSummary
+      tags: [listings]
+      summary: Get listing counts grouped by vehicle type and top makes
+      responses:
+        "200":
+          description: Summary stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListingsSummary"
+
+  /listings/makes:
+    get:
+      operationId: getListingMakes
+      tags: [listings]
+      summary: Get distinct vehicle makes in active listings
+      parameters:
+        - name: vehicleType
+          in: query
+          schema:
+            type: string
+            enum: [car, van, motorbike, ev]
+      responses:
+        "200":
+          description: List of makes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+
+  /listings/my:
+    get:
+      operationId: getMyListings
+      tags: [listings]
+      summary: Get current user's own listings
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, live, rejected, all]
+            default: all
+        - name: page
+          in: query
+          schema:
+            type: number
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: number
+            default: 20
+      responses:
+        "200":
+          description: My listings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListingPage"
+
+  /listings/{listingId}:
+    get:
+      operationId: getListing
+      tags: [listings]
+      summary: Get a single listing by ID
+      parameters:
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Listing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Listing"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    patch:
+      operationId: updateListing
+      tags: [listings]
+      summary: Update a listing
+      parameters:
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListingUpdate"
+      responses:
+        "200":
+          description: Updated listing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Listing"
+
+    delete:
+      operationId: deleteListing
+      tags: [listings]
+      summary: Delete a listing
+      parameters:
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /listings/{listingId}/images:
+    post:
+      operationId: addListingImage
+      tags: [listings]
+      summary: Add image URL to a listing
+      parameters:
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListingImageInput"
+      responses:
+        "200":
+          description: Updated listing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Listing"
+
+  /listings/{listingId}/view:
+    post:
+      operationId: incrementListingView
+      tags: [listings]
+      summary: Increment view count for a listing
+      parameters:
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: View registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  # ── DEALERS ───────────────────────────────────────────────────────────────
+  /dealers:
+    get:
+      operationId: getDealers
+      tags: [dealers]
+      summary: List approved dealerships
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: number
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: number
+            default: 20
+        - name: location
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Dealers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DealerPage"
+
+    post:
+      operationId: createDealer
+      tags: [dealers]
+      summary: Register a new dealership
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DealerInput"
+      responses:
+        "201":
+          description: Created dealer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dealer"
+
+  /dealers/featured:
+    get:
+      operationId: getFeaturedDealers
+      tags: [dealers]
+      summary: Get featured dealerships for homepage
+      responses:
+        "200":
+          description: Featured dealers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Dealer"
+
+  /dealers/my:
+    get:
+      operationId: getMyDealer
+      tags: [dealers]
+      summary: Get current user's dealership
+      responses:
+        "200":
+          description: My dealer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dealer"
+        "404":
+          description: No dealer for this user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /dealers/{dealerId}:
+    get:
+      operationId: getDealer
+      tags: [dealers]
+      summary: Get dealer storefront
+      parameters:
+        - name: dealerId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Dealer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dealer"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    patch:
+      operationId: updateDealer
+      tags: [dealers]
+      summary: Update dealership info
+      parameters:
+        - name: dealerId
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DealerUpdate"
+      responses:
+        "200":
+          description: Updated dealer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dealer"
+
+  /dealers/{dealerId}/listings:
+    get:
+      operationId: getDealerListings
+      tags: [dealers]
+      summary: Get listings for a dealership
+      parameters:
+        - name: dealerId
+          in: path
+          required: true
+          schema:
+            type: number
+        - name: page
+          in: query
+          schema:
+            type: number
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: number
+            default: 20
+      responses:
+        "200":
+          description: Listings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListingPage"
+
+  /dealers/{dealerId}/stats:
+    get:
+      operationId: getDealerStats
+      tags: [dealers]
+      summary: Get dealer stats (views, listings, active vs pending)
+      parameters:
+        - name: dealerId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Dealer stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DealerStats"
+
+  /dealers/{dealerId}/staff:
+    post:
+      operationId: addDealerStaff
+      tags: [dealers]
+      summary: Add a staff member to a dealership
+      parameters:
+        - name: dealerId
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DealerStaffInput"
+      responses:
+        "201":
+          description: Staff added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DealerStaffMember"
+
+  /dealers/{dealerId}/staff/{staffId}:
+    delete:
+      operationId: removeDealerStaff
+      tags: [dealers]
+      summary: Remove a staff member from a dealership
+      parameters:
+        - name: dealerId
+          in: path
+          required: true
+          schema:
+            type: number
+        - name: staffId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Staff removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  # ── PAYMENTS ──────────────────────────────────────────────────────────────
+  /payments/listing-fee:
+    post:
+      operationId: payListingFee
+      tags: [payments]
+      summary: Pay the 10,000 XOF listing fee to activate a pending listing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListingFeeInput"
+      responses:
+        "200":
+          description: Payment recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+
+  /payments/premium:
+    post:
+      operationId: payPremiumFeature
+      tags: [payments]
+      summary: Pay for premium placement (sponsored banner or top of category)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PremiumFeatureInput"
+      responses:
+        "200":
+          description: Premium feature activated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+
+  /payments/my:
+    get:
+      operationId: getMyPayments
+      tags: [payments]
+      summary: Get current user's payment history
+      responses:
+        "200":
+          description: Payments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Payment"
+
+  # ── ADMIN ─────────────────────────────────────────────────────────────────
+  /admin/listings:
+    get:
+      operationId: adminGetListings
+      tags: [admin]
+      summary: Admin — list all listings with status filter
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, live, rejected, all]
+            default: pending
+        - name: page
+          in: query
+          schema:
+            type: number
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: number
+            default: 30
+      responses:
+        "200":
+          description: All listings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListingPage"
+
+  /admin/listings/{listingId}/status:
+    patch:
+      operationId: adminUpdateListingStatus
+      tags: [admin]
+      summary: Admin — approve or reject a listing
+      parameters:
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListingStatusUpdate"
+      responses:
+        "200":
+          description: Updated listing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Listing"
+
+  /admin/users:
+    get:
+      operationId: adminGetUsers
+      tags: [admin]
+      summary: Admin — list all users
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: number
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: number
+            default: 30
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Users
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPage"
+
+  /admin/users/{userId}:
+    patch:
+      operationId: adminUpdateUser
+      tags: [admin]
+      summary: Admin — update a user (ban, set role, etc.)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminUserUpdate"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /admin/dealers:
+    get:
+      operationId: adminGetDealers
+      tags: [admin]
+      summary: Admin — list all dealerships with status filter
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, approved, rejected, all]
+            default: pending
+        - name: page
+          in: query
+          schema:
+            type: number
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: number
+            default: 30
+      responses:
+        "200":
+          description: Dealers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DealerPage"
+
+  /admin/dealers/{dealerId}/status:
+    patch:
+      operationId: adminUpdateDealerStatus
+      tags: [admin]
+      summary: Admin — approve or reject a dealership
+      parameters:
+        - name: dealerId
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DealerStatusUpdate"
+      responses:
+        "200":
+          description: Updated dealer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dealer"
+
+  /admin/stats:
+    get:
+      operationId: adminGetStats
+      tags: [admin]
+      summary: Admin — dashboard stats overview
+      responses:
+        "200":
+          description: Admin stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStats"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    SuccessResponse:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+
+    # ── AUTH SCHEMAS ──────────────────────────────────────────────────────
+    OtpRequest:
+      type: object
+      required: [phone]
+      properties:
+        phone:
+          type: string
+          description: Phone number in E.164 format, e.g. +22670000000
+
+    OtpRequestResult:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+
+    OtpVerify:
+      type: object
+      required: [phone, otp]
+      properties:
+        phone:
+          type: string
+        otp:
+          type: string
+
+    AuthResult:
+      type: object
+      required: [user, token]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        token:
+          type: string
+
+    # ── USER SCHEMAS ──────────────────────────────────────────────────────
+    User:
+      type: object
+      required: [id, phone, role, createdAt]
+      properties:
+        id:
+          type: number
+        phone:
+          type: string
+        name:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+        avatarUrl:
+          type: ["string", "null"]
+        role:
+          type: string
+          enum: [user, admin]
+        isBanned:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    UserUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        avatarUrl:
+          type: string
+
+    AdminUserUpdate:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [user, admin]
+        isBanned:
+          type: boolean
+        name:
+          type: string
+
+    UserPage:
+      type: object
+      required: [items, total, page, limit]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+        total:
+          type: number
+        page:
+          type: number
+        limit:
+          type: number
+
+    # ── LISTING SCHEMAS ───────────────────────────────────────────────────
+    Listing:
+      type: object
+      required: [id, userId, title, make, model, year, price, vehicleType, condition, status, createdAt]
+      properties:
+        id:
+          type: number
+        userId:
+          type: number
+        dealerId:
+          type: ["integer", "null"]
+        title:
+          type: string
+        make:
+          type: string
+        model:
+          type: string
+        year:
+          type: number
+        price:
+          type: number
+          description: Price in XOF CFA
+        mileage:
+          type: ["integer", "null"]
+          description: Mileage in km
+        location:
+          type: string
+        vehicleType:
+          type: string
+          enum: [car, van, motorbike, ev]
+        condition:
+          type: string
+          enum: [new, used]
+        description:
+          type: ["string", "null"]
+        images:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [pending, live, rejected]
+        isFeatured:
+          type: boolean
+        isTopCategory:
+          type: boolean
+        featuredUntil:
+          type: ["string", "null"]
+          format: date-time
+        views:
+          type: number
+        rejectionReason:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        seller:
+          $ref: "#/components/schemas/User"
+        dealer:
+          type: ["object", "null"]
+          properties:
+            id:
+              type: number
+            name:
+              type: string
+            logoUrl:
+              type: ["string", "null"]
+
+    ListingInput:
+      type: object
+      required: [title, make, model, year, price, vehicleType, condition, location]
+      properties:
+        title:
+          type: string
+          minLength: 3
+        make:
+          type: string
+        model:
+          type: string
+        year:
+          type: number
+          minimum: 1900
+        price:
+          type: number
+          minimum: 0
+          description: Price in XOF CFA
+        mileage:
+          type: number
+          minimum: 0
+        location:
+          type: string
+        vehicleType:
+          type: string
+          enum: [car, van, motorbike, ev]
+        condition:
+          type: string
+          enum: [new, used]
+        description:
+          type: string
+        images:
+          type: array
+          items:
+            type: string
+        dealerId:
+          type: number
+
+    ListingUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        make:
+          type: string
+        model:
+          type: string
+        year:
+          type: number
+        price:
+          type: number
+        mileage:
+          type: number
+        location:
+          type: string
+        vehicleType:
+          type: string
+          enum: [car, van, motorbike, ev]
+        condition:
+          type: string
+          enum: [new, used]
+        description:
+          type: string
+        images:
+          type: array
+          items:
+            type: string
+
+    ListingStatusUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [live, rejected]
+        rejectionReason:
+          type: string
+
+    ListingImageInput:
+      type: object
+      required: [imageUrl]
+      properties:
+        imageUrl:
+          type: string
+
+    ListingPage:
+      type: object
+      required: [items, total, page, limit]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Listing"
+        total:
+          type: number
+        page:
+          type: number
+        limit:
+          type: number
+
+    ListingsSummary:
+      type: object
+      required: [totalListings, byType, topMakes, recentCount]
+      properties:
+        totalListings:
+          type: number
+        byType:
+          type: array
+          items:
+            type: object
+            required: [type, count]
+            properties:
+              type:
+                type: string
+              count:
+                type: number
+        topMakes:
+          type: array
+          items:
+            type: object
+            required: [make, count]
+            properties:
+              make:
+                type: string
+              count:
+                type: number
+        recentCount:
+          type: number
+          description: Listings added in last 24h
+
+    # ── DEALER SCHEMAS ────────────────────────────────────────────────────
+    Dealer:
+      type: object
+      required: [id, userId, name, status, createdAt]
+      properties:
+        id:
+          type: number
+        userId:
+          type: number
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        logoUrl:
+          type: ["string", "null"]
+        coverUrl:
+          type: ["string", "null"]
+        address:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+        licenseNumber:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        plan:
+          type: string
+          enum: [basic, premium]
+        isFeatured:
+          type: boolean
+        totalListings:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+
+    DealerInput:
+      type: object
+      required: [name, phone, address, city]
+      properties:
+        name:
+          type: string
+          minLength: 2
+        description:
+          type: string
+        logoUrl:
+          type: string
+        coverUrl:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        licenseNumber:
+          type: string
+
+    DealerUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        logoUrl:
+          type: string
+        coverUrl:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        licenseNumber:
+          type: string
+
+    DealerStatusUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [approved, rejected]
+        rejectionReason:
+          type: string
+
+    DealerPage:
+      type: object
+      required: [items, total, page, limit]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Dealer"
+        total:
+          type: number
+        page:
+          type: number
+        limit:
+          type: number
+
+    DealerStaffInput:
+      type: object
+      required: [phone, role]
+      properties:
+        phone:
+          type: string
+          description: Phone number of the user to add as staff
+        role:
+          type: string
+          enum: [seller, manager]
+
+    DealerStaffMember:
+      type: object
+      required: [id, dealerId, userId, role]
+      properties:
+        id:
+          type: number
+        dealerId:
+          type: number
+        userId:
+          type: number
+        role:
+          type: string
+          enum: [seller, manager]
+        user:
+          $ref: "#/components/schemas/User"
+
+    DealerStats:
+      type: object
+      required: [totalListings, liveListings, pendingListings, totalViews]
+      properties:
+        totalListings:
+          type: number
+        liveListings:
+          type: number
+        pendingListings:
+          type: number
+        rejectedListings:
+          type: number
+        totalViews:
+          type: number
+
+    # ── PAYMENT SCHEMAS ───────────────────────────────────────────────────
+    Payment:
+      type: object
+      required: [id, userId, type, amount, currency, status, createdAt]
+      properties:
+        id:
+          type: number
+        userId:
+          type: number
+        listingId:
+          type: ["integer", "null"]
+        type:
+          type: string
+          enum: [listing_fee, sponsored_banner, top_category]
+        amount:
+          type: number
+          description: Amount in XOF CFA
+        currency:
+          type: string
+          default: XOF
+        status:
+          type: string
+          enum: [pending, completed, failed]
+        reference:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    ListingFeeInput:
+      type: object
+      required: [listingId, reference]
+      properties:
+        listingId:
+          type: number
+        reference:
+          type: string
+          description: Payment reference/proof from mobile money provider
+
+    PremiumFeatureInput:
+      type: object
+      required: [listingId, featureType, reference]
+      properties:
+        listingId:
+          type: number
+        featureType:
+          type: string
+          enum: [sponsored_banner, top_category]
+        durationDays:
+          type: number
+          default: 7
+        reference:
+          type: string
+          description: Payment reference/proof
+
+    # ── ADMIN SCHEMAS ─────────────────────────────────────────────────────
+    AdminStats:
+      type: object
+      required: [totalUsers, totalListings, pendingListings, liveListings, totalDealers, pendingDealers, totalRevenue]
+      properties:
+        totalUsers:
+          type: number
+        totalListings:
+          type: number
+        pendingListings:
+          type: number
+        liveListings:
+          type: number
+        rejectedListings:
+          type: number
+        totalDealers:
+          type: number
+        pendingDealers:
+          type: number
+        approvedDealers:
+          type: number
+        totalRevenue:
+          type: number
+          description: Total revenue in XOF CFA
+        revenueThisMonth:
+          type: number
+        newUsersThisWeek:
+          type: number
+        listingsByType:
+          type: array
+          items:
+            type: object
+            required: [type, count]
+            properties:
+              type:
+                type: string
+              count:
+                type: number

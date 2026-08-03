@@ -1,0 +1,292 @@
+import { Router, type IRouter } from "express";
+import { eq, and, desc, asc, sql, like, gte, lte, count } from "drizzle-orm";
+import { db, listingsTable, usersTable, dealersTable } from "@workspace/db";
+import {
+  CreateListingBody,
+  UpdateListingBody,
+  AddListingImageBody,
+} from "@workspace/api-zod";
+import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
+
+const router: IRouter = Router();
+
+function formatListing(listing: typeof listingsTable.$inferSelect, seller?: typeof usersTable.$inferSelect | null, dealer?: typeof dealersTable.$inferSelect | null) {
+  return {
+    ...listing,
+    seller: seller
+      ? { id: seller.id, phone: seller.phone, name: seller.name, email: seller.email, avatarUrl: seller.avatarUrl, role: seller.role, isBanned: seller.isBanned, createdAt: seller.createdAt }
+      : undefined,
+    dealer: dealer
+      ? { id: dealer.id, name: dealer.name, logoUrl: dealer.logoUrl }
+      : null,
+  };
+}
+
+// GET /listings/featured — MUST come before /:id
+router.get("/listings/featured", async (req, res): Promise<void> => {
+  const now = new Date();
+  const listings = await db
+    .select({ listing: listingsTable, seller: usersTable, dealer: dealersTable })
+    .from(listingsTable)
+    .leftJoin(usersTable, eq(listingsTable.userId, usersTable.id))
+    .leftJoin(dealersTable, eq(listingsTable.dealerId, dealersTable.id))
+    .where(and(eq(listingsTable.status, "live"), eq(listingsTable.isFeatured, true), gte(listingsTable.featuredUntil, now)))
+    .orderBy(desc(listingsTable.createdAt))
+    .limit(10);
+
+  res.json(listings.map(r => formatListing(r.listing, r.seller, r.dealer)));
+});
+
+// GET /listings/recent
+router.get("/listings/recent", async (req, res): Promise<void> => {
+  const limit = Math.min(50, Math.max(1, parseInt(String(req.query.limit ?? "12"), 10)));
+  const listings = await db
+    .select({ listing: listingsTable, seller: usersTable, dealer: dealersTable })
+    .from(listingsTable)
+    .leftJoin(usersTable, eq(listingsTable.userId, usersTable.id))
+    .leftJoin(dealersTable, eq(listingsTable.dealerId, dealersTable.id))
+    .where(eq(listingsTable.status, "live"))
+    .orderBy(desc(listingsTable.createdAt))
+    .limit(limit);
+
+  res.json(listings.map(r => formatListing(r.listing, r.seller, r.dealer)));
+});
+
+// GET /listings/summary
+router.get("/listings/summary", async (req, res): Promise<void> => {
+  const [total] = await db.select({ count: count() }).from(listingsTable).where(eq(listingsTable.status, "live"));
+
+  const byType = await db
+    .select({ type: listingsTable.vehicleType, count: count() })
+    .from(listingsTable)
+    .where(eq(listingsTable.status, "live"))
+    .groupBy(listingsTable.vehicleType);
+
+  const topMakes = await db
+    .select({ make: listingsTable.make, count: count() })
+    .from(listingsTable)
+    .where(eq(listingsTable.status, "live"))
+    .groupBy(listingsTable.make)
+    .orderBy(desc(count()))
+    .limit(10);
+
+  const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const [recent] = await db.select({ count: count() }).from(listingsTable)
+    .where(and(eq(listingsTable.status, "live"), gte(listingsTable.createdAt, yesterday)));
+
+  res.json({
+    totalListings: Number(total.count),
+    byType: byType.map(r => ({ type: r.type, count: Number(r.count) })),
+    topMakes: topMakes.map(r => ({ make: r.make, count: Number(r.count) })),
+    recentCount: Number(recent.count),
+  });
+});
+
+// GET /listings/makes
+router.get("/listings/makes", async (req, res): Promise<void> => {
+  const vehicleType = req.query.vehicleType as string | undefined;
+  const rows = await db
+    .selectDistinct({ make: listingsTable.make })
+    .from(listingsTable)
+    .where(and(
+      eq(listingsTable.status, "live"),
+      vehicleType ? eq(listingsTable.vehicleType, vehicleType as "car" | "van" | "motorbike" | "ev") : undefined,
+    ))
+    .orderBy(asc(listingsTable.make));
+
+  res.json(rows.map(r => r.make));
+});
+
+// GET /listings/my
+router.get("/listings/my", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const status = (req.query.status as string) ?? "all";
+  const page = Math.max(1, parseInt(String(req.query.page ?? "1"), 10));
+  const limit = Math.min(50, Math.max(1, parseInt(String(req.query.limit ?? "20"), 10)));
+  const offset = (page - 1) * limit;
+
+  const statusFilter = status !== "all"
+    ? eq(listingsTable.status, status as "pending" | "live" | "rejected")
+    : undefined;
+
+  const where = and(eq(listingsTable.userId, user.id), statusFilter);
+
+  const [listings, [{ cnt }]] = await Promise.all([
+    db.select().from(listingsTable).where(where).orderBy(desc(listingsTable.createdAt)).limit(limit).offset(offset),
+    db.select({ cnt: count() }).from(listingsTable).where(where),
+  ]);
+
+  res.json({ items: listings, total: Number(cnt), page, limit });
+});
+
+// GET /listings — main browse
+router.get("/listings", async (req, res): Promise<void> => {
+  const { vehicleType, make, model, minPrice, maxPrice, minYear, maxYear, condition, location, dealerId, sort } = req.query;
+  const page = Math.max(1, parseInt(String(req.query.page ?? "1"), 10));
+  const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit ?? "20"), 10)));
+  const offset = (page - 1) * limit;
+
+  const conditions = [
+    eq(listingsTable.status, "live"),
+    vehicleType ? eq(listingsTable.vehicleType, vehicleType as "car" | "van" | "motorbike" | "ev") : undefined,
+    make ? eq(listingsTable.make, String(make)) : undefined,
+    model ? like(listingsTable.model, `%${String(model)}%`) : undefined,
+    minPrice ? gte(listingsTable.price, parseInt(String(minPrice), 10)) : undefined,
+    maxPrice ? lte(listingsTable.price, parseInt(String(maxPrice), 10)) : undefined,
+    minYear ? gte(listingsTable.year, parseInt(String(minYear), 10)) : undefined,
+    maxYear ? lte(listingsTable.year, parseInt(String(maxYear), 10)) : undefined,
+    condition ? eq(listingsTable.condition, condition as "new" | "used") : undefined,
+    location ? like(listingsTable.location, `%${String(location)}%`) : undefined,
+    dealerId ? eq(listingsTable.dealerId, parseInt(String(dealerId), 10)) : undefined,
+  ].filter(Boolean);
+
+  const where = and(...(conditions as Parameters<typeof and>));
+
+  let orderBy;
+  switch (sort) {
+    case "price_asc": orderBy = asc(listingsTable.price); break;
+    case "price_desc": orderBy = desc(listingsTable.price); break;
+    case "mileage_asc": orderBy = asc(listingsTable.mileage); break;
+    default: orderBy = desc(listingsTable.createdAt);
+  }
+
+  const [listings, [{ cnt }]] = await Promise.all([
+    db.select({ listing: listingsTable, seller: usersTable, dealer: dealersTable })
+      .from(listingsTable)
+      .leftJoin(usersTable, eq(listingsTable.userId, usersTable.id))
+      .leftJoin(dealersTable, eq(listingsTable.dealerId, dealersTable.id))
+      .where(where).orderBy(orderBy).limit(limit).offset(offset),
+    db.select({ cnt: count() }).from(listingsTable).where(where),
+  ]);
+
+  res.json({
+    items: listings.map(r => formatListing(r.listing, r.seller, r.dealer)),
+    total: Number(cnt),
+    page,
+    limit,
+  });
+});
+
+// POST /listings
+router.post("/listings", requireAuth, async (req, res): Promise<void> => {
+  const parsed = CreateListingBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const user = (req as AuthenticatedRequest).user;
+  const data = parsed.data;
+
+  const [listing] = await db
+    .insert(listingsTable)
+    .values({
+      userId: user.id,
+      dealerId: data.dealerId ?? null,
+      title: data.title,
+      make: data.make,
+      model: data.model,
+      year: data.year,
+      price: data.price,
+      mileage: data.mileage ?? null,
+      location: data.location,
+      vehicleType: data.vehicleType,
+      condition: data.condition,
+      description: data.description ?? null,
+      images: data.images ?? [],
+      status: "pending",
+    })
+    .returning();
+
+  res.status(201).json(formatListing(listing));
+});
+
+// GET /listings/:id
+router.get("/listings/:listingId", async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.listingId) ? req.params.listingId[0] : req.params.listingId;
+  const listingId = parseInt(raw, 10);
+  if (isNaN(listingId)) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  const [row] = await db
+    .select({ listing: listingsTable, seller: usersTable, dealer: dealersTable })
+    .from(listingsTable)
+    .leftJoin(usersTable, eq(listingsTable.userId, usersTable.id))
+    .leftJoin(dealersTable, eq(listingsTable.dealerId, dealersTable.id))
+    .where(eq(listingsTable.id, listingId))
+    .limit(1);
+
+  if (!row) { res.status(404).json({ error: "Listing not found" }); return; }
+  res.json(formatListing(row.listing, row.seller, row.dealer));
+});
+
+// PATCH /listings/:id
+router.patch("/listings/:listingId", requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.listingId) ? req.params.listingId[0] : req.params.listingId;
+  const listingId = parseInt(raw, 10);
+  if (isNaN(listingId)) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  const parsed = UpdateListingBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+  const [existing] = await db.select().from(listingsTable).where(eq(listingsTable.id, listingId)).limit(1);
+  if (!existing) { res.status(404).json({ error: "Listing not found" }); return; }
+  if (existing.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+
+  const updates = parsed.data;
+  const [updated] = await db.update(listingsTable)
+    .set({ ...updates, status: "pending" }) // Re-submit for review on edit
+    .where(eq(listingsTable.id, listingId))
+    .returning();
+
+  res.json(formatListing(updated));
+});
+
+// DELETE /listings/:id
+router.delete("/listings/:listingId", requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.listingId) ? req.params.listingId[0] : req.params.listingId;
+  const listingId = parseInt(raw, 10);
+  if (isNaN(listingId)) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+  const [existing] = await db.select().from(listingsTable).where(eq(listingsTable.id, listingId)).limit(1);
+  if (!existing) { res.status(404).json({ error: "Listing not found" }); return; }
+  if (existing.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+
+  await db.delete(listingsTable).where(eq(listingsTable.id, listingId));
+  res.json({ success: true });
+});
+
+// POST /listings/:id/images
+router.post("/listings/:listingId/images", requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.listingId) ? req.params.listingId[0] : req.params.listingId;
+  const listingId = parseInt(raw, 10);
+  if (isNaN(listingId)) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  const parsed = AddListingImageBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+  const [existing] = await db.select().from(listingsTable).where(eq(listingsTable.id, listingId)).limit(1);
+  if (!existing) { res.status(404).json({ error: "Listing not found" }); return; }
+  if (existing.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+
+  const updatedImages = [...(existing.images ?? []), parsed.data.imageUrl];
+  const [updated] = await db.update(listingsTable).set({ images: updatedImages }).where(eq(listingsTable.id, listingId)).returning();
+  res.json(formatListing(updated));
+});
+
+// POST /listings/:id/view
+router.post("/listings/:listingId/view", async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.listingId) ? req.params.listingId[0] : req.params.listingId;
+  const listingId = parseInt(raw, 10);
+  if (isNaN(listingId)) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  await db.update(listingsTable)
+    .set({ views: sql`${listingsTable.views} + 1` })
+    .where(eq(listingsTable.id, listingId));
+
+  res.json({ success: true });
+});
+
+export default router;

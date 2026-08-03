@@ -1,0 +1,46 @@
+import {
+  pgTable,
+  serial,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  pgEnum,
+} from "drizzle-orm/pg-core";
+import { usersTable } from "./users";
+import { dealersTable } from "./dealers";
+
+export const vehicleTypeEnum = pgEnum("vehicle_type", ["car", "van", "motorbike", "ev"]);
+export const conditionEnum = pgEnum("condition", ["new", "used"]);
+export const listingStatusEnum = pgEnum("listing_status", ["pending", "live", "rejected"]);
+
+export const listingsTable = pgTable("listings", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .notNull()
+    .references(() => usersTable.id, { onDelete: "cascade" }),
+  dealerId: integer("dealer_id").references(() => dealersTable.id, {
+    onDelete: "set null",
+  }),
+  title: text("title").notNull(),
+  make: text("make").notNull(),
+  model: text("model").notNull(),
+  year: integer("year").notNull(),
+  price: integer("price").notNull(),
+  mileage: integer("mileage"),
+  location: text("location").notNull(),
+  vehicleType: vehicleTypeEnum("vehicle_type").notNull(),
+  condition: conditionEnum("condition").notNull(),
+  description: text("description"),
+  images: text("images").array().notNull().default([]),
+  status: listingStatusEnum("status").notNull().default("pending"),
+  isFeatured: boolean("is_featured").notNull().default(false),
+  isTopCategory: boolean("is_top_category").notNull().default(false),
+  featuredUntil: timestamp("featured_until"),
+  views: integer("views").notNull().default(0),
+  rejectionReason: text("rejection_reason"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export type InsertListing = typeof listingsTable.$inferInsert;
+export type Listing = typeof listingsTable.$inferSelect;
