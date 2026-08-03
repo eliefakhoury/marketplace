@@ -1519,3 +1519,112 @@ export const GetStorageObjectParams = zod.object({
 })
 
 export const GetStorageObjectResponse = zod.unknown()
+
+
+/**
+ * @summary Start or resume a conversation about a listing (idempotent)
+ */
+export const StartConversationBody = zod.object({
+  "listingId": zod.number()
+})
+
+export const StartConversationResponse = zod.object({
+  "id": zod.number(),
+  "listingId": zod.number(),
+  "buyerId": zod.number(),
+  "sellerId": zod.number(),
+  "lastMessageAt": zod.string(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary List all conversations for the current user (as buyer or seller)
+ */
+export const GetConversationsResponseItem = zod.object({
+  "id": zod.number(),
+  "listingId": zod.number(),
+  "buyerId": zod.number(),
+  "sellerId": zod.number(),
+  "lastMessageAt": zod.string(),
+  "createdAt": zod.string(),
+  "unreadCount": zod.number(),
+  "listing": zod.object({
+  "title": zod.string().optional(),
+  "images": zod.array(zod.string()).optional()
+}).nullish(),
+  "otherUser": zod.object({
+  "id": zod.number().optional(),
+  "name": zod.string().nullish()
+}).nullish(),
+  "lastMessage": zod.object({
+  "body": zod.string().optional(),
+  "createdAt": zod.string().optional()
+}).nullish()
+})
+export const GetConversationsResponse = zod.array(GetConversationsResponseItem)
+
+
+/**
+ * @summary Get all messages in a conversation thread
+ */
+export const GetConversationMessagesParams = zod.object({
+  "conversationId": zod.coerce.number()
+})
+
+export const GetConversationMessagesResponseItem = zod.object({
+  "id": zod.number(),
+  "conversationId": zod.number(),
+  "senderId": zod.number(),
+  "body": zod.string(),
+  "readAt": zod.string().nullish(),
+  "createdAt": zod.string()
+})
+export const GetConversationMessagesResponse = zod.array(GetConversationMessagesResponseItem)
+
+
+/**
+ * @summary Send a message in a conversation
+ */
+export const SendMessageParams = zod.object({
+  "conversationId": zod.coerce.number()
+})
+
+export const SendMessageBody = zod.object({
+  "body": zod.string()
+})
+
+export const SendMessageResponse = zod.object({
+  "id": zod.number(),
+  "conversationId": zod.number(),
+  "senderId": zod.number(),
+  "body": zod.string(),
+  "readAt": zod.string().nullish(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Mark all unread messages in a conversation as read
+ */
+export const MarkConversationReadParams = zod.object({
+  "conversationId": zod.coerce.number()
+})
+
+export const MarkConversationReadResponse = zod.object({
+  "success": zod.boolean()
+})
+
+
+/**
+ * @summary Initiate a masked VoIP call session via Twilio Proxy
+ */
+export const InitiateCallParams = zod.object({
+  "conversationId": zod.coerce.number()
+})
+
+export const InitiateCallResponse = zod.object({
+  "sessionSid": zod.string(),
+  "dialNumber": zod.string().describe('The proxy number this user should dial — specific to the caller'),
+  "expiresAt": zod.string()
+})

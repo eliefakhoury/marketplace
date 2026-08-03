@@ -24,6 +24,8 @@ tags:
     description: Admin operations
   - name: storage
     description: Object storage upload and serving endpoints.
+  - name: conversations
+    description: In-app messaging between buyers and sellers
 
 paths:
   /healthz:
@@ -1112,6 +1114,129 @@ paths:
         '404':
           description: Object not found.
 
+  # ── CONVERSATIONS ─────────────────────────────────────────────────────────
+  /conversations:
+    post:
+      operationId: startConversation
+      tags: [conversations]
+      summary: Start or resume a conversation about a listing (idempotent)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartConversationInput"
+      responses:
+        "200":
+          description: Existing conversation returned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversation"
+        "201":
+          description: New conversation created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversation"
+
+    get:
+      operationId: getConversations
+      tags: [conversations]
+      summary: List all conversations for the current user (as buyer or seller)
+      responses:
+        "200":
+          description: Conversations with enriched data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConversationListItem"
+
+  /conversations/{conversationId}/messages:
+    get:
+      operationId: getConversationMessages
+      tags: [conversations]
+      summary: Get all messages in a conversation thread
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Message"
+
+    post:
+      operationId: sendMessage
+      tags: [conversations]
+      summary: Send a message in a conversation
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMessageInput"
+      responses:
+        "201":
+          description: Sent message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  /conversations/{conversationId}/read:
+    put:
+      operationId: markConversationRead
+      tags: [conversations]
+      summary: Mark all unread messages in a conversation as read
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Marked read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /conversations/{conversationId}/call:
+    post:
+      operationId: initiateCall
+      tags: [conversations]
+      summary: Initiate a masked VoIP call session via Twilio Proxy
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Masked call session details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallSessionResult"
+
 components:
   schemas:
     HealthStatus:
@@ -1664,6 +1789,114 @@ components:
           type: number
         totalViews:
           type: number
+
+    # ── CONVERSATION SCHEMAS ──────────────────────────────────────────────
+    Conversation:
+      type: object
+      required: [id, listingId, buyerId, sellerId, lastMessageAt, createdAt]
+      properties:
+        id:
+          type: number
+        listingId:
+          type: number
+        buyerId:
+          type: number
+        sellerId:
+          type: number
+        lastMessageAt:
+          type: string
+        createdAt:
+          type: string
+
+    ConversationListItem:
+      type: object
+      required: [id, listingId, buyerId, sellerId, lastMessageAt, createdAt, unreadCount]
+      properties:
+        id:
+          type: number
+        listingId:
+          type: number
+        buyerId:
+          type: number
+        sellerId:
+          type: number
+        lastMessageAt:
+          type: string
+        createdAt:
+          type: string
+        unreadCount:
+          type: number
+        listing:
+          type: object
+          nullable: true
+          properties:
+            title:
+              type: string
+            images:
+              type: array
+              items:
+                type: string
+        otherUser:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: number
+            name:
+              type: string
+              nullable: true
+        lastMessage:
+          type: object
+          nullable: true
+          properties:
+            body:
+              type: string
+            createdAt:
+              type: string
+
+    Message:
+      type: object
+      required: [id, conversationId, senderId, body, createdAt]
+      properties:
+        id:
+          type: number
+        conversationId:
+          type: number
+        senderId:
+          type: number
+        body:
+          type: string
+        readAt:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+
+    StartConversationInput:
+      type: object
+      required: [listingId]
+      properties:
+        listingId:
+          type: number
+
+    SendMessageInput:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+
+    CallSessionResult:
+      type: object
+      required: [sessionSid, dialNumber, expiresAt]
+      properties:
+        sessionSid:
+          type: string
+        dialNumber:
+          type: string
+          description: The proxy number this user should dial — specific to the caller
+        expiresAt:
+          type: string
 
     # ── PAYMENT SCHEMAS ───────────────────────────────────────────────────
     Payment:

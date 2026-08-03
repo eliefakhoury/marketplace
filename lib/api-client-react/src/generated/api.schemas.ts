@@ -498,6 +498,67 @@ export interface DealerStats {
   totalViews: number;
 }
 
+export interface Conversation {
+  id: number;
+  listingId: number;
+  buyerId: number;
+  sellerId: number;
+  lastMessageAt: string;
+  createdAt: string;
+}
+
+export type ConversationListItemListing = {
+  title?: string;
+  images?: string[];
+} | null;
+
+export type ConversationListItemOtherUser = {
+  id?: number;
+  name?: string | null;
+} | null;
+
+export type ConversationListItemLastMessage = {
+  body?: string;
+  createdAt?: string;
+} | null;
+
+export interface ConversationListItem {
+  id: number;
+  listingId: number;
+  buyerId: number;
+  sellerId: number;
+  lastMessageAt: string;
+  createdAt: string;
+  unreadCount: number;
+  listing?: ConversationListItemListing;
+  otherUser?: ConversationListItemOtherUser;
+  lastMessage?: ConversationListItemLastMessage;
+}
+
+export interface Message {
+  id: number;
+  conversationId: number;
+  senderId: number;
+  body: string;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+export interface StartConversationInput {
+  listingId: number;
+}
+
+export interface SendMessageInput {
+  body: string;
+}
+
+export interface CallSessionResult {
+  sessionSid: string;
+  /** The proxy number this user should dial — specific to the caller */
+  dialNumber: string;
+  expiresAt: string;
+}
+
 export type PaymentType = typeof PaymentType[keyof typeof PaymentType];
 
 

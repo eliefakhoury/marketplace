@@ -1,32 +1,80 @@
-import React, { useEffect } from 'react';
-import { useParams } from 'wouter';
-import { useGetListing, useIncrementListingView } from '@workspace/api-client-react';
+import React, { useEffect, useState } from 'react';
+import { useParams, useLocation } from 'wouter';
+import { useGetListing, useIncrementListingView, useStartConversation, useInitiateCall } from '@workspace/api-client-react';
+import { useAuth } from '@/hooks/useAuth';
 import PriceDisplay from '@/components/PriceDisplay';
-import { MapPin, Calendar, Gauge, Car, Phone, ShieldCheck, Settings } from 'lucide-react';
+import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { useToast } from '@/hooks/use-toast';
 
 export default function ListingDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const [, setLocation] = useLocation();
+  const { user, isAuthenticated } = useAuth();
+  const { toast } = useToast();
   const { data: listing, isLoading } = useGetListing(Number(id));
   const incrementView = useIncrementListingView();
+  const startConversation = useStartConversation();
+  const initiateCall = useInitiateCall();
+  const [callingConvId, setCallingConvId] = useState<number | null>(null);
 
   useEffect(() => {
-    if (id) {
-      incrementView.mutate({ id: Number(id) });
-    }
+    if (id) incrementView.mutate({ id: Number(id) });
   }, [id]);
 
-  if (isLoading) return <div className="p-8 text-center"><div className="animate-spin w-8 h-8 mx-auto border-2 border-primary rounded-full border-t-transparent"></div></div>;
+  if (isLoading) return (
+    <div className="p-8 text-center">
+      <div className="animate-spin w-8 h-8 mx-auto border-2 border-primary rounded-full border-t-transparent" />
+    </div>
+  );
   if (!listing) return <div className="p-8 text-center text-destructive">Annonce introuvable</div>;
 
   const images = listing.images?.length ? listing.images : ['https://placehold.co/800x600/eeeeee/aaaaaa?text=Pas+d%27image'];
+  const isOwner = isAuthenticated && user?.id === listing.userId;
+
+  const handleContact = async () => {
+    if (!isAuthenticated) { setLocation('/login'); return; }
+    try {
+      const conv = await startConversation.mutateAsync({ data: { listingId: listing.id } });
+      setLocation(`/messages/${conv.id}`);
+    } catch {
+      toast({ title: 'Erreur', description: "Impossible d'ouvrir la conversation", variant: 'destructive' });
+    }
+  };
+
+  const handleCall = async () => {
+    if (!isAuthenticated) { setLocation('/login'); return; }
+    try {
+      const conv = await startConversation.mutateAsync({ data: { listingId: listing.id } });
+      setCallingConvId(conv.id);
+      initiateCall.mutate(
+        { conversationId: conv.id },
+        {
+          onSuccess: (data) => {
+            setCallingConvId(null);
+            toast({
+              title: 'Session d\'appel créée',
+              description: `Appelez le ${data.dialNumber} — votre numéro restera masqué.`,
+            });
+          },
+          onError: () => {
+            setCallingConvId(null);
+            toast({ title: 'Appel masqué indisponible en mode dev', description: 'Configurez TWILIO_PROXY_SERVICE_SID pour activer.' });
+          },
+        },
+      );
+    } catch {
+      setCallingConvId(null);
+      toast({ title: 'Appel masqué', description: 'Service temporairement indisponible.' });
+    }
+  };
 
   return (
     <div className="container mx-auto px-4 py-8">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
-        {/* Left Column - Images & Details */}
+
+        {/* Left Column — Images & Details */}
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-card rounded-2xl overflow-hidden border">
             <div className="aspect-[4/3] bg-muted relative">
@@ -49,7 +97,7 @@ export default function ListingDetailPage() {
           </div>
         </div>
 
-        {/* Right Column - Price & Actions */}
+        {/* Right Column — Price & Actions */}
         <div className="space-y-6">
           <div className="bg-card rounded-2xl p-6 border shadow-sm sticky top-24">
             <div className="mb-4">
@@ -91,14 +139,40 @@ export default function ListingDetailPage() {
               </div>
             </div>
 
-            <Button className="w-full h-14 text-lg bg-[#25D366] hover:bg-[#128C7E] text-white" onClick={() => window.open(`https://wa.me/22500000000?text=Bonjour, je suis intéressé par votre annonce: ${listing.title}`, '_blank')}>
-              <Phone className="w-5 h-5 mr-2" />
-              Contacter sur WhatsApp
-            </Button>
-            
+            {isOwner ? (
+              <p className="text-sm text-center text-muted-foreground py-2">C'est votre annonce</p>
+            ) : (
+              <div className="space-y-3">
+                <Button
+                  className="w-full h-12 text-base bg-primary text-primary-foreground hover:bg-primary/90"
+                  onClick={handleContact}
+                  disabled={startConversation.isPending}
+                >
+                  {startConversation.isPending
+                    ? <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    : <MessageCircle className="w-4 h-4 mr-2" />
+                  }
+                  Envoyer un message
+                </Button>
+
+                <Button
+                  variant="outline"
+                  className="w-full h-12 text-base"
+                  onClick={handleCall}
+                  disabled={callingConvId !== null}
+                >
+                  {callingConvId !== null
+                    ? <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    : <Phone className="w-4 h-4 mr-2" />
+                  }
+                  Appel masqué
+                </Button>
+              </div>
+            )}
+
             <div className="mt-4 flex items-center justify-center gap-2 text-sm text-muted-foreground">
               <ShieldCheck className="w-4 h-4 text-primary" />
-              Paiement sécurisé recommandé
+              Numéros masqués — votre vie privée est protégée
             </div>
           </div>
         </div>
