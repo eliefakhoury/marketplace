@@ -150,6 +150,8 @@ export interface Listing {
   /** @nullable */
   description?: string | null;
   images?: string[];
+  /** List of vehicle option codes (e.g. aircon, abs, leather) */
+  features?: string[];
   /**
      * Serving URL of the uploaded video (e.g. /api/storage/objects/...)
      * @nullable
@@ -232,6 +234,8 @@ export interface ListingInput {
   condition: ListingInputCondition;
   description?: string;
   images?: string[];
+  /** List of vehicle option codes */
+  features?: string[];
   dealerId?: number;
 }
 

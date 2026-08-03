@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
+import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import {
   Dialog,
   DialogContent,
@@ -74,6 +75,9 @@ export default function SellModal({ open, onClose }: SellModalProps) {
     vehicleType: 'car', condition: 'used', description: '',
     durationDays: 30,
   });
+  const [features, setFeatures] = useState<string[]>([]);
+  const toggleFeature = (key: string) =>
+    setFeatures(f => f.includes(key) ? f.filter(x => x !== key) : [...f, key]);
   const [images, setImages] = useState<MediaFile[]>([]);
   const [video, setVideo] = useState<MediaFile | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -169,6 +173,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
             location: formData.location, vehicleType: formData.vehicleType as any,
             condition: formData.condition as any, description: formData.description,
             durationDays: formData.durationDays as any,
+            features,
           }
         }, { onSuccess: resolve, onError: reject });
       });
@@ -430,6 +435,40 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                     <Textarea rows={3} autoCapitalize="sentences" value={formData.description} onChange={e => setFormData(f => ({ ...f, description: e.target.value }))} placeholder="Équipements, historique, état général..." />
                   </div>
                 </div>
+              </div>
+
+              {/* ── OPTIONS & ÉQUIPEMENTS ─────────────────────────────────── */}
+              <div className="p-6 space-y-5">
+                <div>
+                  <h3 className="font-semibold">Options &amp; équipements</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">Sélectionnez tout ce qui est présent sur le véhicule.</p>
+                </div>
+                {VEHICLE_OPTIONS.map(group => (
+                  <div key={group.group} className="space-y-2">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{group.group}</p>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                      {group.options.map(opt => (
+                        <label key={opt.key} className="flex items-center gap-2.5 cursor-pointer group">
+                          <div
+                            onClick={() => toggleFeature(opt.key)}
+                            className={`w-4 h-4 rounded border-2 flex-shrink-0 flex items-center justify-center transition-colors ${
+                              features.includes(opt.key)
+                                ? 'bg-primary border-primary'
+                                : 'border-border group-hover:border-primary/50'
+                            }`}
+                          >
+                            {features.includes(opt.key) && (
+                              <svg className="w-2.5 h-2.5 text-primary-foreground" fill="none" viewBox="0 0 10 8">
+                                <path d="M1 4l3 3 5-6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                              </svg>
+                            )}
+                          </div>
+                          <span className="text-sm" onClick={() => toggleFeature(opt.key)}>{opt.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
 
             </div>

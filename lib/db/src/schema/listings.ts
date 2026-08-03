@@ -34,6 +34,7 @@ export const listingsTable = pgTable("listings", {
   condition: conditionEnum("condition").notNull(),
   description: text("description"),
   images: text("images").array().notNull().default([]),
+  features: text("features").array().notNull().default([]),
   videoUrl: text("video_url"),
   expiresAt: timestamp("expires_at"),
   status: listingStatusEnum("status").notNull().default("pending"),
