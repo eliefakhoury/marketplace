@@ -1,17 +1,20 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useLocation } from 'wouter';
-import { MapPin, Calendar, Gauge, Heart } from 'lucide-react';
+import { MapPin, Calendar, Gauge, Heart, MessageCircle, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import PriceDisplay from './PriceDisplay';
 import { useAuth } from '@/hooks/useAuth';
 import { useIsSaved, useSaveListing, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
+import { useStartConversation } from '@workspace/api-client-react';
 
 // Accept a flexible shape so it works with both full Listing objects and
 // the slimmer shapes returned by featured/recent/saved endpoints.
 interface ListingCardProps {
   listing: {
     id: number;
+    userId?: number;
     title: string;
     make: string;
     model: string;
@@ -30,11 +33,29 @@ interface ListingCardProps {
 
 export default function ListingCard({ listing, hideSave = false }: ListingCardProps) {
   const [, setLocation] = useLocation();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { toast } = useToast();
   const isSaved = useIsSaved(listing.id);
   const { mutate: save,   isPending: saving }   = useSaveListing();
   const { mutate: unsave, isPending: unsaving } = useUnsaveListing();
+  const startConversation = useStartConversation();
+  const [contacting, setContacting] = useState(false);
+
+  const isOwner = listing.userId != null && user?.id === listing.userId;
+
+  const handleContact = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!isAuthenticated) { setLocation('/login'); return; }
+    setContacting(true);
+    try {
+      const conv = await startConversation.mutateAsync({ data: { listingId: listing.id } });
+      setLocation(`/messages/${conv.id}`);
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible de démarrer la conversation.', variant: 'destructive' });
+    } finally {
+      setContacting(false);
+    }
+  };
 
   const mainImage =
     listing.images && listing.images.length > 0
@@ -127,6 +148,22 @@ export default function ListingCard({ listing, hideSave = false }: ListingCardPr
             </div>
           )}
         </div>
+
+        {!isOwner && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-3 w-full gap-2"
+            onClick={handleContact}
+            disabled={contacting}
+          >
+            {contacting
+              ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              : <MessageCircle className="w-3.5 h-3.5" />
+            }
+            Contacter le vendeur
+          </Button>
+        )}
       </div>
     </div>
   );
