@@ -326,7 +326,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="col-span-2 space-y-1.5">
                     <label className="text-sm font-medium">Titre *</label>
-                    <Input required value={formData.title} onChange={e => setFormData(f => ({ ...f, title: e.target.value }))} placeholder="Ex: Toyota Corolla 2018 très propre" />
+                    <Input required autoCapitalize="words" value={formData.title} onChange={e => setFormData(f => ({ ...f, title: e.target.value }))} placeholder="Ex: Toyota Corolla 2018 très propre" />
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Type *</label>
@@ -352,11 +352,11 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Marque *</label>
-                    <Input required value={formData.make} onChange={e => setFormData(f => ({ ...f, make: e.target.value }))} placeholder="Toyota, Honda..." />
+                    <Input required autoCapitalize="words" value={formData.make} onChange={e => setFormData(f => ({ ...f, make: e.target.value }))} placeholder="Toyota, Honda..." />
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Modèle *</label>
-                    <Input required value={formData.model} onChange={e => setFormData(f => ({ ...f, model: e.target.value }))} placeholder="Corolla, Civic..." />
+                    <Input required autoCapitalize="words" value={formData.model} onChange={e => setFormData(f => ({ ...f, model: e.target.value }))} placeholder="Corolla, Civic..." />
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Année *</label>
@@ -372,11 +372,11 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                   </div>
                   <div className="col-span-2 space-y-1.5">
                     <label className="text-sm font-medium">Localisation *</label>
-                    <Input required value={formData.location} onChange={e => setFormData(f => ({ ...f, location: e.target.value }))} placeholder="Ex: Abidjan, Cocody" />
+                    <Input required autoCapitalize="words" value={formData.location} onChange={e => setFormData(f => ({ ...f, location: e.target.value }))} placeholder="Ex: Abidjan, Cocody" />
                   </div>
                   <div className="col-span-2 space-y-1.5">
                     <label className="text-sm font-medium">Description</label>
-                    <Textarea rows={3} value={formData.description} onChange={e => setFormData(f => ({ ...f, description: e.target.value }))} placeholder="Équipements, historique, état général..." />
+                    <Textarea rows={3} autoCapitalize="sentences" value={formData.description} onChange={e => setFormData(f => ({ ...f, description: e.target.value }))} placeholder="Équipements, historique, état général..." />
                   </div>
                 </div>
               </div>
