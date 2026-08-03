@@ -116,7 +116,7 @@ export default function MessagesPage() {
           </div>
           <div className="flex-1 overflow-y-auto">
             {conversations.map((conv: any) => {
-              const otherName = conv.otherUser?.name ?? 'Utilisateur';
+              const otherName = conv.otherUser?.name ?? 'Acheteur';
               const otherInitials = otherName.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2);
               const thumb = conv.listing?.images?.[0];
               const isActive = conv.id === activeId;
@@ -192,11 +192,11 @@ export default function MessagesPage() {
 
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-sm leading-tight">
-                    {activeConv?.otherUser?.name ?? 'Utilisateur'}
+                    {activeConv?.otherUser?.name ?? 'Acheteur'}
                   </p>
-                  {activeConv?.otherUser?.phone && (
-                    <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                      {activeConv.otherUser.phone}
+                  {activeConv?.otherUser?.createdAt && (
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Membre depuis {new Date(activeConv.otherUser.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
                     </p>
                   )}
                   {activeConv?.listing?.title && (
