@@ -3,6 +3,7 @@ import { useSellModal } from '@/context/SellModalContext';
 import { useAuth } from '@/hooks/useAuth';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
+import LocationPicker from '@/components/LocationPicker';
 import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import React, { useState, useRef, useCallback } from 'react';
@@ -906,8 +907,12 @@ function EditListingModal({
                     <p className="text-[11px] text-muted-foreground">Confidentiel — visible uniquement par vous.</p>
                   </div>
                   <div className="col-span-2 space-y-1.5">
-                    <label className="text-sm font-medium">Localisation *</label>
-                    <Input required autoCapitalize="words" value={form.location} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} placeholder="Ex: Abidjan, Cocody" />
+                    <label className="text-sm font-medium">Localisation du véhicule *</label>
+                    <LocationPicker
+                      required
+                      value={form.location}
+                      onChange={loc => setForm(f => ({ ...f, location: loc }))}
+                    />
                   </div>
                   <div className="col-span-2 space-y-1.5">
                     <label className="text-sm font-medium">Description</label>

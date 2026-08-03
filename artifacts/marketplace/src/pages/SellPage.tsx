@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
+import LocationPicker from '@/components/LocationPicker';
 import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
@@ -336,9 +337,13 @@ export default function SellModal({ open, onClose }: SellModalProps) {
               <div className="p-6 space-y-4">
                 <h3 className="font-semibold">Informations du véhicule</h3>
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="col-span-2 space-y-1.5">
-                    <label className="text-sm font-medium">Localisation *</label>
-                    <Input required autoCapitalize="words" value={formData.location} onChange={e => setFormData(f => ({ ...f, location: e.target.value }))} placeholder="Ex: Abidjan, Cocody" />
+                  <div className="col-span-2 space-y-2">
+                    <label className="text-sm font-medium">Localisation du véhicule *</label>
+                    <LocationPicker
+                      required
+                      value={formData.location}
+                      onChange={loc => setFormData(f => ({ ...f, location: loc }))}
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Type *</label>
