@@ -200,6 +200,7 @@ export default function LocationPicker({ value, onChange, required }: LocationPi
         <div className="space-y-1">
           <label className="text-xs text-muted-foreground">Commune / Quartier</label>
           <Select
+            key={ville}
             value={commune}
             onValueChange={handleCommuneChange}
             disabled={communes.length === 0}
