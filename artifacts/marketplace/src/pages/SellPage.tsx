@@ -155,7 +155,7 @@ export default function SellPage() {
     setImages([]); setVideo(null); setMainImageId(null);
   };
 
-  const handleClose = () => { reset(); setLocation('/account'); };
+  const handleClose = () => { reset(); setLocation('/sell'); };
 
   const allUploading = [...images, ...(video ? [video] : [])].some(m => m.status === 'uploading' || m.status === 'pending');
 

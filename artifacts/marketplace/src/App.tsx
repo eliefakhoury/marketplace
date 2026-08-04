@@ -8,6 +8,7 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import SellPage from '@/pages/SellPage';
+import SellLandingPage from '@/pages/SellLandingPage';
 
 import HomePage from '@/pages/HomePage';
 import LoginPage from '@/pages/LoginPage';
@@ -45,7 +46,8 @@ function Router() {
       <Route path="/dealer/dashboard" component={() => <ProtectedRoute><DealerDashboardPage /></ProtectedRoute>} />
       <Route path="/messages" component={() => <ProtectedRoute><MessagesPage /></ProtectedRoute>} />
       <Route path="/messages/:id" component={() => <ProtectedRoute><MessagesPage /></ProtectedRoute>} />
-      <Route path="/sell" component={() => <ProtectedRoute><SellPage /></ProtectedRoute>} />
+      <Route path="/sell" component={SellLandingPage} />
+      <Route path="/sell/formulaire" component={() => <ProtectedRoute><SellPage /></ProtectedRoute>} />
       <Route path="/admin" component={() => <ProtectedRoute><AdminPage /></ProtectedRoute>} />
       <Route component={NotFound} />
     </Switch>
