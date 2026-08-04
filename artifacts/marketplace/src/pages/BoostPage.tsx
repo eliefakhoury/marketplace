@@ -138,10 +138,6 @@ export default function BoostPage() {
       <div className="bg-[#040e24] text-white">
         <div className="max-w-6xl mx-auto px-6 py-5 flex items-center justify-between">
           <div className="flex items-center gap-3 min-w-0">
-            <button type="button" onClick={() => setLocation('/account')}
-              className="p-1.5 rounded-lg hover:bg-white/10 transition-colors text-white/70 hover:text-white flex-shrink-0">
-              <ChevronLeft className="w-5 h-5" />
-            </button>
             <div className="min-w-0">
               <h1 className="text-lg font-bold flex items-center gap-2 leading-tight">
                 <Zap className="w-4 h-4 text-amber-400 flex-shrink-0" /> Booster l'annonce
