@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useGetConversations, useGetNotifications, useMarkAllNotificationsRead, getGetNotificationsQueryKey } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { Menu, X, User, LogOut, LayoutDashboard, MessageCircle, Shield, Bell, CheckCircle, XCircle, Briefcase, Zap } from 'lucide-react';
+import { Menu, X, User, LogOut, LayoutDashboard, MessageCircle, Shield, Bell, CheckCircle, XCircle, Briefcase, Zap, Settings } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -178,6 +178,10 @@ export default function Navbar() {
                     </span>
                   )}
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setLocation('/account?tab=parametres')}>
+                  <Settings className="mr-2 h-4 w-4" />
+                  Paramètres
+                </DropdownMenuItem>
                 {user?.role === 'admin' && (
                   <>
                     <DropdownMenuItem onClick={() => setLocation('/dealer/dashboard')}>
@@ -241,6 +245,9 @@ export default function Navbar() {
                     {unreadCount > 9 ? '9+' : unreadCount}
                   </span>
                 )}
+              </Link>
+              <Link href="/account?tab=parametres" className="text-foreground py-1" onClick={close}>
+                Paramètres
               </Link>
               {user?.role === 'admin' && (
                 <>

@@ -26,7 +26,7 @@ import {
   ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare,
 } from 'lucide-react';
 
-type Tab = 'annonces' | 'favoris' | 'offres' | 'messages' | 'parametres';
+type Tab = 'annonces' | 'favoris' | 'offres';
 
 // ── DealerOffersPanel — shown under listings with dealer broadcast ────────────
 function DealerOffersPanel({ listingId }: { listingId: number }) {
@@ -1186,7 +1186,7 @@ export default function AccountPage() {
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     const p = new URLSearchParams(window.location.search);
     const t = p.get('tab');
-    return (['annonces','offres','favoris','messages','parametres'].includes(t ?? '') ? t : 'annonces') as Tab;
+    return (['annonces','offres','favoris'].includes(t ?? '') ? t : 'annonces') as Tab;
   });
   const { toast } = useToast();
 
@@ -1208,18 +1208,14 @@ export default function AccountPage() {
   const { data: myListings } = useGetMyListings({ status: 'all' as any, limit: 1 });
   const { data: saved } = useGetSavedListings();
   const { data: dealerOfferGroups = [] } = useGetMyDealerOffers();
-  const { data: conversations = [] } = useGetConversations({ query: { refetchInterval: 30000 } as any });
   const pendingOfferCount = (dealerOfferGroups as MyDealerOffersGroup[])
     .flatMap(g => g.offers)
     .filter((o: any) => o.status === 'pending').length;
-  const unreadMsgCount = (conversations as any[]).reduce((s: number, c: any) => s + (c.unreadCount ?? 0), 0);
 
   const tabs: { key: Tab; label: string; icon: React.ElementType; count?: number }[] = [
-    { key: 'annonces',   label: 'Mes annonces',           icon: Edit3,          count: myListings?.total },
-    { key: 'offres',     label: 'Offres concessionnaires', icon: Building2,      count: pendingOfferCount || undefined },
-    { key: 'favoris',    label: 'Mes favoris',             icon: Heart,          count: saved?.length },
-    { key: 'messages',   label: 'Messages',                icon: MessageSquare,  count: unreadMsgCount || undefined },
-    { key: 'parametres', label: 'Paramètres',              icon: Settings },
+    { key: 'annonces', label: 'Mes annonces',            icon: Edit3,     count: myListings?.total },
+    { key: 'offres',   label: 'Offres concessionnaires', icon: Building2, count: pendingOfferCount || undefined },
+    { key: 'favoris',  label: 'Mes favoris',             icon: Heart,     count: saved?.length },
   ];
 
   return (
@@ -1277,11 +1273,9 @@ export default function AccountPage() {
         </div>
 
         {/* Tab content */}
-        {activeTab === 'annonces'    && <MesAnnonces />}
-        {activeTab === 'offres'      && <OffresConcessionnaires />}
-        {activeTab === 'favoris'     && <MesFavoris />}
-        {activeTab === 'messages'    && <MessagesTab conversations={conversations as any[]} />}
-        {activeTab === 'parametres'  && <Parametres />}
+        {activeTab === 'annonces' && <MesAnnonces />}
+        {activeTab === 'offres'   && <OffresConcessionnaires />}
+        {activeTab === 'favoris'  && <MesFavoris />}
       </div>
     </div>
   );
