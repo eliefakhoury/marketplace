@@ -727,18 +727,18 @@ function MesAnnonces() {
                   <>
                     {listing.dealerRadiusKm == null && (
                       <Button size="sm"
-                        className="h-8 bg-amber-500 hover:bg-amber-600 text-white text-xs px-2.5 gap-1"
+                        className="h-8 bg-amber-500 hover:bg-amber-600 text-white text-xs px-4 gap-1"
                         onClick={() => setLocation(`/sell/boost/${listing.id}`)}>
                         <Zap className="w-3 h-3" />Booster
                       </Button>
                     )}
                     <Button size="sm" variant="outline"
-                      className="h-8 text-xs px-2.5 gap-1 border-green-600/60 text-green-700 hover:bg-green-50"
+                      className="h-8 text-xs px-4 gap-1 border-green-600/60 text-green-700 hover:bg-green-50"
                       onClick={() => setLocation(`/account/listings/${listing.id}/manage`)}>
                       <Tag className="w-3 h-3" />Réduire le prix
                     </Button>
                     <Button size="sm" variant="outline"
-                      className="h-8 text-xs px-2.5 gap-1 border-primary/40 text-primary hover:bg-primary/5"
+                      className="h-8 text-xs px-4 gap-1 border-primary/40 text-primary hover:bg-primary/5"
                       onClick={() => setLocation(`/account/listings/${listing.id}/manage`)}>
                       <RefreshCw className="w-3 h-3" />Prolonger
                     </Button>
@@ -747,27 +747,27 @@ function MesAnnonces() {
                 {/* Modifier button — available for live, pending, and rejected listings */}
                 {(listing.status === 'live' || listing.status === 'pending' || listing.status === 'rejected') && (
                   <Button size="sm" variant="outline"
-                    className="h-8 text-xs px-2.5 gap-1"
+                    className="h-8 text-xs px-4 gap-1"
                     onClick={() => setLocation(`/sell/modifier/${listing.id}`)}>
                     <Pencil className="w-3 h-3" />Modifier
                   </Button>
                 )}
                 {listing.status === 'expired' && (
-                  <Button size="sm" className="h-8 bg-accent text-accent-foreground hover:bg-accent/90 text-xs px-2.5 gap-1"
+                  <Button size="sm" className="h-8 bg-accent text-accent-foreground hover:bg-accent/90 text-xs px-4 gap-1"
                     onClick={() => setLocation(`/account/listings/${listing.id}/manage`)}>
                     <RefreshCw className="w-3 h-3" />Renouveler
                   </Button>
                 )}
                 {listing.status === 'live' && (
                   <Button size="sm" variant="outline"
-                    className="h-8 text-xs px-2.5 gap-1"
+                    className="h-8 text-xs px-4 gap-1"
                     onClick={() => setLocation(`/listings/${listing.id}`)}>
                     <Eye className="w-3 h-3" />Voir
                   </Button>
                 )}
                 {listing.status !== 'sold' && (
                   <Button size="sm" variant="outline"
-                    className="h-8 text-xs px-2.5 gap-1 border-destructive/40 text-destructive hover:bg-destructive/5"
+                    className="h-8 text-xs px-4 gap-1 border-destructive/40 text-destructive hover:bg-destructive/5"
                     onClick={() => handleDelete(listing.id, listing.title)}>
                     <Trash2 className="w-3 h-3" />Supprimer
                   </Button>
