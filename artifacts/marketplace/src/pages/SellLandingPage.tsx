@@ -149,7 +149,7 @@ export default function SellLandingPage() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-widest text-accent mb-3">Option 1</p>
                 <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground flex items-center gap-3">
-                  <span className="w-9 h-9 rounded-full bg-accent/15 flex items-center justify-center flex-shrink-0">
+                  <span className="w-9 h-9 rounded-lg bg-accent/15 flex items-center justify-center flex-shrink-0">
                     <Tag className="w-4 h-4 text-accent" />
                   </span>
                   Publiez au meilleur prix
@@ -197,7 +197,7 @@ export default function SellLandingPage() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3">Option 2</p>
                 <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground flex items-center gap-3">
-                  <span className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
+                  <span className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0">
                     <Gavel className="w-4 h-4 text-foreground" />
                   </span>
                   Vendez vite aux concessionnaires
