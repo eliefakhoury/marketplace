@@ -59,7 +59,7 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
 
   /* ── Camera ───────────────────────────────────────────── */
   const startCamera = useCallback(async () => {
-    if (!videoRef.current) return;
+    if (!videoRef.current) { setCamErr('[Debug] video element not yet mounted'); return; }
     scannedRef.current = false;
     setCamErr(null);
 
@@ -98,12 +98,17 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
     }
   }, [decodeVin]);
 
-  /* Start / stop camera when dialog opens/closes or mode changes */
+  /* Start / stop camera when dialog opens/closes or mode changes.
+     Use a short delay so the Radix Dialog finishes its entry animation
+     and React has committed the <video> node before we try to attach a stream. */
   useEffect(() => {
-    if (open && mode === 'scan' && !decoded) {
-      startCamera();
-    }
-    return () => { stopRef.current?.(); stopRef.current = null; };
+    if (!open || mode !== 'scan' || decoded) return;
+    const tid = setTimeout(startCamera, 250);
+    return () => {
+      clearTimeout(tid);
+      stopRef.current?.();
+      stopRef.current = null;
+    };
   }, [open, mode, decoded, startCamera]);
 
   /* ── Handlers ─────────────────────────────────────────── */
