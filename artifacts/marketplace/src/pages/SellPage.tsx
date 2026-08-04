@@ -195,11 +195,11 @@ export default function SellPage() {
   const [submitting, setSubmitting] = useState(false);
 
   // ── Boost state (step 4) ────────────────────────────────────────────────
-  const [createdListingId, setCreatedListingId] = useState<number | null>(null);
-  const [boostType, setBoostType] = useState<'sponsored_banner' | 'top_category'>('sponsored_banner');
-  const [boostDays, setBoostDays] = useState<number>(7);
+  const [boostEnabled,  setBoostEnabled]  = useState(false);
+  const [boostType,     setBoostType]     = useState<'sponsored_banner' | 'top_category'>('sponsored_banner');
+  const [boostDays,     setBoostDays]     = useState<number>(7);
   const [boostProvider, setBoostProvider] = useState('');
-  const [boostPhone, setBoostPhone] = useState(() => (user as any)?.phone ?? '');
+  const [boostPhone,    setBoostPhone]    = useState(() => (user as any)?.phone ?? '');
 
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -310,6 +310,8 @@ export default function SellPage() {
     if (!isAuthenticated) { setLocation('/login'); return; }
     if (!validateStep3()) return;
     if (allUploading) { toast({ title: 'Upload en cours', description: 'Veuillez attendre la fin des uploads', variant: 'destructive' }); return; }
+    if (boostEnabled && !boostProvider) { toast({ title: 'Opérateur requis', description: 'Choisissez votre opérateur mobile money pour le boost.', variant: 'destructive' }); return; }
+    if (boostEnabled && !boostPhone.trim()) { toast({ title: 'Numéro requis', description: 'Entrez votre numéro mobile money pour le boost.', variant: 'destructive' }); return; }
 
     setSubmitting(true);
     try {
@@ -351,13 +353,27 @@ export default function SellPage() {
         });
       }
 
-      // Advance to boost step
-      setCreatedListingId(listing.id);
-      setStep(4);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (boostEnabled) {
+        // Initiate boost payment — redirect to CinetPay (single payment action)
+        const boostTotal = BOOST_PRICES[boostType]?.[boostDays] ?? 0;
+        initiateMobileMoney(
+          { data: { listingId: listing.id, provider: boostProvider as any, phone: boostPhone.trim(), amount: boostTotal, returnUrl: `${window.location.origin}/account?boost_pending=1`, featureType: boostType as any, durationDays: boostDays as any } },
+          {
+            onSuccess: (result: any) => { window.location.href = result.redirectUrl; },
+            onError: (err: any) => {
+              const msg = err?.response?.data?.error ?? "Erreur lors de l'initialisation du paiement boost.";
+              toast({ title: 'Erreur boost', description: msg, variant: 'destructive' });
+              setSubmitting(false);
+            },
+          },
+        );
+      } else {
+        toast({ title: '🎉 Annonce soumise !', description: "Notre équipe la vérifie et vous notifiera dès qu'elle sera publiée.", duration: 6000 });
+        handleClose();
+        setLocation(`/listings/${listing.id}`);
+      }
     } catch {
       toast({ title: 'Erreur', description: "Impossible de créer l'annonce", variant: 'destructive' });
-    } finally {
       setSubmitting(false);
     }
   };
@@ -702,124 +718,130 @@ export default function SellPage() {
 
           return (
             <>
-              {/* Success banner */}
-              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-6 py-5 flex items-center gap-4">
-                <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+              {/* Enable-boost toggle card */}
+              <button type="button" onClick={() => setBoostEnabled(v => !v)}
+                className={`w-full text-left flex items-center gap-4 p-5 rounded-2xl border-2 transition-all ${
+                  boostEnabled ? 'border-amber-400 bg-amber-50' : 'border-gray-200 bg-white hover:border-amber-300'
+                }`}>
+                <div className={`w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 transition-colors ${boostEnabled ? 'bg-amber-400' : 'bg-gray-100'}`}>
+                  <Zap className={`w-5 h-5 ${boostEnabled ? 'text-white' : 'text-gray-400'}`} />
                 </div>
-                <div>
-                  <p className="font-semibold text-emerald-800">Annonce soumise avec succès !</p>
-                  <p className="text-sm text-emerald-700 mt-0.5">Notre équipe la vérifie et vous notifiera dès qu'elle sera publiée.</p>
+                <div className="flex-1 min-w-0">
+                  <p className={`font-semibold ${boostEnabled ? 'text-amber-800' : 'text-foreground'}`}>
+                    Booster mon annonce <span className="text-xs font-normal text-muted-foreground ml-1">— facultatif</span>
+                  </p>
+                  <p className="text-sm text-muted-foreground mt-0.5">Obtenez plus de vues grâce à une mise en avant payante.</p>
                 </div>
-              </div>
+                {/* Visual toggle */}
+                <div className={`w-11 h-6 rounded-full flex-shrink-0 relative transition-colors ${boostEnabled ? 'bg-amber-400' : 'bg-gray-200'}`}>
+                  <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${boostEnabled ? 'translate-x-5.5' : 'translate-x-0.5'}`} />
+                </div>
+              </button>
 
-              {/* Boost intro */}
-              <div className="text-center space-y-1 pt-2">
-                <h2 className="text-xl font-bold flex items-center justify-center gap-2">
-                  <Zap className="w-5 h-5 text-amber-500" /> Boostez votre annonce
-                </h2>
-                <p className="text-sm text-muted-foreground">Obtenez plus de vues en étant mis en avant dès maintenant. <span className="font-medium">Facultatif — vous pouvez passer.</span></p>
-              </div>
+              {/* Boost form — shown only when enabled */}
+              {boostEnabled && (
+                <>
+                  {/* Boost type */}
+                  <SectionCard title="① Type de mise en avant">
+                    <div className="space-y-3">
+                      {BOOST_OPTIONS.map(opt => {
+                        const Icon = opt.Icon;
+                        const isSelected = boostType === opt.key;
+                        return (
+                          <button key={opt.key} type="button" onClick={() => setBoostType(opt.key)}
+                            className={`w-full text-left flex items-start gap-3 p-4 rounded-xl border-2 transition-all ${
+                              isSelected ? 'border-accent bg-accent/5' : 'border-gray-200 hover:border-accent/40'
+                            }`}>
+                            <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${opt.color === 'amber' ? 'bg-amber-100' : 'bg-blue-100'}`}>
+                              <Icon className={`w-5 h-5 ${opt.color === 'amber' ? 'text-amber-600' : 'text-blue-600'}`} />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className={`font-semibold ${isSelected ? 'text-accent' : ''}`}>{opt.label}</span>
+                                <span className={`text-sm font-bold flex-shrink-0 ${isSelected ? 'text-accent' : 'text-muted-foreground'}`}>
+                                  {new Intl.NumberFormat('fr-FR').format(BOOST_PRICES[opt.key][7])} FCFA / sem
+                                </span>
+                              </div>
+                              <p className="text-sm text-muted-foreground mt-0.5">{opt.description}</p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </SectionCard>
 
-              {/* Boost type */}
-              <SectionCard title="① Type de mise en avant">
-                <div className="space-y-3">
-                  {BOOST_OPTIONS.map(opt => {
-                    const Icon = opt.Icon;
-                    const isSelected = boostType === opt.key;
-                    return (
-                      <button key={opt.key} type="button" onClick={() => setBoostType(opt.key)}
-                        className={`w-full text-left flex items-start gap-3 p-4 rounded-xl border-2 transition-all ${
-                          isSelected ? 'border-accent bg-accent/5' : 'border-gray-200 hover:border-accent/40'
-                        }`}>
-                        <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${opt.color === 'amber' ? 'bg-amber-100' : 'bg-blue-100'}`}>
-                          <Icon className={`w-5 h-5 ${opt.color === 'amber' ? 'text-amber-600' : 'text-blue-600'}`} />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className={`font-semibold ${isSelected ? 'text-accent' : ''}`}>{opt.label}</span>
-                            <span className={`text-sm font-bold flex-shrink-0 ${isSelected ? 'text-accent' : 'text-muted-foreground'}`}>
-                              {new Intl.NumberFormat('fr-FR').format(BOOST_PRICES[opt.key][7])} FCFA / sem
+                  {/* Duration */}
+                  <SectionCard title="② Durée">
+                    <div className="grid grid-cols-3 gap-3">
+                      {BOOST_DURATIONS.map(d => {
+                        const price = BOOST_PRICES[boostType]?.[d] ?? 0;
+                        return (
+                          <button key={d} type="button" onClick={() => setBoostDays(d)}
+                            className={`flex flex-col items-center py-4 rounded-xl border-2 transition-all ${
+                              boostDays === d ? 'border-accent bg-accent/5 text-accent' : 'border-gray-200 text-muted-foreground hover:border-accent/40'
+                            }`}>
+                            <span className="text-2xl font-bold leading-tight">{d}</span>
+                            <span className="text-sm">jours</span>
+                            <span className={`text-xs mt-1 font-semibold ${boostDays === d ? 'text-accent/80' : 'text-muted-foreground'}`}>
+                              {new Intl.NumberFormat('fr-FR').format(price)} FCFA
                             </span>
-                          </div>
-                          <p className="text-sm text-muted-foreground mt-0.5">{opt.description}</p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </SectionCard>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </SectionCard>
 
-              {/* Duration */}
-              <SectionCard title="② Durée">
-                <div className="grid grid-cols-3 gap-3">
-                  {BOOST_DURATIONS.map(d => {
-                    const price = BOOST_PRICES[boostType]?.[d] ?? 0;
-                    return (
-                      <button key={d} type="button" onClick={() => setBoostDays(d)}
-                        className={`flex flex-col items-center py-4 rounded-xl border-2 transition-all ${
-                          boostDays === d ? 'border-accent bg-accent/5 text-accent' : 'border-gray-200 text-muted-foreground hover:border-accent/40'
-                        }`}>
-                        <span className="text-2xl font-bold leading-tight">{d}</span>
-                        <span className="text-sm">jours</span>
-                        <span className={`text-xs mt-1 font-semibold ${boostDays === d ? 'text-accent/80' : 'text-muted-foreground'}`}>
-                          {new Intl.NumberFormat('fr-FR').format(price)} FCFA
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </SectionCard>
+                  {/* Total summary */}
+                  <div className="rounded-2xl bg-amber-50 border border-amber-200 px-6 py-4 flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-muted-foreground">Total boost à payer</p>
+                      <p className="text-xs text-amber-700 mt-0.5">{boostSelected.label} · {boostDays} jours</p>
+                    </div>
+                    <span className="text-2xl font-bold text-amber-700">{new Intl.NumberFormat('fr-FR').format(boostTotal)} FCFA</span>
+                  </div>
 
-              {/* Total summary */}
-              <div className="rounded-2xl bg-amber-50 border border-amber-200 px-6 py-4 flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">Total à payer</p>
-                  <p className="text-xs text-amber-700 mt-0.5">{boostSelected.label} · {boostDays} jours</p>
-                </div>
-                <span className="text-2xl font-bold text-amber-700">{new Intl.NumberFormat('fr-FR').format(boostTotal)} FCFA</span>
-              </div>
+                  {/* Payment provider */}
+                  <SectionCard title="③ Opérateur mobile money">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {availablePM.map(m => (
+                        <button key={m.key} type="button" onClick={() => setBoostProvider(m.key)}
+                          className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
+                            boostProvider === m.key ? 'border-accent bg-accent/5 text-accent' : 'border-border text-muted-foreground hover:border-accent/40'
+                          }`}>
+                          {m.label}
+                        </button>
+                      ))}
+                      {unavailablePM.map(m => (
+                        <button key={m.key} type="button" disabled
+                          className="flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed">
+                          <span>{m.label}</span>
+                          <span className="text-[10px] ml-1">Bientôt</span>
+                        </button>
+                      ))}
+                    </div>
+                  </SectionCard>
 
-              {/* Payment provider */}
-              <SectionCard title="③ Opérateur mobile money">
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {availablePM.map(m => (
-                    <button key={m.key} type="button" onClick={() => setBoostProvider(m.key)}
-                      className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
-                        boostProvider === m.key ? 'border-accent bg-accent/5 text-accent' : 'border-border text-muted-foreground hover:border-accent/40'
-                      }`}>
-                      {m.label}
-                    </button>
-                  ))}
-                  {unavailablePM.map(m => (
-                    <button key={m.key} type="button" disabled
-                      className="flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed">
-                      <span>{m.label}</span>
-                      <span className="text-[10px] ml-1">Bientôt</span>
-                    </button>
-                  ))}
-                </div>
-              </SectionCard>
+                  {/* Phone number */}
+                  <SectionCard title="④ Numéro mobile money">
+                    <Input
+                      placeholder="+225 07 00 00 00 00"
+                      value={boostPhone}
+                      onChange={e => setBoostPhone(e.target.value)}
+                      type="tel"
+                      className="h-11"
+                    />
+                    <p className="text-sm text-muted-foreground mt-2">Le numéro associé à votre compte mobile money.</p>
+                  </SectionCard>
 
-              {/* Phone number */}
-              <SectionCard title="④ Numéro mobile money">
-                <Input
-                  placeholder="+225 07 00 00 00 00"
-                  value={boostPhone}
-                  onChange={e => setBoostPhone(e.target.value)}
-                  type="tel"
-                  className="h-11"
-                />
-                <p className="text-sm text-muted-foreground mt-2">Le numéro associé à votre compte mobile money.</p>
-              </SectionCard>
-
-              {/* How it works */}
-              <div className="rounded-2xl bg-muted/60 border px-6 py-4 space-y-1.5 text-sm text-muted-foreground">
-                <p className="font-semibold text-foreground">Comment ça marche ?</p>
-                <p>1. Cliquez sur "Payer le boost" — vous serez redirigé vers la page de paiement sécurisée.</p>
-                <p>2. Confirmez le paiement sur votre téléphone.</p>
-                <p>3. Le boost s'active automatiquement dès réception du paiement.</p>
-              </div>
+                  {/* How it works */}
+                  <div className="rounded-2xl bg-muted/60 border px-6 py-4 space-y-1.5 text-sm text-muted-foreground">
+                    <p className="font-semibold text-foreground">Comment ça marche ?</p>
+                    <p>1. Cliquez sur "Publier et booster" — votre annonce est créée et vous êtes redirigé vers le paiement sécurisé.</p>
+                    <p>2. Confirmez le paiement sur votre téléphone.</p>
+                    <p>3. Le boost s'active automatiquement dès réception du paiement.</p>
+                  </div>
+                </>
+              )}
 
               {/* spacer so content clears the sticky nav */}
               <div className="h-4" />
@@ -832,47 +854,28 @@ export default function SellPage() {
       {/* Sticky nav bar */}
       <div className="sticky bottom-0 bg-white border-t border-gray-200 z-10">
         <div className="max-w-5xl mx-auto px-6 py-4 flex gap-3">
-          {step > 1 && step < 4 && (
-            <Button type="button" variant="outline" onClick={handleBack} className="h-11 px-5 gap-1.5 border-gray-200">
+          {step > 1 && (
+            <Button type="button" variant="outline" onClick={handleBack} className="h-11 px-5 gap-1.5 border-gray-200" disabled={submitting || boostPending}>
               <ChevronLeft className="w-4 h-4" /> Retour
             </Button>
           )}
-          {step < 3 && (
+          {step < 4 && (
             <Button type="button" onClick={handleNext} className="flex-1 h-11 text-base bg-accent text-accent-foreground hover:bg-accent/90 gap-1.5">
               Continuer <ChevronRight className="w-4 h-4" />
             </Button>
           )}
-          {step === 3 && (
-            <Button type="button" onClick={handleSubmit} className="flex-1 h-11 text-base bg-accent text-accent-foreground hover:bg-accent/90" disabled={submitting || allUploading}>
-              {submitting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Publication en cours…</>
-                : allUploading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Upload en cours…</>
-                : "Publier l'annonce"}
-            </Button>
-          )}
           {step === 4 && (
-            <>
-              <Button type="button" variant="outline" onClick={() => setLocation(`/listings/${createdListingId}`)}
-                className="h-11 px-6 border-gray-200 gap-1.5">
-                Passer <ArrowRight className="w-4 h-4" />
-              </Button>
-              <Button type="button"
-                className="flex-1 h-11 text-base bg-amber-500 hover:bg-amber-600 text-white gap-2"
-                disabled={!boostProvider || !boostPhone.trim() || boostPending}
-                onClick={() => {
-                  if (!boostProvider) { toast({ title: 'Opérateur requis', description: 'Choisissez votre opérateur mobile money.', variant: 'destructive' }); return; }
-                  if (!boostPhone.trim()) { toast({ title: 'Numéro requis', description: 'Entrez votre numéro mobile money.', variant: 'destructive' }); return; }
-                  const boostTotal = BOOST_PRICES[boostType]?.[boostDays] ?? 0;
-                  initiateMobileMoney(
-                    { data: { listingId: createdListingId!, provider: boostProvider as any, phone: boostPhone.trim(), amount: boostTotal, returnUrl: `${window.location.origin}/account?boost_pending=1`, featureType: boostType as any, durationDays: boostDays as any } },
-                    {
-                      onSuccess: (result: any) => { window.location.href = result.redirectUrl; },
-                      onError: (err: any) => { const msg = err?.response?.data?.error ?? "Erreur lors du paiement."; toast({ title: 'Erreur', description: msg, variant: 'destructive' }); },
-                    },
-                  );
-                }}>
-                {boostPending ? <><Loader2 className="w-4 h-4 animate-spin" /> Redirection…</> : <><Zap className="w-4 h-4" /> Payer le boost</>}
-              </Button>
-            </>
+            <Button type="button" onClick={handleSubmit}
+              className={`flex-1 h-11 text-base gap-2 ${boostEnabled ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-accent text-accent-foreground hover:bg-accent/90'}`}
+              disabled={submitting || boostPending || allUploading}>
+              {(submitting || boostPending)
+                ? <><Loader2 className="w-4 h-4 animate-spin" /> {boostEnabled ? 'Redirection vers le paiement…' : 'Publication en cours…'}</>
+                : allUploading
+                  ? <><Loader2 className="w-4 h-4 animate-spin" /> Upload en cours…</>
+                  : boostEnabled
+                    ? <><Zap className="w-4 h-4" /> Publier et booster</>
+                    : "Publier l'annonce"}
+            </Button>
           )}
         </div>
       </div>
