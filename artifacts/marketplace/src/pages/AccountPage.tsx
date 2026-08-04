@@ -1,4 +1,4 @@
-import { Link, useLocation } from 'wouter';
+import { Link, useLocation, useSearch } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
 import LocationPicker from '@/components/LocationPicker';
@@ -1183,11 +1183,22 @@ function Parametres() {
 export default function AccountPage() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
+  const search = useSearch();
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     const p = new URLSearchParams(window.location.search);
     const t = p.get('tab');
     return (['annonces','offres','favoris','parametres'].includes(t ?? '') ? t : 'annonces') as Tab;
   });
+
+  // Sync tab when query string changes (e.g. already on /account and user clicks
+  // "Paramètres" in the dropdown — the component doesn't remount, only the URL changes)
+  useEffect(() => {
+    const p = new URLSearchParams(search);
+    const t = p.get('tab');
+    if (t && (['annonces','offres','favoris','parametres'] as string[]).includes(t)) {
+      setActiveTab(t as Tab);
+    }
+  }, [search]);
   const { toast } = useToast();
 
   // Handle ?boost_pending and clean query params on mount
