@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLocation } from 'wouter';
-import { MapPin, Calendar, Gauge, Heart, MessageCircle, Loader2, Lock, Fuel } from 'lucide-react';
+import { MapPin, Calendar, Gauge, Heart, MessageCircle, Loader2, Lock, Fuel, Gavel, Clock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import PriceDisplay from './PriceDisplay';
@@ -8,6 +8,26 @@ import { useAuth } from '@/hooks/useAuth';
 import { useIsSaved, useSaveListing, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import { useStartConversation } from '@workspace/api-client-react';
+
+function useAuctionCountdown(endsAt?: string | null) {
+  const getLabel = () => {
+    if (!endsAt) return null;
+    const diff = new Date(endsAt).getTime() - Date.now();
+    if (diff <= 0) return 'Terminée';
+    const d = Math.floor(diff / 86400000);
+    const h = Math.floor((diff % 86400000) / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    if (d > 0) return `${d}j ${h}h`;
+    if (h > 0) return `${h}h ${m}min`;
+    return `${m} min`;
+  };
+  const [label, setLabel] = useState(getLabel);
+  useEffect(() => {
+    const t = setInterval(() => setLabel(getLabel()), 30000);
+    return () => clearInterval(t);
+  }, [endsAt]);
+  return label;
+}
 
 // Accept a flexible shape so it works with both full Listing objects and
 // the slimmer shapes returned by featured/recent/saved endpoints.
@@ -29,6 +49,11 @@ interface ListingCardProps {
     images?: string[];
     isFeatured?: boolean;
     status?: string;
+    listingType?: string;
+    auctionEndsAt?: string | null;
+    currentBid?: number | null;
+    bidCount?: number;
+    startingBid?: number | null;
   };
   /** When true the save/heart button is hidden (e.g. inside the saved list itself) */
   hideSave?: boolean;
@@ -37,6 +62,9 @@ interface ListingCardProps {
 export default function ListingCard({ listing, hideSave = false }: ListingCardProps) {
   const [, setLocation] = useLocation();
   const { isAuthenticated, user } = useAuth();
+  const auctionLabel = useAuctionCountdown(listing.listingType === 'auction' ? listing.auctionEndsAt : null);
+  const isAuction = listing.listingType === 'auction';
+  const auctionEnded = isAuction && auctionLabel === 'Terminée';
   const { toast } = useToast();
   const isSaved = useIsSaved(listing.id);
   const { mutate: save,   isPending: saving }   = useSaveListing();
@@ -101,6 +129,12 @@ export default function ListingCard({ listing, hideSave = false }: ListingCardPr
               À la Une
             </Badge>
           )}
+          {isAuction && (
+            <Badge className={`border-none font-semibold flex items-center gap-1 ${auctionEnded ? 'bg-muted text-muted-foreground' : 'bg-violet-600 text-white'}`}>
+              <Gavel className="w-3 h-3" />
+              {auctionEnded ? 'Terminée' : 'Enchère'}
+            </Badge>
+          )}
           <Badge
             variant="secondary"
             className="backdrop-blur-sm bg-background/80 capitalize"
@@ -131,15 +165,41 @@ export default function ListingCard({ listing, hideSave = false }: ListingCardPr
           {listing.title}
         </h3>
 
-        {isAuthenticated
-          ? <PriceDisplay price={listing.price} originalPrice={listing.originalPrice} className="text-xl mb-4" />
-          : (
-            <div className="flex items-center gap-2 mb-4 text-sm text-muted-foreground">
-              <Lock className="w-4 h-4" />
-              <span className="italic">Connectez-vous pour voir le prix</span>
-            </div>
-          )
-        }
+        {isAuction ? (
+          <div className="mb-4">
+            {isAuthenticated ? (
+              <>
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <span className="text-xs text-muted-foreground">
+                    {listing.currentBid ? 'Offre en cours' : 'Mise de départ'}
+                  </span>
+                </div>
+                <p className="text-xl font-bold text-violet-700">
+                  {(listing.currentBid ?? listing.startingBid ?? listing.price).toLocaleString('fr-FR')} FCFA
+                </p>
+                {(listing.bidCount ?? 0) > 0 && (
+                  <p className="text-xs text-muted-foreground">{listing.bidCount} enchère{(listing.bidCount ?? 0) > 1 ? 's' : ''}</p>
+                )}
+              </>
+            ) : (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Lock className="w-4 h-4" /><span className="italic">Connectez-vous pour enchérir</span>
+              </div>
+            )}
+            {!auctionEnded && auctionLabel && (
+              <div className="flex items-center gap-1 mt-1.5 text-xs font-medium text-violet-700 bg-violet-50 border border-violet-200 rounded-full px-2.5 py-1 w-fit">
+                <Clock className="w-3 h-3 flex-shrink-0" />{auctionLabel}
+              </div>
+            )}
+          </div>
+        ) : isAuthenticated ? (
+          <PriceDisplay price={listing.price} originalPrice={listing.originalPrice} className="text-xl mb-4" />
+        ) : (
+          <div className="flex items-center gap-2 mb-4 text-sm text-muted-foreground">
+            <Lock className="w-4 h-4" />
+            <span className="italic">Connectez-vous pour voir le prix</span>
+          </div>
+        )}
 
         <div className="mt-auto grid grid-cols-2 gap-2 text-sm text-muted-foreground">
           <div className="flex items-center gap-1.5 min-w-0">
@@ -167,29 +227,34 @@ export default function ListingCard({ listing, hideSave = false }: ListingCardPr
         </div>
 
         {!isOwner && (
-          isAuthenticated ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-3 w-full gap-2 min-h-[44px]"
-              onClick={handleContact}
-              disabled={contacting}
-            >
-              {contacting
-                ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                : <MessageCircle className="w-3.5 h-3.5" />
-              }
+          isAuction ? (
+            isAuthenticated ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className={`mt-3 w-full gap-2 min-h-[44px] ${auctionEnded ? '' : 'border-violet-300 text-violet-700 hover:bg-violet-50'}`}
+                onClick={e => { e.stopPropagation(); setLocation(`/listings/${listing.id}`); }}
+                disabled={auctionEnded}
+              >
+                <Gavel className="w-3.5 h-3.5" />
+                {auctionEnded ? 'Enchère terminée' : 'Voir & enchérir'}
+              </Button>
+            ) : (
+              <Button variant="default" size="sm" className="mt-3 w-full gap-2 min-h-[44px]"
+                onClick={e => { e.stopPropagation(); setLocation('/login'); }}>
+                <Lock className="w-3.5 h-3.5" />Créer un compte pour enchérir
+              </Button>
+            )
+          ) : isAuthenticated ? (
+            <Button variant="outline" size="sm" className="mt-3 w-full gap-2 min-h-[44px]"
+              onClick={handleContact} disabled={contacting}>
+              {contacting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MessageCircle className="w-3.5 h-3.5" />}
               Contacter le vendeur
             </Button>
           ) : (
-            <Button
-              variant="default"
-              size="sm"
-              className="mt-3 w-full gap-2 min-h-[44px]"
-              onClick={e => { e.stopPropagation(); setLocation('/login'); }}
-            >
-              <Lock className="w-3.5 h-3.5" />
-              Créer un compte pour contacter
+            <Button variant="default" size="sm" className="mt-3 w-full gap-2 min-h-[44px]"
+              onClick={e => { e.stopPropagation(); setLocation('/login'); }}>
+              <Lock className="w-3.5 h-3.5" />Créer un compte pour contacter
             </Button>
           )
         )}

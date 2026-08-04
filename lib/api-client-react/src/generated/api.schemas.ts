@@ -134,6 +134,17 @@ export const ListingStatus = {
 } as const;
 
 /**
+ * 'fixed' = Buy Now price, 'auction' = timed bidding
+ */
+export type ListingListingType = typeof ListingListingType[keyof typeof ListingListingType];
+
+
+export const ListingListingType = {
+  fixed: 'fixed',
+  auction: 'auction',
+} as const;
+
+/**
  * @nullable
  */
 export type ListingDealer = {
@@ -211,6 +222,30 @@ export interface Listing {
      * @nullable
      */
   originalPrice?: number | null;
+  /** 'fixed' = Buy Now price, 'auction' = timed bidding */
+  listingType?: ListingListingType;
+  /**
+     * Auction end time — only set when listingType = auction
+     * @nullable
+     */
+  auctionEndsAt?: string | null;
+  /**
+     * Minimum first bid set by seller
+     * @nullable
+     */
+  startingBid?: number | null;
+  /**
+     * Cached highest bid so far
+     * @nullable
+     */
+  currentBid?: number | null;
+  /** Total number of bids placed */
+  bidCount?: number;
+  /**
+     * Whether the current bid has reached the seller's reserve (null if no reserve set)
+     * @nullable
+     */
+  reserveMet?: boolean | null;
   createdAt: string;
   seller?: ListingSeller;
   /** @nullable */
@@ -263,6 +298,14 @@ export const ListingInputFuelType = {
   autre: 'autre',
 } as const;
 
+export type ListingInputListingType = typeof ListingInputListingType[keyof typeof ListingInputListingType];
+
+
+export const ListingInputListingType = {
+  fixed: 'fixed',
+  auction: 'auction',
+} as const;
+
 export interface ListingInput {
   /** @minLength 3 */
   title: string;
@@ -298,6 +341,19 @@ export interface ListingInput {
   /** Payment methods accepted by the seller */
   paymentMethods?: string[];
   dealerId?: number;
+  listingType?: ListingInputListingType;
+  /** Auction end datetime (ISO 8601) — required when listingType = auction */
+  auctionEndsAt?: string;
+  /**
+     * Secret reserve price; auction only shows result, never the amount
+     * @minimum 0
+     */
+  reservePrice?: number;
+  /**
+     * Minimum opening bid
+     * @minimum 0
+     */
+  startingBid?: number;
 }
 
 export type ListingUpdateVehicleType = typeof ListingUpdateVehicleType[keyof typeof ListingUpdateVehicleType];
@@ -332,6 +388,14 @@ export const ListingUpdateFuelType = {
   autre: 'autre',
 } as const;
 
+export type ListingUpdateListingType = typeof ListingUpdateListingType[keyof typeof ListingUpdateListingType];
+
+
+export const ListingUpdateListingType = {
+  fixed: 'fixed',
+  auction: 'auction',
+} as const;
+
 export interface ListingUpdate {
   title?: string;
   make?: string;
@@ -356,6 +420,32 @@ export interface ListingUpdate {
   paymentMethods?: string[];
   /** Minimum price the seller will accept (private) */
   minPrice?: number | null;
+  listingType?: ListingUpdateListingType;
+  auctionEndsAt?: string | null;
+  reservePrice?: number | null;
+  startingBid?: number | null;
+}
+
+export type BidBidder = {
+  name?: string | null;
+  avatarUrl?: string | null;
+} | null;
+
+export interface Bid {
+  id: number;
+  listingId: number;
+  userId: number;
+  amount: number;
+  createdAt: string;
+  bidder?: BidBidder;
+}
+
+export interface PlaceBidInput {
+  /**
+     * Bid amount in XOF CFA
+     * @minimum 1
+     */
+  amount: number;
 }
 
 /**

@@ -855,6 +855,56 @@ paths:
               schema:
                 $ref: "#/components/schemas/BroadcastListingPage"
 
+  /listings/{id}/bids:
+    get:
+      summary: Get bid history for an auction listing
+      operationId: getListingBids
+      tags: [listings]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of bids newest-first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Bid"
+    post:
+      summary: Place a bid on an auction listing
+      operationId: placeBid
+      tags: [listings]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaceBidInput"
+      responses:
+        "201":
+          description: Bid placed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bid"
+        "400":
+          description: Bid too low, auction ended, or not an auction listing
+        "403":
+          description: Owner cannot bid on their own listing
+
   /listings/{id}/dealer-offers:
     get:
       operationId: getDealerOffers
@@ -1930,6 +1980,26 @@ components:
         originalPrice:
           type: ["integer", "null"]
           description: Pre-offer price in XOF; non-null means a price-drop offer is active
+        listingType:
+          type: string
+          enum: [fixed, auction]
+          description: "'fixed' = Buy Now price, 'auction' = timed bidding"
+        auctionEndsAt:
+          type: ["string", "null"]
+          format: date-time
+          description: Auction end time — only set when listingType = auction
+        startingBid:
+          type: ["integer", "null"]
+          description: Minimum first bid set by seller
+        currentBid:
+          type: ["integer", "null"]
+          description: Cached highest bid so far
+        bidCount:
+          type: number
+          description: Total number of bids placed
+        reserveMet:
+          type: ["boolean", "null"]
+          description: Whether the current bid has reached the seller's reserve (null if no reserve set)
         createdAt:
           type: string
           format: date-time
@@ -2025,6 +2095,21 @@ components:
           description: Payment methods accepted by the seller
         dealerId:
           type: number
+        listingType:
+          type: string
+          enum: [fixed, auction]
+        auctionEndsAt:
+          type: string
+          format: date-time
+          description: Auction end datetime (ISO 8601) — required when listingType = auction
+        reservePrice:
+          type: number
+          minimum: 0
+          description: Secret reserve price; auction only shows result, never the amount
+        startingBid:
+          type: number
+          minimum: 0
+          description: Minimum opening bid
 
     ListingUpdate:
       type: object
@@ -2082,6 +2167,54 @@ components:
           type: integer
           nullable: true
           description: Minimum price the seller will accept (private)
+        listingType:
+          type: string
+          enum: [fixed, auction]
+        auctionEndsAt:
+          type: string
+          format: date-time
+          nullable: true
+        reservePrice:
+          type: integer
+          nullable: true
+        startingBid:
+          type: integer
+          nullable: true
+
+    Bid:
+      type: object
+      required: [id, listingId, userId, amount, createdAt]
+      properties:
+        id:
+          type: number
+        listingId:
+          type: number
+        userId:
+          type: number
+        amount:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+        bidder:
+          type: object
+          nullable: true
+          properties:
+            name:
+              type: string
+              nullable: true
+            avatarUrl:
+              type: string
+              nullable: true
+
+    PlaceBidInput:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          type: number
+          minimum: 1
+          description: Bid amount in XOF CFA
 
     RenewListingBody:
       type: object

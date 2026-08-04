@@ -34,6 +34,7 @@ import type {
   AdminUpdateReportStatusBody,
   AdminUserUpdate,
   AuthResult,
+  Bid,
   BroadcastListingPage,
   CallSessionResult,
   Conversation,
@@ -74,6 +75,7 @@ import type {
   OtpRequestResult,
   OtpVerify,
   Payment,
+  PlaceBidInput,
   PremiumFeatureInput,
   PushSubscribeBody,
   RenewListingBody,
@@ -2779,6 +2781,155 @@ export function useGetBroadcastListings<TData = Awaited<ReturnType<typeof getBro
 
 
 
+
+export const getGetListingBidsUrl = (id: number,) => {
+
+
+
+
+  return `/api/listings/${id}/bids`
+}
+
+/**
+ * @summary Get bid history for an auction listing
+ */
+export const getListingBids = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<Bid[]> => {
+
+  return customFetch<Bid[]>(getGetListingBidsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetListingBidsQueryKey = (id: number,) => {
+    return [
+    `/api/listings/${id}/bids`
+    ] as const;
+    }
+
+
+export const getGetListingBidsQueryOptions = <TData = Awaited<ReturnType<typeof getListingBids>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getListingBids>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetListingBidsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getListingBids>>> = ({ signal }) => getListingBids(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getListingBids>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetListingBidsQueryResult = NonNullable<Awaited<ReturnType<typeof getListingBids>>>
+export type GetListingBidsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get bid history for an auction listing
+ */
+
+export function useGetListingBids<TData = Awaited<ReturnType<typeof getListingBids>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getListingBids>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetListingBidsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPlaceBidUrl = (id: number,) => {
+
+
+
+
+  return `/api/listings/${id}/bids`
+}
+
+/**
+ * @summary Place a bid on an auction listing
+ */
+export const placeBid = async (id: number,
+    placeBidInput: PlaceBidInput, options?: Parameters<typeof customFetch>[1]): Promise<Bid> => {
+
+  return customFetch<Bid>(getPlaceBidUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(placeBidInput)
+  }
+);}
+
+
+
+
+
+export const getPlaceBidMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof placeBid>>, TError,{id: number;data: BodyType<PlaceBidInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof placeBid>>, TError,{id: number;data: BodyType<PlaceBidInput>}, TContext> => {
+
+const mutationKey = ['placeBid'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof placeBid>>, {id: number;data: BodyType<PlaceBidInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  placeBid(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PlaceBidMutationResult = NonNullable<Awaited<ReturnType<typeof placeBid>>>
+    export type PlaceBidMutationBody = BodyType<PlaceBidInput>
+    export type PlaceBidMutationError = ErrorType<void>
+
+    /**
+ * @summary Place a bid on an auction listing
+ */
+export const usePlaceBid = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof placeBid>>, TError,{id: number;data: BodyType<PlaceBidInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof placeBid>>,
+        TError,
+        {id: number;data: BodyType<PlaceBidInput>},
+        TContext
+      > => {
+      return useMutation(getPlaceBidMutationOptions(options));
+    }
 
 export const getGetDealerOffersUrl = (id: number,) => {
 
