@@ -63,32 +63,44 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
     scannedRef.current = false;
     setCamErr(null);
 
-    const isMobile  = /Mobi|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    const idealFace = isMobile ? 'environment' : 'user';
-    const callback  = (result: any) => {
-      if (result && !scannedRef.current) {
-        const text  = result.getText();
-        const match = text.match(VIN_RE);
-        if (match) { scannedRef.current = true; decodeVin(match[0]); }
-      }
-    };
-
-    const tryStart = async (constraints: MediaStreamConstraints) => {
-      const reader   = new BrowserMultiFormatReader();
-      const controls = await reader.decodeFromConstraints(constraints, videoRef.current!, callback);
-      stopRef.current = () => controls.stop();
-    };
+    const isMobile = /Mobi|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
     try {
-      // Prefer the right camera, but 'ideal' means it won't throw if unavailable
-      await tryStart({ video: { facingMode: { ideal: idealFace } } });
-    } catch {
-      try {
-        // Fall back to any available camera
-        await tryStart({ video: true });
-      } catch (e: any) {
-        setCamErr(e?.message ?? "Impossible d'accéder à la caméra");
+      // Step 1 — trigger the browser permission dialog explicitly.
+      // Without this, enumerateDevices returns empty labels on many browsers.
+      const probe = await navigator.mediaDevices.getUserMedia({ video: true });
+      probe.getTracks().forEach(t => t.stop());
+
+      // Step 2 — enumerate now that we have permission and labels are populated.
+      const devices      = await navigator.mediaDevices.enumerateDevices();
+      const videoDevices = devices.filter(d => d.kind === 'videoinput');
+
+      // Step 3 — pick the best device by label keyword.
+      let deviceId: string | undefined;
+      if (isMobile) {
+        const back = videoDevices.find(d => /back|rear|environment/i.test(d.label));
+        deviceId   = back?.deviceId ?? videoDevices.at(-1)?.deviceId;
+      } else {
+        const front = videoDevices.find(d => /front|user|facetime|integrated|built.?in/i.test(d.label));
+        deviceId    = front?.deviceId ?? videoDevices[0]?.deviceId;
       }
+
+      // Step 4 — start decoding on the chosen device.
+      const reader   = new BrowserMultiFormatReader();
+      const controls = await reader.decodeFromVideoDevice(
+        deviceId,
+        videoRef.current!,
+        (result) => {
+          if (result && !scannedRef.current) {
+            const text  = result.getText();
+            const match = text.match(VIN_RE);
+            if (match) { scannedRef.current = true; decodeVin(match[0]); }
+          }
+        },
+      );
+      stopRef.current = () => controls.stop();
+    } catch (e: any) {
+      setCamErr(e?.message ?? "Impossible d'accéder à la caméra");
     }
   }, [decodeVin]);
 
