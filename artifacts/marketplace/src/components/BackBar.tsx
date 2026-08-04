@@ -11,7 +11,7 @@ export default function BackBar() {
   if (HIDDEN_PATHS.includes(location) || location.startsWith('/messages')) return null;
 
   return (
-    <div className="w-full bg-gray-100 border-b border-gray-200">
+    <div className="w-full bg-gray-300 border-b border-gray-400">
       <div className="max-w-6xl mx-auto px-6">
         <button
           onClick={() => window.history.back()}
