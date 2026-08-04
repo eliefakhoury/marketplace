@@ -15,9 +15,10 @@ import { useAuth } from '@/hooks/useAuth';
 import {
   Loader2, ImagePlus, X, Upload, CheckCircle2, AlertCircle,
   Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Building2,
-  MapPin, Globe, ShieldCheck,
+  MapPin, Globe, ShieldCheck, ScanLine,
 } from 'lucide-react';
 import VerificationStep from '@/components/VerificationStep';
+import VinScanner, { type VinDecodedData } from '@/components/VinScanner';
 
 const MAX_IMAGES = 10;
 const MAX_VIDEO_MB = 100;
@@ -160,6 +161,7 @@ export default function SellToDealerPage() {
 
   const [step, setStep] = useState(1);
   const [identityVerified, setIdentityVerified] = useState(false);
+  const [vinScanOpen, setVinScanOpen] = useState(false);
 
   const [formData, setFormData] = useState({
     make: '', model: '',
@@ -274,6 +276,24 @@ export default function SellToDealerPage() {
   const handleClose = () => { reset(); setLocation('/sell'); };
 
   const allUploading = [...images, ...(video ? [video] : [])].some(m => m.status === 'uploading' || m.status === 'pending');
+
+  const handleVinDecoded = (data: VinDecodedData) => {
+    const matchedMake  = MAKES.find(m => m.toLowerCase() === (data.make ?? '').toLowerCase()) ?? null;
+    const baseModel    = data.model ?? '';
+    const matchedModel = matchedMake
+      ? (modelsForMake(matchedMake).find(m => m.toLowerCase() === baseModel.toLowerCase()) ?? baseModel)
+      : baseModel;
+    setFormData(f => ({
+      ...f,
+      ...(matchedMake  ? { make: matchedMake }  : {}),
+      ...(matchedModel ? { model: matchedModel, engineSize: '' } : {}),
+      ...(data.year    ? { year: data.year }    : {}),
+      vehicleType: data.vehicleType,
+      ...(data.fuelType   ? { fuelType: data.fuelType }     : {}),
+      ...(data.engineSize ? { engineSize: data.engineSize } : {}),
+    }));
+    toast({ title: 'Formulaire rempli', description: `${matchedMake ?? data.make ?? ''} ${matchedModel} ${data.year ?? ''}`.trim() });
+  };
 
   const validateStep1 = () => {
     if (!formData.make)     { toast({ title: 'Marque requise',       description: 'Veuillez sélectionner une marque', variant: 'destructive' }); return false; }
@@ -491,6 +511,15 @@ export default function SellToDealerPage() {
             </SectionCard>
 
             <SectionCard title="Marque & Modèle" subtitle="Identifiez précisément votre véhicule">
+              {/* VIN scanner shortcut */}
+              <button
+                type="button"
+                onClick={() => setVinScanOpen(true)}
+                className="mb-4 w-full flex items-center justify-center gap-2 rounded-xl border border-dashed border-accent/40 bg-accent/5 hover:bg-accent/10 transition-colors py-2.5 text-sm font-medium text-accent"
+              >
+                <ScanLine className="w-4 h-4" />
+                Scanner le VIN — remplissage automatique
+              </button>
               <div className="grid grid-cols-2 gap-4">
                 <Field label="Marque" required>
                   <Select value={formData.make} onValueChange={v => setFormData(f => ({ ...f, make: v, model: '', engineSize: '' }))}>
@@ -803,6 +832,9 @@ export default function SellToDealerPage() {
         )}
 
       </div>
+
+      {/* VIN scanner dialog */}
+      <VinScanner open={vinScanOpen} onOpenChange={setVinScanOpen} onDecoded={handleVinDecoded} />
 
       {/* Sticky nav bar */}
       <div className="sticky bottom-0 bg-white border-t border-gray-200 z-10">

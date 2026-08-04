@@ -80,6 +80,7 @@
     "zod": "catalog:"
   },
   "dependencies": {
+    "@zxing/browser": "^0.2.1",
     "react-helmet-async": "^3.0.0"
   }
 }

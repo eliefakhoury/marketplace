@@ -12,6 +12,7 @@ import conversationsRouter from "./conversations";
 import pushRouter from "./push";
 import notificationsRouter from "./notifications";
 import verificationRouter from "./verification";
+import vinRouter from "./vin";
 
 const router: IRouter = Router();
 
@@ -28,5 +29,6 @@ router.use(conversationsRouter);
 router.use(pushRouter);
 router.use(notificationsRouter);
 router.use(verificationRouter);
+router.use(vinRouter);
 
 export default router;
