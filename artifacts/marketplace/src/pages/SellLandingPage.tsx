@@ -150,11 +150,11 @@ export default function SellLandingPage() {
                 <div className="w-20 h-20 rounded-full bg-gray-100 flex items-center justify-center mb-4 mx-auto">
                   <Tag className="w-10 h-10 text-blue-400" />
                 </div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-accent mb-3">Option 1</p>
-                <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground">
+                <p className="text-xs font-semibold uppercase tracking-widest text-accent mb-3 text-center">Option 1</p>
+                <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground text-center">
                   Publiez au meilleur prix
                 </h2>
-                <p className="text-muted-foreground text-sm mt-2">Créez une annonce et vendez plus cher</p>
+                <p className="text-muted-foreground text-sm mt-2 text-center">Créez une annonce et vendez plus cher</p>
               </div>
 
               <ul className="space-y-3 flex-1">
@@ -198,11 +198,11 @@ export default function SellLandingPage() {
                 <div className="w-20 h-20 rounded-full bg-gray-100 flex items-center justify-center mb-4 mx-auto">
                   <Gavel className="w-10 h-10 text-blue-400" />
                 </div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3">Option 2</p>
-                <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground">
+                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3 text-center">Option 2</p>
+                <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground text-center">
                   Vendez vite aux concessionnaires
                 </h2>
-                <p className="text-muted-foreground text-sm mt-2">Vendez en seulement 48 heures**</p>
+                <p className="text-muted-foreground text-sm mt-2 text-center">Vendez en seulement 48 heures**</p>
               </div>
 
               <ul className="space-y-3 flex-1">
