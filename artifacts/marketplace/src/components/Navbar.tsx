@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useGetConversations, useGetNotifications, useMarkAllNotificationsRead, getGetNotificationsQueryKey } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { Menu, X, User, LogOut, LayoutDashboard, MessageCircle, Shield, Bell } from 'lucide-react';
+import { Menu, X, User, LogOut, LayoutDashboard, MessageCircle, Shield, Bell, CheckCircle, XCircle, Briefcase, Zap } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -109,21 +109,34 @@ export default function Navbar() {
                   </div>
                 ) : (
                   <>
-                    {(notifications as any[]).slice(0, 6).map((notif: any) => (
-                      <DropdownMenuItem
-                        key={notif.id}
-                        onClick={() => notif.url && setLocation(notif.url)}
-                        className={`px-4 py-3 gap-3 cursor-pointer flex-col items-start ${!notif.read ? 'bg-primary/5' : ''}`}
-                      >
-                        <div className="flex items-start gap-3 w-full">
-                          <div className="flex-1 min-w-0">
-                            <p className={`text-sm leading-snug ${!notif.read ? 'font-semibold' : 'font-medium'}`}>{notif.title}</p>
-                            <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{notif.body}</p>
+                    {(notifications as any[]).slice(0, 6).map((notif: any) => {
+                      const IconMap: Record<string, React.ElementType> = {
+                        message: MessageCircle,
+                        listing_approved: CheckCircle,
+                        listing_rejected: XCircle,
+                        offer_received: Briefcase,
+                        boost_activated: Zap,
+                      };
+                      const Icon = IconMap[notif.type] ?? Bell;
+                      // Strip leading emoji character from stored titles
+                      const title = notif.title.replace(/^[\p{Emoji}\s]+/u, '').trim();
+                      return (
+                        <DropdownMenuItem
+                          key={notif.id}
+                          onClick={() => notif.url && setLocation(notif.url)}
+                          className={`px-4 py-3 gap-3 cursor-pointer flex-col items-start hover:bg-gray-100 focus:bg-gray-100 ${!notif.read ? 'bg-gray-50' : ''}`}
+                        >
+                          <div className="flex items-start gap-3 w-full">
+                            <Icon className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+                            <div className="flex-1 min-w-0">
+                              <p className={`text-sm leading-snug ${!notif.read ? 'font-semibold' : 'font-medium'}`}>{title}</p>
+                              <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{notif.body}</p>
+                            </div>
+                            {!notif.read && <span className="w-2 h-2 rounded-full bg-destructive flex-shrink-0 mt-1" />}
                           </div>
-                          {!notif.read && <span className="w-2 h-2 rounded-full bg-destructive flex-shrink-0 mt-1" />}
-                        </div>
-                      </DropdownMenuItem>
-                    ))}
+                        </DropdownMenuItem>
+                      );
+                    })}
                     {(notifications as any[]).length > 6 && (
                       <>
                         <DropdownMenuSeparator />
