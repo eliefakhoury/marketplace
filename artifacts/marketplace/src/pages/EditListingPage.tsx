@@ -345,7 +345,6 @@ export default function EditListingPage() {
           const currentPrice = listing.price as number;
           const originalPrice = (listing as any).originalPrice as number | null;
           const hasActiveOffer = originalPrice != null;
-          const priceUnlocked = hasActiveOffer || priceJustReduced;
           const numericOffer = parseInt(offerPriceRaw.replace(/\s/g, ''), 10);
           const offerIsValid = !isNaN(numericOffer) && numericOffer > 0;
           const offerIsLower = offerIsValid && numericOffer < currentPrice;
@@ -357,7 +356,7 @@ export default function EditListingPage() {
           const newExpiry = new Date(base); newExpiry.setDate(newExpiry.getDate() + renewDays);
           const isDealer = (listing as any).dealerRadiusKm != null;
           const renewNumeric = renewPriceRaw === '' ? null : Number(renewPriceRaw.replace(/\s/g, ''));
-          const renewCanSubmit = !isDealer || (renewNumeric !== null && renewNumeric > 0 && renewNumeric < currentPrice);
+          const daysLeft = listing.expiresAt ? Math.ceil((new Date(listing.expiresAt).getTime() - Date.now()) / 86400000) : null;
 
           return (<>
             <SectionCard title="Réduire le prix" subtitle={`Affiche un badge "Réduit" et le prix barré sur l'annonce`}>
@@ -390,50 +389,54 @@ export default function EditListingPage() {
                     {offerPending ? <><RefreshCw className="w-4 h-4 animate-spin" />…</> : offerIsLower ? <><Tag className="w-4 h-4" />Réduire le prix</> : 'Mettre à jour'}
                   </Button>
                 </div>
-                {priceUnlocked && <div className="flex items-center gap-2 text-sm text-green-700"><CheckCircle2 className="w-4 h-4" />Prix réduit — la section Prolonger est débloquée.</div>}
               </div>
             </SectionCard>
 
-            <div className={`transition-opacity ${!priceUnlocked ? 'opacity-50 pointer-events-none' : ''}`}>
-              <SectionCard title={priceUnlocked ? 'Prolonger l\'annonce' : 'Prolonger l\'annonce (verrouillé)'} subtitle={priceUnlocked ? 'Choisissez une durée pour prolonger votre annonce' : 'Réduisez d\'abord le prix pour débloquer'}>
-                <div className="space-y-4">
-                  {!priceUnlocked && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Lock className="w-4 h-4" />Réduisez d'abord le prix ci-dessus.</div>}
-                  <div className="grid grid-cols-5 gap-1.5">
-                    {DURATION_OPTIONS.map(d => {
-                      const f = fees.find((x: any) => x.durationDays === d);
-                      return (
-                        <button key={d} type="button" onClick={() => setRenewDays(d)}
-                          className={`flex flex-col items-center py-2 rounded-lg border-2 text-xs font-medium transition-all ${renewDays === d ? 'border-primary bg-primary/5 text-primary' : 'border-border text-muted-foreground hover:border-primary/40'}`}>
-                          <span className="text-sm font-bold">{d}</span><span>jours</span>
-                          {f && <span className={`mt-0.5 text-[9px] ${renewDays === d ? 'text-primary/70' : 'text-muted-foreground'}`}>{f.priceXof === 0 ? 'Gratuit' : `${(f.priceXof/1000).toFixed(0)}k`}</span>}
-                        </button>
-                      );
-                    })}
+            <SectionCard title="Prolonger l'annonce" subtitle="Choisissez une durée pour prolonger votre annonce">
+              <div className="space-y-4">
+                <div className="grid grid-cols-5 gap-1.5">
+                  {DURATION_OPTIONS.map(d => {
+                    const f = fees.find((x: any) => x.durationDays === d);
+                    return (
+                      <button key={d} type="button" onClick={() => setRenewDays(d)}
+                        className={`flex flex-col items-center py-2 rounded-lg border-2 text-xs font-medium transition-all ${renewDays === d ? 'border-primary bg-primary/5 text-primary' : 'border-border text-muted-foreground hover:border-primary/40'}`}>
+                        <span className="text-sm font-bold">{d}</span><span>jours</span>
+                        {f && <span className={`mt-0.5 text-[9px] ${renewDays === d ? 'text-primary/70' : 'text-muted-foreground'}`}>{f.priceXof === 0 ? 'Gratuit' : `${(f.priceXof/1000).toFixed(0)}k`}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+                {isDealer && (
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Nouveau prix (optionnel)</label>
+                    <p className="text-xs text-muted-foreground">Prix actuel : <span className="font-semibold">{fmt(currentPrice)}</span> — entrez un prix inférieur pour prolonger avec une réduction.</p>
+                    <div className="relative">
+                      <input type="number" min={1} max={currentPrice - 1} value={renewPriceRaw} onChange={e => setRenewPriceRaw(e.target.value)}
+                        placeholder={`Inférieur à ${new Intl.NumberFormat('fr-FR').format(currentPrice)}`}
+                        className="w-full rounded-lg border bg-background px-3 py-2 pr-16 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">FCFA</span>
+                    </div>
                   </div>
-                  {isDealer && (
-                    <div className="space-y-1.5">
-                      <label className="text-sm font-medium">Nouveau prix <span className="text-destructive">*</span></label>
-                      <p className="text-xs text-muted-foreground">Prix actuel : <span className="font-semibold">{fmt(currentPrice)}</span> — doit être réduit pour prolonger.</p>
-                      <div className="relative">
-                        <input type="number" min={1} max={currentPrice - 1} value={renewPriceRaw} onChange={e => setRenewPriceRaw(e.target.value)}
-                          placeholder={`< ${new Intl.NumberFormat('fr-FR').format(currentPrice)}`}
-                          className="w-full rounded-lg border bg-background px-3 py-2 pr-16 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">FCFA</span>
-                      </div>
+                )}
+                <div className="rounded-xl bg-muted/60 border px-4 py-3 space-y-1.5 text-sm">
+                  {daysLeft !== null && (
+                    <div className="flex justify-between pb-1.5 mb-0.5 border-b">
+                      <span className="text-muted-foreground">Temps restant</span>
+                      <span className={`font-semibold ${daysLeft <= 3 ? 'text-destructive' : daysLeft <= 7 ? 'text-amber-600' : 'text-foreground'}`}>
+                        {daysLeft > 0 ? `${daysLeft} jour${daysLeft > 1 ? 's' : ''}` : 'Expiré'}
+                      </span>
                     </div>
                   )}
-                  <div className="rounded-xl bg-muted/60 border px-4 py-3 space-y-1.5 text-sm">
-                    <div className="flex justify-between"><span className="text-muted-foreground">Nouvelle expiration</span><span className="font-semibold">{newExpiry.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
-                    <div className="flex justify-between items-center border-t pt-1.5 mt-1.5"><span className="text-muted-foreground">Frais</span><span className={`font-bold text-base ${feeXof === 0 ? 'text-green-600' : ''}`}>{feeXof === 0 ? 'Gratuit' : fmt(feeXof)}</span></div>
-                  </div>
-                  <Button type="button" className="w-full bg-accent text-accent-foreground hover:bg-accent/90" disabled={renewPending || !renewCanSubmit}
-                    onClick={() => renewListing({ listingId, data: { durationDays: renewDays as RenewListingBodyDurationDays, ...(isDealer && renewNumeric ? { newPrice: renewNumeric } : {}) } },
-                      { onSuccess: () => { toast({ title: 'Prolongation demandée ✓', description: 'Elle sera visible après validation.' }); setLocation('/account'); }, onError: (err: any) => toast({ title: 'Erreur', description: err?.message, variant: 'destructive' }) })}>
-                    {renewPending ? <><RefreshCw className="w-4 h-4 mr-1.5 animate-spin" />…</> : feeXof === 0 ? 'Prolonger gratuitement' : `Prolonger — ${fmt(feeXof)}`}
-                  </Button>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Nouvelle expiration</span><span className="font-semibold">{newExpiry.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
+                  <div className="flex justify-between items-center border-t pt-1.5 mt-1.5"><span className="text-muted-foreground">Frais</span><span className={`font-bold text-base ${feeXof === 0 ? 'text-green-600' : ''}`}>{feeXof === 0 ? 'Gratuit' : fmt(feeXof)}</span></div>
                 </div>
-              </SectionCard>
-            </div>
+                <Button type="button" className="w-full bg-accent text-accent-foreground hover:bg-accent/90" disabled={renewPending}
+                  onClick={() => renewListing({ listingId, data: { durationDays: renewDays as RenewListingBodyDurationDays, ...(isDealer && renewNumeric && renewNumeric < currentPrice ? { newPrice: renewNumeric } : {}) } },
+                    { onSuccess: () => { toast({ title: 'Prolongation demandée ✓', description: 'Elle sera visible après validation.' }); setLocation('/account'); }, onError: (err: any) => toast({ title: 'Erreur', description: err?.message, variant: 'destructive' }) })}>
+                  {renewPending ? <><RefreshCw className="w-4 h-4 mr-1.5 animate-spin" />…</> : feeXof === 0 ? 'Prolonger gratuitement' : `Prolonger — ${fmt(feeXof)}`}
+                </Button>
+              </div>
+            </SectionCard>
           </>);
         })()}
 
@@ -683,102 +686,6 @@ export default function EditListingPage() {
           </div>
         </SectionCard>
 
-        {/* ── Réduire le prix moved to top of page */}
-        {false && (() => {
-          const currentPrice = listing.price as number;
-          const originalPrice = (listing as any).originalPrice as number | null;
-          const hasActiveOffer = originalPrice != null;
-          const priceUnlocked = hasActiveOffer || priceJustReduced;
-          const numericOffer = parseInt(offerPriceRaw.replace(/\s/g, ''), 10);
-          const offerIsValid = !isNaN(numericOffer) && numericOffer > 0;
-          const offerIsLower = offerIsValid && numericOffer < currentPrice;
-          const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n) + ' FCFA';
-
-          const feeEntry = fees.find((f: any) => f.durationDays === renewDays);
-          const feeXof: number = feeEntry?.priceXof ?? 0;
-          const base = (listing.expiresAt && new Date(listing.expiresAt) > new Date()) ? new Date(listing.expiresAt) : new Date();
-          const newExpiry = new Date(base); newExpiry.setDate(newExpiry.getDate() + renewDays);
-          const isDealer = (listing as any).dealerRadiusKm != null;
-          const renewNumeric = renewPriceRaw === '' ? null : Number(renewPriceRaw.replace(/\s/g, ''));
-          const renewCanSubmit = !isDealer || (renewNumeric !== null && renewNumeric > 0 && renewNumeric < currentPrice);
-
-          return (<>
-            <SectionCard title="Réduire le prix" subtitle={`Affiche un badge "Réduit" et le prix barré sur l'annonce`}>
-              <div className="space-y-4">
-                {hasActiveOffer ? (
-                  <div className="rounded-xl bg-muted/60 border px-4 py-3 text-sm space-y-1">
-                    <div className="flex justify-between"><span className="text-muted-foreground">Prix original</span><span className="line-through text-muted-foreground">{fmt(originalPrice!)}</span></div>
-                    <div className="flex justify-between font-medium"><span>Prix actuel (offre)</span><span className="text-green-700">{fmt(currentPrice)}</span></div>
-                  </div>
-                ) : (
-                  <div className="rounded-xl bg-muted/60 border px-4 py-3 text-sm flex justify-between font-medium">
-                    <span>Prix actuel</span><span>{fmt(currentPrice)}</span>
-                  </div>
-                )}
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Nouveau prix (FCFA)</label>
-                  <Input type="number" min={1} value={offerPriceRaw} onChange={e => setOfferPriceRaw(e.target.value)}
-                    placeholder={`Inférieur à ${new Intl.NumberFormat('fr-FR').format(currentPrice)}`} className="h-10 text-base" />
-                  {offerIsValid && offerIsLower && <p className="text-xs text-green-700 font-medium flex items-center gap-1"><Tag className="w-3 h-3" />Le badge "Réduit" apparaîtra sur l'annonce.</p>}
-                </div>
-                <div className="flex gap-3">
-                  {hasActiveOffer && (
-                    <button type="button" className="text-sm text-muted-foreground hover:text-destructive underline underline-offset-2" disabled={offerPending}
-                      onClick={() => setOffer({ id: listingId, data: { newPrice: originalPrice! } }, { onSuccess: () => { toast({ title: 'Offre retirée' }); setPriceJustReduced(false); refetchListing(); }, onError: () => toast({ title: 'Erreur', variant: 'destructive' }) })}>
-                      Retirer l'offre
-                    </button>
-                  )}
-                  <Button type="button" className="bg-green-600 hover:bg-green-700 text-white gap-1.5" disabled={!offerIsValid || offerPending || numericOffer === currentPrice}
-                    onClick={() => setOffer({ id: listingId, data: { newPrice: numericOffer } }, { onSuccess: () => { toast({ title: offerIsLower ? '🏷️ Prix réduit !' : 'Prix mis à jour' }); if (offerIsLower) setPriceJustReduced(true); refetchListing(); setOfferPriceRaw(''); }, onError: () => toast({ title: 'Erreur', variant: 'destructive' }) })}>
-                    {offerPending ? <><RefreshCw className="w-4 h-4 animate-spin" />…</> : offerIsLower ? <><Tag className="w-4 h-4" />Réduire le prix</> : 'Mettre à jour'}
-                  </Button>
-                </div>
-                {priceUnlocked && <div className="flex items-center gap-2 text-sm text-green-700"><CheckCircle2 className="w-4 h-4" />Prix réduit — la section Prolonger est débloquée.</div>}
-              </div>
-            </SectionCard>
-
-            <div className={`transition-opacity ${!priceUnlocked ? 'opacity-50 pointer-events-none' : ''}`}>
-              <SectionCard title={priceUnlocked ? 'Prolonger l\'annonce' : 'Prolonger l\'annonce (verrouillé)'} subtitle={priceUnlocked ? 'Choisissez une durée pour prolonger votre annonce' : 'Réduisez d\'abord le prix pour débloquer'}>
-                <div className="space-y-4">
-                  {!priceUnlocked && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Lock className="w-4 h-4" />Réduisez d'abord le prix ci-dessus.</div>}
-                  <div className="grid grid-cols-5 gap-1.5">
-                    {DURATION_OPTIONS.map(d => {
-                      const f = fees.find((x: any) => x.durationDays === d);
-                      return (
-                        <button key={d} type="button" onClick={() => setRenewDays(d)}
-                          className={`flex flex-col items-center py-2 rounded-lg border-2 text-xs font-medium transition-all ${renewDays === d ? 'border-primary bg-primary/5 text-primary' : 'border-border text-muted-foreground hover:border-primary/40'}`}>
-                          <span className="text-sm font-bold">{d}</span><span>jours</span>
-                          {f && <span className={`mt-0.5 text-[9px] ${renewDays === d ? 'text-primary/70' : 'text-muted-foreground'}`}>{f.priceXof === 0 ? 'Gratuit' : `${(f.priceXof/1000).toFixed(0)}k`}</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {isDealer && (
-                    <div className="space-y-1.5">
-                      <label className="text-sm font-medium">Nouveau prix <span className="text-destructive">*</span></label>
-                      <p className="text-xs text-muted-foreground">Prix actuel : <span className="font-semibold">{fmt(currentPrice)}</span> — doit être réduit pour prolonger.</p>
-                      <div className="relative">
-                        <input type="number" min={1} max={currentPrice - 1} value={renewPriceRaw} onChange={e => setRenewPriceRaw(e.target.value)}
-                          placeholder={`< ${new Intl.NumberFormat('fr-FR').format(currentPrice)}`}
-                          className="w-full rounded-lg border bg-background px-3 py-2 pr-16 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">FCFA</span>
-                      </div>
-                    </div>
-                  )}
-                  <div className="rounded-xl bg-muted/60 border px-4 py-3 space-y-1.5 text-sm">
-                    <div className="flex justify-between"><span className="text-muted-foreground">Nouvelle expiration</span><span className="font-semibold">{newExpiry.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
-                    <div className="flex justify-between items-center border-t pt-1.5 mt-1.5"><span className="text-muted-foreground">Frais</span><span className={`font-bold text-base ${feeXof === 0 ? 'text-green-600' : ''}`}>{feeXof === 0 ? 'Gratuit' : fmt(feeXof)}</span></div>
-                  </div>
-                  <Button type="button" className="w-full bg-accent text-accent-foreground hover:bg-accent/90" disabled={renewPending || !renewCanSubmit}
-                    onClick={() => renewListing({ listingId, data: { durationDays: renewDays as RenewListingBodyDurationDays, ...(isDealer && renewNumeric ? { newPrice: renewNumeric } : {}) } },
-                      { onSuccess: () => { toast({ title: 'Prolongation demandée ✓', description: 'Elle sera visible après validation.' }); setLocation('/account'); }, onError: (err: any) => toast({ title: 'Erreur', description: err?.message, variant: 'destructive' }) })}>
-                    {renewPending ? <><RefreshCw className="w-4 h-4 mr-1.5 animate-spin" />…</> : feeXof === 0 ? 'Prolonger gratuitement' : `Prolonger — ${fmt(feeXof)}`}
-                  </Button>
-                </div>
-              </SectionCard>
-            </div>
-          </>);
-        })()}
 
       </div>
 
