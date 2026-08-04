@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
-import { useGetConversations, useGetNotifications, useMarkAllNotificationsRead } from '@workspace/api-client-react';
+import { useGetConversations, useGetNotifications, useMarkAllNotificationsRead, getGetNotificationsQueryKey } from '@workspace/api-client-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Menu, X, User, LogOut, LayoutDashboard, MessageCircle, Shield, Bell } from 'lucide-react';
 import {
@@ -19,12 +20,27 @@ export default function Navbar() {
   const { data: conversations = [] } = useGetConversations({
     query: { enabled: isAuthenticated, refetchInterval: 30000 } as any,
   });
-  const { data: notifications = [], refetch: refetchNotifications } = useGetNotifications({
+  const queryClient = useQueryClient();
+  const { data: notifications = [] } = useGetNotifications({
     query: { enabled: isAuthenticated, refetchInterval: 30000 } as any,
   });
   const { mutate: markAllRead } = useMarkAllNotificationsRead();
   const unreadCount = (conversations as any[]).reduce((sum: number, c: any) => sum + (c.unreadCount ?? 0), 0);
   const unreadNotifCount = (notifications as any[]).filter((n: any) => !n.read).length;
+
+  const handleBellOpen = useCallback((open: boolean) => {
+    if (open && unreadNotifCount > 0) {
+      // Optimistically mark all as read in the cache immediately
+      const key = getGetNotificationsQueryKey();
+      queryClient.setQueryData(key, (old: any[] = []) =>
+        old.map((n) => ({ ...n, read: true })),
+      );
+      // Then persist to server
+      markAllRead({}, {
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
+      });
+    }
+  }, [unreadNotifCount, markAllRead, queryClient]);
 
   const close = () => setMobileOpen(false);
 
@@ -66,11 +82,10 @@ export default function Navbar() {
           </Button>
 
           {isAuthenticated && (
-            <DropdownMenu>
+            <DropdownMenu onOpenChange={handleBellOpen}>
               <DropdownMenuTrigger asChild>
                 <button
                   className="relative p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-muted"
-                  onClick={() => { if (unreadNotifCount > 0) { markAllRead(); refetchNotifications(); } }}
                 >
                   <Bell className="w-5 h-5" />
                   {unreadNotifCount > 0 && (
