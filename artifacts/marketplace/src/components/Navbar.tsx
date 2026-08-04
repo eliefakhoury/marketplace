@@ -101,13 +101,6 @@ export default function Navbar() {
                         className={`px-4 py-3 gap-3 cursor-pointer flex-col items-start ${!notif.read ? 'bg-primary/5' : ''}`}
                       >
                         <div className="flex items-start gap-3 w-full">
-                          <span className="text-base leading-none mt-0.5 flex-shrink-0">
-                            {notif.type === 'message' ? '💬'
-                              : notif.type === 'listing_approved' ? '✅'
-                              : notif.type === 'listing_rejected' ? '❌'
-                              : notif.type === 'offer_received' ? '💼'
-                              : '🚀'}
-                          </span>
                           <div className="flex-1 min-w-0">
                             <p className={`text-sm leading-snug ${!notif.read ? 'font-semibold' : 'font-medium'}`}>{notif.title}</p>
                             <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{notif.body}</p>
