@@ -28,7 +28,6 @@ import DealerDashboardPage from '@/pages/DealerDashboardPage';
 import DealerMarketplacePage from '@/pages/DealerMarketplacePage';
 import MessagesPage from '@/pages/MessagesPage';
 import AdminPage from '@/pages/AdminPage';
-import ListingManagePage from '@/pages/ListingManagePage';
 import NotFound from '@/pages/not-found';
 
 const queryClient = new QueryClient({
@@ -44,7 +43,6 @@ function Router() {
       <Route path="/" component={HomePage} />
       <Route path="/login" component={LoginPage} />
       <Route path="/onboarding" component={() => <ProtectedRoute><OnboardingPage /></ProtectedRoute>} />
-      <Route path="/account/listings/:id/manage" component={() => <ProtectedRoute><ListingManagePage /></ProtectedRoute>} />
       <Route path="/account" component={() => <ProtectedRoute><AccountPage /></ProtectedRoute>} />
       <Route path="/listings" component={ListingsPage} />
       <Route path="/listings/:id" component={ListingDetailPage} />

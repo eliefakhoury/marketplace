@@ -734,12 +734,12 @@ function MesAnnonces() {
                     )}
                     <Button size="sm" variant="outline"
                       className="h-9 text-sm px-5 gap-1.5 border-green-600/60 text-green-700 hover:bg-green-50"
-                      onClick={() => setLocation(`/account/listings/${listing.id}/manage`)}>
+                      onClick={() => setLocation(`/sell/modifier/${listing.id}`)}>
                       <Tag className="w-3 h-3" />Réduire le prix
                     </Button>
                     <Button size="sm" variant="outline"
                       className="h-9 text-sm px-5 gap-1.5 border-primary/40 text-primary hover:bg-primary/5"
-                      onClick={() => setLocation(`/account/listings/${listing.id}/manage`)}>
+                      onClick={() => setLocation(`/sell/modifier/${listing.id}`)}>
                       <RefreshCw className="w-3 h-3" />Prolonger
                     </Button>
                   </>
@@ -754,7 +754,7 @@ function MesAnnonces() {
                 )}
                 {listing.status === 'expired' && (
                   <Button size="sm" className="h-9 bg-accent text-accent-foreground hover:bg-accent/90 text-sm px-5 gap-1.5"
-                    onClick={() => setLocation(`/account/listings/${listing.id}/manage`)}>
+                    onClick={() => setLocation(`/sell/modifier/${listing.id}`)}>
                     <RefreshCw className="w-3 h-3" />Renouveler
                   </Button>
                 )}
