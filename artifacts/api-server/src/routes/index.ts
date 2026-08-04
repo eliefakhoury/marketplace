@@ -10,6 +10,7 @@ import adminRouter from "./admin";
 import storageRouter from "./storage";
 import conversationsRouter from "./conversations";
 import pushRouter from "./push";
+import notificationsRouter from "./notifications";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(adminRouter);
 router.use(storageRouter);
 router.use(conversationsRouter);
 router.use(pushRouter);
+router.use(notificationsRouter);
 
 export default router;

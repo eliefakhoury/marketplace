@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq, and, or, desc, isNull, ne, sql } from "drizzle-orm";
 import { db, conversationsTable, messagesTable, listingsTable, usersTable, blocksTable } from "@workspace/db";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
+import { createNotification } from "../lib/notifications";
 import { createCallSession } from "../lib/voipProxy";
 
 const router: IRouter = Router();
@@ -152,6 +153,15 @@ router.post("/conversations/:id/messages", requireAuth, async (req, res): Promis
   await db.update(conversationsTable)
     .set({ lastMessageAt: new Date() })
     .where(eq(conversationsTable.id, convId));
+
+  // Notify the OTHER participant
+  createNotification({
+    userId: otherUserId,
+    type: "message",
+    title: "💬 Nouveau message",
+    body: body.length > 80 ? body.slice(0, 77) + "…" : body,
+    url: "/account",
+  });
 
   res.status(201).json(message);
 });

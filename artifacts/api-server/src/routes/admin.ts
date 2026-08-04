@@ -12,6 +12,7 @@ import { ObjectStorageService } from "../lib/objectStorage";
 import { sendPushToUser } from "../lib/pushNotifications";
 import { sendWebPushToUser } from "../lib/webPush";
 import { sendSms } from "../lib/twilio";
+import { createNotification } from "../lib/notifications";
 
 const VALID_DURATIONS = [7, 15, 30, 60, 90] as const;
 
@@ -106,6 +107,13 @@ router.patch("/admin/listings/:listingId/status", requireAdmin, async (req, res)
       sendWebPushToUser(updated.userId, pushPayload).catch((e) =>
         req.log.warn({ e, userId: updated.userId }, "web push failed after status change"),
       ),
+      createNotification({
+        userId: updated.userId,
+        type: isApproved ? "listing_approved" : "listing_rejected",
+        title: pushPayload.title,
+        body: pushPayload.body,
+        url: pushPayload.url,
+      }),
     ]).catch(() => {});
   }
 

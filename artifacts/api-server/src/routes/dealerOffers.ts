@@ -5,6 +5,7 @@ import {
 } from "@workspace/db";
 import { CreateDealerOfferBody, RespondDealerOfferBody } from "@workspace/api-zod";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
+import { createNotification } from "../lib/notifications";
 
 const router: IRouter = Router();
 
@@ -122,6 +123,15 @@ router.post("/listings/:listingId/dealer-offers", requireAuth, async (req, res):
       .values({ listingId, dealerId: dealer.id, amount: parsed.data.amount, message: parsed.data.message ?? null })
       .returning();
   }
+
+  // Notify the seller of the new offer
+  createNotification({
+    userId: listing.userId,
+    type: "offer_received",
+    title: "💼 Nouvelle offre d'un concessionnaire",
+    body: `${dealer.name} vous propose ${parsed.data.amount.toLocaleString("fr-FR")} FCFA pour "${listing.title}".`,
+    url: "/account",
+  });
 
   res.status(201).json(formatOffer(offer, dealer));
 });

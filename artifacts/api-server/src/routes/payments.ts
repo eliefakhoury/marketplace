@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { createNotification } from "../lib/notifications";
 import { eq, and } from "drizzle-orm";
 import { db, paymentsTable, listingsTable, siteSettingsTable } from "@workspace/db";
 import { PayListingFeeBody, PayPremiumFeatureBody } from "@workspace/api-zod";
@@ -400,6 +401,15 @@ router.post("/payments/mobile-money/webhook", async (req, res): Promise<void> =>
         { paymentId, listingId: payment.listingId, type: payment.type, durationDays, featuredUntil },
         "Boost auto-activated after successful payment",
       );
+
+      // In-app notification to seller
+      createNotification({
+        userId: payment.userId,
+        type: "boost_activated",
+        title: "🚀 Votre boost est actif !",
+        body: `Votre annonce "${currentListing ? payment.listingId : ""}" est maintenant mise en avant pour ${durationDays} jours.`,
+        url: "/account",
+      });
     }
 
     if (payment.type === "dealer_radius") {

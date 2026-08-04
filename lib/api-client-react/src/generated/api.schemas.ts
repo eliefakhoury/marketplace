@@ -19,6 +19,28 @@ export interface PushSubscribeBody {
   auth: string;
 }
 
+export type AppNotificationType = typeof AppNotificationType[keyof typeof AppNotificationType];
+
+
+export const AppNotificationType = {
+  message: 'message',
+  listing_approved: 'listing_approved',
+  listing_rejected: 'listing_rejected',
+  offer_received: 'offer_received',
+  boost_activated: 'boost_activated',
+} as const;
+
+export interface AppNotification {
+  id: number;
+  userId: number;
+  type: AppNotificationType;
+  title: string;
+  body: string;
+  url?: string | null;
+  read: boolean;
+  createdAt: string;
+}
+
 export interface SuccessResponse {
   success: boolean;
 }
