@@ -33,13 +33,10 @@ async function decodeViaGlobalVin(vin: string, apiKey: string): Promise<{
   trim: string | null;
 } | null> {
   try {
-    const r = await fetch("https://api.globalvin.co/v1/api/vin/basic", {
+    const r = await fetch("https://api.globalvin.co/v1/api/vin", {
       method: "POST",
-      headers: {
-        "Authorization": `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ vin: vin.toUpperCase() }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ vin: vin.toUpperCase(), api_key: apiKey }),
       signal: AbortSignal.timeout(10000),
     });
 
