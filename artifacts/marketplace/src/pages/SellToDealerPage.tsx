@@ -161,7 +161,9 @@ export default function SellToDealerPage() {
 
   const [step, setStep] = useState(1);
   const [identityVerified, setIdentityVerified] = useState(false);
-  const [vinScanOpen, setVinScanOpen] = useState(false);
+  const [vinScanOpen,   setVinScanOpen]   = useState(false);
+  const [extraMakes,    setExtraMakes]    = useState<string[]>([]);
+  const [extraModels,   setExtraModels]   = useState<Record<string, string[]>>({});
 
   const [formData, setFormData] = useState({
     make: '', model: '',
@@ -278,25 +280,38 @@ export default function SellToDealerPage() {
   const allUploading = [...images, ...(video ? [video] : [])].some(m => m.status === 'uploading' || m.status === 'pending');
 
   const handleVinDecoded = (data: VinDecodedData) => {
-    const matchedMake  = MAKES.find(m => m.toLowerCase() === (data.make ?? '').toLowerCase()) ?? null;
-    const baseModel    = data.model ?? '';
-    const matchedModel = matchedMake
-      ? (modelsForMake(matchedMake).find(m => m.toLowerCase() === baseModel.toLowerCase()) ?? baseModel)
-      : baseModel;
-    const engineOptions = matchedMake && matchedModel ? enginesForModel(matchedMake, matchedModel) : [];
+    const rawMake  = (data.make  ?? '').trim();
+    const rawModel = (data.model ?? '').trim();
+
+    const resolvedMake  = MAKES.find(m => m.toLowerCase() === rawMake.toLowerCase()) ?? rawMake;
+    const staticModels  = resolvedMake ? modelsForMake(resolvedMake) : [];
+    const resolvedModel = staticModels.find(m => m.toLowerCase() === rawModel.toLowerCase()) ?? rawModel;
+
+    if (resolvedMake && !MAKES.includes(resolvedMake)) {
+      setExtraMakes(prev => prev.includes(resolvedMake) ? prev : [...prev, resolvedMake]);
+    }
+    if (resolvedMake && resolvedModel && !staticModels.includes(resolvedModel)) {
+      setExtraModels(prev => {
+        const cur = prev[resolvedMake] ?? [];
+        return cur.includes(resolvedModel) ? prev : { ...prev, [resolvedMake]: [...cur, resolvedModel] };
+      });
+    }
+
+    const engineOptions = enginesForModel(resolvedMake, resolvedModel);
     const matchedEngine = data.engineSize
       ? (engineOptions.find(e => e.startsWith(data.engineSize!)) ?? '')
       : '';
+
     setFormData(f => ({
       ...f,
-      ...(matchedMake  ? { make: matchedMake }  : {}),
-      ...(matchedModel ? { model: matchedModel } : {}),
-      ...(data.year    ? { year: data.year }    : {}),
+      ...(resolvedMake  ? { make: resolvedMake }  : {}),
+      ...(resolvedModel ? { model: resolvedModel } : {}),
+      ...(data.year     ? { year: data.year }     : {}),
       vehicleType: data.isEv ? 'ev' : data.vehicleType,
       ...(data.fuelType && !data.isEv ? { fuelType: data.fuelType } : {}),
       ...(matchedEngine ? { engineSize: matchedEngine } : {}),
     }));
-    const filled = [matchedMake ?? data.make, matchedModel, data.year].filter(Boolean).join(' ');
+    const filled = [resolvedMake, resolvedModel, data.year].filter(Boolean).join(' ');
     toast({ title: 'Formulaire pré-rempli ✓', description: filled || 'VIN décodé avec succès' });
   };
 
@@ -538,15 +553,17 @@ export default function SellToDealerPage() {
                     <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
                     <SelectContent className="max-h-60">
                       {MAKES.map(make => <SelectItem key={make} value={make}>{make}</SelectItem>)}
+                      {extraMakes.map(make => <SelectItem key={`x-${make}`} value={make}>{make}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </Field>
                 <Field label="Modèle" required>
-                  {formData.make && modelsForMake(formData.make).length > 0 ? (
+                  {formData.make && (modelsForMake(formData.make).length > 0 || (extraModels[formData.make]?.length ?? 0) > 0) ? (
                     <Select value={formData.model} onValueChange={v => setFormData(f => ({ ...f, model: v, engineSize: '' }))}>
                       <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
                       <SelectContent className="max-h-60">
                         {modelsForMake(formData.make).map(model => <SelectItem key={model} value={model}>{model}</SelectItem>)}
+                        {(extraModels[formData.make] ?? []).map(model => <SelectItem key={`x-${model}`} value={model}>{model}</SelectItem>)}
                         <SelectItem value="Autre">Autre</SelectItem>
                       </SelectContent>
                     </Select>
