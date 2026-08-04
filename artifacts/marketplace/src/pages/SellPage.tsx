@@ -12,7 +12,7 @@ import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Zap, TrendingUp, ArrowRight, Gavel, ShoppingBag } from 'lucide-react';
+import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Zap, TrendingUp, ArrowRight } from 'lucide-react';
 
 const MAX_IMAGES = 10;
 const MAX_VIDEO_MB = 100;
@@ -194,12 +194,6 @@ export default function SellPage() {
   const [video, setVideo] = useState<MediaFile | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // ── Listing type (auction vs fixed) ────────────────────────────────────
-  const [listingType,        setListingType]        = useState<'fixed' | 'auction'>('fixed');
-  const [startingBid,        setStartingBid]        = useState('');
-  const [reservePrice,       setReservePrice]       = useState('');
-  const [auctionDurationDays, setAuctionDurationDays] = useState(3);
-
   // ── Boost state (step 4) ────────────────────────────────────────────────
   const [boostEnabled,  setBoostEnabled]  = useState(false);
   const [boostTypes,    setBoostTypes]    = useState<Set<'sponsored_banner' | 'top_category'>>(new Set(['sponsored_banner']));
@@ -308,8 +302,7 @@ export default function SellPage() {
   };
 
   const validateStep3 = () => {
-    if (listingType === 'auction' && !startingBid) { toast({ title: 'Mise de départ requise', variant: 'destructive' }); return false; }
-    if (listingType === 'fixed' && !formData.price) { toast({ title: 'Prix requis', description: 'Veuillez saisir un prix', variant: 'destructive' }); return false; }
+    if (!formData.price) { toast({ title: 'Prix requis', description: 'Veuillez saisir un prix', variant: 'destructive' }); return false; }
     return true;
   };
 
@@ -333,15 +326,8 @@ export default function SellPage() {
         createListing.mutate({
           data: {
             title: `${formData.make} ${formData.model} ${formData.year}`.trim(), make: formData.make, model: formData.model,
-            year: parseInt(formData.year),
-            price: listingType === 'auction' ? parseInt(startingBid) : parseInt(formData.price),
-            minPrice: listingType === 'fixed' && formData.minPrice ? parseInt(formData.minPrice) : undefined,
-            ...(listingType === 'auction' ? {
-              listingType: 'auction' as const,
-              startingBid: parseInt(startingBid),
-              reservePrice: reservePrice ? parseInt(reservePrice) : undefined,
-              auctionEndsAt: new Date(Date.now() + auctionDurationDays * 86400000).toISOString(),
-            } : { listingType: 'fixed' as const }),
+            year: parseInt(formData.year), price: parseInt(formData.price),
+            minPrice: formData.minPrice ? parseInt(formData.minPrice) : undefined,
             mileage: formData.mileage ? parseInt(formData.mileage) : undefined,
             location: formData.location, vehicleType: formData.vehicleType as any,
             condition: formData.condition as any,
@@ -655,65 +641,16 @@ export default function SellPage() {
         {/* ══ STEP 3 — PUBLICATION ═════════════════════════════════════ */}
         {step === 3 && (
           <>
-            {/* ── Listing type toggle ── */}
-            <div className="grid grid-cols-2 gap-3">
-              {([
-                { key: 'fixed',   label: 'Prix fixe',  Icon: ShoppingBag, desc: 'Le premier acheteur au prix indiqué remporte le véhicule.' },
-                { key: 'auction', label: 'Enchère',    Icon: Gavel,       desc: 'Les acheteurs enchérissent jusqu\'à la date de fin.' },
-              ] as const).map(opt => {
-                const Icon = opt.Icon;
-                const sel  = listingType === opt.key;
-                return (
-                  <button key={opt.key} type="button" onClick={() => setListingType(opt.key)}
-                    className={`flex flex-col items-start p-4 rounded-xl border-2 text-left transition-all ${sel ? 'border-accent bg-accent/5' : 'border-gray-200 hover:border-accent/30'}`}>
-                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center mb-2 ${sel ? 'bg-accent text-white' : 'bg-gray-100 text-gray-500'}`}>
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <span className={`font-semibold text-sm ${sel ? 'text-accent' : 'text-foreground'}`}>{opt.label}</span>
-                    <span className="text-xs text-muted-foreground mt-0.5 leading-snug">{opt.desc}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {listingType === 'fixed' ? (
-              <SectionCard title="Prix" subtitle="Définissez votre prix de vente">
-                <div className="grid grid-cols-2 gap-4">
-                  <Field label="Prix affiché (FCFA)" required>
-                    <Input type="number" min="0" value={formData.price} onChange={e => setFormData(f => ({ ...f, price: e.target.value }))} placeholder="Ex: 7 500 000" />
-                  </Field>
-                  <Field label="Prix minimum accepté (FCFA)" hint="Confidentiel — visible uniquement par vous. Sert à guider vos négociations.">
-                    <Input type="number" min="0" value={formData.minPrice} onChange={e => setFormData(f => ({ ...f, minPrice: e.target.value }))} placeholder="Ex: 6 500 000" />
-                  </Field>
-                </div>
-              </SectionCard>
-            ) : (
-              <SectionCard title="Paramètres de l'enchère" subtitle="Définissez les conditions de votre vente aux enchères">
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <Field label="Mise de départ (FCFA)" required hint="Les acheteurs ne peuvent pas enchérir en dessous de ce montant.">
-                      <Input type="number" min="0" value={startingBid} onChange={e => setStartingBid(e.target.value)} placeholder="Ex: 3 000 000" />
-                    </Field>
-                    <Field label="Prix de réserve (FCFA)" hint="Confidentiel. L'enchère ne sera conclue que si ce montant est atteint.">
-                      <Input type="number" min="0" value={reservePrice} onChange={e => setReservePrice(e.target.value)} placeholder="Optionnel" />
-                    </Field>
-                  </div>
-                  <Field label="Durée de l'enchère">
-                    <div className="flex gap-2 flex-wrap">
-                      {([1, 2, 3, 7, 10, 14] as const).map(d => (
-                        <button key={d} type="button" onClick={() => setAuctionDurationDays(d)}
-                          className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${auctionDurationDays === d ? 'bg-accent text-white border-accent' : 'bg-white border-gray-200 text-foreground hover:border-accent/40'}`}>
-                          {d === 1 ? '24h' : d === 2 ? '48h' : `${d} jours`}
-                        </button>
-                      ))}
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-2">
-                      Fin le {new Date(Date.now() + auctionDurationDays * 86400000).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
-                    </p>
-                  </Field>
-                </div>
-              </SectionCard>
-            )}
+            <SectionCard title="Prix" subtitle="Définissez votre prix de vente">
+              <div className="grid grid-cols-2 gap-4">
+                <Field label="Prix affiché (FCFA)" required>
+                  <Input type="number" min="0" value={formData.price} onChange={e => setFormData(f => ({ ...f, price: e.target.value }))} placeholder="Ex: 7 500 000" />
+                </Field>
+                <Field label="Prix minimum accepté (FCFA)" hint="Confidentiel — visible uniquement par vous. Sert à guider vos négociations.">
+                  <Input type="number" min="0" value={formData.minPrice} onChange={e => setFormData(f => ({ ...f, minPrice: e.target.value }))} placeholder="Ex: 6 500 000" />
+                </Field>
+              </div>
+            </SectionCard>
 
             <SectionCard title="Durée de publication" subtitle="L'annonce est retirée automatiquement. Vous recevrez un WhatsApp pour la renouveler.">
               <div className="grid grid-cols-5 gap-2">

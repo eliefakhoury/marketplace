@@ -240,10 +240,6 @@ router.post("/listings", requireAuth, async (req, res): Promise<void> => {
       durationDays: data.durationDays ?? 30,
       status: "pending",
       expiresAt,
-      listingType: (data as any).listingType ?? "fixed",
-      auctionEndsAt: (data as any).auctionEndsAt ? new Date((data as any).auctionEndsAt) : null,
-      reservePrice: (data as any).reservePrice ?? null,
-      startingBid: (data as any).startingBid ?? null,
     })
     .returning();
 

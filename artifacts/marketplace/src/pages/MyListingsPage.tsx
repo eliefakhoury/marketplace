@@ -14,7 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { CheckCircle2, Trash2, Plus, Clock, XCircle, Tag, Loader2, Gavel } from 'lucide-react';
+import { CheckCircle2, Trash2, Plus, Clock, XCircle, Tag, Loader2 } from 'lucide-react';
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
   live:     { label: 'Active',    color: 'bg-green-100 text-green-700' },
@@ -109,47 +109,19 @@ export default function MyListingsPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start gap-2 flex-wrap">
                     <p className="font-semibold text-sm leading-snug truncate flex-1">{listing.title}</p>
-                    {listing.listingType === 'auction' && (() => {
-                      const ended = listing.auctionEndsAt && new Date(listing.auctionEndsAt) < new Date();
-                      return (
-                        <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0 ${ended ? 'bg-gray-100 text-gray-500' : 'bg-violet-100 text-violet-700'}`}>
-                          <Gavel className="w-2.5 h-2.5" />{ended ? 'Terminée' : 'Enchère'}
-                        </span>
-                      );
-                    })()}
                     <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full flex-shrink-0 ${meta.color}`}>
                       {meta.label}
                     </span>
                   </div>
 
-                  {listing.listingType === 'auction' ? (
-                    <div className="mt-1 space-y-0.5">
-                      <p className="text-sm font-bold text-violet-700">
-                        {listing.currentBid
-                          ? `${Number(listing.currentBid).toLocaleString('fr-FR')} FCFA`
-                          : `Mise de départ : ${Number(listing.startingBid ?? listing.price).toLocaleString('fr-FR')} FCFA`}
-                        {listing.bidCount > 0 && (
-                          <span className="ml-2 text-xs font-normal text-muted-foreground">
-                            {listing.bidCount} enchère{listing.bidCount > 1 ? 's' : ''}
-                          </span>
-                        )}
-                      </p>
-                      {listing.auctionEndsAt && (
-                        <p className={`text-xs ${new Date(listing.auctionEndsAt) < new Date() ? 'text-red-500' : 'text-muted-foreground'}`}>
-                          Fin : {new Date(listing.auctionEndsAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <p className="text-sm font-bold text-primary mt-1">
-                      {listing.price?.toLocaleString('fr-FR')} FCFA
-                    </p>
-                  )}
+                  <p className="text-sm font-bold text-primary mt-1">
+                    {listing.price?.toLocaleString('fr-FR')} FCFA
+                  </p>
 
                   <div className="flex items-center gap-1.5 mt-1 text-xs text-muted-foreground">
                     <Clock className="w-3 h-3" />
                     {new Date(listing.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}
-                    {listing.expiresAt && listing.status === 'live' && listing.listingType !== 'auction' && (
+                    {listing.expiresAt && listing.status === 'live' && (
                       <span className="ml-2">· Expire le {new Date(listing.expiresAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span>
                     )}
                   </div>

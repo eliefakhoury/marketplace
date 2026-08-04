@@ -180,12 +180,6 @@ export const GetUserListingsResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
-  "listingType": zod.enum(['fixed', 'auction']).optional().describe('\'fixed\' = Buy Now price, \'auction\' = timed bidding'),
-  "auctionEndsAt": zod.coerce.date().nullish().describe('Auction end time — only set when listingType = auction'),
-  "startingBid": zod.number().nullish().describe('Minimum first bid set by seller'),
-  "currentBid": zod.number().nullish().describe('Cached highest bid so far'),
-  "bidCount": zod.number().optional().describe('Total number of bids placed'),
-  "reserveMet": zod.boolean().nullish().describe('Whether the current bid has reached the seller\'s reserve (null if no reserve set)'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -258,12 +252,6 @@ export const GetListingsResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
-  "listingType": zod.enum(['fixed', 'auction']).optional().describe('\'fixed\' = Buy Now price, \'auction\' = timed bidding'),
-  "auctionEndsAt": zod.coerce.date().nullish().describe('Auction end time — only set when listingType = auction'),
-  "startingBid": zod.number().nullish().describe('Minimum first bid set by seller'),
-  "currentBid": zod.number().nullish().describe('Cached highest bid so far'),
-  "bidCount": zod.number().optional().describe('Total number of bids placed'),
-  "reserveMet": zod.boolean().nullish().describe('Whether the current bid has reached the seller\'s reserve (null if no reserve set)'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -296,10 +284,6 @@ export const createListingBodyMinPriceMin = 0;
 
 export const createListingBodyMileageMin = 0;
 
-export const createListingBodyReservePriceMin = 0;
-
-export const createListingBodyStartingBidMin = 0;
-
 
 
 export const CreateListingBody = zod.object({
@@ -320,11 +304,7 @@ export const CreateListingBody = zod.object({
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes'),
   "paymentMethods": zod.array(zod.string()).optional().describe('Payment methods accepted by the seller'),
-  "dealerId": zod.number().optional(),
-  "listingType": zod.enum(['fixed', 'auction']).optional(),
-  "auctionEndsAt": zod.coerce.date().optional().describe('Auction end datetime (ISO 8601) — required when listingType = auction'),
-  "reservePrice": zod.number().min(createListingBodyReservePriceMin).optional().describe('Secret reserve price; auction only shows result, never the amount'),
-  "startingBid": zod.number().min(createListingBodyStartingBidMin).optional().describe('Minimum opening bid')
+  "dealerId": zod.number().optional()
 })
 
 export const CreateListingResponse = zod.object({
@@ -356,12 +336,6 @@ export const CreateListingResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
-  "listingType": zod.enum(['fixed', 'auction']).optional().describe('\'fixed\' = Buy Now price, \'auction\' = timed bidding'),
-  "auctionEndsAt": zod.coerce.date().nullish().describe('Auction end time — only set when listingType = auction'),
-  "startingBid": zod.number().nullish().describe('Minimum first bid set by seller'),
-  "currentBid": zod.number().nullish().describe('Cached highest bid so far'),
-  "bidCount": zod.number().optional().describe('Total number of bids placed'),
-  "reserveMet": zod.boolean().nullish().describe('Whether the current bid has reached the seller\'s reserve (null if no reserve set)'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -409,12 +383,6 @@ export const GetFeaturedListingsResponseItem = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
-  "listingType": zod.enum(['fixed', 'auction']).optional().describe('\'fixed\' = Buy Now price, \'auction\' = timed bidding'),
-  "auctionEndsAt": zod.coerce.date().nullish().describe('Auction end time — only set when listingType = auction'),
-  "startingBid": zod.number().nullish().describe('Minimum first bid set by seller'),
-  "currentBid": zod.number().nullish().describe('Cached highest bid so far'),
-  "bidCount": zod.number().optional().describe('Total number of bids placed'),
-  "reserveMet": zod.boolean().nullish().describe('Whether the current bid has reached the seller\'s reserve (null if no reserve set)'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -469,12 +437,6 @@ export const GetRecentListingsResponseItem = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
-  "listingType": zod.enum(['fixed', 'auction']).optional().describe('\'fixed\' = Buy Now price, \'auction\' = timed bidding'),
-  "auctionEndsAt": zod.coerce.date().nullish().describe('Auction end time — only set when listingType = auction'),
-  "startingBid": zod.number().nullish().describe('Minimum first bid set by seller'),
-  "currentBid": zod.number().nullish().describe('Cached highest bid so far'),
-  "bidCount": zod.number().optional().describe('Total number of bids placed'),
-  "reserveMet": zod.boolean().nullish().describe('Whether the current bid has reached the seller\'s reserve (null if no reserve set)'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -562,12 +524,6 @@ export const GetMyListingsResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
-  "listingType": zod.enum(['fixed', 'auction']).optional().describe('\'fixed\' = Buy Now price, \'auction\' = timed bidding'),
-  "auctionEndsAt": zod.coerce.date().nullish().describe('Auction end time — only set when listingType = auction'),
-  "startingBid": zod.number().nullish().describe('Minimum first bid set by seller'),
-  "currentBid": zod.number().nullish().describe('Cached highest bid so far'),
-  "bidCount": zod.number().optional().describe('Total number of bids placed'),
-  "reserveMet": zod.boolean().nullish().describe('Whether the current bid has reached the seller\'s reserve (null if no reserve set)'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -623,12 +579,6 @@ export const GetListingResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
-  "listingType": zod.enum(['fixed', 'auction']).optional().describe('\'fixed\' = Buy Now price, \'auction\' = timed bidding'),
-  "auctionEndsAt": zod.coerce.date().nullish().describe('Auction end time — only set when listingType = auction'),
-  "startingBid": zod.number().nullish().describe('Minimum first bid set by seller'),
-  "currentBid": zod.number().nullish().describe('Cached highest bid so far'),
-  "bidCount": zod.number().optional().describe('Total number of bids placed'),
-  "reserveMet": zod.boolean().nullish().describe('Whether the current bid has reached the seller\'s reserve (null if no reserve set)'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -668,11 +618,7 @@ export const UpdateListingBody = zod.object({
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omit for electric vehicles'),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes'),
   "paymentMethods": zod.array(zod.string()).optional().describe('Payment methods the seller accepts'),
-  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private)'),
-  "listingType": zod.enum(['fixed', 'auction']).optional(),
-  "auctionEndsAt": zod.coerce.date().nullish(),
-  "reservePrice": zod.number().nullish(),
-  "startingBid": zod.number().nullish()
+  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private)')
 })
 
 export const UpdateListingResponse = zod.object({
@@ -704,12 +650,6 @@ export const UpdateListingResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
-  "listingType": zod.enum(['fixed', 'auction']).optional().describe('\'fixed\' = Buy Now price, \'auction\' = timed bidding'),
-  "auctionEndsAt": zod.coerce.date().nullish().describe('Auction end time — only set when listingType = auction'),
-  "startingBid": zod.number().nullish().describe('Minimum first bid set by seller'),
-  "currentBid": zod.number().nullish().describe('Cached highest bid so far'),
-  "bidCount": zod.number().optional().describe('Total number of bids placed'),
-  "reserveMet": zod.boolean().nullish().describe('Whether the current bid has reached the seller\'s reserve (null if no reserve set)'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -773,12 +713,6 @@ export const MarkListingAsSoldResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
-  "listingType": zod.enum(['fixed', 'auction']).optional().describe('\'fixed\' = Buy Now price, \'auction\' = timed bidding'),
-  "auctionEndsAt": zod.coerce.date().nullish().describe('Auction end time — only set when listingType = auction'),
-  "startingBid": zod.number().nullish().describe('Minimum first bid set by seller'),
-  "currentBid": zod.number().nullish().describe('Cached highest bid so far'),
-  "bidCount": zod.number().optional().describe('Total number of bids placed'),
-  "reserveMet": zod.boolean().nullish().describe('Whether the current bid has reached the seller\'s reserve (null if no reserve set)'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -834,12 +768,6 @@ export const RenewListingResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
-  "listingType": zod.enum(['fixed', 'auction']).optional().describe('\'fixed\' = Buy Now price, \'auction\' = timed bidding'),
-  "auctionEndsAt": zod.coerce.date().nullish().describe('Auction end time — only set when listingType = auction'),
-  "startingBid": zod.number().nullish().describe('Minimum first bid set by seller'),
-  "currentBid": zod.number().nullish().describe('Cached highest bid so far'),
-  "bidCount": zod.number().optional().describe('Total number of bids placed'),
-  "reserveMet": zod.boolean().nullish().describe('Whether the current bid has reached the seller\'s reserve (null if no reserve set)'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -895,12 +823,6 @@ export const AddListingImageResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
-  "listingType": zod.enum(['fixed', 'auction']).optional().describe('\'fixed\' = Buy Now price, \'auction\' = timed bidding'),
-  "auctionEndsAt": zod.coerce.date().nullish().describe('Auction end time — only set when listingType = auction'),
-  "startingBid": zod.number().nullish().describe('Minimum first bid set by seller'),
-  "currentBid": zod.number().nullish().describe('Cached highest bid so far'),
-  "bidCount": zod.number().optional().describe('Total number of bids placed'),
-  "reserveMet": zod.boolean().nullish().describe('Whether the current bid has reached the seller\'s reserve (null if no reserve set)'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -1176,12 +1098,6 @@ export const GetDealerListingsResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
-  "listingType": zod.enum(['fixed', 'auction']).optional().describe('\'fixed\' = Buy Now price, \'auction\' = timed bidding'),
-  "auctionEndsAt": zod.coerce.date().nullish().describe('Auction end time — only set when listingType = auction'),
-  "startingBid": zod.number().nullish().describe('Minimum first bid set by seller'),
-  "currentBid": zod.number().nullish().describe('Cached highest bid so far'),
-  "bidCount": zod.number().optional().describe('Total number of bids placed'),
-  "reserveMet": zod.boolean().nullish().describe('Whether the current bid has reached the seller\'s reserve (null if no reserve set)'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -1308,54 +1224,6 @@ export const GetBroadcastListingsResponse = zod.object({
   "total": zod.number(),
   "page": zod.number(),
   "limit": zod.number()
-})
-
-
-/**
- * @summary Get bid history for an auction listing
- */
-export const GetListingBidsParams = zod.object({
-  "id": zod.coerce.number().int()
-})
-
-export const GetListingBidsResponseItem = zod.object({
-  "id": zod.number(),
-  "listingId": zod.number(),
-  "userId": zod.number(),
-  "amount": zod.number(),
-  "createdAt": zod.coerce.date(),
-  "bidder": zod.object({
-  "name": zod.string().nullish(),
-  "avatarUrl": zod.string().nullish()
-}).nullish()
-})
-export const GetListingBidsResponse = zod.array(GetListingBidsResponseItem)
-
-
-/**
- * @summary Place a bid on an auction listing
- */
-export const PlaceBidParams = zod.object({
-  "id": zod.coerce.number().int()
-})
-
-
-
-
-export const PlaceBidBody = zod.object({
-  "amount": zod.number().min(1).describe('Bid amount in XOF CFA')
-})
-
-export const PlaceBidResponse = zod.object({
-  "id": zod.number(),
-  "listingId": zod.number(),
-  "userId": zod.number(),
-  "amount": zod.number(),
-  "createdAt": zod.coerce.date(),
-  "bidder": zod.object({
-  "name": zod.string().nullish(),
-  "avatarUrl": zod.string().nullish()
-}).nullish()
 })
 
 
@@ -1692,12 +1560,6 @@ export const SetListingOfferResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
-  "listingType": zod.enum(['fixed', 'auction']).optional().describe('\'fixed\' = Buy Now price, \'auction\' = timed bidding'),
-  "auctionEndsAt": zod.coerce.date().nullish().describe('Auction end time — only set when listingType = auction'),
-  "startingBid": zod.number().nullish().describe('Minimum first bid set by seller'),
-  "currentBid": zod.number().nullish().describe('Cached highest bid so far'),
-  "bidCount": zod.number().optional().describe('Total number of bids placed'),
-  "reserveMet": zod.boolean().nullish().describe('Whether the current bid has reached the seller\'s reserve (null if no reserve set)'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -1801,12 +1663,6 @@ export const AdminGetListingsResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
-  "listingType": zod.enum(['fixed', 'auction']).optional().describe('\'fixed\' = Buy Now price, \'auction\' = timed bidding'),
-  "auctionEndsAt": zod.coerce.date().nullish().describe('Auction end time — only set when listingType = auction'),
-  "startingBid": zod.number().nullish().describe('Minimum first bid set by seller'),
-  "currentBid": zod.number().nullish().describe('Cached highest bid so far'),
-  "bidCount": zod.number().optional().describe('Total number of bids placed'),
-  "reserveMet": zod.boolean().nullish().describe('Whether the current bid has reached the seller\'s reserve (null if no reserve set)'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
@@ -1867,12 +1723,6 @@ export const AdminUpdateListingStatusResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
-  "listingType": zod.enum(['fixed', 'auction']).optional().describe('\'fixed\' = Buy Now price, \'auction\' = timed bidding'),
-  "auctionEndsAt": zod.coerce.date().nullish().describe('Auction end time — only set when listingType = auction'),
-  "startingBid": zod.number().nullish().describe('Minimum first bid set by seller'),
-  "currentBid": zod.number().nullish().describe('Cached highest bid so far'),
-  "bidCount": zod.number().optional().describe('Total number of bids placed'),
-  "reserveMet": zod.boolean().nullish().describe('Whether the current bid has reached the seller\'s reserve (null if no reserve set)'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
   "id": zod.number(),
