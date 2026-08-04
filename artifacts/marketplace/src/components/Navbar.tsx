@@ -3,7 +3,7 @@ import { Link, useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
 import { useGetConversations } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
-import { Menu, X, User, LogOut, LayoutDashboard, MessageCircle, Shield } from 'lucide-react';
+import { Menu, X, User, LogOut, LayoutDashboard, MessageCircle, Shield, Bell } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -62,7 +62,7 @@ export default function Navbar() {
 
           {isAuthenticated && (
             <Link href="/messages" className="relative p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors">
-              <MessageCircle className="w-5 h-5" />
+              <Bell className="w-5 h-5" />
               {unreadCount > 0 && (
                 <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-destructive text-destructive-foreground text-[9px] font-bold flex items-center justify-center leading-none">
                   {unreadCount > 9 ? '9+' : unreadCount}
@@ -90,6 +90,15 @@ export default function Navbar() {
                 <DropdownMenuItem onClick={() => setLocation('/account')}>
                   <User className="mr-2 h-4 w-4" />
                   Mon compte
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setLocation('/messages')}>
+                  <MessageCircle className="mr-2 h-4 w-4" />
+                  <span className="flex-1">Messages</span>
+                  {unreadCount > 0 && (
+                    <span className="ml-2 min-w-[18px] h-[18px] rounded-full bg-destructive text-destructive-foreground text-[9px] font-bold flex items-center justify-center px-1">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
                 </DropdownMenuItem>
                 {user?.role === 'admin' && (
                   <>
@@ -146,6 +155,14 @@ export default function Navbar() {
             <>
               <Link href="/account" className="text-foreground py-1" onClick={close}>
                 Mon compte
+              </Link>
+              <Link href="/messages" className="text-foreground py-1 flex items-center justify-between" onClick={close}>
+                <span>Messages</span>
+                {unreadCount > 0 && (
+                  <span className="min-w-[18px] h-[18px] rounded-full bg-destructive text-destructive-foreground text-[9px] font-bold flex items-center justify-center px-1">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
               </Link>
               {user?.role === 'admin' && (
                 <>
