@@ -160,11 +160,6 @@ export default function Navbar() {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
-                <div className="px-3 py-2">
-                  <p className="text-sm font-medium truncate">{user?.name || 'Mon compte'}</p>
-                  <p className="text-xs text-muted-foreground truncate">{user?.phone}</p>
-                </div>
-                <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => setLocation('/account')}>
                   <User className="mr-2 h-4 w-4" />
                   Mon compte
