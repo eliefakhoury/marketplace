@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { scanImageData } from '@undecaf/zbar-wasm';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,12 +26,17 @@ interface Props {
 // VIN: 17 chars, no I / O / Q
 const VIN_RE = /[A-HJ-NPR-Z0-9]{17}/i;
 
+// Formats that may appear on a vehicle or its documents
+const BARCODE_FORMATS = ['pdf417', 'code_39', 'code_128', 'code_93', 'qr_code', 'data_matrix'];
+
+const isBarcodeDetectorSupported = () =>
+  typeof window !== 'undefined' && 'BarcodeDetector' in window;
+
 export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
-  const videoRef    = useRef<HTMLVideoElement>(null);
-  const canvasRef   = useRef<HTMLCanvasElement>(document.createElement('canvas'));
-  const stopRef     = useRef<(() => void) | null>(null);
-  const scannedRef  = useRef(false);
-  const loopRef     = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const videoRef   = useRef<HTMLVideoElement>(null);
+  const stopRef    = useRef<(() => void) | null>(null);
+  const scannedRef = useRef(false);
+  const loopRef    = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [mode,    setMode]    = useState<'scan' | 'manual'>('scan');
   const [manual,  setManual]  = useState('');
@@ -40,6 +44,7 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
   const [camErr,  setCamErr]  = useState<string | null>(null);
   const [apiErr,  setApiErr]  = useState<string | null>(null);
   const [decoded, setDecoded] = useState<VinDecodedData | null>(null);
+  const [noDetector, setNoDetector] = useState(false);
 
   /* ── API call ─────────────────────────────────────────── */
   const decodeVin = useCallback(async (vin: string) => {
@@ -59,18 +64,27 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
     }
   }, []);
 
-  /* ── Camera + ZBar scan loop ──────────────────────────── */
+  /* ── Camera + BarcodeDetector scan loop ───────────────── */
   const startCamera = useCallback(async () => {
     if (!videoRef.current) { setCamErr('[Debug] video element not yet mounted'); return; }
+
+    if (!isBarcodeDetectorSupported()) {
+      setNoDetector(true);
+      return;
+    }
+
     scannedRef.current = false;
     setCamErr(null);
 
-    const isMobile = /Mobi|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const video    = videoRef.current;
-    const canvas   = canvasRef.current;
-    const ctx      = canvas.getContext('2d', { willReadFrequently: true });
 
     try {
+      // Get supported formats — fall back gracefully if some aren't available
+      const supported = await (window as any).BarcodeDetector.getSupportedFormats();
+      const formats   = BARCODE_FORMATS.filter(f => supported.includes(f));
+      const detector  = new (window as any).BarcodeDetector({ formats: formats.length ? formats : supported });
+
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: isMobile ? 'environment' : 'user' },
@@ -82,40 +96,23 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
       video.srcObject = stream;
       await video.play();
 
-      /* Frame scan loop — runs every 200 ms */
-      let frameCount = 0;
-      const scanFrame = async () => {
+      /* Scan loop — 200 ms cadence */
+      const tick = async () => {
         if (scannedRef.current) return;
-        frameCount++;
-        if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0) {
-          canvas.width  = video.videoWidth;
-          canvas.height = video.videoHeight;
-          ctx!.drawImage(video, 0, 0);
-          const imageData = ctx!.getImageData(0, 0, canvas.width, canvas.height);
-          try {
-            const symbols = await scanImageData(imageData);
-            if (frameCount % 10 === 0) {
-              console.debug(`[VinScanner] frame=${frameCount} size=${canvas.width}x${canvas.height} symbols=${symbols.length}`);
+        try {
+          const barcodes = await detector.detect(video);
+          for (const bc of barcodes) {
+            const match = bc.rawValue.match(VIN_RE);
+            if (match && !scannedRef.current) {
+              scannedRef.current = true;
+              decodeVin(match[0]);
+              return;
             }
-            for (const sym of symbols) {
-              const text  = sym.decode();
-              console.debug(`[VinScanner] symbol type=${sym.typeName} text="${text}"`);
-              const match = text.match(VIN_RE);
-              if (match && !scannedRef.current) {
-                scannedRef.current = true;
-                decodeVin(match[0]);
-                return;
-              }
-            }
-          } catch (err) {
-            console.warn('[VinScanner] scanImageData error:', err);
           }
-        } else {
-          if (frameCount <= 5) console.debug(`[VinScanner] waiting for video readyState=${video.readyState} w=${video.videoWidth}`);
-        }
-        loopRef.current = setTimeout(scanFrame, 200);
+        } catch { /* no barcode found — normal */ }
+        loopRef.current = setTimeout(tick, 200);
       };
-      scanFrame();
+      tick();
 
       stopRef.current = () => {
         if (loopRef.current) clearTimeout(loopRef.current);
@@ -128,8 +125,7 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
     }
   }, [decodeVin]);
 
-  /* Start / stop when dialog opens or mode changes.
-     Delay 250 ms so Radix Dialog finishes animating and <video> is in the DOM. */
+  /* Start when dialog opens — 250 ms delay so Radix finishes animating */
   useEffect(() => {
     if (!open || mode !== 'scan' || decoded) return;
     const tid = setTimeout(startCamera, 250);
@@ -145,7 +141,9 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
     stopRef.current?.();
     stopRef.current = null;
     setDecoded(null); setApiErr(null); setCamErr(null);
-    setManual(''); setMode('scan'); scannedRef.current = false;
+    setManual(''); setMode('scan');
+    scannedRef.current = false;
+    setNoDetector(false);
     onOpenChange(false);
   };
 
@@ -161,7 +159,7 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
     decodeVin(v);
   };
 
-  const goScan   = () => { setMode('scan');   setDecoded(null); setApiErr(null); };
+  const goScan   = () => { setMode('scan');   setDecoded(null); setApiErr(null); setNoDetector(false); };
   const goManual = () => { stopRef.current?.(); stopRef.current = null; setMode('manual'); setApiErr(null); };
 
   const fuelLabel = (d: VinDecodedData) => {
@@ -209,6 +207,22 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
             </div>
           </div>
 
+        /* ── UNSUPPORTED BROWSER ────────────────────── */
+        ) : noDetector ? (
+          <div className="px-5 py-6 space-y-4 text-center">
+            <AlertCircle className="w-8 h-8 text-amber-500 mx-auto" />
+            <div>
+              <p className="text-sm font-medium">Navigateur non compatible</p>
+              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                La détection de code-barres nécessite Chrome ou Edge.<br />
+                Utilisez la saisie manuelle ci-dessous.
+              </p>
+            </div>
+            <Button type="button" size="sm" className="bg-accent text-accent-foreground hover:bg-accent/90" onClick={goManual}>
+              <Keyboard className="w-3.5 h-3.5 mr-1.5" /> Saisir le VIN manuellement
+            </Button>
+          </div>
+
         /* ── CAMERA ─────────────────────────────────── */
         ) : mode === 'scan' ? (
           <div>
@@ -217,10 +231,8 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
 
               {!camErr && (
                 <div className="absolute inset-0 pointer-events-none">
-                  <div className="absolute inset-0 bg-black/45" />
                   <div className="absolute inset-0 flex items-center justify-center">
                     <div className="relative w-[88%]" style={{ height: 72 }}>
-                      <div className="absolute inset-0 rounded" style={{ boxShadow: '0 0 0 9999px rgba(0,0,0,0.45)' }} />
                       <CornerMark pos="tl" /><CornerMark pos="tr" />
                       <CornerMark pos="bl" /><CornerMark pos="br" />
                       {loading
