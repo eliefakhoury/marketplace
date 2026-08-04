@@ -271,7 +271,7 @@ export default function BoostPage() {
           <p className="text-sm text-muted-foreground mt-2">Le numéro associé à votre compte mobile money.</p>
         </SectionCard>
 
-        <div className="h-20" />
+        <div className="h-28" />
       </div>
 
       {/* Sticky footer */}
