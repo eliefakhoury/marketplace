@@ -74,8 +74,11 @@ export default function Navbar() {
           {isAuthenticated ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-sm font-bold hover:opacity-90 transition-opacity">
-                  {initials}
+                <button className="w-10 h-10 rounded-full bg-primary overflow-hidden flex items-center justify-center text-primary-foreground text-sm font-bold hover:opacity-90 transition-opacity">
+                  {user?.avatarUrl
+                    ? <img src={user.avatarUrl} alt="" className="w-full h-full object-cover" />
+                    : initials
+                  }
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">

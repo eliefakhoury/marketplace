@@ -5,6 +5,7 @@ import LocationPicker from '@/components/LocationPicker';
 import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, RenewListingBodyDurationDays } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
@@ -21,7 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import {
   User, Heart, Settings, Plus, Trash2, Edit3, Eye,
   Clock, CheckCircle, XCircle, Building2, ChevronLeft, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle,
-  Zap, Star, TrendingUp, Tag, Pencil, Info, Loader2, ImagePlus, X, AlertCircle, GripVertical
+  Zap, Star, TrendingUp, Tag, Pencil, Info, Loader2, ImagePlus, X, AlertCircle, GripVertical, Camera
 } from 'lucide-react';
 
 type Tab = 'annonces' | 'favoris' | 'parametres';
@@ -188,13 +189,93 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-function UserAvatar({ user }: { user: { name?: string | null; phone: string } }) {
+function UserAvatar({ user }: { user: { name?: string | null; phone: string; avatarUrl?: string | null } }) {
+  const { mutateAsync: updateMe } = useUpdateMe();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
   const initials = user.name
     ? user.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2)
     : user.phone.slice(-2);
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast({ title: 'Fichier invalide', description: 'Veuillez sélectionner une image.', variant: 'destructive' });
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast({ title: 'Fichier trop grand', description: 'La photo doit faire moins de 5 Mo.', variant: 'destructive' });
+      return;
+    }
+    setUploading(true);
+    try {
+      const token = localStorage.getItem('automoto_token');
+      const urlRes = await fetch('/api/storage/uploads/request-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+      });
+      if (!urlRes.ok) throw new Error();
+      const { uploadURL, objectPath } = await urlRes.json();
+
+      const putRes = await fetch(uploadURL, {
+        method: 'PUT', body: file,
+        headers: { 'Content-Type': file.type },
+      });
+      if (!putRes.ok) throw new Error();
+
+      await updateMe({ data: { avatarUrl: `/api/storage${objectPath}` } });
+      await queryClient.invalidateQueries();
+      toast({ title: 'Photo de profil mise à jour ✓' });
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible de mettre à jour la photo.', variant: 'destructive' });
+    } finally {
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = '';
+    }
+  };
+
   return (
-    <div className="w-16 h-16 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-xl flex-shrink-0">
-      {initials}
+    <div className="relative w-16 h-16 flex-shrink-0 group">
+      <div className="w-16 h-16 rounded-full bg-primary overflow-hidden flex items-center justify-center text-primary-foreground font-bold text-xl">
+        {user.avatarUrl
+          ? <img src={user.avatarUrl} alt="Photo de profil" className="w-full h-full object-cover" />
+          : initials
+        }
+      </div>
+      {/* Upload overlay */}
+      <button
+        type="button"
+        onClick={() => inputRef.current?.click()}
+        disabled={uploading}
+        aria-label="Changer la photo de profil"
+        className="absolute inset-0 rounded-full flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity disabled:cursor-not-allowed"
+      >
+        {uploading
+          ? <Loader2 className="w-5 h-5 text-white animate-spin" />
+          : <Camera className="w-5 h-5 text-white" />
+        }
+      </button>
+      {/* Plus badge on the bottom-right */}
+      {!uploading && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 right-0 w-5 h-5 rounded-full bg-accent border-2 border-background flex items-center justify-center"
+        >
+          <Plus className="w-3 h-3 text-accent-foreground" />
+        </span>
+      )}
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleFileChange}
+      />
     </div>
   );
 }
