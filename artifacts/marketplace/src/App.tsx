@@ -44,6 +44,7 @@ function Router() {
       <Route path="/" component={HomePage} />
       <Route path="/login" component={LoginPage} />
       <Route path="/onboarding" component={() => <ProtectedRoute><OnboardingPage /></ProtectedRoute>} />
+      <Route path="/account/listings/:id/manage" component={() => <ProtectedRoute><ListingManagePage /></ProtectedRoute>} />
       <Route path="/account" component={() => <ProtectedRoute><AccountPage /></ProtectedRoute>} />
       <Route path="/listings" component={ListingsPage} />
       <Route path="/listings/:id" component={ListingDetailPage} />
@@ -59,7 +60,6 @@ function Router() {
       <Route path="/sell/concessionnaire" component={() => <ProtectedRoute><SellToDealerPage /></ProtectedRoute>} />
       <Route path="/sell/modifier/:id" component={() => <ProtectedRoute><EditListingPage /></ProtectedRoute>} />
       <Route path="/sell/boost/:id" component={() => <ProtectedRoute><BoostPage /></ProtectedRoute>} />
-      <Route path="/account/listings/:id/manage" component={() => <ProtectedRoute><ListingManagePage /></ProtectedRoute>} />
       <Route path="/admin" component={() => <ProtectedRoute><AdminPage /></ProtectedRoute>} />
       <Route component={NotFound} />
     </Switch>
