@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2, ShieldCheck, ShieldAlert, Loader2,
-  Camera, UploadCloud, RefreshCw, ChevronRight, AlertCircle,
+  Camera, RefreshCw, ChevronRight, AlertCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -110,7 +110,6 @@ interface CapturePanelProps {
 
 function CapturePanel({ title, hint, facingMode, captured, onCaptured }: CapturePanelProps) {
   const { videoRef, ready, cameraError, startCamera, stopCamera, capture } = useCameraCapture(facingMode);
-  const fileRef = useRef<HTMLInputElement>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
 
   const openCamera = () => {
@@ -130,29 +129,6 @@ function CapturePanel({ title, hint, facingMode, captured, onCaptured }: Capture
   const handleRetake = () => {
     onCaptured(''); // clear
     openCamera();
-  };
-
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      // Resize via canvas
-      const img = new Image();
-      img.onload = () => {
-        const MAX = 1600;
-        const scale = Math.min(1, MAX / Math.max(img.width, img.height));
-        const w = Math.round(img.width * scale);
-        const h = Math.round(img.height * scale);
-        const canvas = document.createElement('canvas');
-        canvas.width = w; canvas.height = h;
-        canvas.getContext('2d')!.drawImage(img, 0, 0, w, h);
-        onCaptured(canvas.toDataURL('image/jpeg', 0.85));
-      };
-      img.src = reader.result as string;
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
   };
 
   // If already captured — show preview
@@ -221,24 +197,15 @@ function CapturePanel({ title, hint, facingMode, captured, onCaptured }: Capture
         </div>
       ) : (
         <div className="p-4 space-y-2">
-          {cameraError && (
-            <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{cameraError}</p>
-          )}
-          <div className="flex gap-2">
-            {!cameraError && (
-              <Button type="button" variant="outline" size="sm" onClick={openCamera} className="flex-1 gap-1.5 h-9">
-                <Camera className="w-3.5 h-3.5" /> Caméra
-              </Button>
-            )}
-            <Button
-              type="button" variant="outline" size="sm"
-              onClick={() => fileRef.current?.click()}
-              className="flex-1 gap-1.5 h-9"
-            >
-              <UploadCloud className="w-3.5 h-3.5" /> Téléverser
+          {cameraError ? (
+            <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2 text-center leading-relaxed">
+              ⚠️ {cameraError}<br />Autorisez l'accès à la caméra dans les paramètres de votre navigateur.
+            </p>
+          ) : (
+            <Button type="button" variant="outline" size="sm" onClick={openCamera} className="w-full gap-1.5 h-9">
+              <Camera className="w-3.5 h-3.5" /> Ouvrir la caméra
             </Button>
-          </div>
-          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
+          )}
         </div>
       )}
     </div>

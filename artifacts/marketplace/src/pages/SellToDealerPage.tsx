@@ -49,11 +49,11 @@ async function uploadToGcs(file: File, uploadURL: string) {
 }
 
 const STEPS = [
-  { n: 1, label: 'Vérification',   icon: ShieldCheck  },
-  { n: 2, label: 'Véhicule',       icon: Car          },
-  { n: 3, label: 'Photos',         icon: Camera       },
-  { n: 4, label: 'Prix & Détails', icon: Tag          },
-  { n: 5, label: 'Confirmation',   icon: CheckCircle2 },
+  { n: 1, label: 'Véhicule',       icon: Car          },
+  { n: 2, label: 'Photos',         icon: Camera       },
+  { n: 3, label: 'Prix & Détails', icon: Tag          },
+  { n: 4, label: 'Confirmation',   icon: CheckCircle2 },
+  { n: 5, label: 'Vérification',   icon: ShieldCheck  },
 ];
 
 // ── Step indicator ──────────────────────────────────────────────────────────
@@ -262,14 +262,6 @@ export default function SellToDealerPage() {
   const allUploading = [...images, ...(video ? [video] : [])].some(m => m.status === 'uploading' || m.status === 'pending');
 
   const validateStep1 = () => {
-    if (!identityVerified) {
-      toast({ title: 'Vérification requise', description: 'Veuillez vérifier votre identité avant de continuer.', variant: 'destructive' });
-      return false;
-    }
-    return true;
-  };
-
-  const validateStep2 = () => {
     if (!formData.make)     { toast({ title: 'Marque requise',       description: 'Veuillez sélectionner une marque', variant: 'destructive' }); return false; }
     if (!formData.model)    { toast({ title: 'Modèle requis',        description: 'Veuillez saisir un modèle',        variant: 'destructive' }); return false; }
     if (!formData.year)     { toast({ title: 'Année requise',        variant: 'destructive' }); return false; }
@@ -277,15 +269,22 @@ export default function SellToDealerPage() {
     return true;
   };
 
-  const validateStep4 = () => {
+  const validateStep3 = () => {
     if (!formData.price) { toast({ title: 'Prix requis', description: 'Veuillez saisir un prix indicatif', variant: 'destructive' }); return false; }
+    return true;
+  };
+
+  const validateStep5 = () => {
+    if (!identityVerified) {
+      toast({ title: 'Vérification requise', description: 'Veuillez vérifier votre identité avant de publier.', variant: 'destructive' });
+      return false;
+    }
     return true;
   };
 
   const handleNext = () => {
     if (step === 1 && !validateStep1()) return;
-    if (step === 2 && !validateStep2()) return;
-    if (step === 4 && !validateStep4()) return;
+    if (step === 3 && !validateStep3()) return;
     setStep(s => Math.min(s + 1, TOTAL_STEPS));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -293,6 +292,7 @@ export default function SellToDealerPage() {
 
   const handleSubmit = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
+    if (!validateStep5()) return;
     if (!radiusChosen) { toast({ title: 'Rayon requis', description: 'Veuillez choisir un rayon de diffusion', variant: 'destructive' }); return; }
     if (!radiusProvider) { toast({ title: 'Opérateur requis', description: 'Choisissez votre opérateur mobile money', variant: 'destructive' }); return; }
     if (!radiusPhone.trim()) { toast({ title: 'Numéro requis', description: 'Entrez votre numéro mobile money', variant: 'destructive' }); return; }
@@ -419,13 +419,8 @@ export default function SellToDealerPage() {
       {/* Content */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-5">
 
-        {/* ══ STEP 1 — VÉRIFICATION ═══════════════════════════════════ */}
+        {/* ══ STEP 1 — VÉHICULE ════════════════════════════════════════ */}
         {step === 1 && (
-          <VerificationStep onStatusChange={(canProceed) => setIdentityVerified(canProceed)} />
-        )}
-
-        {/* ══ STEP 2 — VÉHICULE ════════════════════════════════════════ */}
-        {step === 2 && (
           <>
             <SectionCard title="Informations générales" subtitle="Type, état, carburant et localisation">
               <div className="grid grid-cols-2 gap-4">
@@ -526,8 +521,8 @@ export default function SellToDealerPage() {
           </>
         )}
 
-        {/* ══ STEP 3 — PHOTOS ══════════════════════════════════════════ */}
-        {step === 3 && (
+        {/* ══ STEP 2 — PHOTOS ══════════════════════════════════════════ */}
+        {step === 2 && (
           <>
             <SectionCard title="Photos" subtitle={`Ajoutez jusqu'à ${MAX_IMAGES} photos. La première sera la photo principale.`}>
               <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
@@ -631,8 +626,8 @@ export default function SellToDealerPage() {
           </>
         )}
 
-        {/* ══ STEP 4 — PRIX & DÉTAILS ══════════════════════════════════ */}
-        {step === 4 && (
+        {/* ══ STEP 3 — PRIX & DÉTAILS ══════════════════════════════════ */}
+        {step === 3 && (
           <>
             <SectionCard title="Prix de vente souhaité" subtitle="Indiquez le prix que vous espérez obtenir — les concessionnaires feront leurs offres en dessous ou en dessus">
               <div className="grid grid-cols-2 gap-4">
@@ -685,8 +680,8 @@ export default function SellToDealerPage() {
           </>
         )}
 
-        {/* ══ STEP 5 — RAYON & PAIEMENT ════════════════════════════════ */}
-        {step === 5 && (() => {
+        {/* ══ STEP 4 — RAYON & PAIEMENT ════════════════════════════════ */}
+        {step === 4 && (() => {
           const selectedOpt = RADIUS_OPTIONS.find(o => o.km === selectedRadius);
           const availablePM   = PAYMENT_METHODS.filter(m => m.available);
           const unavailablePM = PAYMENT_METHODS.filter(m => !m.available);
@@ -777,6 +772,11 @@ export default function SellToDealerPage() {
           );
         })()}
 
+        {/* ══ STEP 5 — VÉRIFICATION ════════════════════════════════════ */}
+        {step === 5 && (
+          <VerificationStep onStatusChange={(canProceed) => setIdentityVerified(canProceed)} />
+        )}
+
       </div>
 
       {/* Sticky nav bar */}
@@ -792,23 +792,19 @@ export default function SellToDealerPage() {
               Continuer <ChevronRight className="w-4 h-4" />
             </Button>
           )}
-          {step === 5 && (() => {
-            const selectedOpt = RADIUS_OPTIONS.find(o => o.km === selectedRadius);
-            return (
-              <Button type="button" onClick={handleSubmit}
-                className="flex-1 h-11 text-base gap-2 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
-                disabled={submitting || paymentPending || allUploading || !radiusChosen}>
-                {(submitting || paymentPending)
-                  ? <><Loader2 className="w-4 h-4 animate-spin" /> Redirection vers le paiement…</>
-                  : allUploading
-                    ? <><Loader2 className="w-4 h-4 animate-spin" /> Upload en cours…</>
-                    : !radiusChosen
-                      ? 'Choisissez un rayon ci-dessus'
-                      : <><Building2 className="w-4 h-4" /> Payer — {selectedOpt?.price.toLocaleString('fr-FR')} FCFA</>
-                }
-              </Button>
-            );
-          })()}
+          {step === 5 && (
+            <Button type="button" onClick={handleSubmit}
+              className="flex-1 h-11 text-base gap-2 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
+              disabled={!identityVerified || submitting || allUploading}>
+              {submitting
+                ? <><Loader2 className="w-4 h-4 animate-spin" /> Envoi en cours…</>
+                : allUploading
+                  ? <><Loader2 className="w-4 h-4 animate-spin" /> Upload en cours…</>
+                  : !identityVerified
+                    ? 'Vérifiez votre identité ci-dessus'
+                    : <><Building2 className="w-4 h-4" /> Confirmer et payer</>}
+            </Button>
+          )}
         </div>
       </div>
 
