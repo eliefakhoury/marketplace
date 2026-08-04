@@ -312,7 +312,7 @@ export default function MessagesPage() {
                 const nextMsg = (messages as any[])[i + 1];
                 const isLastInGroup = !nextMsg || nextMsg.senderId !== msg.senderId;
 
-                const avatarUrl  = mine ? (user as any)?.avatarUrl : (activeConv?.otherUser as any)?.avatarUrl;
+                const avatarUrl  = mine ? (user as any)?.avatarUrl : activeConv?.otherUser?.avatarUrl;
                 const avatarName = mine ? (user?.name ?? '') : (activeConv?.otherUser?.name ?? '');
                 const avatarInitials = avatarName.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2) || '?';
                 const avatarBg = mine ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary';
