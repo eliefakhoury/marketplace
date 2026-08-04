@@ -348,11 +348,12 @@ export default function EditListingPage() {
           const originalPrice = (listing as any).originalPrice as number | null;
           const hasActiveOffer = originalPrice != null;
           const priceReductionUsed = !!(listing as any).priceReductionUsed;
-          const maxAllowedPrice = Math.floor(currentPrice * 0.95);  // 5% minimum drop
-          const numericOffer = parseInt(offerPriceRaw.replace(/\s/g, ''), 10);
-          const offerIsValid = !isNaN(numericOffer) && numericOffer > 0;
-          const offerMeets5Pct = offerIsValid && numericOffer <= maxAllowedPrice;
-          const offerIsLower = offerIsValid && numericOffer < currentPrice;
+          const REDUCTION_OPTIONS = [5, 10, 15, 20];
+          const selectedPct = offerPriceRaw === '' ? null : Number(offerPriceRaw);
+          const numericOffer = selectedPct != null ? Math.floor(currentPrice * (1 - selectedPct / 100)) : NaN;
+          const offerIsValid = selectedPct != null && !isNaN(numericOffer) && numericOffer > 0;
+          const offerMeets5Pct = offerIsValid;
+          const offerIsLower = offerIsValid;
           const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n) + ' FCFA';
 
           const feeEntry = fees.find((f: any) => f.durationDays === renewDays);
@@ -383,16 +384,25 @@ export default function EditListingPage() {
                     Réduction déjà utilisée pour cette campagne. Vous ne pouvez réduire le prix qu'une seule fois par annonce.
                   </div>
                 ) : !hasActiveOffer ? (
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-medium">Nouveau prix (FCFA)</label>
-                    <Input type="number" min={1} max={maxAllowedPrice} value={offerPriceRaw}
-                      onChange={e => setOfferPriceRaw(e.target.value)}
-                      placeholder={`Max. ${new Intl.NumberFormat('fr-FR').format(maxAllowedPrice)} (−5% min.)`}
-                      className="h-10 text-base" />
-                    {offerIsValid && offerIsLower && !offerMeets5Pct && (
-                      <p className="text-xs text-destructive flex items-center gap-1">La réduction doit être d'au moins 5% — prix max. autorisé : {fmt(maxAllowedPrice)}</p>
-                    )}
-                    {offerMeets5Pct && <p className="text-xs text-green-700 font-medium flex items-center gap-1"><Tag className="w-3 h-3" />Le badge "Réduit" apparaîtra sur l'annonce.</p>}
+                  <div className="space-y-3">
+                    <label className="text-sm font-medium">Choisissez le pourcentage de réduction</label>
+                    <div className="grid grid-cols-4 gap-2">
+                      {REDUCTION_OPTIONS.map(pct => {
+                        const newP = Math.floor(currentPrice * (1 - pct / 100));
+                        const sel = selectedPct === pct;
+                        return (
+                          <button key={pct} type="button"
+                            onClick={() => setOfferPriceRaw(sel ? '' : String(pct))}
+                            className={`flex flex-col items-center py-3 px-1 rounded-xl border-2 transition-all ${sel ? 'border-green-600 bg-green-50 text-green-700' : 'border-gray-200 text-muted-foreground hover:border-green-400/60'}`}>
+                            <span className="text-lg font-bold leading-tight">−{pct}%</span>
+                            <span className={`text-[10px] mt-1 font-semibold ${sel ? 'text-green-600' : 'text-muted-foreground'}`}>
+                              {new Intl.NumberFormat('fr-FR').format(newP)} FCFA
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {offerIsValid && <p className="text-xs text-green-700 font-medium flex items-center gap-1"><Tag className="w-3 h-3" />Le badge "Réduit" apparaîtra — nouveau prix : {fmt(numericOffer)}</p>}
                   </div>
                 ) : null}
 
