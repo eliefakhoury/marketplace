@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useLocation } from 'wouter';
+import SeoHead from '@/components/SeoHead';
 import { useGetFeaturedListings, useGetListingsSummary, useGetRecentListings, useGetFeaturedDealers } from '@workspace/api-client-react';
 import ListingCard from '@/components/ListingCard';
 import DealerCard from '@/components/DealerCard';
@@ -40,6 +41,11 @@ export default function HomePage() {
 
   return (
     <div className="flex flex-col min-h-screen">
+      <SeoHead
+        title="Achetez et vendez des véhicules en Côte d'Ivoire"
+        description="AutoMoto est la première marketplace automobile de Côte d'Ivoire. Trouvez voitures, motos et utilitaires d'occasion ou neufs partout au pays."
+        canonicalPath="/"
+      />
       {/* Hero Section */}
       <section className="bg-primary text-primary-foreground pt-16 pb-24 px-4 relative overflow-hidden">
         <div className="absolute inset-0 bg-[url('https://placehold.co/1920x1080/064E3B/064E3B')] opacity-10 mix-blend-overlay"></div>

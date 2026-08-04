@@ -1,2 +1,10 @@
 User-agent: *
 Allow: /
+Disallow: /sell/formulaire
+Disallow: /account
+Disallow: /messages
+Disallow: /dealer/dashboard
+Disallow: /admin
+Disallow: /onboarding
+
+Sitemap: https://automoto.ci/sitemap.xml

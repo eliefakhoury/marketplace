@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useLocation } from 'wouter';
+import SeoHead from '@/components/SeoHead';
 import { useGetListing, useIncrementListingView, useStartConversation, useInitiateCall } from '@workspace/api-client-react';
 import { useAuth } from '@/hooks/useAuth';
 import PriceDisplay from '@/components/PriceDisplay';
@@ -70,8 +71,27 @@ export default function ListingDetailPage() {
     }
   };
 
+  const ogImage = listing.images?.[0];
+  const priceStr = listing.price ? `${Number(listing.price).toLocaleString('fr-CI')} FCFA` : '';
+  const metaDesc = [
+    listing.title,
+    listing.make,
+    listing.model,
+    listing.year,
+    priceStr,
+    listing.location,
+    'AutoMoto Côte d\'Ivoire',
+  ].filter(Boolean).join(' · ');
+
   return (
     <div className="container mx-auto px-4 py-8">
+      <SeoHead
+        title={listing.title}
+        description={metaDesc}
+        canonicalPath={`/listings/${listing.id}`}
+        ogType="article"
+        {...(ogImage ? { ogImage } : {})}
+      />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
         {/* Left Column — Images & Details */}

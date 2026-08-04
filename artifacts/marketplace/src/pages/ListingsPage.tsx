@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'wouter';
+import SeoHead from '@/components/SeoHead';
 import { useGetListings } from '@workspace/api-client-react';
 import ListingCard from '@/components/ListingCard';
 import { Input } from '@/components/ui/input';
@@ -33,6 +34,11 @@ export default function ListingsPage() {
 
   return (
     <div className="container mx-auto px-4 py-8 flex flex-col md:flex-row gap-8">
+      <SeoHead
+        title="Annonces de véhicules en Côte d'Ivoire"
+        description="Parcourez des milliers d'annonces de voitures, motos et utilitaires en Côte d'Ivoire. Filtrez par marque, modèle, prix et localisation."
+        canonicalPath="/listings"
+      />
       {/* Sidebar Filters */}
       <aside className="w-full md:w-64 shrink-0 space-y-6">
         <div className="bg-card border rounded-xl p-5 shadow-sm sticky top-20">

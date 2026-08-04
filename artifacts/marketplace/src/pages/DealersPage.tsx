@@ -1,12 +1,18 @@
 import React from 'react';
 import { useGetDealers } from '@workspace/api-client-react';
 import DealerCard from '@/components/DealerCard';
+import SeoHead from '@/components/SeoHead';
 
 export default function DealersPage() {
   const { data: dealers, isLoading } = useGetDealers({});
 
   return (
     <div className="container mx-auto px-4 py-8">
+      <SeoHead
+        title="Concessionnaires automobiles en Côte d'Ivoire"
+        description="Découvrez les concessionnaires automobiles vérifiés sur AutoMoto. Vendez votre véhicule en 48 h à un concessionnaire près de chez vous."
+        canonicalPath="/dealers"
+      />
       <h1 className="text-3xl font-bold mb-8">Concessionnaires</h1>
       {isLoading ? (
         <div className="flex justify-center p-8"><div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full" /></div>
