@@ -129,21 +129,43 @@ export default function MessagesPage() {
       : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
   };
 
-  // ── Empty state ────────────────────────────────────────────────────────
-  if (conversations.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 text-muted-foreground">
+  const userInitials = user?.name
+    ? user.name.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2)
+    : user?.phone?.slice(-2) ?? '?';
+
+  return (<>
+    {/* ── Dark profile banner ──────────────────────────────────────────── */}
+    <div className="bg-[#040e24] text-white">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex items-center gap-4">
+        <div className="w-12 h-12 rounded-full bg-primary flex-shrink-0 overflow-hidden flex items-center justify-center text-primary-foreground font-bold text-lg">
+          {(user as any)?.avatarUrl
+            ? <img src={(user as any).avatarUrl} alt="" className="w-full h-full object-cover" />
+            : <span>{userInitials}</span>
+          }
+        </div>
+        <div className="flex-1 min-w-0">
+          <h1 className="text-base font-bold text-white leading-tight">{user?.name || 'Mon compte'}</h1>
+          <p className="text-white/60 text-xs mt-0.5">{user?.phone}</p>
+        </div>
+        <div className="flex-shrink-0 text-right">
+          <p className="text-xs text-white/60">
+            {(conversations as any[]).length} conversation{(conversations as any[]).length !== 1 ? 's' : ''}
+          </p>
+        </div>
+      </div>
+    </div>
+
+    {conversations.length === 0 && (
+      <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4 text-muted-foreground">
         <MessageCircle className="w-12 h-12 opacity-30" />
         <p className="text-lg font-medium">Aucune conversation</p>
         <p className="text-sm text-center max-w-xs">Contactez un vendeur depuis une annonce pour commencer à discuter.</p>
         <Button variant="outline" onClick={() => setLocation('/listings')}>Parcourir les annonces</Button>
       </div>
-    );
-  }
-
-  return (<>
-    <div className="container mx-auto px-0 md:px-4 py-0 md:py-8 max-w-5xl">
-      <div className="flex h-[calc(100dvh-4rem)] md:h-[calc(100dvh-8rem)] md:rounded-2xl border overflow-hidden bg-card">
+    )}
+    {conversations.length > 0 && (
+    <div className="container mx-auto px-0 md:px-4 py-0 md:py-4 max-w-5xl">
+      <div className="flex h-[calc(100dvh-12.5rem)] md:h-[calc(100dvh-15.5rem)] md:rounded-2xl border overflow-hidden bg-card">
 
         {/* ── Conversation list ─────────────────────────────────────────── */}
         <div className={`w-full md:w-80 flex-shrink-0 border-r flex flex-col ${activeId ? 'hidden md:flex' : 'flex'}`}>
@@ -360,6 +382,7 @@ export default function MessagesPage() {
         )}
       </div>
     </div>
+    )}
 
     {/* Report dialog */}
     <Dialog open={reportOpen} onOpenChange={setReportOpen}>
