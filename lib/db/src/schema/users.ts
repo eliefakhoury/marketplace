@@ -11,7 +11,8 @@ export const usersTable = pgTable("users", {
   role: userRoleEnum("role").notNull().default("user"),
   isBanned: boolean("is_banned").notNull().default(false),
   identityVerifiedAt: timestamp("identity_verified_at"),
-  smileJobId: text("smile_job_id"),
+  verifiedName: text("verified_name"),
+  smileJobId: text("smile_job_id"), // repurposed: stores IDAnalyzer transactionId
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

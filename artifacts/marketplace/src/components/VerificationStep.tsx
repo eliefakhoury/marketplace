@@ -1,120 +1,363 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, ShieldCheck, ShieldAlert, Loader2, ExternalLink, RefreshCw } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  CheckCircle2, ShieldCheck, ShieldAlert, Loader2,
+  Camera, UploadCloud, RefreshCw, ChevronRight, AlertCircle,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
-type VerificationStatus =
-  | 'loading'
-  | 'unconfigured'
-  | 'verified'
-  | 'unverified'
-  | 'pending'
-  | 'failed';
+// ── Types ────────────────────────────────────────────────────────────────────
+
+type Phase = 'loading' | 'unconfigured' | 'already_verified' | 'selfie' | 'id' | 'carteGrise' | 'submitting' | 'failed' | 'verified';
+
+interface CaptureState {
+  dataUrl: string | null;
+}
 
 interface Props {
-  /** Called every time the effective "can proceed" state changes */
   onStatusChange: (canProceed: boolean) => void;
 }
 
-async function fetchStatus(): Promise<{ configured: boolean; verified: boolean }> {
-  const token = localStorage.getItem('automoto_token') ?? '';
-  const res = await fetch('/api/verification/status', {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) throw new Error('status_fetch_failed');
-  return res.json();
-}
+// ── Camera capture hook ───────────────────────────────────────────────────────
 
-async function startVerification(): Promise<{ link?: string; alreadyVerified?: boolean }> {
-  const token = localStorage.getItem('automoto_token') ?? '';
-  const res = await fetch('/api/verification/start', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({})) as { error?: string };
-    throw new Error(err.error ?? 'start_failed');
-  }
-  return res.json();
-}
+function useCameraCapture(facingMode: 'user' | 'environment') {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [ready, setReady] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
 
-export default function VerificationStep({ onStatusChange }: Props) {
-  const [status, setStatus] = useState<VerificationStatus>('loading');
-  const [smileLink, setSmileLink] = useState<string | null>(null);
-  const [starting, setStarting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const stopPolling = () => {
-    if (pollRef.current) {
-      clearInterval(pollRef.current);
-      pollRef.current = null;
-    }
-  };
-
-  const loadStatus = async () => {
+  const startCamera = useCallback(async () => {
+    setCameraError(null);
+    setReady(false);
     try {
-      const { configured, verified } = await fetchStatus();
-      if (!configured) {
-        setStatus('unconfigured');
-        onStatusChange(true); // allow proceeding when not configured
-      } else if (verified) {
-        setStatus('verified');
-        stopPolling();
-        onStatusChange(true);
-      } else {
-        // Only switch back to 'unverified' if we weren't already pending
-        setStatus(prev => prev === 'pending' ? 'pending' : 'unverified');
-        onStatusChange(false);
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode, width: { ideal: 1280 }, height: { ideal: 960 } },
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.onloadedmetadata = () => setReady(true);
       }
     } catch {
-      // Don't block the user if the status endpoint fails
-      setStatus('unconfigured');
-      onStatusChange(true);
+      setCameraError('Caméra inaccessible. Utilisez le bouton "Téléverser" ci-dessous.');
+    }
+  }, [facingMode]);
+
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setReady(false);
+  }, []);
+
+  const capture = useCallback((): string | null => {
+    const video = videoRef.current;
+    if (!video) return null;
+    const MAX = 1600;
+    const scale = Math.min(1, MAX / Math.max(video.videoWidth, video.videoHeight));
+    const w = Math.round(video.videoWidth * scale);
+    const h = Math.round(video.videoHeight * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext('2d')!.drawImage(video, 0, 0, w, h);
+    return canvas.toDataURL('image/jpeg', 0.85);
+  }, []);
+
+  useEffect(() => () => { stopCamera(); }, [stopCamera]);
+
+  return { videoRef, ready, cameraError, startCamera, stopCamera, capture };
+}
+
+// ── Utility ───────────────────────────────────────────────────────────────────
+
+async function getToken() {
+  return localStorage.getItem('automoto_token') ?? '';
+}
+
+async function fetchStatus() {
+  const res = await fetch('/api/verification/status', {
+    headers: { Authorization: `Bearer ${await getToken()}` },
+  });
+  if (!res.ok) throw new Error('status_fetch_failed');
+  return res.json() as Promise<{ configured: boolean; verified: boolean; verifiedName?: string }>;
+}
+
+async function submitVerification(payload: {
+  selfie: string; idFront: string; idBack?: string; carteGrise: string;
+}) {
+  const res = await fetch('/api/verification/submit', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await getToken()}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  return res.json() as Promise<{
+    verified: boolean; verifiedName?: string; reason?: string; message?: string;
+    idName?: string; cgName?: string; biometricScore?: number;
+  }>;
+}
+
+// ── Sub-component: CapturePanel ───────────────────────────────────────────────
+
+interface CapturePanelProps {
+  title: string;
+  hint: string;
+  facingMode: 'user' | 'environment';
+  captured: CaptureState;
+  onCaptured: (dataUrl: string) => void;
+}
+
+function CapturePanel({ title, hint, facingMode, captured, onCaptured }: CapturePanelProps) {
+  const { videoRef, ready, cameraError, startCamera, stopCamera, capture } = useCameraCapture(facingMode);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+
+  const openCamera = () => {
+    setCameraOpen(true);
+    startCamera();
+  };
+
+  const handleCapture = () => {
+    const dataUrl = capture();
+    if (dataUrl) {
+      stopCamera();
+      setCameraOpen(false);
+      onCaptured(dataUrl);
     }
   };
 
+  const handleRetake = () => {
+    onCaptured(''); // clear
+    openCamera();
+  };
+
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      // Resize via canvas
+      const img = new Image();
+      img.onload = () => {
+        const MAX = 1600;
+        const scale = Math.min(1, MAX / Math.max(img.width, img.height));
+        const w = Math.round(img.width * scale);
+        const h = Math.round(img.height * scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d')!.drawImage(img, 0, 0, w, h);
+        onCaptured(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  // If already captured — show preview
+  if (captured.dataUrl) {
+    return (
+      <div className="rounded-xl border border-green-200 bg-green-50/60 overflow-hidden">
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-green-200">
+          <CheckCircle2 className="w-4 h-4 text-green-500 flex-shrink-0" />
+          <span className="text-sm font-medium text-green-800">{title}</span>
+          <button
+            type="button"
+            onClick={handleRetake}
+            className="ml-auto text-xs text-green-700 underline underline-offset-2 flex items-center gap-1"
+          >
+            <RefreshCw className="w-3 h-3" /> Reprendre
+          </button>
+        </div>
+        <img
+          src={captured.dataUrl}
+          alt={title}
+          className="w-full max-h-40 object-contain bg-black/5"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">
+      <div className="px-4 py-3 border-b border-gray-100">
+        <p className="text-sm font-semibold">{title}</p>
+        <p className="text-[11px] text-muted-foreground mt-0.5">{hint}</p>
+      </div>
+
+      {cameraOpen ? (
+        <div className="relative bg-black">
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            className="w-full max-h-56 object-cover"
+          />
+          {!ready && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/60">
+              <Loader2 className="w-6 h-6 text-white animate-spin" />
+            </div>
+          )}
+          {ready && (
+            <div className="absolute bottom-3 inset-x-0 flex justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => { stopCamera(); setCameraOpen(false); }}
+                className="px-3 py-1.5 rounded-lg bg-white/20 text-white text-xs backdrop-blur"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={handleCapture}
+                className="px-4 py-1.5 rounded-lg bg-white text-black text-xs font-semibold"
+              >
+                📷 Capturer
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="p-4 space-y-2">
+          {cameraError && (
+            <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">{cameraError}</p>
+          )}
+          <div className="flex gap-2">
+            {!cameraError && (
+              <Button type="button" variant="outline" size="sm" onClick={openCamera} className="flex-1 gap-1.5 h-9">
+                <Camera className="w-3.5 h-3.5" /> Caméra
+              </Button>
+            )}
+            <Button
+              type="button" variant="outline" size="sm"
+              onClick={() => fileRef.current?.click()}
+              className="flex-1 gap-1.5 h-9"
+            >
+              <UploadCloud className="w-3.5 h-3.5" /> Téléverser
+            </Button>
+          </div>
+          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Main component ────────────────────────────────────────────────────────────
+
+export default function VerificationStep({ onStatusChange }: Props) {
+  const [phase, setPhase] = useState<Phase>('loading');
+  const [selfie, setSelfie] = useState<CaptureState>({ dataUrl: null });
+  const [idFront, setIdFront] = useState<CaptureState>({ dataUrl: null });
+  const [carteGrise, setCarteGrise] = useState<CaptureState>({ dataUrl: null });
+  const [submitError, setSubmitError] = useState<{ reason?: string; message: string; idName?: string; cgName?: string } | null>(null);
+  const [verifiedName, setVerifiedName] = useState<string | null>(null);
+  const [biometricScore, setBiometricScore] = useState<number | undefined>(undefined);
+
+  // Which capture step the user is on (within the main phases)
+  const captureStep: 'selfie' | 'id' | 'carteGrise' | null =
+    !selfie.dataUrl ? 'selfie' :
+    !idFront.dataUrl ? 'id' :
+    !carteGrise.dataUrl ? 'carteGrise' :
+    null;
+
+  const allCaptured = !captureStep;
+
   useEffect(() => {
-    loadStatus();
-    return () => stopPolling();
+    (async () => {
+      try {
+        const status = await fetchStatus();
+        if (!status.configured) {
+          setPhase('unconfigured');
+          onStatusChange(true);
+        } else if (status.verified) {
+          setVerifiedName(status.verifiedName ?? null);
+          setPhase('already_verified');
+          onStatusChange(true);
+        } else {
+          setPhase('selfie');
+          onStatusChange(false);
+        }
+      } catch {
+        setPhase('unconfigured');
+        onStatusChange(true);
+      }
+    })();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleStart = async () => {
-    setStarting(true);
-    setErrorMsg(null);
+  const handleSubmit = async () => {
+    if (!selfie.dataUrl || !idFront.dataUrl || !carteGrise.dataUrl) return;
+    setPhase('submitting');
+    setSubmitError(null);
     try {
-      const result = await startVerification();
-      if (result.alreadyVerified) {
-        setStatus('verified');
+      const result = await submitVerification({
+        selfie: selfie.dataUrl,
+        idFront: idFront.dataUrl,
+        carteGrise: carteGrise.dataUrl,
+      });
+      if (result.verified) {
+        setVerifiedName(result.verifiedName ?? null);
+        setBiometricScore(result.biometricScore);
+        setPhase('verified');
         onStatusChange(true);
-        return;
-      }
-      if (result.link) {
-        setSmileLink(result.link);
-        window.open(result.link, '_blank', 'noopener,noreferrer');
-        setStatus('pending');
+      } else {
+        setSubmitError({
+          reason: result.reason,
+          message: result.message ?? 'Vérification échouée.',
+          idName: result.idName,
+          cgName: result.cgName,
+        });
+        setPhase('failed');
         onStatusChange(false);
-        // Poll every 5 seconds for verification completion
-        pollRef.current = setInterval(loadStatus, 5000);
       }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Erreur inconnue';
-      setErrorMsg(msg);
-    } finally {
-      setStarting(false);
+    } catch {
+      setSubmitError({ message: 'Erreur de connexion. Veuillez réessayer.' });
+      setPhase('failed');
+      onStatusChange(false);
     }
   };
 
-  const handleReopen = () => {
-    if (smileLink) window.open(smileLink, '_blank', 'noopener,noreferrer');
+  const handleRetry = () => {
+    setSubmitError(null);
+    setSelfie({ dataUrl: null });
+    setIdFront({ dataUrl: null });
+    setCarteGrise({ dataUrl: null });
+    setPhase('selfie');
+    onStatusChange(false);
   };
 
-  const handleRefresh = () => {
-    loadStatus();
-  };
+  // ── Already verified ──────────────────────────────────────────────────────
+  if (phase === 'already_verified' || phase === 'verified') {
+    return (
+      <div className="bg-white rounded-2xl border border-green-200 shadow-sm overflow-hidden">
+        <div className="px-6 py-5 border-b border-green-100 flex items-center gap-3">
+          <CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" />
+          <div>
+            <h3 className="font-semibold text-base text-green-800">Identité vérifiée</h3>
+            {verifiedName && (
+              <p className="text-xs text-green-600 mt-0.5">{verifiedName}</p>
+            )}
+          </div>
+        </div>
+        <div className="px-6 py-4 bg-green-50/50 space-y-1">
+          <p className="text-sm text-green-700">
+            Votre identité et votre propriété du véhicule ont été confirmées. Un badge vérifié apparaîtra sur vos annonces.
+          </p>
+          {biometricScore !== undefined && (
+            <p className="text-[11px] text-green-600">
+              Score biométrique : {Math.round(biometricScore * 100)} %
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   // ── Loading ───────────────────────────────────────────────────────────────
-  if (status === 'loading') {
+  if (phase === 'loading') {
     return (
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-8 flex items-center justify-center gap-3 text-muted-foreground">
         <Loader2 className="w-5 h-5 animate-spin" />
@@ -123,29 +366,8 @@ export default function VerificationStep({ onStatusChange }: Props) {
     );
   }
 
-  // ── Already verified ──────────────────────────────────────────────────────
-  if (status === 'verified') {
-    return (
-      <div className="bg-white rounded-2xl border border-green-200 shadow-sm overflow-hidden">
-        <div className="px-6 py-5 border-b border-green-100 flex items-center gap-3">
-          <CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" />
-          <div>
-            <h3 className="font-semibold text-base text-green-800">Identité vérifiée</h3>
-            <p className="text-xs text-green-600 mt-0.5">Votre identité a été confirmée avec succès.</p>
-          </div>
-        </div>
-        <div className="px-6 py-5 bg-green-50/50">
-          <p className="text-sm text-green-700">
-            Votre compte est certifié. Les acheteurs verront un badge de vérification sur vos annonces,
-            ce qui renforce leur confiance.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  // ── Not configured (SmileID keys not set up) ──────────────────────────────
-  if (status === 'unconfigured') {
+  // ── Unconfigured ──────────────────────────────────────────────────────────
+  if (phase === 'unconfigured') {
     return (
       <div className="bg-white rounded-2xl border border-amber-200 shadow-sm overflow-hidden">
         <div className="px-6 py-5 border-b border-amber-100 flex items-center gap-3">
@@ -155,94 +377,158 @@ export default function VerificationStep({ onStatusChange }: Props) {
             <p className="text-xs text-muted-foreground mt-0.5">Fonctionnalité en cours d'activation</p>
           </div>
         </div>
-        <div className="px-6 py-5 space-y-3">
+        <div className="px-6 py-5">
           <p className="text-sm text-muted-foreground leading-relaxed">
-            La vérification d'identité vendeur sera bientôt disponible. Elle permettra d'apposer un badge
-            de confiance sur vos annonces et d'augmenter vos chances de vente.
-          </p>
-          <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">
-            Vous pouvez continuer sans vérification pour l'instant.
+            La vérification d'identité vendeur sera bientôt disponible. Vous pouvez continuer sans vérification pour l'instant.
           </p>
         </div>
       </div>
     );
   }
 
-  // ── Pending (verification in progress) ───────────────────────────────────
-  if (status === 'pending') {
+  // ── Submitting ────────────────────────────────────────────────────────────
+  if (phase === 'submitting') {
     return (
       <div className="bg-white rounded-2xl border border-blue-200 shadow-sm overflow-hidden">
-        <div className="px-6 py-5 border-b border-blue-100 flex items-center gap-3">
+        <div className="px-6 py-5 flex items-center gap-3">
           <Loader2 className="w-5 h-5 text-blue-500 animate-spin flex-shrink-0" />
           <div>
-            <h3 className="font-semibold text-base">Vérification en cours…</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">En attente de la confirmation ID Analyzer</p>
+            <h3 className="font-semibold text-base">Analyse en cours…</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Vérification biométrique et contrôle de la carte grise
+            </p>
+          </div>
+        </div>
+        <div className="px-6 pb-5 space-y-1.5">
+          {['Comparaison selfie / pièce d\'identité', 'Lecture de la carte grise', 'Contrôle du nom du propriétaire'].map((step) => (
+            <div key={step} className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="w-3 h-3 animate-spin flex-shrink-0" />
+              {step}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // ── Failed ────────────────────────────────────────────────────────────────
+  if (phase === 'failed') {
+    return (
+      <div className="bg-white rounded-2xl border border-red-200 shadow-sm overflow-hidden">
+        <div className="px-6 py-5 border-b border-red-100 flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0" />
+          <div>
+            <h3 className="font-semibold text-base text-red-800">Vérification échouée</h3>
+            <p className="text-xs text-red-600 mt-0.5">
+              {submitError?.reason === 'biometric_failed' && 'Correspondance biométrique insuffisante'}
+              {submitError?.reason === 'name_mismatch' && 'Nom du propriétaire non concordant'}
+              {!submitError?.reason && 'Erreur lors de la vérification'}
+            </p>
           </div>
         </div>
         <div className="px-6 py-5 space-y-4">
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Complétez le processus de vérification dans l'onglet qui vient de s'ouvrir. Cette page se
-            mettra à jour automatiquement dès confirmation.
+            {submitError?.message}
           </p>
-          <div className="flex gap-2 flex-wrap">
-            {smileLink && (
-              <Button type="button" variant="outline" size="sm" onClick={handleReopen} className="gap-1.5">
-                <ExternalLink className="w-3.5 h-3.5" /> Rouvrir le lien
-              </Button>
-            )}
-            <Button type="button" variant="outline" size="sm" onClick={handleRefresh} className="gap-1.5">
-              <RefreshCw className="w-3.5 h-3.5" /> Actualiser le statut
-            </Button>
-          </div>
+          {submitError?.reason === 'name_mismatch' && submitError.idName && submitError.cgName && (
+            <div className="rounded-lg bg-red-50 px-4 py-3 text-xs space-y-1">
+              <div><span className="font-medium">Pièce d'identité :</span> {submitError.idName}</div>
+              <div><span className="font-medium">Carte grise :</span> {submitError.cgName}</div>
+            </div>
+          )}
+          <Button type="button" onClick={handleRetry} className="w-full gap-2">
+            <RefreshCw className="w-4 h-4" /> Recommencer la vérification
+          </Button>
         </div>
       </div>
     );
   }
 
-  // ── Unverified (default — prompt to start) ────────────────────────────────
+  // ── Capture flow (selfie → id → carteGrise → submit) ─────────────────────
+  const steps = [
+    { key: 'selfie' as const, label: 'Selfie', icon: '🤳', done: !!selfie.dataUrl },
+    { key: 'id' as const, label: 'Pièce d\'identité', icon: '🪪', done: !!idFront.dataUrl },
+    { key: 'carteGrise' as const, label: 'Carte grise', icon: '📄', done: !!carteGrise.dataUrl },
+  ];
+
   return (
     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+      {/* Header */}
       <div className="px-6 py-5 border-b border-gray-100 flex items-center gap-3">
         <ShieldCheck className="w-5 h-5 text-primary flex-shrink-0" />
-        <div>
-          <h3 className="font-semibold text-base">Vérification d'identité</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">Obligatoire pour publier une annonce</p>
+        <div className="flex-1">
+          <h3 className="font-semibold text-base">Vérification du propriétaire</h3>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Obligatoire — prouve que vous êtes bien le propriétaire du véhicule
+          </p>
         </div>
       </div>
-      <div className="px-6 py-5 space-y-5">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {[
-            { icon: '🪪', title: 'Pièce d\'identité', desc: 'CNI, passeport ou permis de conduire' },
-            { icon: '🤳', title: 'Selfie rapide', desc: 'Une photo de vous en quelques secondes' },
-            { icon: '✅', title: 'Badge de confiance', desc: 'Vos annonces affichent un badge vérifié' },
-          ].map(item => (
-            <div key={item.title} className="flex flex-col items-center text-center p-3 bg-gray-50 rounded-xl gap-1.5">
-              <span className="text-2xl">{item.icon}</span>
-              <span className="text-xs font-semibold text-foreground">{item.title}</span>
-              <span className="text-[11px] text-muted-foreground leading-tight">{item.desc}</span>
-            </div>
-          ))}
-        </div>
 
-        {errorMsg && (
-          <p className="text-sm text-destructive bg-red-50 rounded-lg px-3 py-2">
-            Erreur : {errorMsg}
-          </p>
+      {/* Progress pills */}
+      <div className="px-6 pt-4 flex items-center gap-2">
+        {steps.map((s, i) => (
+          <React.Fragment key={s.key}>
+            <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
+              s.done
+                ? 'bg-green-100 text-green-700'
+                : captureStep === s.key
+                  ? 'bg-primary/10 text-primary ring-1 ring-primary/30'
+                  : 'bg-gray-100 text-muted-foreground'
+            }`}>
+              {s.done ? '✓' : s.icon} {s.label}
+            </div>
+            {i < steps.length - 1 && (
+              <ChevronRight className="w-3 h-3 text-muted-foreground/40 flex-shrink-0" />
+            )}
+          </React.Fragment>
+        ))}
+      </div>
+
+      <div className="px-6 py-4 space-y-3">
+        {/* Selfie */}
+        <CapturePanel
+          title="1. Selfie — votre visage"
+          hint="Regardez la caméra, visage bien éclairé, sans lunettes de soleil"
+          facingMode="user"
+          captured={selfie}
+          onCaptured={(dataUrl) => setSelfie({ dataUrl: dataUrl || null })}
+        />
+
+        {/* ID — visible once selfie captured */}
+        {selfie.dataUrl && (
+          <CapturePanel
+            title="2. Pièce d'identité — recto"
+            hint="CNI, passeport ou permis de conduire (côté avec votre photo)"
+            facingMode="environment"
+            captured={idFront}
+            onCaptured={(dataUrl) => setIdFront({ dataUrl: dataUrl || null })}
+          />
         )}
 
-        <Button
-          type="button"
-          onClick={handleStart}
-          disabled={starting}
-          className="w-full h-11 gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
-        >
-          {starting
-            ? <><Loader2 className="w-4 h-4 animate-spin" /> Préparation…</>
-            : <><ShieldCheck className="w-4 h-4" /> Vérifier mon identité</>
-          }
-        </Button>
-        <p className="text-[11px] text-muted-foreground text-center leading-tight">
-          Processus sécurisé fourni par ID Analyzer — vos données ne sont pas partagées avec AutoMoto.
+        {/* Carte grise — visible once ID captured */}
+        {idFront.dataUrl && (
+          <CapturePanel
+            title="3. Carte grise du véhicule"
+            hint="La carte grise doit être au nom du vendeur"
+            facingMode="environment"
+            captured={carteGrise}
+            onCaptured={(dataUrl) => setCarteGrise({ dataUrl: dataUrl || null })}
+          />
+        )}
+
+        {/* Submit */}
+        {allCaptured && (
+          <Button
+            type="button"
+            onClick={handleSubmit}
+            className="w-full h-11 gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+          >
+            <ShieldCheck className="w-4 h-4" /> Vérifier mon identité
+          </Button>
+        )}
+
+        <p className="text-[11px] text-muted-foreground text-center">
+          Vérification sécurisée par ID Analyzer — vos données ne sont pas partagées avec AutoMoto.
         </p>
       </div>
     </div>

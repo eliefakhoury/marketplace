@@ -6,67 +6,173 @@ export function isIdAnalyzerConfigured(): boolean {
   return !!process.env.IDANALYZER_API_KEY;
 }
 
-/**
- * Create a Docupass hosted-verification session.
- * Returns the URL the seller opens to verify their identity.
- */
-export async function createDocupassLink(params: {
-  userId: number;
-  language?: string;
-}): Promise<{ url: string; transactionId: string }> {
-  const apiKey = process.env.IDANALYZER_API_KEY!;
+// ── Helpers ──────────────────────────────────────────────────────────────────
 
-  const body: Record<string, string | number> = {
-    version: "3",
-    customData: String(params.userId),
-    language: params.language ?? "fr",
-  };
+/** Pick the highest-confidence value for a given field key from the IDAnalyzer data object */
+function pickField(
+  data: Record<string, { value: string; confidence: number }[]> | undefined,
+  key: string
+): string | undefined {
+  const entries = data?.[key];
+  if (!entries?.length) return undefined;
+  return entries.reduce((best, cur) =>
+    cur.confidence > best.confidence ? cur : best
+  ).value || undefined;
+}
 
-  // Optional: attach a specific KYC profile configured in the portal
-  if (process.env.IDANALYZER_PROFILE) {
-    body.profile = process.env.IDANALYZER_PROFILE;
-  }
-
-  const res = await fetch(`${API_BASE}/docupass`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-API-KEY": apiKey,
-    },
-    body: JSON.stringify(body),
-  });
-
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`IDAnalyzer API error ${res.status}: ${err}`);
-  }
-
-  const data = (await res.json()) as {
-    url?: string;
-    docupassId?: string;
-    transactionId?: string;
-    error?: { message?: string };
-  };
-
-  if (!data.url) {
-    throw new Error(
-      `IDAnalyzer: no URL in response — ${data.error?.message ?? JSON.stringify(data)}`
-    );
-  }
-
-  // IDAnalyzer returns docupassId as the session identifier
-  const transactionId = data.docupassId ?? data.transactionId ?? crypto.randomUUID();
-  return { url: data.url, transactionId };
+/** Extract a human-readable name from IDAnalyzer scan data */
+export function extractName(
+  data: Record<string, { value: string; confidence: number }[]> | undefined
+): string {
+  const first = pickField(data, "firstName");
+  const last = pickField(data, "lastName");
+  if (first || last) return [first, last].filter(Boolean).join(" ");
+  return pickField(data, "fullName") ?? "";
 }
 
 /**
- * Verify the HMAC-SHA256 signature on an incoming IDAnalyzer webhook.
- *
- * IDAnalyzer signs with:
- *   v1=HEX( HMAC_SHA256( webhookSecret, timestamp + "." + rawBody ) )
- *
- * Requires the raw request body bytes — do NOT pass re-serialised JSON.
- * Returns true when unconfigured (no secret) so dev/test never hard-fails.
+ * Loose name match: at least 50 % of the shorter name's tokens must appear
+ * inside the longer name's tokens. Handles all-caps, accent differences,
+ * different ordering (common on West-African documents).
+ */
+export function fuzzyNameMatch(nameA: string, nameB: string): boolean {
+  const norm = (s: string) =>
+    s
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z\s]/g, "")
+      .split(/\s+/)
+      .filter((t) => t.length > 1);
+
+  const tokA = norm(nameA);
+  const tokB = norm(nameB);
+  if (!tokA.length || !tokB.length) return false;
+
+  const [shorter, longer] =
+    tokA.length <= tokB.length ? [tokA, tokB] : [tokB, tokA];
+
+  const hits = shorter.filter((t) =>
+    longer.some((lt) => lt.includes(t) || t.includes(lt))
+  );
+  return hits.length / shorter.length >= 0.5;
+}
+
+// ── Scan types ────────────────────────────────────────────────────────────────
+
+export interface ScanResult {
+  transactionId: string;
+  decision: "accept" | "review" | "reject" | "error";
+  firstName?: string;
+  lastName?: string;
+  fullName?: string;
+  resolvedName: string;
+  biometricScore?: number;
+  warnings: string[];
+}
+
+// ── API calls ─────────────────────────────────────────────────────────────────
+
+/**
+ * Verify an ID document + selfie with biometric face matching.
+ * Uses the configured KYC profile (or security_medium as fallback).
+ */
+export async function scanForVerification(params: {
+  idFront: string;      // data-URL or base64
+  idBack?: string;
+  selfie: string;
+}): Promise<ScanResult> {
+  const apiKey = process.env.IDANALYZER_API_KEY!;
+  const profile = process.env.IDANALYZER_PROFILE ?? "security_medium";
+
+  const body: Record<string, string> = {
+    profile,
+    document: params.idFront,
+    face: params.selfie,
+  };
+  if (params.idBack) body.documentBack = params.idBack;
+
+  const res = await fetch(`${API_BASE}/scan`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-API-KEY": apiKey },
+    body: JSON.stringify(body),
+  });
+
+  const json = (await res.json()) as {
+    transactionId?: string;
+    decision?: string;
+    data?: Record<string, { value: string; confidence: number }[]>;
+    biometric?: { score?: number };
+    warning?: { code?: string; description?: string }[];
+    error?: { message?: string };
+  };
+
+  if (!res.ok || json.error) {
+    throw new Error(
+      `IDAnalyzer scan error ${res.status}: ${json.error?.message ?? JSON.stringify(json)}`
+    );
+  }
+
+  const resolvedName = extractName(json.data);
+  return {
+    transactionId: json.transactionId ?? crypto.randomUUID(),
+    decision: (json.decision as ScanResult["decision"]) ?? "reject",
+    firstName: pickField(json.data, "firstName"),
+    lastName: pickField(json.data, "lastName"),
+    fullName: pickField(json.data, "fullName"),
+    resolvedName,
+    biometricScore: json.biometric?.score,
+    warnings: (json.warning ?? []).map((w) => w.description ?? w.code ?? ""),
+  };
+}
+
+/**
+ * OCR-only scan for a vehicle registration document (carte grise).
+ * Uses security_none — no biometric check, just field extraction.
+ */
+export async function scanCarteGrise(params: {
+  image: string;
+}): Promise<ScanResult> {
+  const apiKey = process.env.IDANALYZER_API_KEY!;
+
+  const res = await fetch(`${API_BASE}/scan`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-API-KEY": apiKey },
+    body: JSON.stringify({ profile: "security_none", document: params.image }),
+  });
+
+  const json = (await res.json()) as {
+    transactionId?: string;
+    decision?: string;
+    data?: Record<string, { value: string; confidence: number }[]>;
+    warning?: { code?: string; description?: string }[];
+    error?: { message?: string };
+  };
+
+  if (!res.ok || json.error) {
+    throw new Error(
+      `IDAnalyzer carte-grise scan error ${res.status}: ${json.error?.message ?? JSON.stringify(json)}`
+    );
+  }
+
+  const resolvedName = extractName(json.data);
+  return {
+    transactionId: json.transactionId ?? crypto.randomUUID(),
+    decision: (json.decision as ScanResult["decision"]) ?? "review",
+    resolvedName,
+    firstName: pickField(json.data, "firstName"),
+    lastName: pickField(json.data, "lastName"),
+    fullName: pickField(json.data, "fullName"),
+    warnings: (json.warning ?? []).map((w) => w.description ?? w.code ?? ""),
+  };
+}
+
+// ── Webhook signature ─────────────────────────────────────────────────────────
+
+/**
+ * Verify HMAC-SHA256 signature on an incoming IDAnalyzer webhook.
+ * Signed payload: timestamp + "." + rawBody
+ * Returns true when unconfigured (dev/test never hard-fails).
  */
 export function verifyIdaWebhookSignature(
   rawBody: Buffer | string,
@@ -74,25 +180,24 @@ export function verifyIdaWebhookSignature(
   timestamp: string | undefined
 ): boolean {
   const secret = process.env.IDANALYZER_WEBHOOK_SECRET;
-  if (!secret) return true; // unconfigured → accept (dev/staging only)
-
+  if (!secret) return true;
   if (!signature || !timestamp) return false;
 
-  // Reject replays older than 5 minutes
   const ts = parseInt(timestamp, 10);
   if (isNaN(ts) || Math.abs(Date.now() / 1000 - ts) > 300) return false;
 
-  const payload = `${timestamp}.${typeof rawBody === "string" ? rawBody : rawBody.toString("utf8")}`;
+  const payload = `${timestamp}.${
+    typeof rawBody === "string" ? rawBody : rawBody.toString("utf8")
+  }`;
   const expected =
     "v1=" +
-    crypto
-      .createHmac("sha256", secret)
-      .update(payload)
-      .digest("hex");
+    crypto.createHmac("sha256", secret).update(payload).digest("hex");
 
-  // Constant-time comparison
   try {
-    return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+    return crypto.timingSafeEqual(
+      Buffer.from(signature),
+      Buffer.from(expected)
+    );
   } catch {
     return false;
   }

@@ -4,7 +4,9 @@ import { db, usersTable } from "@workspace/db";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import {
   isIdAnalyzerConfigured,
-  createDocupassLink,
+  scanForVerification,
+  scanCarteGrise,
+  fuzzyNameMatch,
   verifyIdaWebhookSignature,
 } from "../lib/idAnalyzer";
 import pino from "pino";
@@ -12,61 +14,142 @@ import pino from "pino";
 const logger = pino();
 const router = Router();
 
-// ── GET /verification/status ────────────────────────────────────────────────
+// ── GET /verification/status ─────────────────────────────────────────────────
 router.get(
   "/verification/status",
   requireAuth,
   async (req, res): Promise<void> => {
     const user = (req as AuthenticatedRequest).user;
-
     res.json({
       configured: isIdAnalyzerConfigured(),
       verified: !!(user.identityVerifiedAt),
       verifiedAt: user.identityVerifiedAt ?? null,
+      verifiedName: user.verifiedName ?? null,
     });
   }
 );
 
-// ── POST /verification/start ────────────────────────────────────────────────
+// ── POST /verification/submit ────────────────────────────────────────────────
+// Receives selfie + ID document + carte grise as base64 data-URLs.
+// Runs IDAnalyzer scan for biometric match, then OCR on carte grise,
+// cross-checks names, and marks user verified on success.
 router.post(
-  "/verification/start",
+  "/verification/submit",
   requireAuth,
   async (req, res): Promise<void> => {
     const user = (req as AuthenticatedRequest).user;
 
     if (!isIdAnalyzerConfigured()) {
-      res.status(503).json({ error: "IDAnalyzer not configured" });
-      return;
-    }
-
-    // Already verified — return success immediately
-    if (user.identityVerifiedAt) {
-      res.json({ alreadyVerified: true });
-      return;
-    }
-
-    try {
-      const { url, transactionId } = await createDocupassLink({
-        userId: user.id,
-      });
-
-      // Persist the session ID so we can correlate the webhook
+      // Not configured — auto-verify so the flow is never blocked in dev
       await db
         .update(usersTable)
-        .set({ smileJobId: transactionId }) // reuse existing column
+        .set({ identityVerifiedAt: new Date(), verifiedName: user.name ?? "Non configuré" })
         .where(eq(usersTable.id, user.id));
-
-      res.json({ link: url, transactionId });
-    } catch (err: unknown) {
-      logger.error({ err }, "IDAnalyzer createDocupassLink failed");
-      res.status(500).json({ error: "Failed to create verification link" });
+      res.json({ verified: true, skipped: true });
+      return;
     }
+
+    const { selfie, idFront, idBack, carteGrise } = req.body as {
+      selfie?: string;
+      idFront?: string;
+      idBack?: string;
+      carteGrise?: string;
+    };
+
+    if (!selfie || !idFront || !carteGrise) {
+      res.status(400).json({ error: "selfie, idFront and carteGrise are required" });
+      return;
+    }
+
+    // 1 — Run ID + selfie biometric scan and carte grise OCR in parallel
+    let idResult, cgResult;
+    try {
+      [idResult, cgResult] = await Promise.all([
+        scanForVerification({ idFront, idBack, selfie }),
+        scanCarteGrise({ image: carteGrise }),
+      ]);
+    } catch (err: unknown) {
+      logger.error({ err }, "IDAnalyzer scan failed");
+      res.status(502).json({ error: "Scan service unavailable. Please try again." });
+      return;
+    }
+
+    logger.info(
+      {
+        userId: user.id,
+        idDecision: idResult.decision,
+        idName: idResult.resolvedName,
+        cgName: cgResult.resolvedName,
+        biometricScore: idResult.biometricScore,
+      },
+      "Verification scans completed"
+    );
+
+    // 2 — Check biometric result
+    const biometricPassed =
+      idResult.decision === "accept" || idResult.decision === "review";
+
+    if (!biometricPassed) {
+      res.json({
+        verified: false,
+        reason: "biometric_failed",
+        message:
+          "La correspondance entre votre selfie et votre pièce d'identité a échoué. " +
+          "Assurez-vous que votre visage est bien visible et réessayez.",
+        idDecision: idResult.decision,
+        warnings: idResult.warnings,
+      });
+      return;
+    }
+
+    // 3 — Cross-check name on carte grise vs name on ID
+    const idName = idResult.resolvedName;
+    const cgName = cgResult.resolvedName;
+    const nameMatch = !cgName || !idName || fuzzyNameMatch(idName, cgName);
+
+    if (!nameMatch) {
+      res.json({
+        verified: false,
+        reason: "name_mismatch",
+        message:
+          `Le nom sur la carte grise (${cgName}) ne correspond pas au nom sur votre pièce d'identité (${idName}). ` +
+          "Vous devez être le propriétaire du véhicule.",
+        idName,
+        cgName,
+      });
+      return;
+    }
+
+    // 4 — All checks passed — mark user verified
+    const verifiedName = idName || user.name || "Vérifié";
+    try {
+      await db
+        .update(usersTable)
+        .set({
+          identityVerifiedAt: new Date(),
+          verifiedName,
+          smileJobId: idResult.transactionId,
+        })
+        .where(eq(usersTable.id, user.id));
+    } catch (err: unknown) {
+      logger.error({ err }, "Failed to save verification result");
+      res.status(500).json({ error: "Database error" });
+      return;
+    }
+
+    logger.info({ userId: user.id, verifiedName }, "User identity verified");
+    res.json({
+      verified: true,
+      verifiedName,
+      biometricScore: idResult.biometricScore,
+      idName,
+      cgName,
+    });
   }
 );
 
-// ── POST /verification/webhook ──────────────────────────────────────────────
-// Public endpoint — called by IDAnalyzer after verification completes.
-// IDAnalyzer requires an HTTP 200 within 10 s; ack immediately, process inline.
+// ── POST /verification/webhook ────────────────────────────────────────────────
+// IDAnalyzer async event notifications (e.g. manual review outcomes).
 router.post("/verification/webhook", async (req, res): Promise<void> => {
   const rawBody = (req as import("express").Request & { rawBody?: Buffer }).rawBody;
   const signature = req.headers["x-ida-signature"] as string | undefined;
@@ -90,28 +173,19 @@ router.post("/verification/webhook", async (req, res): Promise<void> => {
     "IDAnalyzer webhook received"
   );
 
-  // Only act on the conclusive event
-  if (body.event !== "docupass_conclusive") {
-    res.json({ success: true });
-    return;
-  }
-
-  // decision "accept" or "review" both count as verified
-  const passed = body.decision === "accept" || body.decision === "review";
-  const rawUserId = body.data?.customData;
-  const userId = rawUserId ? parseInt(rawUserId, 10) : null;
-
-  if (passed && userId && !isNaN(userId)) {
-    try {
+  // Only act on manual review decisions that flip to "accept"
+  if (
+    (body.event === "update" || body.event === "new") &&
+    body.decision === "accept" &&
+    body.data?.customData
+  ) {
+    const userId = parseInt(body.data.customData, 10);
+    if (!isNaN(userId)) {
       await db
         .update(usersTable)
         .set({ identityVerifiedAt: new Date() })
-        .where(eq(usersTable.id, userId));
-      logger.info({ userId }, "IDAnalyzer: identity marked as verified");
-    } catch (err: unknown) {
-      logger.error({ err }, "IDAnalyzer webhook: DB update failed");
-      res.status(500).json({ error: "DB error" });
-      return;
+        .where(eq(usersTable.id, userId))
+        .catch((err) => logger.error({ err }, "Webhook DB update failed"));
     }
   }
 
