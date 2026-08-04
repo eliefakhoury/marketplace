@@ -788,12 +788,12 @@ export default function SellPage() {
               )}
 
               {/* Total summary — always shown; boost lines added when enabled */}
-              <div className="rounded-2xl bg-amber-50 border border-amber-200 overflow-hidden">
+              <div className="rounded-2xl bg-white border border-gray-200 overflow-hidden">
                 <div className="px-5 py-3 space-y-2">
                   {fee !== undefined && (
                     <div className="flex items-center justify-between text-sm">
-                      <span className="text-amber-800">Frais de publication ({formData.durationDays} jours)</span>
-                      <span className={`font-semibold ${fee === 0 ? 'text-emerald-700' : 'text-amber-800'}`}>
+                      <span className="text-muted-foreground">Frais de publication ({formData.durationDays} jours)</span>
+                      <span className={`font-semibold ${fee === 0 ? 'text-emerald-600' : 'text-foreground'}`}>
                         {fee === 0 ? 'Gratuit' : `${new Intl.NumberFormat('fr-FR').format(fee)} FCFA`}
                       </span>
                     </div>
@@ -803,15 +803,15 @@ export default function SellPage() {
                     const price = BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0;
                     return (
                       <div key={t} className="flex items-center justify-between text-sm">
-                        <span className="text-amber-800">Boost — {opt.label} · {boostDays} jours</span>
-                        <span className="font-semibold text-amber-800">{new Intl.NumberFormat('fr-FR').format(price)} FCFA</span>
+                        <span className="text-muted-foreground">Boost — {opt.label} · {boostDays} jours</span>
+                        <span className="font-semibold text-foreground">{new Intl.NumberFormat('fr-FR').format(price)} FCFA</span>
                       </div>
                     );
                   })}
                 </div>
-                <div className="border-t border-amber-200 px-5 py-3 flex items-center justify-between bg-amber-100/60">
-                  <p className="font-bold text-amber-900">Total à payer</p>
-                  <span className="text-2xl font-bold text-amber-700">
+                <div className="border-t border-gray-200 px-5 py-3 flex items-center justify-between bg-gray-50">
+                  <p className="font-semibold text-foreground">Total à payer</p>
+                  <span className="text-lg font-bold text-foreground">
                     {new Intl.NumberFormat('fr-FR').format((fee ?? 0) + (boostEnabled ? boostTotal : 0))} FCFA
                   </span>
                 </div>
