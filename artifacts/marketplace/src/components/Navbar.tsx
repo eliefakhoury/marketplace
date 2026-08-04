@@ -57,26 +57,28 @@ export default function Navbar() {
 
   return (
     <nav className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container mx-auto px-4 h-16 flex items-center justify-between">
+      <div className="container mx-auto px-4 h-16 flex items-center">
 
-        {/* Logo + nav links */}
-        <div className="flex items-center gap-6">
+        {/* Logo — left */}
+        <div className="flex-1">
           <Link href="/" className="flex items-center gap-0.5 font-bold text-xl tracking-tight">
             <span className="text-primary">Auto</span>
             <span className="text-accent">Moto</span>
           </Link>
-          <div className="hidden md:flex items-center gap-4 text-sm font-medium text-muted-foreground">
-            <Link href="/listings" className="hover:text-foreground transition-colors">
-              Annonces
-            </Link>
-            <Link href="/dealers" className="hover:text-foreground transition-colors">
-              Concessionnaires
-            </Link>
-          </div>
+        </div>
+
+        {/* Nav links — center */}
+        <div className="hidden md:flex items-center gap-4 text-sm font-medium text-muted-foreground">
+          <Link href="/listings" className="hover:text-foreground transition-colors">
+            Annonces
+          </Link>
+          <Link href="/dealers" className="hover:text-foreground transition-colors">
+            Concessionnaires
+          </Link>
         </div>
 
         {/* Desktop right side */}
-        <div className="hidden md:flex items-center gap-3">
+        <div className="flex-1 hidden md:flex items-center gap-3 justify-end">
           <Button variant="default" className="bg-accent text-accent-foreground hover:bg-accent/90 border-transparent" onClick={() => setLocation('/sell')}>
             Déposer une annonce
           </Button>
