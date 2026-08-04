@@ -732,16 +732,7 @@ function MesAnnonces() {
                         <Zap className="w-3 h-3" />Booster
                       </Button>
                     )}
-                    <Button size="sm" variant="outline"
-                      className="h-9 text-sm px-5 gap-1.5 border-green-600/60 text-green-700 hover:bg-green-50"
-                      onClick={() => setLocation(`/sell/modifier/${listing.id}`)}>
-                      <Tag className="w-3 h-3" />Réduire le prix
-                    </Button>
-                    <Button size="sm" variant="outline"
-                      className="h-9 text-sm px-5 gap-1.5 border-primary/40 text-primary hover:bg-primary/5"
-                      onClick={() => setLocation(`/sell/modifier/${listing.id}`)}>
-                      <RefreshCw className="w-3 h-3" />Prolonger
-                    </Button>
+
                   </>
                 )}
                 {/* Modifier button — available for live, pending, and rejected listings */}
