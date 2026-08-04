@@ -6,6 +6,12 @@ export function isIdAnalyzerConfigured(): boolean {
   return !!process.env.IDANALYZER_API_KEY;
 }
 
+/** Strip a data-URL prefix (data:image/jpeg;base64,...) leaving only the raw base64 string */
+function toBase64(input: string): string {
+  const comma = input.indexOf(",");
+  return comma !== -1 ? input.slice(comma + 1) : input;
+}
+
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 /** Pick the highest-confidence value for a given field key from the IDAnalyzer data object */
@@ -87,10 +93,10 @@ export async function scanForVerification(params: {
 
   const body: Record<string, string> = {
     profile,
-    document: params.idFront,
-    face: params.selfie,
+    document: toBase64(params.idFront),
+    face:     toBase64(params.selfie),
   };
-  if (params.idBack) body.documentBack = params.idBack;
+  if (params.idBack) body.documentBack = toBase64(params.idBack);
 
   const res = await fetch(`${API_BASE}/scan`, {
     method: "POST",
@@ -138,7 +144,7 @@ export async function scanCarteGrise(params: {
   const res = await fetch(`${API_BASE}/scan`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-API-KEY": apiKey },
-    body: JSON.stringify({ profile: "security_none", document: params.image }),
+    body: JSON.stringify({ profile: "security_none", document: toBase64(params.image) }),
   });
 
   const json = (await res.json()) as {
