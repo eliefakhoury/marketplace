@@ -394,14 +394,16 @@ export default function EditListingPage() {
 
             <SectionCard title="Prolonger l'annonce" subtitle="Choisissez une durée pour prolonger votre annonce">
               <div className="space-y-4">
-                <div className="grid grid-cols-5 gap-1.5">
+                <div className="grid grid-cols-5 gap-2">
                   {DURATION_OPTIONS.map(d => {
                     const f = fees.find((x: any) => x.durationDays === d);
+                    const selected = renewDays === d;
                     return (
                       <button key={d} type="button" onClick={() => setRenewDays(d)}
-                        className={`flex flex-col items-center py-2 rounded-lg border-2 text-xs font-medium transition-all ${renewDays === d ? 'border-primary bg-primary/5 text-primary' : 'border-border text-muted-foreground hover:border-primary/40'}`}>
-                        <span className="text-sm font-bold">{d}</span><span>jours</span>
-                        {f && <span className={`mt-0.5 text-[9px] ${renewDays === d ? 'text-primary/70' : 'text-muted-foreground'}`}>{f.priceXof === 0 ? 'Gratuit' : `${(f.priceXof/1000).toFixed(0)}k`}</span>}
+                        className={`flex flex-col items-center py-3 px-1 rounded-xl border-2 transition-all ${selected ? 'border-accent bg-accent/5 text-accent' : 'border-gray-200 text-muted-foreground hover:border-accent/40'}`}>
+                        <span className="text-lg font-bold leading-tight">{d}</span>
+                        <span className="text-xs">jours</span>
+                        {f && <span className={`text-[10px] mt-1 font-semibold ${selected ? 'text-accent' : 'text-muted-foreground'}`}>{f.priceXof === 0 ? 'Gratuit' : new Intl.NumberFormat('fr-FR').format(f.priceXof)}</span>}
                       </button>
                     );
                   })}
