@@ -83,8 +83,10 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
       await video.play();
 
       /* Frame scan loop — runs every 200 ms */
+      let frameCount = 0;
       const scanFrame = async () => {
         if (scannedRef.current) return;
+        frameCount++;
         if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0) {
           canvas.width  = video.videoWidth;
           canvas.height = video.videoHeight;
@@ -92,8 +94,12 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
           const imageData = ctx!.getImageData(0, 0, canvas.width, canvas.height);
           try {
             const symbols = await scanImageData(imageData);
+            if (frameCount % 10 === 0) {
+              console.debug(`[VinScanner] frame=${frameCount} size=${canvas.width}x${canvas.height} symbols=${symbols.length}`);
+            }
             for (const sym of symbols) {
               const text  = sym.decode();
+              console.debug(`[VinScanner] symbol type=${sym.typeName} text="${text}"`);
               const match = text.match(VIN_RE);
               if (match && !scannedRef.current) {
                 scannedRef.current = true;
@@ -101,7 +107,11 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
                 return;
               }
             }
-          } catch { /* ZBar not-found is normal — just skip */ }
+          } catch (err) {
+            console.warn('[VinScanner] scanImageData error:', err);
+          }
+        } else {
+          if (frameCount <= 5) console.debug(`[VinScanner] waiting for video readyState=${video.readyState} w=${video.videoWidth}`);
         }
         loopRef.current = setTimeout(scanFrame, 200);
       };

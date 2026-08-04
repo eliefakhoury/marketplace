@@ -2,6 +2,8 @@ import path from 'path';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
+import wasm from 'vite-plugin-wasm';
+import topLevelAwait from 'vite-plugin-top-level-await';
 
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
 
@@ -30,6 +32,8 @@ if (!basePath) {
 export default defineConfig({
   base: basePath,
   plugins: [
+    wasm(),
+    topLevelAwait(),
     react(),
     tailwindcss(),
     runtimeErrorOverlay(),
