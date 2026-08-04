@@ -211,6 +211,8 @@ export interface Listing {
      * @nullable
      */
   originalPrice?: number | null;
+  /** True once the seller has used their one allowed price reduction this campaign */
+  priceReductionUsed?: boolean;
   /**
      * Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast.
      * @nullable

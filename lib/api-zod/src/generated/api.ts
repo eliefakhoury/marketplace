@@ -180,6 +180,7 @@ export const GetUserListingsResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
+  "priceReductionUsed": zod.boolean().optional().describe('True once the seller has used their one allowed price reduction this campaign'),
   "dealerRadiusKm": zod.number().int().nullish().describe('Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast.'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
@@ -253,6 +254,7 @@ export const GetListingsResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
+  "priceReductionUsed": zod.boolean().optional().describe('True once the seller has used their one allowed price reduction this campaign'),
   "dealerRadiusKm": zod.number().int().nullish().describe('Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast.'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
@@ -341,6 +343,7 @@ export const CreateListingResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
+  "priceReductionUsed": zod.boolean().optional().describe('True once the seller has used their one allowed price reduction this campaign'),
   "dealerRadiusKm": zod.number().int().nullish().describe('Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast.'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
@@ -389,6 +392,7 @@ export const GetFeaturedListingsResponseItem = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
+  "priceReductionUsed": zod.boolean().optional().describe('True once the seller has used their one allowed price reduction this campaign'),
   "dealerRadiusKm": zod.number().int().nullish().describe('Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast.'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
@@ -444,6 +448,7 @@ export const GetRecentListingsResponseItem = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
+  "priceReductionUsed": zod.boolean().optional().describe('True once the seller has used their one allowed price reduction this campaign'),
   "dealerRadiusKm": zod.number().int().nullish().describe('Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast.'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
@@ -532,6 +537,7 @@ export const GetMyListingsResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
+  "priceReductionUsed": zod.boolean().optional().describe('True once the seller has used their one allowed price reduction this campaign'),
   "dealerRadiusKm": zod.number().int().nullish().describe('Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast.'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
@@ -588,6 +594,7 @@ export const GetListingResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
+  "priceReductionUsed": zod.boolean().optional().describe('True once the seller has used their one allowed price reduction this campaign'),
   "dealerRadiusKm": zod.number().int().nullish().describe('Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast.'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
@@ -665,6 +672,7 @@ export const UpdateListingResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
+  "priceReductionUsed": zod.boolean().optional().describe('True once the seller has used their one allowed price reduction this campaign'),
   "dealerRadiusKm": zod.number().int().nullish().describe('Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast.'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
@@ -729,6 +737,7 @@ export const MarkListingAsSoldResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
+  "priceReductionUsed": zod.boolean().optional().describe('True once the seller has used their one allowed price reduction this campaign'),
   "dealerRadiusKm": zod.number().int().nullish().describe('Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast.'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
@@ -786,6 +795,7 @@ export const RenewListingResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
+  "priceReductionUsed": zod.boolean().optional().describe('True once the seller has used their one allowed price reduction this campaign'),
   "dealerRadiusKm": zod.number().int().nullish().describe('Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast.'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
@@ -842,6 +852,7 @@ export const AddListingImageResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
+  "priceReductionUsed": zod.boolean().optional().describe('True once the seller has used their one allowed price reduction this campaign'),
   "dealerRadiusKm": zod.number().int().nullish().describe('Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast.'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
@@ -1118,6 +1129,7 @@ export const GetDealerListingsResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
+  "priceReductionUsed": zod.boolean().optional().describe('True once the seller has used their one allowed price reduction this campaign'),
   "dealerRadiusKm": zod.number().int().nullish().describe('Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast.'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
@@ -1614,6 +1626,7 @@ export const SetListingOfferResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
+  "priceReductionUsed": zod.boolean().optional().describe('True once the seller has used their one allowed price reduction this campaign'),
   "dealerRadiusKm": zod.number().int().nullish().describe('Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast.'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
@@ -1731,6 +1744,7 @@ export const AdminGetListingsResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
+  "priceReductionUsed": zod.boolean().optional().describe('True once the seller has used their one allowed price reduction this campaign'),
   "dealerRadiusKm": zod.number().int().nullish().describe('Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast.'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({
@@ -1792,6 +1806,7 @@ export const AdminUpdateListingStatusResponse = zod.object({
   "views": zod.number().optional(),
   "rejectionReason": zod.string().nullish(),
   "originalPrice": zod.number().int().nullish().describe('Pre-offer price in XOF; non-null means a price-drop offer is active'),
+  "priceReductionUsed": zod.boolean().optional().describe('True once the seller has used their one allowed price reduction this campaign'),
   "dealerRadiusKm": zod.number().int().nullish().describe('Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast.'),
   "createdAt": zod.coerce.date(),
   "seller": zod.object({

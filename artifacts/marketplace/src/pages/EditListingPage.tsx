@@ -347,8 +347,11 @@ export default function EditListingPage() {
           const currentPrice = listing.price as number;
           const originalPrice = (listing as any).originalPrice as number | null;
           const hasActiveOffer = originalPrice != null;
+          const priceReductionUsed = !!(listing as any).priceReductionUsed;
+          const maxAllowedPrice = Math.floor(currentPrice * 0.95);  // 5% minimum drop
           const numericOffer = parseInt(offerPriceRaw.replace(/\s/g, ''), 10);
           const offerIsValid = !isNaN(numericOffer) && numericOffer > 0;
+          const offerMeets5Pct = offerIsValid && numericOffer <= maxAllowedPrice;
           const offerIsLower = offerIsValid && numericOffer < currentPrice;
           const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n) + ' FCFA';
 
@@ -361,7 +364,7 @@ export default function EditListingPage() {
           const daysLeft = listing.expiresAt ? Math.ceil((new Date(listing.expiresAt).getTime() - Date.now()) / 86400000) : null;
 
           return (<>
-            <SectionCard title="Réduire le prix" subtitle={`Affiche un badge "Réduit" et le prix barré sur l'annonce`}>
+            <SectionCard title="Réduire le prix" subtitle={`Affiche un badge "Réduit" et le prix barré sur l'annonce. Une seule réduction par campagne, minimum 5%.`}>
               <div className="space-y-4">
                 {hasActiveOffer ? (
                   <div className="rounded-xl bg-muted/60 border px-4 py-3 text-sm space-y-1">
@@ -373,23 +376,40 @@ export default function EditListingPage() {
                     <span>Prix actuel</span><span>{fmt(currentPrice)}</span>
                   </div>
                 )}
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Nouveau prix (FCFA)</label>
-                  <Input type="number" min={1} value={offerPriceRaw} onChange={e => setOfferPriceRaw(e.target.value)}
-                    placeholder={`Inférieur à ${new Intl.NumberFormat('fr-FR').format(currentPrice)}`} className="h-10 text-base" />
-                  {offerIsValid && offerIsLower && <p className="text-xs text-green-700 font-medium flex items-center gap-1"><Tag className="w-3 h-3" />Le badge "Réduit" apparaîtra sur l'annonce.</p>}
-                </div>
+
+                {priceReductionUsed && !hasActiveOffer ? (
+                  <div className="rounded-xl bg-muted/40 border border-dashed px-4 py-3 text-sm text-muted-foreground flex items-center gap-2">
+                    <Tag className="w-4 h-4 flex-shrink-0" />
+                    Réduction déjà utilisée pour cette campagne. Vous ne pouvez réduire le prix qu'une seule fois par annonce.
+                  </div>
+                ) : !hasActiveOffer ? (
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">Nouveau prix (FCFA)</label>
+                    <Input type="number" min={1} max={maxAllowedPrice} value={offerPriceRaw}
+                      onChange={e => setOfferPriceRaw(e.target.value)}
+                      placeholder={`Max. ${new Intl.NumberFormat('fr-FR').format(maxAllowedPrice)} (−5% min.)`}
+                      className="h-10 text-base" />
+                    {offerIsValid && offerIsLower && !offerMeets5Pct && (
+                      <p className="text-xs text-destructive flex items-center gap-1">La réduction doit être d'au moins 5% — prix max. autorisé : {fmt(maxAllowedPrice)}</p>
+                    )}
+                    {offerMeets5Pct && <p className="text-xs text-green-700 font-medium flex items-center gap-1"><Tag className="w-3 h-3" />Le badge "Réduit" apparaîtra sur l'annonce.</p>}
+                  </div>
+                ) : null}
+
                 <div className="flex gap-3">
                   {hasActiveOffer && (
                     <button type="button" className="text-sm text-muted-foreground hover:text-destructive underline underline-offset-2" disabled={offerPending}
-                      onClick={() => setOffer({ id: listingId, data: { newPrice: originalPrice! } }, { onSuccess: () => { toast({ title: 'Offre retirée' }); setPriceJustReduced(false); refetchListing(); }, onError: () => toast({ title: 'Erreur', variant: 'destructive' }) })}>
+                      onClick={() => setOffer({ id: listingId, data: { newPrice: originalPrice! } }, { onSuccess: () => { toast({ title: 'Offre retirée' }); setPriceJustReduced(false); refetchListing(); }, onError: (err: any) => toast({ title: 'Erreur', description: err?.message, variant: 'destructive' }) })}>
                       Retirer l'offre
                     </button>
                   )}
-                  <Button type="button" className="bg-green-600 hover:bg-green-700 text-white gap-1.5" disabled={!offerIsValid || offerPending || numericOffer === currentPrice}
-                    onClick={() => setOffer({ id: listingId, data: { newPrice: numericOffer } }, { onSuccess: () => { toast({ title: offerIsLower ? '🏷️ Prix réduit !' : 'Prix mis à jour' }); if (offerIsLower) setPriceJustReduced(true); refetchListing(); setOfferPriceRaw(''); }, onError: () => toast({ title: 'Erreur', variant: 'destructive' }) })}>
-                    {offerPending ? <><RefreshCw className="w-4 h-4 animate-spin" />…</> : offerIsLower ? <><Tag className="w-4 h-4" />Réduire le prix</> : 'Mettre à jour'}
-                  </Button>
+                  {!hasActiveOffer && !priceReductionUsed && (
+                    <Button type="button" className="bg-green-600 hover:bg-green-700 text-white gap-1.5"
+                      disabled={!offerMeets5Pct || offerPending}
+                      onClick={() => setOffer({ id: listingId, data: { newPrice: numericOffer } }, { onSuccess: () => { toast({ title: '🏷️ Prix réduit !' }); setPriceJustReduced(true); refetchListing(); setOfferPriceRaw(''); }, onError: (err: any) => toast({ title: 'Erreur', description: err?.message, variant: 'destructive' }) })}>
+                      {offerPending ? <><RefreshCw className="w-4 h-4 animate-spin" />…</> : <><Tag className="w-4 h-4" />Réduire le prix</>}
+                    </Button>
+                  )}
                 </div>
               </div>
             </SectionCard>

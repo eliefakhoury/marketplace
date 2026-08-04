@@ -1971,6 +1971,9 @@ components:
         originalPrice:
           type: ["integer", "null"]
           description: Pre-offer price in XOF; non-null means a price-drop offer is active
+        priceReductionUsed:
+          type: boolean
+          description: True once the seller has used their one allowed price reduction this campaign
         dealerRadiusKm:
           type: ["integer", "null"]
           description: "Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast."

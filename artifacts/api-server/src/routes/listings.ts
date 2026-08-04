@@ -12,6 +12,7 @@ import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { sendSms } from "../lib/twilio";
 import { sendPushToUser } from "../lib/pushNotifications";
+import { sendWebPushToUser } from "../lib/webPush";
 
 const objectStorageService = new ObjectStorageService();
 
@@ -472,20 +473,75 @@ router.post("/listings/:listingId/offer", requireAuth, async (req, res): Promise
   if (existing.status !== "live") { res.status(400).json({ error: "Listing must be live to set an offer" }); return; }
 
   const { newPrice } = parsed.data;
+  const isDealer = existing.dealerRadiusKm != null;
 
   let updateValues: Partial<typeof listingsTable.$inferInsert>;
   if (newPrice < existing.price) {
-    // Price dropping — record the original (preserve if already set from a prior offer)
+    // ── Enforce one-time reduction ──────────────────────────────────────────
+    if (existing.priceReductionUsed) {
+      res.status(400).json({ error: "Vous avez déjà utilisé votre réduction de prix pour cette annonce. Une seule réduction est autorisée par campagne." });
+      return;
+    }
+    // ── Enforce 5% minimum reduction ────────────────────────────────────────
+    const minPrice = Math.floor(existing.price * 0.95);
+    if (newPrice > minPrice) {
+      res.status(400).json({ error: "La réduction doit être d'au moins 5% du prix actuel." });
+      return;
+    }
     updateValues = {
       price: newPrice,
       originalPrice: existing.originalPrice ?? existing.price,
+      priceReductionUsed: true,
     };
   } else {
-    // Price same or higher — clear offer
+    // Price same or higher — clear offer (but priceReductionUsed stays true)
     updateValues = { price: newPrice, originalPrice: null };
   }
 
   const [updated] = await db.update(listingsTable).set(updateValues).where(eq(listingsTable.id, listingId)).returning();
+
+  // ── Push notifications on price drop ──────────────────────────────────────
+  if (newPrice < existing.price) {
+    const fmtPrice = new Intl.NumberFormat("fr-FR").format(newPrice);
+    const pushPayload = {
+      title: `🏷️ Baisse de prix — ${existing.title ?? "Annonce"}`,
+      body: `Le prix a été réduit à ${fmtPrice} FCFA. Consultez l'annonce avant qu'il ne soit trop tard !`,
+      url: `/listings/${listingId}`,
+    };
+
+    // Notify all users who saved this listing
+    const savedRows = await db
+      .select({ userId: savedListingsTable.userId })
+      .from(savedListingsTable)
+      .where(eq(savedListingsTable.listingId, listingId));
+
+    const savedUserIds = [...new Set(savedRows.map(r => r.userId))];
+
+    // For dealer-broadcast listings, also notify users with active dealer offers
+    let dealerOfferUserIds: number[] = [];
+    if (isDealer) {
+      const offerRows = await db
+        .select({ userId: dealersTable.userId })
+        .from(dealerOffersTable)
+        .innerJoin(dealersTable, eq(dealerOffersTable.dealerId, dealersTable.id))
+        .where(and(eq(dealerOffersTable.listingId, listingId), eq(dealerOffersTable.status, "pending")));
+      dealerOfferUserIds = offerRows
+        .map(r => r.userId)
+        .filter((id): id is number => id != null);
+    }
+
+    const allUserIds = [...new Set([...savedUserIds, ...dealerOfferUserIds])];
+
+    await Promise.allSettled(
+      allUserIds.map(userId =>
+        Promise.allSettled([
+          sendPushToUser(userId, pushPayload),
+          sendWebPushToUser(userId, pushPayload),
+        ])
+      )
+    );
+  }
+
   res.json(formatListing(updated));
 });
 
