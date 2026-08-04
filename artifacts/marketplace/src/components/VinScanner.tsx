@@ -1,8 +1,15 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { BarcodeDetector as BarcodeDetectorPolyfill } from '@sec-ant/barcode-detector';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Loader2, ScanLine, AlertCircle, CheckCircle2, Keyboard, RefreshCw } from 'lucide-react';
+
+// Use the native API when available (Chrome/Edge), polyfill (ZXing via CDN) elsewhere
+const BarcodeDetectorImpl: typeof BarcodeDetectorPolyfill =
+  (typeof window !== 'undefined' && 'BarcodeDetector' in window)
+    ? (window as any).BarcodeDetector
+    : BarcodeDetectorPolyfill;
 
 export interface VinDecodedData {
   vin: string;
@@ -29,9 +36,6 @@ const VIN_RE = /[A-HJ-NPR-Z0-9]{17}/i;
 // Formats that may appear on a vehicle or its documents
 const BARCODE_FORMATS = ['pdf417', 'code_39', 'code_128', 'code_93', 'qr_code', 'data_matrix'];
 
-const isBarcodeDetectorSupported = () =>
-  typeof window !== 'undefined' && 'BarcodeDetector' in window;
-
 export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
   const videoRef   = useRef<HTMLVideoElement>(null);
   const stopRef    = useRef<(() => void) | null>(null);
@@ -44,7 +48,6 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
   const [camErr,  setCamErr]  = useState<string | null>(null);
   const [apiErr,  setApiErr]  = useState<string | null>(null);
   const [decoded, setDecoded] = useState<VinDecodedData | null>(null);
-  const [noDetector, setNoDetector] = useState(false);
 
   /* ── API call ─────────────────────────────────────────── */
   const decodeVin = useCallback(async (vin: string) => {
@@ -68,11 +71,6 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
   const startCamera = useCallback(async () => {
     if (!videoRef.current) { setCamErr('[Debug] video element not yet mounted'); return; }
 
-    if (!isBarcodeDetectorSupported()) {
-      setNoDetector(true);
-      return;
-    }
-
     scannedRef.current = false;
     setCamErr(null);
 
@@ -80,10 +78,10 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
     const video    = videoRef.current;
 
     try {
-      // Get supported formats — fall back gracefully if some aren't available
-      const supported = await (window as any).BarcodeDetector.getSupportedFormats();
+      // Get supported formats — polyfill always supports all; native varies by platform
+      const supported = await BarcodeDetectorImpl.getSupportedFormats();
       const formats   = BARCODE_FORMATS.filter(f => supported.includes(f));
-      const detector  = new (window as any).BarcodeDetector({ formats: formats.length ? formats : supported });
+      const detector  = new BarcodeDetectorImpl({ formats: formats.length ? formats : supported });
 
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
@@ -143,7 +141,6 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
     setDecoded(null); setApiErr(null); setCamErr(null);
     setManual(''); setMode('scan');
     scannedRef.current = false;
-    setNoDetector(false);
     onOpenChange(false);
   };
 
@@ -159,7 +156,7 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
     decodeVin(v);
   };
 
-  const goScan   = () => { setMode('scan');   setDecoded(null); setApiErr(null); setNoDetector(false); };
+  const goScan   = () => { setMode('scan');   setDecoded(null); setApiErr(null); };
   const goManual = () => { stopRef.current?.(); stopRef.current = null; setMode('manual'); setApiErr(null); };
 
   const fuelLabel = (d: VinDecodedData) => {
@@ -205,22 +202,6 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
                 Remplir le formulaire
               </Button>
             </div>
-          </div>
-
-        /* ── UNSUPPORTED BROWSER ────────────────────── */
-        ) : noDetector ? (
-          <div className="px-5 py-6 space-y-4 text-center">
-            <AlertCircle className="w-8 h-8 text-amber-500 mx-auto" />
-            <div>
-              <p className="text-sm font-medium">Navigateur non compatible</p>
-              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                La détection de code-barres nécessite Chrome ou Edge.<br />
-                Utilisez la saisie manuelle ci-dessous.
-              </p>
-            </div>
-            <Button type="button" size="sm" className="bg-accent text-accent-foreground hover:bg-accent/90" onClick={goManual}>
-              <Keyboard className="w-3.5 h-3.5 mr-1.5" /> Saisir le VIN manuellement
-            </Button>
           </div>
 
         /* ── CAMERA ─────────────────────────────────── */
