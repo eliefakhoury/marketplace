@@ -10,6 +10,8 @@ import {
 } from "@workspace/api-zod";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 import { ObjectStorageService } from "../lib/objectStorage";
+import { sendSms } from "../lib/twilio";
+import { sendPushToUser } from "../lib/pushNotifications";
 
 const objectStorageService = new ObjectStorageService();
 
@@ -343,6 +345,41 @@ router.patch("/listings/:listingId", requireAuth, async (req, res): Promise<void
   }
 
   res.json(formatListing(updated));
+
+  // Price-drop notification for dealer-broadcast listings — fire and forget
+  const priceDropped = parsed.data.price !== undefined && Number(parsed.data.price) < Number(existing.price);
+  if (priceDropped && existing.dealerRadiusKm != null) {
+    (async () => {
+      try {
+        // Find all dealers who have offers on this listing
+        const offerRows = await db
+          .select({ dealer: dealersTable })
+          .from(dealerOffersTable)
+          .innerJoin(dealersTable, eq(dealerOffersTable.dealerId, dealersTable.id))
+          .where(eq(dealerOffersTable.listingId, listingId));
+
+        const newPrice = Number(parsed.data.price).toLocaleString("fr-FR");
+        const oldPrice = Number(existing.price).toLocaleString("fr-FR");
+        const smsBody  = `📉 Baisse de prix — ${existing.title}\nNouveau prix : ${newPrice} FCFA (au lieu de ${oldPrice} FCFA).\nVoir l'annonce sur AutoMoto.`;
+        const pushPayload = {
+          title: `📉 Baisse de prix — ${existing.title}`,
+          body:  `${newPrice} FCFA (était ${oldPrice} FCFA)`,
+          data:  { url: `/dealer/marketplace` },
+        };
+
+        const userIds = [...new Set(offerRows.map(r => r.dealer.userId).filter((id): id is number => id != null))];
+        const phones  = [...new Set(offerRows.map(r => r.dealer.phone).filter(Boolean))] as string[];
+
+        await Promise.all([
+          ...phones.map(phone => sendSms(phone, smsBody)),
+          ...userIds.map(uid  => sendPushToUser(uid, pushPayload)),
+        ]);
+        req.log.info({ listingId, sms: phones.length, push: userIds.length }, "Dealer price-drop notifications sent");
+      } catch (err) {
+        req.log.warn({ err, listingId }, "Failed to send dealer price-drop notifications");
+      }
+    })();
+  }
 });
 
 // DELETE /listings/:id
