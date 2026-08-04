@@ -13,7 +13,7 @@ import {
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { MessageCircle, Phone, ChevronLeft, Send, Loader2, Ban, Flag, AlertTriangle, User, Heart, Edit3, Building2 } from 'lucide-react';
+import { MessageCircle, Phone, ChevronLeft, Send, Loader2, Ban, Flag, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 export default function MessagesPage() {
@@ -129,60 +129,33 @@ export default function MessagesPage() {
       : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
   };
 
-  const unreadCount = (conversations as any[]).reduce((s: number, c: any) => s + (c.unreadCount ?? 0), 0);
-
-  const SubNav = () => (
-    <div className="max-w-5xl mx-auto px-4 pt-5 pb-0">
-      <div className="bg-card border border-border rounded-2xl mb-6 overflow-x-auto">
-        <div className="flex gap-1 px-2">
-          {[
-            { label: 'Mon compte',             icon: User,          href: '/account' },
-            { label: 'Mes annonces',           icon: Edit3,         href: '/account?tab=annonces' },
-            { label: 'Offres concessionnaires',icon: Building2,     href: '/account?tab=offres' },
-            { label: 'Mes favoris',            icon: Heart,         href: '/account?tab=favoris' },
-            { label: 'Messages',               icon: MessageCircle, href: '/messages', active: true, count: unreadCount },
-          ].map(({ label, icon: Icon, href, active, count }) => (
-            <button
-              key={label}
-              onClick={() => setLocation(href)}
-              className={`flex items-center gap-2 px-4 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors -mb-px ${
-                active
-                  ? 'border-primary text-primary'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              {label}
-              {count !== undefined && count > 0 && (
-                <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${active ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>
-                  {count}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-
   // ── Empty state ────────────────────────────────────────────────────────
   if (conversations.length === 0) {
     return (
-      <>
-        <SubNav />
-        <div className="flex flex-col items-center justify-center min-h-[40vh] gap-4 text-muted-foreground">
-          <MessageCircle className="w-12 h-12 opacity-30" />
-          <p className="text-lg font-medium">Aucune conversation</p>
-          <p className="text-sm text-center max-w-xs">Contactez un vendeur depuis une annonce pour commencer à discuter.</p>
-          <Button variant="outline" onClick={() => setLocation('/listings')}>Parcourir les annonces</Button>
-        </div>
-      </>
+      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 text-muted-foreground">
+        <MessageCircle className="w-12 h-12 opacity-30" />
+        <p className="text-lg font-medium">Aucune conversation</p>
+        <p className="text-sm text-center max-w-xs">Contactez un vendeur depuis une annonce pour commencer à discuter.</p>
+        <Button variant="outline" onClick={() => setLocation('/listings')}>Parcourir les annonces</Button>
+      </div>
     );
   }
 
   return (<>
-    <SubNav />
-    <div className="container mx-auto px-0 md:px-4 py-0 md:pb-8 max-w-5xl">
+    <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
+        <button
+          onClick={() => setLocation('/')}
+          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <ChevronLeft className="w-4 h-4" />
+          Retour
+        </button>
+        <span className="text-muted-foreground/40">|</span>
+        <span className="text-sm font-medium">Messages</span>
+      </div>
+    </div>
+    <div className="container mx-auto px-0 md:px-4 py-0 md:py-8 max-w-5xl">
       <div className="flex h-[calc(100dvh-4rem)] md:h-[calc(100dvh-8rem)] md:rounded-2xl border overflow-hidden bg-card">
 
         {/* ── Conversation list ─────────────────────────────────────────── */}
