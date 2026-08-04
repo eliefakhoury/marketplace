@@ -163,13 +163,13 @@ function CapturePanel({ title, hint, facingMode, captured, onCaptured }: Capture
       </div>
 
       {cameraOpen ? (
-        <div className="relative bg-black">
+        <div className="relative bg-black" style={{ aspectRatio: '4/3' }}>
           <video
             ref={videoRef}
             autoPlay
             playsInline
             muted
-            className="w-full max-h-56 object-cover"
+            className="w-full h-full object-cover"
           />
           {!ready && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/60">
