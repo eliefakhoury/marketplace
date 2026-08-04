@@ -19,7 +19,15 @@ type AuthCtx = {
   logout: () => void; 
 };
 
-const AuthContext = createContext<AuthCtx | null>(null);
+const DEFAULT_AUTH: AuthCtx = {
+  user: null,
+  isLoading: false,
+  isAuthenticated: false,
+  login: () => {},
+  logout: () => {},
+};
+
+const AuthContext = createContext<AuthCtx>(DEFAULT_AUTH);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState(() => localStorage.getItem('automoto_token'));
@@ -52,7 +60,5 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 }
 
 export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
-  return ctx;
+  return useContext(AuthContext);
 }
