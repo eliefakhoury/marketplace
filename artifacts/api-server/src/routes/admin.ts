@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, ilike, desc, count, sum, gte } from "drizzle-orm";
+import { eq, and, ilike, desc, count, sum, gte, or, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, listingsTable, usersTable, dealersTable, paymentsTable, listingFeesTable, reportsTable, siteSettingsTable } from "@workspace/db";
 import {
@@ -107,6 +107,51 @@ router.patch("/admin/listings/:listingId/status", requireAdmin, async (req, res)
         req.log.warn({ e, userId: updated.userId }, "web push failed after status change"),
       ),
     ]).catch(() => {});
+  }
+
+  // Notify interested dealers when a dealer-broadcast listing goes live
+  if (newStatus === "live" && updated.dealerRadiusKm != null) {
+    (async () => {
+      try {
+        const listingRadius = updated.dealerRadiusKm as number;
+
+        // Match dealers who want new-listing alerts AND whose radius preference covers
+        // the listing's broadcast radius (or have no radius filter = national interest)
+        const dealers = await db
+          .select({ userId: dealersTable.userId, phone: dealersTable.phone })
+          .from(dealersTable)
+          .where(
+            and(
+              eq(dealersTable.status, "approved"),
+              eq(dealersTable.notifyNewListings, true),
+              or(
+                isNull(dealersTable.notifyRadiusKm),
+                gte(dealersTable.notifyRadiusKm, listingRadius),
+              ),
+            ),
+          );
+
+        if (dealers.length === 0) return;
+
+        const smsBody = `🚗 Nouveau véhicule diffusé — ${updated.title}\nPrix : ${Number(updated.price).toLocaleString("fr-FR")} FCFA · Rayon : ${listingRadius} km\nConsultez la place de marché AutoMoto pour faire une offre.`;
+        const pushPayloadDealers = {
+          title: `🚗 Nouveau véhicule — ${updated.title}`,
+          body:  `${Number(updated.price).toLocaleString("fr-FR")} FCFA · ${listingRadius} km`,
+          data:  { url: "/dealer/marketplace" },
+        };
+
+        await Promise.all(
+          dealers.flatMap(d => [
+            d.phone ? sendSms(d.phone, smsBody).catch(() => {}) : Promise.resolve(),
+            d.userId ? sendPushToUser(d.userId, pushPayloadDealers).catch(() => {}) : Promise.resolve(),
+          ]),
+        );
+
+        req.log.info({ listingId, notified: dealers.length }, "Dealer new-listing notifications sent");
+      } catch (err) {
+        req.log.warn({ err, listingId }, "Failed to send dealer new-listing notifications");
+      }
+    })();
   }
 
   res.json(updated);

@@ -878,6 +878,8 @@ export const GetDealersResponse = zod.object({
   "status": zod.enum(['pending', 'approved', 'rejected']),
   "plan": zod.enum(['basic', 'premium']).optional(),
   "isFeatured": zod.boolean().optional(),
+  "notifyNewListings": zod.boolean().optional(),
+  "notifyRadiusKm": zod.number().nullish(),
   "totalListings": zod.number().optional(),
   "createdAt": zod.coerce.date()
 })),
@@ -921,6 +923,8 @@ export const CreateDealerResponse = zod.object({
   "status": zod.enum(['pending', 'approved', 'rejected']),
   "plan": zod.enum(['basic', 'premium']).optional(),
   "isFeatured": zod.boolean().optional(),
+  "notifyNewListings": zod.boolean().optional(),
+  "notifyRadiusKm": zod.number().nullish(),
   "totalListings": zod.number().optional(),
   "createdAt": zod.coerce.date()
 })
@@ -944,6 +948,8 @@ export const GetFeaturedDealersResponseItem = zod.object({
   "status": zod.enum(['pending', 'approved', 'rejected']),
   "plan": zod.enum(['basic', 'premium']).optional(),
   "isFeatured": zod.boolean().optional(),
+  "notifyNewListings": zod.boolean().optional(),
+  "notifyRadiusKm": zod.number().nullish(),
   "totalListings": zod.number().optional(),
   "createdAt": zod.coerce.date()
 })
@@ -968,6 +974,8 @@ export const GetMyDealerResponse = zod.object({
   "status": zod.enum(['pending', 'approved', 'rejected']),
   "plan": zod.enum(['basic', 'premium']).optional(),
   "isFeatured": zod.boolean().optional(),
+  "notifyNewListings": zod.boolean().optional(),
+  "notifyRadiusKm": zod.number().nullish(),
   "totalListings": zod.number().optional(),
   "createdAt": zod.coerce.date()
 })
@@ -995,6 +1003,8 @@ export const GetDealerResponse = zod.object({
   "status": zod.enum(['pending', 'approved', 'rejected']),
   "plan": zod.enum(['basic', 'premium']).optional(),
   "isFeatured": zod.boolean().optional(),
+  "notifyNewListings": zod.boolean().optional(),
+  "notifyRadiusKm": zod.number().nullish(),
   "totalListings": zod.number().optional(),
   "createdAt": zod.coerce.date()
 })
@@ -1016,7 +1026,9 @@ export const UpdateDealerBody = zod.object({
   "city": zod.string().optional(),
   "phone": zod.string().optional(),
   "email": zod.string().optional(),
-  "licenseNumber": zod.string().optional()
+  "licenseNumber": zod.string().optional(),
+  "notifyNewListings": zod.boolean().optional(),
+  "notifyRadiusKm": zod.number().nullish()
 })
 
 export const UpdateDealerResponse = zod.object({
@@ -1034,6 +1046,8 @@ export const UpdateDealerResponse = zod.object({
   "status": zod.enum(['pending', 'approved', 'rejected']),
   "plan": zod.enum(['basic', 'premium']).optional(),
   "isFeatured": zod.boolean().optional(),
+  "notifyNewListings": zod.boolean().optional(),
+  "notifyRadiusKm": zod.number().nullish(),
   "totalListings": zod.number().optional(),
   "createdAt": zod.coerce.date()
 })
@@ -1857,6 +1871,8 @@ export const AdminGetDealersResponse = zod.object({
   "status": zod.enum(['pending', 'approved', 'rejected']),
   "plan": zod.enum(['basic', 'premium']).optional(),
   "isFeatured": zod.boolean().optional(),
+  "notifyNewListings": zod.boolean().optional(),
+  "notifyRadiusKm": zod.number().nullish(),
   "totalListings": zod.number().optional(),
   "createdAt": zod.coerce.date()
 })),
@@ -1893,6 +1909,8 @@ export const AdminUpdateDealerStatusResponse = zod.object({
   "status": zod.enum(['pending', 'approved', 'rejected']),
   "plan": zod.enum(['basic', 'premium']).optional(),
   "isFeatured": zod.boolean().optional(),
+  "notifyNewListings": zod.boolean().optional(),
+  "notifyRadiusKm": zod.number().nullish(),
   "totalListings": zod.number().optional(),
   "createdAt": zod.coerce.date()
 })

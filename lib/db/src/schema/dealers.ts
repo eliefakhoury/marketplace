@@ -21,6 +21,8 @@ export const dealersTable = pgTable("dealers", {
   status: dealerStatusEnum("status").notNull().default("pending"),
   plan: dealerPlanEnum("plan").notNull().default("basic"),
   isFeatured: boolean("is_featured").notNull().default(false),
+  notifyNewListings: boolean("notify_new_listings").notNull().default(true),
+  notifyRadiusKm: integer("notify_radius_km"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

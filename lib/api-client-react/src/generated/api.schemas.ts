@@ -459,6 +459,9 @@ export interface Dealer {
   status: DealerStatus;
   plan?: DealerPlan;
   isFeatured?: boolean;
+  notifyNewListings?: boolean;
+  /** @nullable */
+  notifyRadiusKm?: number | null;
   totalListings?: number;
   createdAt: string;
 }
@@ -486,6 +489,9 @@ export interface DealerUpdate {
   phone?: string;
   email?: string;
   licenseNumber?: string;
+  notifyNewListings?: boolean;
+  /** @nullable */
+  notifyRadiusKm?: number | null;
 }
 
 export type MobileMoneyInitiateInputProvider = typeof MobileMoneyInitiateInputProvider[keyof typeof MobileMoneyInitiateInputProvider];

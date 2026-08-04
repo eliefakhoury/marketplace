@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useLocation } from 'wouter';
-import { useGetBroadcastListings, useCreateDealerOffer } from '@workspace/api-client-react';
+import { useGetBroadcastListings, useCreateDealerOffer, useGetMyDealer, useUpdateDealer } from '@workspace/api-client-react';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import {
   Building2, MapPin, Car, Gauge, Calendar, Tag,
-  CheckCircle, Clock, Loader2, ChevronRight, Send,
+  CheckCircle, Clock, Loader2, ChevronRight, Send, Bell, BellOff, Settings, ChevronDown,
 } from 'lucide-react';
 
 function formatXof(n: number) {
@@ -201,11 +201,114 @@ function ListingCard({
   );
 }
 
+const RADIUS_OPTIONS = [
+  { value: 25,   label: '25 km' },
+  { value: 50,   label: '50 km' },
+  { value: 100,  label: '100 km' },
+  { value: null, label: 'National' },
+];
+
+function NotificationSettings({ dealerId }: { dealerId: number }) {
+  const { toast } = useToast();
+  const { data: dealer } = useGetMyDealer();
+  const update = useUpdateDealer();
+  const [open, setOpen] = useState(false);
+
+  const notifyOn   = (dealer as any)?.notifyNewListings ?? true;
+  const notifyRadius: number | null = (dealer as any)?.notifyRadiusKm ?? null;
+
+  const toggle = () => {
+    update.mutate(
+      { dealerId, data: { notifyNewListings: !notifyOn } },
+      {
+        onSuccess: () => toast({ title: notifyOn ? '🔕 Notifications désactivées' : '🔔 Notifications activées' }),
+        onError:   () => toast({ title: 'Erreur', variant: 'destructive' }),
+      },
+    );
+  };
+
+  const setRadius = (km: number | null) => {
+    update.mutate(
+      { dealerId, data: { notifyRadiusKm: km } },
+      {
+        onSuccess: () => toast({ title: `Rayon mis à jour : ${km == null ? 'National' : km + ' km'}` }),
+        onError:   () => toast({ title: 'Erreur', variant: 'destructive' }),
+      },
+    );
+  };
+
+  return (
+    <div className="border-b border-border bg-white">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6">
+        <button
+          className="flex items-center gap-2 py-2.5 text-xs text-muted-foreground hover:text-foreground transition-colors w-full text-left"
+          onClick={() => setOpen(v => !v)}
+        >
+          <Settings className="w-3.5 h-3.5" />
+          <span>Préférences de notification</span>
+          <ChevronDown className={`w-3.5 h-3.5 ml-auto transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+
+        {open && (
+          <div className="pb-4 space-y-4">
+            {/* Toggle */}
+            <div className="flex items-center justify-between gap-4 bg-muted/40 rounded-xl px-4 py-3">
+              <div className="flex items-center gap-2.5">
+                {notifyOn
+                  ? <Bell className="w-4 h-4 text-accent flex-shrink-0" />
+                  : <BellOff className="w-4 h-4 text-muted-foreground flex-shrink-0" />}
+                <div>
+                  <p className="text-sm font-medium">Recevoir les nouvelles annonces vendeurs</p>
+                  <p className="text-xs text-muted-foreground">SMS + notification quand un vendeur publie un véhicule</p>
+                </div>
+              </div>
+              <button
+                onClick={toggle}
+                disabled={update.isPending}
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none ${notifyOn ? 'bg-accent' : 'bg-muted-foreground/30'}`}
+              >
+                <span className={`inline-block h-5 w-5 rounded-full bg-white shadow ring-0 transition-transform ${notifyOn ? 'translate-x-5' : 'translate-x-0'}`} />
+              </button>
+            </div>
+
+            {/* Radius picker — only when toggle is on */}
+            {notifyOn && (
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground px-1">Rayon de diffusion souhaité</p>
+                <div className="flex gap-2 flex-wrap">
+                  {RADIUS_OPTIONS.map(opt => (
+                    <button
+                      key={String(opt.value)}
+                      onClick={() => setRadius(opt.value)}
+                      disabled={update.isPending}
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                        notifyRadius === opt.value
+                          ? 'bg-accent text-accent-foreground border-accent'
+                          : 'bg-white text-foreground border-border hover:border-accent/60'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground px-1">
+                  Vous serez notifié uniquement pour les annonces diffusées dans ce rayon ou plus.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function DealerMarketplacePage() {
   const { isAuthenticated } = useAuth();
   const [, setLocation] = useLocation();
   const [page, setPage] = useState(1);
   const [offerListing, setOfferListing] = useState<BroadcastListing | null>(null);
+  const { data: myDealer } = useGetMyDealer();
 
   const { data, isLoading, isError, refetch } = useGetBroadcastListings({ page, limit: 20 });
 
@@ -232,6 +335,9 @@ export default function DealerMarketplacePage() {
           </div>
         </div>
       </div>
+
+      {/* Notification preferences — only when dealer is loaded */}
+      {(myDealer as any)?.id && <NotificationSettings dealerId={(myDealer as any).id} />}
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-4">
         {isError && (

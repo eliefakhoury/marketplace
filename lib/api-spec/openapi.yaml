@@ -2189,6 +2189,10 @@ components:
           enum: [basic, premium]
         isFeatured:
           type: boolean
+        notifyNewListings:
+          type: boolean
+        notifyRadiusKm:
+          type: ["number", "null"]
         totalListings:
           type: number
         createdAt:
@@ -2240,6 +2244,10 @@ components:
           type: string
         licenseNumber:
           type: string
+        notifyNewListings:
+          type: boolean
+        notifyRadiusKm:
+          type: ["number", "null"]
 
     MobileMoneyInitiateInput:
       type: object
