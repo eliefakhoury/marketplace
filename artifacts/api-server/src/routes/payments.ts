@@ -130,8 +130,6 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
     radiusKm:      rawRadius,
   } = req.body ?? {};
 
-  req.log.info({ featureType, rawRadius, listingId, provider }, "[DEBUG] mobile-money/initiate body fields");
-
   if (!listingId || !provider || !phone) {
     res.status(400).json({ error: "listingId, provider and phone are required" });
     return;

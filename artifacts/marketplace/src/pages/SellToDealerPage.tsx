@@ -349,7 +349,10 @@ export default function SellToDealerPage() {
             // requires an Authorization header that browser navigation cannot send.
             // Call it via fetch (with the token) then navigate to account manually.
             if (redirectUrl.includes('/dev-complete/')) {
-              fetch(redirectUrl, {
+              // Server builds devCompleteUrl with http:// (proxy strips TLS).
+              // Upgrade to https so browsers don't block a mixed-content fetch.
+              const safeUrl = redirectUrl.replace(/^http:\/\//, 'https://');
+              fetch(safeUrl, {
                 headers: { Authorization: `Bearer ${token}` },
               }).finally(() => {
                 setSubmitting(false);

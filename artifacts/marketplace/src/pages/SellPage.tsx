@@ -375,7 +375,8 @@ export default function SellPage() {
             onSuccess: (result: any) => {
               const redirectUrl: string = result.redirectUrl ?? '';
               if (redirectUrl.includes('/dev-complete/')) {
-                fetch(redirectUrl, { headers: { Authorization: `Bearer ${token}` } })
+                const safeUrl = redirectUrl.replace(/^http:\/\//, 'https://');
+                fetch(safeUrl, { headers: { Authorization: `Bearer ${token}` } })
                   .finally(() => { window.location.href = `${window.location.origin}/account?boost_pending=1`; });
               } else {
                 window.location.href = redirectUrl;
