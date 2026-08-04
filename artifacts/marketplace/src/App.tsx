@@ -11,6 +11,7 @@ import Footer from '@/components/Footer';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import SellPage from '@/pages/SellPage';
 import SellLandingPage from '@/pages/SellLandingPage';
+import SellToDealerPage from '@/pages/SellToDealerPage';
 import EditListingPage from '@/pages/EditListingPage';
 import BoostPage from '@/pages/BoostPage';
 
@@ -52,6 +53,7 @@ function Router() {
       <Route path="/messages/:id" component={() => <ProtectedRoute><MessagesPage /></ProtectedRoute>} />
       <Route path="/sell" component={SellLandingPage} />
       <Route path="/sell/formulaire" component={() => <ProtectedRoute><SellPage /></ProtectedRoute>} />
+      <Route path="/sell/concessionnaire" component={() => <ProtectedRoute><SellToDealerPage /></ProtectedRoute>} />
       <Route path="/sell/modifier/:id" component={() => <ProtectedRoute><EditListingPage /></ProtectedRoute>} />
       <Route path="/sell/boost/:id" component={() => <ProtectedRoute><BoostPage /></ProtectedRoute>} />
       <Route path="/admin" component={() => <ProtectedRoute><AdminPage /></ProtectedRoute>} />

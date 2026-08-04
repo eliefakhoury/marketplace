@@ -211,7 +211,7 @@ export default function SellLandingPage() {
               </ul>
 
               <div className="flex flex-col gap-3 pt-2">
-                <Link href="/dealers">
+                <Link href="/sell/concessionnaire">
                   <Button
                     size="lg"
                     variant="outline"
@@ -221,7 +221,7 @@ export default function SellLandingPage() {
                   </Button>
                 </Link>
                 <Link
-                  href="/dealers"
+                  href="/sell/concessionnaire"
                   className="flex items-center justify-center gap-1 text-sm text-muted-foreground hover:text-foreground hover:underline font-medium"
                 >
                   En savoir plus sur la vente à un concessionnaire <ChevronRight className="w-4 h-4" aria-hidden="true" />
