@@ -1,25 +1,7 @@
 import { useLocation } from 'wouter';
 import { useGetSiteSetting } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
-import { Camera, FileText, MessageCircle, Shield, Users, Zap, CheckCircle } from 'lucide-react';
-
-const STEPS = [
-  {
-    icon: Camera,
-    title: "Ajoutez vos photos",
-    description: "Prenez jusqu'à 15 photos de votre véhicule et rédigez une description claire.",
-  },
-  {
-    icon: FileText,
-    title: "Publiez votre annonce",
-    description: "Renseignez les informations du véhicule. Votre annonce est en ligne en quelques minutes.",
-  },
-  {
-    icon: MessageCircle,
-    title: "Recevez des acheteurs",
-    description: "Les acheteurs intéressés vous contactent directement via la messagerie sécurisée.",
-  },
-];
+import { Shield, Users, Zap, CheckCircle, ChevronRight, Check } from 'lucide-react';
 
 const BENEFITS = [
   {
@@ -62,7 +44,6 @@ export default function SellLandingPage() {
           alt=""
           className="w-full object-cover h-64 sm:h-80 md:h-96"
         />
-        {/* Gradient overlay with headline + CTA */}
         <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/40 to-black/70 flex flex-col items-center justify-center text-center px-6 gap-4">
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white leading-tight">
             Vendez votre véhicule<br className="hidden sm:block" /> simplement
@@ -80,33 +61,88 @@ export default function SellLandingPage() {
         </div>
       </div>
 
-      {/* ── Comment ça marche ─────────────────────────────────────────── */}
-      <section className="py-16 px-6">
-        <div className="max-w-4xl mx-auto">
-          <h2 className="text-2xl font-bold text-center mb-2">Comment ça marche ?</h2>
-          <p className="text-center text-muted-foreground mb-12">Trois étapes simples pour vendre votre véhicule</p>
+      {/* ── Two selling-option cards ──────────────────────────────────── */}
+      <section className="py-14 px-6">
+        <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6">
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
-            {STEPS.map((step, i) => {
-              const Icon = step.icon;
-              return (
-                <div key={step.title} className="flex flex-col items-center text-center gap-4">
-                  <div className="relative">
-                    <div className="w-16 h-16 rounded-2xl bg-accent/10 flex items-center justify-center">
-                      <Icon className="w-7 h-7 text-accent" />
-                    </div>
-                    <span className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-accent text-accent-foreground text-xs font-bold flex items-center justify-center">
-                      {i + 1}
-                    </span>
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-base mb-1">{step.title}</h3>
-                    <p className="text-sm text-muted-foreground leading-relaxed">{step.description}</p>
-                  </div>
-                </div>
-              );
-            })}
+          {/* Card 1 — Advertise */}
+          <div className="rounded-2xl border bg-background shadow-sm flex flex-col overflow-hidden">
+            {/* Coloured top strip */}
+            <div className="h-2 bg-accent" />
+            <div className="p-7 flex flex-col flex-1 gap-5">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-widest text-accent mb-1">Option 1</p>
+                <h2 className="text-xl font-bold leading-snug">Advertise for the best price</h2>
+                <p className="text-muted-foreground text-sm mt-1">Create an advert and sell for more money</p>
+              </div>
+
+              <ul className="space-y-2.5 flex-1">
+                <li className="flex gap-2.5 items-start text-sm">
+                  <Check className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
+                  <span>Advertise to over 9.5 million people each month — 3.5× more than our competitors*</span>
+                </li>
+                <li className="flex gap-2.5 items-start text-sm">
+                  <Check className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
+                  <span>Sell on your terms, for an offer you like</span>
+                </li>
+              </ul>
+
+              <div className="flex flex-col gap-2 pt-2">
+                <Button
+                  className="w-full bg-accent text-accent-foreground hover:bg-accent/90"
+                  onClick={() => setLocation('/sell/formulaire')}
+                >
+                  Start an advert
+                </Button>
+                <button
+                  className="flex items-center justify-center gap-1 text-sm text-accent hover:underline font-medium"
+                  onClick={() => setLocation('/sell/formulaire')}
+                >
+                  See advertising prices <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
           </div>
+
+          {/* Card 2 — Sell to dealers */}
+          <div className="rounded-2xl border bg-background shadow-sm flex flex-col overflow-hidden">
+            <div className="h-2 bg-foreground" />
+            <div className="p-7 flex flex-col flex-1 gap-5">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-1">Option 2</p>
+                <h2 className="text-xl font-bold leading-snug">Sell fast to dealers for free</h2>
+                <p className="text-muted-foreground text-sm mt-1">Sell in as little as 48 hours**</p>
+              </div>
+
+              <ul className="space-y-2.5 flex-1">
+                <li className="flex gap-2.5 items-start text-sm">
+                  <Check className="w-4 h-4 text-foreground mt-0.5 flex-shrink-0" />
+                  <span>Let thousands of verified dealers make their highest offer for your vehicle</span>
+                </li>
+                <li className="flex gap-2.5 items-start text-sm">
+                  <Check className="w-4 h-4 text-foreground mt-0.5 flex-shrink-0" />
+                  <span>Free collection and same-day payment</span>
+                </li>
+              </ul>
+
+              <div className="flex flex-col gap-2 pt-2">
+                <Button
+                  variant="outline"
+                  className="w-full border-foreground text-foreground hover:bg-foreground hover:text-background"
+                  onClick={() => setLocation('/dealers')}
+                >
+                  Sell for free
+                </Button>
+                <button
+                  className="flex items-center justify-center gap-1 text-sm text-foreground hover:underline font-medium"
+                  onClick={() => setLocation('/dealers')}
+                >
+                  Learn more about selling to a dealer <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+
         </div>
       </section>
 
