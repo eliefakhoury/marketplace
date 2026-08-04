@@ -17,7 +17,7 @@ export default function Navbar() {
   const [, setLocation] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { data: conversations = [] } = useGetConversations({
-    query: { enabled: isAuthenticated, refetchInterval: 30000 },
+    query: { enabled: isAuthenticated, refetchInterval: 30000 } as any,
   });
   const unreadCount = (conversations as any[]).reduce((sum: number, c: any) => sum + (c.unreadCount ?? 0), 0);
 

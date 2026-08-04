@@ -508,8 +508,8 @@ router.post("/admin/settings/upload-url", requireAdmin, async (req, res): Promis
 
 // PUT /admin/settings/:key  (admin only — save setting value)
 router.put("/admin/settings/:key", requireAdmin, async (req, res): Promise<void> => {
-  const { key } = req.params;
-  const { value } = req.body ?? {};
+  const key = String(req.params.key);
+  const value = String((req.body ?? {}).value ?? '');
   if (!value) { res.status(400).json({ error: "value required" }); return; }
   const [row] = await db.insert(siteSettingsTable)
     .values({ key, value, updatedAt: new Date() })

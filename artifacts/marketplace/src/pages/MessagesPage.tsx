@@ -24,12 +24,12 @@ export default function MessagesPage() {
   const activeId = id ? parseInt(id, 10) : null;
 
   const { data: conversations = [], refetch: refetchList } = useGetConversations({
-    query: { refetchInterval: 10000 },
+    query: { refetchInterval: 10000 } as any,
   });
 
   const { data: messages = [], refetch: refetchMessages } = useGetConversationMessages(
     activeId ?? 0,
-    { query: { enabled: !!activeId, refetchInterval: 5000 } },
+    { query: { enabled: !!activeId, refetchInterval: 5000 } as any },
   );
 
   const sendMessage  = useSendMessage();

@@ -144,7 +144,7 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
   if (!listing) { res.status(404).json({ error: "Listing not found" }); return; }
 
   // ── Server-side pricing — never trust client-supplied amount ────────────────
-  let paymentType: "listing_fee" | "sponsored_banner" | "top_category" = "listing_fee";
+  let paymentType: "listing_fee" | "sponsored_banner" | "top_category" | "both_boosts" = "listing_fee";
   let amount: number;
   let durationDays: number | null = null;
 

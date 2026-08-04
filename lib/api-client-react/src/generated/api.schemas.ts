@@ -510,6 +510,7 @@ export type MobileMoneyInitiateInputFeatureType = typeof MobileMoneyInitiateInpu
 export const MobileMoneyInitiateInputFeatureType = {
   sponsored_banner: 'sponsored_banner',
   top_category: 'top_category',
+  both_boosts: 'both_boosts',
 } as const;
 
 /**
@@ -706,6 +707,7 @@ export const PaymentType = {
   listing_fee: 'listing_fee',
   sponsored_banner: 'sponsored_banner',
   top_category: 'top_category',
+  both_boosts: 'both_boosts',
 } as const;
 
 export type PaymentStatus = typeof PaymentStatus[keyof typeof PaymentStatus];
@@ -753,6 +755,7 @@ export type PremiumFeatureInputFeatureType = typeof PremiumFeatureInputFeatureTy
 export const PremiumFeatureInputFeatureType = {
   sponsored_banner: 'sponsored_banner',
   top_category: 'top_category',
+  both_boosts: 'both_boosts',
 } as const;
 
 /**
@@ -787,6 +790,7 @@ export type AdminBoostFeatureType = typeof AdminBoostFeatureType[keyof typeof Ad
 export const AdminBoostFeatureType = {
   sponsored_banner: 'sponsored_banner',
   top_category: 'top_category',
+  both_boosts: 'both_boosts',
 } as const;
 
 export type AdminBoostStatus = typeof AdminBoostStatus[keyof typeof AdminBoostStatus];

@@ -21,7 +21,7 @@ export default function ListingDetailPage() {
   const [callingConvId, setCallingConvId] = useState<number | null>(null);
 
   useEffect(() => {
-    if (id) incrementView.mutate({ id: Number(id) });
+    if (id) incrementView.mutate({ listingId: Number(id) });
   }, [id]);
 
   if (isLoading) return (

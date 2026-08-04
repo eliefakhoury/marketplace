@@ -5,7 +5,7 @@ import LocationPicker from '@/components/LocationPicker';
 import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer } from '@workspace/api-client-react';
+import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, RenewListingBodyDurationDays } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -100,7 +100,7 @@ function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: ()
 
   const handleRenew = () => {
     renewListing(
-      { listingId: listing.id, data: { durationDays: days } },
+      { listingId: listing.id, data: { durationDays: days as RenewListingBodyDurationDays } },
       {
         onSuccess: () => {
           toast({ title: 'Prolongation demandée ✓', description: 'Elle sera visible après validation.' });

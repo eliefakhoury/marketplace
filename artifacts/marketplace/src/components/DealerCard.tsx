@@ -25,7 +25,7 @@ export default function DealerCard({ dealer }: DealerCardProps) {
           
           <h3 className="font-bold text-foreground text-lg mb-1 flex items-center gap-1.5">
             {dealer.name}
-            {dealer.status === 'active' && <ShieldCheck className="w-4 h-4 text-primary shrink-0" />}
+            {dealer.status === 'approved' && <ShieldCheck className="w-4 h-4 text-primary shrink-0" />}
           </h3>
           
           <div className="space-y-2 mt-2 flex-grow">

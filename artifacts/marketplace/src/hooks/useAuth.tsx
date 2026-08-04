@@ -24,7 +24,7 @@ const AuthContext = createContext<AuthCtx | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState(() => localStorage.getItem('automoto_token'));
   const queryClient = useQueryClient();
-  const { data: meData, isLoading } = useGetMe({ query: { enabled: !!token, retry: false } });
+  const { data: meData, isLoading } = useGetMe({ query: { enabled: !!token, retry: false } as any });
   
   const login = (newToken: string, user: AuthUser) => {
     localStorage.setItem('automoto_token', newToken);

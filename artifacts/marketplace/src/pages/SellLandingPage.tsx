@@ -94,10 +94,10 @@ const HERO_H1_DEFAULT   = "Vendez votre véhicule simplement";
 const HERO_SUB_DEFAULT  = "Des milliers d'acheteurs vous attendent sur AutoMoto — la marketplace automobile de Côte d'Ivoire.";
 
 export default function SellLandingPage() {
-  const { data: bgData }  = useGetSiteSetting('sell_hero_bg_color',  { query: { retry: false } }) as any;
-  const { data: h1Data }  = useGetSiteSetting('sell_hero_headline',  { query: { retry: false } }) as any;
-  const { data: subData } = useGetSiteSetting('sell_hero_subtitle',  { query: { retry: false } }) as any;
-  const { data: imgData } = useGetSiteSetting('sell_hero_image',     { query: { retry: false } }) as any;
+  const { data: bgData }  = useGetSiteSetting('sell_hero_bg_color',  { query: { retry: false } as any });
+  const { data: h1Data }  = useGetSiteSetting('sell_hero_headline',  { query: { retry: false } as any });
+  const { data: subData } = useGetSiteSetting('sell_hero_subtitle',  { query: { retry: false } as any });
+  const { data: imgData } = useGetSiteSetting('sell_hero_image',     { query: { retry: false } as any });
 
   const heroBg  = bgData?.value  || HERO_BG_DEFAULT;
   const heroH1  = h1Data?.value  || HERO_H1_DEFAULT;

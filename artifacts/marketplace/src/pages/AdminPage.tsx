@@ -48,11 +48,11 @@ function AppearancePanel() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
-  const { data: current,  refetch }         = useGetSiteSetting('sell-dialog-hero',   { query: { retry: false } }) as any;
-  const { data: bgData,   refetch: refetchBg  } = useGetSiteSetting('sell_hero_bg_color', { query: { retry: false } }) as any;
-  const { data: h1Data,   refetch: refetchH1  } = useGetSiteSetting('sell_hero_headline', { query: { retry: false } }) as any;
-  const { data: subData,  refetch: refetchSub } = useGetSiteSetting('sell_hero_subtitle', { query: { retry: false } }) as any;
-  const { data: imgData,  refetch: refetchImg } = useGetSiteSetting('sell_hero_image',    { query: { retry: false } }) as any;
+  const { data: current,  refetch }         = useGetSiteSetting('sell-dialog-hero',   { query: { retry: false } as any });
+  const { data: bgData,   refetch: refetchBg  } = useGetSiteSetting('sell_hero_bg_color', { query: { retry: false } as any });
+  const { data: h1Data,   refetch: refetchH1  } = useGetSiteSetting('sell_hero_headline', { query: { retry: false } as any });
+  const { data: subData,  refetch: refetchSub } = useGetSiteSetting('sell_hero_subtitle', { query: { retry: false } as any });
+  const { data: imgData,  refetch: refetchImg } = useGetSiteSetting('sell_hero_image',    { query: { retry: false } as any });
 
   const requestUrl  = useAdminRequestSettingUploadUrl();
   const saveSetting = useAdminSaveSetting();
