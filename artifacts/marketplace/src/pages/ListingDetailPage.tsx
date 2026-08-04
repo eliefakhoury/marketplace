@@ -4,7 +4,7 @@ import SeoHead from '@/components/SeoHead';
 import { useGetListing, useIncrementListingView, useStartConversation, useInitiateCall } from '@workspace/api-client-react';
 import { useAuth } from '@/hooks/useAuth';
 import PriceDisplay from '@/components/PriceDisplay';
-import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel } from 'lucide-react';
+import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, ChevronLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -83,7 +83,16 @@ export default function ListingDetailPage() {
     'AutoMoto Côte d\'Ivoire',
   ].filter(Boolean).join(' · ');
 
-  return (
+  return (<>
+    <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
+        <button onClick={() => setLocation('/listings')} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
+          <ChevronLeft className="w-4 h-4" />Retour
+        </button>
+        <span className="text-muted-foreground/40">|</span>
+        <span className="text-sm font-medium">Annonce</span>
+      </div>
+    </div>
     <div className="container mx-auto px-4 py-5 sm:py-8">
       <SeoHead
         title={listing.title}
@@ -253,5 +262,5 @@ export default function ListingDetailPage() {
 
       </div>
     </div>
-  );
+  </>);
 }
