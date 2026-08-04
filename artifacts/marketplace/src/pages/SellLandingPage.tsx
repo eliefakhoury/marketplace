@@ -141,7 +141,7 @@ export default function SellLandingPage() {
 
       {/* ── Two selling-option cards ──────────────────────────────────── */}
       <section className="py-10 px-6">
-        <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-4">
 
           {/* Card 1 — Advertise */}
           <div className="rounded-2xl border border-gray-200 bg-white flex flex-col overflow-hidden shadow-sm transition-all duration-300 hover:shadow-xl hover:-translate-y-1 cursor-default">
@@ -237,7 +237,7 @@ export default function SellLandingPage() {
 
       {/* ── Pourquoi AutoMoto ─────────────────────────────────────────── */}
       <section className="py-10 px-6 bg-gray-300">
-        <div className="max-w-6xl mx-auto">
+        <div className="max-w-5xl mx-auto">
           <h2 className="text-2xl font-bold text-center mb-2">Pourquoi choisir AutoMoto ?</h2>
           <p className="text-center text-muted-foreground mb-8">La solution la plus simple pour vendre votre véhicule en Côte d'Ivoire</p>
 
