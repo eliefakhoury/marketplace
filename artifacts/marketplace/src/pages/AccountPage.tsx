@@ -5,8 +5,8 @@ import LocationPicker from '@/components/LocationPicker';
 import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useGetDealerOffers, useRespondDealerOffer, RenewListingBodyDurationDays } from '@workspace/api-client-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, RenewListingBodyDurationDays } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -26,7 +26,7 @@ import {
   ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare,
 } from 'lucide-react';
 
-type Tab = 'annonces' | 'favoris' | 'parametres';
+type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres';
 
 // ── DealerOffersPanel — shown under listings with dealer broadcast ────────────
 function DealerOffersPanel({ listingId }: { listingId: number }) {
@@ -746,9 +746,6 @@ function MesAnnonces() {
                 )}
               </div>
               </div>
-              {listing.dealerRadiusKm != null && (
-                <DealerOffersPanel listingId={listing.id} />
-              )}
             </div>
           ))}
         </div>
@@ -760,6 +757,208 @@ function MesAnnonces() {
           <Plus className="w-4 h-4 mr-2" />Nouvelle annonce
         </Button>
       </div>
+    </div>
+  );
+}
+
+// ── Tab: Offres concessionnaires ──────────────────────────────────────────────
+type MyDealerOffersGroup = {
+  listing: { id: number; title: string; price: number; images: string[]; dealerRadiusKm: number | null; status: string };
+  offers: any[];
+};
+
+function useMyDealerOffers() {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('automoto_token') ?? '' : '';
+  return useQuery<MyDealerOffersGroup[]>({
+    queryKey: ['my-dealer-offers'],
+    queryFn: async () => {
+      const res = await fetch('/api/listings/my/dealer-offers', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error('Failed to fetch dealer offers');
+      return res.json();
+    },
+    staleTime: 30_000,
+  });
+}
+
+function OffresConcessionnaires() {
+  const { data = [], isLoading } = useMyDealerOffers();
+  const respond = useRespondDealerOffer();
+  const qc = useQueryClient();
+  const { toast } = useToast();
+
+  const handleRespond = (listingId: number, offerId: number, status: 'accepted' | 'rejected') => {
+    respond.mutate(
+      { id: listingId, offerId, data: { status } },
+      {
+        onSuccess: () => {
+          qc.invalidateQueries({ queryKey: ['my-dealer-offers'] });
+          toast({
+            title: status === 'accepted' ? '✅ Offre acceptée' : 'Offre refusée',
+            description: status === 'accepted' ? 'Le concessionnaire va vous contacter.' : '',
+          });
+        },
+        onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+      },
+    );
+  };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        {[1, 2].map(i => <Skeleton key={i} className="h-48 w-full rounded-2xl" />)}
+      </div>
+    );
+  }
+
+  // Only groups that have offers, or ALL broadcast listings (so seller sees which have 0)
+  const broadcastGroups = data.filter(g => g.listing.status !== 'deleted');
+
+  if (!broadcastGroups.length) {
+    return (
+      <div className="text-center py-16 border-2 border-dashed border-border rounded-2xl">
+        <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
+          <Building2 className="w-6 h-6 text-muted-foreground" />
+        </div>
+        <p className="font-semibold text-foreground mb-1">Aucune annonce diffusée aux concessionnaires</p>
+        <p className="text-sm text-muted-foreground">Choisissez « Vendre à un concessionnaire » pour recevoir des offres.</p>
+      </div>
+    );
+  }
+
+  const radiusLabel = (km: number | null) => km ? `${km} km` : 'National';
+
+  return (
+    <div className="space-y-6">
+      {broadcastGroups.map(group => {
+        const { listing, offers } = group;
+        const pending  = offers.filter((o: any) => o.status === 'pending');
+        const accepted = offers.filter((o: any) => o.status === 'accepted');
+        const rejected = offers.filter((o: any) => o.status === 'rejected');
+
+        return (
+          <div key={listing.id} className="bg-card border border-border rounded-2xl overflow-hidden">
+            {/* Listing header */}
+            <div className="flex items-center gap-3 p-4 border-b border-border bg-muted/20">
+              <img
+                src={listing.images?.[0] || 'https://placehold.co/64x44/eeeeee/aaaaaa?text=Photo'}
+                alt={listing.title}
+                className="w-16 h-11 object-cover rounded-lg flex-shrink-0"
+              />
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-sm truncate">{listing.title}</p>
+                <p className="text-accent font-bold text-sm">{Number(listing.price).toLocaleString('fr-FR')} FCFA</p>
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200 font-medium">
+                  {radiusLabel(listing.dealerRadiusKm)}
+                </span>
+                {pending.length > 0 && (
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-accent text-accent-foreground font-semibold">
+                    {pending.length} nouvelle{pending.length > 1 ? 's' : ''}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Offers list */}
+            <div className="divide-y divide-border">
+              {offers.length === 0 ? (
+                <div className="px-4 py-6 text-center text-sm text-muted-foreground">
+                  Aucun concessionnaire n'a encore fait d'offre pour ce véhicule.
+                </div>
+              ) : (
+                offers.map((offer: any) => (
+                  <div key={offer.id} className={`flex items-start gap-4 px-4 py-4 ${
+                    offer.status === 'accepted' ? 'bg-emerald-50/60' :
+                    offer.status === 'rejected' ? 'opacity-60' : ''
+                  }`}>
+                    {/* Dealer avatar */}
+                    <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <Building2 className="w-5 h-5 text-accent" />
+                    </div>
+
+                    {/* Offer details */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start justify-between gap-2 flex-wrap">
+                        <div>
+                          <p className="font-semibold text-sm">
+                            {offer.dealer?.name ?? `Concessionnaire #${offer.dealerId}`}
+                          </p>
+                          {offer.dealer?.city && (
+                            <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                              <MapPin className="w-3 h-3" />{offer.dealer.city}
+                            </p>
+                          )}
+                        </div>
+                        <p className="font-bold text-lg text-accent whitespace-nowrap">
+                          {Number(offer.amount).toLocaleString('fr-FR')} FCFA
+                        </p>
+                      </div>
+
+                      {offer.message && (
+                        <p className="text-sm text-muted-foreground mt-2 bg-muted/50 rounded-lg px-3 py-2 flex items-start gap-2">
+                          <MessageSquare className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-muted-foreground/60" />
+                          {offer.message}
+                        </p>
+                      )}
+
+                      {offer.dealer?.phone && (
+                        <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
+                          📞 <span className="font-medium">{offer.dealer.phone}</span>
+                        </p>
+                      )}
+
+                      {/* Actions */}
+                      {offer.status === 'pending' ? (
+                        <div className="flex gap-2 mt-3">
+                          <Button
+                            size="sm"
+                            className="h-8 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                            onClick={() => handleRespond(listing.id, offer.id, 'accepted')}
+                            disabled={respond.isPending}
+                          >
+                            <CheckCheck className="w-3.5 h-3.5" />Accepter l'offre
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 text-xs gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/5"
+                            onClick={() => handleRespond(listing.id, offer.id, 'rejected')}
+                            disabled={respond.isPending}
+                          >
+                            <Ban className="w-3.5 h-3.5" />Refuser
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="mt-2">
+                          <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full ${
+                            offer.status === 'accepted'
+                              ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+                              : 'bg-muted text-muted-foreground border border-border'
+                          }`}>
+                            {offer.status === 'accepted' ? <><CheckCheck className="w-3 h-3" />Offre acceptée</> : <><Ban className="w-3 h-3" />Offre refusée</>}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Summary footer */}
+            {offers.length > 0 && (
+              <div className="px-4 py-2.5 bg-muted/20 border-t border-border flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
+                <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{pending.length} en attente</span>
+                <span className="flex items-center gap-1 text-emerald-700"><CheckCircle className="w-3 h-3" />{accepted.length} acceptée{accepted.length > 1 ? 's' : ''}</span>
+                <span className="flex items-center gap-1"><XCircle className="w-3 h-3" />{rejected.length} refusée{rejected.length > 1 ? 's' : ''}</span>
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -927,11 +1126,16 @@ export default function AccountPage() {
   }, []);  // eslint-disable-line react-hooks/exhaustive-deps
   const { data: myListings } = useGetMyListings({ status: 'all' as any, limit: 1 });
   const { data: saved } = useGetSavedListings();
+  const { data: dealerOfferGroups = [] } = useMyDealerOffers();
+  const pendingOfferCount = (dealerOfferGroups as MyDealerOffersGroup[])
+    .flatMap(g => g.offers)
+    .filter((o: any) => o.status === 'pending').length;
 
   const tabs: { key: Tab; label: string; icon: React.ElementType; count?: number }[] = [
-    { key: 'annonces', label: 'Mes annonces', icon: Edit3, count: myListings?.total },
-    { key: 'favoris',  label: 'Mes favoris',  icon: Heart,  count: saved?.length },
-    { key: 'parametres', label: 'Paramètres', icon: Settings },
+    { key: 'annonces', label: 'Mes annonces',           icon: Edit3,     count: myListings?.total },
+    { key: 'offres',   label: 'Offres concessionnaires', icon: Building2, count: pendingOfferCount || undefined },
+    { key: 'favoris',  label: 'Mes favoris',             icon: Heart,     count: saved?.length },
+    { key: 'parametres', label: 'Paramètres',            icon: Settings },
   ];
 
   return (
@@ -982,9 +1186,10 @@ export default function AccountPage() {
         </div>
 
         {/* Tab content */}
-        {activeTab === 'annonces' && <MesAnnonces />}
-        {activeTab === 'favoris' && <MesFavoris />}
-        {activeTab === 'parametres' && <Parametres />}
+        {activeTab === 'annonces'    && <MesAnnonces />}
+        {activeTab === 'offres'      && <OffresConcessionnaires />}
+        {activeTab === 'favoris'     && <MesFavoris />}
+        {activeTab === 'parametres'  && <Parametres />}
       </div>
     </div>
   );

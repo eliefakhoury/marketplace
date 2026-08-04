@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, desc, count, isNotNull } from "drizzle-orm";
+import { eq, and, desc, count, isNotNull, sql } from "drizzle-orm";
 import {
   db, dealerOffersTable, dealersTable, listingsTable, usersTable,
 } from "@workspace/db";
@@ -7,6 +7,50 @@ import { CreateDealerOfferBody, RespondDealerOfferBody } from "@workspace/api-zo
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
+
+// GET /listings/my/dealer-offers  — seller sees ALL offers across their broadcast listings
+// (must come before /listings/:listingId/dealer-offers to avoid param capture)
+router.get("/listings/my/dealer-offers", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+
+  // All the seller's broadcast listings
+  const broadcastListings = await db
+    .select()
+    .from(listingsTable)
+    .where(and(eq(listingsTable.userId, user.id), isNotNull(listingsTable.dealerRadiusKm)))
+    .orderBy(desc(listingsTable.createdAt));
+
+  if (!broadcastListings.length) { res.json([]); return; }
+
+  // All offers for those listings in one query
+  const listingIds = broadcastListings.map(l => l.id);
+  const allOffers = await db
+    .select({ offer: dealerOffersTable, dealer: dealersTable })
+    .from(dealerOffersTable)
+    .leftJoin(dealersTable, eq(dealerOffersTable.dealerId, dealersTable.id))
+    .where(
+      listingIds.length === 1
+        ? eq(dealerOffersTable.listingId, listingIds[0])
+        : sql`${dealerOffersTable.listingId} = ANY(ARRAY[${sql.join(listingIds.map(id => sql`${id}`), sql`, `)}]::int[])`
+    )
+    .orderBy(desc(dealerOffersTable.createdAt));
+
+  const result = broadcastListings.map(listing => ({
+    listing: {
+      id:            listing.id,
+      title:         listing.title,
+      price:         listing.price,
+      images:        listing.images,
+      dealerRadiusKm: listing.dealerRadiusKm,
+      status:        listing.status,
+    },
+    offers: allOffers
+      .filter(r => r.offer.listingId === listing.id)
+      .map(r => formatOffer(r.offer, r.dealer)),
+  }));
+
+  res.json(result);
+});
 
 function formatOffer(
   offer: typeof dealerOffersTable.$inferSelect,
