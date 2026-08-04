@@ -159,12 +159,12 @@ export default function Navbar() {
                   }
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem onClick={() => setLocation('/account')}>
+              <DropdownMenuContent align="end" className="w-80">
+                <DropdownMenuItem onClick={() => setLocation('/account')} className="focus:bg-gray-100">
                   <User className="mr-2 h-4 w-4" />
                   Mon compte
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setLocation('/messages')}>
+                <DropdownMenuItem onClick={() => setLocation('/messages')} className="focus:bg-gray-100">
                   <MessageCircle className="mr-2 h-4 w-4" />
                   <span className="flex-1">Messages</span>
                   {unreadCount > 0 && (
@@ -173,17 +173,17 @@ export default function Navbar() {
                     </span>
                   )}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setLocation('/account?tab=parametres')}>
+                <DropdownMenuItem onClick={() => setLocation('/account?tab=parametres')} className="focus:bg-gray-100">
                   <Settings className="mr-2 h-4 w-4" />
                   Paramètres
                 </DropdownMenuItem>
                 {user?.role === 'admin' && (
                   <>
-                    <DropdownMenuItem onClick={() => setLocation('/dealer/dashboard')}>
+                    <DropdownMenuItem onClick={() => setLocation('/dealer/dashboard')} className="focus:bg-gray-100">
                       <LayoutDashboard className="mr-2 h-4 w-4" />
                       Espace pro
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setLocation('/admin')}>
+                    <DropdownMenuItem onClick={() => setLocation('/admin')} className="focus:bg-gray-100">
                       <Shield className="mr-2 h-4 w-4" />
                       Modération
                     </DropdownMenuItem>
@@ -192,7 +192,7 @@ export default function Navbar() {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onClick={handleLogout}
-                  className="text-destructive focus:text-destructive"
+                  className="text-destructive focus:bg-gray-100 focus:text-destructive"
                 >
                   <LogOut className="mr-2 h-4 w-4" />
                   Déconnexion
