@@ -778,7 +778,9 @@ function useMyDealerOffers() {
       if (!res.ok) throw new Error('Failed to fetch dealer offers');
       return res.json();
     },
-    staleTime: 30_000,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
 }
 
