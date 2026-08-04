@@ -3,6 +3,9 @@ import {
   CompareFacesCommand,
   DetectTextCommand,
 } from "@aws-sdk/client-rekognition";
+import pino from "pino";
+
+const logger = pino();
 
 // Both services on us-east-2 (Ohio) — matches user's active AWS console region.
 const REGION = "us-east-2";
@@ -47,19 +50,23 @@ export async function compareFaces(
 }
 
 /** Extract top-to-bottom LINE detections from Rekognition DetectText */
-async function extractLines(dataUrl: string): Promise<string[]> {
+async function extractLines(dataUrl: string, label = "doc"): Promise<string[]> {
+  const bytes = imageBytes(dataUrl);
+  logger.info({ label, imageSizeKB: Math.round(bytes.length / 1024) }, "DetectText request");
   const res = await getRekognition().send(
     new DetectTextCommand({
-      Image: { Bytes: imageBytes(dataUrl) },
+      Image: { Bytes: bytes },
     })
   );
-  return (res.TextDetections ?? [])
+  const lines = (res.TextDetections ?? [])
     .filter((t) => t.Type === "LINE" && t.DetectedText)
     .sort(
       (a, b) =>
         (a.Geometry?.BoundingBox?.Top ?? 0) - (b.Geometry?.BoundingBox?.Top ?? 0)
     )
     .map((t) => t.DetectedText!);
+  logger.info({ label, lines }, "DetectText raw lines");
+  return lines;
 }
 
 /**
@@ -67,7 +74,7 @@ async function extractLines(dataUrl: string): Promise<string[]> {
  * Looks for NOM and PRÉNOM(S) label rows in the OCR output.
  */
 export async function extractIdCardName(idCard: string): Promise<string> {
-  const lines = await extractLines(idCard);
+  const lines = await extractLines(idCard, "id-card");
   let lastName = "";
   let firstName = "";
 
@@ -97,7 +104,7 @@ export async function extractIdCardName(idCard: string): Promise<string> {
  * Field C.1 = Titulaire (person or company name).
  */
 export async function extractCarteGriseName(carteGrise: string): Promise<string> {
-  const lines = await extractLines(carteGrise);
+  const lines = await extractLines(carteGrise, "carte-grise");
 
   // Strategy 1: line starting with C.1 or C1
   for (let i = 0; i < lines.length; i++) {
