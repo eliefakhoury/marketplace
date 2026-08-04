@@ -1,12 +1,11 @@
 import { Link, useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
-import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
 import LocationPicker from '@/components/LocationPicker';
 import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, usePayPremiumFeature, useInitiateMobileMoneyPayment, useSetListingOffer } from '@workspace/api-client-react';
+import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -178,237 +177,6 @@ function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: ()
   );
 }
 
-const BOOST_DURATIONS = [7, 15, 30] as const;
-
-const BOOST_OPTIONS = [
-  {
-    key: 'sponsored_banner' as const,
-    label: 'À la une',
-    description: "Votre annonce apparaît dans le bandeau d'accueil vu par tous les visiteurs.",
-    icon: Star,
-    priceXof: 25000,
-    color: 'amber',
-  },
-  {
-    key: 'top_category' as const,
-    label: 'Top catégorie',
-    description: "Votre annonce s'affiche en tête de sa catégorie dans les résultats.",
-    icon: TrendingUp,
-    priceXof: 15000,
-    color: 'blue',
-  },
-] as const;
-
-function BoostModal({ listing, onClose, onBoosted }: { listing: any; onClose: () => void; onBoosted: () => void }) {
-  const { toast } = useToast();
-  const { user } = useAuth();
-  const [type, setType]         = useState<'sponsored_banner' | 'top_category'>('sponsored_banner');
-  const [days, setDays]         = useState<number>(7);
-  const [provider, setProvider] = useState<string>('');
-  const [phone, setPhone]       = useState(user?.phone ?? '');
-  const { mutate: initiateMobileMoney, isPending } = useInitiateMobileMoneyPayment();
-
-  // Integer pricing lookup — must mirror server-side BOOST_PRICES exactly
-  const BOOST_DURATION_PRICES: Record<string, Record<number, number>> = {
-    sponsored_banner: { 7: 25_000, 15: 45_000, 30: 80_000 },
-    top_category:     { 7: 15_000, 15: 27_000, 30: 48_000 },
-  };
-  const selected    = BOOST_OPTIONS.find(o => o.key === type)!;
-  const totalXof    = BOOST_DURATION_PRICES[type]?.[days] ?? selected.priceXof;
-  const available   = PAYMENT_METHODS.filter(m => m.available);
-  const unavailable = PAYMENT_METHODS.filter(m => !m.available);
-  const canSubmit   = !!provider && !!phone.trim() && !isPending;
-
-  const handleBoost = () => {
-    if (!provider) {
-      toast({ title: 'Opérateur requis', description: 'Choisissez votre opérateur mobile money.', variant: 'destructive' });
-      return;
-    }
-    if (!phone.trim()) {
-      toast({ title: 'Numéro requis', description: 'Entrez votre numéro mobile money.', variant: 'destructive' });
-      return;
-    }
-
-    initiateMobileMoney(
-      {
-        data: {
-          listingId:    listing.id,
-          provider:     provider as any,
-          phone:        phone.trim(),
-          // amount sent for schema validation; server derives the authoritative price
-          amount:       totalXof,
-          returnUrl:    `${window.location.origin}/account?boost_pending=1`,
-          featureType:  type as any,
-          durationDays: days as any,
-        },
-      },
-      {
-        onSuccess: (result) => {
-          onBoosted(); // optimistic refresh
-          window.location.href = result.redirectUrl;
-        },
-        onError: (err: any) => {
-          const msg = err?.response?.data?.error ?? "Erreur lors de l'initialisation du paiement.";
-          toast({ title: 'Erreur', description: msg, variant: 'destructive' });
-        },
-      },
-    );
-  };
-
-  return (
-    <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
-      <DialogContent className="max-w-3xl w-full p-0 gap-0 overflow-hidden max-h-[90vh] flex flex-col">
-
-        {/* Header */}
-        <DialogHeader className="px-6 pt-6 pb-4 border-b flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
-              <Zap className="w-4 h-4 text-amber-600" />
-            </div>
-            <div>
-              <DialogTitle className="text-xl font-bold">Booster l'annonce</DialogTitle>
-              <DialogDescription className="line-clamp-1">{listing.title}</DialogDescription>
-            </div>
-          </div>
-        </DialogHeader>
-
-        {/* Scrollable body */}
-        <div className="overflow-y-auto flex-1">
-          <div className="divide-y divide-border">
-
-            {/* Placement type */}
-            <div className="p-6 space-y-3">
-              <h3 className="font-semibold">① Type de mise en avant</h3>
-              <div className="space-y-2">
-                {BOOST_OPTIONS.map(opt => {
-                  const Icon = opt.icon;
-                  const isSelected = type === opt.key;
-                  return (
-                    <button key={opt.key} type="button" onClick={() => setType(opt.key)}
-                      className={`w-full text-left flex items-start gap-3 p-4 rounded-xl border-2 transition-all ${
-                        isSelected ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40'
-                      }`}>
-                      <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${opt.color === 'amber' ? 'bg-amber-100' : 'bg-blue-100'}`}>
-                        <Icon className={`w-5 h-5 ${opt.color === 'amber' ? 'text-amber-600' : 'text-blue-600'}`} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className={`font-semibold ${isSelected ? 'text-primary' : ''}`}>{opt.label}</span>
-                          <span className={`text-sm font-bold flex-shrink-0 ${isSelected ? 'text-primary' : 'text-muted-foreground'}`}>
-                            {new Intl.NumberFormat('fr-FR').format(opt.priceXof)} FCFA / sem
-                          </span>
-                        </div>
-                        <p className="text-sm text-muted-foreground mt-0.5">{opt.description}</p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Duration */}
-            <div className="p-6 space-y-3">
-              <h3 className="font-semibold">② Durée</h3>
-              <div className="grid grid-cols-3 gap-3">
-                {BOOST_DURATIONS.map(d => (
-                  <button key={d} type="button" onClick={() => setDays(d)}
-                    className={`flex flex-col items-center py-3 rounded-xl border-2 text-sm font-medium transition-all ${
-                      days === d ? 'border-primary bg-primary/5 text-primary' : 'border-border text-muted-foreground hover:border-primary/40'
-                    }`}>
-                    <span className="text-lg font-bold">{d}</span>
-                    <span>jours</span>
-                    <span className={`text-xs mt-0.5 ${days === d ? 'text-primary/70' : 'text-muted-foreground'}`}>
-                      {new Intl.NumberFormat('fr-FR').format(selected.priceXof * d / 7)} FCFA
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Total summary */}
-            <div className="p-6">
-              <div className="rounded-xl bg-amber-50 border border-amber-200 px-5 py-4 flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">Total à payer</p>
-                  <p className="text-xs text-amber-700 mt-0.5">{selected.label} · {days} jours</p>
-                </div>
-                <span className="text-2xl font-bold text-amber-700">
-                  {new Intl.NumberFormat('fr-FR').format(totalXof)} FCFA
-                </span>
-              </div>
-            </div>
-
-            {/* Payment provider */}
-            <div className="p-6 space-y-3">
-              <h3 className="font-semibold">③ Opérateur mobile money</h3>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {available.map(m => (
-                  <button key={m.key} type="button"
-                    onClick={() => setProvider(m.key)}
-                    className={`flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
-                      provider === m.key
-                        ? 'border-primary bg-primary/5 text-primary'
-                        : 'border-border text-muted-foreground hover:border-primary/40'
-                    }`}>
-                    {m.label}
-                  </button>
-                ))}
-                {unavailable.map(m => (
-                  <button key={m.key} type="button" disabled
-                    className="flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed">
-                    <span>{m.label}</span>
-                    <span className="text-[10px] text-muted-foreground/50 ml-1">Bientôt</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Phone number */}
-            <div className="p-6 space-y-3">
-              <h3 className="font-semibold">④ Numéro mobile money</h3>
-              <Input
-                placeholder="+225 07 00 00 00 00"
-                value={phone}
-                onChange={e => setPhone(e.target.value)}
-                className="h-10"
-                type="tel"
-              />
-              <p className="text-sm text-muted-foreground">Le numéro associé à votre compte mobile money.</p>
-            </div>
-
-            {/* How it works */}
-            <div className="p-6">
-              <div className="rounded-xl bg-muted/60 border px-5 py-4 space-y-1.5 text-sm text-muted-foreground">
-                <p className="font-semibold text-foreground">Comment ça marche ?</p>
-                <p>1. Cliquez sur "Payer" — vous serez redirigé vers la page de paiement sécurisée.</p>
-                <p>2. Confirmez le paiement sur votre téléphone.</p>
-                <p>3. Le boost s'active automatiquement dès réception du paiement.</p>
-              </div>
-            </div>
-
-          </div>
-        </div>
-
-        {/* Footer — sticky */}
-        <div className="px-6 py-4 border-t flex-shrink-0 flex gap-3 bg-card">
-          <Button variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>
-            Annuler
-          </Button>
-          <Button
-            className="flex-1 bg-amber-500 hover:bg-amber-600 text-white gap-2"
-            onClick={handleBoost}
-            disabled={!canSubmit}
-          >
-            {isPending
-              ? <><Zap className="w-4 h-4 animate-pulse" />Redirection…</>
-              : <><Zap className="w-4 h-4" />Payer {new Intl.NumberFormat('fr-FR').format(totalXof)} FCFA</>}
-          </Button>
-        </div>
-
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 function StatusBadge({ status }: { status: string }) {
   const cfg = STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] ?? STATUS_CONFIG.pending;
@@ -580,7 +348,6 @@ function MesAnnonces() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [renewListing, setRenewListing] = useState<any | null>(null);
-  const [boostListing, setBoostListing] = useState<any | null>(null);
   const [offerListing, setOfferListing] = useState<any | null>(null);
   const handleDelete = (id: number, title: string) => {
     if (!confirm(`⚠️ Supprimer "${title}" ?\n\nCette action est définitive et irréversible. L'annonce sera supprimée immédiatement et ne pourra pas être récupérée.`)) return;
@@ -628,13 +395,6 @@ function MesAnnonces() {
           listing={renewListing}
           onClose={() => setRenewListing(null)}
           onRenewed={() => refetch()}
-        />
-      )}
-      {boostListing && (
-        <BoostModal
-          listing={boostListing}
-          onClose={() => setBoostListing(null)}
-          onBoosted={() => refetch()}
         />
       )}
       {offerListing && (
@@ -744,7 +504,7 @@ function MesAnnonces() {
                   <>
                     <Button size="sm"
                       className="h-8 bg-amber-500 hover:bg-amber-600 text-white text-xs px-2.5 gap-1"
-                      onClick={() => setBoostListing(listing)}>
+                      onClick={() => setLocation(`/sell/boost/${listing.id}`)}>
                       <Zap className="w-3 h-3" />Booster
                     </Button>
                     <Button size="sm" variant="outline"
