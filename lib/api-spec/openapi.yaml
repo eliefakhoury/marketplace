@@ -1176,6 +1176,32 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AdminBoost" }
 
+  /admin/listing-fees/renewal-discount:
+    post:
+      operationId: adminSetRenewalDiscount
+      tags: [admin]
+      summary: Admin — set renewal discount % and push-notify all sellers with live listings
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenewalDiscountBody"
+      responses:
+        "200":
+          description: Saved + notifications sent
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [percent, notified]
+                properties:
+                  percent:
+                    type: number
+                  notified:
+                    type: number
+
   /admin/listing-fees/promo/start:
     post:
       operationId: adminStartPromo
@@ -2597,6 +2623,14 @@ components:
           type: number
           nullable: true
           description: "Pre-promo price — non-null means promo is currently active"
+
+    RenewalDiscountBody:
+      type: object
+      required: [percent]
+      properties:
+        percent:
+          type: number
+          description: "Discount percentage 0-100 applied to renewal fees"
 
     ListingFeeInput:
       type: object

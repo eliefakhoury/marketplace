@@ -782,6 +782,11 @@ export interface ListingFee {
   standardPriceXof?: number | null;
 }
 
+export interface RenewalDiscountBody {
+  /** Discount percentage 0-100 applied to renewal fees */
+  percent: number;
+}
+
 export interface ListingFeeInput {
   listingId: number;
   /** Payment reference/proof from mobile money provider */
@@ -1139,6 +1144,11 @@ export type AdminGetBoosts200 = {
 export type SetListingOfferBody = {
   /** New price in XOF. If lower than current price, an offer is created; if equal or higher, the offer is cleared. */
   newPrice: number;
+};
+
+export type AdminSetRenewalDiscount200 = {
+  percent: number;
+  notified: number;
 };
 
 export type AdminGetListingsParams = {

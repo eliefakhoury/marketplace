@@ -10,6 +10,7 @@ import {
   useAdminRejectBoost,
   useAdminRequestSettingUploadUrl,
   useAdminSaveSetting,
+  useAdminSetRenewalDiscount,
   useGetSiteSetting,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
@@ -368,6 +369,90 @@ function DealersPanel() {
       <Button onClick={saveAll} disabled={saving} className="gap-2">
         {saving ? <><Loader2 className="w-4 h-4 animate-spin" /> Sauvegarde…</> : 'Enregistrer les tarifs'}
       </Button>
+
+      <RenewalDiscountPanel />
+    </div>
+  );
+}
+
+function RenewalDiscountPanel() {
+  const { toast } = useToast();
+  const { data: current } = useGetSiteSetting('renewal_discount_percent', { query: { retry: false } as any });
+  const [pct, setPct] = React.useState('');
+  const setDiscount = useAdminSetRenewalDiscount();
+
+  // Pre-fill from saved value once loaded
+  React.useEffect(() => {
+    const val = (current as any)?.value;
+    if (val !== undefined && pct === '') setPct(val === '0' ? '' : val);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [(current as any)?.value]);
+
+  const currentPct = Number((current as any)?.value ?? 0);
+
+  function apply() {
+    const percent = pct === '' ? 0 : Number(pct);
+    if (isNaN(percent) || percent < 0 || percent > 100) {
+      toast({ title: 'Valeur invalide', description: 'Entrez un pourcentage entre 0 et 100.', variant: 'destructive' });
+      return;
+    }
+    setDiscount.mutate({ data: { percent } }, {
+      onSuccess: (res) => {
+        const r = res as any;
+        toast({
+          title: percent > 0 ? `🏷️ Remise de ${r.percent}% activée` : 'Remise désactivée',
+          description: percent > 0
+            ? `${r.notified} vendeur${r.notified !== 1 ? 's' : ''} notifié${r.notified !== 1 ? 's' : ''} par push.`
+            : 'Les frais de renouvellement sont de nouveau au tarif standard.',
+        });
+      },
+      onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+    });
+  }
+
+  return (
+    <div className="pt-6 mt-6 border-t space-y-4">
+      <div>
+        <h2 className="text-base font-semibold">Remise sur le renouvellement</h2>
+        <p className="text-sm text-muted-foreground mt-0.5">
+          Fixez un pourcentage de réduction sur tous les frais de prolongation. Les vendeurs ayant une annonce en ligne seront notifiés par push.
+          {currentPct > 0 && (
+            <span className="ml-1.5 font-medium text-accent">Actuelle : {currentPct}%</span>
+          )}
+        </p>
+      </div>
+      <div className="flex items-center gap-3 max-w-xs">
+        <div className="relative flex-1">
+          <input
+            type="number"
+            min="0"
+            max="100"
+            value={pct}
+            onChange={e => setPct(e.target.value)}
+            placeholder="0"
+            className="w-full h-10 rounded-lg border border-gray-200 px-3 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+          />
+          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">%</span>
+        </div>
+        <Button onClick={apply} disabled={setDiscount.isPending} className="gap-2 shrink-0">
+          {setDiscount.isPending
+            ? <><Loader2 className="w-4 h-4 animate-spin" />…</>
+            : (pct === '' || pct === '0') ? 'Désactiver' : 'Appliquer + Notifier'}
+        </Button>
+      </div>
+      {currentPct > 0 && (
+        <button
+          type="button"
+          className="text-sm text-muted-foreground hover:text-destructive underline underline-offset-2"
+          disabled={setDiscount.isPending}
+          onClick={() => { setPct(''); setDiscount.mutate({ data: { percent: 0 } }, {
+            onSuccess: () => toast({ title: 'Remise désactivée' }),
+            onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+          }); }}
+        >
+          Retirer la remise
+        </button>
+      )}
     </div>
   );
 }

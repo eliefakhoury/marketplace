@@ -432,15 +432,10 @@ router.post("/listings/:listingId/renew", requireAuth, async (req, res): Promise
   if (!existing) { res.status(404).json({ error: "Listing not found" }); return; }
   if (existing.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
 
-  // Dealer-broadcast listings can only be renewed with a lower price
-  if (existing.dealerRadiusKm != null) {
-    const newPrice = parsed.data.newPrice;
-    if (newPrice == null) {
-      res.status(400).json({ error: "Vous devez réduire votre prix pour prolonger une annonce diffusée aux concessionnaires." });
-      return;
-    }
-    if (newPrice >= existing.price) {
-      res.status(400).json({ error: "Le nouveau prix doit être inférieur au prix actuel pour prolonger cette annonce." });
+  // If a newPrice is provided for a dealer-broadcast listing, validate it is lower
+  if (existing.dealerRadiusKm != null && parsed.data.newPrice != null) {
+    if (parsed.data.newPrice >= existing.price) {
+      res.status(400).json({ error: "Le nouveau prix doit être inférieur au prix actuel." });
       return;
     }
   }

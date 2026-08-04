@@ -271,6 +271,46 @@ router.get("/admin/stats", requireAdmin, async (req, res): Promise<void> => {
   });
 });
 
+// POST /admin/listing-fees/renewal-discount — save discount % + push all sellers with live listings
+router.post("/admin/listing-fees/renewal-discount", requireAdmin, async (req, res): Promise<void> => {
+  const percent = Number(req.body?.percent);
+  if (isNaN(percent) || percent < 0 || percent > 100) {
+    res.status(400).json({ error: "percent must be 0–100" }); return;
+  }
+  const rounded = Math.round(percent);
+
+  // Persist setting
+  await db.insert(siteSettingsTable)
+    .values({ key: "renewal_discount_percent", value: String(rounded), updatedAt: new Date() })
+    .onConflictDoUpdate({ target: siteSettingsTable.key, set: { value: String(rounded), updatedAt: new Date() } });
+
+  let notified = 0;
+  if (rounded > 0) {
+    // Find unique sellers who have live listings
+    const rows = await db
+      .selectDistinct({ userId: listingsTable.userId })
+      .from(listingsTable)
+      .where(eq(listingsTable.status, "live"));
+
+    const pushPayload = {
+      title: `🏷️ Offre spéciale — ${rounded}% de remise`,
+      body: `Prolongez votre annonce maintenant et économisez ${rounded}% sur les frais de renouvellement.`,
+      url: "/account",
+    };
+    await Promise.allSettled(
+      rows.map(({ userId }) =>
+        Promise.allSettled([
+          sendPushToUser(userId, pushPayload),
+          sendWebPushToUser(userId, pushPayload),
+        ])
+      )
+    );
+    notified = rows.length;
+  }
+
+  res.json({ percent: rounded, notified });
+});
+
 // GET /admin/listing-fees — admin view (same data, behind auth)
 router.get("/admin/listing-fees", requireAdmin, async (_req, res): Promise<void> => {
   const fees = await db.select().from(listingFeesTable).orderBy(listingFeesTable.durationDays);

@@ -1654,6 +1654,19 @@ export const AdminRejectBoostResponse = zod.object({
 
 
 /**
+ * @summary Admin — set renewal discount % and push-notify all sellers with live listings
+ */
+export const AdminSetRenewalDiscountBody = zod.object({
+  "percent": zod.number().describe('Discount percentage 0-100 applied to renewal fees')
+})
+
+export const AdminSetRenewalDiscountResponse = zod.object({
+  "percent": zod.number(),
+  "notified": zod.number()
+})
+
+
+/**
  * @summary Admin — activate free-extension promo (sets all fees to 0, saves originals)
  */
 export const AdminStartPromoResponseItem = zod.object({

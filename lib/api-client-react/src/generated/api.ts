@@ -29,6 +29,7 @@ import type {
   AdminGetReportsParams,
   AdminGetUsersParams,
   AdminSaveSettingBody,
+  AdminSetRenewalDiscount200,
   AdminStats,
   AdminUpdateListingFeesBody,
   AdminUpdateReportStatusBody,
@@ -78,6 +79,7 @@ import type {
   PremiumFeatureInput,
   PushSubscribeBody,
   RenewListingBody,
+  RenewalDiscountBody,
   ReportUserInput,
   RespondDealerOfferInput,
   SendMessageInput,
@@ -3963,6 +3965,77 @@ export const useAdminRejectBoost = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAdminRejectBoostMutationOptions(options));
+    }
+
+export const getAdminSetRenewalDiscountUrl = () => {
+
+
+
+
+  return `/api/admin/listing-fees/renewal-discount`
+}
+
+/**
+ * @summary Admin — set renewal discount % and push-notify all sellers with live listings
+ */
+export const adminSetRenewalDiscount = async (renewalDiscountBody: RenewalDiscountBody, options?: Parameters<typeof customFetch>[1]): Promise<AdminSetRenewalDiscount200> => {
+
+  return customFetch<AdminSetRenewalDiscount200>(getAdminSetRenewalDiscountUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(renewalDiscountBody)
+  }
+);}
+
+
+
+
+
+export const getAdminSetRenewalDiscountMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSetRenewalDiscount>>, TError,{data: BodyType<RenewalDiscountBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminSetRenewalDiscount>>, TError,{data: BodyType<RenewalDiscountBody>}, TContext> => {
+
+const mutationKey = ['adminSetRenewalDiscount'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminSetRenewalDiscount>>, {data: BodyType<RenewalDiscountBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminSetRenewalDiscount(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminSetRenewalDiscountMutationResult = NonNullable<Awaited<ReturnType<typeof adminSetRenewalDiscount>>>
+    export type AdminSetRenewalDiscountMutationBody = BodyType<RenewalDiscountBody>
+    export type AdminSetRenewalDiscountMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Admin — set renewal discount % and push-notify all sellers with live listings
+ */
+export const useAdminSetRenewalDiscount = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSetRenewalDiscount>>, TError,{data: BodyType<RenewalDiscountBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminSetRenewalDiscount>>,
+        TError,
+        {data: BodyType<RenewalDiscountBody>},
+        TContext
+      > => {
+      return useMutation(getAdminSetRenewalDiscountMutationOptions(options));
     }
 
 export const getAdminStartPromoUrl = () => {

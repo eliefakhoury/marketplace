@@ -1,6 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useLocation, useParams } from 'wouter';
-import { useGetListing, useUpdateListing, useSetListingOffer, useRenewListing, useGetListingFees, RenewListingBodyDurationDays } from '@workspace/api-client-react';
+import { useGetListing, useUpdateListing, useSetListingOffer, useRenewListing, useGetListingFees, useGetSiteSetting, RenewListingBodyDurationDays } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -14,7 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import {
   Loader2, ImagePlus, X, AlertCircle, GripVertical,
   ChevronLeft, ChevronRight, Pencil, Clock,
-  Tag, RefreshCw, Lock, CheckCircle2,
+  Tag, RefreshCw,
 } from 'lucide-react';
 
 const DURATION_OPTIONS = [7, 15, 30, 60, 90];
@@ -115,6 +115,8 @@ export default function EditListingPage() {
   const [renewPriceRaw, setRenewPriceRaw] = useState('');
   const { data: fees = [] } = useGetListingFees();
   const { mutate: renewListing, isPending: renewPending } = useRenewListing();
+  const { data: discountSetting } = useGetSiteSetting('renewal_discount_percent', { query: { retry: false } as any });
+  const renewalDiscountPct = Math.max(0, Math.min(100, Number((discountSetting as any)?.value ?? 0)));
   const token = localStorage.getItem('automoto_token') ?? '';
 
   // ── Form state ──────────────────────────────────────────────────────────
@@ -392,18 +394,34 @@ export default function EditListingPage() {
               </div>
             </SectionCard>
 
-            <SectionCard title="Prolonger l'annonce" subtitle="Choisissez une durée pour prolonger votre annonce">
+            <SectionCard title="Prolonger l'annonce" subtitle={renewalDiscountPct > 0 ? `Offre spéciale — ${renewalDiscountPct}% de remise sur tous les frais de renouvellement` : 'Choisissez une durée pour prolonger votre annonce'}>
               <div className="space-y-4">
+                {renewalDiscountPct > 0 && (
+                  <div className="flex items-center gap-2 bg-accent/10 border border-accent/30 rounded-lg px-3 py-2">
+                    <Tag className="w-4 h-4 text-accent flex-shrink-0" />
+                    <span className="text-sm font-semibold text-accent">{renewalDiscountPct}% de remise sur le renouvellement</span>
+                  </div>
+                )}
                 <div className="grid grid-cols-5 gap-2">
                   {DURATION_OPTIONS.map(d => {
                     const f = fees.find((x: any) => x.durationDays === d);
                     const selected = renewDays === d;
+                    const discounted = renewalDiscountPct > 0 && f && f.priceXof > 0
+                      ? Math.round(f.priceXof * (1 - renewalDiscountPct / 100))
+                      : null;
                     return (
                       <button key={d} type="button" onClick={() => setRenewDays(d)}
                         className={`flex flex-col items-center py-3 px-1 rounded-xl border-2 transition-all ${selected ? 'border-accent bg-accent/5 text-accent' : 'border-gray-200 text-muted-foreground hover:border-accent/40'}`}>
                         <span className="text-lg font-bold leading-tight">{d}</span>
                         <span className="text-xs">jours</span>
-                        {f && <span className={`text-[10px] mt-1 font-semibold ${selected ? 'text-accent' : 'text-muted-foreground'}`}>{f.priceXof === 0 ? 'Gratuit' : new Intl.NumberFormat('fr-FR').format(f.priceXof)}</span>}
+                        {f && discounted !== null ? (
+                          <span className="flex flex-col items-center mt-1 gap-0">
+                            <span className={`text-[9px] line-through ${selected ? 'text-accent/50' : 'text-muted-foreground/60'}`}>{new Intl.NumberFormat('fr-FR').format(f.priceXof)}</span>
+                            <span className={`text-[10px] font-semibold ${selected ? 'text-accent' : 'text-muted-foreground'}`}>{discounted === 0 ? 'Gratuit' : new Intl.NumberFormat('fr-FR').format(discounted)}</span>
+                          </span>
+                        ) : (
+                          f && <span className={`text-[10px] mt-1 font-semibold ${selected ? 'text-accent' : 'text-muted-foreground'}`}>{f.priceXof === 0 ? 'Gratuit' : new Intl.NumberFormat('fr-FR').format(f.priceXof)}</span>
+                        )}
                       </button>
                     );
                   })}
