@@ -47,10 +47,10 @@ export default function HomePage() {
         canonicalPath="/"
       />
       {/* Hero Section */}
-      <section className="bg-primary text-primary-foreground pt-16 pb-24 px-4 relative overflow-hidden">
+      <section className="bg-primary text-primary-foreground pt-10 pb-16 sm:pt-16 sm:pb-24 px-4 relative overflow-hidden">
         <div className="absolute inset-0 bg-[url('https://placehold.co/1920x1080/064E3B/064E3B')] opacity-10 mix-blend-overlay"></div>
         <div className="container mx-auto relative z-10 text-center max-w-4xl">
-          <h1 className="text-4xl md:text-6xl font-bold mb-6 tracking-tight">
+          <h1 className="text-3xl sm:text-4xl md:text-6xl font-bold mb-6 tracking-tight">
             Trouvez votre prochain véhicule au meilleur prix
           </h1>
           <p className="text-lg md:text-xl mb-10 text-primary-foreground/80 max-w-2xl mx-auto">
@@ -94,13 +94,13 @@ export default function HomePage() {
       </section>
 
       {/* Categories */}
-      <section className="py-16 bg-background container mx-auto px-4 -mt-10 relative z-20">
+      <section className="py-8 sm:py-16 bg-background container mx-auto px-4 -mt-10 relative z-20">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {categories.map((cat) => (
             <div 
               key={cat.id}
               onClick={() => setLocation(`/listings?vehicleType=${cat.id}`)}
-              className="bg-card rounded-xl p-6 shadow-sm border border-border flex flex-col items-center justify-center gap-3 cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all hover:border-accent"
+              className="bg-card rounded-xl p-4 sm:p-6 shadow-sm border border-border flex flex-col items-center justify-center gap-3 cursor-pointer hover:-translate-y-1 hover:shadow-md transition-all hover:border-accent"
             >
               <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center text-primary">
                 <cat.icon className="w-7 h-7" />
@@ -115,9 +115,9 @@ export default function HomePage() {
       </section>
 
       {/* Featured Listings */}
-      <section className="py-12 bg-muted/30">
+      <section className="py-8 sm:py-12 bg-muted/30">
         <div className="container mx-auto px-4">
-          <div className="flex justify-between items-end mb-8">
+          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end mb-8 gap-3">
             <div>
               <h2 className="text-3xl font-bold text-foreground mb-2">À la Une</h2>
               <p className="text-muted-foreground">Les meilleures offres sponsorisées</p>
@@ -145,13 +145,13 @@ export default function HomePage() {
       </section>
 
       {/* Recent Listings */}
-      <section className="py-16 container mx-auto px-4">
-        <div className="flex justify-between items-end mb-8">
+      <section className="py-10 sm:py-16 container mx-auto px-4">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end mb-8 gap-3">
           <div>
             <h2 className="text-3xl font-bold text-foreground mb-2">Dernières Annonces</h2>
             <p className="text-muted-foreground">Fraîchement publiées sur AutoMoto</p>
           </div>
-          <Button variant="ghost" className="text-primary hover:text-primary hover:bg-primary/10" onClick={() => setLocation('/listings')}>
+          <Button variant="ghost" className="self-start sm:self-auto text-primary hover:text-primary hover:bg-primary/10" onClick={() => setLocation('/listings')}>
             Voir tout →
           </Button>
         </div>
@@ -174,14 +174,14 @@ export default function HomePage() {
       </section>
 
       {/* Featured Dealers */}
-      <section className="py-16 bg-primary text-primary-foreground">
+      <section className="py-10 sm:py-16 bg-primary text-primary-foreground">
         <div className="container mx-auto px-4">
-          <div className="flex justify-between items-end mb-10">
+          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end mb-8 sm:mb-10 gap-3">
             <div>
               <h2 className="text-3xl font-bold mb-2">Concessionnaires de Confiance</h2>
               <p className="text-primary-foreground/80">Découvrez les professionnels certifiés de notre réseau</p>
             </div>
-            <Button variant="outline" className="border-primary-foreground/30 text-primary-foreground hover:bg-primary-foreground hover:text-primary" onClick={() => setLocation('/dealers')}>
+            <Button variant="outline" className="self-start sm:self-auto border-primary-foreground/30 text-primary-foreground hover:bg-primary-foreground hover:text-primary" onClick={() => setLocation('/dealers')}>
               Tous les pros
             </Button>
           </div>

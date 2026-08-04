@@ -409,7 +409,7 @@ function MesAnnonces() {
             <button
               key={f.key}
               onClick={() => setStatusFilter(f.key)}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors border ${
+              className={`px-4 py-2.5 rounded-full text-sm font-medium transition-colors border min-h-[44px] ${
                 statusFilter === f.key
                   ? 'bg-primary text-primary-foreground border-primary'
                   : 'bg-background text-muted-foreground border-border hover:border-primary/50'
@@ -441,11 +441,11 @@ function MesAnnonces() {
       ) : (
         <div className="space-y-3">
           {data.items.map((listing: any) => (
-            <div key={listing.id} className="flex gap-4 bg-card border border-border rounded-xl p-4 hover:border-primary/30 transition-colors">
+            <div key={listing.id} className="flex flex-col sm:flex-row gap-3 sm:gap-4 bg-card border border-border rounded-xl p-4 hover:border-primary/30 transition-colors">
               <img
                 src={listing.images?.[0] || 'https://placehold.co/120x80/eeeeee/aaaaaa?text=Photo'}
                 alt={listing.title}
-                className="w-24 h-16 object-cover rounded-lg flex-shrink-0"
+                className="w-full h-40 sm:w-24 sm:h-16 object-cover rounded-lg flex-shrink-0"
               />
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-2">
@@ -734,10 +734,10 @@ export default function AccountPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="max-w-6xl mx-auto px-6 py-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8">
 
         {/* Profile header */}
-        <div className="flex items-center gap-5 mb-8 p-6 bg-card border border-border rounded-2xl">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 mb-8 p-4 sm:p-6 bg-card border border-border rounded-2xl">
           <UserAvatar user={user!} />
           <div className="flex-1 min-w-0">
             <h1 className="text-xl font-bold text-foreground">

@@ -115,7 +115,7 @@ export default function ListingCard({ listing, hideSave = false }: ListingCardPr
             onClick={handleSaveToggle}
             disabled={saving || unsaving}
             aria-label={isSaved ? 'Retirer des favoris' : 'Sauvegarder'}
-            className="absolute top-2 right-2 w-8 h-8 rounded-full bg-background/80 backdrop-blur-sm flex items-center justify-center hover:bg-background transition-colors shadow-sm disabled:opacity-50"
+            className="absolute top-2 right-2 w-11 h-11 rounded-full bg-background/80 backdrop-blur-sm flex items-center justify-center hover:bg-background transition-colors shadow-sm disabled:opacity-50"
           >
             <Heart
               className={`w-4 h-4 transition-colors ${
@@ -142,25 +142,25 @@ export default function ListingCard({ listing, hideSave = false }: ListingCardPr
         }
 
         <div className="mt-auto grid grid-cols-2 gap-2 text-sm text-muted-foreground">
-          <div className="flex items-center gap-1.5">
-            <Calendar className="w-4 h-4 text-primary/70" />
-            <span>{listing.year}</span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Calendar className="w-4 h-4 text-primary/70 shrink-0" />
+            <span className="truncate">{listing.year}</span>
           </div>
           {listing.mileage != null && (
-            <div className="flex items-center gap-1.5">
-              <Gauge className="w-4 h-4 text-primary/70" />
-              <span>{listing.mileage.toLocaleString('fr-FR')} km</span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Gauge className="w-4 h-4 text-primary/70 shrink-0" />
+              <span className="truncate">{listing.mileage.toLocaleString('fr-FR')} km</span>
             </div>
           )}
           {listing.fuelType && listing.vehicleType !== 'ev' && (
-            <div className="flex items-center gap-1.5">
-              <Fuel className="w-4 h-4 text-primary/70" />
-              <span className="capitalize">{listing.fuelType === 'gpl' ? 'GPL' : listing.fuelType.charAt(0).toUpperCase() + listing.fuelType.slice(1)}</span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Fuel className="w-4 h-4 text-primary/70 shrink-0" />
+              <span className="capitalize truncate">{listing.fuelType === 'gpl' ? 'GPL' : listing.fuelType.charAt(0).toUpperCase() + listing.fuelType.slice(1)}</span>
             </div>
           )}
           {listing.location && (
-            <div className="flex items-center gap-1.5 col-span-2">
-              <MapPin className="w-4 h-4 text-primary/70" />
+            <div className="flex items-center gap-1.5 min-w-0 col-span-2">
+              <MapPin className="w-4 h-4 text-primary/70 shrink-0" />
               <span className="truncate">{listing.location}</span>
             </div>
           )}
@@ -171,7 +171,7 @@ export default function ListingCard({ listing, hideSave = false }: ListingCardPr
             <Button
               variant="outline"
               size="sm"
-              className="mt-3 w-full gap-2"
+              className="mt-3 w-full gap-2 min-h-[44px]"
               onClick={handleContact}
               disabled={contacting}
             >
@@ -185,7 +185,7 @@ export default function ListingCard({ listing, hideSave = false }: ListingCardPr
             <Button
               variant="default"
               size="sm"
-              className="mt-3 w-full gap-2"
+              className="mt-3 w-full gap-2 min-h-[44px]"
               onClick={e => { e.stopPropagation(); setLocation('/login'); }}
             >
               <Lock className="w-3.5 h-3.5" />

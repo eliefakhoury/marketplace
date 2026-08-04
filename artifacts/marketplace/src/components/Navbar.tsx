@@ -61,7 +61,7 @@ export default function Navbar() {
           </Button>
 
           {isAuthenticated && (
-            <Link href="/messages" className="relative p-2 text-muted-foreground hover:text-foreground transition-colors">
+            <Link href="/messages" className="relative p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors">
               <MessageCircle className="w-5 h-5" />
               {unreadCount > 0 && (
                 <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-destructive text-destructive-foreground text-[9px] font-bold flex items-center justify-center leading-none">
@@ -74,7 +74,7 @@ export default function Navbar() {
           {isAuthenticated ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-sm font-bold hover:opacity-90 transition-opacity">
+                <button className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-sm font-bold hover:opacity-90 transition-opacity">
                   {initials}
                 </button>
               </DropdownMenuTrigger>
@@ -119,7 +119,7 @@ export default function Navbar() {
 
         {/* Mobile hamburger */}
         <button
-          className="md:hidden p-2 text-foreground"
+          className="md:hidden p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center text-foreground"
           onClick={() => setMobileOpen(!mobileOpen)}
           aria-label="Menu"
         >
@@ -130,10 +130,10 @@ export default function Navbar() {
       {/* Mobile menu */}
       {mobileOpen && (
         <div className="md:hidden border-t bg-background p-4 flex flex-col gap-3">
-          <Link href="/listings" className="text-foreground font-medium py-1" onClick={close}>
+          <Link href="/listings" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
             Annonces
           </Link>
-          <Link href="/dealers" className="text-foreground font-medium py-1" onClick={close}>
+          <Link href="/dealers" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
             Concessionnaires
           </Link>
 

@@ -84,7 +84,7 @@ export default function ListingDetailPage() {
   ].filter(Boolean).join(' · ');
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="container mx-auto px-4 py-5 sm:py-8">
       <SeoHead
         title={listing.title}
         description={metaDesc}
@@ -109,7 +109,7 @@ export default function ListingDetailPage() {
             )}
           </div>
 
-          <div className="bg-card rounded-2xl p-6 border shadow-sm">
+          <div className="bg-card rounded-2xl p-4 sm:p-6 border shadow-sm">
             <h2 className="text-2xl font-bold mb-4">Description</h2>
             <p className="text-muted-foreground whitespace-pre-wrap leading-relaxed">
               {listing.description || "Aucune description fournie."}
@@ -119,7 +119,7 @@ export default function ListingDetailPage() {
 
         {/* Right Column — Price & Actions */}
         <div className="space-y-6">
-          <div className="bg-card rounded-2xl p-6 border shadow-sm sticky top-24">
+          <div className="bg-card rounded-2xl p-4 sm:p-6 border shadow-sm lg:sticky lg:top-24">
             <div className="mb-4">
               <Badge className="mb-2 capitalize" variant={listing.condition === 'new' ? 'default' : 'secondary'}>
                 {listing.condition === 'new' ? 'Neuf' : 'Occasion'}

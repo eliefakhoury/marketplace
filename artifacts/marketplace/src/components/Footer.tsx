@@ -3,8 +3,8 @@ import { Link } from 'wouter';
 
 export default function Footer() {
   return (
-    <footer className="bg-primary text-primary-foreground py-12 mt-auto">
-      <div className="container mx-auto px-4 grid grid-cols-1 md:grid-cols-4 gap-8">
+    <footer className="bg-primary text-primary-foreground py-8 sm:py-12 mt-auto">
+      <div className="container mx-auto px-4 grid grid-cols-1 md:grid-cols-4 gap-6 sm:gap-8">
         <div>
           <Link href="/" className="flex items-center gap-1 font-bold text-2xl tracking-tight mb-4">
             <span className="text-primary-foreground">Auto</span>
@@ -44,7 +44,7 @@ export default function Footer() {
           </ul>
         </div>
       </div>
-      <div className="container mx-auto px-4 mt-12 pt-8 border-t border-primary-foreground/20 text-center text-sm text-primary-foreground/60">
+      <div className="container mx-auto px-4 mt-8 sm:mt-12 pt-6 sm:pt-8 border-t border-primary-foreground/20 text-center text-sm text-primary-foreground/60">
         &copy; {new Date().getFullYear()} AutoMoto. Tous droits réservés.
       </div>
     </footer>

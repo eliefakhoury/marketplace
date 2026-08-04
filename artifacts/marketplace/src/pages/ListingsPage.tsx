@@ -33,7 +33,7 @@ export default function ListingsPage() {
   );
 
   return (
-    <div className="container mx-auto px-4 py-8 flex flex-col md:flex-row gap-8">
+    <div className="container mx-auto px-4 py-5 sm:py-8 flex flex-col md:flex-row gap-8">
       <SeoHead
         title="Annonces de véhicules en Côte d'Ivoire"
         description="Parcourez des milliers d'annonces de voitures, motos et utilitaires en Côte d'Ivoire. Filtrez par marque, modèle, prix et localisation."
@@ -115,9 +115,9 @@ export default function ListingsPage() {
 
       {/* Main Content */}
       <main className="flex-grow">
-        <div className="mb-6 flex justify-between items-end">
+        <div className="mb-6 flex flex-col sm:flex-row sm:justify-between sm:items-end gap-2">
           <h1 className="text-3xl font-bold">Toutes les annonces</h1>
-          <span className="text-muted-foreground">{listingsData?.total || 0} résultats</span>
+          <span className="text-muted-foreground text-sm sm:text-base">{listingsData?.total || 0} résultats</span>
         </div>
 
         {isLoading ? (

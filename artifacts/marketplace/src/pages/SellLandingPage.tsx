@@ -140,15 +140,15 @@ export default function SellLandingPage() {
       </div>
 
       {/* ── Two selling-option cards ──────────────────────────────────── */}
-      <section className="py-10 px-6">
+      <section className="py-10 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-4">
 
           {/* Card 1 — Advertise */}
           <div className="rounded-2xl border border-gray-200 bg-white flex flex-col overflow-hidden shadow-sm transition-all duration-300 hover:shadow-xl hover:-translate-y-1 cursor-default">
-            <div className="p-10 flex flex-col flex-1 gap-8">
+            <div className="p-5 sm:p-10 flex flex-col flex-1 gap-8">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-widest text-accent mb-3">Option 1</p>
-                <h2 className="text-2xl font-extrabold leading-tight text-foreground">Publiez au meilleur prix</h2>
+                <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground">Publiez au meilleur prix</h2>
                 <p className="text-muted-foreground text-sm mt-2">Créez une annonce et vendez plus cher</p>
               </div>
 
@@ -188,10 +188,10 @@ export default function SellLandingPage() {
 
           {/* Card 2 — Sell to dealers */}
           <div className="rounded-2xl border border-gray-200 bg-white flex flex-col overflow-hidden shadow-sm transition-all duration-300 hover:shadow-xl hover:-translate-y-1 cursor-default">
-            <div className="p-10 flex flex-col flex-1 gap-8">
+            <div className="p-5 sm:p-10 flex flex-col flex-1 gap-8">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3">Option 2</p>
-                <h2 className="text-2xl font-extrabold leading-tight text-foreground">Vendez vite aux concessionnaires, gratuitement</h2>
+                <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground">Vendez vite aux concessionnaires, gratuitement</h2>
                 <p className="text-muted-foreground text-sm mt-2">Vendez en seulement 48 heures**</p>
               </div>
 
@@ -236,7 +236,7 @@ export default function SellLandingPage() {
       <div className="border-t" />
 
       {/* ── Pourquoi AutoMoto ─────────────────────────────────────────── */}
-      <section className="py-10 px-6 bg-gray-300">
+      <section className="py-10 px-4 sm:px-6 bg-gray-300">
         <div className="max-w-6xl mx-auto">
           <h2 className="text-2xl font-bold text-center mb-2">Pourquoi choisir AutoMoto ?</h2>
           <p className="text-center text-muted-foreground mb-8">La solution la plus simple pour vendre votre véhicule en Côte d'Ivoire</p>
@@ -245,7 +245,7 @@ export default function SellLandingPage() {
             {BENEFITS.map((b) => {
               const Icon = b.icon;
               return (
-                <div key={b.title} className="bg-background rounded-xl border p-6 flex gap-4 items-start shadow-sm">
+                <div key={b.title} className="bg-background rounded-xl border p-4 sm:p-6 flex gap-4 items-start shadow-sm">
                   <div className="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0" aria-hidden="true">
                     <Icon className="w-5 h-5 text-accent" />
                   </div>
@@ -261,7 +261,7 @@ export default function SellLandingPage() {
       </section>
 
       {/* ── Reviews ──────────────────────────────────────────────────── */}
-      <section className="py-16 px-6">
+      <section className="py-10 sm:py-16 px-4 sm:px-6">
         <div className="max-w-5xl mx-auto">
           <div className="text-center mb-10">
             <h2 className="text-2xl font-bold mb-2">Ce que disent nos vendeurs</h2>
@@ -278,7 +278,7 @@ export default function SellLandingPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             {REVIEWS.map((review) => (
-              <article key={review.name} className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 flex flex-col gap-4">
+              <article key={review.name} className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 sm:p-6 flex flex-col gap-4">
                 <div className="flex gap-0.5" aria-label={`${review.rating} étoiles sur 5`} role="img">
                   {[...Array(5)].map((_, i) => (
                     <StarIcon key={i} filled={i < review.rating} />
