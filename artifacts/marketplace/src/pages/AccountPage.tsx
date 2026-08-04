@@ -341,7 +341,7 @@ function OfferModal({ listing, onClose, onSaved }: { listing: any; onClose: () =
 
 function MesAnnonces() {
   const [statusFilter, setStatusFilter] = useState<string>('live');
-  const { data, isLoading, refetch } = useGetMyListings({ params: { status: statusFilter as any, limit: 50 } });
+  const { data, isLoading, refetch } = useGetMyListings({ status: statusFilter as any, limit: 50 });
   const { mutate: deleteListing } = useDeleteListing();
   const { mutate: markAsSold } = useMarkListingAsSold();
 
@@ -723,7 +723,7 @@ export default function AccountPage() {
       window.history.replaceState({}, '', clean);
     }
   }, []);  // eslint-disable-line react-hooks/exhaustive-deps
-  const { data: myListings } = useGetMyListings({ params: { status: 'all' as any, limit: 1 } });
+  const { data: myListings } = useGetMyListings({ status: 'all' as any, limit: 1 });
   const { data: saved } = useGetSavedListings();
 
   const tabs: { key: Tab; label: string; icon: React.ElementType; count?: number }[] = [
