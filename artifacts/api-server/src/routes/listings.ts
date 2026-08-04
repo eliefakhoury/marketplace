@@ -234,6 +234,7 @@ router.post("/listings", requireAuth, async (req, res): Promise<void> => {
       condition: data.condition,
       fuelType: data.fuelType ?? null,
       engineSize: data.engineSize ?? null,
+      color: data.color ?? null,
       description: data.description ?? null,
       images: data.images ?? [],
       features: (data.features as string[] | undefined) ?? [],

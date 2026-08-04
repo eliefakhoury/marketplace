@@ -138,6 +138,20 @@ function SectionCard({ title, subtitle, children }: { title: string; subtitle?: 
   );
 }
 
+const VEHICLE_COLORS = [
+  { value: 'blanc',   label: 'Blanc' },
+  { value: 'noir',    label: 'Noir' },
+  { value: 'gris',    label: 'Gris / Argent' },
+  { value: 'rouge',   label: 'Rouge' },
+  { value: 'bleu',    label: 'Bleu' },
+  { value: 'vert',    label: 'Vert' },
+  { value: 'beige',   label: 'Beige / Champagne' },
+  { value: 'marron',  label: 'Marron / Bordeaux' },
+  { value: 'orange',  label: 'Orange' },
+  { value: 'jaune',   label: 'Jaune' },
+  { value: 'autre',   label: 'Autre' },
+];
+
 export default function SellToDealerPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -151,7 +165,7 @@ export default function SellToDealerPage() {
     make: '', model: '',
     year: new Date().getFullYear().toString(),
     price: '', minPrice: '', mileage: '', location: '',
-    vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', description: '',
+    vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', color: '', description: '',
     durationDays: 30,
   });
   const [features, setFeatures]           = useState<string[]>([]);
@@ -251,7 +265,7 @@ export default function SellToDealerPage() {
   const removeVideo = () => { if (video) URL.revokeObjectURL(video.previewUrl); setVideo(null); };
 
   const reset = () => {
-    setFormData({ make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', description: '', durationDays: 30 });
+    setFormData({ make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', color: '', description: '', durationDays: 30 });
     setFeatures([]); setPaymentMethods([]);
     setImages([]); setVideo(null); setMainImageId(null);
     setStep(1);
@@ -314,6 +328,7 @@ export default function SellToDealerPage() {
             condition: formData.condition as any,
             fuelType: formData.vehicleType !== 'ev' ? formData.fuelType as any : undefined,
             engineSize: formData.vehicleType !== 'ev' ? (formData.engineSize || undefined) : undefined,
+            color: formData.color || undefined,
             description: formData.description,
             durationDays: formData.durationDays as any,
             features,
@@ -458,7 +473,17 @@ export default function SellToDealerPage() {
                     </Select>
                   </Field>
                 )}
-                <div className={`${formData.vehicleType !== 'ev' ? '' : 'col-span-2'} space-y-1.5`}>
+                <div className={formData.vehicleType === 'ev' ? 'col-span-2' : ''}>
+                  <Field label="Couleur">
+                    <Select value={formData.color} onValueChange={v => setFormData(f => ({ ...f, color: v }))}>
+                      <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
+                      <SelectContent>
+                        {VEHICLE_COLORS.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                </div>
+                <div className="col-span-2 space-y-1.5">
                   <label className="text-sm font-medium text-foreground">Localisation<span className="text-destructive ml-0.5">*</span></label>
                   <LocationPicker required value={formData.location} onChange={loc => setFormData(f => ({ ...f, location: loc }))} />
                 </div>

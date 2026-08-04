@@ -1987,6 +1987,9 @@ components:
         engineSize:
           type: ["string", "null"]
           description: Engine displacement in cc (e.g. "1600") — omitted for electric vehicles
+        color:
+          type: ["string", "null"]
+          description: Exterior color of the vehicle
         description:
           type: ["string", "null"]
         images:
@@ -2110,6 +2113,10 @@ components:
           type: string
           nullable: true
           description: Engine displacement in cc (e.g. "1600") — omit for electric vehicles
+        color:
+          type: string
+          nullable: true
+          description: Exterior color of the vehicle
         description:
           type: string
         images:
@@ -2176,6 +2183,10 @@ components:
           type: string
           nullable: true
           description: Engine displacement in cc (e.g. "1600") — omit for electric vehicles
+        color:
+          type: string
+          nullable: true
+          description: Exterior color of the vehicle
         features:
           type: array
           items:
