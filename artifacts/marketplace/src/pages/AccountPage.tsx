@@ -1045,6 +1045,24 @@ function EditListingModal({
                     <label className="text-sm font-medium">Description</label>
                     <Textarea rows={3} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} placeholder="Équipements, historique, état général…" />
                   </div>
+                  <div className="col-span-2 space-y-2">
+                    <label className="text-sm font-medium">Documents du véhicule</label>
+                    {([
+                      { key: 'carte_grise', label: 'Carte grise présente et en règle' },
+                      { key: 'vignette', label: 'Vignette présente et en date' },
+                    ] as const).map(doc => (
+                      <label key={doc.key} className="flex items-center gap-2.5 cursor-pointer group" onClick={() => toggleFeature(doc.key)}>
+                        <div className={`w-4 h-4 rounded border-2 flex-shrink-0 flex items-center justify-center transition-colors ${features.includes(doc.key) ? 'bg-primary border-primary' : 'border-border group-hover:border-primary/50'}`}>
+                          {features.includes(doc.key) && (
+                            <svg className="w-2.5 h-2.5 text-primary-foreground" fill="none" viewBox="0 0 10 8">
+                              <path d="M1 4l3 3 5-6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                            </svg>
+                          )}
+                        </div>
+                        <span className="text-sm">{doc.label}</span>
+                      </label>
+                    ))}
+                  </div>
                 </div>
               </div>
 

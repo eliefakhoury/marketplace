@@ -61,11 +61,4 @@ export const VEHICLE_OPTIONS: { group: string; options: VehicleOption[] }[] = [
       { key: 'fog_lights', label: 'Feux anti-brouillard' },
     ],
   },
-  {
-    group: 'Documents',
-    options: [
-      { key: 'carte_grise', label: 'Carte grise présente et en règle' },
-      { key: 'vignette', label: 'Vignette présente et en date' },
-    ],
-  },
 ];
