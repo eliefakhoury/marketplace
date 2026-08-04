@@ -17,7 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import {
   Shield, Flag, Ban, CheckCircle, XCircle, User,
-  Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush,
+  Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush, ChevronLeft,
 } from 'lucide-react';
 
 type ReportStatus = 'pending' | 'reviewed' | 'dismissed';
@@ -540,6 +540,10 @@ export default function AdminPage() {
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
       <div className="flex items-center gap-3 mb-8">
+        <button onClick={() => setLocation('/account')}
+          className="p-1.5 rounded-lg hover:bg-muted transition-colors text-muted-foreground">
+          <ChevronLeft className="w-5 h-5" />
+        </button>
         <Shield className="w-7 h-7 text-primary" />
         <h1 className="text-2xl font-bold">Modération</h1>
       </div>

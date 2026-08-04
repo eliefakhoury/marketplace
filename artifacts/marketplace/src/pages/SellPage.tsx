@@ -405,8 +405,8 @@ export default function SellPage() {
             <h1 className="text-lg font-bold">Déposer une annonce</h1>
             <p className="text-white/60 text-xs mt-0.5">Étape {step} sur {TOTAL_STEPS}</p>
           </div>
-          <button type="button" onClick={handleClose} className="text-white/50 hover:text-white transition-colors text-sm">
-            Annuler
+          <button type="button" onClick={handleClose} className="text-white/50 hover:text-white transition-colors text-sm flex items-center gap-1">
+            <ChevronLeft className="w-4 h-4" /> Annuler
           </button>
         </div>
       </div>

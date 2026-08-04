@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { Phone, ShieldCheck, Loader2 } from 'lucide-react';
+import { Phone, ShieldCheck, Loader2, ChevronLeft } from 'lucide-react';
 
 const countries = [
   { code: '+225', name: "Côte d'Ivoire", flag: '🇨🇮' },
@@ -95,7 +95,13 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-muted/30 flex items-center justify-center p-4">
+    <div className="min-h-[calc(100vh-4rem)] bg-muted/30 flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-md mb-3">
+        <button onClick={() => setLocation('/')}
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
+          <ChevronLeft className="w-4 h-4" /> Retour
+        </button>
+      </div>
       <div className="bg-card w-full max-w-md rounded-2xl shadow-xl border border-border overflow-hidden">
         <div className="bg-primary p-6 text-center text-primary-foreground">
           <h1 className="text-2xl font-bold mb-2">Bienvenue sur AutoMoto</h1>
