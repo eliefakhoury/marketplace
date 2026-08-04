@@ -751,7 +751,7 @@ function MesAnnonces() {
                     <Button size="sm" variant="outline"
                       className="h-8 text-xs px-2.5 gap-1 border-green-600/60 text-green-700 hover:bg-green-50"
                       onClick={() => setOfferListing(listing)}>
-                      <Tag className="w-3 h-3" />Offre
+                      <Tag className="w-3 h-3" />Réduire le prix
                     </Button>
                     <Button size="sm" variant="outline"
                       className="h-8 text-xs px-2.5 gap-1 border-primary/40 text-primary hover:bg-primary/5"
