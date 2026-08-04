@@ -1,6 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useLocation } from 'wouter';
-import { useCreateListing, useGetSiteSetting } from '@workspace/api-client-react';
+import { useCreateListing, useGetSiteSetting, useInitiateMobileMoneyPayment } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -12,11 +12,34 @@ import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag } from 'lucide-react';
+import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Zap, TrendingUp, ArrowRight } from 'lucide-react';
 
 const MAX_IMAGES = 10;
 const MAX_VIDEO_MB = 100;
-const TOTAL_STEPS = 3;
+const TOTAL_STEPS = 4;
+
+// ── Boost config ────────────────────────────────────────────────────────────
+const BOOST_DURATIONS = [7, 15, 30] as const;
+const BOOST_OPTIONS = [
+  {
+    key: 'sponsored_banner' as const,
+    label: 'À la une',
+    description: "Votre annonce apparaît dans le bandeau d'accueil vu par tous les visiteurs.",
+    Icon: Star,
+    color: 'amber' as const,
+  },
+  {
+    key: 'top_category' as const,
+    label: 'Top catégorie',
+    description: "Votre annonce s'affiche en tête de sa catégorie dans les résultats.",
+    Icon: TrendingUp,
+    color: 'blue' as const,
+  },
+] as const;
+const BOOST_PRICES: Record<string, Record<number, number>> = {
+  sponsored_banner: { 7: 25_000, 15: 45_000, 30: 80_000 },
+  top_category:     { 7: 15_000, 15: 27_000, 30: 48_000 },
+};
 
 interface MediaFile {
   id: string;
@@ -51,9 +74,10 @@ type FeeMap = Record<number, number>;
 
 // ── Step indicator ─────────────────────────────────────────────────────────
 const STEPS = [
-  { n: 1, label: 'Véhicule', icon: Car },
-  { n: 2, label: 'Photos & Options', icon: Camera },
-  { n: 3, label: 'Publication', icon: Tag },
+  { n: 1, label: 'Véhicule',    icon: Car    },
+  { n: 2, label: 'Photos',      icon: Camera },
+  { n: 3, label: 'Publication', icon: Tag    },
+  { n: 4, label: 'Boost',       icon: Zap    },
 ];
 
 function StepIndicator({ current }: { current: number }) {
@@ -145,8 +169,9 @@ function SectionCard({ title, subtitle, children }: { title: string; subtitle?: 
 export default function SellPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const createListing = useCreateListing();
+  const { mutate: initiateMobileMoney, isPending: boostPending } = useInitiateMobileMoneyPayment();
   useGetSiteSetting('sell-dialog-hero');
 
   const [step, setStep] = useState(1);
@@ -168,6 +193,13 @@ export default function SellPage() {
   const [mainImageId, setMainImageId] = useState<string | null>(null);
   const [video, setVideo] = useState<MediaFile | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // ── Boost state (step 4) ────────────────────────────────────────────────
+  const [createdListingId, setCreatedListingId] = useState<number | null>(null);
+  const [boostType, setBoostType] = useState<'sponsored_banner' | 'top_category'>('sponsored_banner');
+  const [boostDays, setBoostDays] = useState<number>(7);
+  const [boostProvider, setBoostProvider] = useState('');
+  const [boostPhone, setBoostPhone] = useState(() => (user as any)?.phone ?? '');
 
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -319,13 +351,10 @@ export default function SellPage() {
         });
       }
 
-      toast({
-        title: '🎉 Annonce soumise !',
-        description: "Notre équipe la vérifie et vous notifiera dès qu'elle sera publiée.",
-        duration: 6000,
-      });
-      handleClose();
-      setLocation(`/listings/${listing.id}`);
+      // Advance to boost step
+      setCreatedListingId(listing.id);
+      setStep(4);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch {
       toast({ title: 'Erreur', description: "Impossible de créer l'annonce", variant: 'destructive' });
     } finally {
@@ -664,26 +693,186 @@ export default function SellPage() {
           </>
         )}
 
+        {/* ══ STEP 4 — BOOST ═══════════════════════════════════════════ */}
+        {step === 4 && (() => {
+          const boostSelected = BOOST_OPTIONS.find(o => o.key === boostType)!;
+          const boostTotal    = BOOST_PRICES[boostType]?.[boostDays] ?? 0;
+          const availablePM   = PAYMENT_METHODS.filter(m => m.available);
+          const unavailablePM = PAYMENT_METHODS.filter(m => !m.available);
+
+          return (
+            <>
+              {/* Success banner */}
+              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-6 py-5 flex items-center gap-4">
+                <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                </div>
+                <div>
+                  <p className="font-semibold text-emerald-800">Annonce soumise avec succès !</p>
+                  <p className="text-sm text-emerald-700 mt-0.5">Notre équipe la vérifie et vous notifiera dès qu'elle sera publiée.</p>
+                </div>
+              </div>
+
+              {/* Boost intro */}
+              <div className="text-center space-y-1 pt-2">
+                <h2 className="text-xl font-bold flex items-center justify-center gap-2">
+                  <Zap className="w-5 h-5 text-amber-500" /> Boostez votre annonce
+                </h2>
+                <p className="text-sm text-muted-foreground">Obtenez plus de vues en étant mis en avant dès maintenant. <span className="font-medium">Facultatif — vous pouvez passer.</span></p>
+              </div>
+
+              {/* Boost type */}
+              <SectionCard title="① Type de mise en avant">
+                <div className="space-y-3">
+                  {BOOST_OPTIONS.map(opt => {
+                    const Icon = opt.Icon;
+                    const isSelected = boostType === opt.key;
+                    return (
+                      <button key={opt.key} type="button" onClick={() => setBoostType(opt.key)}
+                        className={`w-full text-left flex items-start gap-3 p-4 rounded-xl border-2 transition-all ${
+                          isSelected ? 'border-accent bg-accent/5' : 'border-gray-200 hover:border-accent/40'
+                        }`}>
+                        <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${opt.color === 'amber' ? 'bg-amber-100' : 'bg-blue-100'}`}>
+                          <Icon className={`w-5 h-5 ${opt.color === 'amber' ? 'text-amber-600' : 'text-blue-600'}`} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`font-semibold ${isSelected ? 'text-accent' : ''}`}>{opt.label}</span>
+                            <span className={`text-sm font-bold flex-shrink-0 ${isSelected ? 'text-accent' : 'text-muted-foreground'}`}>
+                              {new Intl.NumberFormat('fr-FR').format(BOOST_PRICES[opt.key][7])} FCFA / sem
+                            </span>
+                          </div>
+                          <p className="text-sm text-muted-foreground mt-0.5">{opt.description}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </SectionCard>
+
+              {/* Duration */}
+              <SectionCard title="② Durée">
+                <div className="grid grid-cols-3 gap-3">
+                  {BOOST_DURATIONS.map(d => {
+                    const price = BOOST_PRICES[boostType]?.[d] ?? 0;
+                    return (
+                      <button key={d} type="button" onClick={() => setBoostDays(d)}
+                        className={`flex flex-col items-center py-4 rounded-xl border-2 transition-all ${
+                          boostDays === d ? 'border-accent bg-accent/5 text-accent' : 'border-gray-200 text-muted-foreground hover:border-accent/40'
+                        }`}>
+                        <span className="text-2xl font-bold leading-tight">{d}</span>
+                        <span className="text-sm">jours</span>
+                        <span className={`text-xs mt-1 font-semibold ${boostDays === d ? 'text-accent/80' : 'text-muted-foreground'}`}>
+                          {new Intl.NumberFormat('fr-FR').format(price)} FCFA
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </SectionCard>
+
+              {/* Total summary */}
+              <div className="rounded-2xl bg-amber-50 border border-amber-200 px-6 py-4 flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">Total à payer</p>
+                  <p className="text-xs text-amber-700 mt-0.5">{boostSelected.label} · {boostDays} jours</p>
+                </div>
+                <span className="text-2xl font-bold text-amber-700">{new Intl.NumberFormat('fr-FR').format(boostTotal)} FCFA</span>
+              </div>
+
+              {/* Payment provider */}
+              <SectionCard title="③ Opérateur mobile money">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {availablePM.map(m => (
+                    <button key={m.key} type="button" onClick={() => setBoostProvider(m.key)}
+                      className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
+                        boostProvider === m.key ? 'border-accent bg-accent/5 text-accent' : 'border-border text-muted-foreground hover:border-accent/40'
+                      }`}>
+                      {m.label}
+                    </button>
+                  ))}
+                  {unavailablePM.map(m => (
+                    <button key={m.key} type="button" disabled
+                      className="flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed">
+                      <span>{m.label}</span>
+                      <span className="text-[10px] ml-1">Bientôt</span>
+                    </button>
+                  ))}
+                </div>
+              </SectionCard>
+
+              {/* Phone number */}
+              <SectionCard title="④ Numéro mobile money">
+                <Input
+                  placeholder="+225 07 00 00 00 00"
+                  value={boostPhone}
+                  onChange={e => setBoostPhone(e.target.value)}
+                  type="tel"
+                  className="h-11"
+                />
+                <p className="text-sm text-muted-foreground mt-2">Le numéro associé à votre compte mobile money.</p>
+              </SectionCard>
+
+              {/* How it works */}
+              <div className="rounded-2xl bg-muted/60 border px-6 py-4 space-y-1.5 text-sm text-muted-foreground">
+                <p className="font-semibold text-foreground">Comment ça marche ?</p>
+                <p>1. Cliquez sur "Payer le boost" — vous serez redirigé vers la page de paiement sécurisée.</p>
+                <p>2. Confirmez le paiement sur votre téléphone.</p>
+                <p>3. Le boost s'active automatiquement dès réception du paiement.</p>
+              </div>
+
+              {/* spacer so content clears the sticky nav */}
+              <div className="h-4" />
+            </>
+          );
+        })()}
+
       </div>
 
       {/* Sticky nav bar */}
       <div className="sticky bottom-0 bg-white border-t border-gray-200 z-10">
         <div className="max-w-5xl mx-auto px-6 py-4 flex gap-3">
-          {step > 1 && (
+          {step > 1 && step < 4 && (
             <Button type="button" variant="outline" onClick={handleBack} className="h-11 px-5 gap-1.5 border-gray-200">
               <ChevronLeft className="w-4 h-4" /> Retour
             </Button>
           )}
-          {step < TOTAL_STEPS ? (
+          {step < 3 && (
             <Button type="button" onClick={handleNext} className="flex-1 h-11 text-base bg-accent text-accent-foreground hover:bg-accent/90 gap-1.5">
               Continuer <ChevronRight className="w-4 h-4" />
             </Button>
-          ) : (
+          )}
+          {step === 3 && (
             <Button type="button" onClick={handleSubmit} className="flex-1 h-11 text-base bg-accent text-accent-foreground hover:bg-accent/90" disabled={submitting || allUploading}>
               {submitting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Publication en cours…</>
                 : allUploading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Upload en cours…</>
                 : "Publier l'annonce"}
             </Button>
+          )}
+          {step === 4 && (
+            <>
+              <Button type="button" variant="outline" onClick={() => setLocation(`/listings/${createdListingId}`)}
+                className="h-11 px-6 border-gray-200 gap-1.5">
+                Passer <ArrowRight className="w-4 h-4" />
+              </Button>
+              <Button type="button"
+                className="flex-1 h-11 text-base bg-amber-500 hover:bg-amber-600 text-white gap-2"
+                disabled={!boostProvider || !boostPhone.trim() || boostPending}
+                onClick={() => {
+                  if (!boostProvider) { toast({ title: 'Opérateur requis', description: 'Choisissez votre opérateur mobile money.', variant: 'destructive' }); return; }
+                  if (!boostPhone.trim()) { toast({ title: 'Numéro requis', description: 'Entrez votre numéro mobile money.', variant: 'destructive' }); return; }
+                  const boostTotal = BOOST_PRICES[boostType]?.[boostDays] ?? 0;
+                  initiateMobileMoney(
+                    { data: { listingId: createdListingId!, provider: boostProvider as any, phone: boostPhone.trim(), amount: boostTotal, returnUrl: `${window.location.origin}/account?boost_pending=1`, featureType: boostType as any, durationDays: boostDays as any } },
+                    {
+                      onSuccess: (result: any) => { window.location.href = result.redirectUrl; },
+                      onError: (err: any) => { const msg = err?.response?.data?.error ?? "Erreur lors du paiement."; toast({ title: 'Erreur', description: msg, variant: 'destructive' }); },
+                    },
+                  );
+                }}>
+                {boostPending ? <><Loader2 className="w-4 h-4 animate-spin" /> Redirection…</> : <><Zap className="w-4 h-4" /> Payer le boost</>}
+              </Button>
+            </>
           )}
         </div>
       </div>
