@@ -405,13 +405,31 @@ router.post("/payments/mobile-money/webhook", async (req, res): Promise<void> =>
     if (payment.type === "dealer_radius") {
       const km = payment.reference ? parseInt(payment.reference, 10) : null;
       const dealerRadiusKm = (km !== null && !isNaN(km) && km > 0) ? km : null;
+
+      // Fetch the listing to compute expiresAt from its durationDays
+      const [listingRow] = await db
+        .select({ status: listingsTable.status, durationDays: listingsTable.durationDays })
+        .from(listingsTable)
+        .where(eq(listingsTable.id, payment.listingId))
+        .limit(1);
+
+      const days = listingRow?.durationDays ?? 30;
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + days);
+
+      // Auto-approve: seller has paid, so go straight to live
       await db
         .update(listingsTable)
-        .set({ dealerRadiusKm })
+        .set({
+          dealerRadiusKm,
+          status: "live",
+          expiresAt,
+        })
         .where(eq(listingsTable.id, payment.listingId));
+
       req.log.info(
-        { paymentId, listingId: payment.listingId, dealerRadiusKm },
-        "Dealer radius set after payment completion",
+        { paymentId, listingId: payment.listingId, dealerRadiusKm, expiresAt },
+        "Dealer-broadcast listing auto-approved and set live after payment",
       );
     }
   }
