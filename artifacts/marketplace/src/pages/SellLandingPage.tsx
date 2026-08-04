@@ -34,17 +34,8 @@ export default function SellLandingPage() {
     <div className="min-h-screen bg-background">
 
       {/* ── Hero ─────────────────────────────────────────────────────── */}
-      <div className="relative w-full overflow-hidden">
-        <img
-          src={
-            heroBanner?.value
-              ? `/api/storage/objects/${heroBanner.value.replace(/^\/objects\//, '')}`
-              : 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=1200&h=500&fit=crop&auto=format'
-          }
-          alt=""
-          className="w-full object-cover h-64 sm:h-80 md:h-96"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/40 to-black/70 flex flex-col items-center justify-center text-center px-6 gap-4">
+      <div className="relative w-full">
+        <div className="w-full h-64 sm:h-80 md:h-96 bg-[#071a3e] flex flex-col items-center justify-center text-center px-6 gap-4">
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white leading-tight">
             Vendez votre véhicule<br className="hidden sm:block" /> simplement
           </h1>

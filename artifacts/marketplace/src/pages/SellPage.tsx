@@ -220,18 +220,8 @@ export default function SellPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Hero banner (admin-configurable, falls back to placeholder) */}
-      <div className="w-full overflow-hidden">
-        <img
-          src={
-            heroBanner?.value
-              ? `/api/storage/objects/${heroBanner.value.replace(/^\/objects\//, '')}`
-              : 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=1200&h=300&fit=crop&auto=format'
-          }
-          alt=""
-          className="w-full object-cover max-h-96"
-        />
-      </div>
+      {/* Hero banner */}
+      <div className="w-full h-32 bg-[#071a3e]" />
 
       {/* Page header */}
       <div className="max-w-3xl mx-auto px-6 pt-6 pb-4 border-b">
