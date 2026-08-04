@@ -333,17 +333,29 @@ export default function SellToDealerPage() {
       initiateMobileMoney(
         {
           data: {
-            listingId: listing.id,
-            provider:  radiusProvider as any,
-            phone:     radiusPhone.trim(),
-            amount:    0, // server derives from settings
-            returnUrl: `${window.location.origin}/account?dealer_radius_pending=1`,
+            listingId:   listing.id,
+            provider:    radiusProvider as any,
+            phone:       radiusPhone.trim(),
+            amount:      0, // server derives from settings
+            returnUrl:   `${window.location.origin}/account?dealer_radius_pending=1`,
             featureType: 'dealer_radius' as any,
-            radiusKm:  selectedRadius ?? undefined,
+            radiusKm:    (selectedRadius ?? undefined) as any,
           } as any,
         },
         {
-          onSuccess: (result: any) => { window.location.href = result.redirectUrl; },
+          onSuccess: (result: any) => {
+            const redirectUrl: string = result.redirectUrl ?? '';
+            // In dev mode the redirectUrl is the /dev-complete/ endpoint which
+            // requires an Authorization header that browser navigation cannot send.
+            // Call it via fetch (with the token) then navigate to account manually.
+            if (redirectUrl.includes('/dev-complete/')) {
+              fetch(redirectUrl, {
+                headers: { Authorization: `Bearer ${token}` },
+              }).finally(() => setLocation('/account'));
+            } else {
+              window.location.href = redirectUrl;
+            }
+          },
           onError: (err: any) => {
             const msg = err?.response?.data?.error ?? "Erreur lors de l'initialisation du paiement.";
             toast({ title: 'Erreur paiement', description: msg, variant: 'destructive' });

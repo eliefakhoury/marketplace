@@ -372,7 +372,15 @@ export default function SellPage() {
         initiateMobileMoney(
           { data: { listingId: listing.id, provider: boostProvider as any, phone: boostPhone.trim(), amount: combinedTotal, returnUrl: `${window.location.origin}/account?boost_pending=1`, featureType: featureType as any, durationDays: boostDays as any } },
           {
-            onSuccess: (result: any) => { window.location.href = result.redirectUrl; },
+            onSuccess: (result: any) => {
+              const redirectUrl: string = result.redirectUrl ?? '';
+              if (redirectUrl.includes('/dev-complete/')) {
+                fetch(redirectUrl, { headers: { Authorization: `Bearer ${token}` } })
+                  .finally(() => { window.location.href = `${window.location.origin}/account?boost_pending=1`; });
+              } else {
+                window.location.href = redirectUrl;
+              }
+            },
             onError: (err: any) => {
               const msg = err?.response?.data?.error ?? "Erreur lors de l'initialisation du paiement boost.";
               toast({ title: 'Erreur boost', description: msg, variant: 'destructive' });
