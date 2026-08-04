@@ -1,19 +1,17 @@
-import { RekognitionClient, CompareFacesCommand } from "@aws-sdk/client-rekognition";
-import { TextractClient, DetectDocumentTextCommand } from "@aws-sdk/client-textract";
+import {
+  RekognitionClient,
+  CompareFacesCommand,
+  DetectTextCommand,
+} from "@aws-sdk/client-rekognition";
 
 // Both services on us-east-2 (Ohio) — matches user's active AWS console region.
 const REGION = "us-east-2";
 
 let _rekognition: RekognitionClient | null = null;
-let _textract: TextractClient | null = null;
 
 function getRekognition() {
   if (!_rekognition) _rekognition = new RekognitionClient({ region: REGION });
   return _rekognition;
-}
-function getTextract() {
-  if (!_textract) _textract = new TextractClient({ region: REGION });
-  return _textract;
 }
 
 export function isAwsConfigured(): boolean {
@@ -48,20 +46,20 @@ export async function compareFaces(
   return { similarity: match.Similarity ?? 0, faceFound: true };
 }
 
-/** Extract top-to-bottom LINE blocks from Textract response */
+/** Extract top-to-bottom LINE detections from Rekognition DetectText */
 async function extractLines(dataUrl: string): Promise<string[]> {
-  const res = await getTextract().send(
-    new DetectDocumentTextCommand({
-      Document: { Bytes: imageBytes(dataUrl) },
+  const res = await getRekognition().send(
+    new DetectTextCommand({
+      Image: { Bytes: imageBytes(dataUrl) },
     })
   );
-  return (res.Blocks ?? [])
-    .filter((b) => b.BlockType === "LINE" && b.Text)
+  return (res.TextDetections ?? [])
+    .filter((t) => t.Type === "LINE" && t.DetectedText)
     .sort(
       (a, b) =>
         (a.Geometry?.BoundingBox?.Top ?? 0) - (b.Geometry?.BoundingBox?.Top ?? 0)
     )
-    .map((b) => b.Text!);
+    .map((t) => t.DetectedText!);
 }
 
 /**
