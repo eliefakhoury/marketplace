@@ -581,8 +581,6 @@ function MesAnnonces() {
 
   const { toast } = useToast();
   const [, setLocation] = useLocation();
-  const [renewListing, setRenewListing] = useState<any | null>(null);
-  const [offerListing, setOfferListing] = useState<any | null>(null);
   const handleDelete = (id: number, title: string) => {
     if (!confirm(`⚠️ Supprimer "${title}" ?\n\nCette action est définitive et irréversible. L'annonce sera supprimée immédiatement et ne pourra pas être récupérée.`)) return;
     deleteListing({ listingId: id }, {
@@ -623,20 +621,6 @@ function MesAnnonces() {
 
   return (
     <div>
-      {renewListing && (
-        <RenewModal
-          listing={renewListing}
-          onClose={() => setRenewListing(null)}
-          onRenewed={() => refetch()}
-        />
-      )}
-      {offerListing && (
-        <OfferModal
-          listing={offerListing}
-          onClose={() => setOfferListing(null)}
-          onSaved={() => { refetch(); setOfferListing(null); }}
-        />
-      )}
       <div className="flex items-center justify-between mb-6">
         <div className="flex gap-2 flex-wrap">
           {filters.map(f => (
@@ -750,12 +734,12 @@ function MesAnnonces() {
                     )}
                     <Button size="sm" variant="outline"
                       className="h-8 text-xs px-2.5 gap-1 border-green-600/60 text-green-700 hover:bg-green-50"
-                      onClick={() => setOfferListing(listing)}>
+                      onClick={() => setLocation(`/account/listings/${listing.id}/manage`)}>
                       <Tag className="w-3 h-3" />Réduire le prix
                     </Button>
                     <Button size="sm" variant="outline"
                       className="h-8 text-xs px-2.5 gap-1 border-primary/40 text-primary hover:bg-primary/5"
-                      onClick={() => setRenewListing(listing)}>
+                      onClick={() => setLocation(`/account/listings/${listing.id}/manage`)}>
                       <RefreshCw className="w-3 h-3" />Prolonger
                     </Button>
                   </>
@@ -770,7 +754,7 @@ function MesAnnonces() {
                 )}
                 {listing.status === 'expired' && (
                   <Button size="sm" className="h-8 bg-accent text-accent-foreground hover:bg-accent/90 text-xs px-2.5 gap-1"
-                    onClick={() => setRenewListing(listing)}>
+                    onClick={() => setLocation(`/account/listings/${listing.id}/manage`)}>
                     <RefreshCw className="w-3 h-3" />Renouveler
                   </Button>
                 )}
