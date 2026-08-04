@@ -246,7 +246,7 @@ export default function SellLandingPage() {
       <div className="border-t" />
 
       {/* ── Pourquoi AutoMoto ─────────────────────────────────────────── */}
-      <section className="py-10 px-4 sm:px-6 bg-gray-300">
+      <section className="py-10 px-4 sm:px-6 bg-[#e8e8e8]">
         <div className="max-w-6xl mx-auto">
           <h2 className="text-2xl font-bold text-center mb-2">Pourquoi choisir AutoMoto ?</h2>
           <p className="text-center text-muted-foreground mb-8">La solution la plus simple pour vendre votre véhicule en Côte d'Ivoire</p>
