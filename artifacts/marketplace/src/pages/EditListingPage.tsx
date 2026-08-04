@@ -354,9 +354,11 @@ export default function EditListingPage() {
           const selectedPct = offerPriceRaw === '' ? null : Number(offerPriceRaw);
           // Manual input wins when filled in; % buttons win otherwise
           const usingManual = manualPriceRaw !== '';
+          const manualDiscount = usingManual ? parseInt(manualPriceRaw.replace(/\s/g, ''), 10) : NaN;
           const numericOffer = usingManual
-            ? parseInt(manualPriceRaw.replace(/\s/g, ''), 10)
+            ? currentPrice - manualDiscount
             : selectedPct != null ? Math.floor(currentPrice * (1 - selectedPct / 100)) : NaN;
+          const minDiscount = currentPrice - maxAllowedPrice; // minimum FCFA amount = 5%
           const offerIsValid = !isNaN(numericOffer) && numericOffer > 0 && numericOffer < currentPrice;
           const offerMeets5Pct = offerIsValid && numericOffer <= maxAllowedPrice;
           const offerIsLower = offerIsValid;
@@ -409,21 +411,23 @@ export default function EditListingPage() {
                       })}
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-sm font-medium text-muted-foreground">Ou saisissez un montant précis (FCFA)</label>
+                      <label className="text-sm font-medium text-muted-foreground">Ou saisissez le montant de la remise (FCFA)</label>
                       <div className="relative">
                         <input
                           type="number"
-                          min={1}
-                          max={maxAllowedPrice}
+                          min={minDiscount}
                           value={manualPriceRaw}
                           onChange={e => { setManualPriceRaw(e.target.value); setOfferPriceRaw(''); }}
-                          placeholder={`Ex. ${new Intl.NumberFormat('fr-FR').format(maxAllowedPrice)} ou moins`}
+                          placeholder={`Min. ${new Intl.NumberFormat('fr-FR').format(minDiscount)} FCFA (5%)`}
                           className="w-full h-10 rounded-lg border border-gray-200 px-3 pr-14 text-sm focus:outline-none focus:ring-2 focus:ring-green-500/30"
                         />
                         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">FCFA</span>
                       </div>
-                      {usingManual && offerIsValid && !offerMeets5Pct && (
-                        <p className="text-xs text-destructive">La réduction doit être d'au moins 5% — max. autorisé : {fmt(maxAllowedPrice)}</p>
+                      {usingManual && !isNaN(manualDiscount) && manualDiscount > 0 && !offerMeets5Pct && (
+                        <p className="text-xs text-destructive">Remise minimum : {fmt(minDiscount)} ({new Intl.NumberFormat('fr-FR').format(5)}%)</p>
+                      )}
+                      {usingManual && offerMeets5Pct && (
+                        <p className="text-xs text-muted-foreground">Nouveau prix : {fmt(numericOffer)}</p>
                       )}
                     </div>
                     {offerMeets5Pct && (
