@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, and, desc, asc, sql, like, gte, lte, count } from "drizzle-orm";
-import { db, listingsTable, usersTable, dealersTable, savedListingsTable, listingFeesTable } from "@workspace/db";
+import { eq, and, desc, asc, sql, like, gte, lte, count, isNotNull } from "drizzle-orm";
+import { db, listingsTable, usersTable, dealersTable, dealerOffersTable, savedListingsTable, listingFeesTable } from "@workspace/db";
 import {
   CreateListingBody,
   UpdateListingBody,
@@ -242,6 +242,42 @@ router.post("/listings", requireAuth, async (req, res): Promise<void> => {
     .returning();
 
   res.status(201).json(formatListing(listing));
+});
+
+// GET /listings/broadcast — broadcast listings for approved dealers
+router.get("/listings/broadcast", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const page  = Math.max(1, parseInt(String(req.query.page  ?? "1"),  10));
+  const limit = Math.min(50, Math.max(1, parseInt(String(req.query.limit ?? "20"), 10)));
+  const offset = (page - 1) * limit;
+
+  const [dealer] = await db.select().from(dealersTable)
+    .where(and(eq(dealersTable.userId, user.id), eq(dealersTable.status, "approved"))).limit(1);
+  if (!dealer) { res.status(403).json({ error: "Only approved dealers can view broadcast listings" }); return; }
+
+  const where = isNotNull(listingsTable.dealerRadiusKm);
+  const [listings, [{ cnt }]] = await Promise.all([
+    db.select().from(listingsTable).where(where).orderBy(desc(listingsTable.createdAt)).limit(limit).offset(offset),
+    db.select({ cnt: count() }).from(listingsTable).where(where),
+  ]);
+
+  // Attach offer counts + this dealer's own offer for each listing
+  const listingIds = listings.map(l => l.id);
+  const allOffers = listingIds.length
+    ? await db.select().from(dealerOffersTable).where(
+        listingIds.length === 1
+          ? eq(dealerOffersTable.listingId, listingIds[0])
+          : sql`${dealerOffersTable.listingId} = ANY(ARRAY[${sql.join(listingIds.map(id => sql`${id}`), sql`, `)}]::int[])`
+      )
+    : [];
+
+  const items = listings.map(l => ({
+    ...l,
+    offerCount: allOffers.filter(o => o.listingId === l.id).length,
+    myOffer: allOffers.find(o => o.listingId === l.id && o.dealerId === dealer.id) ?? null,
+  }));
+
+  res.json({ items, total: Number(cnt), page, limit });
 });
 
 // GET /listings/:id

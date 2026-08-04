@@ -70,6 +70,26 @@ function ListingFeesEditor() {
   return (
     <div className="space-y-6">
 
+      {/* Marketplace CTA */}
+      <div className="flex items-center justify-between gap-4 rounded-xl bg-accent/5 border border-accent/30 px-5 py-4">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-full bg-accent/10 flex items-center justify-center flex-shrink-0">
+            <Building2 className="w-5 h-5 text-accent" />
+          </div>
+          <div>
+            <p className="font-semibold text-foreground text-sm">Place de marché</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Parcourez les véhicules diffusés aux concessionnaires et faites vos offres.</p>
+          </div>
+        </div>
+        <Button
+          size="sm"
+          className="gap-1.5 bg-accent text-accent-foreground hover:bg-accent/90 flex-shrink-0"
+          onClick={() => window.location.assign('/dealer/marketplace')}
+        >
+          Voir les annonces
+        </Button>
+      </div>
+
       {/* Promo banner / toggle */}
       {promoActive ? (
         <div className="flex items-center justify-between gap-4 rounded-xl bg-green-50 border border-green-200 px-5 py-4">

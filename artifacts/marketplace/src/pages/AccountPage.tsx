@@ -6,7 +6,7 @@ import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, RenewListingBodyDurationDays } from '@workspace/api-client-react';
+import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useGetDealerOffers, useRespondDealerOffer, RenewListingBodyDurationDays } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -22,10 +22,126 @@ import { Skeleton } from '@/components/ui/skeleton';
 import {
   User, Heart, Settings, Plus, Trash2, Edit3, Eye,
   Clock, CheckCircle, XCircle, Building2, ChevronLeft, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle,
-  Zap, Star, TrendingUp, Tag, Pencil, Info, Loader2, ImagePlus, X, AlertCircle, GripVertical, Camera
+  Zap, Star, TrendingUp, Tag, Pencil, Info, Loader2, ImagePlus, X, AlertCircle, GripVertical, Camera,
+  ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare,
 } from 'lucide-react';
 
 type Tab = 'annonces' | 'favoris' | 'parametres';
+
+// ── DealerOffersPanel — shown under listings with dealer broadcast ────────────
+function DealerOffersPanel({ listingId }: { listingId: number }) {
+  const [open, setOpen] = React.useState(false);
+  const { toast } = useToast();
+  const { data: offers = [], isLoading, refetch } = useGetDealerOffers(listingId, { query: { enabled: open } });
+  const respond = useRespondDealerOffer();
+
+  const pending  = (offers as any[]).filter((o: any) => o.status === 'pending');
+  const accepted = (offers as any[]).filter((o: any) => o.status === 'accepted');
+  const rejected = (offers as any[]).filter((o: any) => o.status === 'rejected');
+
+  const handleRespond = (offerId: number, status: 'accepted' | 'rejected') => {
+    respond.mutate(
+      { id: listingId, offerId, data: { status } },
+      {
+        onSuccess: () => {
+          refetch();
+          toast({ title: status === 'accepted' ? '✅ Offre acceptée' : 'Offre refusée', description: status === 'accepted' ? 'Le concessionnaire va vous contacter.' : '' });
+        },
+        onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+      },
+    );
+  };
+
+  const offerCount = pending.length + accepted.length + rejected.length;
+
+  return (
+    <div className="border-t border-border">
+      <button
+        type="button"
+        onClick={() => setOpen(v => !v)}
+        className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-muted/40 transition-colors text-left"
+      >
+        <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+          <Building2 className="w-4 h-4 text-accent" />
+          Offres concessionnaires
+          {pending.length > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-accent text-accent-foreground text-[11px] font-semibold leading-none">
+              {pending.length} nouvelle{pending.length > 1 ? 's' : ''}
+            </span>
+          )}
+          {offerCount === 0 && !open && (
+            <span className="text-xs text-muted-foreground/60">Aucune offre pour l'instant</span>
+          )}
+        </span>
+        {open ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+      </button>
+
+      {open && (
+        <div className="px-4 pb-4 space-y-2">
+          {isLoading ? (
+            <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
+              <Loader2 className="w-4 h-4 animate-spin" />Chargement…
+            </div>
+          ) : (offers as any[]).length === 0 ? (
+            <p className="text-sm text-muted-foreground py-2">Aucun concessionnaire n'a encore fait d'offre.</p>
+          ) : (
+            (offers as any[]).map((offer: any) => (
+              <div key={offer.id} className={`flex items-start gap-3 p-3 rounded-xl border ${
+                offer.status === 'accepted' ? 'bg-emerald-50 border-emerald-200' :
+                offer.status === 'rejected' ? 'bg-muted/30 border-border opacity-70' :
+                'bg-white border-border'
+              }`}>
+                <div className="w-9 h-9 rounded-full bg-accent/10 flex items-center justify-center flex-shrink-0">
+                  <Building2 className="w-4 h-4 text-accent" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <p className="font-semibold text-sm truncate">{offer.dealer?.name ?? `Concessionnaire #${offer.dealerId}`}</p>
+                    <span className="font-bold text-sm text-accent whitespace-nowrap">
+                      {Number(offer.amount).toLocaleString('fr-FR')} FCFA
+                    </span>
+                  </div>
+                  {offer.dealer?.city && (
+                    <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                      <MapPin className="w-3 h-3" />{offer.dealer.city}
+                    </p>
+                  )}
+                  {offer.message && (
+                    <p className="text-xs text-muted-foreground mt-1 flex items-start gap-1">
+                      <MessageSquare className="w-3 h-3 mt-0.5 flex-shrink-0" />
+                      <span className="line-clamp-2">{offer.message}</span>
+                    </p>
+                  )}
+                  {offer.dealer?.phone && (
+                    <p className="text-xs text-muted-foreground mt-0.5">📞 {offer.dealer.phone}</p>
+                  )}
+                </div>
+                {offer.status === 'pending' ? (
+                  <div className="flex flex-col gap-1.5 flex-shrink-0">
+                    <Button size="sm" className="h-7 text-xs px-2.5 gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                      onClick={() => handleRespond(offer.id, 'accepted')} disabled={respond.isPending}>
+                      <CheckCheck className="w-3 h-3" />Accepter
+                    </Button>
+                    <Button size="sm" variant="outline" className="h-7 text-xs px-2.5 gap-1 border-destructive/40 text-destructive hover:bg-destructive/5"
+                      onClick={() => handleRespond(offer.id, 'rejected')} disabled={respond.isPending}>
+                      <Ban className="w-3 h-3" />Refuser
+                    </Button>
+                  </div>
+                ) : (
+                  <span className={`text-xs font-semibold px-2 py-1 rounded-full flex-shrink-0 ${
+                    offer.status === 'accepted' ? 'bg-emerald-100 text-emerald-700' : 'bg-muted text-muted-foreground'
+                  }`}>
+                    {offer.status === 'accepted' ? 'Acceptée' : 'Refusée'}
+                  </span>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const STATUS_CONFIG = {
   live:     { label: 'En ligne',     icon: CheckCircle,   className: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
@@ -522,7 +638,8 @@ function MesAnnonces() {
       ) : (
         <div className="space-y-3">
           {data.items.map((listing: any) => (
-            <div key={listing.id} className="flex flex-col sm:flex-row gap-3 sm:gap-4 bg-card border border-border rounded-xl p-4 hover:border-primary/30 transition-colors">
+            <div key={listing.id} className="bg-card border border-border rounded-xl overflow-hidden hover:border-primary/30 transition-colors">
+              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 p-4">
               <img
                 src={listing.images?.[0] || 'https://placehold.co/120x80/eeeeee/aaaaaa?text=Photo'}
                 alt={listing.title}
@@ -628,6 +745,10 @@ function MesAnnonces() {
                   </Button>
                 )}
               </div>
+              </div>
+              {listing.dealerRadiusKm != null && (
+                <DealerOffersPanel listingId={listing.id} />
+              )}
             </div>
           ))}
         </div>

@@ -14,3 +14,4 @@ export * from "./blocks";
 export * from "./reports";
 export * from "./pushSubscriptions";
 export * from "./siteSettings";
+export * from "./dealerOffers";

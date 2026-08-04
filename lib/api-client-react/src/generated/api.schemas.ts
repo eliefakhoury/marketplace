@@ -886,6 +886,85 @@ export interface AdminSaveSettingBody {
   value: string;
 }
 
+export type DealerOfferStatus = typeof DealerOfferStatus[keyof typeof DealerOfferStatus];
+
+
+export const DealerOfferStatus = {
+  pending: 'pending',
+  accepted: 'accepted',
+  rejected: 'rejected',
+} as const;
+
+export type DealerOfferDealer = {
+  id?: number;
+  name?: string;
+  logoUrl?: string | null;
+  phone?: string | null;
+  city?: string | null;
+} | null;
+
+export interface DealerOffer {
+  id: number;
+  listingId: number;
+  dealerId: number;
+  /** Offer amount in XOF */
+  amount: number;
+  message?: string | null;
+  status: DealerOfferStatus;
+  createdAt: string;
+  updatedAt?: string;
+  dealer?: DealerOfferDealer;
+}
+
+export interface CreateDealerOfferInput {
+  /**
+     * Offer amount in XOF
+     * @minimum 1
+     */
+  amount: number;
+  /** @maxLength 500 */
+  message?: string;
+}
+
+export type RespondDealerOfferInputStatus = typeof RespondDealerOfferInputStatus[keyof typeof RespondDealerOfferInputStatus];
+
+
+export const RespondDealerOfferInputStatus = {
+  accepted: 'accepted',
+  rejected: 'rejected',
+} as const;
+
+export interface RespondDealerOfferInput {
+  status: RespondDealerOfferInputStatus;
+}
+
+export interface BroadcastListingItem {
+  id: number;
+  title: string;
+  make: string;
+  model: string;
+  year: number;
+  price: number;
+  mileage?: number | null;
+  location: string;
+  vehicleType: string;
+  condition: string;
+  images?: string[];
+  dealerRadiusKm?: number | null;
+  createdAt: string;
+  /** Total number of offers this listing has received */
+  offerCount: number;
+  /** The current dealer's own offer if any */
+  myOffer: DealerOffer | null;
+}
+
+export interface BroadcastListingPage {
+  items: BroadcastListingItem[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 export type GetUserListingsParams = {
 page?: number;
 limit?: number;
@@ -988,6 +1067,11 @@ location?: string;
 };
 
 export type GetDealerListingsParams = {
+page?: number;
+limit?: number;
+};
+
+export type GetBroadcastListingsParams = {
 page?: number;
 limit?: number;
 };

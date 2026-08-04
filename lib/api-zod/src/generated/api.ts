@@ -1163,6 +1163,151 @@ export const RemoveDealerStaffResponse = zod.object({
 
 
 /**
+ * @summary Listings broadcast to dealers (dealerRadiusKm set). Only accessible to approved dealers.
+ */
+export const getBroadcastListingsQueryPageDefault = 1;
+export const getBroadcastListingsQueryLimitDefault = 20;
+
+export const GetBroadcastListingsQueryParams = zod.object({
+  "page": zod.coerce.number().default(getBroadcastListingsQueryPageDefault),
+  "limit": zod.coerce.number().default(getBroadcastListingsQueryLimitDefault)
+})
+
+export const GetBroadcastListingsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "title": zod.string(),
+  "make": zod.string(),
+  "model": zod.string(),
+  "year": zod.number(),
+  "price": zod.number(),
+  "mileage": zod.number().nullish(),
+  "location": zod.string(),
+  "vehicleType": zod.string(),
+  "condition": zod.string(),
+  "images": zod.array(zod.string()).optional(),
+  "dealerRadiusKm": zod.number().nullish(),
+  "createdAt": zod.coerce.date(),
+  "offerCount": zod.number().describe('Total number of offers this listing has received'),
+  "myOffer": zod.object({
+  "id": zod.number(),
+  "listingId": zod.number(),
+  "dealerId": zod.number(),
+  "amount": zod.number().describe('Offer amount in XOF'),
+  "message": zod.string().nullish(),
+  "status": zod.enum(['pending', 'accepted', 'rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date().optional(),
+  "dealer": zod.object({
+  "id": zod.number().optional(),
+  "name": zod.string().optional(),
+  "logoUrl": zod.string().nullish(),
+  "phone": zod.string().nullish(),
+  "city": zod.string().nullish()
+}).nullish()
+}).nullable().describe('The current dealer\'s own offer if any')
+})),
+  "total": zod.number(),
+  "page": zod.number(),
+  "limit": zod.number()
+})
+
+
+/**
+ * @summary Seller views all dealer offers on their listing
+ */
+export const GetDealerOffersParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetDealerOffersResponseItem = zod.object({
+  "id": zod.number(),
+  "listingId": zod.number(),
+  "dealerId": zod.number(),
+  "amount": zod.number().describe('Offer amount in XOF'),
+  "message": zod.string().nullish(),
+  "status": zod.enum(['pending', 'accepted', 'rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date().optional(),
+  "dealer": zod.object({
+  "id": zod.number().optional(),
+  "name": zod.string().optional(),
+  "logoUrl": zod.string().nullish(),
+  "phone": zod.string().nullish(),
+  "city": zod.string().nullish()
+}).nullish()
+})
+export const GetDealerOffersResponse = zod.array(GetDealerOffersResponseItem)
+
+
+/**
+ * @summary Approved dealer submits an offer on a broadcast listing
+ */
+export const CreateDealerOfferParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+export const createDealerOfferBodyMessageMax = 500;
+
+
+
+export const CreateDealerOfferBody = zod.object({
+  "amount": zod.number().min(1).describe('Offer amount in XOF'),
+  "message": zod.string().max(createDealerOfferBodyMessageMax).optional()
+})
+
+export const CreateDealerOfferResponse = zod.object({
+  "id": zod.number(),
+  "listingId": zod.number(),
+  "dealerId": zod.number(),
+  "amount": zod.number().describe('Offer amount in XOF'),
+  "message": zod.string().nullish(),
+  "status": zod.enum(['pending', 'accepted', 'rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date().optional(),
+  "dealer": zod.object({
+  "id": zod.number().optional(),
+  "name": zod.string().optional(),
+  "logoUrl": zod.string().nullish(),
+  "phone": zod.string().nullish(),
+  "city": zod.string().nullish()
+}).nullish()
+})
+
+
+/**
+ * @summary Listing owner accepts or rejects a dealer offer
+ */
+export const RespondDealerOfferParams = zod.object({
+  "id": zod.coerce.number(),
+  "offerId": zod.coerce.number()
+})
+
+export const RespondDealerOfferBody = zod.object({
+  "status": zod.enum(['accepted', 'rejected'])
+})
+
+export const RespondDealerOfferResponse = zod.object({
+  "id": zod.number(),
+  "listingId": zod.number(),
+  "dealerId": zod.number(),
+  "amount": zod.number().describe('Offer amount in XOF'),
+  "message": zod.string().nullish(),
+  "status": zod.enum(['pending', 'accepted', 'rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date().optional(),
+  "dealer": zod.object({
+  "id": zod.number().optional(),
+  "name": zod.string().optional(),
+  "logoUrl": zod.string().nullish(),
+  "phone": zod.string().nullish(),
+  "city": zod.string().nullish()
+}).nullish()
+})
+
+
+/**
  * @summary Pay the 10,000 XOF listing fee to activate a pending listing
  */
 export const PayListingFeeBody = zod.object({

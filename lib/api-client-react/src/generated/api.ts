@@ -34,11 +34,14 @@ import type {
   AdminUpdateReportStatusBody,
   AdminUserUpdate,
   AuthResult,
+  BroadcastListingPage,
   CallSessionResult,
   Conversation,
   ConversationListItem,
+  CreateDealerOfferInput,
   Dealer,
   DealerInput,
+  DealerOffer,
   DealerPage,
   DealerStaffInput,
   DealerStaffMember,
@@ -46,6 +49,7 @@ import type {
   DealerStatusUpdate,
   DealerUpdate,
   ErrorResponse,
+  GetBroadcastListingsParams,
   GetDealerListingsParams,
   GetDealersParams,
   GetListingMakesParams,
@@ -74,6 +78,7 @@ import type {
   PushSubscribeBody,
   RenewListingBody,
   ReportUserInput,
+  RespondDealerOfferInput,
   SendMessageInput,
   SetListingOfferBody,
   SiteSetting,
@@ -2689,6 +2694,313 @@ export const useRemoveDealerStaff = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getRemoveDealerStaffMutationOptions(options));
+    }
+
+export const getGetBroadcastListingsUrl = (params?: GetBroadcastListingsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/listings/broadcast?${stringifiedParams}` : `/api/listings/broadcast`
+}
+
+/**
+ * @summary Listings broadcast to dealers (dealerRadiusKm set). Only accessible to approved dealers.
+ */
+export const getBroadcastListings = async (params?: GetBroadcastListingsParams, options?: Parameters<typeof customFetch>[1]): Promise<BroadcastListingPage> => {
+
+  return customFetch<BroadcastListingPage>(getGetBroadcastListingsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBroadcastListingsQueryKey = (params?: GetBroadcastListingsParams,) => {
+    return [
+    `/api/listings/broadcast`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetBroadcastListingsQueryOptions = <TData = Awaited<ReturnType<typeof getBroadcastListings>>, TError = ErrorType<unknown>>(params?: GetBroadcastListingsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBroadcastListings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBroadcastListingsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBroadcastListings>>> = ({ signal }) => getBroadcastListings(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBroadcastListings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetBroadcastListingsQueryResult = NonNullable<Awaited<ReturnType<typeof getBroadcastListings>>>
+export type GetBroadcastListingsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Listings broadcast to dealers (dealerRadiusKm set). Only accessible to approved dealers.
+ */
+
+export function useGetBroadcastListings<TData = Awaited<ReturnType<typeof getBroadcastListings>>, TError = ErrorType<unknown>>(
+ params?: GetBroadcastListingsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBroadcastListings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetBroadcastListingsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetDealerOffersUrl = (id: number,) => {
+
+
+
+
+  return `/api/listings/${id}/dealer-offers`
+}
+
+/**
+ * @summary Seller views all dealer offers on their listing
+ */
+export const getDealerOffers = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<DealerOffer[]> => {
+
+  return customFetch<DealerOffer[]>(getGetDealerOffersUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDealerOffersQueryKey = (id: number,) => {
+    return [
+    `/api/listings/${id}/dealer-offers`
+    ] as const;
+    }
+
+
+export const getGetDealerOffersQueryOptions = <TData = Awaited<ReturnType<typeof getDealerOffers>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDealerOffers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDealerOffersQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDealerOffers>>> = ({ signal }) => getDealerOffers(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDealerOffers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetDealerOffersQueryResult = NonNullable<Awaited<ReturnType<typeof getDealerOffers>>>
+export type GetDealerOffersQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Seller views all dealer offers on their listing
+ */
+
+export function useGetDealerOffers<TData = Awaited<ReturnType<typeof getDealerOffers>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDealerOffers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetDealerOffersQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateDealerOfferUrl = (id: number,) => {
+
+
+
+
+  return `/api/listings/${id}/dealer-offers`
+}
+
+/**
+ * @summary Approved dealer submits an offer on a broadcast listing
+ */
+export const createDealerOffer = async (id: number,
+    createDealerOfferInput: CreateDealerOfferInput, options?: Parameters<typeof customFetch>[1]): Promise<DealerOffer> => {
+
+  return customFetch<DealerOffer>(getCreateDealerOfferUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(createDealerOfferInput)
+  }
+);}
+
+
+
+
+
+export const getCreateDealerOfferMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDealerOffer>>, TError,{id: number;data: BodyType<CreateDealerOfferInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createDealerOffer>>, TError,{id: number;data: BodyType<CreateDealerOfferInput>}, TContext> => {
+
+const mutationKey = ['createDealerOffer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createDealerOffer>>, {id: number;data: BodyType<CreateDealerOfferInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createDealerOffer(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateDealerOfferMutationResult = NonNullable<Awaited<ReturnType<typeof createDealerOffer>>>
+    export type CreateDealerOfferMutationBody = BodyType<CreateDealerOfferInput>
+    export type CreateDealerOfferMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Approved dealer submits an offer on a broadcast listing
+ */
+export const useCreateDealerOffer = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDealerOffer>>, TError,{id: number;data: BodyType<CreateDealerOfferInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createDealerOffer>>,
+        TError,
+        {id: number;data: BodyType<CreateDealerOfferInput>},
+        TContext
+      > => {
+      return useMutation(getCreateDealerOfferMutationOptions(options));
+    }
+
+export const getRespondDealerOfferUrl = (id: number,
+    offerId: number,) => {
+
+
+
+
+  return `/api/listings/${id}/dealer-offers/${offerId}`
+}
+
+/**
+ * @summary Listing owner accepts or rejects a dealer offer
+ */
+export const respondDealerOffer = async (id: number,
+    offerId: number,
+    respondDealerOfferInput: RespondDealerOfferInput, options?: Parameters<typeof customFetch>[1]): Promise<DealerOffer> => {
+
+  return customFetch<DealerOffer>(getRespondDealerOfferUrl(id,offerId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(respondDealerOfferInput)
+  }
+);}
+
+
+
+
+
+export const getRespondDealerOfferMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof respondDealerOffer>>, TError,{id: number;offerId: number;data: BodyType<RespondDealerOfferInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof respondDealerOffer>>, TError,{id: number;offerId: number;data: BodyType<RespondDealerOfferInput>}, TContext> => {
+
+const mutationKey = ['respondDealerOffer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof respondDealerOffer>>, {id: number;offerId: number;data: BodyType<RespondDealerOfferInput>}> = (props) => {
+          const {id,offerId,data} = props ?? {};
+
+          return  respondDealerOffer(id,offerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RespondDealerOfferMutationResult = NonNullable<Awaited<ReturnType<typeof respondDealerOffer>>>
+    export type RespondDealerOfferMutationBody = BodyType<RespondDealerOfferInput>
+    export type RespondDealerOfferMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Listing owner accepts or rejects a dealer offer
+ */
+export const useRespondDealerOffer = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof respondDealerOffer>>, TError,{id: number;offerId: number;data: BodyType<RespondDealerOfferInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof respondDealerOffer>>,
+        TError,
+        {id: number;offerId: number;data: BodyType<RespondDealerOfferInput>},
+        TContext
+      > => {
+      return useMutation(getRespondDealerOfferMutationOptions(options));
     }
 
 export const getPayListingFeeUrl = () => {

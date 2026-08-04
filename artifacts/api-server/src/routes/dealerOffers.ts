@@ -1,0 +1,110 @@
+import { Router, type IRouter } from "express";
+import { eq, and, desc, count, isNotNull } from "drizzle-orm";
+import {
+  db, dealerOffersTable, dealersTable, listingsTable, usersTable,
+} from "@workspace/db";
+import { CreateDealerOfferBody, RespondDealerOfferBody } from "@workspace/api-zod";
+import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
+
+const router: IRouter = Router();
+
+function formatOffer(
+  offer: typeof dealerOffersTable.$inferSelect,
+  dealer?: typeof dealersTable.$inferSelect | null,
+) {
+  return {
+    ...offer,
+    dealer: dealer
+      ? { id: dealer.id, name: dealer.name, logoUrl: dealer.logoUrl, phone: dealer.phone, city: dealer.city }
+      : null,
+  };
+}
+
+// GET /listings/:id/dealer-offers  — listing owner sees all offers
+router.get("/listings/:listingId/dealer-offers", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const listingId = parseInt(req.params.listingId as string, 10);
+  if (isNaN(listingId)) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  // Only the listing owner may see the offers
+  const [listing] = await db.select().from(listingsTable)
+    .where(and(eq(listingsTable.id, listingId), eq(listingsTable.userId, user.id))).limit(1);
+  if (!listing) { res.status(403).json({ error: "Not your listing" }); return; }
+
+  const rows = await db
+    .select({ offer: dealerOffersTable, dealer: dealersTable })
+    .from(dealerOffersTable)
+    .leftJoin(dealersTable, eq(dealerOffersTable.dealerId, dealersTable.id))
+    .where(eq(dealerOffersTable.listingId, listingId))
+    .orderBy(desc(dealerOffersTable.createdAt));
+
+  res.json(rows.map(r => formatOffer(r.offer, r.dealer)));
+});
+
+// POST /listings/:id/dealer-offers  — approved dealer submits an offer
+router.post("/listings/:listingId/dealer-offers", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const listingId = parseInt(req.params.listingId as string, 10);
+  if (isNaN(listingId)) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  // Must be an approved dealer
+  const [dealer] = await db.select().from(dealersTable)
+    .where(and(eq(dealersTable.userId, user.id), eq(dealersTable.status, "approved"))).limit(1);
+  if (!dealer) { res.status(403).json({ error: "Only approved dealers may submit offers" }); return; }
+
+  // Listing must exist and have dealer broadcast enabled
+  const [listing] = await db.select().from(listingsTable)
+    .where(and(eq(listingsTable.id, listingId), isNotNull(listingsTable.dealerRadiusKm))).limit(1);
+  if (!listing) { res.status(404).json({ error: "Listing not found or not broadcast to dealers" }); return; }
+
+  // Cannot offer on your own listing
+  if (listing.userId === user.id) { res.status(400).json({ error: "Cannot offer on your own listing" }); return; }
+
+  const parsed = CreateDealerOfferBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message }); return; }
+
+  // Upsert: one offer per dealer per listing (update if already exists)
+  const existing = await db.select().from(dealerOffersTable)
+    .where(and(eq(dealerOffersTable.listingId, listingId), eq(dealerOffersTable.dealerId, dealer.id))).limit(1);
+
+  let offer: typeof dealerOffersTable.$inferSelect;
+  if (existing.length) {
+    [offer] = await db.update(dealerOffersTable)
+      .set({ amount: parsed.data.amount, message: parsed.data.message ?? null, status: "pending", updatedAt: new Date() })
+      .where(eq(dealerOffersTable.id, existing[0].id))
+      .returning();
+  } else {
+    [offer] = await db.insert(dealerOffersTable)
+      .values({ listingId, dealerId: dealer.id, amount: parsed.data.amount, message: parsed.data.message ?? null })
+      .returning();
+  }
+
+  res.status(201).json(formatOffer(offer, dealer));
+});
+
+// PATCH /listings/:id/dealer-offers/:offerId  — listing owner accepts/rejects
+router.patch("/listings/:listingId/dealer-offers/:offerId", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const listingId = parseInt(req.params.listingId as string, 10);
+  const offerId   = parseInt(req.params.offerId   as string, 10);
+  if (isNaN(listingId) || isNaN(offerId)) { res.status(400).json({ error: "Invalid params" }); return; }
+
+  // Verify listing ownership
+  const [listing] = await db.select().from(listingsTable)
+    .where(and(eq(listingsTable.id, listingId), eq(listingsTable.userId, user.id))).limit(1);
+  if (!listing) { res.status(403).json({ error: "Not your listing" }); return; }
+
+  const parsed = RespondDealerOfferBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message }); return; }
+
+  const [updated] = await db.update(dealerOffersTable)
+    .set({ status: parsed.data.status, updatedAt: new Date() })
+    .where(and(eq(dealerOffersTable.id, offerId), eq(dealerOffersTable.listingId, listingId)))
+    .returning();
+  if (!updated) { res.status(404).json({ error: "Offer not found" }); return; }
+
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, updated.dealerId)).limit(1);
+  res.json(formatOffer(updated, dealer));
+});
+
+export default router;
