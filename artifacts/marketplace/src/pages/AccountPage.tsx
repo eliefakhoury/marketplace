@@ -1224,10 +1224,9 @@ export default function AccountPage() {
     .filter((o: any) => o.status === 'pending').length;
 
   const tabs: { key: Tab; label: string; icon: React.ElementType; count?: number }[] = [
-    { key: 'annonces',   label: 'Mes annonces',            icon: Edit3,     count: myListings?.total },
-    { key: 'offres',     label: 'Offres concessionnaires', icon: Building2, count: pendingOfferCount || undefined },
-    { key: 'favoris',    label: 'Mes favoris',             icon: Heart,     count: saved?.length },
-    { key: 'parametres', label: 'Paramètres',              icon: Settings },
+    { key: 'annonces', label: 'Mes annonces',            icon: Edit3,     count: myListings?.total },
+    { key: 'offres',   label: 'Offres concessionnaires', icon: Building2, count: pendingOfferCount || undefined },
+    { key: 'favoris',  label: 'Mes favoris',             icon: Heart,     count: saved?.length },
   ];
 
   return (
@@ -1261,26 +1260,27 @@ export default function AccountPage() {
 
       <div className="max-w-6xl mx-auto px-6 py-5 sm:py-8">
 
-        {/* Tab strip */}
+        {/* Tab strip — card/pill style */}
         <div className="overflow-x-auto mb-6">
-          <div className="flex gap-1 border-b border-border">
+          <div className="inline-flex gap-1 bg-muted rounded-xl p-1">
             {tabs.map(tab => {
               const Icon = tab.icon;
+              const isActive = activeTab === tab.key;
               return (
                 <button
                   key={tab.key}
                   onClick={() => setActiveTab(tab.key)}
-                  className={`flex items-center gap-2 px-4 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors -mb-px ${
-                    activeTab === tab.key
-                      ? 'border-primary text-primary'
-                      : 'border-transparent text-muted-foreground hover:text-foreground'
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
+                    isActive
+                      ? 'bg-card text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   <Icon className="w-4 h-4" />
                   {tab.label}
                   {tab.count !== undefined && tab.count > 0 && (
                     <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${
-                      activeTab === tab.key ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
+                      isActive ? 'bg-primary/10 text-primary' : 'bg-background text-muted-foreground'
                     }`}>
                       {tab.count}
                     </span>
