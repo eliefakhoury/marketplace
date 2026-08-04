@@ -147,8 +147,8 @@ export default function SellLandingPage() {
           <div className="rounded-2xl border border-gray-200 bg-white flex flex-col overflow-hidden shadow-sm transition-all duration-300 hover:shadow-xl hover:-translate-y-1 cursor-default">
             <div className="p-5 sm:p-10 flex flex-col flex-1 gap-8">
               <div>
-                <div className="w-14 h-14 rounded-xl bg-blue-100 flex items-center justify-center mb-4">
-                  <Tag className="w-8 h-8 text-blue-600" />
+                <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-4 mx-auto">
+                  <Tag className="w-8 h-8 text-blue-400" />
                 </div>
                 <p className="text-xs font-semibold uppercase tracking-widest text-accent mb-3">Option 1</p>
                 <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground">
@@ -195,8 +195,8 @@ export default function SellLandingPage() {
           <div className="rounded-2xl border border-gray-200 bg-white flex flex-col overflow-hidden shadow-sm transition-all duration-300 hover:shadow-xl hover:-translate-y-1 cursor-default">
             <div className="p-5 sm:p-10 flex flex-col flex-1 gap-8">
               <div>
-                <div className="w-14 h-14 rounded-xl bg-blue-100 flex items-center justify-center mb-4">
-                  <Gavel className="w-8 h-8 text-blue-600" />
+                <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-4 mx-auto">
+                  <Gavel className="w-8 h-8 text-blue-400" />
                 </div>
                 <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3">Option 2</p>
                 <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground">
