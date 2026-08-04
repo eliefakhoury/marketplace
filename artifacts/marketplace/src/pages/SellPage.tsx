@@ -355,9 +355,11 @@ export default function SellPage() {
 
       if (boostEnabled) {
         // Initiate boost payment — redirect to CinetPay (single payment action)
-        const boostTotal = BOOST_PRICES[boostType]?.[boostDays] ?? 0;
+        const boostTotal   = BOOST_PRICES[boostType]?.[boostDays] ?? 0;
+        const publishingFee = feeMap[formData.durationDays] ?? 0;
+        const combinedTotal = boostTotal + publishingFee;
         initiateMobileMoney(
-          { data: { listingId: listing.id, provider: boostProvider as any, phone: boostPhone.trim(), amount: boostTotal, returnUrl: `${window.location.origin}/account?boost_pending=1`, featureType: boostType as any, durationDays: boostDays as any } },
+          { data: { listingId: listing.id, provider: boostProvider as any, phone: boostPhone.trim(), amount: combinedTotal, returnUrl: `${window.location.origin}/account?boost_pending=1`, featureType: boostType as any, durationDays: boostDays as any } },
           {
             onSuccess: (result: any) => { window.location.href = result.redirectUrl; },
             onError: (err: any) => {
@@ -791,13 +793,32 @@ export default function SellPage() {
                     </div>
                   </SectionCard>
 
-                  {/* Total summary */}
-                  <div className="rounded-2xl bg-amber-50 border border-amber-200 px-6 py-4 flex items-center justify-between">
-                    <div>
-                      <p className="text-sm text-muted-foreground">Total boost à payer</p>
-                      <p className="text-xs text-amber-700 mt-0.5">{boostSelected.label} · {boostDays} jours</p>
+                  {/* Total summary — advertising fee + boost */}
+                  <div className="rounded-2xl bg-amber-50 border border-amber-200 overflow-hidden">
+                    <div className="px-5 py-3 space-y-2">
+                      {fee !== undefined && fee > 0 && (
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-amber-800">Frais de publication ({formData.durationDays} jours)</span>
+                          <span className="font-semibold text-amber-800">{new Intl.NumberFormat('fr-FR').format(fee)} FCFA</span>
+                        </div>
+                      )}
+                      {fee !== undefined && fee === 0 && (
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-amber-800">Frais de publication ({formData.durationDays} jours)</span>
+                          <span className="font-semibold text-emerald-700">Gratuit</span>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-amber-800">Boost — {boostSelected.label} · {boostDays} jours</span>
+                        <span className="font-semibold text-amber-800">{new Intl.NumberFormat('fr-FR').format(boostTotal)} FCFA</span>
+                      </div>
                     </div>
-                    <span className="text-2xl font-bold text-amber-700">{new Intl.NumberFormat('fr-FR').format(boostTotal)} FCFA</span>
+                    <div className="border-t border-amber-200 px-5 py-3 flex items-center justify-between bg-amber-100/60">
+                      <p className="font-bold text-amber-900">Total à payer</p>
+                      <span className="text-2xl font-bold text-amber-700">
+                        {new Intl.NumberFormat('fr-FR').format((fee ?? 0) + boostTotal)} FCFA
+                      </span>
+                    </div>
                   </div>
 
                   {/* Payment provider */}
@@ -873,7 +894,7 @@ export default function SellPage() {
                 : allUploading
                   ? <><Loader2 className="w-4 h-4 animate-spin" /> Upload en cours…</>
                   : boostEnabled
-                    ? <><Zap className="w-4 h-4" /> Publier et booster — {new Intl.NumberFormat('fr-FR').format(BOOST_PRICES[boostType]?.[boostDays] ?? 0)} FCFA</>
+                    ? <><Zap className="w-4 h-4" /> Publier et booster — {new Intl.NumberFormat('fr-FR').format((feeMap[formData.durationDays] ?? 0) + (BOOST_PRICES[boostType]?.[boostDays] ?? 0))} FCFA</>
                     : "Publier l'annonce"}
             </Button>
           )}
