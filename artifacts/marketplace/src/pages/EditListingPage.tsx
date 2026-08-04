@@ -373,7 +373,7 @@ export default function EditListingPage() {
           const daysLeft = listing.expiresAt ? Math.ceil((new Date(listing.expiresAt).getTime() - Date.now()) / 86400000) : null;
 
           return (<>
-            <SectionCard title="Réduire le prix" subtitle={`Affiche un badge "Réduit" et le prix barré sur l'annonce. Une seule réduction autorisée par campagne (minimum 5%). Les acheteurs qui ont mis l'annonce en favoris seront notifiés automatiquement.`}>
+            <SectionCard title="Réduire le prix" subtitle={`Affiche un badge "Réduit" et le prix barré sur l'annonce. Une seule réduction autorisée par campagne (minimum 5%). Les acheteurs qui ont mis l'annonce en favoris${isDealer ? ' ainsi que les concessionnaires avec des offres actives' : ''} seront notifiés automatiquement.`}>
               <div className="space-y-4">
                 {hasActiveOffer ? (
                   <div className="rounded-xl bg-muted/60 border px-4 py-3 text-sm space-y-1">
