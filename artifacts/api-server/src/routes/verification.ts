@@ -88,20 +88,27 @@ router.post(
     );
 
     // 2 — Check biometric result.
-    // "accept" / "review" → pass automatically.
-    // "reject" → send to manual admin review rather than hard-blocking the user.
-    const biometricPassed =
-      idResult.decision === "accept" || idResult.decision === "review";
+    // Require IDAnalyzer to accept/review AND a minimum face-compare score of 0.65.
+    // A score below 0.65 (even with decision "accept") is too uncertain to auto-verify.
+    const MIN_FACE_SCORE = 0.65;
+    const score = idResult.biometricScore;
+    const idaDecisionOk = idResult.decision === "accept" || idResult.decision === "review";
+    const scoreTooLow = score !== undefined && score < MIN_FACE_SCORE;
+    const biometricPassed = idaDecisionOk && !scoreTooLow;
+
+    logger.info(
+      { userId: user.id, idaDecision: idResult.decision, score, scoreTooLow, biometricPassed },
+      "Biometric check"
+    );
 
     if (!biometricPassed) {
-      // Save to DB as pending review so an admin can manually approve
-      const reviewReason =
-        idResult.warnings.length > 0
+      const reviewReason = scoreTooLow
+        ? `Face compare score too low: ${score?.toFixed(3)} (minimum ${MIN_FACE_SCORE})`
+        : idResult.warnings.length > 0
           ? idResult.warnings.join("; ")
           : `IDAnalyzer decision: ${idResult.decision}` +
-            (idResult.biometricScore !== undefined
-              ? ` (score: ${idResult.biometricScore})`
-              : "");
+            (score !== undefined ? ` (score: ${score})` : "");
+
       try {
         await db
           .update(usersTable)
@@ -115,14 +122,25 @@ router.post(
         logger.error({ err }, "Failed to save pending review state");
       }
 
-      res.json({
-        verified: false,
-        pendingReview: true,
-        reason: "biometric_failed",
-        message:
-          "Votre vérification est en cours d'examen par notre équipe. " +
-          "Vous recevrez une confirmation dans les 24 heures.",
-      });
+      if (scoreTooLow) {
+        res.json({
+          verified: false,
+          pendingReview: false,
+          reason: "biometric_failed",
+          message:
+            "La correspondance entre votre selfie et votre pièce d'identité est insuffisante. " +
+            "Assurez-vous que votre visage est bien éclairé, centré, et réessayez.",
+        });
+      } else {
+        res.json({
+          verified: false,
+          pendingReview: true,
+          reason: "biometric_failed",
+          message:
+            "Votre vérification est en cours d'examen par notre équipe. " +
+            "Vous recevrez une confirmation dans les 24 heures.",
+        });
+      }
       return;
     }
 
