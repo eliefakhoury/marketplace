@@ -26,7 +26,14 @@ app.use(
   }),
 );
 app.use(cors());
-app.use(express.json());
+// Capture raw body for webhook signature verification (IDAnalyzer, CinetPay, etc.)
+app.use(
+  express.json({
+    verify: (req: import("express").Request & { rawBody?: Buffer }, _res, buf) => {
+      req.rawBody = buf;
+    },
+  })
+);
 app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);

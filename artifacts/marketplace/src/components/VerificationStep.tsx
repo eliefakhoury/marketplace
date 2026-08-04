@@ -176,7 +176,7 @@ export default function VerificationStep({ onStatusChange }: Props) {
           <Loader2 className="w-5 h-5 text-blue-500 animate-spin flex-shrink-0" />
           <div>
             <h3 className="font-semibold text-base">Vérification en cours…</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">En attente de la confirmation SmileID</p>
+            <p className="text-xs text-muted-foreground mt-0.5">En attente de la confirmation ID Analyzer</p>
           </div>
         </div>
         <div className="px-6 py-5 space-y-4">
@@ -242,7 +242,7 @@ export default function VerificationStep({ onStatusChange }: Props) {
           }
         </Button>
         <p className="text-[11px] text-muted-foreground text-center leading-tight">
-          Processus sécurisé fourni par SmileID — vos données ne sont pas partagées avec AutoMoto.
+          Processus sécurisé fourni par ID Analyzer — vos données ne sont pas partagées avec AutoMoto.
         </p>
       </div>
     </div>
