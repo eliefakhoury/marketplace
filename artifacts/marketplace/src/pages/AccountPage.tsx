@@ -706,7 +706,7 @@ function MesAnnonces() {
                     <MapPin className="w-3 h-3" />{listing.location}
                   </span>
                   {listing.dealerRadiusKm != null && (
-                    <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold border border-emerald-200">
+                    <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold border border-red-200">
                       <Building2 className="w-3 h-3" />Concessionnaires · {listing.dealerRadiusKm === 0 ? 'National' : `${listing.dealerRadiusKm} km`}
                     </span>
                   )}
