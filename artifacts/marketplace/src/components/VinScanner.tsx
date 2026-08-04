@@ -42,7 +42,11 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
   const scannedRef = useRef(false);
   const loopRef    = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [mode,    setMode]    = useState<'scan' | 'manual'>('manual');
+  // Mobile/tablet → camera scan first; desktop/laptop → manual entry first
+  const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(
+    typeof navigator !== 'undefined' ? navigator.userAgent : ''
+  );
+  const [mode,    setMode]    = useState<'scan' | 'manual'>(isMobile ? 'scan' : 'manual');
   const [manual,  setManual]  = useState('');
   const [loading, setLoading] = useState(false);
   const [camErr,  setCamErr]  = useState<string | null>(null);
