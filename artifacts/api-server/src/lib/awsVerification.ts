@@ -1,8 +1,8 @@
 import { RekognitionClient, CompareFacesCommand } from "@aws-sdk/client-rekognition";
 import { TextractClient, DetectDocumentTextCommand } from "@aws-sdk/client-textract";
 
-// Both services on us-east-1 — confirmed reachable from this environment.
-const REGION = "us-east-1";
+// Both services on us-east-2 (Ohio) — matches user's active AWS console region.
+const REGION = "us-east-2";
 
 let _rekognition: RekognitionClient | null = null;
 let _textract: TextractClient | null = null;
