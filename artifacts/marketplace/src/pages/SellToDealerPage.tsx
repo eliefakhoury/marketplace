@@ -351,8 +351,12 @@ export default function SellToDealerPage() {
             if (redirectUrl.includes('/dev-complete/')) {
               fetch(redirectUrl, {
                 headers: { Authorization: `Bearer ${token}` },
-              }).finally(() => setLocation('/account'));
+              }).finally(() => {
+                setSubmitting(false);
+                setLocation('/account');
+              });
             } else {
+              // Production: redirect to the real payment gateway
               window.location.href = redirectUrl;
             }
           },
