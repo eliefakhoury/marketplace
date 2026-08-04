@@ -47,6 +47,13 @@ export default function MessagesPage() {
 
   const activeConv = conversations.find((c: any) => c.id === activeId);
 
+  // Auto-select most recent conversation when none is active
+  useEffect(() => {
+    if (!activeId && (conversations as any[]).length > 0) {
+      setLocation(`/messages/${(conversations as any[])[0].id}`);
+    }
+  }, [activeId, (conversations as any[]).length]);
+
   // Mark as read when opening a thread
   useEffect(() => {
     if (activeId) {
