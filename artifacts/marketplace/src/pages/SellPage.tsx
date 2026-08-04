@@ -78,8 +78,8 @@ const STEPS = [
   { n: 1, label: 'Véhicule',     icon: Car         },
   { n: 2, label: 'Photos',       icon: Camera      },
   { n: 3, label: 'Publication',  icon: Tag         },
-  { n: 4, label: 'Boost',        icon: Zap         },
-  { n: 5, label: 'Vérification', icon: ShieldCheck },
+  { n: 4, label: 'Vérification', icon: ShieldCheck },
+  { n: 5, label: 'Boost',        icon: Zap         },
 ];
 
 function StepIndicator({ current }: { current: number }) {
@@ -313,9 +313,9 @@ export default function SellPage() {
     return true;
   };
 
-  const validateStep5 = () => {
+  const validateStep4 = () => {
     if (!identityVerified) {
-      toast({ title: 'Vérification requise', description: 'Veuillez vérifier votre identité avant de publier.', variant: 'destructive' });
+      toast({ title: 'Vérification requise', description: 'Veuillez vérifier votre identité avant de continuer.', variant: 'destructive' });
       return false;
     }
     return true;
@@ -324,6 +324,7 @@ export default function SellPage() {
   const handleNext = () => {
     if (step === 1 && !validateStep1()) return;
     if (step === 3 && !validateStep3()) return;
+    if (step === 4 && !validateStep4()) return;
     setStep(s => Math.min(s + 1, TOTAL_STEPS));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -331,7 +332,6 @@ export default function SellPage() {
 
   const handleSubmit = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
-    if (!validateStep5()) return;
     if (allUploading) { toast({ title: 'Upload en cours', description: 'Veuillez attendre la fin des uploads', variant: 'destructive' }); return; }
     if (boostEnabled && !boostProvider) { toast({ title: 'Opérateur requis', description: 'Choisissez votre opérateur mobile money pour le boost.', variant: 'destructive' }); return; }
     if (boostEnabled && !boostPhone.trim()) { toast({ title: 'Numéro requis', description: 'Entrez votre numéro mobile money pour le boost.', variant: 'destructive' }); return; }
@@ -771,8 +771,8 @@ export default function SellPage() {
           </>
         )}
 
-        {/* ══ STEP 4 — BOOST ═══════════════════════════════════════════ */}
-        {step === 4 && (() => {
+        {/* ══ STEP 5 — BOOST ═══════════════════════════════════════════ */}
+        {step === 5 && (() => {
           const boostTotal    = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0), 0);
           const availablePM   = PAYMENT_METHODS.filter(m => m.available);
           const unavailablePM = PAYMENT_METHODS.filter(m => !m.available);
@@ -930,8 +930,8 @@ export default function SellPage() {
           );
         })()}
 
-        {/* ══ STEP 5 — VÉRIFICATION ════════════════════════════════════ */}
-        {step === 5 && (
+        {/* ══ STEP 4 — VÉRIFICATION ════════════════════════════════════ */}
+        {step === 4 && (
           <VerificationStep onStatusChange={(canProceed) => setIdentityVerified(canProceed)} />
         )}
 
@@ -952,14 +952,14 @@ export default function SellPage() {
           )}
           {step === 5 && (
             <Button type="button" onClick={handleSubmit}
-              className="flex-1 h-11 text-base gap-2 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
-              disabled={!identityVerified || submitting || allUploading}>
-              {submitting
-                ? <><Loader2 className="w-4 h-4 animate-spin" /> Publication en cours…</>
+              className={`flex-1 h-11 text-base gap-2 ${boostEnabled ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-accent text-accent-foreground hover:bg-accent/90 border-transparent'}`}
+              disabled={submitting || boostPending || allUploading}>
+              {(submitting || boostPending)
+                ? <><Loader2 className="w-4 h-4 animate-spin" /> {boostEnabled ? 'Redirection vers le paiement…' : 'Publication en cours…'}</>
                 : allUploading
                   ? <><Loader2 className="w-4 h-4 animate-spin" /> Upload en cours…</>
-                  : !identityVerified
-                    ? 'Vérifiez votre identité ci-dessus'
+                  : boostEnabled
+                    ? <><Zap className="w-4 h-4" /> Publier et booster — {new Intl.NumberFormat('fr-FR').format((feeMap[formData.durationDays] ?? 0) + Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0), 0))} FCFA</>
                     : "Publier l'annonce"}
             </Button>
           )}

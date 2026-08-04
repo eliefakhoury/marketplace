@@ -52,8 +52,8 @@ const STEPS = [
   { n: 1, label: 'Véhicule',       icon: Car          },
   { n: 2, label: 'Photos',         icon: Camera       },
   { n: 3, label: 'Prix & Détails', icon: Tag          },
-  { n: 4, label: 'Confirmation',   icon: CheckCircle2 },
-  { n: 5, label: 'Vérification',   icon: ShieldCheck  },
+  { n: 4, label: 'Vérification',   icon: ShieldCheck  },
+  { n: 5, label: 'Confirmation',   icon: CheckCircle2 },
 ];
 
 // ── Step indicator ──────────────────────────────────────────────────────────
@@ -274,9 +274,9 @@ export default function SellToDealerPage() {
     return true;
   };
 
-  const validateStep5 = () => {
+  const validateStep4 = () => {
     if (!identityVerified) {
-      toast({ title: 'Vérification requise', description: 'Veuillez vérifier votre identité avant de publier.', variant: 'destructive' });
+      toast({ title: 'Vérification requise', description: 'Veuillez vérifier votre identité avant de continuer.', variant: 'destructive' });
       return false;
     }
     return true;
@@ -285,6 +285,7 @@ export default function SellToDealerPage() {
   const handleNext = () => {
     if (step === 1 && !validateStep1()) return;
     if (step === 3 && !validateStep3()) return;
+    if (step === 4 && !validateStep4()) return;
     setStep(s => Math.min(s + 1, TOTAL_STEPS));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -292,7 +293,6 @@ export default function SellToDealerPage() {
 
   const handleSubmit = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
-    if (!validateStep5()) return;
     if (!radiusChosen) { toast({ title: 'Rayon requis', description: 'Veuillez choisir un rayon de diffusion', variant: 'destructive' }); return; }
     if (!radiusProvider) { toast({ title: 'Opérateur requis', description: 'Choisissez votre opérateur mobile money', variant: 'destructive' }); return; }
     if (!radiusPhone.trim()) { toast({ title: 'Numéro requis', description: 'Entrez votre numéro mobile money', variant: 'destructive' }); return; }
@@ -680,8 +680,8 @@ export default function SellToDealerPage() {
           </>
         )}
 
-        {/* ══ STEP 4 — RAYON & PAIEMENT ════════════════════════════════ */}
-        {step === 4 && (() => {
+        {/* ══ STEP 5 — RAYON & PAIEMENT ════════════════════════════════ */}
+        {step === 5 && (() => {
           const selectedOpt = RADIUS_OPTIONS.find(o => o.km === selectedRadius);
           const availablePM   = PAYMENT_METHODS.filter(m => m.available);
           const unavailablePM = PAYMENT_METHODS.filter(m => !m.available);
@@ -772,8 +772,8 @@ export default function SellToDealerPage() {
           );
         })()}
 
-        {/* ══ STEP 5 — VÉRIFICATION ════════════════════════════════════ */}
-        {step === 5 && (
+        {/* ══ STEP 4 — VÉRIFICATION ════════════════════════════════════ */}
+        {step === 4 && (
           <VerificationStep onStatusChange={(canProceed) => setIdentityVerified(canProceed)} />
         )}
 
@@ -792,19 +792,23 @@ export default function SellToDealerPage() {
               Continuer <ChevronRight className="w-4 h-4" />
             </Button>
           )}
-          {step === 5 && (
-            <Button type="button" onClick={handleSubmit}
-              className="flex-1 h-11 text-base gap-2 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
-              disabled={!identityVerified || submitting || allUploading}>
-              {submitting
-                ? <><Loader2 className="w-4 h-4 animate-spin" /> Envoi en cours…</>
-                : allUploading
-                  ? <><Loader2 className="w-4 h-4 animate-spin" /> Upload en cours…</>
-                  : !identityVerified
-                    ? 'Vérifiez votre identité ci-dessus'
-                    : <><Building2 className="w-4 h-4" /> Confirmer et payer</>}
-            </Button>
-          )}
+          {step === 5 && (() => {
+            const selectedOpt = RADIUS_OPTIONS.find(o => o.km === selectedRadius);
+            return (
+              <Button type="button" onClick={handleSubmit}
+                className="flex-1 h-11 text-base gap-2 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
+                disabled={submitting || paymentPending || allUploading || !radiusChosen}>
+                {(submitting || paymentPending)
+                  ? <><Loader2 className="w-4 h-4 animate-spin" /> Redirection vers le paiement…</>
+                  : allUploading
+                    ? <><Loader2 className="w-4 h-4 animate-spin" /> Upload en cours…</>
+                    : !radiusChosen
+                      ? 'Choisissez un rayon ci-dessus'
+                      : <><Building2 className="w-4 h-4" /> Payer — {selectedOpt?.price.toLocaleString('fr-FR')} FCFA</>
+                }
+              </Button>
+            );
+          })()}
         </div>
       </div>
 
