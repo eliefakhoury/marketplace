@@ -62,40 +62,45 @@ export default function SellLandingPage() {
       </div>
 
       {/* ── Two selling-option cards ──────────────────────────────────── */}
-      <section className="py-14 px-6">
-        <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6">
+      <section className="py-16 px-6">
+        <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
 
           {/* Card 1 — Advertise */}
-          <div className="rounded-2xl border bg-background shadow-sm flex flex-col overflow-hidden">
-            {/* Coloured top strip */}
-            <div className="h-2 bg-accent" />
-            <div className="p-7 flex flex-col flex-1 gap-5">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-accent mb-1">Option 1</p>
-                <h2 className="text-xl font-bold leading-snug">Advertise for the best price</h2>
-                <p className="text-muted-foreground text-sm mt-1">Create an advert and sell for more money</p>
-              </div>
+          <div className="rounded-3xl border-2 border-accent/30 bg-background shadow-md flex flex-col overflow-hidden">
+            {/* Accent header band */}
+            <div className="bg-accent/10 px-10 pt-10 pb-8 border-b border-accent/20">
+              <p className="text-xs font-bold uppercase tracking-widest text-accent mb-3">Option 1</p>
+              <h2 className="text-2xl font-extrabold leading-tight text-foreground">Advertise for the best price</h2>
+              <p className="text-muted-foreground text-base mt-2">Create an advert and sell for more money</p>
+            </div>
 
-              <ul className="space-y-2.5 flex-1">
-                <li className="flex gap-2.5 items-start text-sm">
-                  <Check className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
-                  <span>Advertise to over 9.5 million people each month — 3.5× more than our competitors*</span>
+            {/* Body */}
+            <div className="px-10 py-8 flex flex-col flex-1 gap-8">
+              <ul className="space-y-4 flex-1">
+                <li className="flex gap-3 items-start">
+                  <span className="mt-1 w-5 h-5 rounded-full bg-accent flex items-center justify-center flex-shrink-0">
+                    <Check className="w-3 h-3 text-accent-foreground" />
+                  </span>
+                  <span className="text-sm leading-relaxed">Advertise to over 9.5 million people each month — 3.5× more than our competitors*</span>
                 </li>
-                <li className="flex gap-2.5 items-start text-sm">
-                  <Check className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
-                  <span>Sell on your terms, for an offer you like</span>
+                <li className="flex gap-3 items-start">
+                  <span className="mt-1 w-5 h-5 rounded-full bg-accent flex items-center justify-center flex-shrink-0">
+                    <Check className="w-3 h-3 text-accent-foreground" />
+                  </span>
+                  <span className="text-sm leading-relaxed">Sell on your terms, for an offer you like</span>
                 </li>
               </ul>
 
-              <div className="flex flex-col gap-2 pt-2">
+              <div className="flex flex-col gap-3">
                 <Button
-                  className="w-full bg-accent text-accent-foreground hover:bg-accent/90"
+                  size="lg"
+                  className="w-full h-12 text-base bg-accent text-accent-foreground hover:bg-accent/90 rounded-xl"
                   onClick={() => setLocation('/sell/formulaire')}
                 >
                   Start an advert
                 </Button>
                 <button
-                  className="flex items-center justify-center gap-1 text-sm text-accent hover:underline font-medium"
+                  className="flex items-center justify-center gap-1 text-sm text-accent hover:underline font-semibold py-1"
                   onClick={() => setLocation('/sell/formulaire')}
                 >
                   See advertising prices <ChevronRight className="w-4 h-4" />
@@ -105,36 +110,42 @@ export default function SellLandingPage() {
           </div>
 
           {/* Card 2 — Sell to dealers */}
-          <div className="rounded-2xl border bg-background shadow-sm flex flex-col overflow-hidden">
-            <div className="h-2 bg-foreground" />
-            <div className="p-7 flex flex-col flex-1 gap-5">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-1">Option 2</p>
-                <h2 className="text-xl font-bold leading-snug">Sell fast to dealers for free</h2>
-                <p className="text-muted-foreground text-sm mt-1">Sell in as little as 48 hours**</p>
-              </div>
+          <div className="rounded-3xl border-2 border-border bg-background shadow-md flex flex-col overflow-hidden">
+            {/* Dark header band */}
+            <div className="bg-foreground px-10 pt-10 pb-8">
+              <p className="text-xs font-bold uppercase tracking-widest text-white/50 mb-3">Option 2</p>
+              <h2 className="text-2xl font-extrabold leading-tight text-white">Sell fast to dealers for free</h2>
+              <p className="text-white/60 text-base mt-2">Sell in as little as 48 hours**</p>
+            </div>
 
-              <ul className="space-y-2.5 flex-1">
-                <li className="flex gap-2.5 items-start text-sm">
-                  <Check className="w-4 h-4 text-foreground mt-0.5 flex-shrink-0" />
-                  <span>Let thousands of verified dealers make their highest offer for your vehicle</span>
+            {/* Body */}
+            <div className="px-10 py-8 flex flex-col flex-1 gap-8">
+              <ul className="space-y-4 flex-1">
+                <li className="flex gap-3 items-start">
+                  <span className="mt-1 w-5 h-5 rounded-full bg-foreground flex items-center justify-center flex-shrink-0">
+                    <Check className="w-3 h-3 text-background" />
+                  </span>
+                  <span className="text-sm leading-relaxed">Let thousands of verified dealers make their highest offer for your vehicle</span>
                 </li>
-                <li className="flex gap-2.5 items-start text-sm">
-                  <Check className="w-4 h-4 text-foreground mt-0.5 flex-shrink-0" />
-                  <span>Free collection and same-day payment</span>
+                <li className="flex gap-3 items-start">
+                  <span className="mt-1 w-5 h-5 rounded-full bg-foreground flex items-center justify-center flex-shrink-0">
+                    <Check className="w-3 h-3 text-background" />
+                  </span>
+                  <span className="text-sm leading-relaxed">Free collection and same-day payment</span>
                 </li>
               </ul>
 
-              <div className="flex flex-col gap-2 pt-2">
+              <div className="flex flex-col gap-3">
                 <Button
+                  size="lg"
                   variant="outline"
-                  className="w-full border-foreground text-foreground hover:bg-foreground hover:text-background"
+                  className="w-full h-12 text-base border-2 border-foreground text-foreground hover:bg-foreground hover:text-background rounded-xl transition-colors"
                   onClick={() => setLocation('/dealers')}
                 >
                   Sell for free
                 </Button>
                 <button
-                  className="flex items-center justify-center gap-1 text-sm text-foreground hover:underline font-medium"
+                  className="flex items-center justify-center gap-1 text-sm text-foreground hover:underline font-semibold py-1"
                   onClick={() => setLocation('/dealers')}
                 >
                   Learn more about selling to a dealer <ChevronRight className="w-4 h-4" />
