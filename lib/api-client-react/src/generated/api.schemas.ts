@@ -855,6 +855,17 @@ export interface AdminStats {
   listingsByType?: AdminStatsListingsByTypeItem[];
 }
 
+export interface SiteSetting {
+  key: string;
+  value: string;
+  updatedAt?: string;
+}
+
+export interface AdminSaveSettingBody {
+  /** @minLength 1 */
+  value: string;
+}
+
 export type GetUserListingsParams = {
 page?: number;
 limit?: number;

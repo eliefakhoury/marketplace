@@ -1775,6 +1775,75 @@ export const AdminGetStatsResponse = zod.object({
 
 
 /**
+ * @summary Get a public site setting by key
+ */
+export const GetSiteSettingParams = zod.object({
+  "key": zod.coerce.string()
+})
+
+export const GetSiteSettingResponse = zod.object({
+  "key": zod.string(),
+  "value": zod.string(),
+  "updatedAt": zod.string().optional()
+})
+
+
+/**
+ * @summary Admin — get presigned URL to upload a setting image
+ */
+
+
+
+
+
+
+export const AdminRequestSettingUploadUrlBody = zod.object({
+  "name": zod.string().min(1),
+  "size": zod.number().min(1),
+  "contentType": zod.string().min(1),
+  "listingId": zod.number().min(1).optional().describe('Optional listing ID — when provided the file is stored under a listing-scoped path (listings\/{id}\/uploads\/{uuid}) so the server can verify ownership before deleting removed images. The caller must own the listing.\n')
+})
+
+
+
+
+
+
+
+export const AdminRequestSettingUploadUrlResponse = zod.object({
+  "uploadURL": zod.string(),
+  "objectPath": zod.string(),
+  "metadata": zod.object({
+  "name": zod.string().min(1),
+  "size": zod.number().min(1),
+  "contentType": zod.string().min(1),
+  "listingId": zod.number().min(1).optional().describe('Optional listing ID — when provided the file is stored under a listing-scoped path (listings\/{id}\/uploads\/{uuid}) so the server can verify ownership before deleting removed images. The caller must own the listing.\n')
+}).optional()
+})
+
+
+/**
+ * @summary Admin — save a site setting value
+ */
+export const AdminSaveSettingParams = zod.object({
+  "key": zod.coerce.string()
+})
+
+
+
+
+export const AdminSaveSettingBody = zod.object({
+  "value": zod.string().min(1)
+})
+
+export const AdminSaveSettingResponse = zod.object({
+  "key": zod.string(),
+  "value": zod.string(),
+  "updatedAt": zod.string().optional()
+})
+
+
+/**
  * @summary Request a presigned URL for file upload
  */
 

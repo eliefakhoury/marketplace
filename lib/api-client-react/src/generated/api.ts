@@ -28,6 +28,7 @@ import type {
   AdminGetReports200,
   AdminGetReportsParams,
   AdminGetUsersParams,
+  AdminSaveSettingBody,
   AdminStats,
   AdminUpdateListingFeesBody,
   AdminUpdateReportStatusBody,
@@ -75,6 +76,7 @@ import type {
   ReportUserInput,
   SendMessageInput,
   SetListingOfferBody,
+  SiteSetting,
   StartConversationInput,
   SuccessResponse,
   UnsubscribePushBody,
@@ -4415,6 +4417,226 @@ export function useAdminGetStats<TData = Awaited<ReturnType<typeof adminGetStats
 
 
 
+
+export const getGetSiteSettingUrl = (key: string,) => {
+
+
+
+
+  return `/api/settings/${key}`
+}
+
+/**
+ * @summary Get a public site setting by key
+ */
+export const getSiteSetting = async (key: string, options?: Parameters<typeof customFetch>[1]): Promise<SiteSetting> => {
+
+  return customFetch<SiteSetting>(getGetSiteSettingUrl(key),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSiteSettingQueryKey = (key: string,) => {
+    return [
+    `/api/settings/${key}`
+    ] as const;
+    }
+
+
+export const getGetSiteSettingQueryOptions = <TData = Awaited<ReturnType<typeof getSiteSetting>>, TError = ErrorType<void>>(key: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSiteSetting>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSiteSettingQueryKey(key);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSiteSetting>>> = ({ signal }) => getSiteSetting(key, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: key !== null && key !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSiteSetting>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSiteSettingQueryResult = NonNullable<Awaited<ReturnType<typeof getSiteSetting>>>
+export type GetSiteSettingQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get a public site setting by key
+ */
+
+export function useGetSiteSetting<TData = Awaited<ReturnType<typeof getSiteSetting>>, TError = ErrorType<void>>(
+ key: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSiteSetting>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSiteSettingQueryOptions(key,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAdminRequestSettingUploadUrlUrl = () => {
+
+
+
+
+  return `/api/admin/settings/upload-url`
+}
+
+/**
+ * @summary Admin — get presigned URL to upload a setting image
+ */
+export const adminRequestSettingUploadUrl = async (uploadUrlRequest: UploadUrlRequest, options?: Parameters<typeof customFetch>[1]): Promise<UploadUrlResponse> => {
+
+  return customFetch<UploadUrlResponse>(getAdminRequestSettingUploadUrlUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(uploadUrlRequest)
+  }
+);}
+
+
+
+
+
+export const getAdminRequestSettingUploadUrlMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminRequestSettingUploadUrl>>, TError,{data: BodyType<UploadUrlRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminRequestSettingUploadUrl>>, TError,{data: BodyType<UploadUrlRequest>}, TContext> => {
+
+const mutationKey = ['adminRequestSettingUploadUrl'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminRequestSettingUploadUrl>>, {data: BodyType<UploadUrlRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  adminRequestSettingUploadUrl(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminRequestSettingUploadUrlMutationResult = NonNullable<Awaited<ReturnType<typeof adminRequestSettingUploadUrl>>>
+    export type AdminRequestSettingUploadUrlMutationBody = BodyType<UploadUrlRequest>
+    export type AdminRequestSettingUploadUrlMutationError = ErrorType<void>
+
+    /**
+ * @summary Admin — get presigned URL to upload a setting image
+ */
+export const useAdminRequestSettingUploadUrl = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminRequestSettingUploadUrl>>, TError,{data: BodyType<UploadUrlRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminRequestSettingUploadUrl>>,
+        TError,
+        {data: BodyType<UploadUrlRequest>},
+        TContext
+      > => {
+      return useMutation(getAdminRequestSettingUploadUrlMutationOptions(options));
+    }
+
+export const getAdminSaveSettingUrl = (key: string,) => {
+
+
+
+
+  return `/api/admin/settings/${key}`
+}
+
+/**
+ * @summary Admin — save a site setting value
+ */
+export const adminSaveSetting = async (key: string,
+    adminSaveSettingBody: AdminSaveSettingBody, options?: Parameters<typeof customFetch>[1]): Promise<SiteSetting> => {
+
+  return customFetch<SiteSetting>(getAdminSaveSettingUrl(key),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(adminSaveSettingBody)
+  }
+);}
+
+
+
+
+
+export const getAdminSaveSettingMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSaveSetting>>, TError,{key: string;data: BodyType<AdminSaveSettingBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminSaveSetting>>, TError,{key: string;data: BodyType<AdminSaveSettingBody>}, TContext> => {
+
+const mutationKey = ['adminSaveSetting'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminSaveSetting>>, {key: string;data: BodyType<AdminSaveSettingBody>}> = (props) => {
+          const {key,data} = props ?? {};
+
+          return  adminSaveSetting(key,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminSaveSettingMutationResult = NonNullable<Awaited<ReturnType<typeof adminSaveSetting>>>
+    export type AdminSaveSettingMutationBody = BodyType<AdminSaveSettingBody>
+    export type AdminSaveSettingMutationError = ErrorType<void>
+
+    /**
+ * @summary Admin — save a site setting value
+ */
+export const useAdminSaveSetting = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminSaveSetting>>, TError,{key: string;data: BodyType<AdminSaveSettingBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminSaveSetting>>,
+        TError,
+        {key: string;data: BodyType<AdminSaveSettingBody>},
+        TContext
+      > => {
+      return useMutation(getAdminSaveSettingMutationOptions(options));
+    }
 
 export const getRequestUploadUrlUrl = () => {
 

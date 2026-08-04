@@ -1,13 +1,14 @@
 import { Router, type IRouter } from "express";
 import { eq, and, ilike, desc, count, sum, gte } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { db, listingsTable, usersTable, dealersTable, paymentsTable, listingFeesTable, reportsTable } from "@workspace/db";
+import { db, listingsTable, usersTable, dealersTable, paymentsTable, listingFeesTable, reportsTable, siteSettingsTable } from "@workspace/db";
 import {
   AdminUpdateListingStatusBody,
   AdminUpdateUserBody,
   AdminUpdateDealerStatusBody,
 } from "@workspace/api-zod";
 import { requireAdmin, requireAuth, AuthenticatedRequest } from "../middlewares/auth";
+import { ObjectStorageService } from "../lib/objectStorage";
 import { sendPushToUser } from "../lib/pushNotifications";
 import { sendWebPushToUser } from "../lib/webPush";
 import { sendSms } from "../lib/twilio";
@@ -479,6 +480,42 @@ router.post("/admin/boosts/:id/reject", requireAdmin, async (req, res): Promise<
     durationDays:  parseInt(updated.externalRef ?? '7', 10),
     createdAt:     updated.createdAt,
   });
+});
+
+// ── SITE SETTINGS ─────────────────────────────────────────────────────────────
+
+// GET /settings/:key  (public — no auth required)
+router.get("/settings/:key", async (req, res): Promise<void> => {
+  const { key } = req.params;
+  const [row] = await db.select().from(siteSettingsTable).where(eq(siteSettingsTable.key, key)).limit(1);
+  if (!row) { res.status(404).json({ error: "Not found" }); return; }
+  res.json({ key: row.key, value: row.value, updatedAt: row.updatedAt });
+});
+
+// POST /admin/settings/upload-url  (admin only — get presigned upload URL)
+router.post("/admin/settings/upload-url", requireAdmin, async (req, res): Promise<void> => {
+  const { name, size, contentType } = req.body ?? {};
+  if (!name || !size || !contentType) { res.status(400).json({ error: "name, size, contentType required" }); return; }
+  try {
+    const storage = new ObjectStorageService();
+    const uploadURL = await storage.getObjectEntityUploadURLForSubPath(`settings/hero/${Date.now()}`);
+    const objectPath = storage.normalizeObjectEntityPath(uploadURL.split('?')[0]);
+    res.json({ uploadURL, objectPath, metadata: { name, size, contentType } });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to generate upload URL" });
+  }
+});
+
+// PUT /admin/settings/:key  (admin only — save setting value)
+router.put("/admin/settings/:key", requireAdmin, async (req, res): Promise<void> => {
+  const { key } = req.params;
+  const { value } = req.body ?? {};
+  if (!value) { res.status(400).json({ error: "value required" }); return; }
+  const [row] = await db.insert(siteSettingsTable)
+    .values({ key, value, updatedAt: new Date() })
+    .onConflictDoUpdate({ target: siteSettingsTable.key, set: { value, updatedAt: new Date() } })
+    .returning();
+  res.json({ key: row.key, value: row.value, updatedAt: row.updatedAt });
 });
 
 export default router;

@@ -1336,6 +1336,80 @@ paths:
               schema:
                 $ref: "#/components/schemas/AdminStats"
 
+  # ── SITE SETTINGS ────────────────────────────────────────────────────────
+  /settings/{key}:
+    get:
+      operationId: getSiteSetting
+      tags: [admin]
+      summary: Get a public site setting by key
+      parameters:
+        - in: path
+          name: key
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Setting value
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteSetting"
+        "404":
+          description: Setting not found
+
+  /admin/settings/upload-url:
+    post:
+      operationId: adminRequestSettingUploadUrl
+      tags: [admin]
+      summary: Admin — get presigned URL to upload a setting image
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadUrlRequest"
+      responses:
+        "200":
+          description: Presigned upload URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadUrlResponse"
+        "403":
+          description: Admin only
+
+  /admin/settings/{key}:
+    put:
+      operationId: adminSaveSetting
+      tags: [admin]
+      summary: Admin — save a site setting value
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: key
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminSaveSettingBody"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteSetting"
+        "403":
+          description: Admin only
+
   /storage/uploads/request-url:
     post:
       tags: [storage]
@@ -2526,3 +2600,23 @@ components:
                 type: string
               count:
                 type: number
+
+    # ── SITE SETTINGS SCHEMAS ─────────────────────────────────────────────
+    SiteSetting:
+      type: object
+      required: [key, value]
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+        updatedAt:
+          type: string
+
+    AdminSaveSettingBody:
+      type: object
+      required: [value]
+      properties:
+        value:
+          type: string
+          minLength: 1

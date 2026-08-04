@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useLocation } from 'wouter';
 import {
@@ -8,17 +8,20 @@ import {
   useAdminGetBoosts,
   useAdminApproveBoost,
   useAdminRejectBoost,
+  useAdminRequestSettingUploadUrl,
+  useAdminSaveSetting,
+  useGetSiteSetting,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import {
   Shield, Flag, Ban, CheckCircle, XCircle, User,
-  Zap, Star, TrendingUp, Clock, CheckCircle2,
+  Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush,
 } from 'lucide-react';
 
 type ReportStatus = 'pending' | 'reviewed' | 'dismissed';
-type AdminTab = 'boosts' | 'reports';
+type AdminTab = 'boosts' | 'reports' | 'appearance';
 
 const PROVIDER_LABELS: Record<string, string> = {
   wave:         'Wave',
@@ -34,6 +37,108 @@ const FEATURE_CONFIG = {
   sponsored_banner: { label: 'À la une',      Icon: Star,       color: 'bg-amber-100 text-amber-700' },
   top_category:     { label: 'Top catégorie', Icon: TrendingUp, color: 'bg-blue-100 text-blue-700'   },
 };
+
+// ── Appearance tab ────────────────────────────────────────────────────────────
+function AppearancePanel() {
+  const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const { data: current, refetch } = useGetSiteSetting('sell-dialog-hero', {
+    query: { retry: false },
+  }) as any;
+
+  const requestUrl = useAdminRequestSettingUploadUrl();
+  const saveSetting = useAdminSaveSetting();
+
+  const heroUrl = current?.value
+    ? `/api/storage/objects/${current.value.replace(/^\/objects\//, '')}`
+    : null;
+
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast({ title: 'Fichier invalide', description: 'Choisissez une image (JPG, PNG, WebP…)', variant: 'destructive' });
+      return;
+    }
+    setUploading(true);
+    try {
+      // 1. Get presigned upload URL
+      const { uploadURL, objectPath } = await new Promise<{ uploadURL: string; objectPath: string }>((resolve, reject) => {
+        requestUrl.mutate(
+          { data: { name: file.name, size: file.size, contentType: file.type } },
+          { onSuccess: resolve, onError: reject },
+        );
+      });
+
+      // 2. PUT file to GCS presigned URL
+      const putRes = await fetch(uploadURL, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      });
+      if (!putRes.ok) throw new Error('Upload failed');
+
+      // 3. Save objectPath as the setting
+      await new Promise<void>((resolve, reject) => {
+        saveSetting.mutate(
+          { key: 'sell-dialog-hero', data: { value: objectPath } },
+          { onSuccess: () => resolve(), onError: reject },
+        );
+      });
+
+      toast({ title: 'Image enregistrée ✓', description: 'L\'image apparaîtra en haut du formulaire "Déposer une annonce".' });
+      refetch();
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible d\'uploader l\'image.', variant: 'destructive' });
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  }
+
+  return (
+    <div className="space-y-6 max-w-lg">
+      <div>
+        <h3 className="font-semibold mb-1">Image hero — Déposer une annonce</h3>
+        <p className="text-sm text-muted-foreground">
+          Apparaît en haut du formulaire de dépôt d'annonce. Recommandé : 1200 × 300 px, format JPG ou WebP.
+        </p>
+      </div>
+
+      {/* Current image preview */}
+      {heroUrl ? (
+        <div className="rounded-xl overflow-hidden border">
+          <img src={heroUrl} alt="Hero actuel" className="w-full object-cover max-h-40" />
+        </div>
+      ) : (
+        <div className="rounded-xl border-2 border-dashed border-border flex items-center justify-center h-32 text-sm text-muted-foreground">
+          Aucune image configurée
+        </div>
+      )}
+
+      {/* Upload button */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleFileChange}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        className="gap-2"
+        disabled={uploading}
+        onClick={() => fileInputRef.current?.click()}
+      >
+        {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />}
+        {uploading ? 'Upload en cours…' : heroUrl ? 'Remplacer l\'image' : 'Choisir une image'}
+      </Button>
+    </div>
+  );
+}
 
 // ── Boosts tab ────────────────────────────────────────────────────────────────
 function BoostsPanel() {
@@ -321,10 +426,21 @@ export default function AdminPage() {
         >
           <Flag className="w-4 h-4" />Signalements
         </button>
+        <button
+          onClick={() => setTab('appearance')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px ${
+            tab === 'appearance'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Paintbrush className="w-4 h-4" />Apparence
+        </button>
       </div>
 
-      {tab === 'boosts'  && <BoostsPanel />}
-      {tab === 'reports' && <ReportsPanel />}
+      {tab === 'boosts'     && <BoostsPanel />}
+      {tab === 'reports'    && <ReportsPanel />}
+      {tab === 'appearance' && <AppearancePanel />}
     </div>
   );
 }

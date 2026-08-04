@@ -1,6 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useLocation } from 'wouter';
-import { useCreateListing } from '@workspace/api-client-react';
+import { useCreateListing, useGetSiteSetting } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -67,6 +67,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
   const { toast } = useToast();
   const { isAuthenticated } = useAuth();
   const createListing = useCreateListing();
+  const { data: heroBanner } = useGetSiteSetting('sell-dialog-hero');
 
   const [formData, setFormData] = useState({
     make: '', model: '',
@@ -234,6 +235,17 @@ export default function SellModal({ open, onClose }: SellModalProps) {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-3xl w-full p-0 gap-0 overflow-hidden max-h-[90vh] flex flex-col">
+        {/* Hero banner (admin-configurable) */}
+        {heroBanner?.value && (
+          <div className="flex-shrink-0 overflow-hidden">
+            <img
+              src={`/api/storage/objects/${heroBanner.value.replace(/^\/objects\//, '')}`}
+              alt=""
+              className="w-full object-cover max-h-36"
+            />
+          </div>
+        )}
+
         {/* Header */}
         <DialogHeader className="px-6 pt-6 pb-4 border-b flex-shrink-0">
           <DialogTitle className="text-xl font-bold">Déposer une annonce</DialogTitle>
