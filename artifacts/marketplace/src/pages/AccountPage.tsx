@@ -1197,6 +1197,8 @@ export default function AccountPage() {
     const t = p.get('tab');
     if (t && (['annonces','offres','favoris','parametres'] as string[]).includes(t)) {
       setActiveTab(t as Tab);
+    } else {
+      setActiveTab('annonces');
     }
   }, [search]);
   const { toast } = useToast();
