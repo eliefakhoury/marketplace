@@ -312,23 +312,22 @@ export default function MessagesPage() {
                 const nextMsg = (messages as any[])[i + 1];
                 const isLastInGroup = !nextMsg || nextMsg.senderId !== msg.senderId;
 
-                const avatarUrl  = mine ? user?.avatarUrl : (activeConv?.otherUser as any)?.avatarUrl;
+                const avatarUrl  = mine ? (user as any)?.avatarUrl : (activeConv?.otherUser as any)?.avatarUrl;
                 const avatarName = mine ? (user?.name ?? '') : (activeConv?.otherUser?.name ?? '');
                 const avatarInitials = avatarName.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2) || '?';
+                const avatarBg = mine ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary';
 
-                const Avatar = () => (
-                  <div className={`w-7 h-7 rounded-full flex-shrink-0 overflow-hidden flex items-center justify-center text-[10px] font-bold ${mine ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary'}`}>
+                const avatarNode = isLastInGroup ? (
+                  <div className={`w-7 h-7 rounded-full flex-shrink-0 overflow-hidden flex items-center justify-center text-[10px] font-bold ${avatarBg}`}>
                     {avatarUrl
                       ? <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
                       : avatarInitials}
                   </div>
-                );
+                ) : <div className="w-7 flex-shrink-0" />;
 
                 return (
                   <div key={msg.id} className={`flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}`}>
-                    {/* Left avatar for received messages */}
-                    {!mine && (isLastInGroup ? <Avatar /> : <div className="w-7 flex-shrink-0" />)}
-
+                    {!mine && avatarNode}
                     <div className={`max-w-[72%] px-3 py-2 text-sm leading-relaxed ${
                       mine
                         ? 'bg-primary text-primary-foreground rounded-2xl rounded-br-sm'
@@ -339,9 +338,7 @@ export default function MessagesPage() {
                         {formatTime(msg.createdAt)}
                       </p>
                     </div>
-
-                    {/* Right avatar for sent messages */}
-                    {mine && (isLastInGroup ? <Avatar /> : <div className="w-7 flex-shrink-0" />)}
+                    {mine && avatarNode}
                   </div>
                 );
               })}
