@@ -10,13 +10,6 @@ import LocationPicker from '@/components/LocationPicker';
 import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star } from 'lucide-react';
@@ -57,12 +50,7 @@ async function uploadToGcs(file: File, uploadURL: string) {
 type FeeMap = Record<number, number>;
 
 
-interface SellModalProps {
-  open: boolean;
-  onClose: () => void;
-}
-
-export default function SellModal({ open, onClose }: SellModalProps) {
+export default function SellPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const { isAuthenticated } = useAuth();
@@ -167,15 +155,13 @@ export default function SellModal({ open, onClose }: SellModalProps) {
     setImages([]); setVideo(null); setMainImageId(null);
   };
 
-  const handleClose = () => { reset(); onClose(); };
-
-  const handleOpenChange = (o: boolean) => { if (!o) handleClose(); };
+  const handleClose = () => { reset(); setLocation('/account'); };
 
   const allUploading = [...images, ...(video ? [video] : [])].some(m => m.status === 'uploading' || m.status === 'pending');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isAuthenticated) { setLocation('/login'); onClose(); return; }
+    if (!isAuthenticated) { setLocation('/login'); return; }
     if (allUploading) { toast({ title: 'Upload en cours', description: 'Veuillez attendre la fin des uploads', variant: 'destructive' }); return; }
 
     setSubmitting(true);
@@ -233,30 +219,29 @@ export default function SellModal({ open, onClose }: SellModalProps) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-3xl w-full p-0 gap-0 overflow-hidden max-h-[90vh] flex flex-col">
-        {/* Hero banner (admin-configurable, falls back to placeholder) */}
-        <div className="flex-shrink-0 overflow-hidden">
-          <img
-            src={
-              heroBanner?.value
-                ? `/api/storage/objects/${heroBanner.value.replace(/^\/objects\//, '')}`
-                : 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=1200&h=300&fit=crop&auto=format'
-            }
-            alt=""
-            className="w-full object-cover max-h-96"
-          />
-        </div>
+    <div className="min-h-screen bg-background">
+      {/* Hero banner (admin-configurable, falls back to placeholder) */}
+      <div className="w-full overflow-hidden">
+        <img
+          src={
+            heroBanner?.value
+              ? `/api/storage/objects/${heroBanner.value.replace(/^\/objects\//, '')}`
+              : 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=1200&h=300&fit=crop&auto=format'
+          }
+          alt=""
+          className="w-full object-cover max-h-96"
+        />
+      </div>
 
-        {/* Header */}
-        <DialogHeader className="px-6 pt-6 pb-4 border-b flex-shrink-0">
-          <DialogTitle className="text-xl font-bold">Déposer une annonce</DialogTitle>
-          <DialogDescription>Jusqu'à {MAX_IMAGES} photos et 1 vidéo</DialogDescription>
-        </DialogHeader>
+      {/* Page header */}
+      <div className="max-w-3xl mx-auto px-6 pt-6 pb-4 border-b">
+        <h1 className="text-xl font-bold">Déposer une annonce</h1>
+        <p className="text-sm text-muted-foreground mt-0.5">Jusqu'à {MAX_IMAGES} photos et 1 vidéo</p>
+      </div>
 
-        {/* Scrollable body */}
-        <div className="overflow-y-auto flex-1">
-          <form id="sell-form" onSubmit={handleSubmit}>
+      {/* Form content */}
+      <div className="max-w-3xl mx-auto">
+        <form id="sell-form" onSubmit={handleSubmit}>
             <div className="divide-y divide-border">
 
               {/* ── PHOTOS & VIDEO ─────────────────────────────────────────── */}
@@ -625,15 +610,16 @@ export default function SellModal({ open, onClose }: SellModalProps) {
           </form>
         </div>
 
-        {/* Sticky footer */}
-        <div className="px-6 py-4 border-t bg-background flex-shrink-0">
+      {/* Sticky submit */}
+      <div className="sticky bottom-0 bg-background border-t">
+        <div className="max-w-3xl mx-auto px-6 py-4">
           <Button form="sell-form" type="submit" className="w-full h-11 text-base bg-accent text-accent-foreground hover:bg-accent/90" disabled={submitting || allUploading}>
             {submitting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Publication en cours…</>
               : allUploading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Upload en cours…</>
               : "Publier l'annonce"}
           </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </div>
   );
 }

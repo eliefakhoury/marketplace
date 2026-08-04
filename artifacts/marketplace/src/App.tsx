@@ -3,12 +3,11 @@ import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Route, Switch, Router as WouterRouter } from 'wouter';
 import { AuthProvider } from '@/hooks/useAuth';
-import { SellModalProvider, useSellModal } from '@/context/SellModalContext';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import ProtectedRoute from '@/components/ProtectedRoute';
-import SellModal from '@/pages/SellPage';
+import SellPage from '@/pages/SellPage';
 
 import HomePage from '@/pages/HomePage';
 import LoginPage from '@/pages/LoginPage';
@@ -46,6 +45,7 @@ function Router() {
       <Route path="/dealer/dashboard" component={() => <ProtectedRoute><DealerDashboardPage /></ProtectedRoute>} />
       <Route path="/messages" component={() => <ProtectedRoute><MessagesPage /></ProtectedRoute>} />
       <Route path="/messages/:id" component={() => <ProtectedRoute><MessagesPage /></ProtectedRoute>} />
+      <Route path="/sell" component={() => <ProtectedRoute><SellPage /></ProtectedRoute>} />
       <Route path="/admin" component={() => <ProtectedRoute><AdminPage /></ProtectedRoute>} />
       <Route component={NotFound} />
     </Switch>
@@ -53,7 +53,6 @@ function Router() {
 }
 
 function AppShell() {
-  const { open, closeSellModal } = useSellModal();
   usePushNotifications();
   return (
     <>
@@ -64,7 +63,6 @@ function AppShell() {
         </main>
         <Footer />
       </div>
-      <SellModal open={open} onClose={closeSellModal} />
       <Toaster />
     </>
   );
@@ -76,9 +74,7 @@ export default function App() {
       <AuthProvider>
         <WouterRouter base={import.meta.env.BASE_URL}>
           <TooltipProvider>
-            <SellModalProvider>
-              <AppShell />
-            </SellModalProvider>
+            <AppShell />
           </TooltipProvider>
         </WouterRouter>
       </AuthProvider>

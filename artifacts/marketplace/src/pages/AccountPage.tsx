@@ -1,5 +1,4 @@
 import { Link, useLocation } from 'wouter';
-import { useSellModal } from '@/context/SellModalContext';
 import { useAuth } from '@/hooks/useAuth';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
@@ -1141,8 +1140,6 @@ function MesAnnonces() {
   const [boostListing, setBoostListing] = useState<any | null>(null);
   const [offerListing, setOfferListing] = useState<any | null>(null);
   const [editListing, setEditListing] = useState<any | null>(null);
-  const { openSellModal } = useSellModal();
-
   const handleDelete = (id: number, title: string) => {
     if (!confirm(`⚠️ Supprimer "${title}" ?\n\nCette action est définitive et irréversible. L'annonce sera supprimée immédiatement et ne pourra pas être récupérée.`)) return;
     deleteListing({ listingId: id }, {
@@ -1228,7 +1225,7 @@ function MesAnnonces() {
             </button>
           ))}
         </div>
-        <Button size="sm" className="bg-accent text-accent-foreground hover:bg-accent/90 hidden sm:flex" onClick={openSellModal}>
+        <Button size="sm" className="bg-accent text-accent-foreground hover:bg-accent/90 hidden sm:flex" onClick={() => setLocation('/sell')}>
           <Plus className="w-4 h-4 mr-1.5" />Nouvelle annonce
         </Button>
       </div>
@@ -1243,7 +1240,7 @@ function MesAnnonces() {
             <Plus className="w-6 h-6 text-muted-foreground" />
           </div>
           <p className="text-muted-foreground font-medium mb-4">Vous n'avez pas encore d'annonces</p>
-          <Button className="bg-accent text-accent-foreground hover:bg-accent/90" onClick={openSellModal}>
+          <Button className="bg-accent text-accent-foreground hover:bg-accent/90" onClick={() => setLocation('/sell')}>
             Déposer ma première annonce
           </Button>
         </div>
@@ -1368,7 +1365,7 @@ function MesAnnonces() {
 
       {/* Mobile CTA */}
       <div className="sm:hidden mt-6">
-        <Button className="w-full bg-accent text-accent-foreground hover:bg-accent/90" onClick={openSellModal}>
+        <Button className="w-full bg-accent text-accent-foreground hover:bg-accent/90" onClick={() => setLocation('/sell')}>
           <Plus className="w-4 h-4 mr-2" />Nouvelle annonce
         </Button>
       </div>
@@ -1519,7 +1516,7 @@ function Parametres() {
 // ── Main AccountPage ──────────────────────────────────────────────────────────
 export default function AccountPage() {
   const { user } = useAuth();
-  const { openSellModal } = useSellModal();
+  const [, setLocation] = useLocation();
   const [activeTab, setActiveTab] = useState<Tab>('annonces');
   const { toast } = useToast();
 
@@ -1560,7 +1557,7 @@ export default function AccountPage() {
             <p className="text-muted-foreground text-sm">{user?.phone}</p>
             {user?.email && <p className="text-muted-foreground text-sm">{user.email}</p>}
           </div>
-          <Button size="sm" className="hidden sm:flex bg-accent text-accent-foreground hover:bg-accent/90" onClick={openSellModal}>
+          <Button size="sm" className="hidden sm:flex bg-accent text-accent-foreground hover:bg-accent/90" onClick={() => setLocation('/sell')}>
             <Plus className="w-4 h-4 mr-1.5" />Déposer une annonce
           </Button>
         </div>
