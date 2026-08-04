@@ -124,7 +124,7 @@ export default function Navbar() {
                         <div
                           key={notif.id}
                           onClick={() => { if (notif.url) setLocation(notif.url); }}
-                          className={`px-4 py-3 flex items-start gap-3 ${notif.url ? 'cursor-pointer' : ''} ${!notif.read ? 'bg-gray-50' : ''}`}
+                          className={`px-4 py-3 flex items-start gap-3 cursor-default ${!notif.read ? 'bg-gray-50' : ''}`}
                         >
                           <Icon className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-0.5" />
                           <div className="flex-1 min-w-0">
