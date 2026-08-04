@@ -757,11 +757,6 @@ function MesAnnonces() {
                       onClick={() => setRenewListing(listing)}>
                       <RefreshCw className="w-3 h-3" />Prolonger
                     </Button>
-                    <Button size="sm" variant="outline"
-                      className="h-8 text-xs px-2.5 gap-1 border-blue-600/40 text-blue-700 hover:bg-blue-50"
-                      onClick={() => handleMarkSold(listing.id, listing.title)}>
-                      <CheckCircle className="w-3 h-3" />Vendu
-                    </Button>
                   </>
                 )}
                 {/* Modifier button — available for live, pending, and rejected listings */}
