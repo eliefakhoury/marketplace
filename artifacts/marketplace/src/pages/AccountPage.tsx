@@ -336,7 +336,7 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-function UserAvatar({ user }: { user: { name?: string | null; phone: string; avatarUrl?: string | null } }) {
+function UserAvatar({ user, dark }: { user: { name?: string | null; phone: string; avatarUrl?: string | null }; dark?: boolean }) {
   const { mutateAsync: updateMe } = useUpdateMe();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -411,7 +411,7 @@ function UserAvatar({ user }: { user: { name?: string | null; phone: string; ava
       {!uploading && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 right-0 w-5 h-5 rounded-full bg-accent border-2 border-background flex items-center justify-center"
+          className={`pointer-events-none absolute bottom-0 right-0 w-5 h-5 rounded-full bg-accent border-2 flex items-center justify-center ${dark ? 'border-[#040e24]' : 'border-background'}`}
         >
           <Plus className="w-3 h-3 text-accent-foreground" />
         </span>
@@ -1220,27 +1220,34 @@ export default function AccountPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8">
 
-        {/* Profile header */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 mb-8">
-          <UserAvatar user={user!} />
+      {/* ── Dark profile banner ──────────────────────────────────────────── */}
+      <div className="bg-[#040e24] text-white">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
+          <UserAvatar user={user!} dark />
           <div className="flex-1 min-w-0">
-            <h1 className="text-xl font-bold text-foreground">
+            <h1 className="text-xl font-bold text-white">
               {user?.name || 'Mon compte'}
             </h1>
-            <p className="text-muted-foreground text-sm">{user?.phone}</p>
-            {user?.email && <p className="text-muted-foreground text-sm">{user.email}</p>}
+            <p className="text-white/60 text-sm">{user?.phone}</p>
+            {user?.email && <p className="text-white/60 text-sm">{user.email}</p>}
             {user?.createdAt && (
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-white/50 mt-1">
                 Membre depuis {new Date(user.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
               </p>
             )}
           </div>
-          <Button size="sm" className="hidden sm:flex bg-accent text-accent-foreground hover:bg-accent/90" onClick={() => setLocation('/sell')}>
+          <Button
+            size="sm"
+            className="self-start sm:self-auto bg-accent text-accent-foreground hover:bg-accent/90"
+            onClick={() => setLocation('/sell')}
+          >
             <Plus className="w-4 h-4 mr-1.5" />Déposer une annonce
           </Button>
         </div>
+      </div>
+
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8">
 
         {/* Tabs */}
         <div className="bg-card border border-border rounded-2xl mb-8 overflow-x-auto">
