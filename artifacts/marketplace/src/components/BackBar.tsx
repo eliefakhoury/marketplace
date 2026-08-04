@@ -15,6 +15,8 @@ function getRouteInfo(path: string): RouteInfo | null {
   if (path === '/dealers')                return { label: 'Concessionnaires',                 back: '/' };
   if (path.startsWith('/dealers/'))       return { label: 'Concessionnaire',                  back: '/dealers' };
   if (path === '/sell')                   return { label: 'Vendre mon véhicule',               back: '/' };
+  if (path === '/sell/formulaire')        return { label: 'Déposer une annonce',               back: '/sell' };
+  if (path === '/sell/concessionnaire')   return { label: 'Vendre à un concessionnaire',       back: '/sell' };
   if (path.startsWith('/sell/modifier/')) return { label: "Modifier l'annonce",               back: '/account' };
   if (path.startsWith('/sell/boost/'))    return { label: "Booster l'annonce",                back: '/account' };
   if (path === '/dealer/register')        return { label: 'Devenir vendeur professionnel',    back: '/dealers' };
@@ -30,8 +32,6 @@ function getRouteInfo(path: string): RouteInfo | null {
  * BackBar is suppressed on these paths so there is no duplicate bar.
  */
 const SELF_MANAGED = [
-  '/sell/formulaire',
-  '/sell/concessionnaire',
   '/dealer/marketplace',
 ];
 
