@@ -788,40 +788,6 @@ export default function SellPage() {
                     </div>
                   </SectionCard>
 
-                  {/* Total summary — advertising fee + boost */}
-                  <div className="rounded-2xl bg-amber-50 border border-amber-200 overflow-hidden">
-                    <div className="px-5 py-3 space-y-2">
-                      {fee !== undefined && fee > 0 && (
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-amber-800">Frais de publication ({formData.durationDays} jours)</span>
-                          <span className="font-semibold text-amber-800">{new Intl.NumberFormat('fr-FR').format(fee)} FCFA</span>
-                        </div>
-                      )}
-                      {fee !== undefined && fee === 0 && (
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-amber-800">Frais de publication ({formData.durationDays} jours)</span>
-                          <span className="font-semibold text-emerald-700">Gratuit</span>
-                        </div>
-                      )}
-                      {Array.from(boostTypes).map(t => {
-                        const opt = BOOST_OPTIONS.find(o => o.key === t)!;
-                        const price = BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0;
-                        return (
-                          <div key={t} className="flex items-center justify-between text-sm">
-                            <span className="text-amber-800">Boost — {opt.label} · {boostDays} jours</span>
-                            <span className="font-semibold text-amber-800">{new Intl.NumberFormat('fr-FR').format(price)} FCFA</span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <div className="border-t border-amber-200 px-5 py-3 flex items-center justify-between bg-amber-100/60">
-                      <p className="font-bold text-amber-900">Total à payer</p>
-                      <span className="text-2xl font-bold text-amber-700">
-                        {new Intl.NumberFormat('fr-FR').format((fee ?? 0) + boostTotal)} FCFA
-                      </span>
-                    </div>
-                  </div>
-
                   {/* Payment provider */}
                   <SectionCard title="③ Opérateur mobile money">
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -864,6 +830,66 @@ export default function SellPage() {
                   </div>
                 </>
               )}
+
+              {/* Modes de paiement acceptés — always visible */}
+              <SectionCard title="Modes de paiement acceptés" subtitle="Indiquez comment les acheteurs peuvent vous payer">
+                <div className="flex flex-wrap gap-2">
+                  {PAYMENT_METHODS.map(method => {
+                    const selected = paymentMethods.includes(method.key);
+                    const soon = !method.available;
+                    return (
+                      <button key={method.key} type="button" disabled={soon} onClick={() => !soon && togglePayment(method.key)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-all ${
+                          soon ? 'border-border/40 text-muted-foreground/40 cursor-not-allowed'
+                            : selected ? 'border-accent bg-accent/10 text-accent'
+                            : 'border-border text-muted-foreground hover:border-accent/50 hover:text-foreground'
+                        }`}>
+                        {selected && !soon && (
+                          <svg className="w-2.5 h-2.5 flex-shrink-0" fill="none" viewBox="0 0 10 8">
+                            <path d="M1 4l3 3 5-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                          </svg>
+                        )}
+                        {method.label}
+                        {soon && <span className="text-[9px] opacity-60">· bientôt</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </SectionCard>
+
+              {/* Total summary — always shown; boost lines appear only when boost is enabled */}
+              <div className="rounded-2xl bg-amber-50 border border-amber-200 overflow-hidden">
+                <div className="px-5 py-3 space-y-2">
+                  {fee !== undefined && fee > 0 && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-amber-800">Frais de publication ({formData.durationDays} jours)</span>
+                      <span className="font-semibold text-amber-800">{new Intl.NumberFormat('fr-FR').format(fee)} FCFA</span>
+                    </div>
+                  )}
+                  {fee !== undefined && fee === 0 && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-amber-800">Frais de publication ({formData.durationDays} jours)</span>
+                      <span className="font-semibold text-emerald-700">Gratuit</span>
+                    </div>
+                  )}
+                  {boostEnabled && Array.from(boostTypes).map(t => {
+                    const opt = BOOST_OPTIONS.find(o => o.key === t)!;
+                    const price = BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0;
+                    return (
+                      <div key={t} className="flex items-center justify-between text-sm">
+                        <span className="text-amber-800">Boost — {opt.label} · {boostDays} jours</span>
+                        <span className="font-semibold text-amber-800">{new Intl.NumberFormat('fr-FR').format(price)} FCFA</span>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="border-t border-amber-200 px-5 py-3 flex items-center justify-between bg-amber-100/60">
+                  <p className="font-bold text-amber-900">Total à payer</p>
+                  <span className="text-2xl font-bold text-amber-700">
+                    {new Intl.NumberFormat('fr-FR').format((fee ?? 0) + (boostEnabled ? boostTotal : 0))} FCFA
+                  </span>
+                </div>
+              </div>
 
               {/* spacer so content clears the sticky nav */}
               <div className="h-4" />
