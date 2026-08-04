@@ -42,13 +42,6 @@ export default function SellLandingPage() {
           <p className="text-white/80 text-base sm:text-lg max-w-xl">
             Des milliers d'acheteurs vous attendent sur AutoMoto — la marketplace automobile de Côte d'Ivoire.
           </p>
-          <Button
-            size="lg"
-            className="mt-2 h-12 px-8 text-base bg-accent text-accent-foreground hover:bg-accent/90 shadow-lg"
-            onClick={() => setLocation('/sell/formulaire')}
-          >
-            Vendre mon véhicule
-          </Button>
         </div>
       </div>
 
