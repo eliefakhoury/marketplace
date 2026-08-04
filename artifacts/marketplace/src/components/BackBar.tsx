@@ -3,6 +3,11 @@ import { useLocation } from 'wouter';
 
 type RouteInfo = { label: string; back: string };
 
+/**
+ * Route label map — add one entry here for every new page.
+ * If a route is NOT listed, the bar still appears with just "Retour"
+ * and uses browser history to go back, so new pages are covered automatically.
+ */
 function getRouteInfo(path: string): RouteInfo | null {
   if (path === '/account')                return { label: 'Mon compte',                       back: '/' };
   if (path === '/listings')               return { label: 'Annonces',                         back: '/' };
@@ -14,18 +19,28 @@ function getRouteInfo(path: string): RouteInfo | null {
   if (path.startsWith('/sell/boost/'))    return { label: "Booster l'annonce",                back: '/account' };
   if (path === '/dealer/register')        return { label: 'Devenir vendeur professionnel',    back: '/dealers' };
   if (path === '/dealer/dashboard')       return { label: 'Espace pro',                       back: '/' };
-  if (path === '/dealer/marketplace')     return { label: 'Place de marché',                  back: '/account' };
-  if (path === '/messages' || path.startsWith('/messages/')) return { label: 'Messages', back: '/' };
-  return null;
+  if (path === '/messages' || path.startsWith('/messages/')) return { label: 'Messages',      back: '/' };
+  if (path === '/admin')                  return { label: 'Administration',                   back: '/' };
+  // ↑ Add new routes above this line.
+  return null; // fallback: bar still shows, "Retour" uses history.back()
 }
 
-// Pages that manage their own sticky top header (step indicators, etc.)
-const SELF_MANAGED = ['/sell/formulaire', '/sell/concessionnaire'];
+/**
+ * Pages that manage their own sticky top header (step indicators, rich page headers, etc.)
+ * BackBar is suppressed on these paths so there is no duplicate bar.
+ */
+const SELF_MANAGED = [
+  '/sell/formulaire',
+  '/sell/concessionnaire',
+  '/dealer/marketplace',
+];
 
 export default function BackBar() {
   const [location, setLocation] = useLocation();
 
+  // Never show on home
   if (location === '/') return null;
+  // Suppress where the page has its own header
   if (SELF_MANAGED.some(p => location.startsWith(p))) return null;
 
   const info = getRouteInfo(location);
