@@ -343,9 +343,9 @@ function UserAvatar({ user, dark }: { user: { name?: string | null; phone: strin
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
-  const initials = user.name
+  const initials = user?.name
     ? user.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2)
-    : user.phone.slice(-2);
+    : user?.phone?.slice(-2) ?? '?';
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
