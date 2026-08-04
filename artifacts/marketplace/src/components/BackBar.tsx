@@ -57,8 +57,8 @@ export default function BackBar() {
         </button>
         {info && (
           <>
-            <span className="text-muted-foreground/40 select-none">|</span>
-            <span className="text-sm font-medium">{info.label}</span>
+            <span className="text-xs text-muted-foreground/40 select-none">|</span>
+            <span className="text-xs font-medium">{info.label}</span>
           </>
         )}
       </div>
