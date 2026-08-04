@@ -1,12 +1,10 @@
 import React from 'react';
-import { useParams, useLocation } from 'wouter';
+import { useParams } from 'wouter';
 import { useGetDealer, useGetDealerListings } from '@workspace/api-client-react';
 import ListingCard from '@/components/ListingCard';
-import { ChevronLeft } from 'lucide-react';
 
 export default function DealerPage() {
   const { id } = useParams<{ id: string }>();
-  const [, setLocation] = useLocation();
   const { data: dealer, isLoading: dealerLoading } = useGetDealer(Number(id));
   const { data: listings, isLoading: listingsLoading } = useGetDealerListings(Number(id), {});
 
@@ -15,10 +13,6 @@ export default function DealerPage() {
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <button onClick={() => setLocation('/dealers')}
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-6 transition-colors">
-        <ChevronLeft className="w-4 h-4" /> Retour aux concessionnaires
-      </button>
       <div className="bg-card p-6 rounded-2xl border mb-8 flex items-center gap-6">
         <div className="w-24 h-24 rounded-lg overflow-hidden bg-muted">
           <img src={dealer.logoUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(dealer.name)}`} className="w-full h-full object-cover" />

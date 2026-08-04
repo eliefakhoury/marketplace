@@ -6,6 +6,7 @@ import { Route, Switch, Router as WouterRouter } from 'wouter';
 import { AuthProvider } from '@/hooks/useAuth';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 import Navbar from '@/components/Navbar';
+import BackBar from '@/components/BackBar';
 import Footer from '@/components/Footer';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import SellPage from '@/pages/SellPage';
@@ -65,6 +66,7 @@ function AppShell() {
     <>
       <div className="flex flex-col min-h-[100dvh]">
         <Navbar />
+        <BackBar />
         <main className="flex-1">
           <Router />
         </main>

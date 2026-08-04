@@ -4,7 +4,7 @@ import SeoHead from '@/components/SeoHead';
 import { useGetListing, useIncrementListingView, useStartConversation, useInitiateCall } from '@workspace/api-client-react';
 import { useAuth } from '@/hooks/useAuth';
 import PriceDisplay from '@/components/PriceDisplay';
-import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, ChevronLeft } from 'lucide-react';
+import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -85,10 +85,6 @@ export default function ListingDetailPage() {
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <button onClick={() => setLocation('/listings')}
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-6 transition-colors">
-        <ChevronLeft className="w-4 h-4" /> Retour aux annonces
-      </button>
       <SeoHead
         title={listing.title}
         description={metaDesc}

@@ -1,7 +1,7 @@
-import { Link, useLocation } from 'wouter';
+import { Link } from 'wouter';
 import { useGetSiteSetting } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
-import { Shield, Users, Zap, CheckCircle, ChevronRight, Check, ChevronLeft } from 'lucide-react';
+import { Shield, Users, Zap, CheckCircle, ChevronRight, Check } from 'lucide-react';
 import SeoHead from '@/components/SeoHead';
 
 const BENEFITS = [
@@ -106,16 +106,8 @@ export default function SellLandingPage() {
     ? `/api/storage/objects/${imgData.value.replace(/^\/objects\//, '')}`
     : null;
 
-  const [, setLocation] = useLocation();
-
   return (
     <div className="min-h-screen bg-background">
-      <div className="max-w-5xl mx-auto px-6 pt-5">
-        <button onClick={() => setLocation('/')}
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
-          <ChevronLeft className="w-4 h-4" /> Retour
-        </button>
-      </div>
       <SeoHead
         title="Vendez votre véhicule en Côte d'Ivoire"
         description="Déposez votre annonce automobile gratuitement sur AutoMoto et touchez des milliers d'acheteurs en Côte d'Ivoire. Vendez vite, au meilleur prix."
