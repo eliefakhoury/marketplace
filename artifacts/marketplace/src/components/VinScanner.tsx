@@ -84,13 +84,19 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
         },
       });
 
-      // Configure for 1D barcode formats only (VINs are Code39 / Code128).
-      // TRY_HARDER improves detection at distance / odd angles.
+      // Support all barcode types a VIN might appear in:
+      //   Code39 / Code128 — VIN sticker on the vehicle (door jamb, dashboard)
+      //   PDF417           — French carte grise (certificat d'immatriculation)
+      //   QR / DataMatrix  — some modern vehicle documents
+      // TRY_HARDER improves detection on flat documents held up to a laptop camera.
       const hints = new Map<DecodeHintType, any>();
       hints.set(DecodeHintType.POSSIBLE_FORMATS, [
         BarcodeFormat.CODE_39,
         BarcodeFormat.CODE_128,
         BarcodeFormat.CODE_93,
+        BarcodeFormat.PDF_417,
+        BarcodeFormat.QR_CODE,
+        BarcodeFormat.DATA_MATRIX,
       ]);
       hints.set(DecodeHintType.TRY_HARDER, true);
 
