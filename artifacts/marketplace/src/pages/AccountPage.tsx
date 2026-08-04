@@ -380,7 +380,6 @@ function MesAnnonces() {
   };
 
   const filters = [
-    { key: 'all',      label: 'Toutes' },
     { key: 'live',     label: 'En ligne' },
     { key: 'pending',  label: 'En attente' },
     { key: 'rejected', label: 'Rejetées' },
