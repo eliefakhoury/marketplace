@@ -6,19 +6,9 @@ import SeoHead from '@/components/SeoHead';
 import { ChevronLeft } from 'lucide-react';
 
 export default function DealersPage() {
-  const [, setLocation] = useLocation();
   const { data: dealers, isLoading } = useGetDealers({});
 
-  return (<>
-    <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
-        <button onClick={() => setLocation('/')} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
-          <ChevronLeft className="w-4 h-4" />Retour
-        </button>
-        <span className="text-muted-foreground/40">|</span>
-        <span className="text-sm font-medium">Concessionnaires</span>
-      </div>
-    </div>
+  return (
     <div className="container mx-auto px-4 py-8">
       <SeoHead
         title="Concessionnaires automobiles en Côte d'Ivoire"
@@ -36,5 +26,5 @@ export default function DealersPage() {
         <p className="text-muted-foreground italic">Aucun concessionnaire trouvé.</p>
       )}
     </div>
-  </>);
+  );
 }

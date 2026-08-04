@@ -322,15 +322,7 @@ export default function EditListingPage() {
   // ── Form ─────────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
-          <button onClick={() => setLocation('/account')} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ChevronLeft className="w-4 h-4" />Retour
-          </button>
-          <span className="text-muted-foreground/40">|</span>
-          <span className="text-sm font-medium">Modifier l'annonce</span>
-        </div>
-      </div>
+
 
       {/* Dark top bar */}
       <div className="bg-[#040e24] text-white">

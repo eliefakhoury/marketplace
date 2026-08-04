@@ -1,25 +1,51 @@
 import { ChevronLeft } from 'lucide-react';
 import { useLocation } from 'wouter';
 
-// Pages where the back bar should be hidden (root-level destinations)
-const HIDDEN_PATHS = ['/', '/listings', '/dealers', '/messages'];
+type RouteInfo = { label: string; back: string };
+
+function getRouteInfo(path: string): RouteInfo | null {
+  if (path === '/account')                return { label: 'Mon compte',                       back: '/' };
+  if (path === '/listings')               return { label: 'Annonces',                         back: '/' };
+  if (path.startsWith('/listings/'))      return { label: 'Annonce',                          back: '/listings' };
+  if (path === '/dealers')                return { label: 'Concessionnaires',                 back: '/' };
+  if (path.startsWith('/dealers/'))       return { label: 'Concessionnaire',                  back: '/dealers' };
+  if (path === '/sell')                   return { label: 'Vendre mon véhicule',               back: '/' };
+  if (path.startsWith('/sell/modifier/')) return { label: "Modifier l'annonce",               back: '/account' };
+  if (path.startsWith('/sell/boost/'))    return { label: "Booster l'annonce",                back: '/account' };
+  if (path === '/dealer/register')        return { label: 'Devenir vendeur professionnel',    back: '/dealers' };
+  if (path === '/dealer/dashboard')       return { label: 'Espace pro',                       back: '/' };
+  if (path === '/dealer/marketplace')     return { label: 'Place de marché',                  back: '/account' };
+  if (path === '/messages' || path.startsWith('/messages/')) return { label: 'Messages', back: '/' };
+  return null;
+}
+
+// Pages that manage their own sticky top header (step indicators, etc.)
+const SELF_MANAGED = ['/sell/formulaire', '/sell/concessionnaire'];
 
 export default function BackBar() {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
 
-  // Hide on root browsing pages
-  if (HIDDEN_PATHS.includes(location) || location.startsWith('/messages')) return null;
+  if (location === '/') return null;
+  if (SELF_MANAGED.some(p => location.startsWith(p))) return null;
+
+  const info = getRouteInfo(location);
 
   return (
-    <div className="w-full bg-gray-300 border-b border-gray-400">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6">
+    <div className="w-full bg-gray-100 border-b border-gray-200">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 flex items-center gap-3">
         <button
-          onClick={() => window.history.back()}
+          onClick={() => info ? setLocation(info.back) : window.history.back()}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors min-h-[44px]"
         >
           <ChevronLeft className="w-4 h-4" />
           Retour
         </button>
+        {info && (
+          <>
+            <span className="text-muted-foreground/40 select-none">|</span>
+            <span className="text-sm font-medium">{info.label}</span>
+          </>
+        )}
       </div>
     </div>
   );

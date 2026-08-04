@@ -94,7 +94,6 @@ const HERO_H1_DEFAULT   = "Vendez votre véhicule simplement";
 const HERO_SUB_DEFAULT  = "Des milliers d'acheteurs vous attendent sur AutoMoto — la marketplace automobile de Côte d'Ivoire.";
 
 export default function SellLandingPage() {
-  const [, setLocation] = useLocation();
   const { data: bgData }  = useGetSiteSetting('sell_hero_bg_color',  { query: { retry: false } as any });
   const { data: h1Data }  = useGetSiteSetting('sell_hero_headline',  { query: { retry: false } as any });
   const { data: subData } = useGetSiteSetting('sell_hero_subtitle',  { query: { retry: false } as any });
@@ -109,15 +108,6 @@ export default function SellLandingPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
-          <button onClick={() => setLocation('/')} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ChevronLeft className="w-4 h-4" />Retour
-          </button>
-          <span className="text-muted-foreground/40">|</span>
-          <span className="text-sm font-medium">Vendre mon véhicule</span>
-        </div>
-      </div>
       <SeoHead
         title="Vendez votre véhicule en Côte d'Ivoire"
         description="Déposez votre annonce automobile gratuitement sur AutoMoto et touchez des milliers d'acheteurs en Côte d'Ivoire. Vendez vite, au meilleur prix."
