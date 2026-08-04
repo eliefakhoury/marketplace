@@ -133,27 +133,33 @@ export default function BoostPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Top bar */}
-      <div className="sticky top-0 bg-white border-b border-gray-200 z-10">
-        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center gap-3">
-          <button type="button" onClick={() => setLocation('/account')}
-            className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors text-muted-foreground">
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
-              <Zap className="w-3.5 h-3.5 text-amber-600" />
-            </div>
+
+      {/* Dark top banner — matches EditListingPage */}
+      <div className="bg-[#040e24] text-white">
+        <div className="max-w-6xl mx-auto px-6 py-5 flex items-center justify-between">
+          <div className="flex items-center gap-3 min-w-0">
+            <button type="button" onClick={() => setLocation('/account')}
+              className="p-1.5 rounded-lg hover:bg-white/10 transition-colors text-white/70 hover:text-white flex-shrink-0">
+              <ChevronLeft className="w-5 h-5" />
+            </button>
             <div className="min-w-0">
-              <p className="font-semibold text-sm leading-tight truncate">Booster l'annonce</p>
-              <p className="text-xs text-muted-foreground truncate">{(listing as any).title ?? `Annonce #${listingId}`}</p>
+              <h1 className="text-lg font-bold flex items-center gap-2 leading-tight">
+                <Zap className="w-4 h-4 text-amber-400 flex-shrink-0" /> Booster l'annonce
+              </h1>
+              <p className="text-white/60 text-xs mt-0.5 truncate">
+                {(listing as any).title ?? `Annonce #${listingId}`}
+              </p>
             </div>
           </div>
+          <button type="button" onClick={() => setLocation('/account')}
+            className="text-white/50 hover:text-white transition-colors text-sm flex-shrink-0">
+            Annuler
+          </button>
         </div>
       </div>
 
       {/* Content */}
-      <div className="max-w-5xl mx-auto px-6 py-8 space-y-5">
+      <div className="max-w-6xl mx-auto px-6 py-8 space-y-5">
 
         {/* Boost type */}
         <SectionCard title="① Type de mise en avant">
