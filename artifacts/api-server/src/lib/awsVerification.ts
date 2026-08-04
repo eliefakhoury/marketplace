@@ -1,30 +1,47 @@
 import {
   RekognitionClient,
   CompareFacesCommand,
-  DetectTextCommand,
 } from "@aws-sdk/client-rekognition";
-import pino from "pino";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 
-const logger = pino();
-
-// Both services on us-east-2 (Ohio) — matches user's active AWS console region.
+// Rekognition: us-east-2 (Ohio) — confirmed working for this account.
 const REGION = "us-east-2";
 
 let _rekognition: RekognitionClient | null = null;
+let _gemini: GoogleGenerativeAI | null = null;
 
 function getRekognition() {
   if (!_rekognition) _rekognition = new RekognitionClient({ region: REGION });
   return _rekognition;
 }
 
+function getGemini() {
+  if (!_gemini) {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) throw new Error("GEMINI_API_KEY not configured");
+    _gemini = new GoogleGenerativeAI(apiKey);
+  }
+  return _gemini;
+}
+
 export function isAwsConfigured(): boolean {
   return !!(process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY);
 }
 
+/** Strip data-URL prefix and return raw base64 string + mime type */
+function parseDataUrl(dataUrl: string): { base64: string; mimeType: string } {
+  if (dataUrl.includes(",")) {
+    const [header, base64] = dataUrl.split(",");
+    const mimeType = header.match(/data:([^;]+)/)?.[1] ?? "image/jpeg";
+    return { base64, mimeType };
+  }
+  return { base64: dataUrl, mimeType: "image/jpeg" };
+}
+
 /** Strip data-URL prefix and return raw image bytes */
 function imageBytes(dataUrl: string): Uint8Array {
-  const b64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
-  return Buffer.from(b64, "base64");
+  const { base64 } = parseDataUrl(dataUrl);
+  return Buffer.from(base64, "base64");
 }
 
 /**
@@ -49,86 +66,52 @@ export async function compareFaces(
   return { similarity: match.Similarity ?? 0, faceFound: true };
 }
 
-/** Extract top-to-bottom LINE detections from Rekognition DetectText */
-async function extractLines(dataUrl: string, label = "doc"): Promise<string[]> {
-  const bytes = imageBytes(dataUrl);
-  logger.info({ label, imageSizeKB: Math.round(bytes.length / 1024) }, "DetectText request");
-  const res = await getRekognition().send(
-    new DetectTextCommand({
-      Image: { Bytes: bytes },
-    })
-  );
-  const lines = (res.TextDetections ?? [])
-    .filter((t) => t.Type === "LINE" && t.DetectedText)
-    .sort(
-      (a, b) =>
-        (a.Geometry?.BoundingBox?.Top ?? 0) - (b.Geometry?.BoundingBox?.Top ?? 0)
-    )
-    .map((t) => t.DetectedText!);
-  logger.info({ label, lines }, "DetectText raw lines");
-  return lines;
+/**
+ * Ask Gemini to read a specific field from a document image.
+ * Returns the extracted value as a plain string, or "" if not found.
+ */
+async function geminiExtract(dataUrl: string, prompt: string): Promise<string> {
+  const { base64, mimeType } = parseDataUrl(dataUrl);
+  const model = getGemini().getGenerativeModel({ model: "gemini-2.5-flash" });
+  const result = await model.generateContent([
+    {
+      inlineData: { mimeType, data: base64 },
+    },
+    { text: prompt },
+  ]);
+  return result.response.text().trim();
 }
 
 /**
  * Extract the owner's full name from a West-African / French ID card.
- * Looks for NOM and PRÉNOM(S) label rows in the OCR output.
+ * Uses Gemini vision to read NOM + PRÉNOM(S) fields.
  */
 export async function extractIdCardName(idCard: string): Promise<string> {
-  const lines = await extractLines(idCard, "id-card");
-  let lastName = "";
-  let firstName = "";
-
-  for (let i = 0; i < lines.length; i++) {
-    const raw = lines[i].trim();
-    const upper = raw.toUpperCase();
-
-    if (/^NOM[:\s]*$/.test(upper)) {
-      lastName = lines[i + 1]?.trim() ?? "";
-    } else if (/^NOM[:\s]+/.test(upper)) {
-      lastName = raw.replace(/^NOM[:\s]*/i, "").trim();
-    }
-
-    if (/^PR[EÉ]NOMS?[:\s]*$/.test(upper)) {
-      firstName = lines[i + 1]?.trim() ?? "";
-    } else if (/^PR[EÉ]NOMS?[:\s]+/.test(upper)) {
-      firstName = raw.replace(/^PR[EÉ]NOMS?[:\s]*/i, "").trim();
-    }
-  }
-
-  const trimmedFirst = firstName.split(/\s+/)[0] ?? "";
-  return [lastName, trimmedFirst].filter(Boolean).join(" ").trim();
+  const raw = await geminiExtract(
+    idCard,
+    `This is a photo of a West-African or French national identity card.
+Extract the person's full name (NOM + PRÉNOM or PRÉNOMS fields).
+Reply with ONLY the name in the format: LASTNAME FIRSTNAME
+If you cannot read the name clearly, reply with exactly: UNKNOWN`
+  );
+  if (!raw || raw.toUpperCase() === "UNKNOWN") return "";
+  // Strip any accidental label prefixes like "NOM: FALL PRÉNOM: MAMADOU"
+  return raw.replace(/^(NOM|PRÉNOM[S]?)[:\s]*/i, "").trim();
 }
 
 /**
  * Extract the vehicle owner name from a French / West-African carte grise.
  * Field C.1 = Titulaire (person or company name).
+ * Uses Gemini vision to read the C.1 field directly.
  */
 export async function extractCarteGriseName(carteGrise: string): Promise<string> {
-  const lines = await extractLines(carteGrise, "carte-grise");
-
-  // Strategy 1: line starting with C.1 or C1
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (/^C\.?1\b/i.test(line)) {
-      const inline = line.replace(/^C\.?1[:\s]*/i, "").trim();
-      if (inline) return inline;
-      if (lines[i + 1]) return lines[i + 1].trim();
-    }
-  }
-
-  // Strategy 2: TITULAIRE label
-  for (let i = 0; i < lines.length; i++) {
-    const upper = lines[i].trim().toUpperCase();
-    if (
-      upper === "TITULAIRE" ||
-      upper.startsWith("TITULAIRE ") ||
-      upper.startsWith("TITULAIRE:")
-    ) {
-      const inline = lines[i].replace(/^TITULAIRE[:\s]*/i, "").trim();
-      if (inline) return inline;
-      if (lines[i + 1]) return lines[i + 1].trim();
-    }
-  }
-
-  return "";
+  const raw = await geminiExtract(
+    carteGrise,
+    `This is a photo of a French or West-African vehicle registration certificate (carte grise / certificat d'immatriculation).
+Find field C.1 (Titulaire — the registered owner's name).
+Reply with ONLY the owner's name as it appears on the document.
+If you cannot read field C.1 clearly, reply with exactly: UNKNOWN`
+  );
+  if (!raw || raw.toUpperCase() === "UNKNOWN") return "";
+  return raw.trim();
 }
