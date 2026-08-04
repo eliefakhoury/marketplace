@@ -29,6 +29,7 @@ app.use(cors());
 // Capture raw body for webhook signature verification (IDAnalyzer, CinetPay, etc.)
 app.use(
   express.json({
+    limit: "20mb",   // ID verification sends up to 3 base64 photos (~5 MB each)
     verify: (req: import("express").Request & { rawBody?: Buffer }, _res, buf) => {
       req.rawBody = buf;
     },
