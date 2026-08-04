@@ -725,10 +725,9 @@ export default function SellPage() {
                 </div>
               </button>
 
-              {/* Boost form — shown only when enabled */}
+              {/* Boost form — type + duration only */}
               {boostEnabled && (
                 <>
-                  {/* Boost type — multi-select */}
                   <SectionCard title="① Type de mise en avant" subtitle="Sélectionnez un ou plusieurs types de boost">
                     <div className="space-y-3">
                       {BOOST_OPTIONS.map(opt => {
@@ -739,7 +738,6 @@ export default function SellPage() {
                             className={`w-full text-left flex items-start gap-3 p-4 rounded-xl border-2 transition-all ${
                               isSelected ? 'border-accent bg-accent/5' : 'border-gray-200 hover:border-accent/40'
                             }`}>
-                            {/* Checkbox indicator */}
                             <div className={`w-5 h-5 mt-0.5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
                               isSelected ? 'bg-accent border-accent' : 'border-gray-300'
                             }`}>
@@ -767,8 +765,7 @@ export default function SellPage() {
                     </div>
                   </SectionCard>
 
-                  {/* Duration */}
-                  <SectionCard title="② Durée">
+                  <SectionCard title="② Durée du boost">
                     <div className="grid grid-cols-3 gap-3">
                       {BOOST_DURATIONS.map(d => {
                         const price = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[d] ?? 0), 0);
@@ -787,63 +784,18 @@ export default function SellPage() {
                       })}
                     </div>
                   </SectionCard>
-
-                  {/* Payment provider */}
-                  <SectionCard title="③ Opérateur mobile money">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {availablePM.map(m => (
-                        <button key={m.key} type="button" onClick={() => setBoostProvider(m.key)}
-                          className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
-                            boostProvider === m.key ? 'border-accent bg-accent/5 text-accent' : 'border-border text-muted-foreground hover:border-accent/40'
-                          }`}>
-                          {m.label}
-                        </button>
-                      ))}
-                      {unavailablePM.map(m => (
-                        <button key={m.key} type="button" disabled
-                          className="flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed">
-                          <span>{m.label}</span>
-                          <span className="text-[10px] ml-1">Bientôt</span>
-                        </button>
-                      ))}
-                    </div>
-                  </SectionCard>
-
-                  {/* Phone number */}
-                  <SectionCard title="④ Numéro mobile money">
-                    <Input
-                      placeholder="+225 07 00 00 00 00"
-                      value={boostPhone}
-                      onChange={e => setBoostPhone(e.target.value)}
-                      type="tel"
-                      className="h-11"
-                    />
-                    <p className="text-sm text-muted-foreground mt-2">Le numéro associé à votre compte mobile money.</p>
-                  </SectionCard>
-
-                  {/* How it works */}
-                  <div className="rounded-2xl bg-muted/60 border px-6 py-4 space-y-1.5 text-sm text-muted-foreground">
-                    <p className="font-semibold text-foreground">Comment ça marche ?</p>
-                    <p>1. Cliquez sur "Publier et booster" — votre annonce est créée et vous êtes redirigé vers le paiement sécurisé.</p>
-                    <p>2. Confirmez le paiement sur votre téléphone.</p>
-                    <p>3. Le boost s'active automatiquement dès réception du paiement.</p>
-                  </div>
                 </>
               )}
 
-              {/* Total summary — always shown; boost lines appear only when boost is enabled */}
+              {/* Total summary — always shown; boost lines added when enabled */}
               <div className="rounded-2xl bg-amber-50 border border-amber-200 overflow-hidden">
                 <div className="px-5 py-3 space-y-2">
-                  {fee !== undefined && fee > 0 && (
+                  {fee !== undefined && (
                     <div className="flex items-center justify-between text-sm">
                       <span className="text-amber-800">Frais de publication ({formData.durationDays} jours)</span>
-                      <span className="font-semibold text-amber-800">{new Intl.NumberFormat('fr-FR').format(fee)} FCFA</span>
-                    </div>
-                  )}
-                  {fee !== undefined && fee === 0 && (
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-amber-800">Frais de publication ({formData.durationDays} jours)</span>
-                      <span className="font-semibold text-emerald-700">Gratuit</span>
+                      <span className={`font-semibold ${fee === 0 ? 'text-emerald-700' : 'text-amber-800'}`}>
+                        {fee === 0 ? 'Gratuit' : `${new Intl.NumberFormat('fr-FR').format(fee)} FCFA`}
+                      </span>
                     </div>
                   )}
                   {boostEnabled && Array.from(boostTypes).map(t => {
@@ -864,6 +816,38 @@ export default function SellPage() {
                   </span>
                 </div>
               </div>
+
+              {/* Payment operator — always last before publish */}
+              <SectionCard title="Opérateur mobile money">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {availablePM.map(m => (
+                    <button key={m.key} type="button" onClick={() => setBoostProvider(m.key)}
+                      className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
+                        boostProvider === m.key ? 'border-accent bg-accent/5 text-accent' : 'border-border text-muted-foreground hover:border-accent/40'
+                      }`}>
+                      {m.label}
+                    </button>
+                  ))}
+                  {unavailablePM.map(m => (
+                    <button key={m.key} type="button" disabled
+                      className="flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed">
+                      <span>{m.label}</span>
+                      <span className="text-[10px] ml-1">Bientôt</span>
+                    </button>
+                  ))}
+                </div>
+              </SectionCard>
+
+              <SectionCard title="Numéro mobile money">
+                <Input
+                  placeholder="+225 07 00 00 00 00"
+                  value={boostPhone}
+                  onChange={e => setBoostPhone(e.target.value)}
+                  type="tel"
+                  className="h-11"
+                />
+                <p className="text-sm text-muted-foreground mt-2">Le numéro associé à votre compte mobile money.</p>
+              </SectionCard>
 
               {/* spacer so content clears the sticky nav */}
               <div className="h-4" />
