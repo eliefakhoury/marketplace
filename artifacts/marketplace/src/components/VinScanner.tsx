@@ -62,26 +62,33 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
     if (!videoRef.current) return;
     scannedRef.current = false;
     setCamErr(null);
-    try {
-      const isMobile = /Mobi|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
+    const isMobile  = /Mobi|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    const idealFace = isMobile ? 'environment' : 'user';
+    const callback  = (result: any) => {
+      if (result && !scannedRef.current) {
+        const text  = result.getText();
+        const match = text.match(VIN_RE);
+        if (match) { scannedRef.current = true; decodeVin(match[0]); }
+      }
+    };
+
+    const tryStart = async (constraints: MediaStreamConstraints) => {
       const reader   = new BrowserMultiFormatReader();
-      const controls = await reader.decodeFromConstraints(
-        { video: { facingMode: isMobile ? 'environment' : 'user' } },
-        videoRef.current,
-        (result) => {
-          if (result && !scannedRef.current) {
-            const text  = result.getText();
-            const match = text.match(VIN_RE);
-            if (match) {
-              scannedRef.current = true;
-              decodeVin(match[0]);
-            }
-          }
-        },
-      );
+      const controls = await reader.decodeFromConstraints(constraints, videoRef.current!, callback);
       stopRef.current = () => controls.stop();
-    } catch (e: any) {
-      setCamErr(e?.message ?? "Impossible d'accéder à la caméra");
+    };
+
+    try {
+      // Prefer the right camera, but 'ideal' means it won't throw if unavailable
+      await tryStart({ video: { facingMode: { ideal: idealFace } } });
+    } catch {
+      try {
+        // Fall back to any available camera
+        await tryStart({ video: true });
+      } catch (e: any) {
+        setCamErr(e?.message ?? "Impossible d'accéder à la caméra");
+      }
     }
   }, [decodeVin]);
 
