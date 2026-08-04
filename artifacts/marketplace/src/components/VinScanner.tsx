@@ -42,7 +42,7 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
   const scannedRef = useRef(false);
   const loopRef    = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [mode,    setMode]    = useState<'scan' | 'manual'>('scan');
+  const [mode,    setMode]    = useState<'scan' | 'manual'>('manual');
   const [manual,  setManual]  = useState('');
   const [loading, setLoading] = useState(false);
   const [camErr,  setCamErr]  = useState<string | null>(null);
