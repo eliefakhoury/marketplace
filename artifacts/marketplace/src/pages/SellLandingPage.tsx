@@ -89,8 +89,18 @@ function StarIcon({ filled }: { filled: boolean }) {
   );
 }
 
+const HERO_BG_DEFAULT   = '#040e24';
+const HERO_H1_DEFAULT   = "Vendez votre véhicule simplement";
+const HERO_SUB_DEFAULT  = "Des milliers d'acheteurs vous attendent sur AutoMoto — la marketplace automobile de Côte d'Ivoire.";
+
 export default function SellLandingPage() {
-  useGetSiteSetting({ settingKey: 'sell_page_enabled' });
+  const { data: bgData }  = useGetSiteSetting('sell_hero_bg_color',  { query: { retry: false } }) as any;
+  const { data: h1Data }  = useGetSiteSetting('sell_hero_headline',  { query: { retry: false } }) as any;
+  const { data: subData } = useGetSiteSetting('sell_hero_subtitle',  { query: { retry: false } }) as any;
+
+  const heroBg  = bgData?.value  || HERO_BG_DEFAULT;
+  const heroH1  = h1Data?.value  || HERO_H1_DEFAULT;
+  const heroSub = subData?.value || HERO_SUB_DEFAULT;
 
   return (
     <div className="min-h-screen bg-background">
@@ -108,12 +118,15 @@ export default function SellLandingPage() {
 
       {/* ── Hero ────────────────────────────────────────────────────── */}
       <div className="relative w-full">
-        <div className="w-full h-64 sm:h-80 md:h-96 bg-[#040e24] flex flex-col items-center justify-center text-center px-6 gap-4">
+        <div
+          className="w-full h-64 sm:h-80 md:h-96 flex flex-col items-center justify-center text-center px-6 gap-4"
+          style={{ backgroundColor: heroBg }}
+        >
           <h1 className="text-4xl sm:text-5xl font-extrabold text-white leading-tight">
-            Vendez votre véhicule<br className="hidden sm:block" /> simplement
+            {heroH1}
           </h1>
           <p className="text-white/80 text-base sm:text-lg max-w-xl">
-            Des milliers d'acheteurs vous attendent sur AutoMoto — la marketplace automobile de Côte d'Ivoire.
+            {heroSub}
           </p>
         </div>
       </div>

@@ -38,22 +38,37 @@ const FEATURE_CONFIG = {
   top_category:     { label: 'Top catégorie', Icon: TrendingUp, color: 'bg-blue-100 text-blue-700'   },
 };
 
+const HERO_BG_DEFAULT  = '#040e24';
+const HERO_H1_DEFAULT  = 'Vendez votre véhicule simplement';
+const HERO_SUB_DEFAULT = "Des milliers d'acheteurs vous attendent sur AutoMoto — la marketplace automobile de Côte d'Ivoire.";
+
 // ── Appearance tab ────────────────────────────────────────────────────────────
 function AppearancePanel() {
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
-  const { data: current, refetch } = useGetSiteSetting('sell-dialog-hero', {
-    query: { retry: false },
-  }) as any;
+  const { data: current, refetch } = useGetSiteSetting('sell-dialog-hero', { query: { retry: false } }) as any;
+  const { data: bgData,  refetch: refetchBg  } = useGetSiteSetting('sell_hero_bg_color', { query: { retry: false } }) as any;
+  const { data: h1Data,  refetch: refetchH1  } = useGetSiteSetting('sell_hero_headline', { query: { retry: false } }) as any;
+  const { data: subData, refetch: refetchSub } = useGetSiteSetting('sell_hero_subtitle', { query: { retry: false } }) as any;
 
-  const requestUrl = useAdminRequestSettingUploadUrl();
+  const requestUrl  = useAdminRequestSettingUploadUrl();
   const saveSetting = useAdminSaveSetting();
 
   const heroUrl = current?.value
     ? `/api/storage/objects/${current.value.replace(/^\/objects\//, '')}`
     : null;
+
+  const [bgColor,  setBgColor]  = useState<string>('');
+  const [headline, setHeadline] = useState<string>('');
+  const [subtitle, setSubtitle] = useState<string>('');
+  const [savingText, setSavingText] = useState(false);
+
+  // Sync local state when settings load
+  React.useEffect(() => { if (bgData?.value)  setBgColor(bgData.value);  }, [bgData]);
+  React.useEffect(() => { if (h1Data?.value)  setHeadline(h1Data.value); }, [h1Data]);
+  React.useEffect(() => { if (subData?.value) setSubtitle(subData.value);}, [subData]);
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -64,30 +79,14 @@ function AppearancePanel() {
     }
     setUploading(true);
     try {
-      // 1. Get presigned upload URL
       const { uploadURL, objectPath } = await new Promise<{ uploadURL: string; objectPath: string }>((resolve, reject) => {
-        requestUrl.mutate(
-          { data: { name: file.name, size: file.size, contentType: file.type } },
-          { onSuccess: resolve, onError: reject },
-        );
+        requestUrl.mutate({ data: { name: file.name, size: file.size, contentType: file.type } }, { onSuccess: resolve, onError: reject });
       });
-
-      // 2. PUT file to GCS presigned URL
-      const putRes = await fetch(uploadURL, {
-        method: 'PUT',
-        headers: { 'Content-Type': file.type },
-        body: file,
-      });
+      const putRes = await fetch(uploadURL, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
       if (!putRes.ok) throw new Error('Upload failed');
-
-      // 3. Save objectPath as the setting
       await new Promise<void>((resolve, reject) => {
-        saveSetting.mutate(
-          { key: 'sell-dialog-hero', data: { value: objectPath } },
-          { onSuccess: () => resolve(), onError: reject },
-        );
+        saveSetting.mutate({ key: 'sell-dialog-hero', data: { value: objectPath } }, { onSuccess: () => resolve(), onError: reject });
       });
-
       toast({ title: 'Image enregistrée ✓', description: 'L\'image apparaîtra en haut du formulaire "Déposer une annonce".' });
       refetch();
     } catch {
@@ -98,44 +97,118 @@ function AppearancePanel() {
     }
   }
 
+  async function saveTextSettings() {
+    setSavingText(true);
+    try {
+      await Promise.all([
+        new Promise<void>((res, rej) => saveSetting.mutate({ key: 'sell_hero_bg_color', data: { value: bgColor || HERO_BG_DEFAULT } }, { onSuccess: () => res(), onError: rej })),
+        new Promise<void>((res, rej) => saveSetting.mutate({ key: 'sell_hero_headline', data: { value: headline || HERO_H1_DEFAULT } }, { onSuccess: () => res(), onError: rej })),
+        new Promise<void>((res, rej) => saveSetting.mutate({ key: 'sell_hero_subtitle', data: { value: subtitle || HERO_SUB_DEFAULT } }, { onSuccess: () => res(), onError: rej })),
+      ]);
+      await Promise.all([refetchBg(), refetchH1(), refetchSub()]);
+      toast({ title: 'Bannière mise à jour ✓', description: 'Les modifications sont visibles sur la page /sell.' });
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible d\'enregistrer les modifications.', variant: 'destructive' });
+    } finally {
+      setSavingText(false);
+    }
+  }
+
+  const previewBg = bgColor || HERO_BG_DEFAULT;
+  const previewH1 = headline || HERO_H1_DEFAULT;
+  const previewSub = subtitle || HERO_SUB_DEFAULT;
+
   return (
-    <div className="space-y-6 max-w-lg">
-      <div>
-        <h3 className="font-semibold mb-1">Image hero — Déposer une annonce</h3>
-        <p className="text-sm text-muted-foreground">
-          Apparaît en haut du formulaire de dépôt d'annonce. Recommandé : 1200 × 300 px, format JPG ou WebP.
-        </p>
+    <div className="space-y-8 max-w-2xl">
+
+      {/* ── Hero banner text & colour ───────────────────────────────── */}
+      <div className="space-y-4">
+        <div>
+          <h3 className="font-semibold mb-1">Bannière hero — page Vendre</h3>
+          <p className="text-sm text-muted-foreground">Modifiez la couleur de fond et le texte affichés en haut de la page /sell.</p>
+        </div>
+
+        {/* Live preview */}
+        <div
+          className="rounded-xl overflow-hidden flex flex-col items-center justify-center text-center px-6 py-10 gap-3 transition-colors"
+          style={{ backgroundColor: previewBg }}
+        >
+          <p className="text-xl font-extrabold text-white leading-tight">{previewH1}</p>
+          <p className="text-white/70 text-sm max-w-sm">{previewSub}</p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4">
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium">Couleur de fond</label>
+            <div className="flex items-center gap-3">
+              <input
+                type="color"
+                value={bgColor || HERO_BG_DEFAULT}
+                onChange={e => setBgColor(e.target.value)}
+                className="w-10 h-10 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent"
+              />
+              <input
+                type="text"
+                value={bgColor || HERO_BG_DEFAULT}
+                onChange={e => setBgColor(e.target.value)}
+                className="flex h-10 rounded-md border border-input bg-background px-3 py-2 text-sm font-mono w-32"
+                placeholder="#040e24"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium">Titre principal</label>
+            <input
+              type="text"
+              value={headline}
+              onChange={e => setHeadline(e.target.value)}
+              placeholder={HERO_H1_DEFAULT}
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium">Sous-titre</label>
+            <textarea
+              rows={2}
+              value={subtitle}
+              onChange={e => setSubtitle(e.target.value)}
+              placeholder={HERO_SUB_DEFAULT}
+              className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-none"
+            />
+          </div>
+        </div>
+
+        <Button onClick={saveTextSettings} disabled={savingText} className="gap-2">
+          {savingText ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+          {savingText ? 'Enregistrement…' : 'Enregistrer la bannière'}
+        </Button>
       </div>
 
-      {/* Current image preview */}
-      {heroUrl ? (
-        <div className="rounded-xl overflow-hidden border">
-          <img src={heroUrl} alt="Hero actuel" className="w-full object-cover max-h-40" />
+      {/* ── Hero image (form page) ──────────────────────────────────── */}
+      <div className="border-t pt-8 space-y-4">
+        <div>
+          <h3 className="font-semibold mb-1">Image hero — formulaire "Déposer une annonce"</h3>
+          <p className="text-sm text-muted-foreground">
+            Apparaît en haut du formulaire de dépôt d'annonce. Recommandé : 1200 × 300 px, format JPG ou WebP.
+          </p>
         </div>
-      ) : (
-        <div className="rounded-xl border-2 border-dashed border-border flex items-center justify-center h-32 text-sm text-muted-foreground">
-          Aucune image configurée
-        </div>
-      )}
-
-      {/* Upload button */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={handleFileChange}
-      />
-      <Button
-        type="button"
-        variant="outline"
-        className="gap-2"
-        disabled={uploading}
-        onClick={() => fileInputRef.current?.click()}
-      >
-        {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />}
-        {uploading ? 'Upload en cours…' : heroUrl ? 'Remplacer l\'image' : 'Choisir une image'}
-      </Button>
+        {heroUrl ? (
+          <div className="rounded-xl overflow-hidden border">
+            <img src={heroUrl} alt="Hero actuel" className="w-full object-cover max-h-40" />
+          </div>
+        ) : (
+          <div className="rounded-xl border-2 border-dashed border-border flex items-center justify-center h-32 text-sm text-muted-foreground">
+            Aucune image configurée
+          </div>
+        )}
+        <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
+        <Button type="button" variant="outline" className="gap-2" disabled={uploading} onClick={() => fileInputRef.current?.click()}>
+          {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />}
+          {uploading ? 'Upload en cours…' : heroUrl ? "Remplacer l'image" : 'Choisir une image'}
+        </Button>
+      </div>
     </div>
   );
 }
