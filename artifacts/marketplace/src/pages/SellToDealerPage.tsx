@@ -15,12 +15,13 @@ import { useAuth } from '@/hooks/useAuth';
 import {
   Loader2, ImagePlus, X, Upload, CheckCircle2, AlertCircle,
   Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Building2,
-  MapPin, Globe,
+  MapPin, Globe, ShieldCheck,
 } from 'lucide-react';
+import VerificationStep from '@/components/VerificationStep';
 
 const MAX_IMAGES = 10;
 const MAX_VIDEO_MB = 100;
-const TOTAL_STEPS = 4;
+const TOTAL_STEPS = 5;
 
 interface MediaFile {
   id: string;
@@ -48,10 +49,11 @@ async function uploadToGcs(file: File, uploadURL: string) {
 }
 
 const STEPS = [
-  { n: 1, label: 'Véhicule',       icon: Car          },
-  { n: 2, label: 'Photos',         icon: Camera       },
-  { n: 3, label: 'Prix & Détails', icon: Tag          },
-  { n: 4, label: 'Confirmation',   icon: CheckCircle2 },
+  { n: 1, label: 'Vérification',   icon: ShieldCheck  },
+  { n: 2, label: 'Véhicule',       icon: Car          },
+  { n: 3, label: 'Photos',         icon: Camera       },
+  { n: 4, label: 'Prix & Détails', icon: Tag          },
+  { n: 5, label: 'Confirmation',   icon: CheckCircle2 },
 ];
 
 // ── Step indicator ──────────────────────────────────────────────────────────
@@ -143,6 +145,8 @@ export default function SellToDealerPage() {
   const createListing = useCreateListing();
 
   const [step, setStep] = useState(1);
+  const [identityVerified, setIdentityVerified] = useState(false);
+
   const [formData, setFormData] = useState({
     make: '', model: '',
     year: new Date().getFullYear().toString(),
@@ -258,6 +262,14 @@ export default function SellToDealerPage() {
   const allUploading = [...images, ...(video ? [video] : [])].some(m => m.status === 'uploading' || m.status === 'pending');
 
   const validateStep1 = () => {
+    if (!identityVerified) {
+      toast({ title: 'Vérification requise', description: 'Veuillez vérifier votre identité avant de continuer.', variant: 'destructive' });
+      return false;
+    }
+    return true;
+  };
+
+  const validateStep2 = () => {
     if (!formData.make)     { toast({ title: 'Marque requise',       description: 'Veuillez sélectionner une marque', variant: 'destructive' }); return false; }
     if (!formData.model)    { toast({ title: 'Modèle requis',        description: 'Veuillez saisir un modèle',        variant: 'destructive' }); return false; }
     if (!formData.year)     { toast({ title: 'Année requise',        variant: 'destructive' }); return false; }
@@ -265,14 +277,15 @@ export default function SellToDealerPage() {
     return true;
   };
 
-  const validateStep3 = () => {
+  const validateStep4 = () => {
     if (!formData.price) { toast({ title: 'Prix requis', description: 'Veuillez saisir un prix indicatif', variant: 'destructive' }); return false; }
     return true;
   };
 
   const handleNext = () => {
     if (step === 1 && !validateStep1()) return;
-    if (step === 3 && !validateStep3()) return;
+    if (step === 2 && !validateStep2()) return;
+    if (step === 4 && !validateStep4()) return;
     setStep(s => Math.min(s + 1, TOTAL_STEPS));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -406,8 +419,13 @@ export default function SellToDealerPage() {
       {/* Content */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-5">
 
-        {/* ══ STEP 1 — VÉHICULE ════════════════════════════════════════ */}
+        {/* ══ STEP 1 — VÉRIFICATION ═══════════════════════════════════ */}
         {step === 1 && (
+          <VerificationStep onStatusChange={(canProceed) => setIdentityVerified(canProceed)} />
+        )}
+
+        {/* ══ STEP 2 — VÉHICULE ════════════════════════════════════════ */}
+        {step === 2 && (
           <>
             <SectionCard title="Informations générales" subtitle="Type, état, carburant et localisation">
               <div className="grid grid-cols-2 gap-4">
@@ -508,8 +526,8 @@ export default function SellToDealerPage() {
           </>
         )}
 
-        {/* ══ STEP 2 — PHOTOS ══════════════════════════════════════════ */}
-        {step === 2 && (
+        {/* ══ STEP 3 — PHOTOS ══════════════════════════════════════════ */}
+        {step === 3 && (
           <>
             <SectionCard title="Photos" subtitle={`Ajoutez jusqu'à ${MAX_IMAGES} photos. La première sera la photo principale.`}>
               <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
@@ -613,8 +631,8 @@ export default function SellToDealerPage() {
           </>
         )}
 
-        {/* ══ STEP 3 — PRIX & DÉTAILS ══════════════════════════════════ */}
-        {step === 3 && (
+        {/* ══ STEP 4 — PRIX & DÉTAILS ══════════════════════════════════ */}
+        {step === 4 && (
           <>
             <SectionCard title="Prix de vente souhaité" subtitle="Indiquez le prix que vous espérez obtenir — les concessionnaires feront leurs offres en dessous ou en dessus">
               <div className="grid grid-cols-2 gap-4">
@@ -667,8 +685,8 @@ export default function SellToDealerPage() {
           </>
         )}
 
-        {/* ══ STEP 4 — RAYON & PAIEMENT ════════════════════════════════ */}
-        {step === 4 && (() => {
+        {/* ══ STEP 5 — RAYON & PAIEMENT ════════════════════════════════ */}
+        {step === 5 && (() => {
           const selectedOpt = RADIUS_OPTIONS.find(o => o.km === selectedRadius);
           const availablePM   = PAYMENT_METHODS.filter(m => m.available);
           const unavailablePM = PAYMENT_METHODS.filter(m => !m.available);
@@ -769,12 +787,12 @@ export default function SellToDealerPage() {
               <ChevronLeft className="w-4 h-4" /> Retour
             </Button>
           )}
-          {step < 4 && (
+          {step < 5 && (
             <Button type="button" onClick={handleNext} className="flex-1 h-11 text-base bg-accent text-accent-foreground hover:bg-accent/90 border-transparent gap-1.5">
               Continuer <ChevronRight className="w-4 h-4" />
             </Button>
           )}
-          {step === 4 && (() => {
+          {step === 5 && (() => {
             const selectedOpt = RADIUS_OPTIONS.find(o => o.km === selectedRadius);
             return (
               <Button type="button" onClick={handleSubmit}

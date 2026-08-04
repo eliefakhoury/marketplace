@@ -11,6 +11,7 @@ import storageRouter from "./storage";
 import conversationsRouter from "./conversations";
 import pushRouter from "./push";
 import notificationsRouter from "./notifications";
+import verificationRouter from "./verification";
 
 const router: IRouter = Router();
 
@@ -26,5 +27,6 @@ router.use(storageRouter);
 router.use(conversationsRouter);
 router.use(pushRouter);
 router.use(notificationsRouter);
+router.use(verificationRouter);
 
 export default router;

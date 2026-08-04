@@ -12,11 +12,12 @@ import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Zap, TrendingUp, ArrowRight, Building2 } from 'lucide-react';
+import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Zap, TrendingUp, ArrowRight, Building2, ShieldCheck } from 'lucide-react';
+import VerificationStep from '@/components/VerificationStep';
 
 const MAX_IMAGES = 10;
 const MAX_VIDEO_MB = 100;
-const TOTAL_STEPS = 4;
+const TOTAL_STEPS = 5;
 
 // ── Boost config ────────────────────────────────────────────────────────────
 const BOOST_DURATIONS = [7, 15, 30] as const;
@@ -74,10 +75,11 @@ type FeeMap = Record<number, number>;
 
 // ── Step indicator ─────────────────────────────────────────────────────────
 const STEPS = [
-  { n: 1, label: 'Véhicule',    icon: Car    },
-  { n: 2, label: 'Photos',      icon: Camera },
-  { n: 3, label: 'Publication', icon: Tag    },
-  { n: 4, label: 'Boost',       icon: Zap    },
+  { n: 1, label: 'Vérification', icon: ShieldCheck },
+  { n: 2, label: 'Véhicule',     icon: Car         },
+  { n: 3, label: 'Photos',       icon: Camera      },
+  { n: 4, label: 'Publication',  icon: Tag         },
+  { n: 5, label: 'Boost',        icon: Zap         },
 ];
 
 function StepIndicator({ current }: { current: number }) {
@@ -175,6 +177,7 @@ export default function SellPage() {
   useGetSiteSetting('sell-dialog-hero');
 
   const [step, setStep] = useState(1);
+  const [identityVerified, setIdentityVerified] = useState(false);
 
   const [formData, setFormData] = useState({
     make: '', model: '',
@@ -298,6 +301,14 @@ export default function SellPage() {
   const allUploading = [...images, ...(video ? [video] : [])].some(m => m.status === 'uploading' || m.status === 'pending');
 
   const validateStep1 = () => {
+    if (!identityVerified) {
+      toast({ title: 'Vérification requise', description: 'Veuillez vérifier votre identité avant de continuer.', variant: 'destructive' });
+      return false;
+    }
+    return true;
+  };
+
+  const validateStep2 = () => {
     if (!formData.make) { toast({ title: 'Marque requise', description: 'Veuillez sélectionner une marque', variant: 'destructive' }); return false; }
     if (!formData.model) { toast({ title: 'Modèle requis', description: 'Veuillez saisir un modèle', variant: 'destructive' }); return false; }
     if (!formData.year) { toast({ title: 'Année requise', variant: 'destructive' }); return false; }
@@ -305,13 +316,14 @@ export default function SellPage() {
     return true;
   };
 
-  const validateStep3 = () => {
+  const validateStep4 = () => {
     if (!formData.price) { toast({ title: 'Prix requis', description: 'Veuillez saisir un prix', variant: 'destructive' }); return false; }
     return true;
   };
 
   const handleNext = () => {
     if (step === 1 && !validateStep1()) return;
+    if (step === 2 && !validateStep2()) return;
     setStep(s => Math.min(s + 1, TOTAL_STEPS));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -319,7 +331,7 @@ export default function SellPage() {
 
   const handleSubmit = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
-    if (!validateStep3()) return;
+    if (!validateStep4()) return;
     if (allUploading) { toast({ title: 'Upload en cours', description: 'Veuillez attendre la fin des uploads', variant: 'destructive' }); return; }
     if (boostEnabled && !boostProvider) { toast({ title: 'Opérateur requis', description: 'Choisissez votre opérateur mobile money pour le boost.', variant: 'destructive' }); return; }
     if (boostEnabled && !boostPhone.trim()) { toast({ title: 'Numéro requis', description: 'Entrez votre numéro mobile money pour le boost.', variant: 'destructive' }); return; }
@@ -435,8 +447,13 @@ export default function SellPage() {
       {/* Content */}
       <div className="max-w-6xl mx-auto px-6 py-8 space-y-5">
 
-        {/* ══ STEP 1 — VÉHICULE ════════════════════════════════════════ */}
+        {/* ══ STEP 1 — VÉRIFICATION ═══════════════════════════════════ */}
         {step === 1 && (
+          <VerificationStep onStatusChange={(canProceed) => setIdentityVerified(canProceed)} />
+        )}
+
+        {/* ══ STEP 2 — VÉHICULE ════════════════════════════════════════ */}
+        {step === 2 && (
           <>
             <SectionCard title="Informations générales" subtitle="Type, état, carburant et localisation">
               <div className="grid grid-cols-2 gap-4">
@@ -537,8 +554,8 @@ export default function SellPage() {
           </>
         )}
 
-        {/* ══ STEP 2 — PHOTOS & OPTIONS ════════════════════════════════ */}
-        {step === 2 && (
+        {/* ══ STEP 3 — PHOTOS & OPTIONS ════════════════════════════════ */}
+        {step === 3 && (
           <>
             <SectionCard title="Photos" subtitle={`Ajoutez jusqu'à ${MAX_IMAGES} photos. La première sera la photo principale.`}>
               <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
@@ -643,8 +660,8 @@ export default function SellPage() {
           </>
         )}
 
-        {/* ══ STEP 3 — PUBLICATION ═════════════════════════════════════ */}
-        {step === 3 && (
+        {/* ══ STEP 4 — PUBLICATION ═════════════════════════════════════ */}
+        {step === 4 && (
           <>
             <SectionCard title="Prix" subtitle="Définissez votre prix de vente">
               <div className="grid grid-cols-2 gap-4">
@@ -759,8 +776,8 @@ export default function SellPage() {
           </>
         )}
 
-        {/* ══ STEP 4 — BOOST ═══════════════════════════════════════════ */}
-        {step === 4 && (() => {
+        {/* ══ STEP 5 — BOOST ═══════════════════════════════════════════ */}
+        {step === 5 && (() => {
           const boostTotal    = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0), 0);
           const availablePM   = PAYMENT_METHODS.filter(m => m.available);
           const unavailablePM = PAYMENT_METHODS.filter(m => !m.available);
@@ -928,12 +945,12 @@ export default function SellPage() {
               <ChevronLeft className="w-4 h-4" /> Retour
             </Button>
           )}
-          {step < 4 && (
+          {step < 5 && (
             <Button type="button" onClick={handleNext} className="flex-1 h-11 text-base bg-accent text-accent-foreground hover:bg-accent/90 border-transparent gap-1.5">
               Continuer <ChevronRight className="w-4 h-4" />
             </Button>
           )}
-          {step === 4 && (
+          {step === 5 && (
             <Button type="button" onClick={handleSubmit}
               className={`flex-1 h-11 text-base gap-2 ${boostEnabled ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-accent text-accent-foreground hover:bg-accent/90 border-transparent'}`}
               disabled={submitting || boostPending || allUploading}>
