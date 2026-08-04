@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { BrowserMultiFormatReader } from '@zxing/browser';
+import { BarcodeFormat, DecodeHintType } from '@zxing/library';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -83,8 +84,18 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
         },
       });
 
-      // Pipe the live stream straight into @zxing — no device enumeration needed.
-      const reader   = new BrowserMultiFormatReader();
+      // Configure for 1D barcode formats only (VINs are Code39 / Code128).
+      // TRY_HARDER improves detection at distance / odd angles.
+      const hints = new Map<DecodeHintType, any>();
+      hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+        BarcodeFormat.CODE_39,
+        BarcodeFormat.CODE_128,
+        BarcodeFormat.CODE_93,
+      ]);
+      hints.set(DecodeHintType.TRY_HARDER, true);
+
+      // 150 ms between attempts — snappier than the 500 ms default.
+      const reader   = new BrowserMultiFormatReader(hints, 150);
       const controls = await reader.decodeFromStream(stream, videoRef.current!, onResult);
       stopRef.current = () => {
         controls.stop();
