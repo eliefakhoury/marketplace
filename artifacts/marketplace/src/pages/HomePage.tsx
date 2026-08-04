@@ -84,7 +84,7 @@ export default function HomePage() {
                 />
               </div>
 
-              <Button type="submit" size="lg" className="h-12 px-8 bg-accent text-accent-foreground hover:bg-accent/90 text-base font-bold">
+              <Button type="submit" size="lg" className="h-12 px-8 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent text-base font-bold">
                 <Search className="w-5 h-5 mr-2" />
                 Rechercher
               </Button>

@@ -513,7 +513,7 @@ export default function EditListingPage() {
                   <div className="flex justify-between"><span className="text-muted-foreground">Nouvelle expiration</span><span className="font-semibold">{newExpiry.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
                   <div className="flex justify-between items-center border-t pt-1.5 mt-1.5"><span className="text-muted-foreground">Frais</span><span className={`font-bold text-base ${feeXof === 0 ? 'text-green-600' : ''}`}>{feeXof === 0 ? 'Gratuit' : fmt(feeXof)}</span></div>
                 </div>
-                <Button type="button" className="w-full bg-accent text-accent-foreground hover:bg-accent/90" disabled={renewPending}
+                <Button type="button" className="w-full bg-accent text-accent-foreground hover:bg-accent/90 border-transparent" disabled={renewPending}
                   onClick={() => renewListing({ listingId, data: { durationDays: renewDays as RenewListingBodyDurationDays, ...(isDealer && renewNumeric && renewNumeric < currentPrice ? { newPrice: renewNumeric } : {}) } },
                     { onSuccess: () => { toast({ title: 'Prolongation demandée ✓', description: 'Elle sera visible après validation.' }); setLocation('/account'); }, onError: (err: any) => toast({ title: 'Erreur', description: err?.message, variant: 'destructive' }) })}>
                   {renewPending ? <><RefreshCw className="w-4 h-4 mr-1.5 animate-spin" />…</> : feeXof === 0 ? 'Prolonger gratuitement' : `Prolonger — ${fmt(feeXof)}`}
@@ -779,7 +779,7 @@ export default function EditListingPage() {
             Annuler
           </Button>
           <Button type="button" onClick={handleSubmit} disabled={isPending || anyUploading}
-            className="flex-1 h-11 text-base bg-accent text-accent-foreground hover:bg-accent/90 gap-2">
+            className="flex-1 h-11 text-base bg-accent text-accent-foreground hover:bg-accent/90 border-transparent gap-2">
             {isPending
               ? <><Loader2 className="w-4 h-4 animate-spin" />Enregistrement…</>
               : anyUploading

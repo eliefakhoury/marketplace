@@ -119,7 +119,7 @@ function OfferModal({
             Annuler
           </Button>
           <Button
-            className="flex-1 bg-accent text-accent-foreground hover:bg-accent/90 gap-2"
+            className="flex-1 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent gap-2"
             onClick={handleSubmit}
             disabled={submit.isPending}
           >
@@ -189,7 +189,7 @@ function ListingCard({
                 </Button>
               </div>
             ) : (
-              <Button size="sm" className="h-8 text-xs gap-1.5 bg-accent text-accent-foreground hover:bg-accent/90 flex-shrink-0"
+              <Button size="sm" className="h-8 text-xs gap-1.5 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent flex-shrink-0"
                 onClick={() => onOffer(listing)}>
                 <Building2 className="w-3.5 h-3.5" />Faire une offre
               </Button>

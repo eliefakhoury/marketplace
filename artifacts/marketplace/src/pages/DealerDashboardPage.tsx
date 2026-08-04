@@ -83,7 +83,7 @@ function ListingFeesEditor() {
         </div>
         <Button
           size="sm"
-          className="gap-1.5 bg-accent text-accent-foreground hover:bg-accent/90 flex-shrink-0"
+          className="gap-1.5 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent flex-shrink-0"
           onClick={() => window.location.assign('/dealer/marketplace')}
         >
           Voir les annonces
@@ -199,7 +199,7 @@ function ListingFeesEditor() {
               size="sm"
               onClick={handleSave}
               disabled={isBusy}
-              className="bg-accent text-accent-foreground hover:bg-accent/90"
+              className="bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
             >
               {updateFees.isPending
                 ? <><Loader2 className="w-4 h-4 mr-1.5 animate-spin" />Enregistrement…</>
@@ -215,7 +215,7 @@ function ListingFeesEditor() {
           <Button
             onClick={handleSave}
             disabled={isBusy}
-            className="bg-accent text-accent-foreground hover:bg-accent/90"
+            className="bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
           >
             Enregistrer les tarifs
           </Button>

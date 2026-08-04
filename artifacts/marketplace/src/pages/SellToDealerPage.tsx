@@ -770,7 +770,7 @@ export default function SellToDealerPage() {
             </Button>
           )}
           {step < 4 && (
-            <Button type="button" onClick={handleNext} className="flex-1 h-11 text-base bg-accent text-accent-foreground hover:bg-accent/90 gap-1.5">
+            <Button type="button" onClick={handleNext} className="flex-1 h-11 text-base bg-accent text-accent-foreground hover:bg-accent/90 border-transparent gap-1.5">
               Continuer <ChevronRight className="w-4 h-4" />
             </Button>
           )}
@@ -778,7 +778,7 @@ export default function SellToDealerPage() {
             const selectedOpt = RADIUS_OPTIONS.find(o => o.km === selectedRadius);
             return (
               <Button type="button" onClick={handleSubmit}
-                className="flex-1 h-11 text-base gap-2 bg-accent text-accent-foreground hover:bg-accent/90"
+                className="flex-1 h-11 text-base gap-2 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
                 disabled={submitting || paymentPending || allUploading || !radiusChosen}>
                 {(submitting || paymentPending)
                   ? <><Loader2 className="w-4 h-4 animate-spin" /> Redirection vers le paiement…</>

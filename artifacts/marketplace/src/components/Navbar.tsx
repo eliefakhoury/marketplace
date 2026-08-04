@@ -77,7 +77,7 @@ export default function Navbar() {
 
         {/* Desktop right side */}
         <div className="hidden md:flex items-center gap-3">
-          <Button variant="default" className="bg-accent text-accent-foreground hover:bg-accent/90" onClick={() => setLocation('/sell')}>
+          <Button variant="default" className="bg-accent text-accent-foreground hover:bg-accent/90 border-transparent" onClick={() => setLocation('/sell')}>
             Déposer une annonce
           </Button>
 
@@ -268,7 +268,7 @@ export default function Navbar() {
           )}
 
           <Button
-            className="w-full mt-2 bg-accent text-accent-foreground hover:bg-accent/90"
+            className="w-full mt-2 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
             onClick={() => { close(); setLocation('/sell'); }}
           >
             Déposer une annonce

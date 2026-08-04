@@ -314,7 +314,7 @@ function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: ()
 
         <div className="flex gap-2">
           <Button variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>Annuler</Button>
-          <Button className="flex-1 bg-accent text-accent-foreground hover:bg-accent/90" onClick={handleRenew} disabled={isPending || !canSubmit}>
+          <Button className="flex-1 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent" onClick={handleRenew} disabled={isPending || !canSubmit}>
             {isPending
               ? <><RefreshCw className="w-4 h-4 mr-1.5 animate-spin" />...</>
               : feeXof === 0 ? 'Prolonger gratuitement' : `Prolonger — ${new Intl.NumberFormat('fr-FR').format(feeXof)} FCFA`}
@@ -637,7 +637,7 @@ function MesAnnonces() {
             </button>
           ))}
         </div>
-        <Button size="sm" className="bg-accent text-accent-foreground hover:bg-accent/90 hidden sm:flex" onClick={() => setLocation('/sell')}>
+        <Button size="sm" className="bg-accent text-accent-foreground hover:bg-accent/90 border-transparent hidden sm:flex" onClick={() => setLocation('/sell')}>
           <Plus className="w-4 h-4 mr-1.5" />Nouvelle annonce
         </Button>
       </div>
@@ -652,7 +652,7 @@ function MesAnnonces() {
             <Plus className="w-6 h-6 text-muted-foreground" />
           </div>
           <p className="text-muted-foreground font-medium mb-4">Vous n'avez pas encore d'annonces</p>
-          <Button className="bg-accent text-accent-foreground hover:bg-accent/90" onClick={() => setLocation('/sell')}>
+          <Button className="bg-accent text-accent-foreground hover:bg-accent/90 border-transparent" onClick={() => setLocation('/sell')}>
             Déposer ma première annonce
           </Button>
         </div>
@@ -744,7 +744,7 @@ function MesAnnonces() {
                   </Button>
                 )}
                 {listing.status === 'expired' && (
-                  <Button size="sm" className="h-9 bg-accent text-accent-foreground hover:bg-accent/90 text-sm px-5 gap-1.5"
+                  <Button size="sm" className="h-9 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent text-sm px-5 gap-1.5"
                     onClick={() => setLocation(`/sell/modifier/${listing.id}`)}>
                     <RefreshCw className="w-3 h-3" />Renouveler
                   </Button>
@@ -772,7 +772,7 @@ function MesAnnonces() {
 
       {/* Mobile CTA */}
       <div className="sm:hidden mt-6">
-        <Button className="w-full bg-accent text-accent-foreground hover:bg-accent/90" onClick={() => setLocation('/sell')}>
+        <Button className="w-full bg-accent text-accent-foreground hover:bg-accent/90 border-transparent" onClick={() => setLocation('/sell')}>
           <Plus className="w-4 h-4 mr-2" />Nouvelle annonce
         </Button>
       </div>
@@ -1250,7 +1250,7 @@ export default function AccountPage() {
           </div>
           <Button
             size="sm"
-            className="self-start sm:self-auto bg-accent text-accent-foreground hover:bg-accent/90"
+            className="self-start sm:self-auto bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
             onClick={() => setLocation('/sell')}
           >
             <Plus className="w-4 h-4 mr-1.5" />Déposer une annonce

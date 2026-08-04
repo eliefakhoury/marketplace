@@ -132,7 +132,7 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              <Button type="submit" className="w-full h-12 bg-accent text-accent-foreground hover:bg-accent/90" disabled={requestOtp.isPending}>
+              <Button type="submit" className="w-full h-12 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent" disabled={requestOtp.isPending}>
                 {requestOtp.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : (
                   <>
                     <Phone className="w-5 h-5 mr-2" />

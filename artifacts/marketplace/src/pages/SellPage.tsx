@@ -929,13 +929,13 @@ export default function SellPage() {
             </Button>
           )}
           {step < 4 && (
-            <Button type="button" onClick={handleNext} className="flex-1 h-11 text-base bg-accent text-accent-foreground hover:bg-accent/90 gap-1.5">
+            <Button type="button" onClick={handleNext} className="flex-1 h-11 text-base bg-accent text-accent-foreground hover:bg-accent/90 border-transparent gap-1.5">
               Continuer <ChevronRight className="w-4 h-4" />
             </Button>
           )}
           {step === 4 && (
             <Button type="button" onClick={handleSubmit}
-              className={`flex-1 h-11 text-base gap-2 ${boostEnabled ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-accent text-accent-foreground hover:bg-accent/90'}`}
+              className={`flex-1 h-11 text-base gap-2 ${boostEnabled ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-accent text-accent-foreground hover:bg-accent/90 border-transparent'}`}
               disabled={submitting || boostPending || allUploading}>
               {(submitting || boostPending)
                 ? <><Loader2 className="w-4 h-4 animate-spin" /> {boostEnabled ? 'Redirection vers le paiement…' : 'Publication en cours…'}</>

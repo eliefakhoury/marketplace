@@ -176,7 +176,7 @@ export default function SellLandingPage() {
                 <Link href="/sell/formulaire">
                   <Button
                     size="lg"
-                    className="w-full h-12 text-base bg-accent text-accent-foreground hover:bg-accent/90 rounded-xl"
+                    className="w-full h-12 text-base bg-accent text-accent-foreground hover:bg-accent/90 border-transparent rounded-xl"
                   >
                     Déposer une annonce
                   </Button>
