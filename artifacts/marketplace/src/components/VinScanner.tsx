@@ -65,42 +65,36 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
 
     const isMobile = /Mobi|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
-    try {
-      // Step 1 — trigger the browser permission dialog explicitly.
-      // Without this, enumerateDevices returns empty labels on many browsers.
-      const probe = await navigator.mediaDevices.getUserMedia({ video: true });
-      probe.getTracks().forEach(t => t.stop());
-
-      // Step 2 — enumerate now that we have permission and labels are populated.
-      const devices      = await navigator.mediaDevices.enumerateDevices();
-      const videoDevices = devices.filter(d => d.kind === 'videoinput');
-
-      // Step 3 — pick the best device by label keyword.
-      let deviceId: string | undefined;
-      if (isMobile) {
-        const back = videoDevices.find(d => /back|rear|environment/i.test(d.label));
-        deviceId   = back?.deviceId ?? videoDevices.at(-1)?.deviceId;
-      } else {
-        const front = videoDevices.find(d => /front|user|facetime|integrated|built.?in/i.test(d.label));
-        deviceId    = front?.deviceId ?? videoDevices[0]?.deviceId;
+    const onResult = (result: any) => {
+      if (result && !scannedRef.current) {
+        const match = result.getText().match(VIN_RE);
+        if (match) { scannedRef.current = true; decodeVin(match[0]); }
       }
+    };
 
-      // Step 4 — start decoding on the chosen device.
-      const reader   = new BrowserMultiFormatReader();
-      const controls = await reader.decodeFromVideoDevice(
-        deviceId,
-        videoRef.current!,
-        (result) => {
-          if (result && !scannedRef.current) {
-            const text  = result.getText();
-            const match = text.match(VIN_RE);
-            if (match) { scannedRef.current = true; decodeVin(match[0]); }
-          }
+    try {
+      // Call getUserMedia directly — this is what triggers the browser permission prompt.
+      // facingMode 'ideal' means "prefer this, but don't hard-fail if unavailable".
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: isMobile ? 'environment' : 'user' },
+          width:  { ideal: 1280 },
+          height: { ideal: 720 },
         },
-      );
-      stopRef.current = () => controls.stop();
+      });
+
+      // Pipe the live stream straight into @zxing — no device enumeration needed.
+      const reader   = new BrowserMultiFormatReader();
+      const controls = await reader.decodeFromStream(stream, videoRef.current!, onResult);
+      stopRef.current = () => {
+        controls.stop();
+        stream.getTracks().forEach(t => t.stop());
+      };
     } catch (e: any) {
-      setCamErr(e?.message ?? "Impossible d'accéder à la caméra");
+      // Show the real browser error (e.g. NotAllowedError, NotFoundError, NotReadableError)
+      // so we know exactly what went wrong.
+      const name = e?.name ? `[${e.name}] ` : '';
+      setCamErr(`${name}${e?.message ?? "Impossible d'accéder à la caméra"}`);
     }
   }, [decodeVin]);
 
