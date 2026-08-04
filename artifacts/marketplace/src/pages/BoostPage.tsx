@@ -135,7 +135,7 @@ export default function BoostPage() {
     <div className="min-h-screen bg-gray-50">
       {/* Top bar */}
       <div className="sticky top-0 bg-white border-b border-gray-200 z-10">
-        <div className="max-w-2xl mx-auto px-6 h-14 flex items-center gap-3">
+        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center gap-3">
           <button type="button" onClick={() => setLocation('/account')}
             className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors text-muted-foreground">
             <ChevronLeft className="w-5 h-5" />
@@ -153,7 +153,7 @@ export default function BoostPage() {
       </div>
 
       {/* Content */}
-      <div className="max-w-2xl mx-auto px-6 py-8 space-y-5">
+      <div className="max-w-5xl mx-auto px-6 py-8 space-y-5">
 
         {/* Boost type */}
         <SectionCard title="① Type de mise en avant">
@@ -274,7 +274,7 @@ export default function BoostPage() {
 
       {/* Sticky footer */}
       <div className="sticky bottom-0 bg-white border-t border-gray-200 z-10">
-        <div className="max-w-2xl mx-auto px-6 py-4 flex gap-3">
+        <div className="max-w-5xl mx-auto px-6 py-4 flex gap-3">
           <Button type="button" variant="outline" onClick={() => setLocation('/account')}
             className="h-11 px-5 gap-1.5 border-gray-200" disabled={isPending}>
             <ChevronLeft className="w-4 h-4" /> Retour
