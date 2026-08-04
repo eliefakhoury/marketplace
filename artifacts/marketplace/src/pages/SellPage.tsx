@@ -873,7 +873,7 @@ export default function SellPage() {
                 : allUploading
                   ? <><Loader2 className="w-4 h-4 animate-spin" /> Upload en cours…</>
                   : boostEnabled
-                    ? <><Zap className="w-4 h-4" /> Publier et booster</>
+                    ? <><Zap className="w-4 h-4" /> Publier et booster — {new Intl.NumberFormat('fr-FR').format(BOOST_PRICES[boostType]?.[boostDays] ?? 0)} FCFA</>
                     : "Publier l'annonce"}
             </Button>
           )}
