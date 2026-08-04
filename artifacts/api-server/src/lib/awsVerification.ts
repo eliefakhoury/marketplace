@@ -1,16 +1,10 @@
 import { RekognitionClient, CompareFacesCommand } from "@aws-sdk/client-rekognition";
 import { TextractClient, DetectDocumentTextCommand } from "@aws-sdk/client-textract";
 
-// Rekognition: use configured region (eu-west-3 / Paris has it)
-const rekognitionRegion = process.env.AWS_REGION ?? "eu-west-1";
-// Textract: NOT available in eu-west-3 — fall back to eu-west-1 (Ireland)
-const TEXTRACT_REGIONS_WITH_SUPPORT = new Set([
-  "us-east-1","us-east-2","us-west-2","eu-west-1","eu-west-2",
-  "ap-southeast-1","ap-southeast-2","ap-northeast-1","ca-central-1",
-]);
-const textractRegion = TEXTRACT_REGIONS_WITH_SUPPORT.has(rekognitionRegion)
-  ? rekognitionRegion
-  : "eu-west-1";
+// Both services use us-east-1 — confirmed reachable from this environment.
+// eu-west-3 DNS does not resolve from the Replit container.
+const rekognitionRegion = "us-east-1";
+const textractRegion = "us-east-1";
 
 let _rekognition: RekognitionClient | null = null;
 let _textract: TextractClient | null = null;
