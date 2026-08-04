@@ -395,13 +395,25 @@ export default function VerificationStep({ onStatusChange }: Props) {
             <p className="text-xs text-amber-600 mt-0.5">Examen manuel par notre équipe</p>
           </div>
         </div>
-        <div className="px-6 py-5 space-y-3">
+        <div className="px-6 py-5 space-y-4">
           <p className="text-sm text-muted-foreground leading-relaxed">
             Votre dossier a été transmis à notre équipe pour vérification manuelle. Vous pourrez publier des annonces dès maintenant et recevrez une confirmation sous 24 h.
           </p>
           <div className="rounded-lg bg-amber-50 border border-amber-100 px-4 py-3 text-xs text-amber-700 leading-relaxed">
-            💡 Si votre pièce d'identité n'a pas été reconnue automatiquement, notre équipe la vérifiera directement. Aucune action supplémentaire n'est requise de votre part.
+            💡 Si votre pièce d'identité n'a pas été reconnue automatiquement, notre équipe la vérifiera directement.
           </div>
+          <button
+            onClick={() => {
+              setSelfieDataUrl(null);
+              setIdFrontDataUrl(null);
+              setCarteGriseDataUrl(null);
+              setSubmitError(null);
+              setPhase('selfie');
+            }}
+            className="w-full mt-1 py-2.5 rounded-xl border border-amber-300 text-amber-800 text-sm font-medium hover:bg-amber-50 transition-colors"
+          >
+            Réessayer la vérification
+          </button>
         </div>
       </div>
     );
