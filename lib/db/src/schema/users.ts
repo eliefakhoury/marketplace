@@ -13,6 +13,8 @@ export const usersTable = pgTable("users", {
   identityVerifiedAt: timestamp("identity_verified_at"),
   verifiedName: text("verified_name"),
   smileJobId: text("smile_job_id"), // repurposed: stores IDAnalyzer transactionId
+  verificationPendingReview: boolean("verification_pending_review").notNull().default(false),
+  verificationReviewReason: text("verification_review_reason"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

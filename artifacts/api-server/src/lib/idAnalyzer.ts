@@ -89,7 +89,7 @@ export async function scanForVerification(params: {
   selfie: string;
 }): Promise<ScanResult> {
   const apiKey = process.env.IDANALYZER_API_KEY!;
-  const profile = process.env.IDANALYZER_PROFILE ?? "security_medium";
+  const profile = process.env.IDANALYZER_PROFILE ?? "security_low";
 
   const body: Record<string, string> = {
     profile,
@@ -118,6 +118,10 @@ export async function scanForVerification(params: {
       `IDAnalyzer scan error ${res.status}: ${json.error?.message ?? JSON.stringify(json)}`
     );
   }
+
+  // Detailed debug log — log full response (no images) so we can diagnose failures
+  const debugLog = JSON.parse(JSON.stringify(json)) as typeof json;
+  console.log("[IDAnalyzer] full scan response:", JSON.stringify(debugLog, null, 2));
 
   const resolvedName = extractName(json.data);
   return {

@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2, ShieldCheck, ShieldAlert, Loader2,
-  Camera, RefreshCw, ChevronRight, AlertCircle,
+  Camera, RefreshCw, ChevronRight, AlertCircle, Clock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-type Phase = 'loading' | 'unconfigured' | 'already_verified' | 'selfie' | 'id' | 'carteGrise' | 'submitting' | 'failed' | 'verified';
+type Phase = 'loading' | 'unconfigured' | 'already_verified' | 'selfie' | 'id' | 'carteGrise' | 'submitting' | 'failed' | 'verified' | 'pending_review';
 
 interface CaptureState {
   dataUrl: string | null;
@@ -78,7 +78,7 @@ async function fetchStatus() {
     headers: { Authorization: `Bearer ${await getToken()}` },
   });
   if (!res.ok) throw new Error('status_fetch_failed');
-  return res.json() as Promise<{ configured: boolean; verified: boolean; verifiedName?: string }>;
+  return res.json() as Promise<{ configured: boolean; verified: boolean; verifiedName?: string; pendingReview?: boolean }>;
 }
 
 async function submitVerification(payload: {
@@ -93,7 +93,7 @@ async function submitVerification(payload: {
     body: JSON.stringify(payload),
   });
   return res.json() as Promise<{
-    verified: boolean; verifiedName?: string; reason?: string; message?: string;
+    verified: boolean; pendingReview?: boolean; verifiedName?: string; reason?: string; message?: string;
     idName?: string; cgName?: string; biometricScore?: number;
   }>;
 }
@@ -243,6 +243,9 @@ export default function VerificationStep({ onStatusChange }: Props) {
           setVerifiedName(status.verifiedName ?? null);
           setPhase('already_verified');
           onStatusChange(true);
+        } else if (status.pendingReview) {
+          setPhase('pending_review');
+          onStatusChange(true); // allow them to continue while waiting
         } else {
           setPhase('selfie');
           onStatusChange(false);
@@ -270,6 +273,9 @@ export default function VerificationStep({ onStatusChange }: Props) {
         setBiometricScore(result.biometricScore);
         setPhase('verified');
         onStatusChange(true);
+      } else if (result.pendingReview) {
+        setPhase('pending_review');
+        onStatusChange(true); // allow them to continue while waiting
       } else {
         setSubmitError({
           reason: result.reason,
@@ -373,6 +379,29 @@ export default function VerificationStep({ onStatusChange }: Props) {
               {step}
             </div>
           ))}
+        </div>
+      </div>
+    );
+  }
+
+  // ── Pending admin review ──────────────────────────────────────────────────
+  if (phase === 'pending_review') {
+    return (
+      <div className="bg-white rounded-2xl border border-amber-200 shadow-sm overflow-hidden">
+        <div className="px-6 py-5 border-b border-amber-100 flex items-center gap-3">
+          <Clock className="w-5 h-5 text-amber-500 flex-shrink-0" />
+          <div>
+            <h3 className="font-semibold text-base text-amber-800">Vérification en cours d'examen</h3>
+            <p className="text-xs text-amber-600 mt-0.5">Examen manuel par notre équipe</p>
+          </div>
+        </div>
+        <div className="px-6 py-5 space-y-3">
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Votre dossier a été transmis à notre équipe pour vérification manuelle. Vous pourrez publier des annonces dès maintenant et recevrez une confirmation sous 24 h.
+          </p>
+          <div className="rounded-lg bg-amber-50 border border-amber-100 px-4 py-3 text-xs text-amber-700 leading-relaxed">
+            💡 Si votre pièce d'identité n'a pas été reconnue automatiquement, notre équipe la vérifiera directement. Aucune action supplémentaire n'est requise de votre part.
+          </div>
         </div>
       </div>
     );

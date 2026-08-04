@@ -25,6 +25,7 @@ router.get(
       verified: !!(user.identityVerifiedAt),
       verifiedAt: user.identityVerifiedAt ?? null,
       verifiedName: user.verifiedName ?? null,
+      pendingReview: user.verificationPendingReview ?? false,
     });
   }
 );
@@ -81,23 +82,46 @@ router.post(
         idName: idResult.resolvedName,
         cgName: cgResult.resolvedName,
         biometricScore: idResult.biometricScore,
+        warnings: idResult.warnings,
       },
       "Verification scans completed"
     );
 
-    // 2 — Check biometric result
+    // 2 — Check biometric result.
+    // "accept" / "review" → pass automatically.
+    // "reject" → send to manual admin review rather than hard-blocking the user.
     const biometricPassed =
       idResult.decision === "accept" || idResult.decision === "review";
 
     if (!biometricPassed) {
+      // Save to DB as pending review so an admin can manually approve
+      const reviewReason =
+        idResult.warnings.length > 0
+          ? idResult.warnings.join("; ")
+          : `IDAnalyzer decision: ${idResult.decision}` +
+            (idResult.biometricScore !== undefined
+              ? ` (score: ${idResult.biometricScore})`
+              : "");
+      try {
+        await db
+          .update(usersTable)
+          .set({
+            verificationPendingReview: true,
+            verificationReviewReason: reviewReason,
+            smileJobId: idResult.transactionId,
+          })
+          .where(eq(usersTable.id, user.id));
+      } catch (err) {
+        logger.error({ err }, "Failed to save pending review state");
+      }
+
       res.json({
         verified: false,
+        pendingReview: true,
         reason: "biometric_failed",
         message:
-          "La correspondance entre votre selfie et votre pièce d'identité a échoué. " +
-          "Assurez-vous que votre visage est bien visible et réessayez.",
-        idDecision: idResult.decision,
-        warnings: idResult.warnings,
+          "Votre vérification est en cours d'examen par notre équipe. " +
+          "Vous recevrez une confirmation dans les 24 heures.",
       });
       return;
     }
