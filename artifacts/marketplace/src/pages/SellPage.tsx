@@ -400,7 +400,7 @@ export default function SellPage() {
 
       {/* Dark top bar */}
       <div className="bg-[#040e24] text-white">
-        <div className="max-w-5xl mx-auto px-6 py-5 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-6 py-5 flex items-center justify-between">
           <div>
             <h1 className="text-lg font-bold">Déposer une annonce</h1>
             <p className="text-white/60 text-xs mt-0.5">Étape {step} sur {TOTAL_STEPS}</p>
@@ -413,13 +413,13 @@ export default function SellPage() {
 
       {/* Step indicator */}
       <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
-        <div className="max-w-5xl mx-auto px-6 py-5">
+        <div className="max-w-6xl mx-auto px-6 py-5">
           <StepIndicator current={step} />
         </div>
       </div>
 
       {/* Content */}
-      <div className="max-w-5xl mx-auto px-6 py-8 space-y-5">
+      <div className="max-w-6xl mx-auto px-6 py-8 space-y-5">
 
         {/* ══ STEP 1 — VÉHICULE ════════════════════════════════════════ */}
         {step === 1 && (
@@ -860,7 +860,7 @@ export default function SellPage() {
 
       {/* Sticky nav bar */}
       <div className="sticky bottom-0 bg-white border-t border-gray-200 z-10">
-        <div className="max-w-5xl mx-auto px-6 py-4 flex gap-3">
+        <div className="max-w-6xl mx-auto px-6 py-4 flex gap-3">
           {step > 1 && (
             <Button type="button" variant="outline" onClick={handleBack} className="h-11 px-5 gap-1.5 border-gray-200" disabled={submitting || boostPending}>
               <ChevronLeft className="w-4 h-4" /> Retour
