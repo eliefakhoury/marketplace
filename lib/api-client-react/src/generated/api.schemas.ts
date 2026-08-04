@@ -211,6 +211,11 @@ export interface Listing {
      * @nullable
      */
   originalPrice?: number | null;
+  /**
+     * Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast.
+     * @nullable
+     */
+  dealerRadiusKm?: number | null;
   createdAt: string;
   seller?: ListingSeller;
   /** @nullable */
