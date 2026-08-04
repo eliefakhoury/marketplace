@@ -490,7 +490,7 @@ export default function EditListingPage() {
                 </div>
                 {isDealer && (
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium">Nouveau prix (optionnel)</label>
+                    <label className="text-sm font-medium">Nouveau prix de vente</label>
                     <p className="text-xs text-muted-foreground">Prix actuel : <span className="font-semibold">{fmt(currentPrice)}</span> — entrez un prix inférieur pour prolonger avec une réduction.</p>
                     <div className="relative">
                       <input type="number" min={1} max={currentPrice - 1} value={renewPriceRaw} onChange={e => setRenewPriceRaw(e.target.value)}
