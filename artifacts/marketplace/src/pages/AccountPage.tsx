@@ -1235,7 +1235,7 @@ export default function AccountPage() {
 
       {/* ── Dark profile banner ──────────────────────────────────────────── */}
       <div className="bg-[#040e24] text-white">
-        <div className="container mx-auto px-4 py-6 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
+        <div className="max-w-6xl mx-auto px-6 py-6 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
           <UserAvatar user={user!} dark />
           <div className="flex-1 min-w-0">
             <h1 className="text-xl font-bold text-white">
@@ -1259,7 +1259,7 @@ export default function AccountPage() {
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-5 sm:py-8">
+      <div className="max-w-6xl mx-auto px-6 py-5 sm:py-8">
 
         {/* Tab strip */}
         <div className="overflow-x-auto mb-6">
