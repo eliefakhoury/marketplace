@@ -235,16 +235,18 @@ export default function SellModal({ open, onClose }: SellModalProps) {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-3xl w-full p-0 gap-0 overflow-hidden max-h-[90vh] flex flex-col">
-        {/* Hero banner (admin-configurable) */}
-        {heroBanner?.value && (
-          <div className="flex-shrink-0 overflow-hidden">
-            <img
-              src={`/api/storage/objects/${heroBanner.value.replace(/^\/objects\//, '')}`}
-              alt=""
-              className="w-full object-cover max-h-36"
-            />
-          </div>
-        )}
+        {/* Hero banner (admin-configurable, falls back to placeholder) */}
+        <div className="flex-shrink-0 overflow-hidden">
+          <img
+            src={
+              heroBanner?.value
+                ? `/api/storage/objects/${heroBanner.value.replace(/^\/objects\//, '')}`
+                : 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=1200&h=300&fit=crop&auto=format'
+            }
+            alt=""
+            className="w-full object-cover max-h-36"
+          />
+        </div>
 
         {/* Header */}
         <DialogHeader className="px-6 pt-6 pb-4 border-b flex-shrink-0">
