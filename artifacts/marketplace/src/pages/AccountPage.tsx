@@ -1261,41 +1261,46 @@ export default function AccountPage() {
 
       <div className="container mx-auto px-4 py-5 sm:py-8">
 
-        {/* Tabs */}
-        <div className="bg-card border border-border rounded-2xl mb-8 overflow-x-auto">
-          <div className="flex gap-1 px-2">
-            {tabs.map(tab => {
-              const Icon = tab.icon;
-              return (
-                <button
-                  key={tab.key}
-                  onClick={() => setActiveTab(tab.key)}
-                  className={`flex items-center gap-2 px-4 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors -mb-px ${
-                    activeTab === tab.key
-                      ? 'border-primary text-primary'
-                      : 'border-transparent text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  {tab.label}
-                  {tab.count !== undefined && tab.count > 0 && (
-                    <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${
-                      activeTab === tab.key ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
-                    }`}>
-                      {tab.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+        {/* Tabs + content card */}
+        <div className="bg-card border border-border rounded-2xl">
+          {/* Tab strip */}
+          <div className="overflow-x-auto border-b border-border">
+            <div className="flex gap-1 px-2">
+              {tabs.map(tab => {
+                const Icon = tab.icon;
+                return (
+                  <button
+                    key={tab.key}
+                    onClick={() => setActiveTab(tab.key)}
+                    className={`flex items-center gap-2 px-4 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors -mb-px ${
+                      activeTab === tab.key
+                        ? 'border-primary text-primary'
+                        : 'border-transparent text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {tab.label}
+                    {tab.count !== undefined && tab.count > 0 && (
+                      <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${
+                        activeTab === tab.key ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
+                      }`}>
+                        {tab.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Tab content */}
+          <div className="p-6">
+            {activeTab === 'annonces'   && <MesAnnonces />}
+            {activeTab === 'offres'     && <OffresConcessionnaires />}
+            {activeTab === 'favoris'    && <MesFavoris />}
+            {activeTab === 'parametres' && <Parametres />}
           </div>
         </div>
-
-        {/* Tab content */}
-        {activeTab === 'annonces'   && <MesAnnonces />}
-        {activeTab === 'offres'     && <OffresConcessionnaires />}
-        {activeTab === 'favoris'    && <MesFavoris />}
-        {activeTab === 'parametres' && <Parametres />}
       </div>
     </div>
   );
