@@ -674,6 +674,31 @@ export default function SellPage() {
               </div>
             </SectionCard>
 
+            <SectionCard title="Modes de paiement acceptés" subtitle="Indiquez comment les acheteurs peuvent vous payer">
+              <div className="flex flex-wrap gap-2">
+                {PAYMENT_METHODS.map(method => {
+                  const selected = paymentMethods.includes(method.key);
+                  const soon = !method.available;
+                  return (
+                    <button key={method.key} type="button" disabled={soon} onClick={() => !soon && togglePayment(method.key)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-all ${
+                        soon ? 'border-border/40 text-muted-foreground/40 cursor-not-allowed'
+                          : selected ? 'border-accent bg-accent/10 text-accent'
+                          : 'border-border text-muted-foreground hover:border-accent/50 hover:text-foreground'
+                      }`}>
+                      {selected && !soon && (
+                        <svg className="w-2.5 h-2.5 flex-shrink-0" fill="none" viewBox="0 0 10 8">
+                          <path d="M1 4l3 3 5-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                      )}
+                      {method.label}
+                      {soon && <span className="text-[9px] opacity-60">· bientôt</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </SectionCard>
+
             {/* Summary card */}
             <SectionCard title="Récapitulatif" subtitle="Vérifiez avant de publier">
               <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
@@ -830,32 +855,6 @@ export default function SellPage() {
                   </div>
                 </>
               )}
-
-              {/* Modes de paiement acceptés — always visible */}
-              <SectionCard title="Modes de paiement acceptés" subtitle="Indiquez comment les acheteurs peuvent vous payer">
-                <div className="flex flex-wrap gap-2">
-                  {PAYMENT_METHODS.map(method => {
-                    const selected = paymentMethods.includes(method.key);
-                    const soon = !method.available;
-                    return (
-                      <button key={method.key} type="button" disabled={soon} onClick={() => !soon && togglePayment(method.key)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-all ${
-                          soon ? 'border-border/40 text-muted-foreground/40 cursor-not-allowed'
-                            : selected ? 'border-accent bg-accent/10 text-accent'
-                            : 'border-border text-muted-foreground hover:border-accent/50 hover:text-foreground'
-                        }`}>
-                        {selected && !soon && (
-                          <svg className="w-2.5 h-2.5 flex-shrink-0" fill="none" viewBox="0 0 10 8">
-                            <path d="M1 4l3 3 5-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                          </svg>
-                        )}
-                        {method.label}
-                        {soon && <span className="text-[9px] opacity-60">· bientôt</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-              </SectionCard>
 
               {/* Total summary — always shown; boost lines appear only when boost is enabled */}
               <div className="rounded-2xl bg-amber-50 border border-amber-200 overflow-hidden">
