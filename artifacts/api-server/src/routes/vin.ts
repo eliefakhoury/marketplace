@@ -1,5 +1,4 @@
 import { Router, type IRouter } from "express";
-import { requireAuth } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
@@ -27,7 +26,7 @@ function mapVehicleType(vehicleType: string | null | undefined, bodyClass: strin
 }
 
 // GET /vin/:vin — decode a VIN using the RapidAPI VIN Decoder
-router.get("/vin/:vin", requireAuth, async (req, res): Promise<void> => {
+router.get("/vin/:vin", async (req, res): Promise<void> => {
   const { vin } = req.params;
 
   if (!VIN_REGEX.test(vin)) {
