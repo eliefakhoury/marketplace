@@ -121,20 +121,18 @@ export default function Navbar() {
                       // Strip leading emoji character from stored titles
                       const title = notif.title.replace(/^[\p{Emoji}\s]+/u, '').trim();
                       return (
-                        <DropdownMenuItem
+                        <div
                           key={notif.id}
                           onClick={() => { if (notif.url) setLocation(notif.url); }}
-                          className={`px-4 py-3 gap-3 cursor-pointer flex-col items-start ${!notif.read ? 'bg-gray-50' : ''}`}
+                          className={`px-4 py-3 flex items-start gap-3 ${notif.url ? 'cursor-pointer' : ''} ${!notif.read ? 'bg-gray-50' : ''}`}
                         >
-                          <div className="flex items-start gap-3 w-full">
-                            <Icon className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-0.5" />
-                            <div className="flex-1 min-w-0">
-                              <p className={`text-sm leading-snug ${!notif.read ? 'font-semibold' : 'font-medium'}`}>{title}</p>
-                              <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{notif.body}</p>
-                            </div>
-                            {!notif.read && <span className="w-2 h-2 rounded-full bg-destructive flex-shrink-0 mt-1" />}
+                          <Icon className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+                          <div className="flex-1 min-w-0">
+                            <p className={`text-sm leading-snug ${!notif.read ? 'font-semibold' : 'font-medium'}`}>{title}</p>
+                            <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{notif.body}</p>
                           </div>
-                        </DropdownMenuItem>
+                          {!notif.read && <span className="w-2 h-2 rounded-full bg-destructive flex-shrink-0 mt-1" />}
+                        </div>
                       );
                     })}
                     {(notifications as any[]).length > 6 && (
