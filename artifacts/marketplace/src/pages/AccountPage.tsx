@@ -538,7 +538,13 @@ function OfferModal({ listing, onClose, onSaved }: { listing: any; onClose: () =
 
 function MesAnnonces() {
   const [statusFilter, setStatusFilter] = useState<string>('live');
-  const { data, isLoading, refetch } = useGetMyListings({ status: statusFilter as any, limit: 50 });
+  const { data, isLoading, refetch } = useGetMyListings(
+    { status: statusFilter as any, limit: 50 },
+    { query: { refetchInterval: (query) => {
+      const items: any[] = (query.state.data as any)?.items ?? [];
+      return items.some((l: any) => l.status === 'pending') ? 30_000 : false;
+    }}},
+  );
   const { mutate: deleteListing } = useDeleteListing();
   const { mutate: markAsSold } = useMarkListingAsSold();
 
