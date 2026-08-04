@@ -236,12 +236,12 @@ export default function SellLandingPage() {
       <div className="border-t" />
 
       {/* ── Pourquoi AutoMoto ─────────────────────────────────────────── */}
-      <section className="py-16 px-6 bg-gray-300">
-        <div className="max-w-5xl mx-auto">
+      <section className="py-10 px-6 bg-gray-300">
+        <div className="max-w-6xl mx-auto">
           <h2 className="text-2xl font-bold text-center mb-2">Pourquoi choisir AutoMoto ?</h2>
-          <p className="text-center text-muted-foreground mb-12">La solution la plus simple pour vendre votre véhicule en Côte d'Ivoire</p>
+          <p className="text-center text-muted-foreground mb-8">La solution la plus simple pour vendre votre véhicule en Côte d'Ivoire</p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {BENEFITS.map((b) => {
               const Icon = b.icon;
               return (
