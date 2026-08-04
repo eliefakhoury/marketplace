@@ -244,7 +244,7 @@ export default function SellModal({ open, onClose }: SellModalProps) {
                 : 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=1200&h=300&fit=crop&auto=format'
             }
             alt=""
-            className="w-full object-cover max-h-56"
+            className="w-full object-cover max-h-72"
           />
         </div>
 
