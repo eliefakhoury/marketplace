@@ -1261,7 +1261,7 @@ export default function AccountPage() {
       <div className="max-w-6xl mx-auto px-6 py-5 sm:py-8">
 
         {/* Tab strip — card/pill style */}
-        <div className="overflow-x-auto mb-6">
+        <div className={`overflow-x-auto mb-6${activeTab === 'parametres' ? ' hidden' : ''}`}>
           <div className="inline-flex gap-1 bg-muted rounded-xl p-1">
             {tabs.map(tab => {
               const Icon = tab.icon;
