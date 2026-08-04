@@ -10,7 +10,7 @@ import {
   useAdminEndPromo,
 } from '@workspace/api-client-react';
 import {
-  Loader2, Settings2, Zap, ZapOff, Tag, TrendingDown, RotateCcw,
+  Loader2, Settings2, Zap, ZapOff, Tag, TrendingDown, RotateCcw, Building2,
 } from 'lucide-react';
 
 const DURATIONS = [7, 15, 30, 60, 90] as const;

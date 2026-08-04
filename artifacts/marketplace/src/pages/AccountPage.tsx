@@ -6,7 +6,7 @@ import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, RenewListingBodyDurationDays } from '@workspace/api-client-react';
+import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, RenewListingBodyDurationDays } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -32,7 +32,7 @@ type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres';
 function DealerOffersPanel({ listingId }: { listingId: number }) {
   const [open, setOpen] = React.useState(false);
   const { toast } = useToast();
-  const { data: offers = [], isLoading, refetch } = useGetDealerOffers(listingId, { query: { enabled: open } });
+  const { data: offers = [], isLoading, refetch } = useGetDealerOffers(listingId, { query: { enabled: open, queryKey: ['dealer-offers', listingId] } });
   const respond = useRespondDealerOffer();
 
   const pending  = (offers as any[]).filter((o: any) => o.status === 'pending');
