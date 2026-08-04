@@ -1163,7 +1163,7 @@ export default function AccountPage() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8">
 
         {/* Profile header */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 mb-8 p-4 sm:p-6 bg-card border border-border rounded-2xl">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 mb-8">
           <UserAvatar user={user!} />
           <div className="flex-1 min-w-0">
             <h1 className="text-xl font-bold text-foreground">
@@ -1171,6 +1171,11 @@ export default function AccountPage() {
             </h1>
             <p className="text-muted-foreground text-sm">{user?.phone}</p>
             {user?.email && <p className="text-muted-foreground text-sm">{user.email}</p>}
+            {user?.createdAt && (
+              <p className="text-xs text-muted-foreground mt-1">
+                Membre depuis {new Date(user.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
+              </p>
+            )}
           </div>
           <Button size="sm" className="hidden sm:flex bg-accent text-accent-foreground hover:bg-accent/90" onClick={() => setLocation('/sell')}>
             <Plus className="w-4 h-4 mr-1.5" />Déposer une annonce
@@ -1178,31 +1183,33 @@ export default function AccountPage() {
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 border-b border-border mb-8 overflow-x-auto">
-          {tabs.map(tab => {
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`flex items-center gap-2 px-4 py-3 text-sm font-medium whitespace-nowrap border-b-2 transition-colors -mb-px ${
-                  activeTab === tab.key
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                {tab.label}
-                {tab.count !== undefined && tab.count > 0 && (
-                  <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${
-                    activeTab === tab.key ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
-                  }`}>
-                    {tab.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        <div className="bg-card border border-border rounded-2xl mb-8 overflow-x-auto">
+          <div className="flex gap-1 px-2">
+            {tabs.map(tab => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.key}
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`flex items-center gap-2 px-4 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors -mb-px ${
+                    activeTab === tab.key
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {tab.label}
+                  {tab.count !== undefined && tab.count > 0 && (
+                    <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${
+                      activeTab === tab.key ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
+                    }`}>
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Tab content */}
