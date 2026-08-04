@@ -2119,6 +2119,9 @@ components:
           type: number
           enum: [7, 15, 30, 60, 90]
           description: "Number of days to extend from now"
+        newPrice:
+          type: number
+          description: "New asking price — required and must be lower than current price for dealer-broadcast listings"
 
     ListingStatusUpdate:
       type: object

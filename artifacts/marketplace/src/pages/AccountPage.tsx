@@ -200,9 +200,17 @@ function ExpiryInfo({ expiresAt }: { expiresAt?: string | null }) {
 
 function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: () => void; onRenewed: () => void }) {
   const [days, setDays] = React.useState<number>(30);
+  const [newPriceRaw, setNewPriceRaw] = React.useState<string>('');
   const { toast } = useToast();
   const { data: fees = [] } = useGetListingFees();
   const { mutate: renewListing, isPending } = useRenewListing();
+
+  const isDealer = listing.dealerRadiusKm != null;
+  const newPrice = newPriceRaw === '' ? null : Number(newPriceRaw.replace(/\s/g, ''));
+  const priceError = isDealer && newPrice !== null && newPrice >= listing.price
+    ? 'Le nouveau prix doit être inférieur au prix actuel.'
+    : null;
+  const canSubmit = !isDealer || (newPrice !== null && newPrice > 0 && newPrice < listing.price);
 
   // Fee for the selected duration
   const feeEntry = fees.find((f: any) => f.durationDays === days);
@@ -217,14 +225,14 @@ function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: ()
 
   const handleRenew = () => {
     renewListing(
-      { listingId: listing.id, data: { durationDays: days as RenewListingBodyDurationDays } },
+      { listingId: listing.id, data: { durationDays: days as RenewListingBodyDurationDays, ...(isDealer && newPrice ? { newPrice } : {}) } },
       {
         onSuccess: () => {
           toast({ title: 'Prolongation demandée ✓', description: 'Elle sera visible après validation.' });
           onRenewed();
           onClose();
         },
-        onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+        onError: (err: any) => toast({ title: 'Erreur', description: err?.message ?? undefined, variant: 'destructive' }),
       },
     );
   };
@@ -260,6 +268,29 @@ function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: ()
           </div>
         </div>
 
+        {/* Price reduction — required for dealer-broadcast listings */}
+        {isDealer && (
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">Nouveau prix <span className="text-destructive">*</span></p>
+            <p className="text-xs text-muted-foreground">
+              Prix actuel : <span className="font-semibold">{new Intl.NumberFormat('fr-FR').format(listing.price)} FCFA</span> — vous devez le réduire pour prolonger.
+            </p>
+            <div className="relative">
+              <input
+                type="number"
+                min={1}
+                max={listing.price - 1}
+                value={newPriceRaw}
+                onChange={e => setNewPriceRaw(e.target.value)}
+                placeholder={`< ${new Intl.NumberFormat('fr-FR').format(listing.price)}`}
+                className="w-full rounded-lg border bg-background px-3 py-2 pr-16 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
+              />
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">FCFA</span>
+            </div>
+            {priceError && <p className="text-xs text-destructive">{priceError}</p>}
+          </div>
+        )}
+
         {/* Summary */}
         <div className="rounded-xl bg-muted/60 border px-4 py-3 space-y-1.5 text-sm">
           <div className="flex justify-between">
@@ -283,7 +314,7 @@ function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: ()
 
         <div className="flex gap-2">
           <Button variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>Annuler</Button>
-          <Button className="flex-1 bg-accent text-accent-foreground hover:bg-accent/90" onClick={handleRenew} disabled={isPending}>
+          <Button className="flex-1 bg-accent text-accent-foreground hover:bg-accent/90" onClick={handleRenew} disabled={isPending || !canSubmit}>
             {isPending
               ? <><RefreshCw className="w-4 h-4 mr-1.5 animate-spin" />...</>
               : feeXof === 0 ? 'Prolonger gratuitement' : `Prolonger — ${new Intl.NumberFormat('fr-FR').format(feeXof)} FCFA`}

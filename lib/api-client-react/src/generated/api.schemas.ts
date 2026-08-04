@@ -390,6 +390,8 @@ export const RenewListingBodyDurationDays = {
 export interface RenewListingBody {
   /** Number of days to extend from now */
   durationDays: RenewListingBodyDurationDays;
+  /** New asking price — required and must be lower than current price for dealer-broadcast listings */
+  newPrice?: number;
 }
 
 export type ListingStatusUpdateStatus = typeof ListingStatusUpdateStatus[keyof typeof ListingStatusUpdateStatus];
