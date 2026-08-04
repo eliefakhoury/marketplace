@@ -227,7 +227,7 @@ export default function SellLandingPage() {
                     variant="outline"
                     className="w-full h-12 text-base border border-gray-300 text-foreground hover:bg-gray-50 rounded-xl"
                   >
-                    Vendre gratuitement
+                    Vendre au concessionnaire
                   </Button>
                 </Link>
                 <Link
