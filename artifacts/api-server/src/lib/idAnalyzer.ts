@@ -165,6 +165,8 @@ export async function scanCarteGrise(params: {
     );
   }
 
+  console.log("[IDAnalyzer] carte-grise full response:", JSON.stringify(json, null, 2));
+
   const resolvedName = extractName(json.data);
   return {
     transactionId: json.transactionId ?? crypto.randomUUID(),

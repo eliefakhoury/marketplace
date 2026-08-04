@@ -129,7 +129,38 @@ router.post(
     // 3 — Cross-check name on carte grise vs name on ID
     const idName = idResult.resolvedName;
     const cgName = cgResult.resolvedName;
-    const nameMatch = !cgName || !idName || fuzzyNameMatch(idName, cgName);
+
+    // If the carte grise OCR returned nothing, we cannot verify ownership —
+    // send to manual review instead of silently passing.
+    if (!cgName) {
+      logger.warn(
+        { userId: user.id, idName, cgDecision: cgResult.decision, warnings: cgResult.warnings },
+        "Carte grise OCR returned no owner name — queuing for manual review"
+      );
+      try {
+        await db
+          .update(usersTable)
+          .set({
+            verificationPendingReview: true,
+            verificationReviewReason: "Carte grise owner name could not be read automatically",
+            smileJobId: idResult.transactionId,
+          })
+          .where(eq(usersTable.id, user.id));
+      } catch (err) {
+        logger.error({ err }, "Failed to save pending review state");
+      }
+      res.json({
+        verified: false,
+        pendingReview: true,
+        reason: "cg_ocr_failed",
+        message:
+          "Nous n'avons pas pu lire le nom du propriétaire sur votre carte grise. " +
+          "Votre dossier a été transmis à notre équipe pour vérification manuelle sous 24 h.",
+      });
+      return;
+    }
+
+    const nameMatch = fuzzyNameMatch(idName, cgName);
 
     if (!nameMatch) {
       res.json({
