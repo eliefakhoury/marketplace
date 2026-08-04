@@ -63,9 +63,10 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
     scannedRef.current = false;
     setCamErr(null);
     try {
-      const reader = new BrowserMultiFormatReader();
-      const controls = await reader.decodeFromVideoDevice(
-        undefined,
+      const isMobile = /Mobi|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+      const reader   = new BrowserMultiFormatReader();
+      const controls = await reader.decodeFromConstraints(
+        { video: { facingMode: isMobile ? 'environment' : 'user' } },
         videoRef.current,
         (result) => {
           if (result && !scannedRef.current) {
