@@ -20,9 +20,12 @@ const ALLOWED_BOOST_DURATIONS = [7, 15, 30] as const;
 const LISTING_FEE_XOF = 10_000;
 
 function computeBoostAmount(
-  featureType: "sponsored_banner" | "top_category",
+  featureType: "sponsored_banner" | "top_category" | "both_boosts",
   durationDays: 7 | 15 | 30,
 ): number {
+  if (featureType === "both_boosts") {
+    return BOOST_PRICES["sponsored_banner"][durationDays] + BOOST_PRICES["top_category"][durationDays];
+  }
   return BOOST_PRICES[featureType][durationDays];
 }
 
@@ -145,7 +148,7 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
   let amount: number;
   let durationDays: number | null = null;
 
-  if (featureType === "sponsored_banner" || featureType === "top_category") {
+  if (featureType === "sponsored_banner" || featureType === "top_category" || featureType === "both_boosts") {
     // Mirror the /payments/premium guard: only live listings can be boosted.
     // Without this check a seller can pay for a boost on a pending/rejected
     // listing; the webhook would mark the payment completed but skip activation
@@ -186,9 +189,13 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
     .returning();
 
   const baseUrl = `${req.protocol}://${req.get("host")}`;
+  const boostLabel = paymentType === "sponsored_banner" ? "À la une"
+    : paymentType === "top_category"  ? "Top catégorie"
+    : paymentType === "both_boosts"   ? "À la une + Top catégorie"
+    : null;
   const description = paymentType === "listing_fee"
     ? `Publication annonce #${listingId} — AutoMoto`
-    : `Boost "${paymentType === "sponsored_banner" ? "À la une" : "Top catégorie"}" ${durationDays}j — annonce #${listingId}`;
+    : `Boost "${boostLabel}" ${durationDays}j — annonce #${listingId}`;
 
   let result;
   try {
@@ -325,7 +332,8 @@ router.post("/payments/mobile-money/webhook", async (req, res): Promise<void> =>
 
   // Only the callback that won the CAS activates the boost.
   if (confirmedStatus === "completed" && payment.listingId) {
-    if (payment.type === "sponsored_banner" || payment.type === "top_category") {
+    const isBoost = payment.type === "sponsored_banner" || payment.type === "top_category" || payment.type === "both_boosts";
+    if (isBoost) {
       // Re-verify listing is still live before activating — guards against the
       // edge case where a listing was taken down between initiation and callback.
       const [currentListing] = await db
@@ -349,9 +357,11 @@ router.post("/payments/mobile-money/webhook", async (req, res): Promise<void> =>
       featuredUntil.setDate(featuredUntil.getDate() + durationDays);
 
       const listingUpdate =
-        payment.type === "sponsored_banner"
-          ? { isFeatured: true,    featuredUntil }
-          : { isTopCategory: true, featuredUntil };
+        payment.type === "both_boosts"
+          ? { isFeatured: true, isTopCategory: true, featuredUntil }
+          : payment.type === "sponsored_banner"
+            ? { isFeatured: true,    featuredUntil }
+            : { isTopCategory: true, featuredUntil };
 
       await db
         .update(listingsTable)
@@ -406,20 +416,25 @@ router.get("/payments/mobile-money/dev-complete/:paymentId", requireAuth, async 
     .where(and(eq(paymentsTable.id, payment.id), eq(paymentsTable.status, "pending")));
 
   // Auto-activate boost
-  if (payment.listingId && (payment.type === "sponsored_banner" || payment.type === "top_category")) {
+  const isDevBoost = payment.listingId && (
+    payment.type === "sponsored_banner" || payment.type === "top_category" || payment.type === "both_boosts"
+  );
+  if (isDevBoost) {
     const durationDays = payment.reference ? parseInt(payment.reference, 10) : 7;
     const featuredUntil = new Date();
     featuredUntil.setDate(featuredUntil.getDate() + durationDays);
 
     const listingUpdate =
-      payment.type === "sponsored_banner"
-        ? { isFeatured: true,    featuredUntil }
-        : { isTopCategory: true, featuredUntil };
+      payment.type === "both_boosts"
+        ? { isFeatured: true, isTopCategory: true, featuredUntil }
+        : payment.type === "sponsored_banner"
+          ? { isFeatured: true,    featuredUntil }
+          : { isTopCategory: true, featuredUntil };
 
     await db
       .update(listingsTable)
       .set(listingUpdate)
-      .where(eq(listingsTable.id, payment.listingId));
+      .where(eq(listingsTable.id, payment.listingId!));
   }
 
   req.log.info({ paymentId }, "[DEV] Payment auto-completed");

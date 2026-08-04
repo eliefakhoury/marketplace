@@ -196,10 +196,17 @@ export default function SellPage() {
 
   // ── Boost state (step 4) ────────────────────────────────────────────────
   const [boostEnabled,  setBoostEnabled]  = useState(false);
-  const [boostType,     setBoostType]     = useState<'sponsored_banner' | 'top_category'>('sponsored_banner');
+  const [boostTypes,    setBoostTypes]    = useState<Set<'sponsored_banner' | 'top_category'>>(new Set(['sponsored_banner']));
   const [boostDays,     setBoostDays]     = useState<number>(7);
   const [boostProvider, setBoostProvider] = useState('');
   const [boostPhone,    setBoostPhone]    = useState(() => (user as any)?.phone ?? '');
+
+  const toggleBoostType = (t: 'sponsored_banner' | 'top_category') =>
+    setBoostTypes(prev => {
+      const next = new Set(prev);
+      if (next.has(t)) { next.delete(t); } else { next.add(t); }
+      return next;
+    });
 
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -354,12 +361,16 @@ export default function SellPage() {
       }
 
       if (boostEnabled) {
-        // Initiate boost payment — redirect to CinetPay (single payment action)
-        const boostTotal   = BOOST_PRICES[boostType]?.[boostDays] ?? 0;
+        // Derive single featureType from the selected set
+        const featureType: 'sponsored_banner' | 'top_category' | 'both_boosts' =
+          boostTypes.has('sponsored_banner') && boostTypes.has('top_category') ? 'both_boosts'
+          : boostTypes.has('top_category') ? 'top_category'
+          : 'sponsored_banner';
+        const boostTotal    = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0), 0);
         const publishingFee = feeMap[formData.durationDays] ?? 0;
         const combinedTotal = boostTotal + publishingFee;
         initiateMobileMoney(
-          { data: { listingId: listing.id, provider: boostProvider as any, phone: boostPhone.trim(), amount: combinedTotal, returnUrl: `${window.location.origin}/account?boost_pending=1`, featureType: boostType as any, durationDays: boostDays as any } },
+          { data: { listingId: listing.id, provider: boostProvider as any, phone: boostPhone.trim(), amount: combinedTotal, returnUrl: `${window.location.origin}/account?boost_pending=1`, featureType: featureType as any, durationDays: boostDays as any } },
           {
             onSuccess: (result: any) => { window.location.href = result.redirectUrl; },
             onError: (err: any) => {
@@ -713,8 +724,7 @@ export default function SellPage() {
 
         {/* ══ STEP 4 — BOOST ═══════════════════════════════════════════ */}
         {step === 4 && (() => {
-          const boostSelected = BOOST_OPTIONS.find(o => o.key === boostType)!;
-          const boostTotal    = BOOST_PRICES[boostType]?.[boostDays] ?? 0;
+          const boostTotal    = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0), 0);
           const availablePM   = PAYMENT_METHODS.filter(m => m.available);
           const unavailablePM = PAYMENT_METHODS.filter(m => !m.available);
 
@@ -743,17 +753,27 @@ export default function SellPage() {
               {/* Boost form — shown only when enabled */}
               {boostEnabled && (
                 <>
-                  {/* Boost type */}
-                  <SectionCard title="① Type de mise en avant">
+                  {/* Boost type — multi-select */}
+                  <SectionCard title="① Type de mise en avant" subtitle="Sélectionnez un ou plusieurs types de boost">
                     <div className="space-y-3">
                       {BOOST_OPTIONS.map(opt => {
                         const Icon = opt.Icon;
-                        const isSelected = boostType === opt.key;
+                        const isSelected = boostTypes.has(opt.key);
                         return (
-                          <button key={opt.key} type="button" onClick={() => setBoostType(opt.key)}
+                          <button key={opt.key} type="button" onClick={() => toggleBoostType(opt.key)}
                             className={`w-full text-left flex items-start gap-3 p-4 rounded-xl border-2 transition-all ${
                               isSelected ? 'border-accent bg-accent/5' : 'border-gray-200 hover:border-accent/40'
                             }`}>
+                            {/* Checkbox indicator */}
+                            <div className={`w-5 h-5 mt-0.5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
+                              isSelected ? 'bg-accent border-accent' : 'border-gray-300'
+                            }`}>
+                              {isSelected && (
+                                <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 10 8">
+                                  <path d="M1 4l3 3 5-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                                </svg>
+                              )}
+                            </div>
                             <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${opt.color === 'amber' ? 'bg-amber-100' : 'bg-blue-100'}`}>
                               <Icon className={`w-5 h-5 ${opt.color === 'amber' ? 'text-amber-600' : 'text-blue-600'}`} />
                             </div>
@@ -761,7 +781,7 @@ export default function SellPage() {
                               <div className="flex items-center justify-between gap-2">
                                 <span className={`font-semibold ${isSelected ? 'text-accent' : ''}`}>{opt.label}</span>
                                 <span className={`text-sm font-bold flex-shrink-0 ${isSelected ? 'text-accent' : 'text-muted-foreground'}`}>
-                                  {new Intl.NumberFormat('fr-FR').format(BOOST_PRICES[opt.key][7])} FCFA / sem
+                                  {new Intl.NumberFormat('fr-FR').format(BOOST_PRICES[opt.key][boostDays])} FCFA
                                 </span>
                               </div>
                               <p className="text-sm text-muted-foreground mt-0.5">{opt.description}</p>
@@ -808,10 +828,16 @@ export default function SellPage() {
                           <span className="font-semibold text-emerald-700">Gratuit</span>
                         </div>
                       )}
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-amber-800">Boost — {boostSelected.label} · {boostDays} jours</span>
-                        <span className="font-semibold text-amber-800">{new Intl.NumberFormat('fr-FR').format(boostTotal)} FCFA</span>
-                      </div>
+                      {Array.from(boostTypes).map(t => {
+                        const opt = BOOST_OPTIONS.find(o => o.key === t)!;
+                        const price = BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0;
+                        return (
+                          <div key={t} className="flex items-center justify-between text-sm">
+                            <span className="text-amber-800">Boost — {opt.label} · {boostDays} jours</span>
+                            <span className="font-semibold text-amber-800">{new Intl.NumberFormat('fr-FR').format(price)} FCFA</span>
+                          </div>
+                        );
+                      })}
                     </div>
                     <div className="border-t border-amber-200 px-5 py-3 flex items-center justify-between bg-amber-100/60">
                       <p className="font-bold text-amber-900">Total à payer</p>
@@ -894,7 +920,7 @@ export default function SellPage() {
                 : allUploading
                   ? <><Loader2 className="w-4 h-4 animate-spin" /> Upload en cours…</>
                   : boostEnabled
-                    ? <><Zap className="w-4 h-4" /> Publier et booster — {new Intl.NumberFormat('fr-FR').format((feeMap[formData.durationDays] ?? 0) + (BOOST_PRICES[boostType]?.[boostDays] ?? 0))} FCFA</>
+                    ? <><Zap className="w-4 h-4" /> Publier et booster — {new Intl.NumberFormat('fr-FR').format((feeMap[formData.durationDays] ?? 0) + Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0), 0))} FCFA</>
                     : "Publier l'annonce"}
             </Button>
           )}
