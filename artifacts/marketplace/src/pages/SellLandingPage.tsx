@@ -1,7 +1,7 @@
 import { Link } from 'wouter';
 import { useGetSiteSetting } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
-import { Shield, Users, Zap, CheckCircle, ChevronRight, Check } from 'lucide-react';
+import { Shield, Users, Zap, CheckCircle, ChevronRight, Check, Tag, Building2 } from 'lucide-react';
 import SeoHead from '@/components/SeoHead';
 
 const BENEFITS = [
@@ -148,7 +148,7 @@ export default function SellLandingPage() {
             <div className="p-5 sm:p-10 flex flex-col flex-1 gap-8">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-widest text-accent mb-3">Option 1</p>
-                <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground">Publiez au meilleur prix</h2>
+                <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground flex items-center gap-2"><Tag className="w-6 h-6 text-accent flex-shrink-0" />Publiez au meilleur prix</h2>
                 <p className="text-muted-foreground text-sm mt-2">Créez une annonce et vendez plus cher</p>
               </div>
 
@@ -191,7 +191,7 @@ export default function SellLandingPage() {
             <div className="p-5 sm:p-10 flex flex-col flex-1 gap-8">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3">Option 2</p>
-                <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground">Vendez vite aux concessionnaires, gratuitement</h2>
+                <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground flex items-center gap-2"><Building2 className="w-6 h-6 text-foreground flex-shrink-0" />Vendez vite aux concessionnaires</h2>
                 <p className="text-muted-foreground text-sm mt-2">Vendez en seulement 48 heures**</p>
               </div>
 
