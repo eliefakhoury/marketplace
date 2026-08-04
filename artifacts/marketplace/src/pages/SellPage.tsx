@@ -796,7 +796,7 @@ export default function SellPage() {
                   <SectionCard title="② Durée">
                     <div className="grid grid-cols-3 gap-3">
                       {BOOST_DURATIONS.map(d => {
-                        const price = BOOST_PRICES[boostType]?.[d] ?? 0;
+                        const price = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[d] ?? 0), 0);
                         return (
                           <button key={d} type="button" onClick={() => setBoostDays(d)}
                             className={`flex flex-col items-center py-4 rounded-xl border-2 transition-all ${
