@@ -84,18 +84,25 @@ async function fetchStatus() {
 async function submitVerification(payload: {
   selfie: string; idFront: string; idBack?: string; carteGrise: string;
 }) {
-  const res = await fetch('/api/verification/submit', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${await getToken()}`,
-    },
-    body: JSON.stringify(payload),
-  });
-  return res.json() as Promise<{
-    verified: boolean; pendingReview?: boolean; verifiedName?: string; reason?: string; message?: string;
-    idName?: string; cgName?: string; biometricScore?: number;
-  }>;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 35_000);
+  try {
+    const res = await fetch('/api/verification/submit', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${await getToken()}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    return res.json() as Promise<{
+      verified: boolean; pendingReview?: boolean; verifiedName?: string; reason?: string; message?: string;
+      idName?: string; cgName?: string; biometricScore?: number;
+    }>;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // ── Sub-component: CapturePanel ───────────────────────────────────────────────
@@ -286,8 +293,13 @@ export default function VerificationStep({ onStatusChange }: Props) {
         setPhase('failed');
         onStatusChange(false);
       }
-    } catch {
-      setSubmitError({ message: 'Erreur de connexion. Veuillez réessayer.' });
+    } catch (err) {
+      const isTimeout = err instanceof DOMException && err.name === 'AbortError';
+      setSubmitError({
+        message: isTimeout
+          ? 'La vérification a pris trop de temps. Veuillez réessayer.'
+          : 'Erreur de connexion. Veuillez réessayer.',
+      });
       setPhase('failed');
       onStatusChange(false);
     }

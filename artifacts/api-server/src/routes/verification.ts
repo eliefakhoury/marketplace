@@ -73,15 +73,29 @@ router.post(
     let idName: string;
     let cgName: string;
 
+    const SCAN_TIMEOUT_MS = 30_000;
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("verification_timeout")), SCAN_TIMEOUT_MS)
+    );
+
     try {
-      [faceResult, idName, cgName] = await Promise.all([
-        compareFaces(selfie, idFront),
-        extractIdCardName(idFront),
-        extractCarteGriseName(carteGrise),
+      [faceResult, idName, cgName] = await Promise.race([
+        Promise.all([
+          compareFaces(selfie, idFront),
+          extractIdCardName(idFront),
+          extractCarteGriseName(carteGrise),
+        ]),
+        timeoutPromise,
       ]);
     } catch (err: unknown) {
-      logger.error({ err }, "AWS verification scan failed");
-      res.status(502).json({ error: "Service de vérification indisponible. Veuillez réessayer." });
+      const isTimeout = err instanceof Error && err.message === "verification_timeout";
+      if (isTimeout) {
+        logger.warn({ userId: user.id }, "Verification scan timed out after 30s");
+        res.status(504).json({ error: "La vérification a pris trop de temps. Veuillez réessayer." });
+      } else {
+        logger.error({ err }, "AWS verification scan failed");
+        res.status(502).json({ error: "Service de vérification indisponible. Veuillez réessayer." });
+      }
       return;
     }
 
