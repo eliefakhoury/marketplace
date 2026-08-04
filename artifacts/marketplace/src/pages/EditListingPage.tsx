@@ -106,7 +106,8 @@ export default function EditListingPage() {
   const { mutate: updateListing, isPending } = useUpdateListing();
 
   // ── Price reduction ──────────────────────────────────────────────────────
-  const [offerPriceRaw, setOfferPriceRaw] = useState('');
+  const [offerPriceRaw, setOfferPriceRaw] = useState('');   // selected % (e.g. "5")
+  const [manualPriceRaw, setManualPriceRaw] = useState(''); // typed absolute price
   const [priceJustReduced, setPriceJustReduced] = useState(false);
   const { mutate: setOffer, isPending: offerPending } = useSetListingOffer();
 
@@ -349,10 +350,15 @@ export default function EditListingPage() {
           const hasActiveOffer = originalPrice != null;
           const priceReductionUsed = !!(listing as any).priceReductionUsed;
           const REDUCTION_OPTIONS = [5, 10, 15, 20];
+          const maxAllowedPrice = Math.floor(currentPrice * 0.95); // 5 % minimum
           const selectedPct = offerPriceRaw === '' ? null : Number(offerPriceRaw);
-          const numericOffer = selectedPct != null ? Math.floor(currentPrice * (1 - selectedPct / 100)) : NaN;
-          const offerIsValid = selectedPct != null && !isNaN(numericOffer) && numericOffer > 0;
-          const offerMeets5Pct = offerIsValid;
+          // Manual input wins when filled in; % buttons win otherwise
+          const usingManual = manualPriceRaw !== '';
+          const numericOffer = usingManual
+            ? parseInt(manualPriceRaw.replace(/\s/g, ''), 10)
+            : selectedPct != null ? Math.floor(currentPrice * (1 - selectedPct / 100)) : NaN;
+          const offerIsValid = !isNaN(numericOffer) && numericOffer > 0 && numericOffer < currentPrice;
+          const offerMeets5Pct = offerIsValid && numericOffer <= maxAllowedPrice;
           const offerIsLower = offerIsValid;
           const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n) + ' FCFA';
 
@@ -389,10 +395,10 @@ export default function EditListingPage() {
                     <div className="grid grid-cols-4 gap-2">
                       {REDUCTION_OPTIONS.map(pct => {
                         const newP = Math.floor(currentPrice * (1 - pct / 100));
-                        const sel = selectedPct === pct;
+                        const sel = !usingManual && selectedPct === pct;
                         return (
                           <button key={pct} type="button"
-                            onClick={() => setOfferPriceRaw(sel ? '' : String(pct))}
+                            onClick={() => { setOfferPriceRaw(sel ? '' : String(pct)); setManualPriceRaw(''); }}
                             className={`flex flex-col items-center py-3 px-1 rounded-xl border-2 transition-all ${sel ? 'border-green-600 bg-green-50 text-green-700' : 'border-gray-200 text-muted-foreground hover:border-green-400/60'}`}>
                             <span className="text-lg font-bold leading-tight">−{pct}%</span>
                             <span className={`text-[10px] mt-1 font-semibold ${sel ? 'text-green-600' : 'text-muted-foreground'}`}>
@@ -402,7 +408,29 @@ export default function EditListingPage() {
                         );
                       })}
                     </div>
-                    {offerIsValid && <p className="text-xs text-green-700 font-medium flex items-center gap-1"><Tag className="w-3 h-3" />Le badge "Réduit" apparaîtra — nouveau prix : {fmt(numericOffer)}</p>}
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-medium text-muted-foreground">Ou saisissez un montant précis (FCFA)</label>
+                      <div className="relative">
+                        <input
+                          type="number"
+                          min={1}
+                          max={maxAllowedPrice}
+                          value={manualPriceRaw}
+                          onChange={e => { setManualPriceRaw(e.target.value); setOfferPriceRaw(''); }}
+                          placeholder={`Ex. ${new Intl.NumberFormat('fr-FR').format(maxAllowedPrice)} ou moins`}
+                          className="w-full h-10 rounded-lg border border-gray-200 px-3 pr-14 text-sm focus:outline-none focus:ring-2 focus:ring-green-500/30"
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">FCFA</span>
+                      </div>
+                      {usingManual && offerIsValid && !offerMeets5Pct && (
+                        <p className="text-xs text-destructive">La réduction doit être d'au moins 5% — max. autorisé : {fmt(maxAllowedPrice)}</p>
+                      )}
+                    </div>
+                    {offerMeets5Pct && (
+                      <p className="text-xs text-green-700 font-medium flex items-center gap-1">
+                        <Tag className="w-3 h-3" />Le badge "Réduit" apparaîtra — nouveau prix : {fmt(numericOffer)}
+                      </p>
+                    )}
                   </div>
                 ) : null}
 
