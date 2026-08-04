@@ -3,16 +3,20 @@ import { eq } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import {
-  isIdAnalyzerConfigured,
-  scanForVerification,
-  scanCarteGrise,
-  fuzzyNameMatch,
-  verifyIdaWebhookSignature,
-} from "../lib/idAnalyzer";
+  isAwsConfigured,
+  compareFaces,
+  extractIdCardName,
+  extractCarteGriseName,
+} from "../lib/awsVerification";
+import { fuzzyNameMatch } from "../lib/idAnalyzer";
 import pino from "pino";
 
 const logger = pino();
 const router = Router();
+
+// Minimum Rekognition similarity score (0–100) to accept a face match.
+// AWS recommends ≥ 80 for standard identity verification.
+const MIN_FACE_SIMILARITY = 80;
 
 // ── GET /verification/status ─────────────────────────────────────────────────
 router.get(
@@ -21,7 +25,7 @@ router.get(
   async (req, res): Promise<void> => {
     const user = (req as AuthenticatedRequest).user;
     res.json({
-      configured: isIdAnalyzerConfigured(),
+      configured: isAwsConfigured(),
       verified: !!(user.identityVerifiedAt),
       verifiedAt: user.identityVerifiedAt ?? null,
       verifiedName: user.verifiedName ?? null,
@@ -32,16 +36,18 @@ router.get(
 
 // ── POST /verification/submit ────────────────────────────────────────────────
 // Receives selfie + ID document + carte grise as base64 data-URLs.
-// Runs IDAnalyzer scan for biometric match, then OCR on carte grise,
-// cross-checks names, and marks user verified on success.
+// 1. Rekognition: compare selfie face vs. ID card face photo
+// 2. Textract: read owner name off ID card
+// 3. Textract: read owner name (C.1) off carte grise
+// 4. Cross-check that the two names match
 router.post(
   "/verification/submit",
   requireAuth,
   async (req, res): Promise<void> => {
     const user = (req as AuthenticatedRequest).user;
 
-    if (!isIdAnalyzerConfigured()) {
-      // Not configured — auto-verify so the flow is never blocked in dev
+    if (!isAwsConfigured()) {
+      // AWS not configured — auto-verify so dev is never blocked
       await db
         .update(usersTable)
         .set({ identityVerifiedAt: new Date(), verifiedName: user.name ?? "Non configuré" })
@@ -50,7 +56,7 @@ router.post(
       return;
     }
 
-    const { selfie, idFront, idBack, carteGrise } = req.body as {
+    const { selfie, idFront, carteGrise } = req.body as {
       selfie?: string;
       idFront?: string;
       idBack?: string;
@@ -62,106 +68,65 @@ router.post(
       return;
     }
 
-    // 1 — Run ID + selfie biometric scan and carte grise OCR in parallel
-    let idResult, cgResult;
+    // ── Step 1: face comparison + OCR in parallel ────────────────────────────
+    let faceResult: { similarity: number; faceFound: boolean };
+    let idName: string;
+    let cgName: string;
+
     try {
-      [idResult, cgResult] = await Promise.all([
-        scanForVerification({ idFront, idBack, selfie }),
-        scanCarteGrise({ image: carteGrise }),
+      [faceResult, idName, cgName] = await Promise.all([
+        compareFaces(selfie, idFront),
+        extractIdCardName(idFront),
+        extractCarteGriseName(carteGrise),
       ]);
     } catch (err: unknown) {
-      logger.error({ err }, "IDAnalyzer scan failed");
-      res.status(502).json({ error: "Scan service unavailable. Please try again." });
+      logger.error({ err }, "AWS verification scan failed");
+      res.status(502).json({ error: "Service de vérification indisponible. Veuillez réessayer." });
       return;
     }
 
     logger.info(
       {
         userId: user.id,
-        idDecision: idResult.decision,
-        idName: idResult.resolvedName,
-        cgName: cgResult.resolvedName,
-        biometricScore: idResult.biometricScore,
-        warnings: idResult.warnings,
+        faceSimilarity: faceResult.similarity,
+        faceFound: faceResult.faceFound,
+        idName,
+        cgName,
       },
-      "Verification scans completed"
+      "AWS verification scans completed"
     );
 
-    // 2 — Check biometric result.
-    // Require IDAnalyzer to accept/review AND a minimum face-compare score of 0.65.
-    // A score below 0.65 (even with decision "accept") is too uncertain to auto-verify.
-    const MIN_FACE_SCORE = 0.65;
-    const score = idResult.biometricScore;
-    const idaDecisionOk = idResult.decision === "accept" || idResult.decision === "review";
-    const scoreTooLow = score !== undefined && score < MIN_FACE_SCORE;
-    const biometricPassed = idaDecisionOk && !scoreTooLow;
+    // ── Step 2: enforce minimum face similarity ──────────────────────────────
+    if (faceResult.similarity < MIN_FACE_SIMILARITY) {
+      const reason = !faceResult.faceFound
+        ? "Aucun visage détecté sur votre selfie ou votre pièce d'identité."
+        : `Score de ressemblance insuffisant : ${Math.round(faceResult.similarity)} % (minimum ${MIN_FACE_SIMILARITY} %).`;
 
-    logger.info(
-      { userId: user.id, idaDecision: idResult.decision, score, scoreTooLow, biometricPassed },
-      "Biometric check"
-    );
-
-    if (!biometricPassed) {
-      const reviewReason = scoreTooLow
-        ? `Face compare score too low: ${score?.toFixed(3)} (minimum ${MIN_FACE_SCORE})`
-        : idResult.warnings.length > 0
-          ? idResult.warnings.join("; ")
-          : `IDAnalyzer decision: ${idResult.decision}` +
-            (score !== undefined ? ` (score: ${score})` : "");
-
-      try {
-        await db
-          .update(usersTable)
-          .set({
-            verificationPendingReview: true,
-            verificationReviewReason: reviewReason,
-            smileJobId: idResult.transactionId,
-          })
-          .where(eq(usersTable.id, user.id));
-      } catch (err) {
-        logger.error({ err }, "Failed to save pending review state");
-      }
-
-      if (scoreTooLow) {
-        res.json({
-          verified: false,
-          pendingReview: false,
-          reason: "biometric_failed",
-          message:
-            "La correspondance entre votre selfie et votre pièce d'identité est insuffisante. " +
-            "Assurez-vous que votre visage est bien éclairé, centré, et réessayez.",
-        });
-      } else {
-        res.json({
-          verified: false,
-          pendingReview: true,
-          reason: "biometric_failed",
-          message:
-            "Votre vérification est en cours d'examen par notre équipe. " +
-            "Vous recevrez une confirmation dans les 24 heures.",
-        });
-      }
+      logger.warn(
+        { userId: user.id, similarity: faceResult.similarity, faceFound: faceResult.faceFound },
+        "Face match failed"
+      );
+      res.json({
+        verified: false,
+        pendingReview: false,
+        reason: "biometric_failed",
+        message:
+          "La correspondance entre votre selfie et votre pièce d'identité est insuffisante. " +
+          "Assurez-vous que votre visage est bien éclairé, centré, et réessayez.",
+        debug: reason,
+      });
       return;
     }
 
-    // 3 — Cross-check name on carte grise vs name on ID
-    const idName = idResult.resolvedName;
-    const cgName = cgResult.resolvedName;
-
-    // If the carte grise OCR returned nothing, we cannot verify ownership —
-    // send to manual review instead of silently passing.
+    // ── Step 3: require carte grise name ────────────────────────────────────
     if (!cgName) {
-      logger.warn(
-        { userId: user.id, idName, cgDecision: cgResult.decision, warnings: cgResult.warnings },
-        "Carte grise OCR returned no owner name — queuing for manual review"
-      );
+      logger.warn({ userId: user.id, idName }, "Carte grise OCR returned no owner name");
       try {
         await db
           .update(usersTable)
           .set({
             verificationPendingReview: true,
             verificationReviewReason: "Carte grise owner name could not be read automatically",
-            smileJobId: idResult.transactionId,
           })
           .where(eq(usersTable.id, user.id));
       } catch (err) {
@@ -178,9 +143,11 @@ router.post(
       return;
     }
 
-    const nameMatch = fuzzyNameMatch(idName, cgName);
+    // ── Step 4: cross-check names ────────────────────────────────────────────
+    const nameMatch = !idName || fuzzyNameMatch(idName, cgName);
 
     if (!nameMatch) {
+      logger.warn({ userId: user.id, idName, cgName }, "Name mismatch between ID and carte grise");
       res.json({
         verified: false,
         reason: "name_mismatch",
@@ -193,7 +160,7 @@ router.post(
       return;
     }
 
-    // 4 — All checks passed — mark user verified
+    // ── Step 5: all checks passed — mark user verified ───────────────────────
     const verifiedName = idName || user.name || "Vérifié";
     try {
       await db
@@ -201,7 +168,8 @@ router.post(
         .set({
           identityVerifiedAt: new Date(),
           verifiedName,
-          smileJobId: idResult.transactionId,
+          verificationPendingReview: false,
+          verificationReviewReason: null,
         })
         .where(eq(usersTable.id, user.id));
     } catch (err: unknown) {
@@ -210,59 +178,18 @@ router.post(
       return;
     }
 
-    logger.info({ userId: user.id, verifiedName }, "User identity verified");
+    logger.info(
+      { userId: user.id, verifiedName, faceSimilarity: faceResult.similarity, idName, cgName },
+      "User identity verified"
+    );
     res.json({
       verified: true,
       verifiedName,
-      biometricScore: idResult.biometricScore,
+      faceSimilarity: faceResult.similarity,
       idName,
       cgName,
     });
   }
 );
-
-// ── POST /verification/webhook ────────────────────────────────────────────────
-// IDAnalyzer async event notifications (e.g. manual review outcomes).
-router.post("/verification/webhook", async (req, res): Promise<void> => {
-  const rawBody = (req as import("express").Request & { rawBody?: Buffer }).rawBody;
-  const signature = req.headers["x-ida-signature"] as string | undefined;
-  const timestamp = req.headers["x-ida-timestamp"] as string | undefined;
-
-  if (!verifyIdaWebhookSignature(rawBody ?? Buffer.alloc(0), signature, timestamp)) {
-    logger.warn("IDAnalyzer webhook: invalid signature");
-    res.status(400).json({ error: "Invalid signature" });
-    return;
-  }
-
-  const body = req.body as {
-    event?: string;
-    transactionId?: string;
-    decision?: string;
-    data?: { customData?: string };
-  };
-
-  logger.info(
-    { event: body.event, transactionId: body.transactionId, decision: body.decision },
-    "IDAnalyzer webhook received"
-  );
-
-  // Only act on manual review decisions that flip to "accept"
-  if (
-    (body.event === "update" || body.event === "new") &&
-    body.decision === "accept" &&
-    body.data?.customData
-  ) {
-    const userId = parseInt(body.data.customData, 10);
-    if (!isNaN(userId)) {
-      await db
-        .update(usersTable)
-        .set({ identityVerifiedAt: new Date() })
-        .where(eq(usersTable.id, userId))
-        .catch((err) => logger.error({ err }, "Webhook DB update failed"));
-    }
-  }
-
-  res.json({ success: true });
-});
 
 export default router;
