@@ -284,6 +284,8 @@ export const createListingBodyMinPriceMin = 0;
 
 export const createListingBodyMileageMin = 0;
 
+export const createListingBodyDealerRadiusKmMin = 0;
+
 
 
 export const CreateListingBody = zod.object({
@@ -304,7 +306,8 @@ export const CreateListingBody = zod.object({
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes'),
   "paymentMethods": zod.array(zod.string()).optional().describe('Payment methods accepted by the seller'),
-  "dealerId": zod.number().optional()
+  "dealerId": zod.number().optional(),
+  "dealerRadiusKm": zod.number().min(createListingBodyDealerRadiusKmMin).nullish().describe('Dealer broadcast radius in km (25, 50, 100). Use 0 for national broadcast. Omit to not broadcast.')
 })
 
 export const CreateListingResponse = zod.object({
@@ -601,6 +604,10 @@ export const UpdateListingParams = zod.object({
   "listingId": zod.coerce.number()
 })
 
+export const updateListingBodyDealerRadiusKmMin = 0;
+
+
+
 export const UpdateListingBody = zod.object({
   "title": zod.string().optional(),
   "make": zod.string().optional(),
@@ -618,7 +625,8 @@ export const UpdateListingBody = zod.object({
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omit for electric vehicles'),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes'),
   "paymentMethods": zod.array(zod.string()).optional().describe('Payment methods the seller accepts'),
-  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private)')
+  "minPrice": zod.number().nullish().describe('Minimum price the seller will accept (private)'),
+  "dealerRadiusKm": zod.number().min(updateListingBodyDealerRadiusKmMin).nullish().describe('Dealer broadcast radius in km (25, 50, 100). 0 = national. null = stop broadcasting.')
 })
 
 export const UpdateListingResponse = zod.object({
@@ -1225,6 +1233,39 @@ export const GetBroadcastListingsResponse = zod.object({
   "page": zod.number(),
   "limit": zod.number()
 })
+
+
+/**
+ * @summary Seller retrieves all dealer offers grouped by their broadcast listings
+ */
+export const GetMyDealerOffersResponseItem = zod.object({
+  "listing": zod.object({
+  "id": zod.number(),
+  "title": zod.string(),
+  "price": zod.number(),
+  "images": zod.array(zod.string()),
+  "dealerRadiusKm": zod.number().nullish(),
+  "status": zod.string()
+}),
+  "offers": zod.array(zod.object({
+  "id": zod.number(),
+  "listingId": zod.number(),
+  "dealerId": zod.number(),
+  "amount": zod.number().describe('Offer amount in XOF'),
+  "message": zod.string().nullish(),
+  "status": zod.enum(['pending', 'accepted', 'rejected']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date().optional(),
+  "dealer": zod.object({
+  "id": zod.number().optional(),
+  "name": zod.string().optional(),
+  "logoUrl": zod.string().nullish(),
+  "phone": zod.string().nullish(),
+  "city": zod.string().nullish()
+}).nullish()
+}))
+})
+export const GetMyDealerOffersResponse = zod.array(GetMyDealerOffersResponseItem)
 
 
 /**

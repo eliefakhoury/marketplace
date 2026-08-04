@@ -238,6 +238,7 @@ router.post("/listings", requireAuth, async (req, res): Promise<void> => {
       features: (data.features as string[] | undefined) ?? [],
       paymentMethods: (data.paymentMethods as string[] | undefined) ?? [],
       durationDays: data.durationDays ?? 30,
+      dealerRadiusKm: (data as any).dealerRadiusKm !== undefined ? (data as any).dealerRadiusKm : null,
       status: "pending",
       expiresAt,
     })

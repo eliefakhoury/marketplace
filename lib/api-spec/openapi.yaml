@@ -855,6 +855,21 @@ paths:
               schema:
                 $ref: "#/components/schemas/BroadcastListingPage"
 
+  /listings/my/dealer-offers:
+    get:
+      operationId: getMyDealerOffers
+      tags: [dealers]
+      summary: Seller retrieves all dealer offers grouped by their broadcast listings
+      responses:
+        "200":
+          description: Grouped dealer offers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MyDealerOffersGroup"
+
   /listings/{id}/dealer-offers:
     get:
       operationId: getDealerOffers
@@ -2025,6 +2040,11 @@ components:
           description: Payment methods accepted by the seller
         dealerId:
           type: number
+        dealerRadiusKm:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: "Dealer broadcast radius in km (25, 50, 100). Use 0 for national broadcast. Omit to not broadcast."
 
     ListingUpdate:
       type: object
@@ -2082,6 +2102,11 @@ components:
           type: integer
           nullable: true
           description: Minimum price the seller will accept (private)
+        dealerRadiusKm:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: "Dealer broadcast radius in km (25, 50, 100). 0 = national. null = stop broadcasting."
 
     RenewListingBody:
       type: object
@@ -2726,6 +2751,34 @@ components:
           minLength: 1
 
     # ── DEALER OFFER SCHEMAS ──────────────────────────────────────────────
+    MyDealerOffersGroup:
+      type: object
+      required: [listing, offers]
+      properties:
+        listing:
+          type: object
+          required: [id, title, price, images, status]
+          properties:
+            id:
+              type: number
+            title:
+              type: string
+            price:
+              type: number
+            images:
+              type: array
+              items:
+                type: string
+            dealerRadiusKm:
+              type: number
+              nullable: true
+            status:
+              type: string
+        offers:
+          type: array
+          items:
+            $ref: "#/components/schemas/DealerOffer"
+
     DealerOffer:
       type: object
       required: [id, listingId, dealerId, amount, status, createdAt]

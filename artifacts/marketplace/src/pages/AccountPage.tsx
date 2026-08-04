@@ -5,8 +5,8 @@ import LocationPicker from '@/components/LocationPicker';
 import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, RenewListingBodyDurationDays } from '@workspace/api-client-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, RenewListingBodyDurationDays } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -774,25 +774,8 @@ type MyDealerOffersGroup = {
   offers: any[];
 };
 
-function useMyDealerOffers() {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('automoto_token') ?? '' : '';
-  return useQuery<MyDealerOffersGroup[]>({
-    queryKey: ['my-dealer-offers'],
-    queryFn: async () => {
-      const res = await fetch('/api/listings/my/dealer-offers', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) throw new Error('Failed to fetch dealer offers');
-      return res.json();
-    },
-    staleTime: 15_000,
-    refetchInterval: 30_000,
-    refetchOnWindowFocus: true,
-  });
-}
-
 function OffresConcessionnaires() {
-  const { data = [], isLoading } = useMyDealerOffers();
+  const { data = [], isLoading } = useGetMyDealerOffers();
   const respond = useRespondDealerOffer();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -802,7 +785,7 @@ function OffresConcessionnaires() {
       { id: listingId, offerId, data: { status } },
       {
         onSuccess: () => {
-          qc.invalidateQueries({ queryKey: ['my-dealer-offers'] });
+          qc.invalidateQueries({ queryKey: ['getMyDealerOffers'] });
           toast({
             title: status === 'accepted' ? '✅ Offre acceptée' : 'Offre refusée',
             description: status === 'accepted' ? 'Le concessionnaire va vous contacter.' : '',
@@ -878,7 +861,7 @@ function OffresConcessionnaires() {
                   Aucun concessionnaire n'a encore fait d'offre pour ce véhicule.
                 </div>
               ) : (
-                offers.map((offer: any) => (
+                [...offers].sort((a: any, b: any) => b.amount - a.amount).map((offer: any, idx: number) => (
                   <div key={offer.id} className={`flex items-start gap-4 px-4 py-4 ${
                     offer.status === 'accepted' ? 'bg-emerald-50/60' :
                     offer.status === 'rejected' ? 'opacity-60' : ''
@@ -892,9 +875,16 @@ function OffresConcessionnaires() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2 flex-wrap">
                         <div>
-                          <p className="font-semibold text-sm">
-                            {offer.dealer?.name ?? `Concessionnaire #${offer.dealerId}`}
-                          </p>
+                          <div className="flex items-center gap-2">
+                            <p className="font-semibold text-sm">
+                              {offer.dealer?.name ?? `Concessionnaire #${offer.dealerId}`}
+                            </p>
+                            {idx === 0 && offer.status === 'pending' && offers.length > 1 && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">
+                                ★ Meilleure offre
+                              </span>
+                            )}
+                          </div>
                           {offer.dealer?.city && (
                             <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
                               <MapPin className="w-3 h-3" />{offer.dealer.city}
@@ -1135,7 +1125,7 @@ export default function AccountPage() {
   }, []);  // eslint-disable-line react-hooks/exhaustive-deps
   const { data: myListings } = useGetMyListings({ status: 'all' as any, limit: 1 });
   const { data: saved } = useGetSavedListings();
-  const { data: dealerOfferGroups = [] } = useMyDealerOffers();
+  const { data: dealerOfferGroups = [] } = useGetMyDealerOffers();
   const pendingOfferCount = (dealerOfferGroups as MyDealerOffersGroup[])
     .flatMap(g => g.offers)
     .filter((o: any) => o.status === 'pending').length;

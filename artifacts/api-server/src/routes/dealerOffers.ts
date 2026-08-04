@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, desc, count, isNotNull, sql } from "drizzle-orm";
+import { eq, and, ne, desc, count, isNotNull, sql } from "drizzle-orm";
 import {
   db, dealerOffersTable, dealersTable, listingsTable, usersTable,
 } from "@workspace/db";
@@ -146,6 +146,17 @@ router.patch("/listings/:listingId/dealer-offers/:offerId", requireAuth, async (
     .where(and(eq(dealerOffersTable.id, offerId), eq(dealerOffersTable.listingId, listingId)))
     .returning();
   if (!updated) { res.status(404).json({ error: "Offer not found" }); return; }
+
+  // When the seller accepts one offer, auto-reject all remaining pending offers
+  if (parsed.data.status === "accepted") {
+    await db.update(dealerOffersTable)
+      .set({ status: "rejected", updatedAt: new Date() })
+      .where(and(
+        eq(dealerOffersTable.listingId, listingId),
+        ne(dealerOffersTable.id, offerId),
+        eq(dealerOffersTable.status, "pending"),
+      ));
+  }
 
   const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, updated.dealerId)).limit(1);
   res.json(formatOffer(updated, dealer));

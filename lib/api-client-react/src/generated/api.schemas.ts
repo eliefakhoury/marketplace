@@ -298,6 +298,11 @@ export interface ListingInput {
   /** Payment methods accepted by the seller */
   paymentMethods?: string[];
   dealerId?: number;
+  /**
+     * Dealer broadcast radius in km (25, 50, 100). Use 0 for national broadcast. Omit to not broadcast.
+     * @minimum 0
+     */
+  dealerRadiusKm?: number | null;
 }
 
 export type ListingUpdateVehicleType = typeof ListingUpdateVehicleType[keyof typeof ListingUpdateVehicleType];
@@ -356,6 +361,11 @@ export interface ListingUpdate {
   paymentMethods?: string[];
   /** Minimum price the seller will accept (private) */
   minPrice?: number | null;
+  /**
+     * Dealer broadcast radius in km (25, 50, 100). 0 = national. null = stop broadcasting.
+     * @minimum 0
+     */
+  dealerRadiusKm?: number | null;
 }
 
 /**
@@ -892,6 +902,15 @@ export interface AdminSaveSettingBody {
   value: string;
 }
 
+export type MyDealerOffersGroupListing = {
+  id: number;
+  title: string;
+  price: number;
+  images: string[];
+  dealerRadiusKm?: number | null;
+  status: string;
+};
+
 export type DealerOfferStatus = typeof DealerOfferStatus[keyof typeof DealerOfferStatus];
 
 
@@ -920,6 +939,11 @@ export interface DealerOffer {
   createdAt: string;
   updatedAt?: string;
   dealer?: DealerOfferDealer;
+}
+
+export interface MyDealerOffersGroup {
+  listing: MyDealerOffersGroupListing;
+  offers: DealerOffer[];
 }
 
 export interface CreateDealerOfferInput {

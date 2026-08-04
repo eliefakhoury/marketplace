@@ -70,6 +70,7 @@ import type {
   Message,
   MobileMoneyInitiateInput,
   MobileMoneyInitiateResult,
+  MyDealerOffersGroup,
   OtpRequest,
   OtpRequestResult,
   OtpVerify,
@@ -2768,6 +2769,83 @@ export function useGetBroadcastListings<TData = Awaited<ReturnType<typeof getBro
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetBroadcastListingsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetMyDealerOffersUrl = () => {
+
+
+
+
+  return `/api/listings/my/dealer-offers`
+}
+
+/**
+ * @summary Seller retrieves all dealer offers grouped by their broadcast listings
+ */
+export const getMyDealerOffers = async ( options?: Parameters<typeof customFetch>[1]): Promise<MyDealerOffersGroup[]> => {
+
+  return customFetch<MyDealerOffersGroup[]>(getGetMyDealerOffersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyDealerOffersQueryKey = () => {
+    return [
+    `/api/listings/my/dealer-offers`
+    ] as const;
+    }
+
+
+export const getGetMyDealerOffersQueryOptions = <TData = Awaited<ReturnType<typeof getMyDealerOffers>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyDealerOffers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyDealerOffersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyDealerOffers>>> = ({ signal }) => getMyDealerOffers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyDealerOffers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMyDealerOffersQueryResult = NonNullable<Awaited<ReturnType<typeof getMyDealerOffers>>>
+export type GetMyDealerOffersQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Seller retrieves all dealer offers grouped by their broadcast listings
+ */
+
+export function useGetMyDealerOffers<TData = Awaited<ReturnType<typeof getMyDealerOffers>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyDealerOffers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMyDealerOffersQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
