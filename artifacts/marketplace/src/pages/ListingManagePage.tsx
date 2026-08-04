@@ -22,7 +22,7 @@ export default function ListingManagePage() {
   const listingId = Number(params?.id);
   const { toast } = useToast();
 
-  const { data: listing, isLoading, refetch } = useGetListing({ id: listingId });
+  const { data: listing, isLoading, refetch } = useGetListing(listingId);
 
   // ── Price-reduction state ──────────────────────────────────────────────────
   const [newPriceRaw, setNewPriceRaw] = useState('');
