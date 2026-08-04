@@ -61,14 +61,56 @@ export default function Navbar() {
           </Button>
 
           {isAuthenticated && (
-            <Link href="/messages" className="relative p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors">
-              <Bell className="w-5 h-5" />
-              {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-destructive text-destructive-foreground text-[9px] font-bold flex items-center justify-center leading-none">
-                  {unreadCount > 9 ? '9+' : unreadCount}
-                </span>
-              )}
-            </Link>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="relative p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-muted">
+                  <Bell className="w-5 h-5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-destructive text-destructive-foreground text-[9px] font-bold flex items-center justify-center leading-none">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-80 p-0">
+                <div className="px-4 py-3 border-b">
+                  <p className="text-sm font-semibold">Notifications</p>
+                </div>
+                {(conversations as any[]).length === 0 ? (
+                  <div className="px-4 py-6 text-center text-sm text-muted-foreground">
+                    Aucune notification pour l'instant.
+                  </div>
+                ) : (
+                  <>
+                    {(conversations as any[]).slice(0, 5).map((conv: any) => {
+                      const name = conv.otherUser?.name ?? 'Acheteur';
+                      const initials = name.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2);
+                      const hasUnread = conv.unreadCount > 0;
+                      return (
+                        <DropdownMenuItem key={conv.id} onClick={() => setLocation('/messages')} className="px-4 py-3 gap-3 cursor-pointer">
+                          <div className={`w-9 h-9 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold ${hasUnread ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
+                            {conv.otherUser?.avatarUrl
+                              ? <img src={conv.otherUser.avatarUrl} alt="" className="w-full h-full object-cover rounded-full" />
+                              : initials}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className={`text-sm truncate ${hasUnread ? 'font-semibold' : 'font-medium'}`}>{name}</p>
+                            <p className="text-xs text-muted-foreground truncate">{conv.lastMessage?.body ?? 'Démarrez la conversation…'}</p>
+                          </div>
+                          {hasUnread && (
+                            <span className="w-2 h-2 rounded-full bg-destructive flex-shrink-0" />
+                          )}
+                        </DropdownMenuItem>
+                      );
+                    })}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => setLocation('/account')} className="px-4 py-2.5 text-sm text-primary font-medium justify-center">
+                      Voir tous les messages →
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
 
           {isAuthenticated ? (

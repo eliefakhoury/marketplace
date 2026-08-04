@@ -6,7 +6,7 @@ import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, RenewListingBodyDurationDays } from '@workspace/api-client-react';
+import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, useGetConversations, RenewListingBodyDurationDays } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -26,7 +26,7 @@ import {
   ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare,
 } from 'lucide-react';
 
-type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres';
+type Tab = 'annonces' | 'favoris' | 'offres' | 'messages' | 'parametres';
 
 // ── DealerOffersPanel — shown under listings with dealer broadcast ────────────
 function DealerOffersPanel({ listingId }: { listingId: number }) {
@@ -1027,6 +1027,71 @@ function MesFavoris() {
   );
 }
 
+// ── Tab: Messages ─────────────────────────────────────────────────────────────
+function MessagesTab({ conversations }: { conversations: any[] }) {
+  const [, setLocation] = useLocation();
+
+  function formatTime(iso: string) {
+    const d = new Date(iso);
+    const now = new Date();
+    const diffDays = Math.floor((now.getTime() - d.getTime()) / 86400000);
+    if (diffDays === 0) return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    if (diffDays === 1) return 'hier';
+    if (diffDays < 7) return d.toLocaleDateString('fr-FR', { weekday: 'short' });
+    return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  }
+
+  if (conversations.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-center gap-3">
+        <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center">
+          <MessageSquare className="w-7 h-7 text-muted-foreground" />
+        </div>
+        <p className="font-medium">Aucun message</p>
+        <p className="text-sm text-muted-foreground">Vos conversations avec les acheteurs apparaîtront ici.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-card border border-border rounded-2xl overflow-hidden">
+      {conversations.map((conv: any, i: number) => {
+        const name = conv.otherUser?.name ?? 'Acheteur';
+        const initials = name.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2);
+        const hasUnread = conv.unreadCount > 0;
+        return (
+          <button key={conv.id} type="button"
+            onClick={() => setLocation('/messages')}
+            className={`w-full flex items-center gap-4 px-5 py-4 text-left hover:bg-muted/50 transition-colors ${i > 0 ? 'border-t border-border' : ''}`}>
+            {/* Avatar */}
+            <div className={`w-11 h-11 rounded-full flex-shrink-0 flex items-center justify-center text-sm font-bold overflow-hidden ${hasUnread ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
+              {conv.otherUser?.avatarUrl
+                ? <img src={conv.otherUser.avatarUrl} alt="" className="w-full h-full object-cover" />
+                : initials}
+            </div>
+            {/* Content */}
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <span className={`text-sm truncate ${hasUnread ? 'font-semibold' : 'font-medium'}`}>{name}</span>
+                {conv.lastMessage && (
+                  <span className="text-xs text-muted-foreground flex-shrink-0">{formatTime(conv.lastMessage.createdAt)}</span>
+                )}
+              </div>
+              <p className={`text-xs truncate mt-0.5 ${hasUnread ? 'text-foreground font-medium' : 'text-muted-foreground'}`}>
+                {conv.lastMessage?.body ?? 'Démarrez la conversation…'}
+              </p>
+            </div>
+            {/* Unread dot */}
+            {hasUnread && (
+              <span className="w-2.5 h-2.5 rounded-full bg-destructive flex-shrink-0" />
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // ── Tab: Paramètres ───────────────────────────────────────────────────────────
 function Parametres() {
   const { user, logout } = useAuth();
@@ -1138,15 +1203,18 @@ export default function AccountPage() {
   const { data: myListings } = useGetMyListings({ status: 'all' as any, limit: 1 });
   const { data: saved } = useGetSavedListings();
   const { data: dealerOfferGroups = [] } = useGetMyDealerOffers();
+  const { data: conversations = [] } = useGetConversations({ query: { refetchInterval: 30000 } as any });
   const pendingOfferCount = (dealerOfferGroups as MyDealerOffersGroup[])
     .flatMap(g => g.offers)
     .filter((o: any) => o.status === 'pending').length;
+  const unreadMsgCount = (conversations as any[]).reduce((s: number, c: any) => s + (c.unreadCount ?? 0), 0);
 
   const tabs: { key: Tab; label: string; icon: React.ElementType; count?: number }[] = [
-    { key: 'annonces', label: 'Mes annonces',           icon: Edit3,     count: myListings?.total },
-    { key: 'offres',   label: 'Offres concessionnaires', icon: Building2, count: pendingOfferCount || undefined },
-    { key: 'favoris',  label: 'Mes favoris',             icon: Heart,     count: saved?.length },
-    { key: 'parametres', label: 'Paramètres',            icon: Settings },
+    { key: 'annonces',   label: 'Mes annonces',           icon: Edit3,          count: myListings?.total },
+    { key: 'offres',     label: 'Offres concessionnaires', icon: Building2,      count: pendingOfferCount || undefined },
+    { key: 'favoris',    label: 'Mes favoris',             icon: Heart,          count: saved?.length },
+    { key: 'messages',   label: 'Messages',                icon: MessageSquare,  count: unreadMsgCount || undefined },
+    { key: 'parametres', label: 'Paramètres',              icon: Settings },
   ];
 
   return (
@@ -1207,6 +1275,7 @@ export default function AccountPage() {
         {activeTab === 'annonces'    && <MesAnnonces />}
         {activeTab === 'offres'      && <OffresConcessionnaires />}
         {activeTab === 'favoris'     && <MesFavoris />}
+        {activeTab === 'messages'    && <MessagesTab conversations={conversations as any[]} />}
         {activeTab === 'parametres'  && <Parametres />}
       </div>
     </div>
