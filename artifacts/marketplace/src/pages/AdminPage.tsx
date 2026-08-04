@@ -48,10 +48,11 @@ function AppearancePanel() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
-  const { data: current, refetch } = useGetSiteSetting('sell-dialog-hero', { query: { retry: false } }) as any;
-  const { data: bgData,  refetch: refetchBg  } = useGetSiteSetting('sell_hero_bg_color', { query: { retry: false } }) as any;
-  const { data: h1Data,  refetch: refetchH1  } = useGetSiteSetting('sell_hero_headline', { query: { retry: false } }) as any;
-  const { data: subData, refetch: refetchSub } = useGetSiteSetting('sell_hero_subtitle', { query: { retry: false } }) as any;
+  const { data: current,  refetch }         = useGetSiteSetting('sell-dialog-hero',   { query: { retry: false } }) as any;
+  const { data: bgData,   refetch: refetchBg  } = useGetSiteSetting('sell_hero_bg_color', { query: { retry: false } }) as any;
+  const { data: h1Data,   refetch: refetchH1  } = useGetSiteSetting('sell_hero_headline', { query: { retry: false } }) as any;
+  const { data: subData,  refetch: refetchSub } = useGetSiteSetting('sell_hero_subtitle', { query: { retry: false } }) as any;
+  const { data: imgData,  refetch: refetchImg } = useGetSiteSetting('sell_hero_image',    { query: { retry: false } }) as any;
 
   const requestUrl  = useAdminRequestSettingUploadUrl();
   const saveSetting = useAdminSaveSetting();
@@ -59,16 +60,60 @@ function AppearancePanel() {
   const heroUrl = current?.value
     ? `/api/storage/objects/${current.value.replace(/^\/objects\//, '')}`
     : null;
+  const heroImgUrl = imgData?.value
+    ? `/api/storage/objects/${imgData.value.replace(/^\/objects\//, '')}`
+    : null;
 
-  const [bgColor,  setBgColor]  = useState<string>('');
-  const [headline, setHeadline] = useState<string>('');
-  const [subtitle, setSubtitle] = useState<string>('');
+  const [bgColor,    setBgColor]    = useState<string>('');
+  const [headline,   setHeadline]   = useState<string>('');
+  const [subtitle,   setSubtitle]   = useState<string>('');
   const [savingText, setSavingText] = useState(false);
+  const [uploadingHero, setUploadingHero] = useState(false);
+  const heroImgRef = useRef<HTMLInputElement>(null);
 
   // Sync local state when settings load
   React.useEffect(() => { if (bgData?.value)  setBgColor(bgData.value);  }, [bgData]);
   React.useEffect(() => { if (h1Data?.value)  setHeadline(h1Data.value); }, [h1Data]);
   React.useEffect(() => { if (subData?.value) setSubtitle(subData.value);}, [subData]);
+
+  async function uploadImage(file: File, settingKey: string, onDone: () => void) {
+    const { uploadURL, objectPath } = await new Promise<{ uploadURL: string; objectPath: string }>((resolve, reject) => {
+      requestUrl.mutate({ data: { name: file.name, size: file.size, contentType: file.type } }, { onSuccess: resolve, onError: reject });
+    });
+    const putRes = await fetch(uploadURL, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+    if (!putRes.ok) throw new Error('Upload failed');
+    await new Promise<void>((resolve, reject) => {
+      saveSetting.mutate({ key: settingKey, data: { value: objectPath } }, { onSuccess: () => resolve(), onError: reject });
+    });
+    onDone();
+  }
+
+  async function handleHeroImageChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast({ title: 'Fichier invalide', description: 'Choisissez une image (JPG, PNG, WebP…)', variant: 'destructive' });
+      return;
+    }
+    setUploadingHero(true);
+    try {
+      await uploadImage(file, 'sell_hero_image', () => refetchImg());
+      toast({ title: 'Image hero enregistrée ✓', description: 'Elle apparaît maintenant en fond de la bannière /sell.' });
+    } catch {
+      toast({ title: 'Erreur', description: "Impossible d'uploader l'image.", variant: 'destructive' });
+    } finally {
+      setUploadingHero(false);
+      if (heroImgRef.current) heroImgRef.current.value = '';
+    }
+  }
+
+  async function removeHeroImage() {
+    await new Promise<void>((res, rej) =>
+      saveSetting.mutate({ key: 'sell_hero_image', data: { value: '' } }, { onSuccess: () => res(), onError: rej })
+    );
+    refetchImg();
+    toast({ title: 'Image supprimée', description: 'La couleur de fond est maintenant utilisée.' });
+  }
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -79,16 +124,8 @@ function AppearancePanel() {
     }
     setUploading(true);
     try {
-      const { uploadURL, objectPath } = await new Promise<{ uploadURL: string; objectPath: string }>((resolve, reject) => {
-        requestUrl.mutate({ data: { name: file.name, size: file.size, contentType: file.type } }, { onSuccess: resolve, onError: reject });
-      });
-      const putRes = await fetch(uploadURL, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
-      if (!putRes.ok) throw new Error('Upload failed');
-      await new Promise<void>((resolve, reject) => {
-        saveSetting.mutate({ key: 'sell-dialog-hero', data: { value: objectPath } }, { onSuccess: () => resolve(), onError: reject });
-      });
+      await uploadImage(file, 'sell-dialog-hero', () => refetch());
       toast({ title: 'Image enregistrée ✓', description: 'L\'image apparaîtra en haut du formulaire "Déposer une annonce".' });
-      refetch();
     } catch {
       toast({ title: 'Erreur', description: 'Impossible d\'uploader l\'image.', variant: 'destructive' });
     } finally {
@@ -130,16 +167,46 @@ function AppearancePanel() {
 
         {/* Live preview */}
         <div
-          className="rounded-xl overflow-hidden flex flex-col items-center justify-center text-center px-6 py-10 gap-3 transition-colors"
-          style={{ backgroundColor: previewBg }}
+          className="rounded-xl overflow-hidden flex flex-col items-center justify-center text-center px-6 py-10 gap-3 relative"
+          style={{
+            backgroundColor: previewBg,
+            ...(heroImgUrl ? { backgroundImage: `url(${heroImgUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}),
+          }}
         >
-          <p className="text-xl font-extrabold text-white leading-tight">{previewH1}</p>
-          <p className="text-white/70 text-sm max-w-sm">{previewSub}</p>
+          {heroImgUrl && <div className="absolute inset-0 bg-black/50 rounded-xl" />}
+          <p className="relative text-xl font-extrabold text-white leading-tight">{previewH1}</p>
+          <p className="relative text-white/70 text-sm max-w-sm">{previewSub}</p>
         </div>
 
         <div className="grid grid-cols-1 gap-4">
+          {/* Hero image upload */}
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Image de fond <span className="text-muted-foreground font-normal">(facultatif — remplace la couleur)</span></label>
+            {heroImgUrl ? (
+              <div className="relative rounded-xl overflow-hidden border h-28">
+                <img src={heroImgUrl} alt="Image hero" className="w-full h-full object-cover" />
+                <button
+                  type="button"
+                  onClick={removeHeroImage}
+                  className="absolute top-2 right-2 bg-black/60 hover:bg-red-600 text-white rounded-full w-6 h-6 flex items-center justify-center transition-colors"
+                >
+                  <XCircle className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <div className="rounded-xl border-2 border-dashed border-border flex items-center justify-center h-20 text-sm text-muted-foreground">
+                Aucune image — la couleur de fond est utilisée
+              </div>
+            )}
+            <input ref={heroImgRef} type="file" accept="image/*" className="hidden" onChange={handleHeroImageChange} />
+            <Button type="button" variant="outline" size="sm" className="gap-2" disabled={uploadingHero} onClick={() => heroImgRef.current?.click()}>
+              {uploadingHero ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImagePlus className="w-3.5 h-3.5" />}
+              {uploadingHero ? 'Upload en cours…' : heroImgUrl ? "Remplacer l'image" : 'Choisir une image'}
+            </Button>
+          </div>
+
           <div className="space-y-1.5">
-            <label className="text-sm font-medium">Couleur de fond</label>
+            <label className="text-sm font-medium">Couleur de fond <span className="text-muted-foreground font-normal">(utilisée si aucune image)</span></label>
             <div className="flex items-center gap-3">
               <input
                 type="color"

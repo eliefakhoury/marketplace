@@ -97,10 +97,14 @@ export default function SellLandingPage() {
   const { data: bgData }  = useGetSiteSetting('sell_hero_bg_color',  { query: { retry: false } }) as any;
   const { data: h1Data }  = useGetSiteSetting('sell_hero_headline',  { query: { retry: false } }) as any;
   const { data: subData } = useGetSiteSetting('sell_hero_subtitle',  { query: { retry: false } }) as any;
+  const { data: imgData } = useGetSiteSetting('sell_hero_image',     { query: { retry: false } }) as any;
 
   const heroBg  = bgData?.value  || HERO_BG_DEFAULT;
   const heroH1  = h1Data?.value  || HERO_H1_DEFAULT;
   const heroSub = subData?.value || HERO_SUB_DEFAULT;
+  const heroImg = imgData?.value
+    ? `/api/storage/objects/${imgData.value.replace(/^\/objects\//, '')}`
+    : null;
 
   return (
     <div className="min-h-screen bg-background">
@@ -119,13 +123,17 @@ export default function SellLandingPage() {
       {/* ── Hero ────────────────────────────────────────────────────── */}
       <div className="relative w-full">
         <div
-          className="w-full h-64 sm:h-80 md:h-96 flex flex-col items-center justify-center text-center px-6 gap-4"
-          style={{ backgroundColor: heroBg }}
+          className="w-full h-64 sm:h-80 md:h-96 flex flex-col items-center justify-center text-center px-6 gap-4 relative"
+          style={{
+            backgroundColor: heroBg,
+            ...(heroImg ? { backgroundImage: `url(${heroImg})`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}),
+          }}
         >
-          <h1 className="text-4xl sm:text-5xl font-extrabold text-white leading-tight">
+          {heroImg && <div className="absolute inset-0 bg-black/50" />}
+          <h1 className="relative text-4xl sm:text-5xl font-extrabold text-white leading-tight">
             {heroH1}
           </h1>
-          <p className="text-white/80 text-base sm:text-lg max-w-xl">
+          <p className="relative text-white/80 text-base sm:text-lg max-w-xl">
             {heroSub}
           </p>
         </div>
