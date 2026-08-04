@@ -179,8 +179,11 @@ export default function MessagesPage() {
                       </p>
                       {/* Buyer / seller identity */}
                       <div className="flex items-center gap-1.5 mt-1">
-                        <div className="w-5 h-5 rounded-full bg-accent/20 flex items-center justify-center flex-shrink-0">
-                          <span className="text-[9px] font-bold text-accent-foreground/70">{otherInitials}</span>
+                        <div className="w-5 h-5 rounded-full bg-accent/20 flex-shrink-0 overflow-hidden flex items-center justify-center">
+                          {conv.otherUser?.avatarUrl
+                            ? <img src={conv.otherUser.avatarUrl} alt="" className="w-full h-full object-cover" />
+                            : <span className="text-[9px] font-bold text-accent-foreground/70">{otherInitials}</span>
+                          }
                         </div>
                         <span className="text-xs text-muted-foreground truncate">
                           <span className="font-medium text-foreground/70">{isSeller ? 'Acheteur' : 'Vendeur'} :</span> {otherName}
@@ -219,11 +222,14 @@ export default function MessagesPage() {
                 </button>
 
                 {/* Avatar */}
-                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                  <span className="text-primary font-bold text-sm">
-                    {(activeConv?.otherUser?.name ?? '?')
-                      .split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2) || '?'}
-                  </span>
+                <div className="w-10 h-10 rounded-full bg-primary/10 flex-shrink-0 overflow-hidden flex items-center justify-center">
+                  {(activeConv?.otherUser as any)?.avatarUrl
+                    ? <img src={(activeConv?.otherUser as any).avatarUrl} alt="" className="w-full h-full object-cover" />
+                    : <span className="text-primary font-bold text-sm">
+                        {(activeConv?.otherUser?.name ?? '?')
+                          .split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2) || '?'}
+                      </span>
+                  }
                 </div>
 
                 <div className="flex-1 min-w-0">
