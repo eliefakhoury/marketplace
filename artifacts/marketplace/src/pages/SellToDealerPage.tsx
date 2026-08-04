@@ -283,16 +283,21 @@ export default function SellToDealerPage() {
     const matchedModel = matchedMake
       ? (modelsForMake(matchedMake).find(m => m.toLowerCase() === baseModel.toLowerCase()) ?? baseModel)
       : baseModel;
+    const engineOptions = matchedMake && matchedModel ? enginesForModel(matchedMake, matchedModel) : [];
+    const matchedEngine = data.engineSize
+      ? (engineOptions.find(e => e.startsWith(data.engineSize!)) ?? '')
+      : '';
     setFormData(f => ({
       ...f,
       ...(matchedMake  ? { make: matchedMake }  : {}),
-      ...(matchedModel ? { model: matchedModel, engineSize: '' } : {}),
+      ...(matchedModel ? { model: matchedModel } : {}),
       ...(data.year    ? { year: data.year }    : {}),
-      vehicleType: data.vehicleType,
-      ...(data.fuelType   ? { fuelType: data.fuelType }     : {}),
-      ...(data.engineSize ? { engineSize: data.engineSize } : {}),
+      vehicleType: data.isEv ? 'ev' : data.vehicleType,
+      ...(data.fuelType && !data.isEv ? { fuelType: data.fuelType } : {}),
+      ...(matchedEngine ? { engineSize: matchedEngine } : {}),
     }));
-    toast({ title: 'Formulaire rempli', description: `${matchedMake ?? data.make ?? ''} ${matchedModel} ${data.year ?? ''}`.trim() });
+    const filled = [matchedMake ?? data.make, matchedModel, data.year].filter(Boolean).join(' ');
+    toast({ title: 'Formulaire pré-rempli ✓', description: filled || 'VIN décodé avec succès' });
   };
 
   const validateStep1 = () => {
@@ -457,6 +462,22 @@ export default function SellToDealerPage() {
         {/* ══ STEP 1 — VÉHICULE ════════════════════════════════════════ */}
         {step === 1 && (
           <>
+            {/* VIN scanner hero — top of form */}
+            <button
+              type="button"
+              onClick={() => setVinScanOpen(true)}
+              className="w-full flex items-center gap-4 bg-accent text-accent-foreground rounded-2xl px-5 py-4 hover:bg-accent/90 active:scale-[0.99] transition-all shadow-sm"
+            >
+              <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
+                <ScanLine className="w-5 h-5" />
+              </div>
+              <div className="text-left flex-1">
+                <p className="font-semibold text-sm">Scanner le VIN</p>
+                <p className="text-xs opacity-80 mt-0.5">Pointez vers le code-barres — marque, modèle, année et motorisation remplis automatiquement</p>
+              </div>
+              <ChevronRight className="w-4 h-4 opacity-60 flex-shrink-0" />
+            </button>
+
             <SectionCard title="Informations générales" subtitle="Type, état, carburant et localisation">
               <div className="grid grid-cols-2 gap-4">
                 <Field label="Type" required>
@@ -511,15 +532,6 @@ export default function SellToDealerPage() {
             </SectionCard>
 
             <SectionCard title="Marque & Modèle" subtitle="Identifiez précisément votre véhicule">
-              {/* VIN scanner shortcut */}
-              <button
-                type="button"
-                onClick={() => setVinScanOpen(true)}
-                className="mb-4 w-full flex items-center justify-center gap-2 rounded-xl border border-dashed border-accent/40 bg-accent/5 hover:bg-accent/10 transition-colors py-2.5 text-sm font-medium text-accent"
-              >
-                <ScanLine className="w-4 h-4" />
-                Scanner le VIN — remplissage automatique
-              </button>
               <div className="grid grid-cols-2 gap-4">
                 <Field label="Marque" required>
                   <Select value={formData.make} onValueChange={v => setFormData(f => ({ ...f, make: v, model: '', engineSize: '' }))}>
