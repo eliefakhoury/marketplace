@@ -11,6 +11,8 @@ import {
   useAdminRequestSettingUploadUrl,
   useAdminSaveSetting,
   useGetSiteSetting,
+  useAdminGetListings,
+  useAdminUpdateListingStatus,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -18,10 +20,11 @@ import { useToast } from '@/hooks/use-toast';
 import {
   Shield, Flag, Ban, CheckCircle, XCircle, User,
   Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush, Building2,
+  Gavel, List, ExternalLink,
 } from 'lucide-react';
 
 type ReportStatus = 'pending' | 'reviewed' | 'dismissed';
-type AdminTab = 'boosts' | 'reports' | 'appearance' | 'dealers';
+type AdminTab = 'listings' | 'boosts' | 'reports' | 'appearance' | 'dealers';
 
 const PROVIDER_LABELS: Record<string, string> = {
   wave:         'Wave',
@@ -276,6 +279,159 @@ function AppearancePanel() {
           {uploading ? 'Upload en cours…' : heroUrl ? "Remplacer l'image" : 'Choisir une image'}
         </Button>
       </div>
+    </div>
+  );
+}
+
+// ── Listings tab ──────────────────────────────────────────────────────────
+function ListingsPanel() {
+  const { toast } = useToast();
+  const [statusFilter, setStatusFilter] = useState<string>('pending');
+  const { data, refetch } = useAdminGetListings({ status: statusFilter as any });
+  const updateStatus = useAdminUpdateListingStatus();
+
+  const handle = (listingId: number, status: 'live' | 'rejected') => {
+    updateStatus.mutate(
+      { listingId, data: { status } },
+      {
+        onSuccess: () => {
+          toast({ title: status === 'live' ? 'Annonce approuvée ✓' : 'Annonce rejetée' });
+          refetch();
+        },
+        onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+      },
+    );
+  };
+
+  const filters = [
+    { key: 'pending',  label: 'En attente' },
+    { key: 'live',     label: 'Publiées' },
+    { key: 'rejected', label: 'Rejetées' },
+  ];
+
+  const statusColors: Record<string, string> = {
+    pending:  'bg-yellow-100 text-yellow-800',
+    live:     'bg-green-100 text-green-800',
+    rejected: 'bg-red-100 text-red-800',
+  };
+
+  const listings = data?.items ?? [];
+
+  return (
+    <div className="space-y-4">
+      {/* Filter bar */}
+      <div className="flex gap-2 flex-wrap">
+        {filters.map(f => (
+          <button key={f.key} onClick={() => setStatusFilter(f.key)}
+            className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
+              statusFilter === f.key ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'
+            }`}>
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {listings.length === 0 && (
+        <p className="text-center text-muted-foreground py-12 text-sm">Aucune annonce dans cette catégorie.</p>
+      )}
+
+      <div className="space-y-3">
+        {listings.map((listing: any) => {
+          const isAuction = listing.listingType === 'auction';
+          const auctionEnded = isAuction && listing.auctionEndsAt && new Date(listing.auctionEndsAt) < new Date();
+          return (
+            <div key={listing.id} className="bg-card border rounded-xl p-4 flex gap-4">
+              {/* Thumbnail */}
+              {listing.images?.[0] ? (
+                <img src={listing.images[0]} alt="" className="w-20 h-16 object-cover rounded-lg flex-shrink-0 bg-muted" />
+              ) : (
+                <div className="w-20 h-16 rounded-lg bg-muted flex-shrink-0 flex items-center justify-center text-muted-foreground text-xs">
+                  Pas de photo
+                </div>
+              )}
+
+              {/* Main info */}
+              <div className="flex-1 min-w-0">
+                <div className="flex items-start gap-2 flex-wrap">
+                  <p className="font-semibold text-foreground truncate">{listing.title}</p>
+                  {/* Auction badge — prominent violet */}
+                  {isAuction && (
+                    <Badge className={`flex-shrink-0 flex items-center gap-1 border-none text-xs font-semibold ${auctionEnded ? 'bg-muted text-muted-foreground' : 'bg-violet-600 text-white'}`}>
+                      <Gavel className="w-3 h-3" />
+                      {auctionEnded ? 'Enchère terminée' : 'Enchère'}
+                    </Badge>
+                  )}
+                  <span className={`text-xs font-medium px-2.5 py-0.5 rounded-full flex-shrink-0 ${statusColors[listing.status] ?? 'bg-muted text-muted-foreground'}`}>
+                    {listing.status === 'pending' ? 'En attente' : listing.status === 'live' ? 'Publiée' : listing.status === 'rejected' ? 'Rejetée' : listing.status}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1.5 text-xs text-muted-foreground">
+                  <span>{listing.make} {listing.model} · {listing.year}</span>
+                  <span>{listing.location}</span>
+                  {listing.seller?.name && <span>Vendeur : {listing.seller.name}</span>}
+                </div>
+
+                {/* Auction-specific details */}
+                {isAuction ? (
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                    <span className="font-medium text-violet-700">
+                      Mise de départ : {Number(listing.startingBid ?? listing.price).toLocaleString('fr-FR')} FCFA
+                    </span>
+                    {listing.currentBid && (
+                      <span className="font-medium text-violet-700">
+                        Offre actuelle : {Number(listing.currentBid).toLocaleString('fr-FR')} FCFA
+                        {listing.bidCount ? ` (${listing.bidCount} enchère${listing.bidCount > 1 ? 's' : ''})` : ''}
+                      </span>
+                    )}
+                    {listing.auctionEndsAt && (
+                      <span className={auctionEnded ? 'text-red-600 font-medium' : 'text-foreground'}>
+                        Fin : {new Date(listing.auctionEndsAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                        {auctionEnded ? ' — Terminée' : ''}
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <p className="mt-1.5 text-xs font-medium text-foreground">
+                    {Number(listing.price).toLocaleString('fr-FR')} FCFA
+                    {listing.mileage ? ` · ${Number(listing.mileage).toLocaleString('fr-FR')} km` : ''}
+                  </p>
+                )}
+              </div>
+
+              {/* Actions */}
+              <div className="flex flex-col gap-2 flex-shrink-0 justify-center">
+                <a href={`/listings/${listing.id}`} target="_blank" rel="noopener noreferrer">
+                  <Button variant="ghost" size="sm" className="w-full gap-1.5 text-xs">
+                    <ExternalLink className="w-3.5 h-3.5" />Voir
+                  </Button>
+                </a>
+                {listing.status === 'pending' && (
+                  <>
+                    <Button size="sm" className="gap-1.5 text-xs bg-green-600 hover:bg-green-700 text-white"
+                      disabled={updateStatus.isPending}
+                      onClick={() => handle(listing.id, 'live')}>
+                      <CheckCircle className="w-3.5 h-3.5" />Approuver
+                    </Button>
+                    <Button size="sm" variant="destructive" className="gap-1.5 text-xs"
+                      disabled={updateStatus.isPending}
+                      onClick={() => handle(listing.id, 'rejected')}>
+                      <XCircle className="w-3.5 h-3.5" />Rejeter
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Pagination hint */}
+      {(data?.total ?? 0) > listings.length && (
+        <p className="text-center text-xs text-muted-foreground pt-2">
+          Affichage de {listings.length} sur {data?.total} annonces
+        </p>
+      )}
     </div>
   );
 }
@@ -618,7 +774,7 @@ function ReportsPanel() {
 export default function AdminPage() {
   const { user, isAuthenticated } = useAuth();
   const [, setLocation] = useLocation();
-  const [tab, setTab] = useState<AdminTab>('boosts');
+  const [tab, setTab] = useState<AdminTab>('listings');
 
   if (!isAuthenticated || user?.role !== 'admin') {
     return (
@@ -636,10 +792,20 @@ export default function AdminPage() {
       </div>
 
       {/* Tab bar */}
-      <div className="flex gap-1 mb-8 border-b">
+      <div className="flex gap-1 mb-8 border-b overflow-x-auto">
+        <button
+          onClick={() => setTab('listings')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
+            tab === 'listings'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <List className="w-4 h-4" />Annonces
+        </button>
         <button
           onClick={() => setTab('boosts')}
-          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px ${
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
             tab === 'boosts'
               ? 'border-primary text-primary'
               : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -679,6 +845,7 @@ export default function AdminPage() {
         </button>
       </div>
 
+      {tab === 'listings'   && <ListingsPanel />}
       {tab === 'boosts'     && <BoostsPanel />}
       {tab === 'reports'    && <ReportsPanel />}
       {tab === 'appearance' && <AppearancePanel />}
