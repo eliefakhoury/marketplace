@@ -46,7 +46,7 @@ export default function BackBar() {
   const info = getRouteInfo(location);
 
   return (
-    <div className="w-full bg-gray-100 border-b border-gray-200">
+    <div className="w-full bg-neutral-200 border-b border-neutral-300">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 flex items-center gap-3">
         <button
           onClick={() => info ? setLocation(info.back) : window.history.back()}
