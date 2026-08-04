@@ -7,6 +7,7 @@ export const paymentTypeEnum = pgEnum("payment_type", [
   "sponsored_banner",
   "top_category",
   "both_boosts",
+  "dealer_radius",
 ]);
 export const paymentStatusEnum = pgEnum("payment_status", ["pending", "completed", "failed", "cancelled"]);
 export const mobileMoneyProviderEnum = pgEnum("mobile_money_provider", [

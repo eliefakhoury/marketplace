@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
-import { db, paymentsTable, listingsTable } from "@workspace/db";
+import { db, paymentsTable, listingsTable, siteSettingsTable } from "@workspace/db";
 import { PayListingFeeBody, PayPremiumFeatureBody } from "@workspace/api-zod";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 import {
@@ -125,8 +125,9 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
     provider,
     phone,
     returnUrl,
-    featureType,   // "sponsored_banner" | "top_category" | undefined (listing_fee)
+    featureType,   // "sponsored_banner" | "top_category" | "dealer_radius" | undefined (listing_fee)
     durationDays:  rawDuration,
+    radiusKm:      rawRadius,
   } = req.body ?? {};
 
   if (!listingId || !provider || !phone) {
@@ -144,9 +145,10 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
   if (!listing) { res.status(404).json({ error: "Listing not found" }); return; }
 
   // ── Server-side pricing — never trust client-supplied amount ────────────────
-  let paymentType: "listing_fee" | "sponsored_banner" | "top_category" | "both_boosts" = "listing_fee";
+  let paymentType: "listing_fee" | "sponsored_banner" | "top_category" | "both_boosts" | "dealer_radius" = "listing_fee";
   let amount: number;
   let durationDays: number | null = null;
+  let radiusKm: number | null = null;
 
   if (featureType === "sponsored_banner" || featureType === "top_category" || featureType === "both_boosts") {
     // Mirror the /payments/premium guard: only live listings can be boosted.
@@ -167,11 +169,32 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
     paymentType  = featureType;
     durationDays = dur;
     amount       = computeBoostAmount(featureType, dur as 7 | 15 | 30);
+  } else if (featureType === "dealer_radius") {
+    // Dealer-broadcast payment — server reads price from admin-configurable site settings
+    const DEALER_RADIUS_DEFAULTS: Record<string, number> = {
+      dealer_radius_25km:      5_000,
+      dealer_radius_50km:     10_000,
+      dealer_radius_100km:    18_000,
+      dealer_radius_national: 30_000,
+    };
+    const km = rawRadius ? Number(rawRadius) : null;
+    const settingKey = km === 25 ? "dealer_radius_25km"
+      : km === 50  ? "dealer_radius_50km"
+      : km === 100 ? "dealer_radius_100km"
+      : "dealer_radius_national";
+    const [setting] = await db
+      .select()
+      .from(siteSettingsTable)
+      .where(eq(siteSettingsTable.key, settingKey))
+      .limit(1);
+    amount      = setting ? parseInt(setting.value, 10) : DEALER_RADIUS_DEFAULTS[settingKey];
+    paymentType = "dealer_radius";
+    radiusKm    = km;
   } else {
     amount = LISTING_FEE_XOF;
   }
 
-  // Create a pending payment record — amount and duration are server-computed
+  // Create a pending payment record — amount and duration/radius are server-computed
   const [payment] = await db
     .insert(paymentsTable)
     .values({
@@ -183,8 +206,10 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
       status:     "pending",
       provider:   provider as MobileMoneyProvider,
       payerPhone: String(phone),
-      // Store the server-authoritative durationDays for the webhook to use
-      reference:  durationDays !== null ? String(durationDays) : null,
+      // For boosts: stores durationDays. For dealer_radius: stores radiusKm (0 = national).
+      reference:  durationDays !== null ? String(durationDays)
+        : radiusKm !== null ? String(radiusKm)
+        : null,
     })
     .returning();
 
@@ -193,9 +218,12 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
     : paymentType === "top_category"  ? "Top catégorie"
     : paymentType === "both_boosts"   ? "À la une + Top catégorie"
     : null;
+  const radiusLabel = radiusKm !== null ? `${radiusKm} km` : "National";
   const description = paymentType === "listing_fee"
     ? `Publication annonce #${listingId} — AutoMoto`
-    : `Boost "${boostLabel}" ${durationDays}j — annonce #${listingId}`;
+    : paymentType === "dealer_radius"
+      ? `Diffusion concessionnaires ${radiusLabel} — annonce #${listingId}`
+      : `Boost "${boostLabel}" ${durationDays}j — annonce #${listingId}`;
 
   let result;
   try {
@@ -373,6 +401,19 @@ router.post("/payments/mobile-money/webhook", async (req, res): Promise<void> =>
         "Boost auto-activated after successful payment",
       );
     }
+
+    if (payment.type === "dealer_radius") {
+      const km = payment.reference ? parseInt(payment.reference, 10) : null;
+      const dealerRadiusKm = (km !== null && !isNaN(km) && km > 0) ? km : null;
+      await db
+        .update(listingsTable)
+        .set({ dealerRadiusKm })
+        .where(eq(listingsTable.id, payment.listingId));
+      req.log.info(
+        { paymentId, listingId: payment.listingId, dealerRadiusKm },
+        "Dealer radius set after payment completion",
+      );
+    }
   }
 
   req.log.info({ paymentId, status: confirmedStatus }, "Mobile money webhook processed");
@@ -435,6 +476,15 @@ router.get("/payments/mobile-money/dev-complete/:paymentId", requireAuth, async 
       .update(listingsTable)
       .set(listingUpdate)
       .where(eq(listingsTable.id, payment.listingId!));
+  }
+
+  if (payment.listingId && payment.type === "dealer_radius") {
+    const km = payment.reference ? parseInt(payment.reference, 10) : null;
+    const dealerRadiusKm = (km !== null && !isNaN(km) && km > 0) ? km : null;
+    await db
+      .update(listingsTable)
+      .set({ dealerRadiusKm })
+      .where(eq(listingsTable.id, payment.listingId));
   }
 
   req.log.info({ paymentId }, "[DEV] Payment auto-completed");

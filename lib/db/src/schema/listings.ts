@@ -53,6 +53,8 @@ export const listingsTable = pgTable("listings", {
   expiryWarningSent: boolean("expiry_warning_sent").notNull().default(false),
   /** Set when the weekly "still available?" check notification is sent; cleared when seller confirms. */
   availabilityCheckSentAt: timestamp("availability_check_sent_at"),
+  /** Radius in km for dealer broadcast; null = national (no limit). Set after dealer_radius payment completes. */
+  dealerRadiusKm: integer("dealer_radius_km"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

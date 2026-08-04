@@ -17,11 +17,11 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import {
   Shield, Flag, Ban, CheckCircle, XCircle, User,
-  Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush,
+  Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush, Building2,
 } from 'lucide-react';
 
 type ReportStatus = 'pending' | 'reviewed' | 'dismissed';
-type AdminTab = 'boosts' | 'reports' | 'appearance';
+type AdminTab = 'boosts' | 'reports' | 'appearance' | 'dealers';
 
 const PROVIDER_LABELS: Record<string, string> = {
   wave:         'Wave',
@@ -281,6 +281,97 @@ function AppearancePanel() {
 }
 
 // ── Boosts tab ────────────────────────────────────────────────────────────────
+// ── Dealers / radius pricing tab ──────────────────────────────────────────────
+const RADIUS_OPTIONS = [
+  { key: 'dealer_radius_25km',      label: '25 km',   defaultPrice: 5_000  },
+  { key: 'dealer_radius_50km',      label: '50 km',   defaultPrice: 10_000 },
+  { key: 'dealer_radius_100km',     label: '100 km',  defaultPrice: 18_000 },
+  { key: 'dealer_radius_national',  label: 'National (sans limite)', defaultPrice: 30_000 },
+] as const;
+
+function DealersPanel() {
+  const { toast } = useToast();
+  const saveSetting = useAdminSaveSetting();
+  const [prices, setPrices] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+
+  const queries = RADIUS_OPTIONS.map(opt =>
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    useGetSiteSetting(opt.key, { query: { retry: false } as any })
+  );
+
+  // Sync loaded values into local state once
+  React.useEffect(() => {
+    const loaded: Record<string, string> = {};
+    RADIUS_OPTIONS.forEach((opt, i) => {
+      const val = (queries[i].data as any)?.value;
+      if (val !== undefined && prices[opt.key] === undefined) {
+        loaded[opt.key] = val;
+      }
+    });
+    if (Object.keys(loaded).length > 0) {
+      setPrices(prev => ({ ...prev, ...loaded }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queries.map(q => (q.data as any)?.value).join(',')]);
+
+  async function saveAll() {
+    setSaving(true);
+    try {
+      await Promise.all(
+        RADIUS_OPTIONS.map(opt =>
+          new Promise<void>((res, rej) =>
+            saveSetting.mutate(
+              { key: opt.key, data: { value: prices[opt.key] ?? String(opt.defaultPrice) } },
+              { onSuccess: () => res(), onError: rej },
+            )
+          )
+        )
+      );
+      toast({ title: 'Tarifs sauvegardés', description: 'Les nouveaux prix sont effectifs immédiatement.' });
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible de sauvegarder les tarifs.', variant: 'destructive' });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6 max-w-lg">
+      <div>
+        <h2 className="text-lg font-semibold">Tarifs de diffusion aux concessionnaires</h2>
+        <p className="text-sm text-muted-foreground mt-1">
+          Définissez le prix (FCFA) pour chaque rayon de diffusion. Laissez vide pour utiliser le tarif par défaut.
+        </p>
+      </div>
+      <div className="space-y-4">
+        {RADIUS_OPTIONS.map(opt => (
+          <div key={opt.key} className="flex items-center gap-4">
+            <div className="w-44 flex-shrink-0">
+              <p className="text-sm font-medium">{opt.label}</p>
+              <p className="text-xs text-muted-foreground">Défaut : {opt.defaultPrice.toLocaleString('fr-FR')} FCFA</p>
+            </div>
+            <div className="flex-1 relative">
+              <input
+                type="number"
+                min="0"
+                className="w-full h-10 rounded-lg border border-gray-200 px-3 pr-16 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                placeholder={String(opt.defaultPrice)}
+                value={prices[opt.key] ?? ''}
+                onChange={e => setPrices(p => ({ ...p, [opt.key]: e.target.value }))}
+              />
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">FCFA</span>
+            </div>
+          </div>
+        ))}
+      </div>
+      <Button onClick={saveAll} disabled={saving} className="gap-2">
+        {saving ? <><Loader2 className="w-4 h-4 animate-spin" /> Sauvegarde…</> : 'Enregistrer les tarifs'}
+      </Button>
+    </div>
+  );
+}
+
 function BoostsPanel() {
   const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState<string>('pending');
@@ -576,11 +667,22 @@ export default function AdminPage() {
         >
           <Paintbrush className="w-4 h-4" />Apparence
         </button>
+        <button
+          onClick={() => setTab('dealers')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px ${
+            tab === 'dealers'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Building2 className="w-4 h-4" />Concessionnaires
+        </button>
       </div>
 
       {tab === 'boosts'     && <BoostsPanel />}
       {tab === 'reports'    && <ReportsPanel />}
       {tab === 'appearance' && <AppearancePanel />}
+      {tab === 'dealers'    && <DealersPanel />}
     </div>
   );
 }

@@ -502,7 +502,7 @@ export const MobileMoneyInitiateInputProvider = {
 } as const;
 
 /**
- * Boost type. Omit for a generic listing-fee payment.
+ * Boost type. Omit for a generic listing-fee payment. Use dealer_radius for dealer broadcast payments.
  */
 export type MobileMoneyInitiateInputFeatureType = typeof MobileMoneyInitiateInputFeatureType[keyof typeof MobileMoneyInitiateInputFeatureType];
 
@@ -511,10 +511,11 @@ export const MobileMoneyInitiateInputFeatureType = {
   sponsored_banner: 'sponsored_banner',
   top_category: 'top_category',
   both_boosts: 'both_boosts',
+  dealer_radius: 'dealer_radius',
 } as const;
 
 /**
- * Boost duration in days. Required when featureType is set.
+ * Boost duration in days. Required when featureType is sponsored_banner/top_category/both_boosts.
  */
 export type MobileMoneyInitiateInputDurationDays = typeof MobileMoneyInitiateInputDurationDays[keyof typeof MobileMoneyInitiateInputDurationDays];
 
@@ -525,6 +526,18 @@ export const MobileMoneyInitiateInputDurationDays = {
   NUMBER_30: 30,
 } as const;
 
+/**
+ * Dealer broadcast radius in km. Pass null or omit for national. Required when featureType is dealer_radius.
+ */
+export type MobileMoneyInitiateInputRadiusKm = typeof MobileMoneyInitiateInputRadiusKm[keyof typeof MobileMoneyInitiateInputRadiusKm];
+
+
+export const MobileMoneyInitiateInputRadiusKm = {
+  NUMBER_25: 25,
+  NUMBER_50: 50,
+  NUMBER_100: 100,
+} as const;
+
 export interface MobileMoneyInitiateInput {
   listingId: number;
   provider: MobileMoneyInitiateInputProvider;
@@ -532,10 +545,12 @@ export interface MobileMoneyInitiateInput {
   phone: string;
   /** Amount in XOF — ignored by the server for boost payments (server derives price from featureType + durationDays). Pass 0 or omit when featureType is set. */
   amount?: number;
-  /** Boost type. Omit for a generic listing-fee payment. */
+  /** Boost type. Omit for a generic listing-fee payment. Use dealer_radius for dealer broadcast payments. */
   featureType?: MobileMoneyInitiateInputFeatureType;
-  /** Boost duration in days. Required when featureType is set. */
+  /** Boost duration in days. Required when featureType is sponsored_banner/top_category/both_boosts. */
   durationDays?: MobileMoneyInitiateInputDurationDays;
+  /** Dealer broadcast radius in km. Pass null or omit for national. Required when featureType is dealer_radius. */
+  radiusKm?: MobileMoneyInitiateInputRadiusKm;
   /** Browser redirect URL after payment completes */
   returnUrl?: string;
 }
@@ -708,6 +723,7 @@ export const PaymentType = {
   sponsored_banner: 'sponsored_banner',
   top_category: 'top_category',
   both_boosts: 'both_boosts',
+  dealer_radius: 'dealer_radius',
 } as const;
 
 export type PaymentStatus = typeof PaymentStatus[keyof typeof PaymentStatus];
