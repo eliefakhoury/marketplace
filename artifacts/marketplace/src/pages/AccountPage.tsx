@@ -26,7 +26,7 @@ import {
   ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare,
 } from 'lucide-react';
 
-type Tab = 'annonces' | 'favoris' | 'offres';
+type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres';
 
 // ── DealerOffersPanel — shown under listings with dealer broadcast ────────────
 function DealerOffersPanel({ listingId }: { listingId: number }) {
@@ -1186,7 +1186,7 @@ export default function AccountPage() {
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     const p = new URLSearchParams(window.location.search);
     const t = p.get('tab');
-    return (['annonces','offres','favoris'].includes(t ?? '') ? t : 'annonces') as Tab;
+    return (['annonces','offres','favoris','parametres'].includes(t ?? '') ? t : 'annonces') as Tab;
   });
   const { toast } = useToast();
 
@@ -1213,9 +1213,10 @@ export default function AccountPage() {
     .filter((o: any) => o.status === 'pending').length;
 
   const tabs: { key: Tab; label: string; icon: React.ElementType; count?: number }[] = [
-    { key: 'annonces', label: 'Mes annonces',            icon: Edit3,     count: myListings?.total },
-    { key: 'offres',   label: 'Offres concessionnaires', icon: Building2, count: pendingOfferCount || undefined },
-    { key: 'favoris',  label: 'Mes favoris',             icon: Heart,     count: saved?.length },
+    { key: 'annonces',   label: 'Mes annonces',            icon: Edit3,     count: myListings?.total },
+    { key: 'offres',     label: 'Offres concessionnaires', icon: Building2, count: pendingOfferCount || undefined },
+    { key: 'favoris',    label: 'Mes favoris',             icon: Heart,     count: saved?.length },
+    { key: 'parametres', label: 'Paramètres',              icon: Settings },
   ];
 
   return (
@@ -1280,9 +1281,10 @@ export default function AccountPage() {
         </div>
 
         {/* Tab content */}
-        {activeTab === 'annonces' && <MesAnnonces />}
-        {activeTab === 'offres'   && <OffresConcessionnaires />}
-        {activeTab === 'favoris'  && <MesFavoris />}
+        {activeTab === 'annonces'   && <MesAnnonces />}
+        {activeTab === 'offres'     && <OffresConcessionnaires />}
+        {activeTab === 'favoris'    && <MesFavoris />}
+        {activeTab === 'parametres' && <Parametres />}
       </div>
     </div>
   );
