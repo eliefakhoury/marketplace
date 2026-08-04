@@ -164,18 +164,69 @@ export default function SellLandingPage() {
         </div>
       </section>
 
-      {/* ── Bottom CTA ───────────────────────────────────────────────── */}
-      <section className="py-16 px-6 text-center">
-        <div className="max-w-xl mx-auto flex flex-col items-center gap-4">
-          <h2 className="text-2xl font-bold">Prêt à vendre votre véhicule ?</h2>
-          <p className="text-muted-foreground">Déposez votre annonce maintenant — c'est rapide et simple.</p>
-          <Button
-            size="lg"
-            className="h-12 px-10 text-base bg-accent text-accent-foreground hover:bg-accent/90 mt-2"
-            onClick={() => setLocation('/sell/formulaire')}
-          >
-            Vendre mon véhicule
-          </Button>
+      {/* ── Reviews ──────────────────────────────────────────────────── */}
+      <section className="py-16 px-6">
+        <div className="max-w-5xl mx-auto">
+          <div className="text-center mb-10">
+            <h2 className="text-2xl font-bold mb-2">Ce que disent nos vendeurs</h2>
+            <div className="flex items-center justify-center gap-2">
+              <div className="flex gap-0.5">
+                {[...Array(5)].map((_, i) => (
+                  <svg key={i} className="w-5 h-5 text-accent fill-accent" viewBox="0 0 20 20">
+                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                  </svg>
+                ))}
+              </div>
+              <span className="font-semibold text-sm">4.8 / 5</span>
+              <span className="text-muted-foreground text-sm">· 2 400+ avis</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+            {[
+              {
+                name: "Kouassi Yao",
+                location: "Abidjan, Cocody",
+                rating: 5,
+                text: "J'ai vendu ma Toyota Corolla en moins d'une semaine. Le processus est simple et l'équipe est très réactive. Je recommande vivement AutoMoto !",
+                initials: "KY",
+              },
+              {
+                name: "Aminata Diabaté",
+                location: "Bouaké",
+                rating: 5,
+                text: "Excellente plateforme. Mon annonce a reçu des dizaines d'appels dès le premier jour. J'ai obtenu un meilleur prix que ce que j'espérais.",
+                initials: "AD",
+              },
+              {
+                name: "Serge Brou",
+                location: "Abidjan, Yopougon",
+                rating: 4,
+                text: "Très bonne expérience. La mise en ligne est rapide et les acheteurs sont sérieux. Je reviendrai certainement pour ma prochaine vente.",
+                initials: "SB",
+              },
+            ].map((review) => (
+              <div key={review.name} className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 flex flex-col gap-4">
+                <div className="flex gap-0.5">
+                  {[...Array(5)].map((_, i) => (
+                    <svg key={i} className={`w-4 h-4 ${i < review.rating ? 'text-accent fill-accent' : 'text-gray-200 fill-gray-200'}`} viewBox="0 0 20 20">
+                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                    </svg>
+                  ))}
+                </div>
+                <p className="text-sm text-muted-foreground leading-relaxed flex-1">"{review.text}"</p>
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-full bg-accent/15 flex items-center justify-center flex-shrink-0">
+                    <span className="text-xs font-bold text-accent">{review.initials}</span>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold leading-tight">{review.name}</p>
+                    <p className="text-xs text-muted-foreground">{review.location}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
