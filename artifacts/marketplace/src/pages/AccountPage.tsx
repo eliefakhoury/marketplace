@@ -684,6 +684,11 @@ function MesAnnonces() {
                   <span className="flex items-center gap-1 text-xs text-muted-foreground">
                     <MapPin className="w-3 h-3" />{listing.location}
                   </span>
+                  {listing.dealerRadiusKm != null && (
+                    <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold border border-emerald-200">
+                      <Building2 className="w-3 h-3" />Concessionnaires · {listing.dealerRadiusKm === 0 ? 'National' : `${listing.dealerRadiusKm} km`}
+                    </span>
+                  )}
                   {listing.status === 'live' && listing.isFeatured && listing.featuredUntil && new Date(listing.featuredUntil) > new Date() && (
                     <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold border border-amber-200">
                       <Star className="w-3 h-3" />À la une
@@ -699,11 +704,13 @@ function MesAnnonces() {
               <div className="flex flex-col gap-2 flex-shrink-0">
                 {listing.status === 'live' && (
                   <>
-                    <Button size="sm"
-                      className="h-8 bg-amber-500 hover:bg-amber-600 text-white text-xs px-2.5 gap-1"
-                      onClick={() => setLocation(`/sell/boost/${listing.id}`)}>
-                      <Zap className="w-3 h-3" />Booster
-                    </Button>
+                    {listing.dealerRadiusKm == null && (
+                      <Button size="sm"
+                        className="h-8 bg-amber-500 hover:bg-amber-600 text-white text-xs px-2.5 gap-1"
+                        onClick={() => setLocation(`/sell/boost/${listing.id}`)}>
+                        <Zap className="w-3 h-3" />Booster
+                      </Button>
+                    )}
                     <Button size="sm" variant="outline"
                       className="h-8 text-xs px-2.5 gap-1 border-green-600/60 text-green-700 hover:bg-green-50"
                       onClick={() => setOfferListing(listing)}>
