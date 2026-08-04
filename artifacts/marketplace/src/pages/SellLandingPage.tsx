@@ -70,8 +70,8 @@ export default function SellLandingPage() {
             {/* Accent header band */}
             <div className="bg-accent/10 px-10 pt-10 pb-8 border-b border-accent/20">
               <p className="text-xs font-bold uppercase tracking-widest text-accent mb-3">Option 1</p>
-              <h2 className="text-2xl font-extrabold leading-tight text-foreground">Advertise for the best price</h2>
-              <p className="text-muted-foreground text-base mt-2">Create an advert and sell for more money</p>
+              <h2 className="text-2xl font-extrabold leading-tight text-foreground">Publiez au meilleur prix</h2>
+              <p className="text-muted-foreground text-base mt-2">Créez une annonce et vendez plus cher</p>
             </div>
 
             {/* Body */}
@@ -81,13 +81,13 @@ export default function SellLandingPage() {
                   <span className="mt-1 w-5 h-5 rounded-full bg-accent flex items-center justify-center flex-shrink-0">
                     <Check className="w-3 h-3 text-accent-foreground" />
                   </span>
-                  <span className="text-sm leading-relaxed">Advertise to over 9.5 million people each month — 3.5× more than our competitors*</span>
+                  <span className="text-sm leading-relaxed">Touchez plus de 9,5 millions de personnes par mois — 3,5× plus que nos concurrents*</span>
                 </li>
                 <li className="flex gap-3 items-start">
                   <span className="mt-1 w-5 h-5 rounded-full bg-accent flex items-center justify-center flex-shrink-0">
                     <Check className="w-3 h-3 text-accent-foreground" />
                   </span>
-                  <span className="text-sm leading-relaxed">Sell on your terms, for an offer you like</span>
+                  <span className="text-sm leading-relaxed">Vendez selon vos conditions, pour une offre qui vous convient</span>
                 </li>
               </ul>
 
@@ -97,13 +97,13 @@ export default function SellLandingPage() {
                   className="w-full h-12 text-base bg-accent text-accent-foreground hover:bg-accent/90 rounded-xl"
                   onClick={() => setLocation('/sell/formulaire')}
                 >
-                  Start an advert
+                  Déposer une annonce
                 </Button>
                 <button
                   className="flex items-center justify-center gap-1 text-sm text-accent hover:underline font-semibold py-1"
                   onClick={() => setLocation('/sell/formulaire')}
                 >
-                  See advertising prices <ChevronRight className="w-4 h-4" />
+                  Voir les tarifs de publication <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -114,8 +114,8 @@ export default function SellLandingPage() {
             {/* Dark header band */}
             <div className="bg-foreground px-10 pt-10 pb-8">
               <p className="text-xs font-bold uppercase tracking-widest text-white/50 mb-3">Option 2</p>
-              <h2 className="text-2xl font-extrabold leading-tight text-white">Sell fast to dealers for free</h2>
-              <p className="text-white/60 text-base mt-2">Sell in as little as 48 hours**</p>
+              <h2 className="text-2xl font-extrabold leading-tight text-white">Vendez vite aux concessionnaires, gratuitement</h2>
+              <p className="text-white/60 text-base mt-2">Vendez en seulement 48 heures**</p>
             </div>
 
             {/* Body */}
@@ -125,13 +125,13 @@ export default function SellLandingPage() {
                   <span className="mt-1 w-5 h-5 rounded-full bg-foreground flex items-center justify-center flex-shrink-0">
                     <Check className="w-3 h-3 text-background" />
                   </span>
-                  <span className="text-sm leading-relaxed">Let thousands of verified dealers make their highest offer for your vehicle</span>
+                  <span className="text-sm leading-relaxed">Des milliers de concessionnaires vérifiés font leur meilleure offre pour votre véhicule</span>
                 </li>
                 <li className="flex gap-3 items-start">
                   <span className="mt-1 w-5 h-5 rounded-full bg-foreground flex items-center justify-center flex-shrink-0">
                     <Check className="w-3 h-3 text-background" />
                   </span>
-                  <span className="text-sm leading-relaxed">Free collection and same-day payment</span>
+                  <span className="text-sm leading-relaxed">Collecte gratuite et paiement le jour même</span>
                 </li>
               </ul>
 
@@ -142,13 +142,13 @@ export default function SellLandingPage() {
                   className="w-full h-12 text-base border-2 border-foreground text-foreground hover:bg-foreground hover:text-background rounded-xl transition-colors"
                   onClick={() => setLocation('/dealers')}
                 >
-                  Sell for free
+                  Vendre gratuitement
                 </Button>
                 <button
                   className="flex items-center justify-center gap-1 text-sm text-foreground hover:underline font-semibold py-1"
                   onClick={() => setLocation('/dealers')}
                 >
-                  Learn more about selling to a dealer <ChevronRight className="w-4 h-4" />
+                  En savoir plus sur la vente à un concessionnaire <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
