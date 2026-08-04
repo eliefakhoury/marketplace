@@ -147,11 +147,11 @@ export default function SellLandingPage() {
           <div className="rounded-2xl border border-gray-200 bg-white flex flex-col overflow-hidden shadow-sm transition-all duration-300 hover:shadow-xl hover:-translate-y-1 cursor-default">
             <div className="p-5 sm:p-10 flex flex-col flex-1 gap-8">
               <div>
+                <div className="w-14 h-14 rounded-xl bg-blue-100 flex items-center justify-center mb-4">
+                  <Tag className="w-8 h-8 text-blue-600" />
+                </div>
                 <p className="text-xs font-semibold uppercase tracking-widest text-accent mb-3">Option 1</p>
-                <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground flex items-center gap-3">
-                  <span className="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0">
-                    <Tag className="w-5 h-5 text-accent" />
-                  </span>
+                <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground">
                   Publiez au meilleur prix
                 </h2>
                 <p className="text-muted-foreground text-sm mt-2">Créez une annonce et vendez plus cher</p>
@@ -195,11 +195,11 @@ export default function SellLandingPage() {
           <div className="rounded-2xl border border-gray-200 bg-white flex flex-col overflow-hidden shadow-sm transition-all duration-300 hover:shadow-xl hover:-translate-y-1 cursor-default">
             <div className="p-5 sm:p-10 flex flex-col flex-1 gap-8">
               <div>
+                <div className="w-14 h-14 rounded-xl bg-blue-100 flex items-center justify-center mb-4">
+                  <Gavel className="w-8 h-8 text-blue-600" />
+                </div>
                 <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3">Option 2</p>
-                <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground flex items-center gap-3">
-                  <span className="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0">
-                    <Gavel className="w-5 h-5 text-accent" />
-                  </span>
+                <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground">
                   Vendez vite aux concessionnaires
                 </h2>
                 <p className="text-muted-foreground text-sm mt-2">Vendez en seulement 48 heures**</p>
