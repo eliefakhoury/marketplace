@@ -35,7 +35,7 @@ export default function SellLandingPage() {
 
       {/* ── Hero ─────────────────────────────────────────────────────── */}
       <div className="relative w-full">
-        <div className="w-full h-64 sm:h-80 md:h-96 bg-[#071a3e] flex flex-col items-center justify-center text-center px-6 gap-4">
+        <div className="w-full h-64 sm:h-80 md:h-96 bg-[#040e24] flex flex-col items-center justify-center text-center px-6 gap-4">
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white leading-tight">
             Vendez votre véhicule<br className="hidden sm:block" /> simplement
           </h1>

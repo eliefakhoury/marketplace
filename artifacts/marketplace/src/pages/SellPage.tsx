@@ -221,7 +221,7 @@ export default function SellPage() {
   return (
     <div className="min-h-screen bg-background">
       {/* Hero banner */}
-      <div className="w-full h-32 bg-[#071a3e]" />
+      <div className="w-full h-32 bg-[#040e24]" />
 
       {/* Page header */}
       <div className="max-w-3xl mx-auto px-6 pt-6 pb-4 border-b">
