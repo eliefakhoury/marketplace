@@ -130,7 +130,7 @@ router.post("/listings/:listingId/dealer-offers", requireAuth, async (req, res):
     type: "offer_received",
     title: "💼 Nouvelle offre d'un concessionnaire",
     body: `${dealer.name} vous propose ${parsed.data.amount.toLocaleString("fr-FR")} FCFA pour "${listing.title}".`,
-    url: "/account",
+    url: "/account?tab=offres",
   });
 
   res.status(201).json(formatOffer(offer, dealer));

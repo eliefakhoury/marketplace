@@ -408,7 +408,7 @@ router.post("/payments/mobile-money/webhook", async (req, res): Promise<void> =>
         type: "boost_activated",
         title: "🚀 Votre boost est actif !",
         body: `Votre annonce "${currentListing ? payment.listingId : ""}" est maintenant mise en avant pour ${durationDays} jours.`,
-        url: "/account",
+        url: `/listings/${payment.listingId}`,
       });
     }
 

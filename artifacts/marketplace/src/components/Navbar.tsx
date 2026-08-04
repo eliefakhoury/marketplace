@@ -123,7 +123,7 @@ export default function Navbar() {
                       return (
                         <DropdownMenuItem
                           key={notif.id}
-                          onClick={() => notif.url && setLocation(notif.url)}
+                          onClick={() => { if (notif.url) setLocation(notif.url); }}
                           className={`px-4 py-3 gap-3 cursor-pointer flex-col items-start hover:bg-gray-100 focus:bg-gray-100 ${!notif.read ? 'bg-gray-50' : ''}`}
                         >
                           <div className="flex items-start gap-3 w-full">

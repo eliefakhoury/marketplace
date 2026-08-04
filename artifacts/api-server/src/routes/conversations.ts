@@ -160,7 +160,7 @@ router.post("/conversations/:id/messages", requireAuth, async (req, res): Promis
     type: "message",
     title: "💬 Nouveau message",
     body: body.length > 80 ? body.slice(0, 77) + "…" : body,
-    url: "/account",
+    url: "/messages",
   });
 
   res.status(201).json(message);

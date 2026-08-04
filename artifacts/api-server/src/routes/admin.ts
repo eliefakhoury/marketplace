@@ -97,7 +97,7 @@ router.patch("/admin/listings/:listingId/status", requireAdmin, async (req, res)
           body: parsed.data.rejectionReason
             ? `"${updated.title}" — ${parsed.data.rejectionReason}`
             : `"${updated.title}" n'a pas pu être publiée.`,
-          url: `/account`,
+          url: `/account?tab=annonces`,
         };
 
     Promise.all([

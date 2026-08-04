@@ -1183,10 +1183,14 @@ function Parametres() {
 export default function AccountPage() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
-  const [activeTab, setActiveTab] = useState<Tab>('annonces');
+  const [activeTab, setActiveTab] = useState<Tab>(() => {
+    const p = new URLSearchParams(window.location.search);
+    const t = p.get('tab');
+    return (['annonces','offres','favoris','messages','parametres'].includes(t ?? '') ? t : 'annonces') as Tab;
+  });
   const { toast } = useToast();
 
-  // Show a toast when the user returns from the CinetPay payment page
+  // Handle ?boost_pending and clean query params on mount
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.has('boost_pending')) {
@@ -1195,9 +1199,10 @@ export default function AccountPage() {
         description: 'Votre boost sera activé automatiquement dès que le paiement sera confirmé.',
         duration: 8000,
       });
-      // Clean the query param without a page reload
-      const clean = window.location.pathname;
-      window.history.replaceState({}, '', clean);
+    }
+    // Clean all query params without a page reload
+    if (window.location.search) {
+      window.history.replaceState({}, '', window.location.pathname);
     }
   }, []);  // eslint-disable-line react-hooks/exhaustive-deps
   const { data: myListings } = useGetMyListings({ status: 'all' as any, limit: 1 });
