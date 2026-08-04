@@ -3,7 +3,7 @@ import { Link } from 'wouter';
 
 export default function Footer() {
   return (
-    <footer className="bg-gray-900 text-gray-100 py-8 sm:py-12 mt-auto">
+    <footer className="bg-[#1f1f1f] text-gray-100 py-8 sm:py-12 mt-auto">
       <div className="container mx-auto px-4 grid grid-cols-1 md:grid-cols-4 gap-6 sm:gap-8">
         <div>
           <Link href="/" className="flex items-center gap-1 font-bold text-2xl tracking-tight mb-4">
