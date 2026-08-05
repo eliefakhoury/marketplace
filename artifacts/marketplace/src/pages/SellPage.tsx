@@ -1367,8 +1367,8 @@ export default function SellPage() {
                         wantsVehicleCheck === true && inspectionConfirmed && inspectionDate && inspectionTime
                           ? 'border-gray-300 bg-gray-200 text-gray-600'
                           : wantsVehicleCheck === true
-                          ? 'border-amber-400 bg-amber-400 text-[#040e24]'
-                          : 'border-gray-200 text-gray-600 hover:border-amber-400 hover:bg-amber-400 hover:text-[#040e24]'
+                          ? 'border-amber-500 bg-amber-500 text-[#040e24]'
+                          : 'border-gray-200 text-gray-600 hover:border-amber-500 hover:bg-amber-500 hover:text-[#040e24]'
                       }`}
                     >
                       {wantsVehicleCheck === true && inspectionConfirmed && inspectionDate && inspectionTime ? 'Modifier' : 'Oui, ajouter'}
@@ -1378,8 +1378,8 @@ export default function SellPage() {
                       onClick={() => { setWantsVehicleCheck(false); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); }}
                       className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                         wantsVehicleCheck === false
-                          ? 'border-amber-400 bg-amber-400 text-[#040e24]'
-                          : 'border-gray-200 text-gray-600 hover:border-amber-400 hover:bg-amber-400 hover:text-[#040e24]'
+                          ? 'border-amber-500 bg-amber-500 text-[#040e24]'
+                          : 'border-gray-200 text-gray-600 hover:border-amber-500 hover:bg-amber-500 hover:text-[#040e24]'
                       }`}
                     >
                       Non merci
@@ -1557,7 +1557,7 @@ export default function SellPage() {
                             <button
                               type="button"
                               onClick={() => setInspectionConfirmed(true)}
-                              className="w-full py-2.5 rounded-xl text-sm font-semibold bg-amber-400 text-white hover:bg-amber-500 transition-colors"
+                              className="w-full py-2.5 rounded-xl text-sm font-semibold bg-amber-500 text-white hover:bg-amber-600 transition-colors"
                             >
                               Confirmer le rendez-vous
                             </button>
@@ -1599,8 +1599,8 @@ export default function SellPage() {
                     onClick={() => setWantsManagedService(true)}
                     className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                       wantsManagedService === true
-                        ? 'border-amber-400 bg-amber-400 text-[#040e24]'
-                        : 'border-gray-200 text-gray-600 hover:border-amber-400 hover:bg-amber-400 hover:text-[#040e24]'
+                        ? 'border-amber-500 bg-amber-500 text-[#040e24]'
+                        : 'border-gray-200 text-gray-600 hover:border-amber-500 hover:bg-amber-500 hover:text-[#040e24]'
                     }`}
                   >
                     Oui, je suis intéressé
@@ -1610,8 +1610,8 @@ export default function SellPage() {
                     onClick={() => setWantsManagedService(false)}
                     className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                       wantsManagedService === false
-                        ? 'border-amber-400 bg-amber-400 text-[#040e24]'
-                        : 'border-gray-200 text-gray-600 hover:border-amber-400 hover:bg-amber-400 hover:text-[#040e24]'
+                        ? 'border-amber-500 bg-amber-500 text-[#040e24]'
+                        : 'border-gray-200 text-gray-600 hover:border-amber-500 hover:bg-amber-500 hover:text-[#040e24]'
                     }`}
                   >
                     Non merci
