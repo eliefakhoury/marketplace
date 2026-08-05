@@ -1288,10 +1288,10 @@ export default function SellPage() {
               const minDate = minD.toISOString().split('T')[0];
               const maxDate = maxD.toISOString().split('T')[0];
               return (
-                <div className={`bg-white rounded-2xl border-2 shadow-sm p-6 space-y-4 transition-colors ${wantsVehicleCheck === true ? 'border-blue-400' : 'border-gray-200'}`}>
-                  <div className="flex items-start gap-4">
-                    {/* Left: icon + text */}
-                    <div className="flex items-start gap-4 flex-1 min-w-0">
+                <div className={`bg-white rounded-2xl border-2 shadow-sm overflow-hidden transition-colors flex ${wantsVehicleCheck === true ? 'border-blue-400' : 'border-gray-200'}`}>
+                  {/* Content column */}
+                  <div className="flex-1 p-6 space-y-4 min-w-0">
+                    <div className="flex items-start gap-4">
                       <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center flex-shrink-0">
                         <Wrench className="w-6 h-6 text-blue-600" />
                       </div>
@@ -1314,22 +1314,8 @@ export default function SellPage() {
                         </span>
                       </div>
                     </div>
-                    {/* Right: card image */}
-                    {mechCardImgUrl ? (
-                      <img
-                        src={mechCardImgUrl}
-                        alt="Contrôle mécanique"
-                        className="w-24 h-24 rounded-xl object-cover flex-shrink-0 self-start"
-                      />
-                    ) : (
-                      <div className="w-24 h-24 rounded-xl flex-shrink-0 self-start bg-gradient-to-br from-blue-600 to-blue-800 flex flex-col items-center justify-center gap-1 text-white">
-                        <Wrench className="w-7 h-7 opacity-90" />
-                        <span className="text-[9px] font-semibold opacity-75 text-center leading-tight px-1">18 points</span>
-                      </div>
-                    )}
-                  </div>
 
-                  <div className="flex gap-3 pt-1">
+                    <div className="flex gap-3 pt-1">
                     <button
                       type="button"
                       onClick={() => { setWantsVehicleCheck(true); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); }}
@@ -1505,6 +1491,15 @@ export default function SellPage() {
                       </div>
                     );
                   })()}
+                  </div>
+                  {/* Full-height image column */}
+                  <div className="w-28 flex-shrink-0 self-stretch">
+                    <img
+                      src={mechCardImgUrl ?? '/mechanic-placeholder.jpg'}
+                      alt="Contrôle mécanique"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
                 </div>
               );
             })()}
