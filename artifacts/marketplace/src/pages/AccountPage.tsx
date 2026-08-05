@@ -23,10 +23,10 @@ import {
   User, Heart, Settings, Plus, Trash2, Edit3, Eye,
   Clock, CheckCircle, XCircle, Building2, ChevronLeft, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle,
   Zap, Star, TrendingUp, Tag, Pencil, Info, Loader2, ImagePlus, X, AlertCircle, GripVertical, Camera,
-  ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare,
+  ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare, FileText,
 } from 'lucide-react';
 
-type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres';
+type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres' | 'documentation';
 
 // ── DealerOffersPanel — shown under listings with dealer broadcast ────────────
 function DealerOffersPanel({ listingId }: { listingId: number }) {
@@ -1092,6 +1092,34 @@ function MessagesTab({ conversations }: { conversations: any[] }) {
   );
 }
 
+// ── Tab: Documentation ────────────────────────────────────────────────────────
+function Documentation() {
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-xl bg-[#040e24] flex items-center justify-center flex-shrink-0">
+          <FileText className="w-5 h-5 text-amber-400" />
+        </div>
+        <div>
+          <h2 className="text-base font-semibold text-gray-900">Documentation</h2>
+          <p className="text-sm text-muted-foreground">Documents liés à vos ventes et au service conciergerie AutoMoto.</p>
+        </div>
+      </div>
+
+      {/* Empty state — documents will be injected here once the backend is wired */}
+      <div className="rounded-2xl border-2 border-dashed border-gray-200 flex flex-col items-center justify-center py-16 gap-3 text-center px-6">
+        <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center">
+          <FileText className="w-6 h-6 text-gray-400" />
+        </div>
+        <p className="font-medium text-gray-700">Aucun document pour le moment</p>
+        <p className="text-sm text-muted-foreground max-w-xs">
+          Lorsqu'un document requiert votre signature (procuration de vente, mandat conciergerie…), il apparaîtra ici.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 // ── Tab: Paramètres ───────────────────────────────────────────────────────────
 function Parametres() {
   const { user, logout } = useAuth();
@@ -1187,7 +1215,7 @@ export default function AccountPage() {
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     const p = new URLSearchParams(window.location.search);
     const t = p.get('tab');
-    return (['annonces','offres','favoris','parametres'].includes(t ?? '') ? t : 'annonces') as Tab;
+    return (['annonces','offres','favoris','parametres','documentation'].includes(t ?? '') ? t : 'annonces') as Tab;
   });
 
   // Sync tab when query string changes (e.g. already on /account and user clicks
@@ -1198,7 +1226,7 @@ export default function AccountPage() {
     if (t && (['annonces','offres','favoris','parametres'] as string[]).includes(t)) {
       setActiveTab(t as Tab);
     } else {
-      setActiveTab('annonces');
+      setActiveTab('annonces' as Tab);
     }
   }, [search]);
   const { toast } = useToast();
@@ -1226,9 +1254,10 @@ export default function AccountPage() {
     .filter((o: any) => o.status === 'pending').length;
 
   const tabs: { key: Tab; label: string; icon: React.ElementType; count?: number }[] = [
-    { key: 'annonces', label: 'Mes annonces',            icon: Edit3,     count: myListings?.total },
-    { key: 'offres',   label: 'Offres concessionnaires', icon: Building2, count: pendingOfferCount || undefined },
-    { key: 'favoris',  label: 'Mes favoris',             icon: Heart,     count: saved?.length },
+    { key: 'annonces',      label: 'Mes annonces',            icon: Edit3,     count: myListings?.total },
+    { key: 'offres',        label: 'Offres concessionnaires', icon: Building2, count: pendingOfferCount || undefined },
+    { key: 'favoris',       label: 'Mes favoris',             icon: Heart,     count: saved?.length },
+    { key: 'documentation', label: 'Documentation',           icon: FileText },
   ];
 
   return (
@@ -1263,7 +1292,7 @@ export default function AccountPage() {
       <div className="max-w-6xl mx-auto px-6 py-5 sm:py-8">
 
         {/* Tab strip — card/pill style */}
-        <div className={`overflow-x-auto mb-6${activeTab === 'parametres' ? ' hidden' : ''}`}>
+        <div className={`overflow-x-auto mb-6${activeTab === 'parametres' || activeTab === 'documentation' ? ' hidden' : ''}`}>
           <div className="inline-flex gap-1 bg-muted rounded-xl p-1">
             {tabs.map(tab => {
               const Icon = tab.icon;
@@ -1295,10 +1324,11 @@ export default function AccountPage() {
 
         {/* Tab content card */}
         <div className="bg-card border border-border rounded-2xl p-6">
-          {activeTab === 'annonces'   && <MesAnnonces />}
-          {activeTab === 'offres'     && <OffresConcessionnaires />}
-          {activeTab === 'favoris'    && <MesFavoris />}
-          {activeTab === 'parametres' && <Parametres />}
+          {activeTab === 'annonces'      && <MesAnnonces />}
+          {activeTab === 'offres'        && <OffresConcessionnaires />}
+          {activeTab === 'favoris'       && <MesFavoris />}
+          {activeTab === 'parametres'    && <Parametres />}
+          {activeTab === 'documentation' && <Documentation />}
         </div>
       </div>
     </div>
