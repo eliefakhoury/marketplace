@@ -435,7 +435,7 @@ function StepIndicator({ current }: { current: number }) {
             <div className="flex flex-col items-center gap-1">
               <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-all border-2 ${
                 done
-                  ? 'bg-blue-600 border-blue-600 text-white'
+                  ? 'bg-blue-50 border-blue-700 text-blue-900'
                   : active
                   ? 'bg-amber-400 border-amber-400 text-white'
                   : 'bg-background border-gray-200 text-muted-foreground'
@@ -567,6 +567,7 @@ export default function SellPage() {
   const [wantsManagedService, setWantsManagedService] = useState<boolean | null>(null);
   const [inspectionDate, setInspectionDate] = useState('');
   const [inspectionTime, setInspectionTime] = useState('');
+  const [inspectionConfirmed, setInspectionConfirmed] = useState(false);
   const [availableSlots, setAvailableSlots] = useState<{ time: string; available: boolean }[]>([]);
   const [slotsLoading,   setSlotsLoading]   = useState(false);
   const [calendarMonth,  setCalendarMonth]  = useState<{ year: number; month: number }>(() => {
@@ -1341,7 +1342,7 @@ export default function SellPage() {
                   <div className="flex gap-3">
                     <button
                       type="button"
-                      onClick={() => { setWantsVehicleCheck(true); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); }}
+                      onClick={() => { setWantsVehicleCheck(true); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); }}
                       className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                         wantsVehicleCheck === true
                           ? 'border-blue-500 bg-blue-50 text-blue-700'
@@ -1352,7 +1353,7 @@ export default function SellPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => { setWantsVehicleCheck(false); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); }}
+                      onClick={() => { setWantsVehicleCheck(false); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); }}
                       className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                         wantsVehicleCheck === false
                           ? 'border-gray-400 bg-gray-100 text-gray-700'
@@ -1363,7 +1364,25 @@ export default function SellPage() {
                     </button>
                   </div>
 
-                  {wantsVehicleCheck === true && (() => {
+                  {wantsVehicleCheck === true && inspectionConfirmed && inspectionDate && inspectionTime && (
+                    <div className="flex items-center justify-between gap-2 bg-blue-50 border border-blue-200 rounded-xl px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                        <p className="text-sm font-medium text-blue-800">
+                          {new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à {inspectionTime}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => { setInspectionConfirmed(false); }}
+                        className="text-xs text-blue-600 hover:text-blue-800 font-medium underline underline-offset-2 flex-shrink-0"
+                      >
+                        Modifier
+                      </button>
+                    </div>
+                  )}
+
+                  {wantsVehicleCheck === true && !inspectionConfirmed && (() => {
                     const { year, month } = calendarMonth;
                     const firstDow = new Date(year, month, 1).getDay(); // 0=Sun
                     const offset   = (firstDow + 6) % 7;               // Mon-first: Sun→6
@@ -1504,11 +1523,20 @@ export default function SellPage() {
                         )}
 
                         {inspectionDate && inspectionTime && (
-                          <div className="flex items-center gap-1.5 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
-                            <p className="text-xs font-medium text-blue-800">
-                              {new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à {inspectionTime}
-                            </p>
+                          <div className="space-y-3">
+                            <div className="flex items-center gap-1.5 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
+                              <p className="text-xs font-medium text-blue-800">
+                                {new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à {inspectionTime}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setInspectionConfirmed(true)}
+                              className="w-full py-2.5 rounded-xl text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors"
+                            >
+                              Confirmer le rendez-vous
+                            </button>
                           </div>
                         )}
                       </div>
