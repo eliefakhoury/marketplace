@@ -1331,7 +1331,7 @@ export default function SellPage() {
                             "Badge de certification AutoMoto affiché sur votre annonce",
                           ].map((item) => (
                             <li key={item} className="flex items-start gap-2 text-sm text-gray-600">
-                              <Check className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5" />
+                              <Check className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" strokeWidth={3} />
                               <span>{item}</span>
                             </li>
                           ))}
