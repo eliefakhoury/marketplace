@@ -12,7 +12,7 @@ import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Zap, TrendingUp, ArrowRight, Building2, ShieldCheck, ScanLine, Wrench, Handshake } from 'lucide-react';
+import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Zap, TrendingUp, ArrowRight, Building2, ShieldCheck, ScanLine, Wrench, Handshake, MapPin } from 'lucide-react';
 import VerificationStep from '@/components/VerificationStep';
 import VinScanner, { type VinDecodedData } from '@/components/VinScanner';
 
@@ -516,6 +516,7 @@ export default function SellPage() {
   const createListing = useCreateListing();
   const { mutate: initiateMobileMoney, isPending: boostPending } = useInitiateMobileMoneyPayment();
   useGetSiteSetting('sell-dialog-hero');
+  const { data: technicianCitiesData } = useGetSiteSetting('mechanic_technician_cities', { query: { retry: false } as any });
 
   const [step, setStep] = useState(1);
   const [identityVerified, setIdentityVerified] = useState(false);
@@ -534,6 +535,12 @@ export default function SellPage() {
     vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', color: '', description: '',
     durationDays: 30,
   });
+  const technicianCities: string[] = ((technicianCitiesData as any)?.value ?? 'Abidjan')
+    .split(',').map((c: string) => c.trim()).filter(Boolean);
+  const sellerCity = formData.location.split(',')[0]?.trim() ?? '';
+  const hasDedicatedTechnician = sellerCity
+    ? technicianCities.some(c => c.toLowerCase() === sellerCity.toLowerCase())
+    : true;
   const [features, setFeatures] = useState<string[]>([]);
   const toggleFeature = (key: string) =>
     setFeatures(f => f.includes(key) ? f.filter(x => x !== key) : [...f, key]);
@@ -1269,8 +1276,16 @@ export default function SellPage() {
                 <div className="flex-1">
                   <p className="font-semibold text-gray-900">Contrôle mécanique 18 points</p>
                   <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-                    Un de nos mécaniciens partenaires inspecte votre véhicule et appose un badge de certification visible sur votre annonce. Rassurez les acheteurs et vendez plus vite.
+                    {hasDedicatedTechnician
+                      ? "L'un de nos techniciens dédiés se déplace directement chez vous pour inspecter votre véhicule et apposer un badge de certification visible sur votre annonce."
+                      : "Rendez-vous dans l'un de nos centres de contrôle agréés près de chez vous pour faire inspecter votre véhicule et obtenir un badge de certification visible sur votre annonce."}
                   </p>
+                  {sellerCity && (
+                    <p className="text-xs text-blue-600 flex items-center gap-1 mt-1">
+                      <MapPin className="w-3 h-3" />
+                      {hasDedicatedTechnician ? `Technicien disponible à ${sellerCity}` : `Centre agréé disponible près de ${sellerCity}`}
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="flex gap-3 pt-1">

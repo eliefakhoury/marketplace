@@ -18,11 +18,11 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import {
   Shield, Flag, Ban, CheckCircle, XCircle, User,
-  Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush, Building2,
+  Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush, Building2, Wrench, MapPin,
 } from 'lucide-react';
 
 type ReportStatus = 'pending' | 'reviewed' | 'dismissed';
-type AdminTab = 'boosts' | 'reports' | 'appearance' | 'dealers';
+type AdminTab = 'boosts' | 'reports' | 'appearance' | 'dealers' | 'services';
 
 const PROVIDER_LABELS: Record<string, string> = {
   wave:         'Wave',
@@ -699,6 +699,90 @@ function ReportsPanel() {
   );
 }
 
+// ── Services tab ──────────────────────────────────────────────────────────────
+function ServicesPanel() {
+  const { toast } = useToast();
+  const { data: current, refetch } = useGetSiteSetting('mechanic_technician_cities', { query: { retry: false } as any });
+  const saveSetting = useAdminSaveSetting();
+  const [cities, setCities] = React.useState('');
+
+  React.useEffect(() => {
+    const val = (current as any)?.value;
+    if (val !== undefined && cities === '') setCities(val);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [(current as any)?.value]);
+
+  const currentList: string[] = (cities || 'Abidjan')
+    .split(',').map((c: string) => c.trim()).filter(Boolean);
+
+  function save() {
+    const normalized = currentList.join(', ');
+    saveSetting.mutate(
+      { params: { key: 'mechanic_technician_cities' }, data: { value: normalized } } as any,
+      {
+        onSuccess: () => {
+          refetch();
+          toast({ title: '✓ Villes enregistrées', description: `Techniciens dédiés : ${normalized}` });
+        },
+        onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+      }
+    );
+  }
+
+  function removeCity(city: string) {
+    setCities(currentList.filter(c => c !== city).join(', '));
+  }
+
+  function addCity(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key !== 'Enter') return;
+    const val = (e.target as HTMLInputElement).value.trim();
+    if (!val || currentList.map(c => c.toLowerCase()).includes(val.toLowerCase())) return;
+    setCities([...currentList, val].join(', '));
+    (e.target as HTMLInputElement).value = '';
+  }
+
+  return (
+    <div className="space-y-8">
+      <div className="space-y-4">
+        <div>
+          <h2 className="text-base font-semibold flex items-center gap-2">
+            <MapPin className="w-4 h-4 text-blue-600" />
+            Villes avec techniciens dédiés
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Dans ces villes, l'annonce du contrôle mécanique indiquera qu'un technicien AutoMoto se déplace chez le vendeur.
+            En dehors de ces villes, le vendeur est orienté vers un centre agréé.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {currentList.map(city => (
+            <span key={city} className="flex items-center gap-1.5 text-sm bg-blue-50 text-blue-700 border border-blue-200 rounded-full px-3 py-1 font-medium">
+              {city}
+              <button type="button" onClick={() => removeCity(city)} className="hover:text-red-600 transition-colors">×</button>
+            </span>
+          ))}
+        </div>
+
+        <div className="flex gap-3 max-w-sm">
+          <input
+            type="text"
+            placeholder="Ajouter une ville (Entrée)"
+            onKeyDown={addCity}
+            className="flex-1 h-10 rounded-lg border border-gray-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+          />
+          <Button onClick={save} disabled={saveSetting.isPending} className="gap-2 shrink-0">
+            {saveSetting.isPending ? <><Loader2 className="w-4 h-4 animate-spin" />…</> : 'Enregistrer'}
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Appuyez sur <kbd className="px-1 py-0.5 rounded bg-gray-100 border text-xs">Entrée</kbd> pour ajouter une ville. Cliquez × pour la retirer. Cliquez Enregistrer pour appliquer.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function AdminPage() {
   const { user, isAuthenticated } = useAuth();
@@ -762,12 +846,23 @@ export default function AdminPage() {
         >
           <Building2 className="w-4 h-4" />Concessionnaires
         </button>
+        <button
+          onClick={() => setTab('services')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
+            tab === 'services'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Wrench className="w-4 h-4" />Services
+        </button>
       </div>
 
       {tab === 'boosts'     && <BoostsPanel />}
       {tab === 'reports'    && <ReportsPanel />}
       {tab === 'appearance' && <AppearancePanel />}
       {tab === 'dealers'    && <DealersPanel />}
+      {tab === 'services'   && <ServicesPanel />}
     </div>
   );
 }
