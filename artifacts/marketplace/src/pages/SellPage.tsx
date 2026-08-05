@@ -1314,7 +1314,17 @@ export default function SellPage() {
                       </div>
                     </div>
 
-                    <div className="flex gap-3 pt-1">
+                  {hasDedicatedTechnician && (
+                    <p className="text-xs text-emerald-600 font-medium flex items-center gap-1">
+                      <MapPin className="w-3 h-3" />
+                      On se déplace chez vous à {sellerCity}
+                    </p>
+                  )}
+                  <p className="text-sm font-bold text-emerald-600">
+                    {new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA
+                  </p>
+
+                  <div className="flex gap-3">
                     <button
                       type="button"
                       onClick={() => { setWantsVehicleCheck(true); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); }}
@@ -1338,16 +1348,6 @@ export default function SellPage() {
                       Non merci
                     </button>
                   </div>
-
-                  {hasDedicatedTechnician && (
-                    <p className="text-xs text-emerald-600 font-medium flex items-center gap-1">
-                      <MapPin className="w-3 h-3" />
-                      On se déplace chez vous à {sellerCity}
-                    </p>
-                  )}
-                  <p className="text-sm font-bold text-emerald-600">
-                    {new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA
-                  </p>
 
                   {wantsVehicleCheck === true && (() => {
                     const { year, month } = calendarMonth;
