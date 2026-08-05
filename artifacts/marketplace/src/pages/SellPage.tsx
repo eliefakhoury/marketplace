@@ -519,6 +519,10 @@ export default function SellPage() {
   const [step, setStep] = useState(1);
   const [identityVerified, setIdentityVerified] = useState(false);
   const [vinScanOpen,   setVinScanOpen]   = useState(false);
+  const [vinInput,      setVinInput]      = useState('');
+  const [vinDecoding,   setVinDecoding]   = useState(false);
+  const [vinError,      setVinError]      = useState<string | null>(null);
+  const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const [extraMakes,    setExtraMakes]    = useState<string[]>([]);
   const [extraModels,   setExtraModels]   = useState<Record<string, string[]>>({});
 
@@ -841,21 +845,71 @@ export default function SellPage() {
         {/* ══ STEP 1 — VÉHICULE ════════════════════════════════════════ */}
         {step === 1 && (
           <>
-            {/* VIN scanner hero — top of form */}
-            <button
-              type="button"
-              onClick={() => setVinScanOpen(true)}
-              className="w-full flex items-center gap-4 bg-accent text-accent-foreground rounded-2xl px-5 py-4 hover:bg-accent/90 active:scale-[0.99] transition-all shadow-sm"
-            >
-              <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
-                <ScanLine className="w-5 h-5" />
+            {/* VIN entry — camera scanner on mobile, manual input on desktop */}
+            {isMobile ? (
+              <button
+                type="button"
+                onClick={() => setVinScanOpen(true)}
+                className="w-full flex items-center gap-4 bg-accent text-accent-foreground rounded-2xl px-5 py-4 hover:bg-accent/90 active:scale-[0.99] transition-all shadow-sm"
+              >
+                <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
+                  <ScanLine className="w-5 h-5" />
+                </div>
+                <div className="text-left flex-1">
+                  <p className="font-semibold text-sm">Scanner le VIN</p>
+                  <p className="text-xs opacity-80 mt-0.5">Pointez vers le code-barres — marque, modèle, année et motorisation remplis automatiquement</p>
+                </div>
+                <ChevronRight className="w-4 h-4 opacity-60 flex-shrink-0" />
+              </button>
+            ) : (
+              <div className="bg-accent text-accent-foreground rounded-2xl px-5 py-4 shadow-sm space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
+                    <ScanLine className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="font-semibold text-sm">Saisir le numéro VIN</p>
+                    <p className="text-xs opacity-80 mt-0.5">Marque, modèle, année et motorisation remplis automatiquement</p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Input
+                    value={vinInput}
+                    onChange={e => { setVinInput(e.target.value.toUpperCase()); setVinError(null); }}
+                    placeholder="ex. VF1RFD00H38765432"
+                    maxLength={17}
+                    className="flex-1 bg-white/90 text-foreground placeholder:text-muted-foreground font-mono text-sm h-10"
+                  />
+                  <Button
+                    type="button"
+                    disabled={vinInput.length < 11 || vinDecoding}
+                    onClick={async () => {
+                      setVinDecoding(true);
+                      setVinError(null);
+                      try {
+                        const res = await fetch(`/api/vin/${vinInput.trim()}`);
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error ?? 'VIN introuvable');
+                        handleVinDecoded(data);
+                        setVinInput('');
+                      } catch (e: any) {
+                        setVinError(e.message);
+                      } finally {
+                        setVinDecoding(false);
+                      }
+                    }}
+                    className="bg-white text-accent-foreground hover:bg-white/90 h-10 px-4 font-semibold text-sm"
+                  >
+                    {vinDecoding ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Décoder'}
+                  </Button>
+                </div>
+                {vinError && (
+                  <p className="text-xs text-red-200 flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />{vinError}
+                  </p>
+                )}
               </div>
-              <div className="text-left flex-1">
-                <p className="font-semibold text-sm">Scanner le VIN</p>
-                <p className="text-xs opacity-80 mt-0.5">Pointez vers le code-barres — marque, modèle, année et motorisation remplis automatiquement</p>
-              </div>
-              <ChevronRight className="w-4 h-4 opacity-60 flex-shrink-0" />
-            </button>
+            )}
 
             <SectionCard title="Informations générales" subtitle="Type, état, carburant et localisation">
               <div className="grid grid-cols-2 gap-4">
