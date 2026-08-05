@@ -12,7 +12,7 @@ import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Zap, TrendingUp, ArrowRight, Building2, ShieldCheck, ScanLine } from 'lucide-react';
+import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Zap, TrendingUp, ArrowRight, Building2, ShieldCheck, ScanLine, Wrench, Handshake } from 'lucide-react';
 import VerificationStep from '@/components/VerificationStep';
 import VinScanner, { type VinDecodedData } from '@/components/VinScanner';
 
@@ -343,7 +343,7 @@ function CarSlotIcon({ kind }: { kind: SlotKind }) {
   }
 }
 const MAX_VIDEO_MB = 100;
-const TOTAL_STEPS = 5;
+const TOTAL_STEPS = 6;
 
 // ── Boost config ────────────────────────────────────────────────────────────
 const VEHICLE_COLORS = [
@@ -419,7 +419,8 @@ const STEPS = [
   { n: 2, label: 'Photos',       icon: Camera      },
   { n: 3, label: 'Publication',  icon: Tag         },
   { n: 4, label: 'Vérification', icon: ShieldCheck },
-  { n: 5, label: 'Boost',        icon: Zap         },
+  { n: 5, label: 'Services',     icon: Wrench      },
+  { n: 6, label: 'Boost',        icon: Zap         },
 ];
 
 function StepIndicator({ current }: { current: number }) {
@@ -549,6 +550,8 @@ export default function SellPage() {
   const [dealerRadius,     setDealerRadius]     = useState<0 | 25 | 50 | 100>(0);
 
   // ── Boost state (step 4) ────────────────────────────────────────────────
+  const [wantsVehicleCheck,   setWantsVehicleCheck]   = useState<boolean | null>(null);
+  const [wantsManagedService, setWantsManagedService] = useState<boolean | null>(null);
   const [boostEnabled,  setBoostEnabled]  = useState(false);
   const [boostTypes,    setBoostTypes]    = useState<Set<'sponsored_banner' | 'top_category'>>(new Set(['sponsored_banner']));
   const [boostDays,     setBoostDays]     = useState<number>(7);
@@ -1255,8 +1258,89 @@ export default function SellPage() {
           </>
         )}
 
-        {/* ══ STEP 5 — BOOST ═══════════════════════════════════════════ */}
-        {step === 5 && (() => {
+        {/* ══ STEP 5 — SERVICES ════════════════════════════════════════ */}
+        {step === 5 && (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 space-y-4">
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center flex-shrink-0">
+                  <Wrench className="w-6 h-6 text-blue-600" />
+                </div>
+                <div className="flex-1">
+                  <p className="font-semibold text-gray-900">Contrôle mécanique 18 points</p>
+                  <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
+                    Un de nos mécaniciens partenaires inspecte votre véhicule et appose un badge de certification visible sur votre annonce. Rassurez les acheteurs et vendez plus vite.
+                  </p>
+                </div>
+              </div>
+              <div className="flex gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setWantsVehicleCheck(true)}
+                  className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
+                    wantsVehicleCheck === true
+                      ? 'border-blue-500 bg-blue-50 text-blue-700'
+                      : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                  }`}
+                >
+                  Oui, je suis intéressé
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWantsVehicleCheck(false)}
+                  className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
+                    wantsVehicleCheck === false
+                      ? 'border-gray-400 bg-gray-100 text-gray-700'
+                      : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                  }`}
+                >
+                  Non merci
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 space-y-4">
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center flex-shrink-0">
+                  <Handshake className="w-6 h-6 text-emerald-600" />
+                </div>
+                <div className="flex-1">
+                  <p className="font-semibold text-gray-900">Service de gestion complète</p>
+                  <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
+                    AutoMoto prend en charge toutes les communications et transactions avec les acheteurs à votre place — visites, négociations, paiement sécurisé. Commission de <span className="font-semibold text-gray-800">5 %</span> uniquement en cas de vente conclue.
+                  </p>
+                </div>
+              </div>
+              <div className="flex gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setWantsManagedService(true)}
+                  className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
+                    wantsManagedService === true
+                      ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                      : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                  }`}
+                >
+                  Oui, je suis intéressé
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWantsManagedService(false)}
+                  className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
+                    wantsManagedService === false
+                      ? 'border-gray-400 bg-gray-100 text-gray-700'
+                      : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                  }`}
+                >
+                  Non merci
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ══ STEP 6 — BOOST ═══════════════════════════════════════════ */}
+        {step === 6 && (() => {
           const boostTotal    = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0), 0);
           const availablePM   = PAYMENT_METHODS.filter(m => m.available);
           const unavailablePM = PAYMENT_METHODS.filter(m => !m.available);
@@ -1439,12 +1523,12 @@ export default function SellPage() {
               <ChevronLeft className="w-4 h-4" /> Retour
             </Button>
           )}
-          {step < 5 && (
+          {step < 6 && (
             <Button type="button" onClick={handleNext} className="flex-1 h-11 text-base bg-accent text-accent-foreground hover:bg-accent/90 border-transparent gap-1.5">
               Continuer <ChevronRight className="w-4 h-4" />
             </Button>
           )}
-          {step === 5 && (
+          {step === 6 && (
             <Button type="button" onClick={handleSubmit}
               className={`flex-1 h-11 text-base gap-2 ${boostEnabled ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-accent text-accent-foreground hover:bg-accent/90 border-transparent'}`}
               disabled={submitting || boostPending || allUploading}>
