@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2, ShieldCheck, ShieldAlert, Loader2,
   Camera, RefreshCw, ChevronRight, AlertCircle, Clock,
@@ -16,13 +16,8 @@ interface CaptureState {
 
 interface Props {
   onStatusChange: (canProceed: boolean) => void;
-}
-
-export interface VerificationStepHandle {
-  /** True when a role has been chosen and the capture flow is active */
-  hasRole: () => boolean;
-  /** Reset back to the role-picker without going to the previous SellPage step */
-  resetToRolePicker: () => void;
+  sellerRole: 'owner' | 'representative' | null;
+  onSellerRoleChange: (role: 'owner' | 'representative' | null) => void;
 }
 
 // ── Camera capture hook ───────────────────────────────────────────────────────
@@ -248,9 +243,9 @@ function CapturePanel({ title, hint, icon, facingMode, captured, onCaptured, act
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-const VerificationStep = React.forwardRef(function VerificationStep({ onStatusChange }: Props, ref: React.ForwardedRef<VerificationStepHandle>) {
+export default function VerificationStep({ onStatusChange, sellerRole, onSellerRoleChange }: Props) {
   const [phase, setPhase] = useState<Phase>('loading');
-  const [sellerRole, setSellerRole] = useState<'owner' | 'representative' | null>(null);
+
   const [selfie, setSelfie] = useState<CaptureState>({ dataUrl: null });
   const [idFront, setIdFront] = useState<CaptureState>({ dataUrl: null });
   const [ownerIdFront, setOwnerIdFront] = useState<CaptureState>({ dataUrl: null });
@@ -345,7 +340,7 @@ const VerificationStep = React.forwardRef(function VerificationStep({ onStatusCh
 
   const handleRetry = () => {
     setSubmitError(null);
-    setSellerRole(null);
+    onSellerRoleChange(null);
     setSelfie({ dataUrl: null });
     setIdFront({ dataUrl: null });
     setOwnerIdFront({ dataUrl: null });
@@ -355,17 +350,6 @@ const VerificationStep = React.forwardRef(function VerificationStep({ onStatusCh
     onStatusChange(false);
   };
 
-  useImperativeHandle(ref, () => ({
-    hasRole: () => sellerRole !== null,
-    resetToRolePicker: () => {
-      setSellerRole(null);
-      setSelfie({ dataUrl: null });
-      setIdFront({ dataUrl: null });
-      setOwnerIdFront({ dataUrl: null });
-      setProcuration({ dataUrl: null });
-      setCarteGrise({ dataUrl: null });
-    },
-  }), [sellerRole]);
 
   // ── Already verified ──────────────────────────────────────────────────────
   if (phase === 'already_verified' || phase === 'verified') {
@@ -560,7 +544,7 @@ const VerificationStep = React.forwardRef(function VerificationStep({ onStatusCh
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
-              onClick={() => setSellerRole('owner')}
+              onClick={() => onSellerRoleChange('owner')}
               className="flex flex-col items-center gap-2 rounded-xl border-2 border-gray-200 px-4 py-5 text-center hover:border-primary hover:bg-primary/5 active:scale-[0.98] transition-all"
             >
               <span className="text-2xl">👤</span>
@@ -569,7 +553,7 @@ const VerificationStep = React.forwardRef(function VerificationStep({ onStatusCh
             </button>
             <button
               type="button"
-              onClick={() => setSellerRole('representative')}
+              onClick={() => onSellerRoleChange('representative')}
               className="flex flex-col items-center gap-2 rounded-xl border-2 border-gray-200 px-4 py-5 text-center hover:border-primary hover:bg-primary/5 active:scale-[0.98] transition-all"
             >
               <span className="text-2xl">👥</span>
@@ -688,6 +672,4 @@ const VerificationStep = React.forwardRef(function VerificationStep({ onStatusCh
       )}
     </div>
   );
-});
-
-export default VerificationStep;
+}
