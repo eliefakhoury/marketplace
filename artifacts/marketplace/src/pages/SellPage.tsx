@@ -1339,6 +1339,12 @@ export default function SellPage() {
                     </button>
                   </div>
 
+                  {hasDedicatedTechnician && (
+                    <p className="text-xs text-emerald-600 font-medium flex items-center gap-1">
+                      <MapPin className="w-3 h-3" />
+                      On se déplace chez vous à {sellerCity}
+                    </p>
+                  )}
                   <p className="text-sm font-bold text-blue-700">
                     {new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA
                   </p>
