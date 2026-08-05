@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2, ShieldCheck, ShieldAlert, Loader2,
   Camera, RefreshCw, ChevronRight, AlertCircle, Clock,
-  User, CreditCard, FileText, Clipboard,
+  User, Users, CreditCard, FileText, Clipboard,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -547,7 +547,7 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
               onClick={() => onSellerRoleChange('owner')}
               className="flex flex-col items-center gap-2 rounded-xl border-2 border-gray-200 px-4 py-5 text-center hover:border-primary hover:bg-primary/5 active:scale-[0.98] transition-all"
             >
-              <span className="text-2xl">👤</span>
+              <User className="w-8 h-8 text-gray-600" />
               <span className="text-sm font-semibold">Le propriétaire</span>
               <span className="text-[11px] text-muted-foreground leading-snug">Le véhicule est à votre nom</span>
             </button>
@@ -556,7 +556,7 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
               onClick={() => onSellerRoleChange('representative')}
               className="flex flex-col items-center gap-2 rounded-xl border-2 border-gray-200 px-4 py-5 text-center hover:border-primary hover:bg-primary/5 active:scale-[0.98] transition-all"
             >
-              <span className="text-2xl">👥</span>
+              <Users className="w-8 h-8 text-gray-600" />
               <span className="text-sm font-semibold">Un mandataire</span>
               <span className="text-[11px] text-muted-foreground leading-snug">Vous vendez pour le compte du propriétaire</span>
             </button>
