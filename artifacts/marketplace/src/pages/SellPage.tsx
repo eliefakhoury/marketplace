@@ -1303,7 +1303,7 @@ export default function SellPage() {
                           {hasDedicatedTechnician ? `Technicien disponible à ${sellerCity}` : `Centre agréé disponible près de ${sellerCity}`}
                         </p>
                       )}
-                      <span className="inline-block mt-1.5 text-sm font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-3 py-0.5">
+                      <span className="inline-block mt-3 text-sm font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-3 py-0.5">
                         {new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA
                       </span>
                     </div>
