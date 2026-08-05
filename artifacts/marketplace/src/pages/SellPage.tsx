@@ -37,43 +37,96 @@ const PHOTO_SLOTS: { label: string; kind: SlotKind }[] = [
   { label: 'Moteur',             kind: 'engine'              },
 ];
 
-/* ── Shared car top-down silhouette + FOV cone ─────────────────────────────
-   viewBox 0 0 80 80, front of car = top.
-   p1 = camera tip, p2/p3 = cone edges landing on the car body.           */
-function TopDownIcon({ p1, p2, p3 }: {
-  p1: [number,number]; p2: [number,number]; p3: [number,number];
-}) {
-  const [cx, cy] = p1;
+/* ── 3/4 front perspective (same style as profile) ─────────────────────────
+   flip=false → front face RIGHT, body LEFT  (avant droit)
+   flip=true  → front face LEFT, body RIGHT  (avant gauche)              */
+function QuarterFrontIcon({ flip }: { flip?: boolean }) {
   return (
-    <svg viewBox="0 0 80 80" className="w-11 h-11" fill="none" aria-hidden>
-      {/* FOV cone */}
-      <path d={`M${cx},${cy} L${p2[0]},${p2[1]} L${p3[0]},${p3[1]} Z`}
-        fill="#fbbf24" opacity="0.18"/>
-      <line x1={cx} y1={cy} x2={p2[0]} y2={p2[1]} stroke="#f59e0b" strokeWidth="0.9" opacity="0.65"/>
-      <line x1={cx} y1={cy} x2={p3[0]} y2={p3[1]} stroke="#f59e0b" strokeWidth="0.9" opacity="0.65"/>
-      {/* Side mirrors */}
-      <rect x="13" y="25" width="4" height="5" rx="1" fill="#e5e7eb" stroke="#d1d5db" strokeWidth="0.7"/>
-      <rect x="63" y="25" width="4" height="5" rx="1" fill="#e5e7eb" stroke="#d1d5db" strokeWidth="0.7"/>
-      {/* Front wheel arches */}
-      <path d="M18,18 Q12,18 12,25 Q12,33 18,33" fill="none" stroke="#c8d0dc" strokeWidth="1.1"/>
-      <path d="M62,18 Q68,18 68,25 Q68,33 62,33" fill="none" stroke="#c8d0dc" strokeWidth="1.1"/>
-      {/* Rear wheel arches */}
-      <path d="M18,47 Q12,47 12,54 Q12,62 18,62" fill="none" stroke="#c8d0dc" strokeWidth="1.1"/>
-      <path d="M62,47 Q68,47 68,54 Q68,62 62,62" fill="none" stroke="#c8d0dc" strokeWidth="1.1"/>
-      {/* Car body */}
-      <path d="M32,11 Q40,9 48,11 L57,15 Q63,19 64,25 L64,33 Q65,37 65,40 L64,47 Q63,55 57,60 L48,68 Q40,70 32,68 L23,60 Q17,55 16,47 L16,33 Q15,29 16,25 Q17,19 23,15 Z"
-        fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.1"/>
-      {/* Front windshield */}
-      <path d="M28,23 L23,33 L57,33 L52,23 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.8" opacity="0.75"/>
-      {/* Cabin roof */}
-      <rect x="23" y="33" width="34" height="14" rx="2" fill="#e8edf5" stroke="#93c5fd" strokeWidth="0.7" opacity="0.75"/>
-      {/* Door split */}
-      <line x1="23" y1="40" x2="57" y2="40" stroke="#9ca3af" strokeWidth="0.6" strokeDasharray="2,1.5"/>
-      {/* Rear windshield */}
-      <path d="M28,47 L23,57 L57,57 L52,47 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.8" opacity="0.75"/>
-      {/* Camera dot */}
-      <circle cx={cx} cy={cy} r="3.5" fill="#f59e0b"/>
-      <circle cx={cx} cy={cy} r="1.5" fill="white"/>
+    <svg viewBox="0 0 96 60" className="w-[3.4rem] h-[2.2rem]" fill="none" aria-hidden>
+      <g transform={flip ? 'scale(-1,1) translate(-96,0)' : undefined}>
+        <ellipse cx="46" cy="58" rx="42" ry="2.2" fill="#e5e7eb"/>
+        {/* Hood + roof top surface */}
+        <path d="M8,22 L62,12 L88,20 L34,30 Z" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1"/>
+        {/* Windshield on top surface */}
+        <path d="M24,24 L62,14 L62,30 L24,38 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.8" opacity="0.75"/>
+        {/* Windshield strip on front face */}
+        <path d="M62,20 L84,25 L84,35 L62,30 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.8" opacity="0.75"/>
+        {/* Left side body */}
+        <path d="M8,28 L62,20 L62,52 L8,52 Z" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2"/>
+        {/* Side windows */}
+        <path d="M24,32 L38,28 L38,41 L24,44 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.7" opacity="0.65"/>
+        <path d="M38,28 L56,24 L56,39 L38,41 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.7" opacity="0.65"/>
+        {/* Front face */}
+        <path d="M62,20 L88,26 L88,56 L62,52 Z" fill="#e8edf5" stroke="#9ca3af" strokeWidth="1.2"/>
+        {/* A-pillar */}
+        <line x1="62" y1="14" x2="62" y2="52" stroke="#9ca3af" strokeWidth="1.5"/>
+        {/* Door divider */}
+        <line x1="38" y1="28" x2="38" y2="52" stroke="#9ca3af" strokeWidth="0.7" strokeDasharray="2,1.5" opacity="0.6"/>
+        {/* Side mirror */}
+        <rect x="60" y="22" width="4" height="3.5" rx="1" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.7"/>
+        {/* Headlight */}
+        <rect x="64" y="28" width="22" height="11" rx="2" fill="#fef9c3" stroke="#f59e0b" strokeWidth="0.9"/>
+        {/* Grille */}
+        <rect x="64" y="41" width="22" height="12" rx="1.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.8"/>
+        <line x1="64" y1="45" x2="86" y2="45" stroke="#9ca3af" strokeWidth="0.5"/>
+        <line x1="71" y1="41" x2="71" y2="53" stroke="#9ca3af" strokeWidth="0.5"/>
+        <line x1="79" y1="41" x2="79" y2="53" stroke="#9ca3af" strokeWidth="0.5"/>
+        {/* Front-right wheel (nearest, largest) */}
+        <circle cx="76" cy="56" r="8" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1.2"/>
+        <circle cx="76" cy="56" r="5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.9"/>
+        <circle cx="76" cy="56" r="1.8" fill="#9ca3af"/>
+        {/* Rear-left wheel (farthest) */}
+        <circle cx="18" cy="52" r="7" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1"/>
+        <circle cx="18" cy="52" r="4.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.8"/>
+        <circle cx="18" cy="52" r="1.5" fill="#9ca3af"/>
+      </g>
+    </svg>
+  );
+}
+
+/* ── 3/4 rear perspective ────────────────────────────────────────────────────
+   flip=false → rear face RIGHT, body LEFT  (arrière droit)
+   flip=true  → rear face LEFT, body RIGHT  (arrière gauche)             */
+function QuarterRearIcon({ flip }: { flip?: boolean }) {
+  return (
+    <svg viewBox="0 0 96 60" className="w-[3.4rem] h-[2.2rem]" fill="none" aria-hidden>
+      <g transform={flip ? 'scale(-1,1) translate(-96,0)' : undefined}>
+        <ellipse cx="46" cy="58" rx="42" ry="2.2" fill="#e5e7eb"/>
+        {/* Trunk + roof top surface */}
+        <path d="M8,22 L62,12 L88,20 L34,30 Z" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1"/>
+        {/* Rear window on top surface (smaller, near C-pillar) */}
+        <path d="M40,22 L62,14 L62,28 L40,34 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.8" opacity="0.75"/>
+        {/* Rear window strip on face */}
+        <path d="M62,20 L82,24 L82,32 L62,28 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.8" opacity="0.75"/>
+        {/* Left side body */}
+        <path d="M8,28 L62,20 L62,52 L8,52 Z" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2"/>
+        {/* Side windows */}
+        <path d="M24,32 L38,28 L38,40 L24,43 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.7" opacity="0.65"/>
+        <path d="M38,28 L56,24 L56,37 L38,40 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.7" opacity="0.65"/>
+        {/* Rear face */}
+        <path d="M62,20 L88,26 L88,56 L62,52 Z" fill="#e8edf5" stroke="#9ca3af" strokeWidth="1.2"/>
+        {/* C-pillar */}
+        <line x1="62" y1="14" x2="62" y2="52" stroke="#9ca3af" strokeWidth="1.5"/>
+        {/* Door divider */}
+        <line x1="38" y1="28" x2="38" y2="52" stroke="#9ca3af" strokeWidth="0.7" strokeDasharray="2,1.5" opacity="0.6"/>
+        {/* Tail lights */}
+        <rect x="64" y="26" width="22" height="15" rx="2" fill="#fca5a5" stroke="#f87171" strokeWidth="0.9"/>
+        <line x1="75" y1="26" x2="75" y2="41" stroke="#f87171" strokeWidth="0.8"/>
+        {/* Reflector strip */}
+        <rect x="64" y="42" width="22" height="4" rx="1" fill="#fef3c7" stroke="#f59e0b" strokeWidth="0.7"/>
+        {/* Bumper */}
+        <rect x="62" y="46" width="26" height="9" rx="1.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.8"/>
+        {/* License plate */}
+        <rect x="68" y="47" width="14" height="6" rx="1" fill="#f9fafb" stroke="#9ca3af" strokeWidth="0.7"/>
+        {/* Rear-right wheel (nearest, largest) */}
+        <circle cx="76" cy="56" r="8" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1.2"/>
+        <circle cx="76" cy="56" r="5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.9"/>
+        <circle cx="76" cy="56" r="1.8" fill="#9ca3af"/>
+        {/* Rear-left wheel (farthest) */}
+        <circle cx="18" cy="52" r="7" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1"/>
+        <circle cx="18" cy="52" r="4.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.8"/>
+        <circle cx="18" cy="52" r="1.5" fill="#9ca3af"/>
+      </g>
     </svg>
   );
 }
@@ -241,11 +294,10 @@ function CarSlotIcon({ kind }: { kind: SlotKind }) {
     case 'dashboard':            return <DashboardIcon />;
     case 'trunk':                return <TrunkIcon />;
     case 'engine':               return <EngineIcon />;
-    // Quarter views — camera tip + two cone-edge points
-    case 'quarter-front-right':  return <TopDownIcon p1={[74,4]}  p2={[60,18]} p3={[46,30]}/>;
-    case 'quarter-front-left':   return <TopDownIcon p1={[6,4]}   p2={[20,18]} p3={[34,30]}/>;
-    case 'quarter-rear-right':   return <TopDownIcon p1={[74,76]} p2={[60,62]} p3={[46,50]}/>;
-    case 'quarter-rear-left':    return <TopDownIcon p1={[6,76]}  p2={[20,62]} p3={[34,50]}/>;
+    case 'quarter-front-right':  return <QuarterFrontIcon />;
+    case 'quarter-front-left':   return <QuarterFrontIcon flip />;
+    case 'quarter-rear-right':   return <QuarterRearIcon />;
+    case 'quarter-rear-left':    return <QuarterRearIcon flip />;
   }
 }
 const MAX_VIDEO_MB = 100;
