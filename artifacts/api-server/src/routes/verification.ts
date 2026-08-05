@@ -56,15 +56,25 @@ router.post(
       return;
     }
 
-    const { selfie, idFront, carteGrise } = req.body as {
+    const { selfie, idFront, carteGrise, mode, ownerIdFront, procuration } = req.body as {
       selfie?: string;
       idFront?: string;
       idBack?: string;
       carteGrise?: string;
+      mode?: 'owner' | 'representative';
+      ownerIdFront?: string;
+      procuration?: string;
     };
+
+    const isRepresentative = mode === 'representative';
 
     if (!selfie || !idFront || !carteGrise) {
       res.status(400).json({ error: "selfie, idFront and carteGrise are required" });
+      return;
+    }
+
+    if (isRepresentative && (!ownerIdFront || !procuration)) {
+      res.status(400).json({ error: "ownerIdFront and procuration are required for representative mode" });
       return;
     }
 
@@ -78,11 +88,15 @@ router.post(
       setTimeout(() => reject(new Error("verification_timeout")), SCAN_TIMEOUT_MS)
     );
 
+    // For representative mode, match selfie against the rep's own ID (idFront),
+    // but extract the name from the owner's ID card (ownerIdFront).
+    const idDocForNameOcr = isRepresentative ? ownerIdFront! : idFront;
+
     try {
       [faceResult, idName, cgName] = await Promise.race([
         Promise.all([
           compareFaces(selfie, idFront),
-          extractIdCardName(idFront),
+          extractIdCardName(idDocForNameOcr),
           extractCarteGriseName(carteGrise),
         ]),
         timeoutPromise,
@@ -174,7 +188,31 @@ router.post(
       return;
     }
 
-    // ── Step 5: all checks passed — mark user verified ───────────────────────
+    // ── Step 5: representative mode — route to pending review ───────────────
+    // Procuration must be reviewed manually; automatic checks are done.
+    if (isRepresentative) {
+      logger.info({ userId: user.id, idName, cgName }, "Representative verification — routing to pending review");
+      try {
+        await db
+          .update(usersTable)
+          .set({
+            verificationPendingReview: true,
+            verificationReviewReason: `representative_procuration: ownerName=${idName ?? "unknown"} cgName=${cgName}`,
+          })
+          .where(eq(usersTable.id, user.id));
+      } catch (err) {
+        logger.error({ err }, "Failed to save representative pending review state");
+      }
+      res.json({
+        verified: false,
+        pendingReview: true,
+        message:
+          "Les vérifications automatiques ont réussi. Votre dossier de procuration est transmis à notre équipe pour validation manuelle sous 24 h.",
+      });
+      return;
+    }
+
+    // ── Step 6: owner mode — mark user verified ──────────────────────────────
     const verifiedName = idName || user.name || "Vérifié";
     try {
       await db

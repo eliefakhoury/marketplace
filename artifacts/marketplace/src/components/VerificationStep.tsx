@@ -82,7 +82,13 @@ async function fetchStatus() {
 }
 
 async function submitVerification(payload: {
-  selfie: string; idFront: string; idBack?: string; carteGrise: string;
+  selfie: string;
+  idFront: string;
+  idBack?: string;
+  carteGrise: string;
+  mode?: 'owner' | 'representative';
+  ownerIdFront?: string;
+  procuration?: string;
 }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 35_000);
@@ -223,18 +229,23 @@ function CapturePanel({ title, hint, facingMode, captured, onCaptured }: Capture
 
 export default function VerificationStep({ onStatusChange }: Props) {
   const [phase, setPhase] = useState<Phase>('loading');
+  const [sellerRole, setSellerRole] = useState<'owner' | 'representative' | null>(null);
   const [selfie, setSelfie] = useState<CaptureState>({ dataUrl: null });
   const [idFront, setIdFront] = useState<CaptureState>({ dataUrl: null });
+  const [ownerIdFront, setOwnerIdFront] = useState<CaptureState>({ dataUrl: null });
+  const [procuration, setProcuration] = useState<CaptureState>({ dataUrl: null });
   const [carteGrise, setCarteGrise] = useState<CaptureState>({ dataUrl: null });
   const [submitError, setSubmitError] = useState<{ reason?: string; message: string; idName?: string; cgName?: string } | null>(null);
   const [verifiedName, setVerifiedName] = useState<string | null>(null);
   const [biometricScore, setBiometricScore] = useState<number | undefined>(undefined);
 
   // Which capture step the user is on (within the main phases)
-  const captureStep: 'selfie' | 'id' | 'carteGrise' | null =
-    !selfie.dataUrl ? 'selfie' :
-    !idFront.dataUrl ? 'id' :
-    !carteGrise.dataUrl ? 'carteGrise' :
+  const captureStep =
+    !selfie.dataUrl                                                 ? 'selfie'      as const :
+    !idFront.dataUrl                                                ? 'id'          as const :
+    sellerRole === 'representative' && !ownerIdFront.dataUrl        ? 'ownerID'     as const :
+    sellerRole === 'representative' && !procuration.dataUrl         ? 'procuration' as const :
+    !carteGrise.dataUrl                                             ? 'carteGrise'  as const :
     null;
 
   const allCaptured = !captureStep;
@@ -267,6 +278,7 @@ export default function VerificationStep({ onStatusChange }: Props) {
 
   const handleSubmit = async () => {
     if (!selfie.dataUrl || !idFront.dataUrl || !carteGrise.dataUrl) return;
+    if (sellerRole === 'representative' && (!ownerIdFront.dataUrl || !procuration.dataUrl)) return;
     setPhase('submitting');
     setSubmitError(null);
     try {
@@ -274,6 +286,11 @@ export default function VerificationStep({ onStatusChange }: Props) {
         selfie: selfie.dataUrl,
         idFront: idFront.dataUrl,
         carteGrise: carteGrise.dataUrl,
+        mode: sellerRole ?? 'owner',
+        ...(sellerRole === 'representative' && {
+          ownerIdFront: ownerIdFront.dataUrl!,
+          procuration: procuration.dataUrl!,
+        }),
       });
       if (result.verified) {
         setVerifiedName(result.verifiedName ?? null);
@@ -307,8 +324,11 @@ export default function VerificationStep({ onStatusChange }: Props) {
 
   const handleRetry = () => {
     setSubmitError(null);
+    setSellerRole(null);
     setSelfie({ dataUrl: null });
     setIdFront({ dataUrl: null });
+    setOwnerIdFront({ dataUrl: null });
+    setProcuration({ dataUrl: null });
     setCarteGrise({ dataUrl: null });
     setPhase('selfie');
     onStatusChange(false);
@@ -385,7 +405,10 @@ export default function VerificationStep({ onStatusChange }: Props) {
           </div>
         </div>
         <div className="px-6 pb-5 space-y-1.5">
-          {['Comparaison selfie / pièce d\'identité', 'Lecture de la carte grise', 'Contrôle du nom du propriétaire'].map((step) => (
+          {(sellerRole === 'representative'
+            ? ['Comparaison selfie / votre pièce d\'identité', 'Lecture de la carte grise', 'Contrôle du nom sur la pièce du propriétaire', 'Procuration transmise pour examen manuel (24 h)']
+            : ['Comparaison selfie / pièce d\'identité', 'Lecture de la carte grise', 'Contrôle du nom du propriétaire']
+          ).map((step) => (
             <div key={step} className="flex items-center gap-2 text-xs text-muted-foreground">
               <Loader2 className="w-3 h-3 animate-spin flex-shrink-0" />
               {step}
@@ -415,13 +438,7 @@ export default function VerificationStep({ onStatusChange }: Props) {
             💡 Si votre pièce d'identité n'a pas été reconnue automatiquement, notre équipe la vérifiera directement.
           </div>
           <button
-            onClick={() => {
-              setSelfieDataUrl(null);
-              setIdFrontDataUrl(null);
-              setCarteGriseDataUrl(null);
-              setSubmitError(null);
-              setPhase('selfie');
-            }}
+            onClick={handleRetry}
             className="w-full mt-1 py-2.5 rounded-xl border border-amber-300 text-amber-800 text-sm font-medium hover:bg-amber-50 transition-colors"
           >
             Réessayer la vérification
@@ -464,12 +481,20 @@ export default function VerificationStep({ onStatusChange }: Props) {
     );
   }
 
-  // ── Capture flow (selfie → id → carteGrise → submit) ─────────────────────
-  const steps = [
-    { key: 'selfie' as const, label: 'Selfie', icon: '🤳', done: !!selfie.dataUrl },
-    { key: 'id' as const, label: 'Pièce d\'identité', icon: '🪪', done: !!idFront.dataUrl },
-    { key: 'carteGrise' as const, label: 'Carte grise', icon: '📄', done: !!carteGrise.dataUrl },
+  // ── Capture flow ──────────────────────────────────────────────────────────
+  const ownerSteps = [
+    { key: 'selfie',     label: 'Selfie',            icon: '🤳', done: !!selfie.dataUrl },
+    { key: 'id',         label: 'Pièce d\'identité', icon: '🪪', done: !!idFront.dataUrl },
+    { key: 'carteGrise', label: 'Carte grise',        icon: '📄', done: !!carteGrise.dataUrl },
   ];
+  const repSteps = [
+    { key: 'selfie',      label: 'Selfie',             icon: '🤳', done: !!selfie.dataUrl },
+    { key: 'id',          label: 'Votre CNI',           icon: '🪪', done: !!idFront.dataUrl },
+    { key: 'ownerID',     label: 'CNI propriétaire',    icon: '🪪', done: !!ownerIdFront.dataUrl },
+    { key: 'procuration', label: 'Procuration',          icon: '📋', done: !!procuration.dataUrl },
+    { key: 'carteGrise',  label: 'Carte grise',          icon: '📄', done: !!carteGrise.dataUrl },
+  ];
+  const steps = sellerRole === 'representative' ? repSteps : ownerSteps;
 
   return (
     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
@@ -479,78 +504,141 @@ export default function VerificationStep({ onStatusChange }: Props) {
         <div className="flex-1">
           <h3 className="font-semibold text-base">Vérification du propriétaire</h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Obligatoire — prouve que vous êtes bien le propriétaire du véhicule
+            {sellerRole === 'representative'
+              ? 'Vous vendez en tant que mandataire avec procuration'
+              : 'Obligatoire — prouve que vous êtes bien le propriétaire du véhicule'}
           </p>
         </div>
-      </div>
-
-      {/* Progress pills */}
-      <div className="px-6 pt-4 flex items-center gap-2">
-        {steps.map((s, i) => (
-          <React.Fragment key={s.key}>
-            <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
-              s.done
-                ? 'bg-green-100 text-green-700'
-                : captureStep === s.key
-                  ? 'bg-primary/10 text-primary ring-1 ring-primary/30'
-                  : 'bg-gray-100 text-muted-foreground'
-            }`}>
-              {s.done ? '✓' : s.icon} {s.label}
-            </div>
-            {i < steps.length - 1 && (
-              <ChevronRight className="w-3 h-3 text-muted-foreground/40 flex-shrink-0" />
-            )}
-          </React.Fragment>
-        ))}
-      </div>
-
-      <div className="px-6 py-4 space-y-3">
-        {/* Selfie */}
-        <CapturePanel
-          title="1. Selfie — votre visage"
-          hint="Regardez la caméra, visage bien éclairé, sans lunettes de soleil"
-          facingMode="user"
-          captured={selfie}
-          onCaptured={(dataUrl) => setSelfie({ dataUrl: dataUrl || null })}
-        />
-
-        {/* ID — visible once selfie captured */}
-        {selfie.dataUrl && (
-          <CapturePanel
-            title="2. Pièce d'identité — recto"
-            hint="CNI, passeport ou permis de conduire (côté avec votre photo)"
-            facingMode="environment"
-            captured={idFront}
-            onCaptured={(dataUrl) => setIdFront({ dataUrl: dataUrl || null })}
-          />
-        )}
-
-        {/* Carte grise — visible once ID captured */}
-        {idFront.dataUrl && (
-          <CapturePanel
-            title="3. Carte grise du véhicule"
-            hint="La carte grise doit être au nom du vendeur"
-            facingMode="environment"
-            captured={carteGrise}
-            onCaptured={(dataUrl) => setCarteGrise({ dataUrl: dataUrl || null })}
-          />
-        )}
-
-        {/* Submit */}
-        {allCaptured && (
-          <Button
+        {sellerRole && (
+          <button
             type="button"
-            onClick={handleSubmit}
-            className="w-full h-11 gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+            onClick={handleRetry}
+            className="text-[11px] text-muted-foreground underline underline-offset-2 flex-shrink-0"
           >
-            <ShieldCheck className="w-4 h-4" /> Vérifier mon identité
-          </Button>
+            Changer
+          </button>
         )}
-
-        <p className="text-[11px] text-muted-foreground text-center">
-          Vérification sécurisée par ID Analyzer — vos données ne sont pas partagées avec AutoMoto.
-        </p>
       </div>
+
+      {/* ── Role picker — shown until user chooses ── */}
+      {!sellerRole ? (
+        <div className="px-6 py-5 space-y-4">
+          <p className="text-sm font-medium text-foreground">Vous êtes…</p>
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setSellerRole('owner')}
+              className="flex flex-col items-center gap-2 rounded-xl border-2 border-gray-200 px-4 py-5 text-center hover:border-primary hover:bg-primary/5 active:scale-[0.98] transition-all"
+            >
+              <span className="text-2xl">👤</span>
+              <span className="text-sm font-semibold">Le propriétaire</span>
+              <span className="text-[11px] text-muted-foreground leading-snug">Le véhicule est à votre nom</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSellerRole('representative')}
+              className="flex flex-col items-center gap-2 rounded-xl border-2 border-gray-200 px-4 py-5 text-center hover:border-primary hover:bg-primary/5 active:scale-[0.98] transition-all"
+            >
+              <span className="text-2xl">👥</span>
+              <span className="text-sm font-semibold">Un mandataire</span>
+              <span className="text-[11px] text-muted-foreground leading-snug">Vous vendez pour le compte du propriétaire</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Progress pills */}
+          <div className="px-6 pt-4 flex items-center gap-1.5 flex-wrap">
+            {steps.map((s, i) => (
+              <React.Fragment key={s.key}>
+                <div className={`flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-medium transition-colors ${
+                  s.done
+                    ? 'bg-green-100 text-green-700'
+                    : captureStep === s.key
+                      ? 'bg-primary/10 text-primary ring-1 ring-primary/30'
+                      : 'bg-gray-100 text-muted-foreground'
+                }`}>
+                  {s.done ? '✓' : s.icon} {s.label}
+                </div>
+                {i < steps.length - 1 && (
+                  <ChevronRight className="w-3 h-3 text-muted-foreground/40 flex-shrink-0" />
+                )}
+              </React.Fragment>
+            ))}
+          </div>
+
+          <div className="px-6 py-4 space-y-3">
+            {/* 1. Selfie */}
+            <CapturePanel
+              title="1. Selfie — votre visage"
+              hint="Regardez la caméra, visage bien éclairé, sans lunettes de soleil"
+              facingMode="user"
+              captured={selfie}
+              onCaptured={(dataUrl) => setSelfie({ dataUrl: dataUrl || null })}
+            />
+
+            {/* 2. Your ID card */}
+            {selfie.dataUrl && (
+              <CapturePanel
+                title={sellerRole === 'representative' ? "2. Votre pièce d'identité — recto" : "2. Pièce d'identité — recto"}
+                hint="CNI, passeport ou permis de conduire (côté avec votre photo)"
+                facingMode="environment"
+                captured={idFront}
+                onCaptured={(dataUrl) => setIdFront({ dataUrl: dataUrl || null })}
+              />
+            )}
+
+            {/* 3. Owner's ID — representative only */}
+            {sellerRole === 'representative' && idFront.dataUrl && (
+              <CapturePanel
+                title="3. Pièce d'identité du propriétaire — recto"
+                hint="CNI ou passeport du propriétaire inscrit sur la carte grise"
+                facingMode="environment"
+                captured={ownerIdFront}
+                onCaptured={(dataUrl) => setOwnerIdFront({ dataUrl: dataUrl || null })}
+              />
+            )}
+
+            {/* 4. Procuration — representative only */}
+            {sellerRole === 'representative' && ownerIdFront.dataUrl && (
+              <CapturePanel
+                title="4. Procuration signée"
+                hint="Document signé par le propriétaire vous autorisant à vendre le véhicule"
+                facingMode="environment"
+                captured={procuration}
+                onCaptured={(dataUrl) => setProcuration({ dataUrl: dataUrl || null })}
+              />
+            )}
+
+            {/* Carte grise — owner: after ID; representative: after procuration */}
+            {((sellerRole === 'owner' && idFront.dataUrl) ||
+              (sellerRole === 'representative' && procuration.dataUrl)) && (
+              <CapturePanel
+                title={`${sellerRole === 'representative' ? '5' : '3'}. Carte grise du véhicule`}
+                hint="La carte grise doit être au nom du propriétaire"
+                facingMode="environment"
+                captured={carteGrise}
+                onCaptured={(dataUrl) => setCarteGrise({ dataUrl: dataUrl || null })}
+              />
+            )}
+
+            {/* Submit */}
+            {allCaptured && (
+              <Button
+                type="button"
+                onClick={handleSubmit}
+                className="w-full h-11 gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <ShieldCheck className="w-4 h-4" /> Vérifier mon identité
+              </Button>
+            )}
+
+            <p className="text-[11px] text-muted-foreground text-center">
+              Vérification sécurisée — vos données ne sont pas partagées avec des tiers.
+            </p>
+          </div>
+        </>
+      )}
     </div>
   );
 }
