@@ -1620,18 +1620,11 @@ export default function SellPage() {
               </div>
               {/* Full-height image column */}
               <div className="w-64 flex-shrink-0 self-stretch">
-                {managedCardImgUrl ? (
-                  <img
-                    src={managedCardImgUrl}
-                    alt="Service de gestion complète"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full bg-gradient-to-br from-emerald-600 to-emerald-800 flex flex-col items-center justify-center gap-3 text-white">
-                    <Handshake className="w-12 h-12 opacity-80" />
-                    <span className="text-xs font-semibold opacity-60 text-center px-4 leading-snug">Gestion complète AutoMoto</span>
-                  </div>
-                )}
+                <img
+                  src={managedCardImgUrl ?? '/managed-service-placeholder.jpg'}
+                  alt="Service de gestion complète"
+                  className="w-full h-full object-cover"
+                />
               </div>
             </div>
           </div>
