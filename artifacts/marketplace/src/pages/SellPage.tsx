@@ -862,7 +862,7 @@ export default function SellPage() {
                 <ChevronRight className="w-4 h-4 opacity-60 flex-shrink-0" />
               </button>
             ) : (
-              <div className="bg-gray-800 text-white rounded-2xl px-5 py-4 shadow-sm space-y-3">
+              <div className="bg-gray-600 text-white rounded-2xl px-5 py-4 shadow-sm space-y-3">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center flex-shrink-0">
                     <ScanLine className="w-5 h-5" />
