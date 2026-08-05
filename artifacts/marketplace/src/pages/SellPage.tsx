@@ -453,7 +453,7 @@ function StepIndicator({ current }: { current: number }) {
               </span>
             </div>
             {i < STEPS.length - 1 && (
-              <div className={`h-0.5 flex-1 mx-3 mb-4 transition-all ${current > s.n ? 'bg-blue-300' : 'bg-gray-200'}`} />
+              <div className={`h-0.5 flex-1 mx-3 mb-4 transition-all ${current > s.n ? 'bg-gray-400' : 'bg-gray-200'}`} />
             )}
           </React.Fragment>
         );
