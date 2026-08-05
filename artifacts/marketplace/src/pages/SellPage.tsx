@@ -18,45 +18,235 @@ import VinScanner, { type VinDecodedData } from '@/components/VinScanner';
 
 const MAX_IMAGES = 10;
 
-// cx/cy = camera dot position in an 80×100 viewBox (car front = top, rear = bottom)
-// interior=true → camera is inside the car, no direction line
-const PHOTO_SLOTS: { label: string; cx: number; cy: number; interior?: boolean }[] = [
-  { label: '3/4 avant droit',    cx: 74, cy: 6  },
-  { label: '3/4 avant gauche',   cx: 6,  cy: 6  },
-  { label: 'Profil gauche',      cx: 2,  cy: 50 },
-  { label: 'Profil droit',       cx: 78, cy: 50 },
-  { label: '3/4 arrière droit',  cx: 74, cy: 94 },
-  { label: '3/4 arrière gauche', cx: 6,  cy: 94 },
-  { label: 'Intérieur avant',    cx: 40, cy: 40, interior: true },
-  { label: 'Tableau de bord',    cx: 40, cy: 28, interior: true },
-  { label: 'Coffre',             cx: 40, cy: 98 },
-  { label: 'Moteur',             cx: 40, cy: 2  },
+type SlotKind =
+  | 'quarter-front-right' | 'quarter-front-left'
+  | 'quarter-rear-right'  | 'quarter-rear-left'
+  | 'profile-left' | 'profile-right'
+  | 'interior' | 'dashboard' | 'trunk' | 'engine';
+
+const PHOTO_SLOTS: { label: string; kind: SlotKind }[] = [
+  { label: '3/4 avant droit',    kind: 'quarter-front-right' },
+  { label: '3/4 avant gauche',   kind: 'quarter-front-left'  },
+  { label: 'Profil gauche',      kind: 'profile-left'        },
+  { label: 'Profil droit',       kind: 'profile-right'       },
+  { label: '3/4 arrière droit',  kind: 'quarter-rear-right'  },
+  { label: '3/4 arrière gauche', kind: 'quarter-rear-left'   },
+  { label: 'Intérieur avant',    kind: 'interior'            },
+  { label: 'Tableau de bord',    kind: 'dashboard'           },
+  { label: 'Coffre',             kind: 'trunk'               },
+  { label: 'Moteur',             kind: 'engine'              },
 ];
 
-function CarSlotIcon({ cx, cy, interior }: { cx: number; cy: number; interior?: boolean }) {
-  const carCx = 40, carCy = 50;
+/* ── Shared car top-down silhouette + FOV cone ─────────────────────────────
+   viewBox 0 0 80 80, front of car = top.
+   p1 = camera tip, p2/p3 = cone edges landing on the car body.           */
+function TopDownIcon({ p1, p2, p3 }: {
+  p1: [number,number]; p2: [number,number]; p3: [number,number];
+}) {
+  const [cx, cy] = p1;
   return (
-    <svg viewBox="0 0 80 100" className="w-10 h-[3.1rem]" fill="none" aria-hidden>
-      {/* Wheels */}
-      <rect x="12" y="20" width="8" height="13" rx="2" fill="#e5e7eb" stroke="#d1d5db" strokeWidth="0.5"/>
-      <rect x="60" y="20" width="8" height="13" rx="2" fill="#e5e7eb" stroke="#d1d5db" strokeWidth="0.5"/>
-      <rect x="12" y="67" width="8" height="13" rx="2" fill="#e5e7eb" stroke="#d1d5db" strokeWidth="0.5"/>
-      <rect x="60" y="67" width="8" height="13" rx="2" fill="#e5e7eb" stroke="#d1d5db" strokeWidth="0.5"/>
-      {/* Body */}
-      <rect x="19" y="14" width="42" height="72" rx="8" fill="#f3f4f6" stroke="#d1d5db" strokeWidth="1"/>
-      {/* Windshields */}
-      <rect x="23" y="20" width="34" height="13" rx="3" fill="#e2e8f0"/>
-      <rect x="23" y="67" width="34" height="11" rx="3" fill="#e2e8f0"/>
-      {/* Direction line (exterior only) */}
-      {!interior && (
-        <line x1={cx} y1={cy} x2={carCx} y2={carCy}
-          stroke="#f59e0b" strokeWidth="1.2" strokeDasharray="3 2" opacity="0.55"/>
-      )}
+    <svg viewBox="0 0 80 80" className="w-11 h-11" fill="none" aria-hidden>
+      {/* FOV cone */}
+      <path d={`M${cx},${cy} L${p2[0]},${p2[1]} L${p3[0]},${p3[1]} Z`}
+        fill="#fbbf24" opacity="0.18"/>
+      <line x1={cx} y1={cy} x2={p2[0]} y2={p2[1]} stroke="#f59e0b" strokeWidth="0.9" opacity="0.65"/>
+      <line x1={cx} y1={cy} x2={p3[0]} y2={p3[1]} stroke="#f59e0b" strokeWidth="0.9" opacity="0.65"/>
+      {/* Side mirrors */}
+      <rect x="13" y="25" width="4" height="5" rx="1" fill="#e5e7eb" stroke="#d1d5db" strokeWidth="0.7"/>
+      <rect x="63" y="25" width="4" height="5" rx="1" fill="#e5e7eb" stroke="#d1d5db" strokeWidth="0.7"/>
+      {/* Front wheel arches */}
+      <path d="M18,18 Q12,18 12,25 Q12,33 18,33" fill="none" stroke="#c8d0dc" strokeWidth="1.1"/>
+      <path d="M62,18 Q68,18 68,25 Q68,33 62,33" fill="none" stroke="#c8d0dc" strokeWidth="1.1"/>
+      {/* Rear wheel arches */}
+      <path d="M18,47 Q12,47 12,54 Q12,62 18,62" fill="none" stroke="#c8d0dc" strokeWidth="1.1"/>
+      <path d="M62,47 Q68,47 68,54 Q68,62 62,62" fill="none" stroke="#c8d0dc" strokeWidth="1.1"/>
+      {/* Car body */}
+      <path d="M32,11 Q40,9 48,11 L57,15 Q63,19 64,25 L64,33 Q65,37 65,40 L64,47 Q63,55 57,60 L48,68 Q40,70 32,68 L23,60 Q17,55 16,47 L16,33 Q15,29 16,25 Q17,19 23,15 Z"
+        fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.1"/>
+      {/* Front windshield */}
+      <path d="M28,23 L23,33 L57,33 L52,23 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.8" opacity="0.75"/>
+      {/* Cabin roof */}
+      <rect x="23" y="33" width="34" height="14" rx="2" fill="#e8edf5" stroke="#93c5fd" strokeWidth="0.7" opacity="0.75"/>
+      {/* Door split */}
+      <line x1="23" y1="40" x2="57" y2="40" stroke="#9ca3af" strokeWidth="0.6" strokeDasharray="2,1.5"/>
+      {/* Rear windshield */}
+      <path d="M28,47 L23,57 L57,57 L52,47 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.8" opacity="0.75"/>
       {/* Camera dot */}
-      <circle cx={cx} cy={cy} r="4.5" fill="#f59e0b"/>
-      <circle cx={cx} cy={cy} r="2"   fill="white"/>
+      <circle cx={cx} cy={cy} r="3.5" fill="#f59e0b"/>
+      <circle cx={cx} cy={cy} r="1.5" fill="white"/>
     </svg>
   );
+}
+
+/* ── Side-profile silhouette ──────────────────────────────────────────────
+   viewBox 0 0 96 60, car faces RIGHT. Flip with transform for right side. */
+function ProfileIcon({ flip }: { flip?: boolean }) {
+  return (
+    <svg viewBox="0 0 96 60" className="w-[3.4rem] h-[2.2rem]" fill="none" aria-hidden>
+      <g transform={flip ? 'scale(-1,1) translate(-96,0)' : undefined}>
+        {/* Ground shadow */}
+        <ellipse cx="48" cy="58" rx="40" ry="2.2" fill="#e5e7eb"/>
+        {/* Body silhouette */}
+        <path d="M8,46 L8,40 Q9,36 13,34 L17,21 Q22,11 30,8 L36,4 Q39,3 44,3 L65,3 Q70,3 73,6 L78,15 Q82,22 84,32 L85,40 Q85,44 85,46 Z"
+          fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2"/>
+        {/* Front windshield */}
+        <path d="M30,8 L22,30 L48,30 L50,8 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.9" opacity="0.75"/>
+        {/* Rear window */}
+        <path d="M65,3 L73,9 L61,30 L52,30 L54,3 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.9" opacity="0.75"/>
+        {/* B-pillar */}
+        <line x1="50" y1="3" x2="52" y2="30" stroke="#9ca3af" strokeWidth="1.3"/>
+        {/* Door bottom line */}
+        <line x1="22" y1="30" x2="85" y2="40" stroke="#9ca3af" strokeWidth="0.7" opacity="0.5"/>
+        {/* Roof rail */}
+        <line x1="36" y1="4" x2="65" y2="3" stroke="#d1d5db" strokeWidth="0.8"/>
+        {/* Side mirror */}
+        <rect x="6" y="22" width="5" height="4" rx="1" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.7"/>
+        {/* Wheel arches */}
+        <path d="M8,46 Q8,57 19,57 Q30,57 30,46" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.1"/>
+        <path d="M63,46 Q63,57 74,57 Q85,57 85,46" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.1"/>
+        {/* Front wheel */}
+        <circle cx="19" cy="49" r="10" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1.2"/>
+        <circle cx="19" cy="49" r="6" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.9"/>
+        <circle cx="19" cy="49" r="1.8" fill="#9ca3af"/>
+        {/* Rear wheel */}
+        <circle cx="74" cy="49" r="10" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1.2"/>
+        <circle cx="74" cy="49" r="6" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.9"/>
+        <circle cx="74" cy="49" r="1.8" fill="#9ca3af"/>
+      </g>
+    </svg>
+  );
+}
+
+/* ── Interior (steering wheel view) ─────────────────────────────────────── */
+function InteriorIcon() {
+  return (
+    <svg viewBox="0 0 80 80" className="w-11 h-11" fill="none" aria-hidden>
+      {/* Windshield / sky */}
+      <path d="M8,12 Q40,5 72,12 L68,40 Q40,35 12,40 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="1" opacity="0.6"/>
+      {/* A-pillars */}
+      <line x1="8" y1="12" x2="12" y2="40" stroke="#6b7280" strokeWidth="3" strokeLinecap="round"/>
+      <line x1="72" y1="12" x2="68" y2="40" stroke="#6b7280" strokeWidth="3" strokeLinecap="round"/>
+      {/* Dashboard top */}
+      <rect x="10" y="42" width="60" height="9" rx="3" fill="#d1d5db" stroke="#9ca3af" strokeWidth="1"/>
+      {/* Instrument binnacle */}
+      <rect x="26" y="42" width="28" height="7" rx="2" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.7"/>
+      {/* Steering column */}
+      <rect x="37" y="51" width="6" height="12" rx="2" fill="#d1d5db" stroke="#9ca3af" strokeWidth="0.8"/>
+      {/* Steering wheel rim */}
+      <circle cx="40" cy="70" r="12" fill="none" stroke="#4b5563" strokeWidth="3.5"/>
+      {/* Spokes */}
+      <line x1="40" y1="58" x2="40" y2="65" stroke="#4b5563" strokeWidth="2.8" strokeLinecap="round"/>
+      <line x1="29" y1="76" x2="35" y2="71" stroke="#4b5563" strokeWidth="2.8" strokeLinecap="round"/>
+      <line x1="51" y1="76" x2="45" y2="71" stroke="#4b5563" strokeWidth="2.8" strokeLinecap="round"/>
+      {/* Hub */}
+      <circle cx="40" cy="70" r="4" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="1.2"/>
+    </svg>
+  );
+}
+
+/* ── Dashboard (gauge cluster) ──────────────────────────────────────────── */
+function DashboardIcon() {
+  return (
+    <svg viewBox="0 0 80 80" className="w-11 h-11" fill="none" aria-hidden>
+      {/* Panel */}
+      <rect x="5" y="16" width="70" height="52" rx="6" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2"/>
+      {/* Binnacle */}
+      <rect x="14" y="20" width="52" height="40" rx="4" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.9"/>
+      {/* Speedometer */}
+      <circle cx="29" cy="40" r="13" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1.1"/>
+      <path d="M18,46 A13,13 0 1,1 40,27" fill="none" stroke="#d1d5db" strokeWidth="1.5"/>
+      <path d="M18,46 A13,13 0 0,1 36,28" fill="none" stroke="#6b7280" strokeWidth="1.5"/>
+      <line x1="29" y1="40" x2="37" y2="31" stroke="#ef4444" strokeWidth="1.8" strokeLinecap="round"/>
+      <circle cx="29" cy="40" r="2.2" fill="#6b7280"/>
+      {/* Tachometer */}
+      <circle cx="51" cy="40" r="13" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1.1"/>
+      <path d="M40,46 A13,13 0 1,1 62,27" fill="none" stroke="#d1d5db" strokeWidth="1.5"/>
+      <path d="M40,46 A13,13 0 0,1 58,29" fill="none" stroke="#6b7280" strokeWidth="1.5"/>
+      <line x1="51" y1="40" x2="45" y2="31" stroke="#ef4444" strokeWidth="1.8" strokeLinecap="round"/>
+      <circle cx="51" cy="40" r="2.2" fill="#6b7280"/>
+      {/* Center info display */}
+      <rect x="32" y="55" width="16" height="5" rx="2" fill="#bfdbfe" stroke="#93c5fd" strokeWidth="0.7"/>
+    </svg>
+  );
+}
+
+/* ── Trunk (rear view, open lid) ────────────────────────────────────────── */
+function TrunkIcon() {
+  return (
+    <svg viewBox="0 0 80 80" className="w-11 h-11" fill="none" aria-hidden>
+      {/* Open trunk lid (arc) */}
+      <path d="M14,44 Q40,8 66,44" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2" strokeDasharray="3,2"/>
+      {/* Trunk cavity */}
+      <path d="M14,44 Q40,56 66,44 L66,48 Q40,60 14,48 Z" fill="#e2e8f0" stroke="#9ca3af" strokeWidth="0.7"/>
+      {/* Rear body */}
+      <path d="M10,48 L10,70 Q10,74 14,74 L66,74 Q70,74 70,70 L70,48 Q55,56 40,56 Q25,56 10,48 Z"
+        fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2"/>
+      {/* Tail lights */}
+      <rect x="12" y="49" width="14" height="12" rx="2" fill="#fca5a5" stroke="#f87171" strokeWidth="0.9"/>
+      <rect x="54" y="49" width="14" height="12" rx="2" fill="#fca5a5" stroke="#f87171" strokeWidth="0.9"/>
+      {/* Reflectors */}
+      <rect x="12" y="62" width="14" height="4" rx="1" fill="#fef3c7" stroke="#f59e0b" strokeWidth="0.7"/>
+      <rect x="54" y="62" width="14" height="4" rx="1" fill="#fef3c7" stroke="#f59e0b" strokeWidth="0.7"/>
+      {/* Plate */}
+      <rect x="29" y="63" width="22" height="8" rx="1.5" fill="#f9fafb" stroke="#9ca3af" strokeWidth="0.9"/>
+      {/* Hinge dot */}
+      <circle cx="40" cy="44" r="2" fill="#9ca3af"/>
+    </svg>
+  );
+}
+
+/* ── Engine (front view, open hood) ─────────────────────────────────────── */
+function EngineIcon() {
+  return (
+    <svg viewBox="0 0 80 80" className="w-11 h-11" fill="none" aria-hidden>
+      {/* Open hood arc */}
+      <path d="M12,40 Q40,6 68,40" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2" strokeDasharray="3,2"/>
+      {/* Engine bay */}
+      <path d="M12,40 Q40,50 68,40 L68,44 Q40,54 12,44 Z" fill="#e2e8f0" stroke="#9ca3af" strokeWidth="0.7"/>
+      {/* Engine block */}
+      <rect x="24" y="14" width="32" height="22" rx="3" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="1"/>
+      {/* Valve cover ridges */}
+      <line x1="24" y1="20" x2="56" y2="20" stroke="#9ca3af" strokeWidth="0.6"/>
+      <line x1="24" y1="26" x2="56" y2="26" stroke="#9ca3af" strokeWidth="0.6"/>
+      <line x1="24" y1="32" x2="56" y2="32" stroke="#9ca3af" strokeWidth="0.6"/>
+      {/* Ancillaries */}
+      <circle cx="19" cy="22" r="5" fill="#d1d5db" stroke="#9ca3af" strokeWidth="0.9"/>
+      <circle cx="61" cy="22" r="5" fill="#d1d5db" stroke="#9ca3af" strokeWidth="0.9"/>
+      {/* Air intake top */}
+      <rect x="31" y="8" width="18" height="8" rx="2" fill="#d1d5db" stroke="#9ca3af" strokeWidth="0.8"/>
+      {/* Front body */}
+      <path d="M10,44 L10,68 Q10,72 14,72 L66,72 Q70,72 70,68 L70,44 Q55,52 40,52 Q25,52 10,44 Z"
+        fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2"/>
+      {/* Headlights */}
+      <rect x="12" y="46" width="16" height="10" rx="2" fill="#fef9c3" stroke="#f59e0b" strokeWidth="0.9"/>
+      <rect x="52" y="46" width="16" height="10" rx="2" fill="#fef9c3" stroke="#f59e0b" strokeWidth="0.9"/>
+      {/* Grille */}
+      <rect x="28" y="47" width="24" height="14" rx="2" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.8"/>
+      <line x1="28" y1="51" x2="52" y2="51" stroke="#9ca3af" strokeWidth="0.5"/>
+      <line x1="28" y1="55" x2="52" y2="55" stroke="#9ca3af" strokeWidth="0.5"/>
+      <line x1="36" y1="47" x2="36" y2="61" stroke="#9ca3af" strokeWidth="0.5"/>
+      <line x1="44" y1="47" x2="44" y2="61" stroke="#9ca3af" strokeWidth="0.5"/>
+      {/* Hinge dot */}
+      <circle cx="40" cy="40" r="2" fill="#9ca3af"/>
+    </svg>
+  );
+}
+
+/* ── Dispatcher ─────────────────────────────────────────────────────────── */
+function CarSlotIcon({ kind }: { kind: SlotKind }) {
+  switch (kind) {
+    case 'profile-left':         return <ProfileIcon />;
+    case 'profile-right':        return <ProfileIcon flip />;
+    case 'interior':             return <InteriorIcon />;
+    case 'dashboard':            return <DashboardIcon />;
+    case 'trunk':                return <TrunkIcon />;
+    case 'engine':               return <EngineIcon />;
+    // Quarter views — camera tip + two cone-edge points
+    case 'quarter-front-right':  return <TopDownIcon p1={[74,4]}  p2={[60,18]} p3={[46,30]}/>;
+    case 'quarter-front-left':   return <TopDownIcon p1={[6,4]}   p2={[20,18]} p3={[34,30]}/>;
+    case 'quarter-rear-right':   return <TopDownIcon p1={[74,76]} p2={[60,62]} p3={[46,50]}/>;
+    case 'quarter-rear-left':    return <TopDownIcon p1={[6,76]}  p2={[20,62]} p3={[34,50]}/>;
+  }
 }
 const MAX_VIDEO_MB = 100;
 const TOTAL_STEPS = 5;
@@ -728,7 +918,7 @@ export default function SellPage() {
                       onClick={() => imageInputRef.current?.click()}
                       className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-amber-300 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-amber-50/40 transition-colors group"
                     >
-                      <CarSlotIcon cx={slot.cx} cy={slot.cy} interior={slot.interior} />
+                      <CarSlotIcon kind={slot.kind} />
                       <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-amber-600 text-center px-1 leading-tight transition-colors">
                         {slot.label}
                       </span>
