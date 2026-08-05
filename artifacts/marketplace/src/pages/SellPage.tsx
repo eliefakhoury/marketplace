@@ -37,95 +37,137 @@ const PHOTO_SLOTS: { label: string; kind: SlotKind }[] = [
   { label: 'Moteur',             kind: 'engine'              },
 ];
 
-/* ── 3/4 front perspective (same style as profile) ─────────────────────────
-   flip=false → front face RIGHT, body LEFT  (avant droit)
-   flip=true  → front face LEFT, body RIGHT  (avant gauche)              */
+/* ── 3/4 front perspective ──────────────────────────────────────────────────
+   Sedan silhouette with distinct roofline + wheel arches (not a rectangle).
+   flip=false → front face RIGHT (avant droit)
+   flip=true  → front face LEFT  (avant gauche)                          */
 function QuarterFrontIcon({ flip }: { flip?: boolean }) {
   return (
     <svg viewBox="0 0 96 60" className="w-[3.4rem] h-[2.2rem]" fill="none" aria-hidden>
       <g transform={flip ? 'scale(-1,1) translate(-96,0)' : undefined}>
-        <ellipse cx="46" cy="58" rx="42" ry="2.2" fill="#e5e7eb"/>
-        {/* Hood + roof top surface */}
-        <path d="M8,22 L62,12 L88,20 L34,30 Z" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1"/>
-        {/* Windshield on top surface */}
-        <path d="M24,24 L62,14 L62,30 L24,38 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.8" opacity="0.75"/>
-        {/* Windshield strip on front face */}
-        <path d="M62,20 L84,25 L84,35 L62,30 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.8" opacity="0.75"/>
-        {/* Left side body */}
-        <path d="M8,28 L62,20 L62,52 L8,52 Z" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2"/>
-        {/* Side windows */}
-        <path d="M24,32 L38,28 L38,41 L24,44 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.7" opacity="0.65"/>
-        <path d="M38,28 L56,24 L56,39 L38,41 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.7" opacity="0.65"/>
-        {/* Front face */}
-        <path d="M62,20 L88,26 L88,56 L62,52 Z" fill="#e8edf5" stroke="#9ca3af" strokeWidth="1.2"/>
-        {/* A-pillar */}
-        <line x1="62" y1="14" x2="62" y2="52" stroke="#9ca3af" strokeWidth="1.5"/>
-        {/* Door divider */}
-        <line x1="38" y1="28" x2="38" y2="52" stroke="#9ca3af" strokeWidth="0.7" strokeDasharray="2,1.5" opacity="0.6"/>
-        {/* Side mirror */}
-        <rect x="60" y="22" width="4" height="3.5" rx="1" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.7"/>
-        {/* Headlight */}
-        <rect x="64" y="28" width="22" height="11" rx="2" fill="#fef9c3" stroke="#f59e0b" strokeWidth="0.9"/>
-        {/* Grille */}
-        <rect x="64" y="41" width="22" height="12" rx="1.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.8"/>
-        <line x1="64" y1="45" x2="86" y2="45" stroke="#9ca3af" strokeWidth="0.5"/>
-        <line x1="71" y1="41" x2="71" y2="53" stroke="#9ca3af" strokeWidth="0.5"/>
-        <line x1="79" y1="41" x2="79" y2="53" stroke="#9ca3af" strokeWidth="0.5"/>
-        {/* Front-right wheel (nearest, largest) */}
-        <circle cx="76" cy="56" r="8" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1.2"/>
-        <circle cx="76" cy="56" r="5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.9"/>
-        <circle cx="76" cy="56" r="1.8" fill="#9ca3af"/>
-        {/* Rear-left wheel (farthest) */}
-        <circle cx="18" cy="52" r="7" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1"/>
-        <circle cx="18" cy="52" r="4.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.8"/>
-        <circle cx="18" cy="52" r="1.5" fill="#9ca3af"/>
+        <ellipse cx="46" cy="57" rx="42" ry="2" fill="#e5e7eb"/>
+
+        {/* ── Hood top surface (slopes from A-pillar top down to front face top) */}
+        <path d="M54,10 L74,14 L88,32 L60,28 Z" fill="#f0f2f5" stroke="#9ca3af" strokeWidth="0.9"/>
+
+        {/* ── Left-side sedan body outline: roofline → wheel arches → sill ── */}
+        <path d="
+          M12,12 L54,10
+          L60,28 L60,42
+          Q52,50 44,50 Q36,50 30,42
+          L22,42
+          Q16,50 10,50 Q6,50 6,44
+          L6,28 Q8,16 12,12 Z"
+          fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2"/>
+
+        {/* ── Door windows on left side ── */}
+        <path d="M28,14 L54,10 L60,28 L28,34 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.8" opacity="0.75"/>
+        {/* B-pillar splits the window area */}
+        <line x1="38" y1="12" x2="42" y2="34" stroke="#9ca3af" strokeWidth="1.1"/>
+        {/* Window bottom line (beltline on left side) */}
+        <line x1="12" y1="30" x2="60" y2="28" stroke="#9ca3af" strokeWidth="0.6" opacity="0.5"/>
+
+        {/* ── Front face panel (bumper-only height, not bus-height) ── */}
+        <path d="M60,28 L88,32 L88,52 L60,48 Z" fill="#e8edf5" stroke="#9ca3af" strokeWidth="1.2"/>
+
+        {/* ── Windshield visible strip on front face ── */}
+        <path d="M60,28 L74,30 L74,38 L60,36 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.7" opacity="0.7"/>
+
+        {/* ── A-pillar ── */}
+        <line x1="54" y1="10" x2="60" y2="48" stroke="#9ca3af" strokeWidth="1.4"/>
+
+        {/* ── Side mirror ── */}
+        <rect x="58" y="30" width="4" height="3" rx="1" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.7"/>
+
+        {/* ── Headlight (front face) ── */}
+        <rect x="62" y="33" width="24" height="9" rx="2" fill="#fef9c3" stroke="#f59e0b" strokeWidth="0.9"/>
+
+        {/* ── Grille (front face) ── */}
+        <rect x="62" y="44" width="24" height="7" rx="1.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.8"/>
+        <line x1="62" y1="47" x2="86" y2="47" stroke="#9ca3af" strokeWidth="0.5"/>
+        <line x1="70" y1="44" x2="70" y2="51" stroke="#9ca3af" strokeWidth="0.5"/>
+        <line x1="78" y1="44" x2="78" y2="51" stroke="#9ca3af" strokeWidth="0.5"/>
+
+        {/* ── Front-right wheel (nearest, largest — under front face) ── */}
+        <circle cx="76" cy="54" r="9" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1.2"/>
+        <circle cx="76" cy="54" r="5.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.9"/>
+        <circle cx="76" cy="54" r="1.8" fill="#9ca3af"/>
+
+        {/* ── Front-left wheel (far, under left body) ── */}
+        <circle cx="44" cy="52" r="7" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1"/>
+        <circle cx="44" cy="52" r="4.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.8"/>
+        <circle cx="44" cy="52" r="1.5" fill="#9ca3af"/>
+
+        {/* ── Rear-left wheel (farthest) ── */}
+        <circle cx="10" cy="51" r="6" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1"/>
+        <circle cx="10" cy="51" r="3.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.7"/>
+        <circle cx="10" cy="51" r="1.2" fill="#9ca3af"/>
       </g>
     </svg>
   );
 }
 
 /* ── 3/4 rear perspective ────────────────────────────────────────────────────
-   flip=false → rear face RIGHT, body LEFT  (arrière droit)
-   flip=true  → rear face LEFT, body RIGHT  (arrière gauche)             */
+   flip=false → rear face RIGHT (arrière droit)
+   flip=true  → rear face LEFT  (arrière gauche)                         */
 function QuarterRearIcon({ flip }: { flip?: boolean }) {
   return (
     <svg viewBox="0 0 96 60" className="w-[3.4rem] h-[2.2rem]" fill="none" aria-hidden>
       <g transform={flip ? 'scale(-1,1) translate(-96,0)' : undefined}>
-        <ellipse cx="46" cy="58" rx="42" ry="2.2" fill="#e5e7eb"/>
-        {/* Trunk + roof top surface */}
-        <path d="M8,22 L62,12 L88,20 L34,30 Z" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1"/>
-        {/* Rear window on top surface (smaller, near C-pillar) */}
-        <path d="M40,22 L62,14 L62,28 L40,34 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.8" opacity="0.75"/>
-        {/* Rear window strip on face */}
-        <path d="M62,20 L82,24 L82,32 L62,28 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.8" opacity="0.75"/>
-        {/* Left side body */}
-        <path d="M8,28 L62,20 L62,52 L8,52 Z" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2"/>
-        {/* Side windows */}
-        <path d="M24,32 L38,28 L38,40 L24,43 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.7" opacity="0.65"/>
-        <path d="M38,28 L56,24 L56,37 L38,40 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.7" opacity="0.65"/>
-        {/* Rear face */}
-        <path d="M62,20 L88,26 L88,56 L62,52 Z" fill="#e8edf5" stroke="#9ca3af" strokeWidth="1.2"/>
-        {/* C-pillar */}
-        <line x1="62" y1="14" x2="62" y2="52" stroke="#9ca3af" strokeWidth="1.5"/>
-        {/* Door divider */}
-        <line x1="38" y1="28" x2="38" y2="52" stroke="#9ca3af" strokeWidth="0.7" strokeDasharray="2,1.5" opacity="0.6"/>
-        {/* Tail lights */}
-        <rect x="64" y="26" width="22" height="15" rx="2" fill="#fca5a5" stroke="#f87171" strokeWidth="0.9"/>
-        <line x1="75" y1="26" x2="75" y2="41" stroke="#f87171" strokeWidth="0.8"/>
-        {/* Reflector strip */}
-        <rect x="64" y="42" width="22" height="4" rx="1" fill="#fef3c7" stroke="#f59e0b" strokeWidth="0.7"/>
-        {/* Bumper */}
-        <rect x="62" y="46" width="26" height="9" rx="1.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.8"/>
-        {/* License plate */}
-        <rect x="68" y="47" width="14" height="6" rx="1" fill="#f9fafb" stroke="#9ca3af" strokeWidth="0.7"/>
-        {/* Rear-right wheel (nearest, largest) */}
-        <circle cx="76" cy="56" r="8" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1.2"/>
-        <circle cx="76" cy="56" r="5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.9"/>
-        <circle cx="76" cy="56" r="1.8" fill="#9ca3af"/>
-        {/* Rear-left wheel (farthest) */}
-        <circle cx="18" cy="52" r="7" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1"/>
-        <circle cx="18" cy="52" r="4.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.8"/>
-        <circle cx="18" cy="52" r="1.5" fill="#9ca3af"/>
+        <ellipse cx="46" cy="57" rx="42" ry="2" fill="#e5e7eb"/>
+
+        {/* ── Trunk/roof top surface ── */}
+        <path d="M54,10 L74,14 L88,32 L60,28 Z" fill="#f0f2f5" stroke="#9ca3af" strokeWidth="0.9"/>
+
+        {/* ── Left-side sedan body outline (same car proportions as front icon) ── */}
+        <path d="
+          M12,12 L54,10
+          L60,28 L60,42
+          Q52,50 44,50 Q36,50 30,42
+          L22,42
+          Q16,50 10,50 Q6,50 6,44
+          L6,28 Q8,16 12,12 Z"
+          fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2"/>
+
+        {/* ── Door windows on left side ── */}
+        <path d="M28,14 L54,10 L60,28 L28,34 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.8" opacity="0.75"/>
+        <line x1="38" y1="12" x2="42" y2="34" stroke="#9ca3af" strokeWidth="1.1"/>
+        <line x1="12" y1="30" x2="60" y2="28" stroke="#9ca3af" strokeWidth="0.6" opacity="0.5"/>
+
+        {/* ── Rear face panel ── */}
+        <path d="M60,28 L88,32 L88,52 L60,48 Z" fill="#e8edf5" stroke="#9ca3af" strokeWidth="1.2"/>
+
+        {/* ── Rear window strip on face ── */}
+        <path d="M60,28 L74,30 L74,36 L60,34 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.7" opacity="0.7"/>
+
+        {/* ── C-pillar ── */}
+        <line x1="54" y1="10" x2="60" y2="48" stroke="#9ca3af" strokeWidth="1.4"/>
+
+        {/* ── Tail lights (rear face) ── */}
+        <rect x="62" y="33" width="24" height="12" rx="2" fill="#fca5a5" stroke="#f87171" strokeWidth="0.9"/>
+        <line x1="74" y1="33" x2="74" y2="45" stroke="#f87171" strokeWidth="0.8"/>
+
+        {/* ── Reflector strip ── */}
+        <rect x="62" y="46" width="24" height="3.5" rx="1" fill="#fef3c7" stroke="#f59e0b" strokeWidth="0.7"/>
+
+        {/* ── Bumper / licence plate ── */}
+        <rect x="60" y="49" width="28" height="5" rx="1.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.8"/>
+        <rect x="68" y="49" width="12" height="4.5" rx="1" fill="#f9fafb" stroke="#9ca3af" strokeWidth="0.6"/>
+
+        {/* ── Rear-right wheel (nearest) ── */}
+        <circle cx="76" cy="54" r="9" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1.2"/>
+        <circle cx="76" cy="54" r="5.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.9"/>
+        <circle cx="76" cy="54" r="1.8" fill="#9ca3af"/>
+
+        {/* ── Rear-left wheel (far, under left body) ── */}
+        <circle cx="44" cy="52" r="7" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1"/>
+        <circle cx="44" cy="52" r="4.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.8"/>
+        <circle cx="44" cy="52" r="1.5" fill="#9ca3af"/>
+
+        {/* ── Front-left wheel (farthest) ── */}
+        <circle cx="10" cy="51" r="6" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1"/>
+        <circle cx="10" cy="51" r="3.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.7"/>
+        <circle cx="10" cy="51" r="1.2" fill="#9ca3af"/>
       </g>
     </svg>
   );
