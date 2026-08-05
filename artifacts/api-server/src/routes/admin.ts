@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, and, ilike, desc, count, sum, gte, or, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { db, listingsTable, usersTable, dealersTable, paymentsTable, listingFeesTable, reportsTable, siteSettingsTable } from "@workspace/db";
+import { db, listingsTable, usersTable, dealersTable, paymentsTable, listingFeesTable, reportsTable, siteSettingsTable, inspectionBookingsTable } from "@workspace/db";
 import {
   AdminUpdateListingStatusBody,
   AdminUpdateUserBody,
@@ -576,6 +576,38 @@ router.post("/admin/boosts/:id/reject", requireAdmin, async (req, res): Promise<
 });
 
 // ── SITE SETTINGS ─────────────────────────────────────────────────────────────
+
+// GET /inspection-slots?date=YYYY-MM-DD  (public — returns available time slots for a date)
+router.get("/inspection-slots", async (req, res): Promise<void> => {
+  const { date } = req.query;
+  if (!date || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    res.status(400).json({ error: "date required (YYYY-MM-DD)" }); return;
+  }
+  // Block Sundays
+  const dow = new Date(date + 'T12:00:00').getDay();
+  if (dow === 0) { res.json({ date, slots: [] }); return; }
+
+  const ALL_SLOTS = ['08:00', '10:00', '12:00', '14:00', '16:00'];
+
+  const booked = await db.select({ timeSlot: inspectionBookingsTable.timeSlot })
+    .from(inspectionBookingsTable).where(eq(inspectionBookingsTable.date, date));
+  const bookedSet = new Set(booked.map(b => b.timeSlot));
+
+  const [blockedRow] = await db.select().from(siteSettingsTable)
+    .where(eq(siteSettingsTable.key, 'inspection_blocked_slots')).limit(1);
+  let adminBlocked: string[] = [];
+  if (blockedRow?.value) {
+    try {
+      const parsed = JSON.parse(blockedRow.value) as { date: string; time: string }[];
+      adminBlocked = parsed.filter(s => s.date === date).map(s => s.time);
+    } catch { /* ignore */ }
+  }
+
+  res.json({
+    date,
+    slots: ALL_SLOTS.map(time => ({ time, available: !bookedSet.has(time) && !adminBlocked.includes(time) })),
+  });
+});
 
 // GET /settings/:key  (public — no auth required)
 router.get("/settings/:key", async (req, res): Promise<void> => {

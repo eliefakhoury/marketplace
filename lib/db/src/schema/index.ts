@@ -16,3 +16,4 @@ export * from "./pushSubscriptions";
 export * from "./siteSettings";
 export * from "./dealerOffers";
 export * from "./notifications";
+export * from "./inspectionBookings";

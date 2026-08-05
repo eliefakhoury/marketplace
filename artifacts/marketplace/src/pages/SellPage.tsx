@@ -517,6 +517,7 @@ export default function SellPage() {
   const { mutate: initiateMobileMoney, isPending: boostPending } = useInitiateMobileMoneyPayment();
   useGetSiteSetting('sell-dialog-hero');
   const { data: technicianCitiesData } = useGetSiteSetting('mechanic_technician_cities', { query: { retry: false } as any });
+  const { data: inspectionFeeData }    = useGetSiteSetting('mechanic_inspection_fee',    { query: { retry: false } as any });
 
   const [step, setStep] = useState(1);
   const [identityVerified, setIdentityVerified] = useState(false);
@@ -541,6 +542,7 @@ export default function SellPage() {
   const hasDedicatedTechnician = sellerCity
     ? technicianCities.some(c => c.toLowerCase() === sellerCity.toLowerCase())
     : true;
+  const inspectionFee = Number((inspectionFeeData as any)?.value ?? 25000);
   const [features, setFeatures] = useState<string[]>([]);
   const toggleFeature = (key: string) =>
     setFeatures(f => f.includes(key) ? f.filter(x => x !== key) : [...f, key]);
@@ -559,6 +561,10 @@ export default function SellPage() {
   // ── Boost state (step 4) ────────────────────────────────────────────────
   const [wantsVehicleCheck,   setWantsVehicleCheck]   = useState<boolean | null>(null);
   const [wantsManagedService, setWantsManagedService] = useState<boolean | null>(null);
+  const [inspectionDate, setInspectionDate] = useState('');
+  const [inspectionTime, setInspectionTime] = useState('');
+  const [availableSlots, setAvailableSlots] = useState<{ time: string; available: boolean }[]>([]);
+  const [slotsLoading,   setSlotsLoading]   = useState(false);
   const [boostEnabled,  setBoostEnabled]  = useState(false);
   const [boostTypes,    setBoostTypes]    = useState<Set<'sponsored_banner' | 'top_category'>>(new Set(['sponsored_banner']));
   const [boostDays,     setBoostDays]     = useState<number>(7);
@@ -1268,51 +1274,129 @@ export default function SellPage() {
         {/* ══ STEP 5 — SERVICES ════════════════════════════════════════ */}
         {step === 5 && (
           <div className="space-y-4">
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 space-y-4">
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center flex-shrink-0">
-                  <Wrench className="w-6 h-6 text-blue-600" />
-                </div>
-                <div className="flex-1">
-                  <p className="font-semibold text-gray-900">Contrôle mécanique 18 points</p>
-                  <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-                    {hasDedicatedTechnician
-                      ? "L'un de nos techniciens dédiés se déplace directement chez vous pour inspecter votre véhicule et apposer un badge de certification visible sur votre annonce."
-                      : "Rendez-vous dans l'un de nos centres de contrôle agréés près de chez vous pour faire inspecter votre véhicule et obtenir un badge de certification visible sur votre annonce."}
-                  </p>
-                  {sellerCity && (
-                    <p className="text-xs text-blue-600 flex items-center gap-1 mt-1">
-                      <MapPin className="w-3 h-3" />
-                      {hasDedicatedTechnician ? `Technicien disponible à ${sellerCity}` : `Centre agréé disponible près de ${sellerCity}`}
-                    </p>
+            {(() => {
+              const today = new Date();
+              const minD = new Date(today); minD.setDate(today.getDate() + 1);
+              const maxD = new Date(today); maxD.setDate(today.getDate() + 30);
+              const minDate = minD.toISOString().split('T')[0];
+              const maxDate = maxD.toISOString().split('T')[0];
+              return (
+                <div className={`bg-white rounded-2xl border-2 shadow-sm p-6 space-y-4 transition-colors ${wantsVehicleCheck === true ? 'border-blue-400' : 'border-gray-200'}`}>
+                  <div className="flex items-start gap-4">
+                    <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center flex-shrink-0">
+                      <Wrench className="w-6 h-6 text-blue-600" />
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <p className="font-semibold text-gray-900">Contrôle mécanique 18 points</p>
+                        <span className="text-sm font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-3 py-0.5 whitespace-nowrap">
+                          {new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA
+                        </span>
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
+                        {hasDedicatedTechnician
+                          ? "L'un de nos techniciens dédiés se déplace directement chez vous."
+                          : "Rendez-vous dans l'un de nos centres de contrôle agréés près de chez vous."}
+                        {' '}Comprend un diagnostic complet au scanner OBD et couvre 18 points&nbsp;: moteur, freins, suspension, direction, transmission, pneumatiques, éclairage, carrosserie, liquides, climatisation et plus. Un badge de certification AutoMoto est apposé sur votre annonce.
+                      </p>
+                      {sellerCity && (
+                        <p className="text-xs text-blue-600 flex items-center gap-1 mt-1">
+                          <MapPin className="w-3 h-3" />
+                          {hasDedicatedTechnician ? `Technicien disponible à ${sellerCity}` : `Centre agréé disponible près de ${sellerCity}`}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => { setWantsVehicleCheck(true); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); }}
+                      className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
+                        wantsVehicleCheck === true
+                          ? 'border-blue-500 bg-blue-50 text-blue-700'
+                          : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                      }`}
+                    >
+                      Oui, je suis intéressé
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setWantsVehicleCheck(false); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); }}
+                      className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
+                        wantsVehicleCheck === false
+                          ? 'border-gray-400 bg-gray-100 text-gray-700'
+                          : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                      }`}
+                    >
+                      Non merci
+                    </button>
+                  </div>
+
+                  {wantsVehicleCheck === true && (
+                    <div className="border-t border-gray-100 pt-4 space-y-3">
+                      <p className="text-sm font-medium text-gray-800">Choisissez une date et un créneau</p>
+                      <input
+                        type="date"
+                        value={inspectionDate}
+                        min={minDate}
+                        max={maxDate}
+                        onChange={async e => {
+                          const d = e.target.value;
+                          setInspectionDate(d);
+                          setInspectionTime('');
+                          setAvailableSlots([]);
+                          if (!d) return;
+                          setSlotsLoading(true);
+                          try {
+                            const r = await fetch(`/api/inspection-slots?date=${d}`);
+                            const json = await r.json();
+                            setAvailableSlots(json.slots ?? []);
+                          } catch { setAvailableSlots([]); }
+                          finally { setSlotsLoading(false); }
+                        }}
+                        className="h-10 rounded-lg border border-gray-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300 w-full max-w-xs"
+                      />
+                      {inspectionDate && (
+                        slotsLoading ? (
+                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <Loader2 className="w-4 h-4 animate-spin" /> Vérification des disponibilités…
+                          </div>
+                        ) : availableSlots.length === 0 ? (
+                          <p className="text-sm text-red-500">Aucun créneau disponible ce jour — essayez une autre date.</p>
+                        ) : (
+                          <div className="flex flex-wrap gap-2">
+                            {availableSlots.map(({ time, available }) => (
+                              <button
+                                key={time}
+                                type="button"
+                                disabled={!available}
+                                onClick={() => setInspectionTime(time)}
+                                className={`px-4 py-2 rounded-xl text-sm font-semibold border-2 transition-all ${
+                                  !available
+                                    ? 'border-gray-100 bg-gray-50 text-gray-300 cursor-not-allowed'
+                                    : inspectionTime === time
+                                    ? 'border-blue-500 bg-blue-50 text-blue-700'
+                                    : 'border-gray-200 text-gray-700 hover:border-blue-300'
+                                }`}
+                              >
+                                {time}
+                              </button>
+                            ))}
+                          </div>
+                        )
+                      )}
+                      {inspectionDate && inspectionTime && (
+                        <p className="text-xs font-medium text-blue-700 flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Créneau sélectionné&nbsp;: {new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à {inspectionTime}
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
-              </div>
-              <div className="flex gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setWantsVehicleCheck(true)}
-                  className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
-                    wantsVehicleCheck === true
-                      ? 'border-blue-500 bg-blue-50 text-blue-700'
-                      : 'border-gray-200 text-gray-600 hover:border-gray-300'
-                  }`}
-                >
-                  Oui, je suis intéressé
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setWantsVehicleCheck(false)}
-                  className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
-                    wantsVehicleCheck === false
-                      ? 'border-gray-400 bg-gray-100 text-gray-700'
-                      : 'border-gray-200 text-gray-600 hover:border-gray-300'
-                  }`}
-                >
-                  Non merci
-                </button>
-              </div>
-            </div>
+              );
+            })()}
 
             <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 space-y-4">
               <div className="flex items-start gap-4">
@@ -1456,6 +1540,12 @@ export default function SellPage() {
                       </span>
                     </div>
                   )}
+                  {wantsVehicleCheck && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Contrôle mécanique 18 points{inspectionDate && inspectionTime ? ` — ${new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} à ${inspectionTime}` : ''}</span>
+                      <span className="font-semibold text-foreground">{new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA</span>
+                    </div>
+                  )}
                   {boostEnabled && Array.from(boostTypes).map(t => {
                     const opt = BOOST_OPTIONS.find(o => o.key === t)!;
                     const price = BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0;
@@ -1470,7 +1560,7 @@ export default function SellPage() {
                 <div className="border-t border-gray-200 px-5 py-3 flex items-center justify-between bg-gray-50">
                   <p className="font-semibold text-foreground">Total à payer</p>
                   <span className="text-lg font-bold text-foreground">
-                    {new Intl.NumberFormat('fr-FR').format((fee ?? 0) + (boostEnabled ? boostTotal : 0))} FCFA
+                    {new Intl.NumberFormat('fr-FR').format((fee ?? 0) + (boostEnabled ? boostTotal : 0) + (wantsVehicleCheck ? inspectionFee : 0))} FCFA
                   </span>
                 </div>
               </div>

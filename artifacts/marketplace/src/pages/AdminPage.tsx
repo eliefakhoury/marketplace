@@ -702,83 +702,188 @@ function ReportsPanel() {
 // ── Services tab ──────────────────────────────────────────────────────────────
 function ServicesPanel() {
   const { toast } = useToast();
-  const { data: current, refetch } = useGetSiteSetting('mechanic_technician_cities', { query: { retry: false } as any });
   const saveSetting = useAdminSaveSetting();
+
+  // ── Technician cities ────────────────────────────────────────────────────────
+  const { data: citiesData, refetch: refetchCities } = useGetSiteSetting('mechanic_technician_cities', { query: { retry: false } as any });
   const [cities, setCities] = React.useState('');
-
   React.useEffect(() => {
-    const val = (current as any)?.value;
+    const val = (citiesData as any)?.value;
     if (val !== undefined && cities === '') setCities(val);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [(current as any)?.value]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [(citiesData as any)?.value]);
+  const cityList: string[] = (cities || 'Abidjan').split(',').map((c: string) => c.trim()).filter(Boolean);
 
-  const currentList: string[] = (cities || 'Abidjan')
-    .split(',').map((c: string) => c.trim()).filter(Boolean);
-
-  function save() {
-    const normalized = currentList.join(', ');
-    saveSetting.mutate(
-      { params: { key: 'mechanic_technician_cities' }, data: { value: normalized } } as any,
-      {
-        onSuccess: () => {
-          refetch();
-          toast({ title: '✓ Villes enregistrées', description: `Techniciens dédiés : ${normalized}` });
-        },
-        onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
-      }
-    );
+  function saveCities() {
+    const normalized = cityList.join(', ');
+    saveSetting.mutate({ params: { key: 'mechanic_technician_cities' }, data: { value: normalized } } as any, {
+      onSuccess: () => { refetchCities(); toast({ title: '✓ Villes enregistrées' }); },
+      onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+    });
   }
-
-  function removeCity(city: string) {
-    setCities(currentList.filter(c => c !== city).join(', '));
-  }
-
+  function removeCity(city: string) { setCities(cityList.filter(c => c !== city).join(', ')); }
   function addCity(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key !== 'Enter') return;
     const val = (e.target as HTMLInputElement).value.trim();
-    if (!val || currentList.map(c => c.toLowerCase()).includes(val.toLowerCase())) return;
-    setCities([...currentList, val].join(', '));
+    if (!val || cityList.map(c => c.toLowerCase()).includes(val.toLowerCase())) return;
+    setCities([...cityList, val].join(', '));
     (e.target as HTMLInputElement).value = '';
   }
 
+  // ── Inspection fee ───────────────────────────────────────────────────────────
+  const { data: feeData, refetch: refetchFee } = useGetSiteSetting('mechanic_inspection_fee', { query: { retry: false } as any });
+  const [fee, setFee] = React.useState('');
+  React.useEffect(() => {
+    const val = (feeData as any)?.value;
+    if (val !== undefined && fee === '') setFee(val);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [(feeData as any)?.value]);
+
+  function saveFee() {
+    const v = fee.replace(/\s/g, '');
+    if (!v || isNaN(Number(v))) { toast({ title: 'Montant invalide', variant: 'destructive' }); return; }
+    saveSetting.mutate({ params: { key: 'mechanic_inspection_fee' }, data: { value: v } } as any, {
+      onSuccess: () => { refetchFee(); toast({ title: `✓ Tarif enregistré — ${new Intl.NumberFormat('fr-FR').format(Number(v))} FCFA` }); },
+      onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+    });
+  }
+
+  // ── Blocked slots ────────────────────────────────────────────────────────────
+  const { data: blockedData, refetch: refetchBlocked } = useGetSiteSetting('inspection_blocked_slots', { query: { retry: false } as any });
+  const [blockDate, setBlockDate] = React.useState('');
+  const [blockTime, setBlockTime] = React.useState('');
+  const ALL_SLOTS = ['08:00', '10:00', '12:00', '14:00', '16:00'];
+
+  const blockedSlots: { date: string; time: string }[] = React.useMemo(() => {
+    try { return JSON.parse((blockedData as any)?.value ?? '[]'); } catch { return []; }
+  }, [(blockedData as any)?.value]);
+
+  function addBlock() {
+    if (!blockDate || !blockTime) { toast({ title: 'Sélectionnez une date et un créneau', variant: 'destructive' }); return; }
+    const exists = blockedSlots.some(s => s.date === blockDate && s.time === blockTime);
+    if (exists) { toast({ title: 'Créneau déjà bloqué' }); return; }
+    const updated = [...blockedSlots, { date: blockDate, time: blockTime }];
+    saveSetting.mutate({ params: { key: 'inspection_blocked_slots' }, data: { value: JSON.stringify(updated) } } as any, {
+      onSuccess: () => { refetchBlocked(); toast({ title: `✓ Créneau bloqué — ${blockDate} à ${blockTime}` }); setBlockDate(''); setBlockTime(''); },
+      onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+    });
+  }
+
+  function removeBlock(date: string, time: string) {
+    const updated = blockedSlots.filter(s => !(s.date === date && s.time === time));
+    saveSetting.mutate({ params: { key: 'inspection_blocked_slots' }, data: { value: JSON.stringify(updated) } } as any, {
+      onSuccess: () => { refetchBlocked(); toast({ title: '✓ Créneau débloqué' }); },
+      onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+    });
+  }
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
+
+      {/* Inspection fee */}
       <div className="space-y-4">
+        <div>
+          <h2 className="text-base font-semibold flex items-center gap-2">
+            <Wrench className="w-4 h-4 text-blue-600" />
+            Tarif du contrôle mécanique
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Montant affiché au vendeur sur l'étape Services. Ajouté au total lors du paiement.
+            {feeData && <span className="ml-1.5 font-medium text-accent">Actuel : {new Intl.NumberFormat('fr-FR').format(Number((feeData as any).value ?? 0))} FCFA</span>}
+          </p>
+        </div>
+        <div className="flex items-center gap-3 max-w-xs">
+          <div className="relative flex-1">
+            <input
+              type="number"
+              min="0"
+              value={fee}
+              onChange={e => setFee(e.target.value)}
+              placeholder="25000"
+              className="w-full h-10 rounded-lg border border-gray-200 px-3 pr-14 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">FCFA</span>
+          </div>
+          <Button onClick={saveFee} disabled={saveSetting.isPending} className="gap-2 shrink-0">
+            {saveSetting.isPending ? <><Loader2 className="w-4 h-4 animate-spin" />…</> : 'Enregistrer'}
+          </Button>
+        </div>
+      </div>
+
+      {/* Technician cities */}
+      <div className="space-y-4 pt-6 border-t">
         <div>
           <h2 className="text-base font-semibold flex items-center gap-2">
             <MapPin className="w-4 h-4 text-blue-600" />
             Villes avec techniciens dédiés
           </h2>
           <p className="text-sm text-muted-foreground mt-1">
-            Dans ces villes, l'annonce du contrôle mécanique indiquera qu'un technicien AutoMoto se déplace chez le vendeur.
-            En dehors de ces villes, le vendeur est orienté vers un centre agréé.
+            Dans ces villes le vendeur est informé qu'un technicien se déplace chez lui. Ailleurs, il est orienté vers un centre agréé.
           </p>
         </div>
-
         <div className="flex flex-wrap gap-2">
-          {currentList.map(city => (
+          {cityList.map(city => (
             <span key={city} className="flex items-center gap-1.5 text-sm bg-blue-50 text-blue-700 border border-blue-200 rounded-full px-3 py-1 font-medium">
               {city}
               <button type="button" onClick={() => removeCity(city)} className="hover:text-red-600 transition-colors">×</button>
             </span>
           ))}
         </div>
-
         <div className="flex gap-3 max-w-sm">
-          <input
-            type="text"
-            placeholder="Ajouter une ville (Entrée)"
-            onKeyDown={addCity}
-            className="flex-1 h-10 rounded-lg border border-gray-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-          />
-          <Button onClick={save} disabled={saveSetting.isPending} className="gap-2 shrink-0">
+          <input type="text" placeholder="Ajouter une ville (Entrée)" onKeyDown={addCity}
+            className="flex-1 h-10 rounded-lg border border-gray-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+          <Button onClick={saveCities} disabled={saveSetting.isPending} className="gap-2 shrink-0">
             {saveSetting.isPending ? <><Loader2 className="w-4 h-4 animate-spin" />…</> : 'Enregistrer'}
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Appuyez sur <kbd className="px-1 py-0.5 rounded bg-gray-100 border text-xs">Entrée</kbd> pour ajouter une ville. Cliquez × pour la retirer. Cliquez Enregistrer pour appliquer.
+          Appuyez sur <kbd className="px-1 py-0.5 rounded bg-gray-100 border text-xs">Entrée</kbd> pour ajouter, × pour retirer, puis Enregistrer.
         </p>
       </div>
+
+      {/* Blocked slots */}
+      <div className="space-y-4 pt-6 border-t">
+        <div>
+          <h2 className="text-base font-semibold flex items-center gap-2">
+            <Clock className="w-4 h-4 text-orange-500" />
+            Créneaux bloqués
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Bloquez des créneaux spécifiques (jours fériés, indisponibilités). Ils n'apparaîtront pas dans le calendrier des vendeurs.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3 items-end">
+          <div>
+            <label className="block text-xs text-muted-foreground mb-1">Date</label>
+            <input type="date" value={blockDate} onChange={e => setBlockDate(e.target.value)}
+              className="h-10 rounded-lg border border-gray-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+          </div>
+          <div>
+            <label className="block text-xs text-muted-foreground mb-1">Créneau</label>
+            <select value={blockTime} onChange={e => setBlockTime(e.target.value)}
+              className="h-10 rounded-lg border border-gray-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 bg-white">
+              <option value="">-- heure --</option>
+              {ALL_SLOTS.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
+          <Button onClick={addBlock} disabled={saveSetting.isPending} variant="outline" className="gap-2 h-10">
+            {saveSetting.isPending ? <><Loader2 className="w-4 h-4 animate-spin" />…</> : 'Bloquer ce créneau'}
+          </Button>
+        </div>
+        {blockedSlots.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {[...blockedSlots].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)).map(s => (
+              <span key={`${s.date}-${s.time}`} className="flex items-center gap-1.5 text-sm bg-orange-50 text-orange-700 border border-orange-200 rounded-full px-3 py-1 font-medium">
+                {new Date(s.date + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} — {s.time}
+                <button type="button" onClick={() => removeBlock(s.date, s.time)} className="hover:text-red-600 transition-colors">×</button>
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground italic">Aucun créneau bloqué.</p>
+        )}
+      </div>
+
     </div>
   );
 }
