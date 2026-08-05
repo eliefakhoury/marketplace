@@ -1359,8 +1359,8 @@ export default function SellPage() {
                       onClick={() => { setWantsVehicleCheck(true); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); }}
                       className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                         wantsVehicleCheck === true
-                          ? 'border-blue-500 bg-blue-50 text-blue-700'
-                          : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                          ? 'border-amber-400 bg-amber-400 text-white'
+                          : 'border-gray-200 text-gray-600 hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700'
                       }`}
                     >
                       Oui, ajouter
@@ -1371,7 +1371,7 @@ export default function SellPage() {
                       className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                         wantsVehicleCheck === false
                           ? 'border-gray-400 bg-gray-100 text-gray-700'
-                          : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                          : 'border-gray-200 text-gray-600 hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700'
                       }`}
                     >
                       Non merci
