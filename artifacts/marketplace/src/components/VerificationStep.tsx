@@ -180,7 +180,7 @@ function CapturePanel({ title, hint, icon, facingMode, captured, onCaptured, act
           : 'border-gray-200 bg-white'
     }`}>
       <div className="px-3 py-2.5 border-b border-gray-100">
-        <p className="text-xs font-semibold">{title}</p>
+        <p className="text-sm font-semibold">{title}</p>
         <p className="text-[10px] text-muted-foreground mt-0.5 leading-snug">{hint}</p>
       </div>
 
@@ -220,7 +220,7 @@ function CapturePanel({ title, hint, icon, facingMode, captured, onCaptured, act
       ) : (
         <div className="flex flex-col items-center gap-3 px-3 py-5">
           {/* Icon illustration */}
-          <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gray-50 border border-gray-100 text-4xl select-none">
+          <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gray-200 border border-gray-200 text-4xl select-none">
             {icon}
           </div>
           {cameraError ? (
@@ -228,8 +228,8 @@ function CapturePanel({ title, hint, icon, facingMode, captured, onCaptured, act
               ⚠️ {cameraError}
             </p>
           ) : (
-            <Button type="button" variant="outline" size="sm" onClick={openCamera} className="w-full gap-1.5 h-8 text-xs">
-              <Camera className="w-3 h-3" /> Ouvrir la caméra
+            <Button type="button" variant="outline" size="sm" onClick={openCamera} className="w-full h-9">
+              <Camera className="w-4 h-4" />
             </Button>
           )}
         </div>
