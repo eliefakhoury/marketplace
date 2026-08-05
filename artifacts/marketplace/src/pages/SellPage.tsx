@@ -13,7 +13,7 @@ import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Zap, TrendingUp, ArrowRight, Building2, ShieldCheck, ScanLine } from 'lucide-react';
-import VerificationStep from '@/components/VerificationStep';
+import VerificationStep, { type VerificationStepHandle } from '@/components/VerificationStep';
 import VinScanner, { type VinDecodedData } from '@/components/VinScanner';
 
 const MAX_IMAGES = 10;
@@ -710,7 +710,15 @@ export default function SellPage() {
     setStep(s => Math.min(s + 1, TOTAL_STEPS));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const handleBack = () => { setStep(s => Math.max(s - 1, 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const verificationRef = useRef<VerificationStepHandle>(null);
+  const handleBack = () => {
+    if (step === 4 && verificationRef.current?.hasRole()) {
+      verificationRef.current.resetToRolePicker();
+      return;
+    }
+    setStep(s => Math.max(s - 1, 1));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleSubmit = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
@@ -1354,7 +1362,7 @@ export default function SellPage() {
 
         {/* ══ STEP 4 — VÉRIFICATION ════════════════════════════════════ */}
         {step === 4 && (
-          <VerificationStep onStatusChange={(canProceed) => setIdentityVerified(canProceed)} />
+          <VerificationStep ref={verificationRef} onStatusChange={(canProceed) => setIdentityVerified(canProceed)} />
         )}
 
       </div>

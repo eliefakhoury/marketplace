@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
   CheckCircle2, ShieldCheck, ShieldAlert, Loader2,
   Camera, RefreshCw, ChevronRight, AlertCircle, Clock,
@@ -16,6 +16,13 @@ interface CaptureState {
 
 interface Props {
   onStatusChange: (canProceed: boolean) => void;
+}
+
+export interface VerificationStepHandle {
+  /** True when a role has been chosen and the capture flow is active */
+  hasRole: () => boolean;
+  /** Reset back to the role-picker without going to the previous SellPage step */
+  resetToRolePicker: () => void;
 }
 
 // ── Camera capture hook ───────────────────────────────────────────────────────
@@ -241,7 +248,7 @@ function CapturePanel({ title, hint, icon, facingMode, captured, onCaptured, act
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export default function VerificationStep({ onStatusChange }: Props) {
+const VerificationStep = React.forwardRef(function VerificationStep({ onStatusChange }: Props, ref: React.ForwardedRef<VerificationStepHandle>) {
   const [phase, setPhase] = useState<Phase>('loading');
   const [sellerRole, setSellerRole] = useState<'owner' | 'representative' | null>(null);
   const [selfie, setSelfie] = useState<CaptureState>({ dataUrl: null });
@@ -347,6 +354,18 @@ export default function VerificationStep({ onStatusChange }: Props) {
     setPhase('selfie');
     onStatusChange(false);
   };
+
+  useImperativeHandle(ref, () => ({
+    hasRole: () => sellerRole !== null,
+    resetToRolePicker: () => {
+      setSellerRole(null);
+      setSelfie({ dataUrl: null });
+      setIdFront({ dataUrl: null });
+      setOwnerIdFront({ dataUrl: null });
+      setProcuration({ dataUrl: null });
+      setCarteGrise({ dataUrl: null });
+    },
+  }), [sellerRole]);
 
   // ── Already verified ──────────────────────────────────────────────────────
   if (phase === 'already_verified' || phase === 'verified') {
@@ -669,4 +688,6 @@ export default function VerificationStep({ onStatusChange }: Props) {
       )}
     </div>
   );
-}
+});
+
+export default VerificationStep;
