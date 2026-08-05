@@ -218,7 +218,7 @@ function CapturePanel({ title, hint, icon, facingMode, captured, onCaptured, act
           )}
         </div>
       ) : (
-        <div className="flex flex-col items-center gap-3 px-3 py-5">
+        <div className="flex flex-col items-center gap-3 px-3 py-5 bg-gray-100">
           {/* Icon illustration */}
           <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gray-200 border border-gray-200 text-4xl select-none">
             {icon}
