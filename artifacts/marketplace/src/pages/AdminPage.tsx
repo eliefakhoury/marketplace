@@ -923,6 +923,24 @@ function ServicesPanel() {
     });
   }
 
+  // ── Managed service fee ──────────────────────────────────────────────────────
+  const { data: managedFeeData, refetch: refetchManagedFee } = useGetSiteSetting('managed_service_fee', { query: { retry: false } as any });
+  const [managedFee, setManagedFee] = React.useState('');
+  React.useEffect(() => {
+    const val = (managedFeeData as any)?.value;
+    if (val !== undefined && managedFee === '') setManagedFee(val);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [(managedFeeData as any)?.value]);
+
+  function saveManagedFee() {
+    const v = managedFee.replace(/\s/g, '');
+    if (!v || isNaN(Number(v)) || Number(v) < 0 || Number(v) > 100) { toast({ title: 'Pourcentage invalide (0–100)', variant: 'destructive' }); return; }
+    saveSetting.mutate({ params: { key: 'managed_service_fee' }, data: { value: v } } as any, {
+      onSuccess: () => { refetchManagedFee(); toast({ title: `✓ Commission enregistrée — ${v} %` }); },
+      onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+    });
+  }
+
   // ── Blocked slots ────────────────────────────────────────────────────────────
   const { data: blockedData, refetch: refetchBlocked } = useGetSiteSetting('inspection_blocked_slots', { query: { retry: false } as any });
   const [blockDate, setBlockDate] = React.useState('');
@@ -980,6 +998,37 @@ function ServicesPanel() {
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">FCFA</span>
           </div>
           <Button onClick={saveFee} disabled={saveSetting.isPending} className="gap-2 shrink-0">
+            {saveSetting.isPending ? <><Loader2 className="w-4 h-4 animate-spin" />…</> : 'Enregistrer'}
+          </Button>
+        </div>
+      </div>
+
+      {/* Managed service fee */}
+      <div className="space-y-4 pt-6 border-t">
+        <div>
+          <h2 className="text-base font-semibold flex items-center gap-2">
+            <Handshake className="w-4 h-4 text-emerald-600" />
+            Commission du service conciergerie
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Pourcentage affiché au vendeur sur l'étape Services.
+            {managedFeeData && <span className="ml-1.5 font-medium text-accent">Actuel : {(managedFeeData as any).value ?? 5} %</span>}
+          </p>
+        </div>
+        <div className="flex items-center gap-3 max-w-xs">
+          <div className="relative flex-1">
+            <input
+              type="number"
+              min="0"
+              max="100"
+              value={managedFee}
+              onChange={e => setManagedFee(e.target.value)}
+              placeholder="5"
+              className="w-full h-10 rounded-lg border border-gray-200 px-3 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">%</span>
+          </div>
+          <Button onClick={saveManagedFee} disabled={saveSetting.isPending} className="gap-2 shrink-0">
             {saveSetting.isPending ? <><Loader2 className="w-4 h-4 animate-spin" />…</> : 'Enregistrer'}
           </Button>
         </div>

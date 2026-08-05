@@ -518,6 +518,7 @@ export default function SellPage() {
   useGetSiteSetting('sell-dialog-hero');
   const { data: technicianCitiesData } = useGetSiteSetting('mechanic_technician_cities',  { query: { retry: false } as any });
   const { data: inspectionFeeData }    = useGetSiteSetting('mechanic_inspection_fee',     { query: { retry: false } as any });
+  const { data: managedFeeData }       = useGetSiteSetting('managed_service_fee',          { query: { retry: false } as any });
   const { data: mechCardImgData }      = useGetSiteSetting('mechanic_check_card_image',   { query: { retry: false } as any });
   const { data: managedCardImgData }   = useGetSiteSetting('managed_service_card_image',  { query: { retry: false } as any });
 
@@ -544,7 +545,8 @@ export default function SellPage() {
   const hasDedicatedTechnician = sellerCity
     ? technicianCities.some(c => c.toLowerCase() === sellerCity.toLowerCase())
     : true;
-  const inspectionFee = Number((inspectionFeeData as any)?.value ?? 25000);
+  const inspectionFee    = Number((inspectionFeeData as any)?.value ?? 25000);
+  const managedServiceFee = Number((managedFeeData as any)?.value ?? 5);
   const mechCardImgUrl = (mechCardImgData as any)?.value
     ? `/api/storage/objects/${((mechCardImgData as any).value as string).replace(/^\/objects\//, '')}`
     : null;
@@ -1605,7 +1607,7 @@ export default function SellPage() {
                     </ul>
                   </div>
                 </div>
-                <p className="text-sm font-bold text-emerald-600">5 % de commission — uniquement si la vente est conclue</p>
+                <p className="text-sm font-bold text-emerald-600">{managedServiceFee} % de commission — uniquement si la vente est conclue</p>
                 <div className="flex gap-3">
                   <button
                     type="button"
