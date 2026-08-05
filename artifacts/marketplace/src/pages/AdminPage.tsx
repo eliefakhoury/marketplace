@@ -946,8 +946,12 @@ function ServicesPanel() {
   return (
     <div className="space-y-10">
 
-      {/* Card image */}
+      {/* Card images */}
       <MechCardImageUpload />
+
+      <div className="pt-6 border-t">
+        <ManagedCardImageUpload />
+      </div>
 
       {/* Inspection fee */}
       <div className="space-y-4 pt-6 border-t">
