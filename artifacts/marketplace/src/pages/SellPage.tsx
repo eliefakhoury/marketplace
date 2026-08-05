@@ -1607,7 +1607,7 @@ export default function SellPage() {
                     </ul>
                   </div>
                 </div>
-                <p className="text-sm font-bold text-emerald-600">{managedServiceFee} % de commission — uniquement si la vente est conclue</p>
+                <p className="text-sm font-bold text-emerald-600">Nos honoraires : {managedServiceFee} % de commission — uniquement si la vente est conclue</p>
                 <div className="flex gap-3">
                   <button
                     type="button"
