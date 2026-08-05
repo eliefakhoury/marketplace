@@ -1596,7 +1596,6 @@ export default function SellPage() {
                         "Documents légaux et transfert de propriété entièrement pris en charge",
                         "Paiement sécurisé garanti avant la remise du véhicule",
                         "Suivi administratif par des professionnels avec plus de 20 ans d'expérience dans le domaine",
-                        "Commission de 5 % uniquement si la vente est conclue",
                       ].map((item) => (
                         <li key={item} className="flex items-start gap-2 text-sm text-gray-600">
                           <Check className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" strokeWidth={3} />
@@ -1606,6 +1605,7 @@ export default function SellPage() {
                     </ul>
                   </div>
                 </div>
+                <p className="text-sm font-bold text-emerald-600">5 % de commission — uniquement si la vente est conclue</p>
                 <div className="flex gap-3">
                   <button
                     type="button"
