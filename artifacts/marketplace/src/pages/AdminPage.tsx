@@ -277,6 +277,15 @@ function AppearancePanel() {
           {uploading ? 'Upload en cours…' : heroUrl ? "Remplacer l'image" : 'Choisir une image'}
         </Button>
       </div>
+      {/* ── Card images ─────────────────────────────────────────────── */}
+      <div className="border-t pt-8 space-y-8">
+        <h3 className="font-semibold">Images des cartes Services</h3>
+        <MechCardImageUpload />
+        <div className="pt-6 border-t">
+          <ManagedCardImageUpload />
+        </div>
+      </div>
+
     </div>
   );
 }
@@ -946,13 +955,6 @@ function ServicesPanel() {
   return (
     <div className="space-y-10">
 
-      {/* Card images */}
-      <MechCardImageUpload />
-
-      <div className="pt-6 border-t">
-        <ManagedCardImageUpload />
-      </div>
-
       {/* Inspection fee */}
       <div className="space-y-4 pt-6 border-t">
         <div>
@@ -1112,7 +1114,7 @@ export default function AdminPage() {
               : 'border-transparent text-muted-foreground hover:text-foreground'
           }`}
         >
-          <Paintbrush className="w-4 h-4" />Apparence
+          <Paintbrush className="w-4 h-4" />Personnalisation
         </button>
         <button
           onClick={() => setTab('dealers')}
