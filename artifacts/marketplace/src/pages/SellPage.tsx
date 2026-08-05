@@ -1498,7 +1498,7 @@ export default function SellPage() {
                                     ${disabled
                                       ? 'text-gray-200 cursor-not-allowed'
                                       : isSelected
-                                      ? 'bg-gray-700 text-white'
+                                      ? 'bg-gray-400 text-white'
                                       : isToday
                                       ? 'border border-gray-300 text-gray-700 hover:bg-gray-100'
                                       : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
@@ -1535,7 +1535,7 @@ export default function SellPage() {
                                       ${!available
                                         ? 'border-gray-100 bg-gray-50 text-gray-300 cursor-not-allowed'
                                         : inspectionTime === time
-                                        ? 'border-gray-600 bg-gray-700 text-white'
+                                        ? 'border-gray-400 bg-gray-400 text-white'
                                         : 'border-gray-200 text-gray-700 hover:border-gray-300 hover:bg-gray-100'
                                       }`}
                                   >
@@ -1558,7 +1558,7 @@ export default function SellPage() {
                             <button
                               type="button"
                               onClick={() => setInspectionConfirmed(true)}
-                              className="w-full py-2.5 rounded-xl text-sm font-semibold bg-gray-700 text-white hover:bg-gray-800 transition-colors"
+                              className="w-full py-2.5 rounded-xl text-sm font-semibold bg-gray-400 text-white hover:bg-gray-500 transition-colors"
                             >
                               Confirmer le rendez-vous
                             </button>
