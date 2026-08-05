@@ -1302,7 +1302,7 @@ export default function SellPage() {
                             "2× plus de contacts sur votre annonce",
                             "Acheteurs rassurés — moins de négociation sur le prix",
                             hasDedicatedTechnician ? `Technicien qui se déplace chez vous à ${sellerCity}` : "Rendez-vous dans un centre agréé près de chez vous",
-                            "Diagnostic OBD complet — moteur, freins, suspension et plus",
+                            "Diagnostic OBD complet — contrôle 18 points (moteur, freins, suspension et plus)",
                             "Badge de certification AutoMoto affiché sur votre annonce",
                           ].map((item) => (
                             <li key={item} className="flex items-start gap-2 text-sm text-gray-600">
