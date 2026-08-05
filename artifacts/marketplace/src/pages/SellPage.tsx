@@ -18,18 +18,46 @@ import VinScanner, { type VinDecodedData } from '@/components/VinScanner';
 
 const MAX_IMAGES = 10;
 
-const PHOTO_SLOTS = [
-  { label: '3/4 avant droit' },
-  { label: '3/4 avant gauche' },
-  { label: 'Profil gauche' },
-  { label: 'Profil droit' },
-  { label: '3/4 arrière droit' },
-  { label: '3/4 arrière gauche' },
-  { label: 'Intérieur avant' },
-  { label: 'Tableau de bord' },
-  { label: 'Coffre' },
-  { label: 'Moteur' },
+// cx/cy = camera dot position in an 80×100 viewBox (car front = top, rear = bottom)
+// interior=true → camera is inside the car, no direction line
+const PHOTO_SLOTS: { label: string; cx: number; cy: number; interior?: boolean }[] = [
+  { label: '3/4 avant droit',    cx: 74, cy: 6  },
+  { label: '3/4 avant gauche',   cx: 6,  cy: 6  },
+  { label: 'Profil gauche',      cx: 2,  cy: 50 },
+  { label: 'Profil droit',       cx: 78, cy: 50 },
+  { label: '3/4 arrière droit',  cx: 74, cy: 94 },
+  { label: '3/4 arrière gauche', cx: 6,  cy: 94 },
+  { label: 'Intérieur avant',    cx: 40, cy: 40, interior: true },
+  { label: 'Tableau de bord',    cx: 40, cy: 28, interior: true },
+  { label: 'Coffre',             cx: 40, cy: 98 },
+  { label: 'Moteur',             cx: 40, cy: 2  },
 ];
+
+function CarSlotIcon({ cx, cy, interior }: { cx: number; cy: number; interior?: boolean }) {
+  const carCx = 40, carCy = 50;
+  return (
+    <svg viewBox="0 0 80 100" className="w-10 h-[3.1rem]" fill="none" aria-hidden>
+      {/* Wheels */}
+      <rect x="12" y="20" width="8" height="13" rx="2" fill="#e5e7eb" stroke="#d1d5db" strokeWidth="0.5"/>
+      <rect x="60" y="20" width="8" height="13" rx="2" fill="#e5e7eb" stroke="#d1d5db" strokeWidth="0.5"/>
+      <rect x="12" y="67" width="8" height="13" rx="2" fill="#e5e7eb" stroke="#d1d5db" strokeWidth="0.5"/>
+      <rect x="60" y="67" width="8" height="13" rx="2" fill="#e5e7eb" stroke="#d1d5db" strokeWidth="0.5"/>
+      {/* Body */}
+      <rect x="19" y="14" width="42" height="72" rx="8" fill="#f3f4f6" stroke="#d1d5db" strokeWidth="1"/>
+      {/* Windshields */}
+      <rect x="23" y="20" width="34" height="13" rx="3" fill="#e2e8f0"/>
+      <rect x="23" y="67" width="34" height="11" rx="3" fill="#e2e8f0"/>
+      {/* Direction line (exterior only) */}
+      {!interior && (
+        <line x1={cx} y1={cy} x2={carCx} y2={carCy}
+          stroke="#f59e0b" strokeWidth="1.2" strokeDasharray="3 2" opacity="0.55"/>
+      )}
+      {/* Camera dot */}
+      <circle cx={cx} cy={cy} r="4.5" fill="#f59e0b"/>
+      <circle cx={cx} cy={cy} r="2"   fill="white"/>
+    </svg>
+  );
+}
 const MAX_VIDEO_MB = 100;
 const TOTAL_STEPS = 5;
 
@@ -698,10 +726,10 @@ export default function SellPage() {
                       key={`slot-${i}`}
                       type="button"
                       onClick={() => imageInputRef.current?.click()}
-                      className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-accent/40 flex flex-col items-center justify-center gap-1.5 bg-gray-50 hover:bg-gray-100 transition-colors group"
+                      className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-amber-300 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-amber-50/40 transition-colors group"
                     >
-                      <Camera className="w-4 h-4 text-gray-300 group-hover:text-accent/60 transition-colors" />
-                      <span className="text-[9px] font-medium text-gray-400 group-hover:text-accent/70 text-center px-1 leading-tight transition-colors">
+                      <CarSlotIcon cx={slot.cx} cy={slot.cy} interior={slot.interior} />
+                      <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-amber-600 text-center px-1 leading-tight transition-colors">
                         {slot.label}
                       </span>
                     </button>
