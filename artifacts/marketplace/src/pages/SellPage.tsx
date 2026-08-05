@@ -1586,11 +1586,22 @@ export default function SellPage() {
                   <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center flex-shrink-0">
                     <Handshake className="w-6 h-6 text-emerald-600" />
                   </div>
-                  <div className="flex-1">
-                    <p className="font-semibold text-gray-900">Service de gestion complète</p>
-                    <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-                      AutoMoto prend en charge toutes les communications et transactions avec les acheteurs à votre place — visites, négociations, paiement sécurisé. Commission de <span className="font-semibold text-gray-800">5 %</span> uniquement en cas de vente conclue.
-                    </p>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-gray-900">AutoMoto gère votre vente à votre place</p>
+                    <ul className="mt-4 space-y-1.5">
+                      {[
+                        "Tous les messages acheteurs gérés dès le début, à votre place",
+                        "Visites et rendez-vous organisés par AutoMoto",
+                        "Négociations menées professionnellement en votre nom",
+                        "Paiement sécurisé garanti avant la remise du véhicule",
+                        "Commission de 5 % uniquement si la vente est conclue",
+                      ].map((item) => (
+                        <li key={item} className="flex items-start gap-2 text-sm text-gray-600">
+                          <Check className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" strokeWidth={3} />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 </div>
                 <div className="flex gap-3">
