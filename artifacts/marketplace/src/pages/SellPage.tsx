@@ -1367,8 +1367,8 @@ export default function SellPage() {
                         wantsVehicleCheck === true && inspectionConfirmed && inspectionDate && inspectionTime
                           ? 'border-gray-300 bg-gray-200 text-gray-600'
                           : wantsVehicleCheck === true
-                          ? 'border-amber-400 bg-amber-400 text-white'
-                          : 'border-gray-200 text-gray-600 hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700'
+                          ? 'border-amber-400 bg-amber-400 text-[#040e24]'
+                          : 'border-gray-200 text-gray-600 hover:border-amber-400 hover:bg-amber-400 hover:text-[#040e24]'
                       }`}
                     >
                       {wantsVehicleCheck === true && inspectionConfirmed && inspectionDate && inspectionTime ? 'Modifier' : 'Oui, ajouter'}
@@ -1378,8 +1378,8 @@ export default function SellPage() {
                       onClick={() => { setWantsVehicleCheck(false); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); }}
                       className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                         wantsVehicleCheck === false
-                          ? 'border-gray-400 bg-gray-100 text-gray-700'
-                          : 'border-gray-200 text-gray-600 hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700'
+                          ? 'border-amber-400 bg-amber-400 text-[#040e24]'
+                          : 'border-gray-200 text-gray-600 hover:border-amber-400 hover:bg-amber-400 hover:text-[#040e24]'
                       }`}
                     >
                       Non merci
