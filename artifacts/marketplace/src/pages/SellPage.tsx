@@ -1366,6 +1366,9 @@ export default function SellPage() {
             sellerRole={verificationRole}
             onSellerRoleChange={setVerificationRole}
             onStatusChange={(canProceed) => setIdentityVerified(canProceed)}
+            vehiclePhotoPaths={images
+              .filter((m) => m.status === 'done' && m.objectPath)
+              .map((m) => m.objectPath!)}
           />
         )}
 

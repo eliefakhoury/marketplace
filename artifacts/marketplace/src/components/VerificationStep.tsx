@@ -18,6 +18,7 @@ interface Props {
   onStatusChange: (canProceed: boolean) => void;
   sellerRole: 'owner' | 'representative' | null;
   onSellerRoleChange: (role: 'owner' | 'representative' | null) => void;
+  vehiclePhotoPaths?: string[];
 }
 
 // ── Camera capture hook ───────────────────────────────────────────────────────
@@ -92,6 +93,7 @@ async function submitVerification(payload: {
   mode?: 'owner' | 'representative';
   ownerIdFront?: string;
   procuration?: string;
+  vehiclePhotoPaths?: string[];
 }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 35_000);
@@ -243,7 +245,7 @@ function CapturePanel({ title, hint, icon, facingMode, captured, onCaptured, act
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export default function VerificationStep({ onStatusChange, sellerRole, onSellerRoleChange }: Props) {
+export default function VerificationStep({ onStatusChange, sellerRole, onSellerRoleChange, vehiclePhotoPaths }: Props) {
   const [phase, setPhase] = useState<Phase>('loading');
 
   const [selfie, setSelfie] = useState<CaptureState>({ dataUrl: null });
@@ -307,6 +309,7 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
           ownerIdFront: ownerIdFront.dataUrl!,
           procuration: procuration.dataUrl!,
         }),
+        ...(vehiclePhotoPaths?.length && { vehiclePhotoPaths }),
       });
       if (result.verified) {
         setVerifiedName(result.verifiedName ?? null);

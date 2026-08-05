@@ -7,9 +7,15 @@ import {
   compareFaces,
   extractIdCardName,
   extractCarteGriseName,
+  extractPlateNumber,
+  detectPlatesInPhoto,
+  normalizePlate,
 } from "../lib/awsVerification";
+import { ObjectStorageService } from "../lib/objectStorage";
 import { fuzzyNameMatch } from "../lib/idAnalyzer";
 import pino from "pino";
+
+const objectStorageService = new ObjectStorageService();
 
 const logger = pino();
 const router = Router();
@@ -56,7 +62,7 @@ router.post(
       return;
     }
 
-    const { selfie, idFront, carteGrise, mode, ownerIdFront, procuration } = req.body as {
+    const { selfie, idFront, carteGrise, mode, ownerIdFront, procuration, vehiclePhotoPaths } = req.body as {
       selfie?: string;
       idFront?: string;
       idBack?: string;
@@ -64,6 +70,7 @@ router.post(
       mode?: 'owner' | 'representative';
       ownerIdFront?: string;
       procuration?: string;
+      vehiclePhotoPaths?: string[];
     };
 
     const isRepresentative = mode === 'representative';
@@ -171,7 +178,52 @@ router.post(
       return;
     }
 
-    // ── Step 4: cross-check names ────────────────────────────────────────────
+    // ── Step 4: plate number cross-check (best-effort, soft-fail) ───────────
+    let plateFromCg = "";
+    let photoPlates: string[] = [];
+    try {
+      const paths = (vehiclePhotoPaths ?? []).slice(0, 3); // check up to 3 photos
+      [plateFromCg, ...photoPlates] = await Promise.all([
+        extractPlateNumber(carteGrise),
+        ...paths.map(async (objectPath) => {
+          try {
+            const file = await objectStorageService.getObjectEntityFile(objectPath);
+            const response = await objectStorageService.downloadObject(file);
+            const buf = Buffer.from(await response.arrayBuffer());
+            const plates = await detectPlatesInPhoto(buf);
+            return plates;
+          } catch {
+            return [] as string[];
+          }
+        }),
+      ]);
+    } catch (err) {
+      logger.warn({ err }, "Plate check failed — skipping");
+    }
+
+    const allPhotoPlates = (photoPlates as (string | string[])[]).flat() as string[];
+    if (
+      plateFromCg &&
+      allPhotoPlates.length > 0 &&
+      !allPhotoPlates.some((p) => p === plateFromCg || normalizePlate(p) === plateFromCg)
+    ) {
+      logger.warn({ userId: user.id, plateFromCg, allPhotoPlates }, "Plate mismatch");
+      res.json({
+        verified: false,
+        reason: "plate_mismatch",
+        message:
+          `La plaque d'immatriculation sur la carte grise (${plateFromCg}) ne correspond pas ` +
+          `à la plaque visible sur les photos du véhicule. Vérifiez que les photos correspondent bien à votre véhicule.`,
+      });
+      return;
+    }
+
+    logger.info(
+      { userId: user.id, plateFromCg, photoPlates: allPhotoPlates },
+      "Plate check passed"
+    );
+
+    // ── Step 5: cross-check names ────────────────────────────────────────────
     const nameMatch = !idName || fuzzyNameMatch(idName, cgName);
 
     if (!nameMatch) {
@@ -188,7 +240,7 @@ router.post(
       return;
     }
 
-    // ── Step 5: representative mode — route to pending review ───────────────
+    // ── Step 6: representative mode — route to pending review ───────────────
     // Procuration must be reviewed manually; automatic checks are done.
     if (isRepresentative) {
       logger.info({ userId: user.id, idName, cgName }, "Representative verification — routing to pending review");
@@ -212,7 +264,7 @@ router.post(
       return;
     }
 
-    // ── Step 6: owner mode — mark user verified ──────────────────────────────
+    // ── Step 7: owner mode — mark user verified ──────────────────────────────
     const verifiedName = idName || user.name || "Vérifié";
     try {
       await db

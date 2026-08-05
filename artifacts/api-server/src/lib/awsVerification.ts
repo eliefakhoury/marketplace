@@ -1,6 +1,7 @@
 import {
   RekognitionClient,
   CompareFacesCommand,
+  DetectTextCommand,
 } from "@aws-sdk/client-rekognition";
 import {
   TextractClient,
@@ -115,6 +116,62 @@ export async function extractIdCardName(idCard: string): Promise<string> {
 
   if (!lastName && !firstName) return "";
   return [lastName, firstName].filter(Boolean).join(" ").trim();
+}
+
+/** Normalise a plate string for comparison: uppercase, strip spaces/dashes/dots. */
+export function normalizePlate(raw: string): string {
+  return raw.toUpperCase().replace(/[\s\-\.]/g, "");
+}
+
+/**
+ * Extract the vehicle registration number from a carte grise using Textract.
+ * Field "A" = immatriculation on both French mainland and Ivorian documents.
+ */
+export async function extractPlateNumber(carteGrise: string): Promise<string> {
+  const lines = await textractLines(carteGrise);
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i].trim();
+
+    // "A XXXXX" or "A: XXXXX" — the immatriculation field code
+    const aField = raw.match(/^A[:\s]+(.+)/i);
+    if (aField) {
+      const candidate = aField[1].trim();
+      // Must be plate-like: 4–12 chars, mostly alphanumeric
+      if (/^[A-Z0-9\-\s]{4,12}$/i.test(candidate)) return normalizePlate(candidate);
+    }
+
+    // "IMMATRICULATION …" label (some Ivorian docs spell it out)
+    if (/^IMMATRICULATION\b/i.test(raw)) {
+      const inline = raw.replace(/^IMMATRICULATION[:\s]*/i, "").trim();
+      if (inline) return normalizePlate(inline);
+      if (i + 1 < lines.length) return normalizePlate(lines[i + 1].trim());
+    }
+  }
+
+  return "";
+}
+
+/**
+ * Detect licence-plate-like text strings in a natural vehicle photo using
+ * Rekognition DetectText (designed for scene text, not scanned documents).
+ * Returns all candidate plate strings, normalised, sorted by confidence.
+ */
+export async function detectPlatesInPhoto(photoBytes: Buffer): Promise<string[]> {
+  const res = await getRekognition().send(
+    new DetectTextCommand({ Image: { Bytes: photoBytes } })
+  );
+
+  return (res.TextDetections ?? [])
+    .filter(
+      (d) =>
+        d.Type === "LINE" &&
+        (d.Confidence ?? 0) >= 60 &&
+        // Plate-shaped: 4–12 chars, alphanumeric + dashes/spaces
+        /^[A-Z0-9][\w\s\-]{2,10}[A-Z0-9]$/i.test((d.DetectedText ?? "").trim())
+    )
+    .sort((a, b) => (b.Confidence ?? 0) - (a.Confidence ?? 0))
+    .map((d) => normalizePlate(d.DetectedText!.trim()));
 }
 
 /**
