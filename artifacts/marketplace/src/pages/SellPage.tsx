@@ -1297,7 +1297,7 @@ export default function SellPage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-gray-900">Vendez 2× plus vite avec le badge AutoMoto ✓</p>
-                        <ul className="mt-2 space-y-1.5">
+                        <ul className="mt-4 space-y-1.5">
                           {[
                             "2× plus de contacts sur votre annonce",
                             "Acheteurs rassurés — moins de négociation sur le prix",
