@@ -119,9 +119,11 @@ interface CapturePanelProps {
   facingMode: 'user' | 'environment';
   captured: CaptureState;
   onCaptured: (dataUrl: string) => void;
+  active?: boolean;
+  disabled?: boolean;
 }
 
-function CapturePanel({ title, hint, facingMode, captured, onCaptured }: CapturePanelProps) {
+function CapturePanel({ title, hint, facingMode, captured, onCaptured, active, disabled }: CapturePanelProps) {
   const { videoRef, ready, cameraError, startCamera, stopCamera, capture } = useCameraCapture(facingMode);
   const [cameraOpen, setCameraOpen] = useState(false);
 
@@ -147,7 +149,7 @@ function CapturePanel({ title, hint, facingMode, captured, onCaptured }: Capture
   // If already captured — show preview
   if (captured.dataUrl) {
     return (
-      <div className="rounded-xl border border-green-200 bg-green-50/60 overflow-hidden">
+      <div className={`rounded-xl border overflow-hidden ${disabled ? 'opacity-40 pointer-events-none' : 'border-green-200 bg-green-50/60'}`}>
         <div className="flex items-center gap-3 px-4 py-3 border-b border-green-200">
           <CheckCircle2 className="w-4 h-4 text-green-500 flex-shrink-0" />
           <span className="text-sm font-medium text-green-800">{title}</span>
@@ -169,10 +171,16 @@ function CapturePanel({ title, hint, facingMode, captured, onCaptured }: Capture
   }
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">
-      <div className="px-4 py-3 border-b border-gray-100">
-        <p className="text-sm font-semibold">{title}</p>
-        <p className="text-[11px] text-muted-foreground mt-0.5">{hint}</p>
+    <div className={`rounded-xl border overflow-hidden transition-all ${
+      disabled
+        ? 'border-gray-100 bg-gray-50 opacity-40 pointer-events-none'
+        : active
+          ? 'border-amber-400 bg-white ring-2 ring-amber-200'
+          : 'border-gray-200 bg-white'
+    }`}>
+      <div className="px-3 py-2.5 border-b border-gray-100">
+        <p className="text-xs font-semibold">{title}</p>
+        <p className="text-[10px] text-muted-foreground mt-0.5 leading-snug">{hint}</p>
       </div>
 
       {cameraOpen ? (
@@ -567,60 +575,66 @@ export default function VerificationStep({ onStatusChange }: Props) {
             ))}
           </div>
 
+          {/* ── All panels side-by-side in a grid ── */}
           <div className="px-6 py-4 space-y-3">
-            {/* 1. Selfie */}
-            <CapturePanel
-              title="1. Selfie — votre visage"
-              hint="Regardez la caméra, visage bien éclairé, sans lunettes de soleil"
-              facingMode="user"
-              captured={selfie}
-              onCaptured={(dataUrl) => setSelfie({ dataUrl: dataUrl || null })}
-            />
-
-            {/* 2. Your ID card */}
-            {selfie.dataUrl && (
+            <div className={`grid gap-3 ${sellerRole === 'representative' ? 'grid-cols-3' : 'grid-cols-3'}`}>
+              {/* 1. Selfie */}
               <CapturePanel
-                title={sellerRole === 'representative' ? "2. Votre pièce d'identité — recto" : "2. Pièce d'identité — recto"}
-                hint="CNI, passeport ou permis de conduire (côté avec votre photo)"
+                title="Selfie"
+                hint="Visage bien éclairé, sans lunettes de soleil"
+                facingMode="user"
+                active={captureStep === 'selfie'}
+                captured={selfie}
+                onCaptured={(dataUrl) => setSelfie({ dataUrl: dataUrl || null })}
+              />
+
+              {/* 2. Your ID */}
+              <CapturePanel
+                title={sellerRole === 'representative' ? 'Votre CNI' : 'Pièce d\'identité'}
+                hint="CNI, passeport ou permis (côté photo)"
                 facingMode="environment"
+                active={captureStep === 'id'}
+                disabled={!selfie.dataUrl}
                 captured={idFront}
                 onCaptured={(dataUrl) => setIdFront({ dataUrl: dataUrl || null })}
               />
-            )}
 
-            {/* 3. Owner's ID — representative only */}
-            {sellerRole === 'representative' && idFront.dataUrl && (
-              <CapturePanel
-                title="3. Pièce d'identité du propriétaire — recto"
-                hint="CNI ou passeport du propriétaire inscrit sur la carte grise"
-                facingMode="environment"
-                captured={ownerIdFront}
-                onCaptured={(dataUrl) => setOwnerIdFront({ dataUrl: dataUrl || null })}
-              />
-            )}
+              {sellerRole === 'representative' ? (
+                <>
+                  {/* 3. Owner's ID */}
+                  <CapturePanel
+                    title="CNI propriétaire"
+                    hint="CNI ou passeport du propriétaire"
+                    facingMode="environment"
+                    active={captureStep === 'ownerID'}
+                    disabled={!idFront.dataUrl}
+                    captured={ownerIdFront}
+                    onCaptured={(dataUrl) => setOwnerIdFront({ dataUrl: dataUrl || null })}
+                  />
+                  {/* 4. Procuration */}
+                  <CapturePanel
+                    title="Procuration"
+                    hint="Document signé par le propriétaire"
+                    facingMode="environment"
+                    active={captureStep === 'procuration'}
+                    disabled={!ownerIdFront.dataUrl}
+                    captured={procuration}
+                    onCaptured={(dataUrl) => setProcuration({ dataUrl: dataUrl || null })}
+                  />
+                </>
+              ) : null}
 
-            {/* 4. Procuration — representative only */}
-            {sellerRole === 'representative' && ownerIdFront.dataUrl && (
+              {/* Carte grise */}
               <CapturePanel
-                title="4. Procuration signée"
-                hint="Document signé par le propriétaire vous autorisant à vendre le véhicule"
+                title="Carte grise"
+                hint="Au nom du propriétaire"
                 facingMode="environment"
-                captured={procuration}
-                onCaptured={(dataUrl) => setProcuration({ dataUrl: dataUrl || null })}
-              />
-            )}
-
-            {/* Carte grise — owner: after ID; representative: after procuration */}
-            {((sellerRole === 'owner' && idFront.dataUrl) ||
-              (sellerRole === 'representative' && procuration.dataUrl)) && (
-              <CapturePanel
-                title={`${sellerRole === 'representative' ? '5' : '3'}. Carte grise du véhicule`}
-                hint="La carte grise doit être au nom du propriétaire"
-                facingMode="environment"
+                active={captureStep === 'carteGrise'}
+                disabled={sellerRole === 'owner' ? !idFront.dataUrl : !procuration.dataUrl}
                 captured={carteGrise}
                 onCaptured={(dataUrl) => setCarteGrise({ dataUrl: dataUrl || null })}
               />
-            )}
+            </div>
 
             {/* Submit */}
             {allCaptured && (
