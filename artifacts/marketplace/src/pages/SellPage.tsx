@@ -434,9 +434,9 @@ function StepIndicator({ current }: { current: number }) {
             <div className="flex flex-col items-center gap-1">
               <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-all border-2 ${
                 done
-                  ? 'bg-accent border-accent text-accent-foreground'
+                  ? 'bg-blue-100 border-blue-300 text-blue-600'
                   : active
-                  ? 'bg-foreground border-foreground text-background'
+                  ? 'bg-amber-400 border-amber-400 text-white'
                   : 'bg-background border-gray-200 text-muted-foreground'
               }`}>
                 {done ? (
@@ -447,12 +447,12 @@ function StepIndicator({ current }: { current: number }) {
                   <Icon className="w-4 h-4" />
                 )}
               </div>
-              <span className={`text-xs font-medium whitespace-nowrap ${active ? 'text-foreground' : done ? 'text-accent' : 'text-muted-foreground'}`}>
+              <span className={`text-xs font-medium whitespace-nowrap ${active ? 'text-amber-500' : done ? 'text-blue-500' : 'text-muted-foreground'}`}>
                 {s.label}
               </span>
             </div>
             {i < STEPS.length - 1 && (
-              <div className={`h-0.5 flex-1 mx-3 mb-4 transition-all ${current > s.n ? 'bg-accent' : 'bg-gray-200'}`} />
+              <div className={`h-0.5 flex-1 mx-3 mb-4 transition-all ${current > s.n ? 'bg-blue-300' : 'bg-gray-200'}`} />
             )}
           </React.Fragment>
         );
