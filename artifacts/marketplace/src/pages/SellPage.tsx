@@ -565,6 +565,9 @@ export default function SellPage() {
   const [inspectionTime, setInspectionTime] = useState('');
   const [availableSlots, setAvailableSlots] = useState<{ time: string; available: boolean }[]>([]);
   const [slotsLoading,   setSlotsLoading]   = useState(false);
+  const [calendarMonth,  setCalendarMonth]  = useState<{ year: number; month: number }>(() => {
+    const d = new Date(); return { year: d.getFullYear(), month: d.getMonth() };
+  });
   const [boostEnabled,  setBoostEnabled]  = useState(false);
   const [boostTypes,    setBoostTypes]    = useState<Set<'sponsored_banner' | 'top_category'>>(new Set(['sponsored_banner']));
   const [boostDays,     setBoostDays]     = useState<number>(7);
@@ -1333,67 +1336,157 @@ export default function SellPage() {
                     </button>
                   </div>
 
-                  {wantsVehicleCheck === true && (
-                    <div className="border-t border-gray-100 pt-4 space-y-3">
-                      <p className="text-sm font-medium text-gray-800">Choisissez une date et un créneau</p>
-                      <input
-                        type="date"
-                        value={inspectionDate}
-                        min={minDate}
-                        max={maxDate}
-                        onChange={async e => {
-                          const d = e.target.value;
-                          setInspectionDate(d);
-                          setInspectionTime('');
-                          setAvailableSlots([]);
-                          if (!d) return;
-                          setSlotsLoading(true);
-                          try {
-                            const r = await fetch(`/api/inspection-slots?date=${d}`);
-                            const json = await r.json();
-                            setAvailableSlots(json.slots ?? []);
-                          } catch { setAvailableSlots([]); }
-                          finally { setSlotsLoading(false); }
-                        }}
-                        className="h-10 rounded-lg border border-gray-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300 w-full max-w-xs"
-                      />
-                      {inspectionDate && (
-                        slotsLoading ? (
-                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                            <Loader2 className="w-4 h-4 animate-spin" /> Vérification des disponibilités…
+                  {wantsVehicleCheck === true && (() => {
+                    const { year, month } = calendarMonth;
+                    const firstDow = new Date(year, month, 1).getDay(); // 0=Sun
+                    const offset   = (firstDow + 6) % 7;               // Mon-first: Sun→6
+                    const daysInMonth = new Date(year, month + 1, 0).getDate();
+                    const cells: (number | null)[] = [
+                      ...Array(offset).fill(null),
+                      ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+                    ];
+                    const todayMidnight = new Date(); todayMidnight.setHours(0,0,0,0);
+                    const minTs = todayMidnight.getTime() + 86400000;
+                    const maxTs = todayMidnight.getTime() + 30 * 86400000;
+                    const DAY_LABELS = ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+                    const MONTH_NAMES = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+
+                    const prevMonth = () => setCalendarMonth(m => {
+                      const d = new Date(m.year, m.month - 1, 1);
+                      return { year: d.getFullYear(), month: d.getMonth() };
+                    });
+                    const nextMonth = () => setCalendarMonth(m => {
+                      const d = new Date(m.year, m.month + 1, 1);
+                      return { year: d.getFullYear(), month: d.getMonth() };
+                    });
+
+                    const canGoPrev = new Date(year, month, 1).getTime() > new Date(todayMidnight.getFullYear(), todayMidnight.getMonth(), 1).getTime();
+                    const canGoNext = new Date(year, month + 1, 1).getTime() <= new Date(todayMidnight.getFullYear(), todayMidnight.getMonth() + 1, 1).getTime();
+
+                    async function pickDay(day: number) {
+                      const d = new Date(year, month, day);
+                      const iso = d.toISOString().split('T')[0];
+                      setInspectionDate(iso);
+                      setInspectionTime('');
+                      setAvailableSlots([]);
+                      setSlotsLoading(true);
+                      try {
+                        const r = await fetch(`/api/inspection-slots?date=${iso}`);
+                        const json = await r.json();
+                        setAvailableSlots(json.slots ?? []);
+                      } catch { setAvailableSlots([]); }
+                      finally { setSlotsLoading(false); }
+                    }
+
+                    return (
+                      <div className="border-t border-gray-100 pt-4 space-y-4">
+                        <p className="text-sm font-semibold text-gray-800">Choisissez une date et un créneau</p>
+
+                        {/* Calendar */}
+                        <div className="rounded-2xl border border-gray-200 overflow-hidden">
+                          {/* Month header */}
+                          <div className="flex items-center justify-between px-4 py-3 bg-gray-50 border-b border-gray-200">
+                            <button type="button" onClick={prevMonth} disabled={!canGoPrev}
+                              className={`w-8 h-8 flex items-center justify-center rounded-lg transition-colors ${canGoPrev ? 'hover:bg-gray-200 text-gray-700' : 'text-gray-300 cursor-not-allowed'}`}>
+                              <ChevronLeft className="w-4 h-4" />
+                            </button>
+                            <span className="text-sm font-semibold text-gray-900">{MONTH_NAMES[month]} {year}</span>
+                            <button type="button" onClick={nextMonth} disabled={!canGoNext}
+                              className={`w-8 h-8 flex items-center justify-center rounded-lg transition-colors ${canGoNext ? 'hover:bg-gray-200 text-gray-700' : 'text-gray-300 cursor-not-allowed'}`}>
+                              <ChevronRight className="w-4 h-4" />
+                            </button>
                           </div>
-                        ) : availableSlots.length === 0 ? (
-                          <p className="text-sm text-red-500">Aucun créneau disponible ce jour — essayez une autre date.</p>
-                        ) : (
-                          <div className="flex flex-wrap gap-2">
-                            {availableSlots.map(({ time, available }) => (
-                              <button
-                                key={time}
-                                type="button"
-                                disabled={!available}
-                                onClick={() => setInspectionTime(time)}
-                                className={`px-4 py-2 rounded-xl text-sm font-semibold border-2 transition-all ${
-                                  !available
-                                    ? 'border-gray-100 bg-gray-50 text-gray-300 cursor-not-allowed'
-                                    : inspectionTime === time
-                                    ? 'border-blue-500 bg-blue-50 text-blue-700'
-                                    : 'border-gray-200 text-gray-700 hover:border-blue-300'
-                                }`}
-                              >
-                                {time}
-                              </button>
+
+                          {/* Day-of-week headers */}
+                          <div className="grid grid-cols-7 border-b border-gray-100">
+                            {DAY_LABELS.map(l => (
+                              <div key={l} className="py-2 text-center text-xs font-semibold text-muted-foreground">{l}</div>
                             ))}
                           </div>
-                        )
-                      )}
-                      {inspectionDate && inspectionTime && (
-                        <p className="text-xs font-medium text-blue-700 flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          Créneau sélectionné&nbsp;: {new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à {inspectionTime}
-                        </p>
-                      )}
-                    </div>
-                  )}
+
+                          {/* Day cells */}
+                          <div className="grid grid-cols-7 p-2 gap-1">
+                            {cells.map((day, idx) => {
+                              if (!day) return <div key={`e${idx}`} />;
+                              const ts  = new Date(year, month, day).getTime();
+                              const dow = (idx) % 7; // 0=Mon … 6=Sun
+                              const isSunday  = dow === 6;
+                              const isPast    = ts < minTs;
+                              const isFuture  = ts > maxTs;
+                              const disabled  = isSunday || isPast || isFuture;
+                              const iso       = new Date(year, month, day).toISOString().split('T')[0];
+                              const isSelected = iso === inspectionDate;
+                              const isToday    = ts === todayMidnight.getTime();
+                              return (
+                                <button
+                                  key={day}
+                                  type="button"
+                                  disabled={disabled}
+                                  onClick={() => pickDay(day)}
+                                  className={`aspect-square flex items-center justify-center rounded-xl text-sm font-medium transition-all
+                                    ${disabled
+                                      ? 'text-gray-200 cursor-not-allowed'
+                                      : isSelected
+                                      ? 'bg-blue-600 text-white shadow-sm'
+                                      : isToday
+                                      ? 'border-2 border-blue-300 text-blue-700 hover:bg-blue-50'
+                                      : 'text-gray-700 hover:bg-blue-50 hover:text-blue-700'
+                                    }`}
+                                >
+                                  {day}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Time slots */}
+                        {inspectionDate && (
+                          <div className="space-y-2">
+                            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                              Créneaux disponibles — {new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+                            </p>
+                            {slotsLoading ? (
+                              <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
+                                <Loader2 className="w-4 h-4 animate-spin" /> Chargement…
+                              </div>
+                            ) : availableSlots.length === 0 ? (
+                              <p className="text-sm text-red-500">Aucun créneau disponible ce jour — choisissez une autre date.</p>
+                            ) : (
+                              <div className="grid grid-cols-5 gap-2">
+                                {availableSlots.map(({ time, available }) => (
+                                  <button
+                                    key={time}
+                                    type="button"
+                                    disabled={!available}
+                                    onClick={() => setInspectionTime(time)}
+                                    className={`py-2.5 rounded-xl text-sm font-semibold border-2 transition-all text-center
+                                      ${!available
+                                        ? 'border-gray-100 bg-gray-50 text-gray-300 cursor-not-allowed'
+                                        : inspectionTime === time
+                                        ? 'border-blue-500 bg-blue-600 text-white'
+                                        : 'border-gray-200 text-gray-700 hover:border-blue-300 hover:bg-blue-50'
+                                      }`}
+                                  >
+                                    {time}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {inspectionDate && inspectionTime && (
+                          <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-xl px-4 py-3">
+                            <CheckCircle2 className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                            <p className="text-sm font-medium text-blue-800">
+                              Rendez-vous confirmé&nbsp;: {new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à {inspectionTime}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })()}
