@@ -585,7 +585,7 @@ export default function VerificationStep({ onStatusChange }: Props) {
           </div>
 
           {/* ── All panels side-by-side in a grid ── */}
-          <div className="px-6 py-4 space-y-3">
+          <div className="px-6 pt-4 pb-7 space-y-3">
             <div className={`grid gap-3 ${sellerRole === 'representative' ? 'grid-cols-3' : 'grid-cols-3'}`}>
               {/* 1. Selfie */}
               <CapturePanel
