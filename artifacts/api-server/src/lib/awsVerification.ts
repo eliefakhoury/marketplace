@@ -118,9 +118,17 @@ export async function extractIdCardName(idCard: string): Promise<string> {
   return [lastName, firstName].filter(Boolean).join(" ").trim();
 }
 
-/** Normalise a plate string for comparison: uppercase, strip spaces/dashes/dots. */
+/**
+ * Normalise a plate string for comparison: uppercase, strip spaces/dashes/dots.
+ * "CI 1234 AB", "CI-1234-AB", and "CI1234AB" all normalise to "CI1234AB".
+ */
 export function normalizePlate(raw: string): string {
   return raw.toUpperCase().replace(/[\s\-\.]/g, "");
+}
+
+/** Return true if two plate strings refer to the same plate, ignoring spaces/dashes. */
+export function platesMatch(a: string, b: string): boolean {
+  return normalizePlate(a) === normalizePlate(b);
 }
 
 /**

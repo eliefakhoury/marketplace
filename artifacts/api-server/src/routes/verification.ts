@@ -9,7 +9,7 @@ import {
   extractCarteGriseName,
   extractPlateNumber,
   detectPlatesInPhoto,
-  normalizePlate,
+  platesMatch,
 } from "../lib/awsVerification";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { fuzzyNameMatch } from "../lib/idAnalyzer";
@@ -205,7 +205,7 @@ router.post(
     if (
       plateFromCg &&
       allPhotoPlates.length > 0 &&
-      !allPhotoPlates.some((p) => p === plateFromCg || normalizePlate(p) === plateFromCg)
+      !allPhotoPlates.some((p) => platesMatch(p, plateFromCg))
     ) {
       logger.warn({ userId: user.id, plateFromCg, allPhotoPlates }, "Plate mismatch");
       res.json({
