@@ -574,6 +574,8 @@ export default function SellPage() {
   const [inspectionDate, setInspectionDate] = useState('');
   const [inspectionTime, setInspectionTime] = useState('');
   const [inspectionConfirmed, setInspectionConfirmed] = useState(false);
+  const [originalInspectionDate, setOriginalInspectionDate] = useState('');
+  const [originalInspectionTime, setOriginalInspectionTime] = useState('');
   const [availableSlots, setAvailableSlots] = useState<{ time: string; available: boolean }[]>([]);
   const [slotsLoading,   setSlotsLoading]   = useState(false);
   const [calendarMonth,  setCalendarMonth]  = useState<{ year: number; month: number }>(() => {
@@ -1360,9 +1362,13 @@ export default function SellPage() {
                       type="button"
                       onClick={() => {
                         if (inspectionConfirmed && inspectionDate && inspectionTime) {
+                          // opening calendar via Modifier — snapshot current confirmed slot
+                          setOriginalInspectionDate(inspectionDate);
+                          setOriginalInspectionTime(inspectionTime);
                           setInspectionConfirmed(false);
                         } else {
                           setWantsVehicleCheck(true); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false);
+                          setOriginalInspectionDate(''); setOriginalInspectionTime('');
                         }
                       }}
                       className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
@@ -1443,10 +1449,16 @@ export default function SellPage() {
                       <div className="border-t border-gray-100 pt-3 space-y-3">
                         <div className="flex items-center justify-between">
                           <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide">Date et créneau</p>
-                          {inspectionDate && inspectionTime && (
+                          {originalInspectionDate && originalInspectionTime && (
                             <button
                               type="button"
-                              onClick={() => setInspectionConfirmed(true)}
+                              onClick={() => {
+                                setInspectionDate(originalInspectionDate);
+                                setInspectionTime(originalInspectionTime);
+                                setOriginalInspectionDate('');
+                                setOriginalInspectionTime('');
+                                setInspectionConfirmed(true);
+                              }}
                               className="text-xs text-gray-400 hover:text-gray-600 transition-colors"
                             >
                               Annuler
@@ -1556,13 +1568,24 @@ export default function SellPage() {
                                 {new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à {inspectionTime}
                               </p>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => setInspectionConfirmed(true)}
-                              className="w-full py-2.5 rounded-xl text-sm font-semibold bg-amber-500 text-white hover:bg-amber-600 transition-colors"
-                            >
-                              Confirmer le rendez-vous
-                            </button>
+                            {(() => {
+                              const unchanged = !!originalInspectionDate
+                                && inspectionDate === originalInspectionDate
+                                && inspectionTime === originalInspectionTime;
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOriginalInspectionDate('');
+                                    setOriginalInspectionTime('');
+                                    setInspectionConfirmed(true);
+                                  }}
+                                  className="w-full py-2.5 rounded-xl text-sm font-semibold bg-amber-500 text-white hover:bg-amber-600 transition-colors"
+                                >
+                                  {unchanged ? 'Fermer' : 'Confirmer le rendez-vous'}
+                                </button>
+                              );
+                            })()}
                           </div>
                         )}
                       </div>
