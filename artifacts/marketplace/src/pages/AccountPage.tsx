@@ -1106,6 +1106,14 @@ function Documentation() {
         </div>
       </div>
 
+      {/* Policy notice */}
+      <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 flex items-start gap-3">
+        <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
+        <p className="text-sm text-amber-800">
+          Une fois signé, un document est <span className="font-semibold">définitif et ne peut pas être modifié ni supprimé</span>. Vous pouvez uniquement le télécharger pour l'imprimer.
+        </p>
+      </div>
+
       {/* Empty state — documents will be injected here once the backend is wired */}
       <div className="rounded-2xl border-2 border-dashed border-gray-200 flex flex-col items-center justify-center py-16 gap-3 text-center px-6">
         <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center">
@@ -1113,7 +1121,7 @@ function Documentation() {
         </div>
         <p className="font-medium text-gray-700">Aucun document pour le moment</p>
         <p className="text-sm text-muted-foreground max-w-xs">
-          Lorsqu'un document requiert votre signature (procuration de vente, mandat conciergerie…), il apparaîtra ici.
+          Lorsqu'un document requiert votre signature (procuration de vente, mandat conciergerie…), il apparaîtra ici. Vous pourrez le signer en ligne et le télécharger.
         </p>
       </div>
     </div>
