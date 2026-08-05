@@ -2,26 +2,25 @@ import {
   RekognitionClient,
   CompareFacesCommand,
 } from "@aws-sdk/client-rekognition";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import {
+  TextractClient,
+  DetectDocumentTextCommand,
+} from "@aws-sdk/client-textract";
 
-// Rekognition: us-east-2 (Ohio) — confirmed working for this account.
+// Both services in us-east-2 (Ohio) — confirmed working for this account.
 const REGION = "us-east-2";
 
 let _rekognition: RekognitionClient | null = null;
-let _gemini: GoogleGenerativeAI | null = null;
+let _textract: TextractClient | null = null;
 
 function getRekognition() {
   if (!_rekognition) _rekognition = new RekognitionClient({ region: REGION });
   return _rekognition;
 }
 
-function getGemini() {
-  if (!_gemini) {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) throw new Error("GEMINI_API_KEY not configured");
-    _gemini = new GoogleGenerativeAI(apiKey);
-  }
-  return _gemini;
+function getTextract() {
+  if (!_textract) _textract = new TextractClient({ region: REGION });
+  return _textract;
 }
 
 export function isAwsConfigured(): boolean {
@@ -67,51 +66,82 @@ export async function compareFaces(
 }
 
 /**
- * Ask Gemini to read a specific field from a document image.
- * Returns the extracted value as a plain string, or "" if not found.
+ * Run AWS Textract DetectDocumentText and return all LINE blocks sorted
+ * top-to-bottom by vertical position on the page.
  */
-async function geminiExtract(dataUrl: string, prompt: string): Promise<string> {
-  const { base64, mimeType } = parseDataUrl(dataUrl);
-  const model = getGemini().getGenerativeModel({ model: "gemini-2.5-flash" });
-  const result = await model.generateContent([
-    {
-      inlineData: { mimeType, data: base64 },
-    },
-    { text: prompt },
-  ]);
-  return result.response.text().trim();
+async function textractLines(dataUrl: string): Promise<string[]> {
+  const bytes = imageBytes(dataUrl);
+  const res = await getTextract().send(
+    new DetectDocumentTextCommand({ Document: { Bytes: bytes } })
+  );
+  return (res.Blocks ?? [])
+    .filter((b) => b.BlockType === "LINE")
+    .sort(
+      (a, b) =>
+        (a.Geometry?.BoundingBox?.Top ?? 0) -
+        (b.Geometry?.BoundingBox?.Top ?? 0)
+    )
+    .map((b) => b.Text ?? "");
 }
 
 /**
  * Extract the owner's full name from a West-African / French ID card.
- * Uses Gemini vision to read NOM + PRÉNOM(S) fields.
+ * Uses AWS Textract to read all text, then finds NOM + PRÉNOM(S) fields.
  */
 export async function extractIdCardName(idCard: string): Promise<string> {
-  const raw = await geminiExtract(
-    idCard,
-    `This is a photo of a West-African or French national identity card.
-Extract the person's full name (NOM + PRÉNOM or PRÉNOMS fields).
-Reply with ONLY the name in the format: LASTNAME FIRSTNAME
-If you cannot read the name clearly, reply with exactly: UNKNOWN`
-  );
-  if (!raw || raw.toUpperCase() === "UNKNOWN") return "";
-  // Strip any accidental label prefixes like "NOM: FALL PRÉNOM: MAMADOU"
-  return raw.replace(/^(NOM|PRÉNOM[S]?)[:\s]*/i, "").trim();
+  const lines = await textractLines(idCard);
+
+  let lastName = "";
+  let firstName = "";
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i].trim();
+    const upper = raw.toUpperCase();
+
+    // NOM on its own line or "NOM: VALUE" on the same line
+    if (/^NOM\b/.test(upper) && !lastName) {
+      const inline = raw.replace(/^NOM[:\s]*/i, "").trim();
+      lastName = inline || lines[i + 1]?.trim() || "";
+    }
+
+    // PRÉNOMS / PRÉNOM / PRENOMS / PRENOM
+    if (/^PRÉNOMS?\b/i.test(upper) || /^PRENOMS?\b/i.test(upper)) {
+      if (!firstName) {
+        const inline = raw.replace(/^PRÉNOMS?[:\s]*/i, "").replace(/^PRENOMS?[:\s]*/i, "").trim();
+        firstName = inline || lines[i + 1]?.trim() || "";
+      }
+    }
+  }
+
+  if (!lastName && !firstName) return "";
+  return [lastName, firstName].filter(Boolean).join(" ").trim();
 }
 
 /**
  * Extract the vehicle owner name from a French / West-African carte grise.
  * Field C.1 = Titulaire (person or company name).
- * Uses Gemini vision to read the C.1 field directly.
+ * Uses AWS Textract to read all text, then locates the C.1 field.
  */
 export async function extractCarteGriseName(carteGrise: string): Promise<string> {
-  const raw = await geminiExtract(
-    carteGrise,
-    `This is a photo of a French or West-African vehicle registration certificate (carte grise / certificat d'immatriculation).
-Find field C.1 (Titulaire — the registered owner's name).
-Reply with ONLY the owner's name as it appears on the document.
-If you cannot read field C.1 clearly, reply with exactly: UNKNOWN`
-  );
-  if (!raw || raw.toUpperCase() === "UNKNOWN") return "";
-  return raw.trim();
+  const lines = await textractLines(carteGrise);
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i].trim();
+
+    // "C.1 FALL MAMADOU" on the same line, or "C.1" followed by name on next line
+    if (/\bC\.?1\b/i.test(raw)) {
+      const inline = raw.replace(/.*\bC\.?1[:\s]*/i, "").trim();
+      if (inline) return inline;
+      if (i + 1 < lines.length) return lines[i + 1].trim();
+    }
+
+    // Fallback: "TITULAIRE" label
+    if (/^TITULAIRE\b/i.test(raw)) {
+      const inline = raw.replace(/^TITULAIRE[:\s]*/i, "").trim();
+      if (inline) return inline;
+      if (i + 1 < lines.length) return lines[i + 1].trim();
+    }
+  }
+
+  return "";
 }
