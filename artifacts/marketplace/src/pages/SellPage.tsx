@@ -1599,8 +1599,8 @@ export default function SellPage() {
                     onClick={() => setWantsManagedService(true)}
                     className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                       wantsManagedService === true
-                        ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
-                        : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                        ? 'border-amber-400 bg-amber-400 text-[#040e24]'
+                        : 'border-gray-200 text-gray-600 hover:border-amber-400 hover:bg-amber-400 hover:text-[#040e24]'
                     }`}
                   >
                     Oui, je suis intéressé
@@ -1610,8 +1610,8 @@ export default function SellPage() {
                     onClick={() => setWantsManagedService(false)}
                     className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                       wantsManagedService === false
-                        ? 'border-gray-400 bg-gray-100 text-gray-700'
-                        : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                        ? 'border-amber-400 bg-amber-400 text-[#040e24]'
+                        : 'border-gray-200 text-gray-600 hover:border-amber-400 hover:bg-amber-400 hover:text-[#040e24]'
                     }`}
                   >
                     Non merci
