@@ -1379,17 +1379,17 @@ export default function SellPage() {
                   </div>
 
                   {wantsVehicleCheck === true && inspectionConfirmed && inspectionDate && inspectionTime && (
-                    <div className="flex items-center justify-between gap-2 bg-blue-50 border border-blue-200 rounded-xl px-4 py-3">
+                    <div className="flex items-center justify-between gap-2 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3">
                       <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                        <p className="text-sm font-medium text-blue-800">
+                        <CheckCircle2 className="w-4 h-4 text-gray-500 flex-shrink-0" />
+                        <p className="text-sm font-medium text-gray-700">
                           {new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à {inspectionTime}
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => { setInspectionConfirmed(false); }}
-                        className="text-xs text-blue-600 hover:text-blue-800 font-medium underline underline-offset-2 flex-shrink-0"
+                        className="text-xs text-gray-500 hover:text-gray-700 font-medium underline underline-offset-2 flex-shrink-0"
                       >
                         Modifier
                       </button>
@@ -1498,10 +1498,10 @@ export default function SellPage() {
                                     ${disabled
                                       ? 'text-gray-200 cursor-not-allowed'
                                       : isSelected
-                                      ? 'bg-blue-600 text-white'
+                                      ? 'bg-gray-700 text-white'
                                       : isToday
-                                      ? 'border border-blue-300 text-blue-700 hover:bg-blue-50'
-                                      : 'text-gray-700 hover:bg-blue-50 hover:text-blue-700'
+                                      ? 'border border-gray-300 text-gray-700 hover:bg-gray-100'
+                                      : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
                                     }`}
                                 >
                                   {day}
@@ -1535,8 +1535,8 @@ export default function SellPage() {
                                       ${!available
                                         ? 'border-gray-100 bg-gray-50 text-gray-300 cursor-not-allowed'
                                         : inspectionTime === time
-                                        ? 'border-blue-500 bg-blue-600 text-white'
-                                        : 'border-gray-200 text-gray-700 hover:border-blue-300 hover:bg-blue-50'
+                                        ? 'border-gray-600 bg-gray-700 text-white'
+                                        : 'border-gray-200 text-gray-700 hover:border-gray-300 hover:bg-gray-100'
                                       }`}
                                   >
                                     {time}
@@ -1549,16 +1549,16 @@ export default function SellPage() {
 
                         {inspectionDate && inspectionTime && (
                           <div className="space-y-3">
-                            <div className="flex items-center gap-1.5 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
-                              <p className="text-xs font-medium text-blue-800">
+                            <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-gray-500 flex-shrink-0" />
+                              <p className="text-xs font-medium text-gray-700">
                                 {new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à {inspectionTime}
                               </p>
                             </div>
                             <button
                               type="button"
                               onClick={() => setInspectionConfirmed(true)}
-                              className="w-full py-2.5 rounded-xl text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors"
+                              className="w-full py-2.5 rounded-xl text-sm font-semibold bg-gray-700 text-white hover:bg-gray-800 transition-colors"
                             >
                               Confirmer le rendez-vous
                             </button>
