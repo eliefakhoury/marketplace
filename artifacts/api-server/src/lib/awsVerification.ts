@@ -128,14 +128,21 @@ export async function extractCarteGriseName(carteGrise: string): Promise<string>
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i].trim();
 
-    // "C.1 FALL MAMADOU" on the same line, or "C.1" followed by name on next line
+    // Ivorian format: "IDENTITÉ DU PROPRIÉTAIRE" or "IDENTITE DU PROPRIETAIRE"
+    if (/IDENTIT[EÉ]\s+DU\s+PROPRI[EÉ]TAIRE/i.test(raw)) {
+      const inline = raw.replace(/.*IDENTIT[EÉ]\s+DU\s+PROPRI[EÉ]TAIRE[:\s]*/i, "").trim();
+      if (inline) return inline;
+      if (i + 1 < lines.length) return lines[i + 1].trim();
+    }
+
+    // French mainland format: "C.1 FALL MAMADOU" on same line, or "C.1" then next line
     if (/\bC\.?1\b/i.test(raw)) {
       const inline = raw.replace(/.*\bC\.?1[:\s]*/i, "").trim();
       if (inline) return inline;
       if (i + 1 < lines.length) return lines[i + 1].trim();
     }
 
-    // Fallback: "TITULAIRE" label
+    // Generic fallback: "TITULAIRE" label
     if (/^TITULAIRE\b/i.test(raw)) {
       const inline = raw.replace(/^TITULAIRE[:\s]*/i, "").trim();
       if (inline) return inline;
