@@ -116,6 +116,7 @@ async function submitVerification(payload: {
 interface CapturePanelProps {
   title: string;
   hint: string;
+  icon: string;
   facingMode: 'user' | 'environment';
   captured: CaptureState;
   onCaptured: (dataUrl: string) => void;
@@ -123,7 +124,7 @@ interface CapturePanelProps {
   disabled?: boolean;
 }
 
-function CapturePanel({ title, hint, facingMode, captured, onCaptured, active, disabled }: CapturePanelProps) {
+function CapturePanel({ title, hint, icon, facingMode, captured, onCaptured, active, disabled }: CapturePanelProps) {
   const { videoRef, ready, cameraError, startCamera, stopCamera, capture } = useCameraCapture(facingMode);
   const [cameraOpen, setCameraOpen] = useState(false);
 
@@ -217,14 +218,18 @@ function CapturePanel({ title, hint, facingMode, captured, onCaptured, active, d
           )}
         </div>
       ) : (
-        <div className="p-4 space-y-2">
+        <div className="flex flex-col items-center gap-3 px-3 py-5">
+          {/* Icon illustration */}
+          <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gray-50 border border-gray-100 text-4xl select-none">
+            {icon}
+          </div>
           {cameraError ? (
-            <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2 text-center leading-relaxed">
-              ⚠️ {cameraError}<br />Autorisez l'accès à la caméra dans les paramètres de votre navigateur.
+            <p className="text-[10px] text-red-600 bg-red-50 rounded-lg px-2 py-1.5 text-center leading-relaxed w-full">
+              ⚠️ {cameraError}
             </p>
           ) : (
-            <Button type="button" variant="outline" size="sm" onClick={openCamera} className="w-full gap-1.5 h-9">
-              <Camera className="w-3.5 h-3.5" /> Ouvrir la caméra
+            <Button type="button" variant="outline" size="sm" onClick={openCamera} className="w-full gap-1.5 h-8 text-xs">
+              <Camera className="w-3 h-3" /> Ouvrir la caméra
             </Button>
           )}
         </div>
@@ -582,6 +587,7 @@ export default function VerificationStep({ onStatusChange }: Props) {
               <CapturePanel
                 title="Selfie"
                 hint="Visage bien éclairé, sans lunettes de soleil"
+                icon="🤳"
                 facingMode="user"
                 active={captureStep === 'selfie'}
                 captured={selfie}
@@ -592,6 +598,7 @@ export default function VerificationStep({ onStatusChange }: Props) {
               <CapturePanel
                 title={sellerRole === 'representative' ? 'Votre CNI' : 'Pièce d\'identité'}
                 hint="CNI, passeport ou permis (côté photo)"
+                icon="🪪"
                 facingMode="environment"
                 active={captureStep === 'id'}
                 disabled={!selfie.dataUrl}
@@ -605,6 +612,7 @@ export default function VerificationStep({ onStatusChange }: Props) {
                   <CapturePanel
                     title="CNI propriétaire"
                     hint="CNI ou passeport du propriétaire"
+                    icon="🪪"
                     facingMode="environment"
                     active={captureStep === 'ownerID'}
                     disabled={!idFront.dataUrl}
@@ -615,6 +623,7 @@ export default function VerificationStep({ onStatusChange }: Props) {
                   <CapturePanel
                     title="Procuration"
                     hint="Document signé par le propriétaire"
+                    icon="📋"
                     facingMode="environment"
                     active={captureStep === 'procuration'}
                     disabled={!ownerIdFront.dataUrl}
@@ -628,6 +637,7 @@ export default function VerificationStep({ onStatusChange }: Props) {
               <CapturePanel
                 title="Carte grise"
                 hint="Au nom du propriétaire"
+                icon="📄"
                 facingMode="environment"
                 active={captureStep === 'carteGrise'}
                 disabled={sellerRole === 'owner' ? !idFront.dataUrl : !procuration.dataUrl}
