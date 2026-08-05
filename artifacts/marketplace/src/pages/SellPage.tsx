@@ -1326,7 +1326,7 @@ export default function SellPage() {
                           : 'border-gray-200 text-gray-600 hover:border-gray-300'
                       }`}
                     >
-                      Oui, je suis intéressé
+                      Oui, ajouter
                     </button>
                     <button
                       type="button"
