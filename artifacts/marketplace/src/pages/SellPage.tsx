@@ -434,7 +434,7 @@ function StepIndicator({ current }: { current: number }) {
             <div className="flex flex-col items-center gap-1">
               <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-all border-2 ${
                 done
-                  ? 'bg-blue-400 border-blue-400 text-white'
+                  ? 'bg-blue-500 border-blue-500 text-white'
                   : active
                   ? 'bg-amber-400 border-amber-400 text-white'
                   : 'bg-background border-gray-200 text-muted-foreground'
