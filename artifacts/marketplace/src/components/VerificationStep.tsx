@@ -174,7 +174,7 @@ function CapturePanel({ title, hint, icon, facingMode, captured, onCaptured, act
   return (
     <div className={`rounded-xl border overflow-hidden transition-all ${
       disabled
-        ? 'border-gray-100 bg-gray-50 opacity-40 pointer-events-none'
+        ? 'border-dashed border-gray-300 bg-white pointer-events-none'
         : active
           ? 'border-amber-400 bg-white ring-2 ring-amber-200'
           : 'border-gray-200 bg-white'
