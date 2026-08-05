@@ -1593,7 +1593,9 @@ export default function SellPage() {
                         "Tous les messages acheteurs gérés dès le début, à votre place",
                         "Visites et rendez-vous organisés par AutoMoto",
                         "Négociations menées professionnellement en votre nom",
+                        "Documents légaux et transfert de propriété entièrement pris en charge",
                         "Paiement sécurisé garanti avant la remise du véhicule",
+                        "Suivi administratif par des professionnels avec plus de 20 ans d'expérience dans le domaine",
                         "Commission de 5 % uniquement si la vente est conclue",
                       ].map((item) => (
                         <li key={item} className="flex items-start gap-2 text-sm text-gray-600">
