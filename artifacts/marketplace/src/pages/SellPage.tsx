@@ -1356,14 +1356,22 @@ export default function SellPage() {
                   <div className="flex gap-3">
                     <button
                       type="button"
-                      onClick={() => { setWantsVehicleCheck(true); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); }}
+                      onClick={() => {
+                        if (inspectionConfirmed && inspectionDate && inspectionTime) {
+                          setInspectionConfirmed(false);
+                        } else {
+                          setWantsVehicleCheck(true); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false);
+                        }
+                      }}
                       className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
-                        wantsVehicleCheck === true
+                        wantsVehicleCheck === true && inspectionConfirmed && inspectionDate && inspectionTime
+                          ? 'border-[#040e24] bg-[#040e24] text-white'
+                          : wantsVehicleCheck === true
                           ? 'border-amber-400 bg-amber-400 text-white'
                           : 'border-gray-200 text-gray-600 hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700'
                       }`}
                     >
-                      Oui, ajouter
+                      {wantsVehicleCheck === true && inspectionConfirmed && inspectionDate && inspectionTime ? 'Modifier' : 'Oui, ajouter'}
                     </button>
                     <button
                       type="button"
@@ -1379,20 +1387,11 @@ export default function SellPage() {
                   </div>
 
                   {wantsVehicleCheck === true && inspectionConfirmed && inspectionDate && inspectionTime && (
-                    <div className="flex items-center justify-between gap-2 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-gray-500 flex-shrink-0" />
-                        <p className="text-sm font-medium text-gray-700">
-                          {new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à {inspectionTime}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => { setInspectionConfirmed(false); }}
-                        className="text-xs text-gray-500 hover:text-gray-700 font-medium underline underline-offset-2 flex-shrink-0"
-                      >
-                        Modifier
-                      </button>
+                    <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3">
+                      <CheckCircle2 className="w-4 h-4 text-gray-500 flex-shrink-0" />
+                      <p className="text-sm font-medium text-gray-700">
+                        {new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à {inspectionTime}
+                      </p>
                     </div>
                   )}
 
