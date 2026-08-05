@@ -1290,7 +1290,7 @@ export default function SellPage() {
               return (
                 <div className={`bg-white rounded-2xl border-2 shadow-sm overflow-hidden transition-colors flex ${wantsVehicleCheck === true ? 'border-blue-400' : 'border-gray-200'}`}>
                   {/* Content column */}
-                  <div className="flex-1 p-6 space-y-4 min-w-0">
+                  <div className="flex-1 p-8 space-y-5 min-w-0">
                     <div className="flex items-start gap-4">
                       <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center flex-shrink-0">
                         <Wrench className="w-6 h-6 text-blue-600" />
