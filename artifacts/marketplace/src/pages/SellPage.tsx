@@ -1297,13 +1297,20 @@ export default function SellPage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-gray-900">Vendez 2× plus vite avec le badge AutoMoto ✓</p>
-                        <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-                          Les annonces certifiées reçoivent <span className="font-semibold text-gray-700">deux fois plus de contacts</span> — les acheteurs font confiance à un véhicule inspecté et n'hésitent plus.{' '}
-                          {hasDedicatedTechnician
-                            ? "Un technicien dédié se déplace directement chez vous."
-                            : "Rendez-vous dans l'un de nos centres agréés près de chez vous."}
-                          {' '}Diagnostic OBD complet sur 18 points&nbsp;: moteur, freins, suspension, direction, transmission, pneumatiques, éclairage et plus.
-                        </p>
+                        <ul className="mt-2 space-y-1.5">
+                          {[
+                            "2× plus de contacts sur votre annonce",
+                            "Acheteurs rassurés — moins de négociation sur le prix",
+                            hasDedicatedTechnician ? `Technicien qui se déplace chez vous à ${sellerCity}` : "Rendez-vous dans un centre agréé près de chez vous",
+                            "Diagnostic OBD complet — moteur, freins, suspension et plus",
+                            "Badge de certification AutoMoto affiché sur votre annonce",
+                          ].map((item) => (
+                            <li key={item} className="flex items-start gap-2 text-sm text-gray-600">
+                              <CheckCircle2 className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5" />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
                         {sellerCity && (
                           <p className="text-xs text-blue-600 flex items-center gap-1 mt-1">
                             <MapPin className="w-3 h-3" />
