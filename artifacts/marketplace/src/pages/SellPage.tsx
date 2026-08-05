@@ -1365,7 +1365,7 @@ export default function SellPage() {
                       }}
                       className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                         wantsVehicleCheck === true && inspectionConfirmed && inspectionDate && inspectionTime
-                          ? 'border-[#040e24] bg-[#040e24] text-white'
+                          ? 'border-gray-300 bg-gray-200 text-gray-600'
                           : wantsVehicleCheck === true
                           ? 'border-amber-400 bg-amber-400 text-white'
                           : 'border-gray-200 text-gray-600 hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700'
