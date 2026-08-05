@@ -347,17 +347,17 @@ const TOTAL_STEPS = 6;
 
 // ── Boost config ────────────────────────────────────────────────────────────
 const VEHICLE_COLORS = [
-  { value: 'blanc',   label: 'Blanc' },
-  { value: 'noir',    label: 'Noir' },
-  { value: 'gris',    label: 'Gris / Argent' },
-  { value: 'rouge',   label: 'Rouge' },
-  { value: 'bleu',    label: 'Bleu' },
-  { value: 'vert',    label: 'Vert' },
-  { value: 'beige',   label: 'Beige / Champagne' },
-  { value: 'marron',  label: 'Marron / Bordeaux' },
-  { value: 'orange',  label: 'Orange' },
-  { value: 'jaune',   label: 'Jaune' },
-  { value: 'autre',   label: 'Autre' },
+  { value: 'blanc',   label: 'Blanc',              hex: '#FFFFFF' },
+  { value: 'noir',    label: 'Noir',               hex: '#1a1a1a' },
+  { value: 'gris',    label: 'Gris / Argent',      hex: '#9ca3af' },
+  { value: 'rouge',   label: 'Rouge',              hex: '#dc2626' },
+  { value: 'bleu',    label: 'Bleu',               hex: '#2563eb' },
+  { value: 'vert',    label: 'Vert',               hex: '#16a34a' },
+  { value: 'beige',   label: 'Beige / Champagne',  hex: '#d4b896' },
+  { value: 'marron',  label: 'Marron / Bordeaux',  hex: '#7c3a2d' },
+  { value: 'orange',  label: 'Orange',             hex: '#ea580c' },
+  { value: 'jaune',   label: 'Jaune',              hex: '#eab308' },
+  { value: 'autre',   label: 'Autre',              hex: '#e5e7eb' },
 ];
 
 const BOOST_DURATIONS = [7, 15, 30] as const;
@@ -976,7 +976,17 @@ export default function SellPage() {
                     <Select value={formData.color} onValueChange={v => setFormData(f => ({ ...f, color: v }))}>
                       <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
                       <SelectContent>
-                        {VEHICLE_COLORS.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                        {VEHICLE_COLORS.map(c => (
+                          <SelectItem key={c.value} value={c.value}>
+                            <span className="flex items-center gap-2">
+                              <span
+                                className="w-3.5 h-3.5 rounded-full flex-shrink-0 border border-gray-300"
+                                style={{ backgroundColor: c.hex }}
+                              />
+                              {c.label}
+                            </span>
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </Field>
