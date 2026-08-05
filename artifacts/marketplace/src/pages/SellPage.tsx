@@ -1345,7 +1345,7 @@ export default function SellPage() {
                       On se déplace chez vous à {sellerCity}
                     </p>
                   )}
-                  <p className="text-sm font-bold text-blue-700">
+                  <p className="text-sm font-bold text-emerald-600">
                     {new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA
                   </p>
 
