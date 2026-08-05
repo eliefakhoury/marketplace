@@ -1303,7 +1303,7 @@ export default function SellPage() {
               const minDate = minD.toISOString().split('T')[0];
               const maxDate = maxD.toISOString().split('T')[0];
               return (
-                <div className={`bg-white rounded-2xl border-2 shadow-sm overflow-hidden transition-colors flex ${wantsVehicleCheck === true ? 'border-blue-400' : 'border-gray-200'}`}>
+                <div className={`bg-white rounded-2xl border-2 shadow-sm overflow-hidden transition-colors flex min-h-[360px] ${wantsVehicleCheck === true ? 'border-blue-400' : 'border-gray-200'}`}>
                   {/* Content column */}
                   <div className="flex-1 p-8 space-y-5 min-w-0">
                     <div className="flex items-start gap-4">
@@ -1569,7 +1569,7 @@ export default function SellPage() {
               );
             })()}
 
-            <div className={`bg-white rounded-2xl border-2 shadow-sm overflow-hidden transition-colors flex ${wantsManagedService === true ? 'border-emerald-400' : 'border-gray-200'}`}>
+            <div className={`bg-white rounded-2xl border-2 shadow-sm overflow-hidden transition-colors flex min-h-[360px] ${wantsManagedService === true ? 'border-emerald-400' : 'border-gray-200'}`}>
               {/* Content column */}
               <div className="flex-1 p-8 space-y-5 min-w-0">
                 <div className="flex items-start gap-4">
