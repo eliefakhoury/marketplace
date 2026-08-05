@@ -17,6 +17,19 @@ import VerificationStep from '@/components/VerificationStep';
 import VinScanner, { type VinDecodedData } from '@/components/VinScanner';
 
 const MAX_IMAGES = 10;
+
+const PHOTO_SLOTS = [
+  { label: '3/4 avant droit' },
+  { label: '3/4 avant gauche' },
+  { label: 'Profil gauche' },
+  { label: 'Profil droit' },
+  { label: '3/4 arrière droit' },
+  { label: '3/4 arrière gauche' },
+  { label: 'Intérieur avant' },
+  { label: 'Tableau de bord' },
+  { label: 'Coffre' },
+  { label: 'Moteur' },
+];
 const MAX_VIDEO_MB = 100;
 const TOTAL_STEPS = 5;
 
@@ -638,53 +651,64 @@ export default function SellPage() {
         {/* ══ STEP 2 — PHOTOS & OPTIONS ════════════════════════════════ */}
         {step === 2 && (
           <>
-            <SectionCard title="Photos" subtitle={`Ajoutez jusqu'à ${MAX_IMAGES} photos. La première sera la photo principale.`}>
+            <SectionCard title="Photos" subtitle="Cliquez sur un emplacement pour ajouter la photo correspondante.">
               <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
-                {images.map(img => {
-                  const isMain = img.id === mainImageId;
-                  return (
-                    <div key={img.id} className={`relative aspect-square rounded-xl overflow-hidden bg-muted group border-2 transition-colors ${isMain ? 'border-accent' : 'border-border'}`}>
-                      <img src={img.previewUrl} alt="" className="w-full h-full object-cover" />
-                      {img.status === 'uploading' && (
-                        <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-1">
-                          <Loader2 className="w-4 h-4 text-white animate-spin" />
-                          <span className="text-white text-xs">{img.progress}%</span>
-                        </div>
-                      )}
-                      {img.status === 'error' && (
-                        <div className="absolute inset-0 bg-red-900/60 flex items-center justify-center">
-                          <AlertCircle className="w-4 h-4 text-red-200" />
-                        </div>
-                      )}
-                      {images.length > 1 && (
-                        <button type="button" onClick={() => setMainImageId(img.id)}
-                          className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full flex items-center justify-center transition-all ${
-                            isMain ? 'bg-accent text-accent-foreground opacity-100' : 'bg-black/50 text-yellow-300 opacity-0 group-hover:opacity-100'
-                          }`}
-                          title={isMain ? 'Photo principale' : 'Définir comme photo principale'}>
-                          <Star className={`w-3 h-3 ${isMain ? 'fill-accent-foreground' : 'fill-yellow-300'}`} />
+                {PHOTO_SLOTS.map((slot, i) => {
+                  const img = images[i];
+                  if (img) {
+                    const isMain = img.id === mainImageId;
+                    return (
+                      <div key={img.id} className={`relative aspect-square rounded-xl overflow-hidden bg-muted group border-2 transition-colors ${isMain ? 'border-accent' : 'border-border'}`}>
+                        <img src={img.previewUrl} alt="" className="w-full h-full object-cover" />
+                        {img.status === 'uploading' && (
+                          <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-1">
+                            <Loader2 className="w-4 h-4 text-white animate-spin" />
+                            <span className="text-white text-xs">{img.progress}%</span>
+                          </div>
+                        )}
+                        {img.status === 'error' && (
+                          <div className="absolute inset-0 bg-red-900/60 flex items-center justify-center">
+                            <AlertCircle className="w-4 h-4 text-red-200" />
+                          </div>
+                        )}
+                        {images.length > 1 && (
+                          <button type="button" onClick={() => setMainImageId(img.id)}
+                            className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full flex items-center justify-center transition-all ${
+                              isMain ? 'bg-accent text-accent-foreground opacity-100' : 'bg-black/50 text-yellow-300 opacity-0 group-hover:opacity-100'
+                            }`}
+                            title={isMain ? 'Photo principale' : 'Définir comme photo principale'}>
+                            <Star className={`w-3 h-3 ${isMain ? 'fill-accent-foreground' : 'fill-yellow-300'}`} />
+                          </button>
+                        )}
+                        {isMain && images.length > 1 && (
+                          <span className="absolute bottom-0 left-0 right-0 text-center text-[9px] font-semibold bg-accent/80 text-accent-foreground py-0.5">
+                            Principale
+                          </span>
+                        )}
+                        <button type="button" onClick={() => removeImage(img.id)}
+                          className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600">
+                          <X className="w-2.5 h-2.5" />
                         </button>
-                      )}
-                      {isMain && images.length > 1 && (
-                        <span className="absolute bottom-0 left-0 right-0 text-center text-[9px] font-semibold bg-accent/80 text-accent-foreground py-0.5">
-                          Principale
-                        </span>
-                      )}
-                      <button type="button" onClick={() => removeImage(img.id)}
-                        className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600">
-                        <X className="w-2.5 h-2.5" />
-                      </button>
-                    </div>
+                      </div>
+                    );
+                  }
+                  // Empty guide slot
+                  return (
+                    <button
+                      key={`slot-${i}`}
+                      type="button"
+                      onClick={() => imageInputRef.current?.click()}
+                      className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-accent/40 flex flex-col items-center justify-center gap-1.5 bg-gray-50 hover:bg-gray-100 transition-colors group"
+                    >
+                      <Camera className="w-4 h-4 text-gray-300 group-hover:text-accent/60 transition-colors" />
+                      <span className="text-[9px] font-medium text-gray-400 group-hover:text-accent/70 text-center px-1 leading-tight transition-colors">
+                        {slot.label}
+                      </span>
+                    </button>
                   );
                 })}
-                {images.length < MAX_IMAGES && (
-                  <button type="button" onClick={() => imageInputRef.current?.click()}
-                    className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-accent/50 flex flex-col items-center justify-center gap-1 text-muted-foreground hover:text-accent transition-colors bg-gray-50">
-                    <ImagePlus className="w-5 h-5" />
-                    <span className="text-xs font-medium">{images.length}/{MAX_IMAGES}</span>
-                  </button>
-                )}
               </div>
+              <p className="mt-2 text-[11px] text-muted-foreground">{images.length}/{MAX_IMAGES} photos · La première sera affichée en couverture</p>
               <input ref={imageInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleImagePick} />
             </SectionCard>
 
