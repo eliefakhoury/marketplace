@@ -1493,7 +1493,7 @@ export default function SellPage() {
                   })()}
                   </div>
                   {/* Full-height image column */}
-                  <div className="w-28 flex-shrink-0 self-stretch">
+                  <div className="w-40 flex-shrink-0 self-stretch">
                     <img
                       src={mechCardImgUrl ?? '/mechanic-placeholder.jpg'}
                       alt="Contrôle mécanique"
