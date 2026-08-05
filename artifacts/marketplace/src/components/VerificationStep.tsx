@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2, ShieldCheck, ShieldAlert, Loader2,
   Camera, RefreshCw, ChevronRight, AlertCircle, Clock,
+  User, CreditCard, FileText, Clipboard,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -116,7 +117,7 @@ async function submitVerification(payload: {
 interface CapturePanelProps {
   title: string;
   hint: string;
-  icon: string;
+  icon: React.ReactNode;
   facingMode: 'user' | 'environment';
   captured: CaptureState;
   onCaptured: (dataUrl: string) => void;
@@ -220,7 +221,7 @@ function CapturePanel({ title, hint, icon, facingMode, captured, onCaptured, act
       ) : (
         <div className="flex flex-col items-center gap-3 px-3 py-5 bg-gray-100">
           {/* Icon illustration */}
-          <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gray-200 border border-gray-200 text-4xl select-none">
+          <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gray-200 border border-gray-200">
             {icon}
           </div>
           {cameraError ? (
@@ -587,7 +588,7 @@ export default function VerificationStep({ onStatusChange }: Props) {
               <CapturePanel
                 title="Selfie"
                 hint="Visage bien éclairé, sans lunettes de soleil"
-                icon="🤳"
+                icon={<User className="w-8 h-8 text-gray-600" />}
                 facingMode="user"
                 active={captureStep === 'selfie'}
                 captured={selfie}
@@ -598,7 +599,7 @@ export default function VerificationStep({ onStatusChange }: Props) {
               <CapturePanel
                 title={sellerRole === 'representative' ? 'Votre CNI' : 'Pièce d\'identité'}
                 hint="CNI, passeport ou permis (côté photo)"
-                icon="🪪"
+                icon={<CreditCard className="w-8 h-8 text-gray-600" />}
                 facingMode="environment"
                 active={captureStep === 'id'}
                 disabled={!selfie.dataUrl}
@@ -612,7 +613,7 @@ export default function VerificationStep({ onStatusChange }: Props) {
                   <CapturePanel
                     title="CNI propriétaire"
                     hint="CNI ou passeport du propriétaire"
-                    icon="🪪"
+                    icon={<CreditCard className="w-8 h-8 text-gray-600" />}
                     facingMode="environment"
                     active={captureStep === 'ownerID'}
                     disabled={!idFront.dataUrl}
@@ -623,7 +624,7 @@ export default function VerificationStep({ onStatusChange }: Props) {
                   <CapturePanel
                     title="Procuration"
                     hint="Document signé par le propriétaire"
-                    icon="📋"
+                    icon={<Clipboard className="w-8 h-8 text-gray-600" />}
                     facingMode="environment"
                     active={captureStep === 'procuration'}
                     disabled={!ownerIdFront.dataUrl}
@@ -637,7 +638,7 @@ export default function VerificationStep({ onStatusChange }: Props) {
               <CapturePanel
                 title="Carte grise"
                 hint="Au nom du propriétaire"
-                icon="📄"
+                icon={<FileText className="w-8 h-8 text-gray-600" />}
                 facingMode="environment"
                 active={captureStep === 'carteGrise'}
                 disabled={sellerRole === 'owner' ? !idFront.dataUrl : !procuration.dataUrl}
