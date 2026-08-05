@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2, ShieldCheck, ShieldAlert, Loader2,
   Camera, RefreshCw, ChevronRight, AlertCircle, Clock,
-  User, Users, CreditCard, FileText, Clipboard,
+  User, Users, IdCard, FileText, Clipboard,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -605,7 +605,7 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
               <CapturePanel
                 title={sellerRole === 'representative' ? 'Votre CNI' : 'Pièce d\'identité'}
                 hint="CNI, passeport ou permis (côté photo)"
-                icon={<CreditCard className="w-8 h-8 text-gray-600" />}
+                icon={<IdCard className="w-8 h-8 text-gray-600" />}
                 facingMode="environment"
                 active={captureStep === 'id'}
                 disabled={!selfie.dataUrl}
@@ -619,7 +619,7 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
                   <CapturePanel
                     title="CNI propriétaire"
                     hint="CNI ou passeport du propriétaire"
-                    icon={<CreditCard className="w-8 h-8 text-gray-600" />}
+                    icon={<IdCard className="w-8 h-8 text-gray-600" />}
                     facingMode="environment"
                     active={captureStep === 'ownerID'}
                     disabled={!idFront.dataUrl}
