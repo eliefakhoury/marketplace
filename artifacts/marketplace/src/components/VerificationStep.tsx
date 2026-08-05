@@ -578,7 +578,7 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
                     s.done
                       ? 'bg-green-100 text-green-700 text-xs px-3 py-1.5'
                       : isActive
-                        ? 'bg-primary/10 text-primary ring-1 ring-primary/30 text-sm px-3.5 py-1.5'
+                        ? 'bg-primary/10 text-primary ring-1 ring-primary/30 text-xs px-3 py-1.5'
                         : 'bg-gray-100 text-muted-foreground text-xs px-3 py-1.5'
                   }`}>
                     {s.done ? '✓ ' : ''}{s.label}
