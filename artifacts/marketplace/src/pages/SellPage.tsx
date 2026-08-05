@@ -1558,7 +1558,7 @@ export default function SellPage() {
                             <button
                               type="button"
                               onClick={() => setInspectionConfirmed(true)}
-                              className="w-full py-2.5 rounded-xl text-sm font-semibold bg-gray-400 text-white hover:bg-gray-500 transition-colors"
+                              className="w-full py-2.5 rounded-xl text-sm font-semibold bg-amber-400 text-white hover:bg-amber-500 transition-colors"
                             >
                               Confirmer le rendez-vous
                             </button>
