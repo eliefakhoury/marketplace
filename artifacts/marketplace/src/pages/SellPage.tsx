@@ -12,7 +12,7 @@ import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Zap, TrendingUp, ArrowRight, Building2, ShieldCheck, ScanLine, Wrench, Handshake, MapPin } from 'lucide-react';
+import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Zap, TrendingUp, ArrowRight, Building2, ShieldCheck, ScanLine, Wrench, Handshake, MapPin, Circle } from 'lucide-react';
 import VerificationStep from '@/components/VerificationStep';
 import VinScanner, { type VinDecodedData } from '@/components/VinScanner';
 
@@ -1320,7 +1320,7 @@ export default function SellPage() {
                             "Badge de certification AutoMoto affiché sur votre annonce",
                           ].map((item) => (
                             <li key={item} className="flex items-start gap-2 text-sm text-gray-600">
-                              <CheckCircle2 className="w-4 h-4 text-blue-500 flex-shrink-0 mt-0.5" />
+                              <Circle className="w-4 h-4 text-blue-400 flex-shrink-0 mt-0.5" />
                               <span>{item}</span>
                             </li>
                           ))}
