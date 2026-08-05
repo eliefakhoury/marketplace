@@ -862,9 +862,9 @@ export default function SellPage() {
                 <ChevronRight className="w-4 h-4 opacity-60 flex-shrink-0" />
               </button>
             ) : (
-              <div className="bg-accent text-accent-foreground rounded-2xl px-5 py-4 shadow-sm space-y-3">
+              <div className="bg-gray-800 text-white rounded-2xl px-5 py-4 shadow-sm space-y-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center flex-shrink-0">
                     <ScanLine className="w-5 h-5" />
                   </div>
                   <div>
@@ -878,7 +878,7 @@ export default function SellPage() {
                     onChange={e => { setVinInput(e.target.value.toUpperCase()); setVinError(null); }}
                     placeholder="ex. VF1RFD00H38765432"
                     maxLength={17}
-                    className="flex-1 bg-white/90 text-foreground placeholder:text-muted-foreground font-mono text-sm h-10"
+                    className="flex-1 bg-white/10 text-white placeholder:text-white/50 border-white/20 font-mono text-sm h-10"
                   />
                   <Button
                     type="button"
@@ -898,13 +898,13 @@ export default function SellPage() {
                         setVinDecoding(false);
                       }
                     }}
-                    className="bg-white text-accent-foreground hover:bg-white/90 h-10 px-4 font-semibold text-sm"
+                    className="bg-white text-gray-900 hover:bg-white/90 h-10 px-4 font-semibold text-sm"
                   >
                     {vinDecoding ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Décoder'}
                   </Button>
                 </div>
                 {vinError && (
-                  <p className="text-xs text-red-200 flex items-center gap-1">
+                  <p className="text-xs text-red-300 flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />{vinError}
                   </p>
                 )}
