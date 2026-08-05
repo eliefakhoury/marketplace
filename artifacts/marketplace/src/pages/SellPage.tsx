@@ -1311,9 +1311,6 @@ export default function SellPage() {
                             </li>
                           ))}
                         </ul>
-                        <span className="inline-block mt-3 text-sm font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-3 py-0.5">
-                          {new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA
-                        </span>
                       </div>
                     </div>
 
@@ -1341,6 +1338,10 @@ export default function SellPage() {
                       Non merci
                     </button>
                   </div>
+
+                  <p className="text-sm font-bold text-blue-700">
+                    {new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA
+                  </p>
 
                   {wantsVehicleCheck === true && (() => {
                     const { year, month } = calendarMonth;
