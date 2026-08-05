@@ -563,22 +563,25 @@ export default function VerificationStep({ onStatusChange }: Props) {
         <>
           {/* Progress pills */}
           <div className="px-6 pt-4 flex items-center gap-1.5 flex-wrap">
-            {steps.map((s, i) => (
-              <React.Fragment key={s.key}>
-                <div className={`flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-medium transition-colors ${
-                  s.done
-                    ? 'bg-green-100 text-green-700'
-                    : captureStep === s.key
-                      ? 'bg-primary/10 text-primary ring-1 ring-primary/30'
-                      : 'bg-gray-100 text-muted-foreground'
-                }`}>
-                  {s.done ? '✓' : s.icon} {s.label}
-                </div>
-                {i < steps.length - 1 && (
-                  <ChevronRight className="w-3 h-3 text-muted-foreground/40 flex-shrink-0" />
-                )}
-              </React.Fragment>
-            ))}
+            {steps.map((s, i) => {
+              const isActive = captureStep === s.key;
+              return (
+                <React.Fragment key={s.key}>
+                  <div className={`flex items-center rounded-full font-medium transition-all ${
+                    s.done
+                      ? 'bg-green-100 text-green-700 text-[10px] px-2 py-1'
+                      : isActive
+                        ? 'bg-primary/10 text-primary ring-1 ring-primary/30 text-xs px-3 py-1.5'
+                        : 'bg-gray-100 text-muted-foreground text-[10px] px-2 py-1'
+                  }`}>
+                    {s.done ? '✓ ' : ''}{s.label}
+                  </div>
+                  {i < steps.length - 1 && (
+                    <ChevronRight className="w-3 h-3 text-gray-400 flex-shrink-0" />
+                  )}
+                </React.Fragment>
+              );
+            })}
           </div>
 
           {/* ── All panels side-by-side in a grid ── */}
