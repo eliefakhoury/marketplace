@@ -516,8 +516,9 @@ export default function SellPage() {
   const createListing = useCreateListing();
   const { mutate: initiateMobileMoney, isPending: boostPending } = useInitiateMobileMoneyPayment();
   useGetSiteSetting('sell-dialog-hero');
-  const { data: technicianCitiesData } = useGetSiteSetting('mechanic_technician_cities', { query: { retry: false } as any });
-  const { data: inspectionFeeData }    = useGetSiteSetting('mechanic_inspection_fee',    { query: { retry: false } as any });
+  const { data: technicianCitiesData } = useGetSiteSetting('mechanic_technician_cities',  { query: { retry: false } as any });
+  const { data: inspectionFeeData }    = useGetSiteSetting('mechanic_inspection_fee',     { query: { retry: false } as any });
+  const { data: mechCardImgData }      = useGetSiteSetting('mechanic_check_card_image',   { query: { retry: false } as any });
 
   const [step, setStep] = useState(1);
   const [identityVerified, setIdentityVerified] = useState(false);
@@ -543,6 +544,9 @@ export default function SellPage() {
     ? technicianCities.some(c => c.toLowerCase() === sellerCity.toLowerCase())
     : true;
   const inspectionFee = Number((inspectionFeeData as any)?.value ?? 25000);
+  const mechCardImgUrl = (mechCardImgData as any)?.value
+    ? `/api/storage/objects/${((mechCardImgData as any).value as string).replace(/^\/objects\//, '')}`
+    : null;
   const [features, setFeatures] = useState<string[]>([]);
   const toggleFeature = (key: string) =>
     setFeatures(f => f.includes(key) ? f.filter(x => x !== key) : [...f, key]);
@@ -1286,27 +1290,43 @@ export default function SellPage() {
               return (
                 <div className={`bg-white rounded-2xl border-2 shadow-sm p-6 space-y-4 transition-colors ${wantsVehicleCheck === true ? 'border-blue-400' : 'border-gray-200'}`}>
                   <div className="flex items-start gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center flex-shrink-0">
-                      <Wrench className="w-6 h-6 text-blue-600" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-semibold text-gray-900">Contrôle mécanique 18 points</p>
-                      <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-                        {hasDedicatedTechnician
-                          ? "L'un de nos techniciens dédiés se déplace directement chez vous."
-                          : "Rendez-vous dans l'un de nos centres de contrôle agréés près de chez vous."}
-                        {' '}Comprend un diagnostic complet au scanner OBD et couvre 18 points&nbsp;: moteur, freins, suspension, direction, transmission, pneumatiques, éclairage, carrosserie, liquides, climatisation et plus. Un badge de certification AutoMoto est apposé sur votre annonce.
-                      </p>
-                      {sellerCity && (
-                        <p className="text-xs text-blue-600 flex items-center gap-1 mt-1">
-                          <MapPin className="w-3 h-3" />
-                          {hasDedicatedTechnician ? `Technicien disponible à ${sellerCity}` : `Centre agréé disponible près de ${sellerCity}`}
+                    {/* Left: icon + text */}
+                    <div className="flex items-start gap-4 flex-1 min-w-0">
+                      <div className="w-12 h-12 rounded-2xl bg-blue-50 flex items-center justify-center flex-shrink-0">
+                        <Wrench className="w-6 h-6 text-blue-600" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-gray-900">Contrôle mécanique 18 points</p>
+                        <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
+                          {hasDedicatedTechnician
+                            ? "L'un de nos techniciens dédiés se déplace directement chez vous."
+                            : "Rendez-vous dans l'un de nos centres de contrôle agréés près de chez vous."}
+                          {' '}Comprend un diagnostic complet au scanner OBD et couvre 18 points&nbsp;: moteur, freins, suspension, direction, transmission, pneumatiques, éclairage, carrosserie, liquides, climatisation et plus. Un badge de certification AutoMoto est apposé sur votre annonce.
                         </p>
-                      )}
-                      <span className="inline-block mt-3 text-sm font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-3 py-0.5">
-                        {new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA
-                      </span>
+                        {sellerCity && (
+                          <p className="text-xs text-blue-600 flex items-center gap-1 mt-1">
+                            <MapPin className="w-3 h-3" />
+                            {hasDedicatedTechnician ? `Technicien disponible à ${sellerCity}` : `Centre agréé disponible près de ${sellerCity}`}
+                          </p>
+                        )}
+                        <span className="inline-block mt-3 text-sm font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-3 py-0.5">
+                          {new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA
+                        </span>
+                      </div>
                     </div>
+                    {/* Right: card image */}
+                    {mechCardImgUrl ? (
+                      <img
+                        src={mechCardImgUrl}
+                        alt="Contrôle mécanique"
+                        className="w-24 h-24 rounded-xl object-cover flex-shrink-0 self-start"
+                      />
+                    ) : (
+                      <div className="w-24 h-24 rounded-xl flex-shrink-0 self-start bg-gradient-to-br from-blue-600 to-blue-800 flex flex-col items-center justify-center gap-1 text-white">
+                        <Wrench className="w-7 h-7 opacity-90" />
+                        <span className="text-[9px] font-semibold opacity-75 text-center leading-tight px-1">18 points</span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex gap-3 pt-1">

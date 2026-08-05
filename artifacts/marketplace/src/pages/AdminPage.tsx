@@ -700,6 +700,89 @@ function ReportsPanel() {
 }
 
 // ── Services tab ──────────────────────────────────────────────────────────────
+function MechCardImageUpload() {
+  const { toast } = useToast();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = React.useState(false);
+  const requestUrl  = useAdminRequestSettingUploadUrl();
+  const saveSetting = useAdminSaveSetting();
+  const { data, refetch } = useGetSiteSetting('mechanic_check_card_image', { query: { retry: false } as any });
+
+  const imgUrl = (data as any)?.value
+    ? `/api/storage/objects/${((data as any).value as string).replace(/^\/objects\//, '')}`
+    : null;
+
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast({ title: 'Fichier invalide', description: 'Choisissez une image (JPG, PNG, WebP…)', variant: 'destructive' }); return;
+    }
+    setUploading(true);
+    try {
+      const { uploadURL, objectPath } = await new Promise<{ uploadURL: string; objectPath: string }>((res, rej) =>
+        requestUrl.mutate({ data: { name: file.name, size: file.size, contentType: file.type } }, { onSuccess: res, onError: rej })
+      );
+      const put = await fetch(uploadURL, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+      if (!put.ok) throw new Error('Upload failed');
+      await new Promise<void>((res, rej) =>
+        saveSetting.mutate({ params: { key: 'mechanic_check_card_image' }, data: { value: objectPath } } as any, { onSuccess: () => res(), onError: rej })
+      );
+      refetch();
+      toast({ title: '✓ Image enregistrée', description: 'Elle apparaît maintenant sur la carte de contrôle mécanique.' });
+    } catch {
+      toast({ title: 'Erreur', description: "Impossible d'uploader l'image.", variant: 'destructive' });
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  }
+
+  async function removeImage() {
+    await new Promise<void>((res, rej) =>
+      saveSetting.mutate({ params: { key: 'mechanic_check_card_image' }, data: { value: '' } } as any, { onSuccess: () => res(), onError: rej })
+    );
+    refetch();
+    toast({ title: 'Image supprimée' });
+  }
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-base font-semibold flex items-center gap-2">
+          <ImagePlus className="w-4 h-4 text-blue-600" />
+          Image de la carte contrôle mécanique
+        </h2>
+        <p className="text-sm text-muted-foreground mt-1">
+          Apparaît à droite de la carte sur l'étape Services. Format recommandé&nbsp;: carré, min 200×200px.
+        </p>
+      </div>
+      <div className="flex items-start gap-4">
+        {imgUrl ? (
+          <img src={imgUrl} alt="Aperçu" className="w-24 h-24 rounded-xl object-cover border border-gray-200 flex-shrink-0" />
+        ) : (
+          <div className="w-24 h-24 rounded-xl bg-gradient-to-br from-blue-600 to-blue-800 flex flex-col items-center justify-center gap-1 text-white flex-shrink-0">
+            <Wrench className="w-7 h-7 opacity-90" />
+            <span className="text-[9px] font-semibold opacity-75">18 points</span>
+          </div>
+        )}
+        <div className="space-y-2">
+          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
+          <Button onClick={() => fileRef.current?.click()} disabled={uploading} variant="outline" className="gap-2">
+            {uploading ? <><Loader2 className="w-4 h-4 animate-spin" />Upload…</> : <><ImagePlus className="w-4 h-4" />{imgUrl ? 'Changer l\'image' : 'Uploader une image'}</>}
+          </Button>
+          {imgUrl && (
+            <button type="button" onClick={removeImage} className="block text-xs text-red-500 hover:text-red-700 transition-colors">
+              Supprimer l'image
+            </button>
+          )}
+          <p className="text-xs text-muted-foreground">JPG, PNG ou WebP · max 5 Mo</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ServicesPanel() {
   const { toast } = useToast();
   const saveSetting = useAdminSaveSetting();
@@ -780,8 +863,11 @@ function ServicesPanel() {
   return (
     <div className="space-y-10">
 
+      {/* Card image */}
+      <MechCardImageUpload />
+
       {/* Inspection fee */}
-      <div className="space-y-4">
+      <div className="space-y-4 pt-6 border-t">
         <div>
           <h2 className="text-base font-semibold flex items-center gap-2">
             <Wrench className="w-4 h-4 text-blue-600" />
