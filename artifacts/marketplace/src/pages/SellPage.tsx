@@ -1296,12 +1296,13 @@ export default function SellPage() {
                         <Wrench className="w-6 h-6 text-blue-600" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-gray-900">Contrôle mécanique 18 points</p>
+                        <p className="font-semibold text-gray-900">Vendez 2× plus vite avec le badge AutoMoto ✓</p>
                         <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
+                          Les annonces certifiées reçoivent <span className="font-semibold text-gray-700">deux fois plus de contacts</span> — les acheteurs font confiance à un véhicule inspecté et n'hésitent plus.{' '}
                           {hasDedicatedTechnician
-                            ? "L'un de nos techniciens dédiés se déplace directement chez vous."
-                            : "Rendez-vous dans l'un de nos centres de contrôle agréés près de chez vous."}
-                          {' '}Comprend un diagnostic complet au scanner OBD et couvre 18 points&nbsp;: moteur, freins, suspension, direction, transmission, pneumatiques, éclairage, carrosserie, liquides, climatisation et plus. Un badge de certification AutoMoto est apposé sur votre annonce.
+                            ? "Un technicien dédié se déplace directement chez vous."
+                            : "Rendez-vous dans l'un de nos centres agréés près de chez vous."}
+                          {' '}Diagnostic OBD complet sur 18 points&nbsp;: moteur, freins, suspension, direction, transmission, pneumatiques, éclairage et plus.
                         </p>
                         {sellerCity && (
                           <p className="text-xs text-blue-600 flex items-center gap-1 mt-1">
