@@ -1440,7 +1440,18 @@ export default function SellPage() {
 
                     return (
                       <div className="border-t border-gray-100 pt-3 space-y-3">
-                        <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide">Date et créneau</p>
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide">Date et créneau</p>
+                          {inspectionDate && inspectionTime && (
+                            <button
+                              type="button"
+                              onClick={() => setInspectionConfirmed(true)}
+                              className="text-xs text-gray-400 hover:text-gray-600 transition-colors"
+                            >
+                              Annuler
+                            </button>
+                          )}
+                        </div>
 
                         {/* Calendar */}
                         <div className="rounded-xl border border-gray-200 overflow-hidden">
