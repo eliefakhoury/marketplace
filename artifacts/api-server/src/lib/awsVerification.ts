@@ -133,15 +133,26 @@ export async function extractPlateNumber(carteGrise: string): Promise<string> {
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i].trim();
 
-    // "A XXXXX" or "A: XXXXX" — the immatriculation field code
+    // Ivorian / West-African: "NUMÉRO D'IMMATRICULATION", "N° D'IMMATRICULATION",
+    // "NUMERO D'IMMATRICULE", "N° IMMATRICULATION", etc.
+    if (/NUM[EÉ]RO?\s+D.IMMATRICUL/i.test(raw) || /N°\s*D.IMMATRICUL/i.test(raw)) {
+      const inline = raw.replace(/.*N(UMERO?|°)[^:]*[:\s]+/i, "").trim();
+      if (inline) return normalizePlate(inline);
+      // Value may be on the next line
+      for (let j = i + 1; j <= i + 2 && j < lines.length; j++) {
+        const next = lines[j].trim();
+        if (/^[A-Z0-9][\w\s\-]{2,10}[A-Z0-9]$/i.test(next)) return normalizePlate(next);
+      }
+    }
+
+    // French mainland field code "A" — "A XXXXX" or "A: XXXXX"
     const aField = raw.match(/^A[:\s]+(.+)/i);
     if (aField) {
       const candidate = aField[1].trim();
-      // Must be plate-like: 4–12 chars, mostly alphanumeric
       if (/^[A-Z0-9\-\s]{4,12}$/i.test(candidate)) return normalizePlate(candidate);
     }
 
-    // "IMMATRICULATION …" label (some Ivorian docs spell it out)
+    // Generic "IMMATRICULATION …" label fallback
     if (/^IMMATRICULATION\b/i.test(raw)) {
       const inline = raw.replace(/^IMMATRICULATION[:\s]*/i, "").trim();
       if (inline) return normalizePlate(inline);
