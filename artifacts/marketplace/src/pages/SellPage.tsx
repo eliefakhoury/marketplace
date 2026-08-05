@@ -519,6 +519,7 @@ export default function SellPage() {
   const { data: technicianCitiesData } = useGetSiteSetting('mechanic_technician_cities',  { query: { retry: false } as any });
   const { data: inspectionFeeData }    = useGetSiteSetting('mechanic_inspection_fee',     { query: { retry: false } as any });
   const { data: mechCardImgData }      = useGetSiteSetting('mechanic_check_card_image',   { query: { retry: false } as any });
+  const { data: managedCardImgData }   = useGetSiteSetting('managed_service_card_image',  { query: { retry: false } as any });
 
   const [step, setStep] = useState(1);
   const [identityVerified, setIdentityVerified] = useState(false);
@@ -546,6 +547,9 @@ export default function SellPage() {
   const inspectionFee = Number((inspectionFeeData as any)?.value ?? 25000);
   const mechCardImgUrl = (mechCardImgData as any)?.value
     ? `/api/storage/objects/${((mechCardImgData as any).value as string).replace(/^\/objects\//, '')}`
+    : null;
+  const managedCardImgUrl = (managedCardImgData as any)?.value
+    ? `/api/storage/objects/${((managedCardImgData as any).value as string).replace(/^\/objects\//, '')}`
     : null;
   const [features, setFeatures] = useState<string[]>([]);
   const toggleFeature = (key: string) =>
@@ -1565,41 +1569,59 @@ export default function SellPage() {
               );
             })()}
 
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 space-y-4">
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center flex-shrink-0">
-                  <Handshake className="w-6 h-6 text-emerald-600" />
+            <div className={`bg-white rounded-2xl border-2 shadow-sm overflow-hidden transition-colors flex ${wantsManagedService === true ? 'border-emerald-400' : 'border-gray-200'}`}>
+              {/* Content column */}
+              <div className="flex-1 p-8 space-y-5 min-w-0">
+                <div className="flex items-start gap-4">
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center flex-shrink-0">
+                    <Handshake className="w-6 h-6 text-emerald-600" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-semibold text-gray-900">Service de gestion complète</p>
+                    <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
+                      AutoMoto prend en charge toutes les communications et transactions avec les acheteurs à votre place — visites, négociations, paiement sécurisé. Commission de <span className="font-semibold text-gray-800">5 %</span> uniquement en cas de vente conclue.
+                    </p>
+                  </div>
                 </div>
-                <div className="flex-1">
-                  <p className="font-semibold text-gray-900">Service de gestion complète</p>
-                  <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-                    AutoMoto prend en charge toutes les communications et transactions avec les acheteurs à votre place — visites, négociations, paiement sécurisé. Commission de <span className="font-semibold text-gray-800">5 %</span> uniquement en cas de vente conclue.
-                  </p>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setWantsManagedService(true)}
+                    className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
+                      wantsManagedService === true
+                        ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                        : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                    }`}
+                  >
+                    Oui, je suis intéressé
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWantsManagedService(false)}
+                    className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
+                      wantsManagedService === false
+                        ? 'border-gray-400 bg-gray-100 text-gray-700'
+                        : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                    }`}
+                  >
+                    Non merci
+                  </button>
                 </div>
               </div>
-              <div className="flex gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setWantsManagedService(true)}
-                  className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
-                    wantsManagedService === true
-                      ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
-                      : 'border-gray-200 text-gray-600 hover:border-gray-300'
-                  }`}
-                >
-                  Oui, je suis intéressé
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setWantsManagedService(false)}
-                  className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
-                    wantsManagedService === false
-                      ? 'border-gray-400 bg-gray-100 text-gray-700'
-                      : 'border-gray-200 text-gray-600 hover:border-gray-300'
-                  }`}
-                >
-                  Non merci
-                </button>
+              {/* Full-height image column */}
+              <div className="w-64 flex-shrink-0 self-stretch">
+                {managedCardImgUrl ? (
+                  <img
+                    src={managedCardImgUrl}
+                    alt="Service de gestion complète"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-gradient-to-br from-emerald-600 to-emerald-800 flex flex-col items-center justify-center gap-3 text-white">
+                    <Handshake className="w-12 h-12 opacity-80" />
+                    <span className="text-xs font-semibold opacity-60 text-center px-4 leading-snug">Gestion complète AutoMoto</span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
