@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2, ShieldCheck, ShieldAlert, Loader2,
   Camera, RefreshCw, ChevronRight, AlertCircle, Clock,
-  User, Users, IdCard, FileText, Clipboard,
+  User, Users, IdCard, CreditCard, FileText, Clipboard,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -644,7 +644,7 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
               <CapturePanel
                 title="Carte grise"
                 hint="Au nom du propriétaire"
-                icon={<FileText className="w-8 h-8 text-gray-600" />}
+                icon={<CreditCard className="w-8 h-8 text-gray-600" />}
                 facingMode="environment"
                 active={captureStep === 'carteGrise'}
                 disabled={sellerRole === 'owner' ? !idFront.dataUrl : !procuration.dataUrl}
