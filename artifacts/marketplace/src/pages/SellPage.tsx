@@ -1603,7 +1603,7 @@ export default function SellPage() {
                         : 'border-gray-200 text-gray-600 hover:border-amber-500 hover:bg-amber-500 hover:text-[#040e24]'
                     }`}
                   >
-                    Oui, je suis intéressé
+                    Accepter
                   </button>
                   <button
                     type="button"
