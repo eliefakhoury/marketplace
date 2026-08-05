@@ -1587,7 +1587,7 @@ export default function SellPage() {
                     <Handshake className="w-6 h-6 text-emerald-600" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-gray-900">AutoMoto gère votre vente à votre place</p>
+                    <p className="font-semibold text-gray-900">Service conciergerie — vendez sans stress, on s'occupe de tout ✓</p>
                     <ul className="mt-4 space-y-1.5">
                       {[
                         "Tous les messages acheteurs gérés dès le début, à votre place",
