@@ -1171,12 +1171,16 @@ export default function SellPage() {
                     >
                       {guideImg ? (
                         <>
+                          {/* Ghost reference photo */}
                           <img
                             src={`${import.meta.env.BASE_URL}assets/${guideImg}`}
                             alt=""
-                            className="w-[4.5rem] h-[3rem] object-cover rounded opacity-80 pointer-events-none"
+                            className="absolute inset-0 w-full h-full object-cover grayscale opacity-30 pointer-events-none"
                           />
-                          <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-amber-600 text-center px-1 leading-tight transition-colors">
+                          {/* Camera icon — tap hint */}
+                          <Camera className="relative z-10 w-4 h-4 text-gray-400 group-hover:text-amber-500 transition-colors" />
+                          {/* Label */}
+                          <span className="relative z-10 text-[8.5px] font-medium text-gray-500 group-hover:text-amber-600 text-center px-1 leading-tight transition-colors">
                             {slot.label}
                           </span>
                         </>
