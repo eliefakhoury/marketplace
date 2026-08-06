@@ -540,7 +540,17 @@ export default function SellToDealerPage() {
     setStep(s => Math.min(s + 1, TOTAL_STEPS));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const handleBack = () => { setStep(s => Math.max(s - 1, 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const handleBack = () => {
+    // On the verification step, go back to the role picker first
+    // rather than exiting the step entirely.
+    if (step === 4 && verificationRole !== null) {
+      setVerificationRole(null);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    setStep(s => Math.max(s - 1, 1));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleSubmit = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
