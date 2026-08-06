@@ -12,7 +12,7 @@ import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Zap, TrendingUp, ArrowRight, Building2, ShieldCheck, ScanLine, Wrench, Handshake, MapPin, Check } from 'lucide-react';
+import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Zap, TrendingUp, ArrowRight, Building2, ShieldCheck, ScanLine, Wrench, Handshake, MapPin, Check, CreditCard } from 'lucide-react';
 import VerificationStep from '@/components/VerificationStep';
 import VinScanner, { type VinDecodedData } from '@/components/VinScanner';
 
@@ -1869,19 +1869,31 @@ export default function SellPage() {
               Continuer <ChevronRight className="w-4 h-4" />
             </Button>
           )}
-          {step === 6 && (
-            <Button type="button" onClick={handleSubmit}
-              className={`flex-1 h-11 text-base gap-2 ${boostEnabled ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-accent text-accent-foreground hover:bg-accent/90 border-transparent'}`}
-              disabled={submitting || boostPending || allUploading}>
-              {(submitting || boostPending)
-                ? <><Loader2 className="w-4 h-4 animate-spin" /> {boostEnabled ? 'Redirection vers le paiement…' : 'Publication en cours…'}</>
-                : allUploading
-                  ? <><Loader2 className="w-4 h-4 animate-spin" /> Upload en cours…</>
-                  : boostEnabled
-                    ? <><Zap className="w-4 h-4" /> Publier et booster — {new Intl.NumberFormat('fr-FR').format((feeMap[formData.durationDays] ?? 0) + Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0), 0))} FCFA</>
-                    : "Publier l'annonce"}
-            </Button>
-          )}
+          {step === 6 && (() => {
+            const effectiveBoost = boostEnabled && !wantsManagedService;
+            const effectiveFee   = wantsManagedService ? 0 : (fee ?? 0);
+            const boostTotal6    = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0), 0);
+            const totalDue       = effectiveFee + (effectiveBoost ? boostTotal6 : 0) + (wantsVehicleCheck ? inspectionFee : 0);
+            const fmtXOF = (n: number) => new Intl.NumberFormat('fr-FR').format(n);
+            const label = (submitting || boostPending)
+              ? <><Loader2 className="w-4 h-4 animate-spin" /> {effectiveBoost ? 'Redirection vers le paiement…' : 'Publication en cours…'}</>
+              : allUploading
+                ? <><Loader2 className="w-4 h-4 animate-spin" /> Upload en cours…</>
+                : effectiveBoost
+                  ? <><Zap className="w-4 h-4" /> Publier et booster — {fmtXOF(totalDue)} FCFA</>
+                  : totalDue > 0
+                    ? <><CreditCard className="w-4 h-4" /> Payer et soumettre — {fmtXOF(totalDue)} FCFA</>
+                    : wantsManagedService
+                      ? "Soumettre l'annonce"
+                      : "Publier l'annonce";
+            return (
+              <Button type="button" onClick={handleSubmit}
+                className={`flex-1 h-11 text-base gap-2 ${effectiveBoost ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-accent text-accent-foreground hover:bg-accent/90 border-transparent'}`}
+                disabled={submitting || boostPending || allUploading}>
+                {label}
+              </Button>
+            );
+          })()}
         </div>
       </div>
 
