@@ -1198,8 +1198,8 @@ export default function SellToDealerPage() {
                             hasDedicatedTechnician ? `Déplacement chez vous à ${sellerCity}` : "Centre agréé près de chez vous",
                             "Contrôle 18 points (moteur, freins, suspension…)",
                             "Badge AutoMoto affiché sur votre annonce",
-                          ].map(item => (
-                            <li key={item} className="flex items-center gap-2 text-sm text-gray-500">
+                          ].map((item, idx) => (
+                            <li key={item} className={`flex items-center gap-2 text-sm text-gray-500${idx >= 2 ? ' mt-2' : ''}`}>
                               <Check className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" strokeWidth={3} />{item}
                             </li>
                           ))}
