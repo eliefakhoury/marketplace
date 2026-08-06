@@ -131,9 +131,10 @@ export default function MessagesPage() {
     const d = new Date(dt);
     const now = new Date();
     const sameDay = d.toDateString() === now.toDateString();
+    const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     return sameDay
-      ? d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-      : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+      ? time
+      : `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} · ${time}`;
   };
 
   const userInitials = user?.name
