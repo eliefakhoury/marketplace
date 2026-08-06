@@ -1295,17 +1295,17 @@ export default function SellPage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-gray-900">Vendez 2× plus vite avec le badge AutoMoto ✓</p>
-                        <ul className="mt-4 space-y-1.5">
+                        <ul className="mt-3 space-y-1">
                           {[
-                            "2× plus de contacts sur votre annonce",
-                            "Acheteurs rassurés — moins de négociation sur le prix",
-                            hasDedicatedTechnician ? `Technicien qui se déplace chez vous à ${sellerCity}` : "Rendez-vous dans un centre agréé près de chez vous",
-                            "Diagnostic OBD complet — contrôle 18 points (moteur, freins, suspension et plus)",
-                            "Badge de certification AutoMoto affiché sur votre annonce",
+                            "2× plus de contacts",
+                            "Acheteurs rassurés, moins de négociation",
+                            hasDedicatedTechnician ? `Déplacement chez vous à ${sellerCity}` : "Centre agréé près de chez vous",
+                            "Contrôle 18 points (moteur, freins, suspension…)",
+                            "Badge AutoMoto affiché sur votre annonce",
                           ].map((item) => (
-                            <li key={item} className="flex items-start gap-2 text-sm text-gray-600">
-                              <Check className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" strokeWidth={3} />
-                              <span>{item}</span>
+                            <li key={item} className="flex items-center gap-2 text-sm text-gray-500">
+                              <Check className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" strokeWidth={3} />
+                              {item}
                             </li>
                           ))}
                         </ul>
