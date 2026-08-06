@@ -1174,7 +1174,7 @@ export default function SellPage() {
                           <img
                             src={`${import.meta.env.BASE_URL}assets/${guideImg}`}
                             alt=""
-                            className="w-[3.4rem] h-[2.2rem] object-cover rounded opacity-80 pointer-events-none"
+                            className="w-[4.5rem] h-[3rem] object-cover rounded opacity-80 pointer-events-none"
                           />
                           <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-amber-600 text-center px-1 leading-tight transition-colors">
                             {slot.label}
