@@ -1578,18 +1578,18 @@ export default function SellPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-gray-900">Service conciergerie — vendez sans stress, on s'occupe de tout ✓</p>
-                    <ul className="mt-4 space-y-1.5">
+                    <ul className="mt-3 space-y-1">
                       {[
-                        "Tous les messages acheteurs gérés dès le début, à votre place",
+                        "Messages acheteurs gérés à votre place",
                         "Visites et rendez-vous organisés par AutoMoto",
-                        "Négociations menées professionnellement en votre nom",
-                        "Documents légaux et transfert de propriété entièrement pris en charge",
-                        "Paiement sécurisé garanti avant la remise du véhicule",
-                        "Suivi administratif par des professionnels avec plus de 20 ans d'expérience dans le domaine",
+                        "Négociations menées en votre nom",
+                        "Documents et transfert de propriété pris en charge",
+                        "Paiement sécurisé avant remise du véhicule",
+                        "Suivi par des pros — 20 ans d'expérience",
                       ].map((item) => (
-                        <li key={item} className="flex items-start gap-2 text-sm text-gray-600">
-                          <Check className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" strokeWidth={3} />
-                          <span>{item}</span>
+                        <li key={item} className="flex items-center gap-2 text-sm text-gray-500">
+                          <Check className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" strokeWidth={3} />
+                          {item}
                         </li>
                       ))}
                     </ul>
