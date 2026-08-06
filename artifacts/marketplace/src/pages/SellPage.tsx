@@ -1249,7 +1249,7 @@ export default function SellPage() {
                     className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-amber-300 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-amber-50/40 transition-colors group"
                   >
                     <div className="w-10 h-10 rounded-full bg-amber-100 group-hover:bg-amber-200 flex items-center justify-center transition-colors ring-2 ring-amber-200 group-hover:ring-amber-300">
-                      <VideoIcon className="w-5 h-5 text-amber-500 group-hover:text-amber-600 transition-colors" />
+                      <VideoIcon className="w-6 h-6 text-gray-600 group-hover:text-gray-700 transition-colors" />
                     </div>
                     <span className="text-[8.5px] font-semibold text-amber-500 group-hover:text-amber-600 text-center px-1 leading-tight transition-colors">Vidéo 360</span>
                   </button>
