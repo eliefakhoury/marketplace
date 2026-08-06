@@ -31,6 +31,7 @@ const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: strin
   'quarter-front-left':  { src: 'slot-quarter-front-left.jpg', objectPosition: 'center calc(50% + 1px)' },
   'interior':            { src: 'slot-front.jpg' },
   'interior-front':      { src: 'slot-rear.jpg' },
+  'interior-rear':       { src: 'slot-interior-rear.jpg' },
   'quarter-rear-left':   { src: 'slot-quarter-rear-left.jpg', objectPosition: 'center calc(50% + 6px)' },
   'profile-left':        { src: 'slot-profile-left.jpg' },
   'profile-right':       { src: 'slot-profile-right.jpg', objectPosition: 'center calc(50% + 4px)' },
