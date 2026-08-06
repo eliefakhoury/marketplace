@@ -19,8 +19,10 @@ const objectStorageService = new ObjectStorageService();
 const router: IRouter = Router();
 
 function formatListing(listing: typeof listingsTable.$inferSelect, seller?: typeof usersTable.$inferSelect | null, dealer?: typeof dealersTable.$inferSelect | null) {
+  // Strip internal concierge assignment — managedByAdminId is server-only
+  const { managedByAdminId: _stripped, ...publicListing } = listing;
   return {
-    ...listing,
+    ...publicListing,
     seller: seller
       ? { id: seller.id, name: seller.name, avatarUrl: seller.avatarUrl, createdAt: seller.createdAt }
       : undefined,
@@ -247,9 +249,13 @@ router.post("/listings", requireAuth, async (req, res): Promise<void> => {
         const [admin] = await db
           .select({ id: usersTable.id })
           .from(usersTable)
-          .where(eq((usersTable as any).role, 'admin'))
+          .where(eq(usersTable.role, 'admin'))
           .limit(1);
-        return admin?.id ?? null;
+        if (!admin) {
+          console.warn('[concierge] No admin account found — managed listing created without assignment; messages will route to seller until an admin is assigned.');
+          return null;
+        }
+        return admin.id;
       })(),
       status: "pending",
       expiresAt,

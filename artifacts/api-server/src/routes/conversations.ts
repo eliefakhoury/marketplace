@@ -19,8 +19,9 @@ router.post("/conversations", requireAuth, async (req, res): Promise<void> => {
   const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, listingId)).limit(1);
   if (!listing) { res.status(404).json({ error: "Listing not found" }); return; }
 
-  // For managed listings, route to the assigned admin; otherwise route to the seller
-  const conversationPartnerId = (listing.wantsManagedService && listing.managedByAdminId)
+  // For managed listings, route to the assigned admin; otherwise route to the seller.
+  // Use != null rather than truthiness so a hypothetical id of 0 would still be valid.
+  const conversationPartnerId = (listing.wantsManagedService && listing.managedByAdminId != null)
     ? listing.managedByAdminId
     : listing.userId;
 

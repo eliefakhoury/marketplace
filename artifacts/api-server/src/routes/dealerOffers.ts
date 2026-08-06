@@ -124,8 +124,9 @@ router.post("/listings/:listingId/dealer-offers", requireAuth, async (req, res):
       .returning();
   }
 
-  // Notify the assigned admin (for managed listings) or the seller
-  const notifyUserId = (listing.wantsManagedService && listing.managedByAdminId)
+  // Notify the assigned admin (for managed listings) or the seller.
+  // listing.userId is notNull in schema; managedByAdminId uses != null so id 0 would still route correctly.
+  const notifyUserId = (listing.wantsManagedService && listing.managedByAdminId != null)
     ? listing.managedByAdminId
     : listing.userId;
   createNotification({
@@ -151,7 +152,7 @@ router.patch("/listings/:listingId/dealer-offers/:offerId", requireAuth, async (
     .where(eq(listingsTable.id, listingId)).limit(1);
   if (!listing) { res.status(404).json({ error: "Listing not found" }); return; }
   const canRespond = listing.userId === user.id ||
-    (listing.wantsManagedService && listing.managedByAdminId === user.id);
+    (listing.wantsManagedService && listing.managedByAdminId != null && listing.managedByAdminId === user.id);
   if (!canRespond) { res.status(403).json({ error: "Not your listing" }); return; }
 
   const parsed = RespondDealerOfferBody.safeParse(req.body);
