@@ -1748,7 +1748,7 @@ export default function SellPage() {
 
                   <SectionCard title="② Durée du boost">
                     <div className="grid grid-cols-3 gap-3">
-                      {BOOST_DURATIONS.map(d => {
+                      {BOOST_DURATIONS.filter(d => d <= formData.durationDays).map(d => {
                         const price = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[d] ?? 0), 0);
                         return (
                           <button key={d} type="button" onClick={() => setBoostDays(d)}
@@ -1764,6 +1764,11 @@ export default function SellPage() {
                         );
                       })}
                     </div>
+                    {boostDays > formData.durationDays && (
+                      <p className="text-xs text-destructive mt-2">
+                        Votre durée de boost ({boostDays}j) dépasse la durée de publication ({formData.durationDays}j). Veuillez sélectionner une durée valide.
+                      </p>
+                    )}
                   </SectionCard>
                 </>
               )}
