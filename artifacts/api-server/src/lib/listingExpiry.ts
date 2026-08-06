@@ -19,6 +19,43 @@ async function runExpiryCheck(): Promise<void> {
   try {
     const now = new Date();
 
+    // ── 0. Expire boosts whose featuredUntil has passed ──────────────────
+    const expiredBoosts = await db
+      .select({ id: listingsTable.id, title: listingsTable.title, userId: listingsTable.userId, phone: usersTable.phone })
+      .from(listingsTable)
+      .innerJoin(usersTable, eq(listingsTable.userId, usersTable.id))
+      .where(and(
+        eq(listingsTable.status, "live"),
+        isNotNull(listingsTable.featuredUntil),
+        lt(listingsTable.featuredUntil, now),
+      ));
+
+    if (expiredBoosts.length > 0) {
+      logger.info({ count: expiredBoosts.length }, "Removing expired boosts");
+
+      for (const listing of expiredBoosts) {
+        await db.update(listingsTable)
+          .set({ isFeatured: false, isTopCategory: false, featuredUntil: null })
+          .where(eq(listingsTable.id, listing.id));
+
+        const msg =
+          `📢 Le boost de votre annonce AutoMoto *"${listing.title}"* est arrivé à expiration.\n\n` +
+          `Votre annonce reste visible mais n'est plus mise en avant. Vous pouvez la booster à nouveau depuis votre espace vendeur.`;
+
+        await sendWhatsAppMessage(listing.phone, msg).catch((err) =>
+          logger.warn({ err, listingId: listing.id }, "Failed to send boost-expiry WhatsApp"),
+        );
+
+        await sendPushToUser(listing.userId, {
+          title: "Boost expiré",
+          body: `La mise en avant de "${listing.title}" a pris fin. Boostez-la à nouveau pour plus de visibilité.`,
+          data: { screen: "Account", listingId: listing.id, action: "boost" },
+        }).catch((err) =>
+          logger.warn({ err, listingId: listing.id }, "Failed to send boost-expiry push"),
+        );
+      }
+    }
+
     // ── 1. Expire listings whose time has passed ──────────────────────────
     const expired = await db
       .select({ id: listingsTable.id, title: listingsTable.title, userId: listingsTable.userId, phone: usersTable.phone })
