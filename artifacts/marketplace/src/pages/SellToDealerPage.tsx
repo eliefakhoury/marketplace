@@ -44,16 +44,6 @@ const PHOTO_SLOTS: { label: string; kind: SlotKind }[] = [
   { label: 'Moteur',             kind: 'engine'              },
 ];
 
-// Crops from the shared reference photo (5000×2000 px) for each exterior angle.
-// All values are percentages of the (square) slot side length.
-const SLOT_CROP: Partial<Record<SlotKind, { imgWidth: string; top: string; left: string }>> = {
-  'quarter-front-right': { imgWidth: '500%', top:    '0%', left: '-205%' },
-  'quarter-front-left':  { imgWidth: '500%', top:    '0%', left: '-353%' },
-  'profile-left':        { imgWidth: '658%', top:    '0%', left:  '-79%' },
-  'profile-right':       { imgWidth: '658%', top: '-100%', left:  '-79%' },
-  'quarter-rear-left':   { imgWidth: '500%', top: '-100%', left: '-205%' },
-  'quarter-rear-right':  { imgWidth: '500%', top: '-100%', left: '-353%' },
-};
 
 function QuarterFrontIcon({ flip }: { flip?: boolean }) {
   return (
@@ -950,43 +940,17 @@ export default function SellToDealerPage() {
                       </div>
                     );
                   }
-                  const crop = SLOT_CROP[slot.kind];
                   return (
                     <button
                       key={`slot-${i}`}
                       type="button"
                       onClick={() => imageInputRef.current?.click()}
-                      className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-accent/40 bg-gray-50 hover:bg-gray-100/60 transition-colors group relative overflow-hidden flex flex-col items-center justify-center gap-1"
+                      className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-accent/40 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100/60 transition-colors group"
                     >
-                      {crop ? (
-                        <>
-                          <div className="absolute inset-0 pointer-events-none">
-                            <img
-                              src={`${import.meta.env.BASE_URL}assets/car-guide.jpg`}
-                              alt=""
-                              style={{
-                                position: 'absolute',
-                                width: crop.imgWidth,
-                                height: 'auto',
-                                top: crop.top,
-                                left: crop.left,
-                                opacity: 0.6,
-                              }}
-                            />
-                            <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-white/95 via-white/60 to-transparent" />
-                          </div>
-                          <span className="relative z-10 mt-auto mb-1 text-[8.5px] font-semibold text-gray-500 group-hover:text-accent text-center px-1 leading-tight transition-colors">
-                            {slot.label}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <CarSlotIcon kind={slot.kind} />
-                          <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-accent text-center px-1 leading-tight transition-colors">
-                            {slot.label}
-                          </span>
-                        </>
-                      )}
+                      <CarSlotIcon kind={slot.kind} />
+                      <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-accent text-center px-1 leading-tight transition-colors">
+                        {slot.label}
+                      </span>
                     </button>
                   );
                 })}
