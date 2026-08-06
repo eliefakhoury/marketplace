@@ -1174,7 +1174,7 @@ export default function SellToDealerPage() {
             {(() => {
               return (
                 <div className="bg-white rounded-2xl border-2 border-gray-200 shadow-sm overflow-hidden transition-colors flex min-h-[360px]">
-                  <div className="flex-1 p-8 space-y-5 min-w-0">
+                  <div className="flex-1 p-8 space-y-5 min-w-0 flex flex-col">
                     <div className="flex items-start gap-4">
                       <div className="w-12 h-12 flex-shrink-0 flex items-center justify-center">
                         <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-12 h-12">
@@ -1218,7 +1218,7 @@ export default function SellToDealerPage() {
                         Le contrôle mécanique est inclus et obligatoire avec le service conciergerie. Choisissez votre créneau ci-dessous.
                       </p>
                     )}
-                    <div className="flex gap-3">
+                    <div className="flex gap-3 mt-auto">
                       <button type="button"
                         onClick={() => {
                           if (inspectionConfirmed && inspectionDate && inspectionTime) {
