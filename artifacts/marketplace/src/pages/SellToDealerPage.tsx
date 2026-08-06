@@ -336,17 +336,17 @@ function SectionCard({ title, subtitle, children }: { title: string; subtitle?: 
 }
 
 const VEHICLE_COLORS = [
-  { value: 'blanc',   label: 'Blanc' },
-  { value: 'noir',    label: 'Noir' },
-  { value: 'gris',    label: 'Gris / Argent' },
-  { value: 'rouge',   label: 'Rouge' },
-  { value: 'bleu',    label: 'Bleu' },
-  { value: 'vert',    label: 'Vert' },
-  { value: 'beige',   label: 'Beige / Champagne' },
-  { value: 'marron',  label: 'Marron / Bordeaux' },
-  { value: 'orange',  label: 'Orange' },
-  { value: 'jaune',   label: 'Jaune' },
-  { value: 'autre',   label: 'Autre' },
+  { value: 'blanc',   label: 'Blanc',             hex: '#FFFFFF' },
+  { value: 'noir',    label: 'Noir',              hex: '#1a1a1a' },
+  { value: 'gris',    label: 'Gris / Argent',     hex: '#9ca3af' },
+  { value: 'rouge',   label: 'Rouge',             hex: '#dc2626' },
+  { value: 'bleu',    label: 'Bleu',              hex: '#2563eb' },
+  { value: 'vert',    label: 'Vert',              hex: '#16a34a' },
+  { value: 'beige',   label: 'Beige / Champagne', hex: '#d4b896' },
+  { value: 'marron',  label: 'Marron / Bordeaux', hex: '#7c3a2d' },
+  { value: 'orange',  label: 'Orange',            hex: '#ea580c' },
+  { value: 'jaune',   label: 'Jaune',             hex: '#eab308' },
+  { value: 'autre',   label: 'Autre',             hex: '#e5e7eb' },
 ];
 
 export default function SellToDealerPage() {
