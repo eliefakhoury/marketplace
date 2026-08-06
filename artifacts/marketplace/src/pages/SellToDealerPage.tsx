@@ -267,19 +267,19 @@ function StepIndicator({ current }: { current: number }) {
           <React.Fragment key={s.n}>
             <div className="flex flex-col items-center gap-1">
               <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-all border-2 ${
-                done   ? 'bg-accent border-accent text-accent-foreground'
+                done   ? 'bg-[#040e24] border-[#040e24] text-white'
                 : active ? 'bg-foreground border-foreground text-background'
                 : 'bg-background border-gray-200 text-muted-foreground'
               }`}>
                 {done ? (
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 10 8">
-                    <path d="M1 4l3 3 5-6" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                    <path d="M1 4l3 3 5-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                   </svg>
                 ) : (
                   <Icon className="w-4 h-4" />
                 )}
               </div>
-              <span className={`text-xs font-medium whitespace-nowrap ${active ? 'text-foreground' : done ? 'text-accent' : 'text-muted-foreground'}`}>
+              <span className={`text-xs font-medium whitespace-nowrap ${active ? 'text-foreground' : 'text-muted-foreground'}`}>
                 {s.label}
               </span>
             </div>
