@@ -1,6 +1,7 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request } from "express";
 import { eq, and, gt } from "drizzle-orm";
 import { randomBytes } from "crypto";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { db, usersTable, otpSessionsTable, sessionsTable } from "@workspace/db";
 import { RequestOtpBody, VerifyOtpBody } from "@workspace/api-zod";
 import { generateOtp, sendWhatsAppOtp } from "../lib/twilio";
@@ -8,8 +9,40 @@ import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
+/**
+ * OTP request: 5 per phone per 15 minutes — prevents SMS flooding.
+ * OTP verify: 10 per phone per 15 minutes — prevents brute force of 6-digit codes.
+ */
+const otpRequestLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  // Key by phone number so one user can't get more attempts by rotating IPs,
+  // but fall back to the safe IPv6-normalised IP key when phone is absent.
+  keyGenerator: (req: Request) => {
+    const phone = (req.body as any)?.phone as string | undefined;
+    return phone ? `phone:${phone}` : ipKeyGenerator(req.ip ?? "");
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Trop de tentatives d'envoi. Réessayez dans 15 minutes." },
+  skip: () => process.env.NODE_ENV === "test",
+});
+
+const otpVerifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  keyGenerator: (req: Request) => {
+    const phone = (req.body as any)?.phone as string | undefined;
+    return phone ? `phone:${phone}` : ipKeyGenerator(req.ip ?? "");
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Trop de tentatives de vérification. Réessayez dans 15 minutes." },
+  skip: () => process.env.NODE_ENV === "test",
+});
+
 // POST /auth/otp/request
-router.post("/auth/otp/request", async (req, res): Promise<void> => {
+router.post("/auth/otp/request", otpRequestLimiter, async (req, res): Promise<void> => {
   const parsed = RequestOtpBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -38,7 +71,7 @@ router.post("/auth/otp/request", async (req, res): Promise<void> => {
 });
 
 // POST /auth/otp/verify
-router.post("/auth/otp/verify", async (req, res): Promise<void> => {
+router.post("/auth/otp/verify", otpVerifyLimiter, async (req, res): Promise<void> => {
   const parsed = VerifyOtpBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });

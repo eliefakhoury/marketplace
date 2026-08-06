@@ -23,11 +23,11 @@ export default function MessagesPage() {
   const { toast } = useToast();
   const activeId = id ? parseInt(id, 10) : null;
 
-  const { data: conversations = [], refetch: refetchList } = useGetConversations({
+  const { data: conversations = [], isError: convError, refetch: refetchList } = useGetConversations({
     query: { refetchInterval: 10000 } as any,
   });
 
-  const { data: messages = [], refetch: refetchMessages } = useGetConversationMessages(
+  const { data: messages = [], isError: msgError, refetch: refetchMessages } = useGetConversationMessages(
     activeId ?? 0,
     { query: { enabled: !!activeId, refetchInterval: 5000 } as any },
   );
@@ -68,15 +68,16 @@ export default function MessagesPage() {
 
   const handleSend = async () => {
     const text = draft.trim();
-    if (!text || !activeId) return;
-    setDraft('');
-    await sendMessage.mutateAsync(
-      { conversationId: activeId, data: { body: text } },
-      {
-        onSuccess: () => { refetchMessages(); refetchList(); },
-        onError: () => toast({ title: 'Erreur', description: "Message non envoyé", variant: 'destructive' }),
-      },
-    );
+    if (!text || !activeId || sendMessage.isPending) return;
+    try {
+      await sendMessage.mutateAsync({ conversationId: activeId, data: { body: text } });
+      setDraft(''); // Only clear after confirmed delivery
+      refetchMessages();
+      refetchList();
+    } catch {
+      // Draft is intentionally preserved so user can retry without retyping
+      toast({ title: 'Erreur', description: "Message non envoyé. Réessayez.", variant: 'destructive' });
+    }
   };
 
   const handleKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {

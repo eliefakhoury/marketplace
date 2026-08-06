@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import {
   db,
   procurationsTable,
@@ -12,22 +12,48 @@ import { sendSms } from "../lib/twilio";
 
 const router: IRouter = Router();
 
-// ── helpers ──────────────────────────────────────────────────────────────────
+// ── shared join helper (no N+1) ───────────────────────────────────────────────
+/**
+ * Returns all procurations matching a WHERE clause, already joined with
+ * listing title and seller name — one query instead of N+2.
+ */
+async function queryProcurations(where?: Parameters<typeof db.select>[0]) {
+  // Using subqueries via aliased joins to fetch listing + seller in one shot
+  const rows = await db
+    .select({
+      id:          procurationsTable.id,
+      listingId:   procurationsTable.listingId,
+      sellerId:    procurationsTable.sellerId,
+      adminId:     procurationsTable.adminId,
+      status:      procurationsTable.status,
+      sentAt:      procurationsTable.sentAt,
+      signedAt:    procurationsTable.signedAt,
+      signedName:  procurationsTable.signedName,
+      createdAt:   procurationsTable.createdAt,
+      // listing fields
+      listingTitle: listingsTable.title,
+      // seller fields
+      sellerName:   usersTable.name,
+      sellerPhone:  usersTable.phone,
+    })
+    .from(procurationsTable)
+    .leftJoin(listingsTable, eq(listingsTable.id, procurationsTable.listingId))
+    .leftJoin(usersTable, eq(usersTable.id, procurationsTable.sellerId))
+    .orderBy(desc(procurationsTable.createdAt));
 
-async function enrichProcuration(p: typeof procurationsTable.$inferSelect) {
-  const [listing] = await db
-    .select({ id: listingsTable.id, title: listingsTable.title })
-    .from(listingsTable)
-    .where(eq(listingsTable.id, p.listingId))
-    .limit(1);
-
-  const [seller] = await db
-    .select({ id: usersTable.id, name: usersTable.name, phone: usersTable.phone })
-    .from(usersTable)
-    .where(eq(usersTable.id, p.sellerId))
-    .limit(1);
-
-  return { ...p, listing: listing ?? null, seller: seller ?? null };
+  return rows.map(r => ({
+    id:         r.id,
+    listingId:  r.listingId,
+    sellerId:   r.sellerId,
+    adminId:    r.adminId,
+    status:     r.status,
+    sentAt:     r.sentAt,
+    signedAt:   r.signedAt,
+    signedName: r.signedName,
+    createdAt:  r.createdAt,
+    listing:    r.listingTitle ? { id: r.listingId, title: r.listingTitle } : null,
+    seller:     r.sellerName   ? { id: r.sellerId, name: r.sellerName, phone: r.sellerPhone } : null,
+  }));
 }
 
 // ── GET /procurations  — admin: all procurations ──────────────────────────────
@@ -37,14 +63,8 @@ router.get("/procurations", requireAuth, async (req, res): Promise<void> => {
     res.status(403).json({ error: "Admin only" });
     return;
   }
-
-  const rows = await db
-    .select()
-    .from(procurationsTable)
-    .orderBy(desc(procurationsTable.createdAt));
-
-  const enriched = await Promise.all(rows.map(enrichProcuration));
-  res.json(enriched);
+  const rows = await queryProcurations();
+  res.json(rows);
 });
 
 // ── GET /procurations/my  — seller: own procurations ─────────────────────────
@@ -52,12 +72,30 @@ router.get("/procurations/my", requireAuth, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
 
   const rows = await db
-    .select()
+    .select({
+      id:          procurationsTable.id,
+      listingId:   procurationsTable.listingId,
+      sellerId:    procurationsTable.sellerId,
+      adminId:     procurationsTable.adminId,
+      status:      procurationsTable.status,
+      sentAt:      procurationsTable.sentAt,
+      signedAt:    procurationsTable.signedAt,
+      signedName:  procurationsTable.signedName,
+      createdAt:   procurationsTable.createdAt,
+      listingTitle: listingsTable.title,
+    })
     .from(procurationsTable)
+    .leftJoin(listingsTable, eq(listingsTable.id, procurationsTable.listingId))
     .where(eq(procurationsTable.sellerId, user.id))
     .orderBy(desc(procurationsTable.createdAt));
 
-  const enriched = await Promise.all(rows.map(enrichProcuration));
+  const enriched = rows.map(r => ({
+    id: r.id, listingId: r.listingId, sellerId: r.sellerId, adminId: r.adminId,
+    status: r.status, sentAt: r.sentAt, signedAt: r.signedAt, signedName: r.signedName,
+    createdAt: r.createdAt,
+    listing: r.listingTitle ? { id: r.listingId, title: r.listingTitle } : null,
+  }));
+
   res.json(enriched);
 });
 
@@ -72,13 +110,24 @@ router.post("/procurations/:id/send", requireAuth, async (req, res): Promise<voi
   const id = parseInt(req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const [proc] = await db
-    .select()
+  // Single join query — no N+1
+  const [row] = await db
+    .select({
+      id:        procurationsTable.id,
+      sellerId:  procurationsTable.sellerId,
+      listingId: procurationsTable.listingId,
+      status:    procurationsTable.status,
+      listingTitle: listingsTable.title,
+      sellerPhone:  usersTable.phone,
+    })
     .from(procurationsTable)
+    .leftJoin(listingsTable, eq(listingsTable.id, procurationsTable.listingId))
+    .leftJoin(usersTable, eq(usersTable.id, procurationsTable.sellerId))
     .where(eq(procurationsTable.id, id))
     .limit(1);
-  if (!proc) { res.status(404).json({ error: "Procuration not found" }); return; }
-  if (proc.status === "signed") {
+
+  if (!row) { res.status(404).json({ error: "Procuration not found" }); return; }
+  if (row.status === "signed") {
     res.status(409).json({ error: "Already signed — cannot re-send" });
     return;
   }
@@ -89,33 +138,19 @@ router.post("/procurations/:id/send", requireAuth, async (req, res): Promise<voi
     .where(eq(procurationsTable.id, id))
     .returning();
 
-  const [listing] = await db
-    .select({ title: listingsTable.title })
-    .from(listingsTable)
-    .where(eq(listingsTable.id, proc.listingId))
-    .limit(1);
-
-  const [seller] = await db
-    .select({ phone: usersTable.phone })
-    .from(usersTable)
-    .where(eq(usersTable.id, proc.sellerId))
-    .limit(1);
-
-  // In-app notification
   createNotification({
-    userId: proc.sellerId,
+    userId: row.sellerId,
     type: "message",
     title: "📄 Procuration à signer",
-    body: `Votre procuration pour « ${listing?.title ?? "votre véhicule"} » est prête. Rendez-vous dans Espace perso → Documents pour la signer.`,
+    body: `Votre procuration pour « ${row.listingTitle ?? "votre véhicule"} » est prête. Rendez-vous dans Espace perso → Documents pour la signer.`,
     url: "/account?tab=documents",
   });
 
-  // SMS (graceful degrade if Twilio not configured)
-  if (seller?.phone) {
+  if (row.sellerPhone) {
     sendSms(
-      seller.phone,
-      `AutoMoto : votre procuration pour la vente de « ${listing?.title ?? "votre véhicule"} » est prête à signer. Connectez-vous sur AutoMoto → Mon espace → Documents.`
-    ).catch(() => {/* ignore in dev */});
+      row.sellerPhone,
+      `AutoMoto : votre procuration pour la vente de « ${row.listingTitle ?? "votre véhicule"} » est prête à signer. Connectez-vous sur AutoMoto → Mon espace → Documents.`
+    ).catch(() => {/* graceful degrade */});
   }
 
   res.json(updated);
@@ -133,18 +168,30 @@ router.post("/procurations/:id/sign", requireAuth, async (req, res): Promise<voi
     return;
   }
 
-  const [proc] = await db
-    .select()
+  // Verify ownership and get listing title in one query
+  const [row] = await db
+    .select({
+      id:        procurationsTable.id,
+      sellerId:  procurationsTable.sellerId,
+      listingId: procurationsTable.listingId,
+      adminId:   procurationsTable.adminId,
+      status:    procurationsTable.status,
+      listingTitle: listingsTable.title,
+    })
     .from(procurationsTable)
-    .where(and(eq(procurationsTable.id, id), eq(procurationsTable.sellerId, user.id)))
+    .leftJoin(listingsTable, eq(listingsTable.id, procurationsTable.listingId))
+    .where(eq(procurationsTable.id, id))
     .limit(1);
 
-  if (!proc) { res.status(404).json({ error: "Procuration not found" }); return; }
-  if (proc.status === "pending") {
+  if (!row || row.sellerId !== user.id) {
+    res.status(404).json({ error: "Procuration not found" });
+    return;
+  }
+  if (row.status === "pending") {
     res.status(409).json({ error: "La procuration n'a pas encore été envoyée par l'équipe AutoMoto." });
     return;
   }
-  if (proc.status === "signed") {
+  if (row.status === "signed") {
     res.status(409).json({ error: "Déjà signée." });
     return;
   }
@@ -155,14 +202,8 @@ router.post("/procurations/:id/sign", requireAuth, async (req, res): Promise<voi
     .where(eq(procurationsTable.id, id))
     .returning();
 
-  const [listing] = await db
-    .select({ title: listingsTable.title })
-    .from(listingsTable)
-    .where(eq(listingsTable.id, proc.listingId))
-    .limit(1);
-
-  // Notify assigned admin (or any admin if adminId not set)
-  const notifyAdminId = proc.adminId ?? await (async () => {
+  // Notify assigned admin (or first admin found)
+  const notifyAdminId = row.adminId ?? await (async () => {
     const [admin] = await db
       .select({ id: usersTable.id })
       .from(usersTable)
@@ -176,7 +217,7 @@ router.post("/procurations/:id/sign", requireAuth, async (req, res): Promise<voi
       userId: notifyAdminId,
       type: "message",
       title: "✅ Procuration signée",
-      body: `${signedName} a signé la procuration pour « ${listing?.title ?? "un véhicule"} ». L'annonce peut être activée.`,
+      body: `${signedName} a signé la procuration pour « ${row.listingTitle ?? "un véhicule"} ». L'annonce peut être activée.`,
       url: "/admin",
     });
   }

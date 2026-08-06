@@ -402,7 +402,7 @@ router.post("/payments/mobile-money/webhook", async (req, res): Promise<void> =>
       // Re-verify listing is still live before activating — guards against the
       // edge case where a listing was taken down between initiation and callback.
       const [currentListing] = await db
-        .select({ id: listingsTable.id, status: listingsTable.status })
+        .select({ id: listingsTable.id, status: listingsTable.status, title: listingsTable.title })
         .from(listingsTable)
         .where(eq(listingsTable.id, payment.listingId))
         .limit(1);
@@ -443,7 +443,7 @@ router.post("/payments/mobile-money/webhook", async (req, res): Promise<void> =>
         userId: payment.userId,
         type: "boost_activated",
         title: "🚀 Votre boost est actif !",
-        body: `Votre annonce "${currentListing ? payment.listingId : ""}" est maintenant mise en avant pour ${durationDays} jours.`,
+        body: `Votre annonce « ${currentListing?.title ?? `#${payment.listingId}`} » est maintenant mise en avant pour ${durationDays} jours.`,
         url: `/listings/${payment.listingId}`,
       });
     }
@@ -496,11 +496,18 @@ router.get("/payments/mobile-money/dev-complete/:paymentId", requireAuth, async 
 
   if (!payment) { res.redirect(returnUrl); return; }
 
-  // Conditional update: pending → completed (idempotent)
-  await db
+  // Atomic CAS: pending → completed; check RETURNING to detect duplicate requests
+  const devUpdated = await db
     .update(paymentsTable)
     .set({ status: "completed", updatedAt: new Date() })
-    .where(and(eq(paymentsTable.id, payment.id), eq(paymentsTable.status, "pending")));
+    .where(and(eq(paymentsTable.id, payment.id), eq(paymentsTable.status, "pending")))
+    .returning({ id: paymentsTable.id });
+
+  if (devUpdated.length === 0) {
+    req.log.info({ paymentId }, "[DEV] Payment already processed — skipping duplicate activation");
+    res.redirect(returnUrl);
+    return;
+  }
 
   // Auto-activate boost
   const isDevBoost = payment.listingId && (

@@ -119,9 +119,9 @@ export async function scanForVerification(params: {
     );
   }
 
-  // Detailed debug log — log full response (no images) so we can diagnose failures
-  const debugLog = JSON.parse(JSON.stringify(json)) as typeof json;
-  console.log("[IDAnalyzer] full scan response:", JSON.stringify(debugLog, null, 2));
+  // Intentionally do NOT log the full scan response here — it contains PII
+  // (name, DOB, document numbers). Diagnostics: log only non-sensitive metadata.
+  console.info("[IDAnalyzer] scan ok — decision:", json.decision, "| warnings:", (json.warning ?? []).length);
 
   const resolvedName = extractName(json.data);
   return {
@@ -165,7 +165,8 @@ export async function scanCarteGrise(params: {
     );
   }
 
-  console.log("[IDAnalyzer] carte-grise full response:", JSON.stringify(json, null, 2));
+  // Non-PII summary only — document numbers are identity data, do not log.
+  console.info("[IDAnalyzer] carte-grise scan ok — decision:", json.decision, "| warnings:", (json.warning ?? []).length);
 
   const resolvedName = extractName(json.data);
   return {

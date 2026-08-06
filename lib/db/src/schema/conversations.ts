@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, timestamp, unique } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, timestamp, unique, index } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
 import { listingsTable } from "./listings";
 
@@ -12,8 +12,13 @@ export const conversationsTable = pgTable(
     lastMessageAt: timestamp("last_message_at").notNull().defaultNow(),
     createdAt:     timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [unique().on(t.listingId, t.buyerId)], // one thread per (listing, buyer)
+  (t) => [
+    unique().on(t.listingId, t.buyerId), // one thread per (listing, buyer)
+    index("idx_conversations_buyer_id").on(t.buyerId),
+    index("idx_conversations_seller_id").on(t.sellerId),
+    index("idx_conversations_last_message_at").on(t.lastMessageAt),
+  ],
 );
 
 export type InsertConversation = typeof conversationsTable.$inferInsert;
-export type Conversation       = typeof conversationsTable.$inferSelect;
+export type Conversation = typeof conversationsTable.$inferSelect;

@@ -1,30 +1,31 @@
-import { pgTable, serial, text, integer, boolean, timestamp, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, boolean, timestamp, pgEnum, index } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
 
 export const dealerStatusEnum = pgEnum("dealer_status", ["pending", "approved", "rejected"]);
 export const dealerPlanEnum = pgEnum("dealer_plan", ["basic", "premium"]);
 
 export const dealersTable = pgTable("dealers", {
-  id: serial("id").primaryKey(),
-  userId: integer("user_id")
-    .notNull()
-    .references(() => usersTable.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  description: text("description"),
-  logoUrl: text("logo_url"),
-  coverUrl: text("cover_url"),
-  address: text("address"),
-  city: text("city"),
-  phone: text("phone"),
-  email: text("email"),
-  licenseNumber: text("license_number"),
-  status: dealerStatusEnum("status").notNull().default("pending"),
-  plan: dealerPlanEnum("plan").notNull().default("basic"),
-  isFeatured: boolean("is_featured").notNull().default(false),
+  id:                serial("id").primaryKey(),
+  userId:            integer("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  name:              text("name").notNull(),
+  description:       text("description"),
+  logoUrl:           text("logo_url"),
+  coverUrl:          text("cover_url"),
+  address:           text("address"),
+  city:              text("city"),
+  phone:             text("phone"),
+  email:             text("email"),
+  licenseNumber:     text("license_number"),
+  status:            dealerStatusEnum("status").notNull().default("pending"),
+  plan:              dealerPlanEnum("plan").notNull().default("basic"),
+  isFeatured:        boolean("is_featured").notNull().default(false),
   notifyNewListings: boolean("notify_new_listings").notNull().default(true),
-  notifyRadiusKm: integer("notify_radius_km"),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+  notifyRadiusKm:    integer("notify_radius_km"),
+  createdAt:         timestamp("created_at").notNull().defaultNow(),
+}, (t) => [
+  index("idx_dealers_user_id").on(t.userId),
+  index("idx_dealers_status").on(t.status),
+]);
 
 export type InsertDealer = typeof dealersTable.$inferInsert;
 export type Dealer = typeof dealersTable.$inferSelect;

@@ -1,4 +1,4 @@
-import { pgTable, serial, text, integer, timestamp, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, timestamp, pgEnum, index } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
 import { listingsTable } from "./listings";
 
@@ -16,27 +16,28 @@ export const mobileMoneyProviderEnum = pgEnum("mobile_money_provider", [
 ]);
 
 export const paymentsTable = pgTable("payments", {
-  id: serial("id").primaryKey(),
-  userId: integer("user_id")
-    .notNull()
-    .references(() => usersTable.id, { onDelete: "cascade" }),
-  listingId: integer("listing_id").references(() => listingsTable.id, {
-    onDelete: "set null",
-  }),
-  type: paymentTypeEnum("type").notNull(),
-  amount: integer("amount").notNull(),
-  currency: text("currency").notNull().default("XOF"),
-  status: paymentStatusEnum("status").notNull().default("pending"),
-  reference: text("reference"),
+  id:          serial("id").primaryKey(),
+  userId:      integer("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  listingId:   integer("listing_id").references(() => listingsTable.id, { onDelete: "set null" }),
+  type:        paymentTypeEnum("type").notNull(),
+  amount:      integer("amount").notNull(),
+  currency:    text("currency").notNull().default("XOF"),
+  status:      paymentStatusEnum("status").notNull().default("pending"),
+  reference:   text("reference"),
   /** Provider key (wave, orange_money, etc.) */
-  provider: mobileMoneyProviderEnum("provider"),
+  provider:    mobileMoneyProviderEnum("provider"),
   /** Transaction ID returned by the aggregator */
   externalRef: text("external_ref"),
   /** Phone number used for mobile money payment */
-  payerPhone: text("payer_phone"),
-  updatedAt: timestamp("updated_at").notNull().defaultNow(),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+  payerPhone:  text("payer_phone"),
+  updatedAt:   timestamp("updated_at").notNull().defaultNow(),
+  createdAt:   timestamp("created_at").notNull().defaultNow(),
+}, (t) => [
+  index("idx_payments_user_id").on(t.userId),
+  index("idx_payments_listing_id").on(t.listingId),
+  index("idx_payments_status").on(t.status),
+  index("idx_payments_reference").on(t.reference),
+]);
 
 export type InsertPayment = typeof paymentsTable.$inferInsert;
 export type Payment = typeof paymentsTable.$inferSelect;

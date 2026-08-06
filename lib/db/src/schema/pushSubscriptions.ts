@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, text, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, text, timestamp, index } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
 
 /** Web Push API subscriptions — one row per browser/device that has granted permission. */
@@ -9,7 +9,9 @@ export const pushSubscriptionsTable = pgTable("push_subscriptions", {
   p256dh:    text("p256dh").notNull(),
   auth:      text("auth").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (t) => [
+  index("idx_push_subscriptions_user_id").on(t.userId),
+]);
 
 export type InsertPushSubscription = typeof pushSubscriptionsTable.$inferInsert;
 export type PushSubscription = typeof pushSubscriptionsTable.$inferSelect;

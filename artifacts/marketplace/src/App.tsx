@@ -9,6 +9,7 @@ import Navbar from '@/components/Navbar';
 import BackBar from '@/components/BackBar';
 import Footer from '@/components/Footer';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import SellPage from '@/pages/SellPage';
 import SellLandingPage from '@/pages/SellLandingPage';
 import SellToDealerPage from '@/pages/SellToDealerPage';
@@ -58,7 +59,7 @@ function Router() {
       <Route path="/sell/concessionnaire" component={() => <ProtectedRoute><SellToDealerPage /></ProtectedRoute>} />
       <Route path="/sell/modifier/:id" component={() => <ProtectedRoute><EditListingPage /></ProtectedRoute>} />
       <Route path="/sell/boost/:id" component={() => <ProtectedRoute><BoostPage /></ProtectedRoute>} />
-      <Route path="/admin" component={() => <ProtectedRoute><AdminPage /></ProtectedRoute>} />
+      <Route path="/admin" component={() => <ProtectedRoute requireAdmin><AdminPage /></ProtectedRoute>} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -88,7 +89,9 @@ export default function App() {
         <AuthProvider>
           <WouterRouter base={import.meta.env.BASE_URL}>
             <TooltipProvider>
-              <AppShell />
+              <ErrorBoundary>
+                <AppShell />
+              </ErrorBoundary>
             </TooltipProvider>
           </WouterRouter>
         </AuthProvider>

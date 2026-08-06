@@ -6,6 +6,7 @@ import {
   boolean,
   timestamp,
   pgEnum,
+  index,
 } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
 import { dealersTable } from "./dealers";
@@ -63,7 +64,17 @@ export const listingsTable = pgTable("listings", {
   /** Admin user assigned to manage this listing when wantsManagedService is true. */
   managedByAdminId: integer("managed_by_admin_id").references(() => usersTable.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (t) => [
+  index("idx_listings_user_id").on(t.userId),
+  index("idx_listings_status").on(t.status),
+  index("idx_listings_make").on(t.make),
+  index("idx_listings_vehicle_type").on(t.vehicleType),
+  // Most common homepage/search query: live listings sorted by newest
+  index("idx_listings_status_created").on(t.status, t.createdAt),
+  // Boost expiry checker scans featuredUntil
+  index("idx_listings_featured_until").on(t.featuredUntil),
+  index("idx_listings_managed_by_admin").on(t.managedByAdminId),
+]);
 
 export type InsertListing = typeof listingsTable.$inferInsert;
 export type Listing = typeof listingsTable.$inferSelect;

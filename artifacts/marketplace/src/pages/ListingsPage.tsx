@@ -21,7 +21,7 @@ export default function ListingsPage() {
     maxPrice: searchParams.get('maxPrice') || '',
   });
 
-  const { data: listingsData, isLoading } = useGetListings(
+  const { data: listingsData, isLoading, isError } = useGetListings(
     {
       vehicleType: (filters.vehicleType as any) || undefined,
       make: filters.make || undefined,
@@ -123,6 +123,12 @@ export default function ListingsPage() {
         {isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {[1, 2, 3, 4, 5, 6].map(i => <div key={i} className="h-80 bg-muted animate-pulse rounded-xl" />)}
+          </div>
+        ) : isError ? (
+          <div className="text-center py-20 bg-destructive/5 rounded-xl border border-destructive/20">
+            <p className="text-destructive font-medium">Impossible de charger les annonces.</p>
+            <p className="text-sm text-muted-foreground mt-1">Vérifiez votre connexion et réessayez.</p>
+            <Button variant="outline" className="mt-4" onClick={() => window.location.reload()}>Réessayer</Button>
           </div>
         ) : listingsData?.items && listingsData.items.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
