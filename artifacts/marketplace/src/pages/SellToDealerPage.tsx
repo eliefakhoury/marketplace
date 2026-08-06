@@ -357,6 +357,7 @@ export default function SellToDealerPage() {
 
   const [step, setStep] = useState(1);
   const [identityVerified, setIdentityVerified] = useState(false);
+  const [verificationRole, setVerificationRole] = useState<'owner' | 'representative' | null>(null);
   const [vinScanOpen,   setVinScanOpen]   = useState(false);
   const [extraMakes,    setExtraMakes]    = useState<string[]>([]);
   const [extraModels,   setExtraModels]   = useState<Record<string, string[]>>({});
@@ -1063,7 +1064,11 @@ export default function SellToDealerPage() {
 
         {/* ══ STEP 4 — VÉRIFICATION ════════════════════════════════════ */}
         {step === 4 && (
-          <VerificationStep onStatusChange={(canProceed) => setIdentityVerified(canProceed)} />
+          <VerificationStep
+            onStatusChange={(canProceed) => setIdentityVerified(canProceed)}
+            sellerRole={verificationRole}
+            onSellerRoleChange={setVerificationRole}
+          />
         )}
 
       </div>
