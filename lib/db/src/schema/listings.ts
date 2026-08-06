@@ -58,6 +58,10 @@ export const listingsTable = pgTable("listings", {
   availabilityCheckSentAt: timestamp("availability_check_sent_at"),
   /** Radius in km for dealer broadcast; null = national (no limit). Set after dealer_radius payment completes. */
   dealerRadiusKm: integer("dealer_radius_km"),
+  /** True when the seller opted into the concierge (managed) service for this listing. */
+  wantsManagedService: boolean("wants_managed_service").notNull().default(false),
+  /** Admin user assigned to manage this listing when wantsManagedService is true. */
+  managedByAdminId: integer("managed_by_admin_id").references(() => usersTable.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

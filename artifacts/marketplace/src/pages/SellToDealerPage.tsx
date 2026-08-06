@@ -654,6 +654,7 @@ export default function SellToDealerPage() {
             durationDays: formData.durationDays as any,
             features,
             paymentMethods,
+            ...(wantsManagedService === true ? { wantsManagedService: true } : {}),
           }
         }, { onSuccess: resolve, onError: reject });
       });

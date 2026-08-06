@@ -18,7 +18,13 @@ router.post("/conversations", requireAuth, async (req, res): Promise<void> => {
 
   const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, listingId)).limit(1);
   if (!listing) { res.status(404).json({ error: "Listing not found" }); return; }
-  if (listing.userId === user.id) {
+
+  // For managed listings, route to the assigned admin; otherwise route to the seller
+  const conversationPartnerId = (listing.wantsManagedService && listing.managedByAdminId)
+    ? listing.managedByAdminId
+    : listing.userId;
+
+  if (conversationPartnerId === user.id) {
     res.status(400).json({ error: "Cannot start a conversation with yourself" });
     return;
   }
@@ -26,7 +32,7 @@ router.post("/conversations", requireAuth, async (req, res): Promise<void> => {
   // Atomic upsert — insert with ON CONFLICT DO NOTHING, then fetch
   await db
     .insert(conversationsTable)
-    .values({ listingId, buyerId: user.id, sellerId: listing.userId })
+    .values({ listingId, buyerId: user.id, sellerId: conversationPartnerId })
     .onConflictDoNothing();
 
   const [conv] = await db

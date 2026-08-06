@@ -808,6 +808,7 @@ export default function SellPage() {
             features,
             paymentMethods,
             ...(broadcastDealers ? { dealerRadiusKm: dealerRadius } : {}),
+            ...(wantsManagedService === true ? { wantsManagedService: true } : {}),
           }
         }, { onSuccess: resolve, onError: reject });
       });

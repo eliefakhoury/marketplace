@@ -124,9 +124,12 @@ router.post("/listings/:listingId/dealer-offers", requireAuth, async (req, res):
       .returning();
   }
 
-  // Notify the seller of the new offer
+  // Notify the assigned admin (for managed listings) or the seller
+  const notifyUserId = (listing.wantsManagedService && listing.managedByAdminId)
+    ? listing.managedByAdminId
+    : listing.userId;
   createNotification({
-    userId: listing.userId,
+    userId: notifyUserId,
     type: "offer_received",
     title: "💼 Nouvelle offre d'un concessionnaire",
     body: `${dealer.name} vous propose ${parsed.data.amount.toLocaleString("fr-FR")} FCFA pour "${listing.title}".`,
@@ -143,10 +146,13 @@ router.patch("/listings/:listingId/dealer-offers/:offerId", requireAuth, async (
   const offerId   = parseInt(req.params.offerId   as string, 10);
   if (isNaN(listingId) || isNaN(offerId)) { res.status(400).json({ error: "Invalid params" }); return; }
 
-  // Verify listing ownership
+  // Verify listing ownership — the seller OR the assigned concierge admin may respond
   const [listing] = await db.select().from(listingsTable)
-    .where(and(eq(listingsTable.id, listingId), eq(listingsTable.userId, user.id))).limit(1);
-  if (!listing) { res.status(403).json({ error: "Not your listing" }); return; }
+    .where(eq(listingsTable.id, listingId)).limit(1);
+  if (!listing) { res.status(404).json({ error: "Listing not found" }); return; }
+  const canRespond = listing.userId === user.id ||
+    (listing.wantsManagedService && listing.managedByAdminId === user.id);
+  if (!canRespond) { res.status(403).json({ error: "Not your listing" }); return; }
 
   const parsed = RespondDealerOfferBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message }); return; }

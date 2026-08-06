@@ -241,6 +241,16 @@ router.post("/listings", requireAuth, async (req, res): Promise<void> => {
       paymentMethods: (data.paymentMethods as string[] | undefined) ?? [],
       durationDays: data.durationDays ?? 30,
       dealerRadiusKm: (data as any).dealerRadiusKm !== undefined ? (data as any).dealerRadiusKm : null,
+      wantsManagedService: (data as any).wantsManagedService === true,
+      managedByAdminId: await (async () => {
+        if ((data as any).wantsManagedService !== true) return null;
+        const [admin] = await db
+          .select({ id: usersTable.id })
+          .from(usersTable)
+          .where(eq((usersTable as any).role, 'admin'))
+          .limit(1);
+        return admin?.id ?? null;
+      })(),
       status: "pending",
       expiresAt,
     })
