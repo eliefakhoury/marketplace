@@ -279,7 +279,7 @@ function StepIndicator({ current }: { current: number }) {
                   <Icon className="w-4 h-4" />
                 )}
               </div>
-              <span className={`text-xs font-medium whitespace-nowrap ${active ? 'text-foreground' : 'text-muted-foreground'}`}>
+              <span className={`text-xs font-medium whitespace-nowrap ${active ? 'text-amber-400' : 'text-muted-foreground'}`}>
                 {s.label}
               </span>
             </div>
