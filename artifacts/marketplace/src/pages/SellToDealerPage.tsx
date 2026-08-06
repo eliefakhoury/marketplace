@@ -38,6 +38,7 @@ const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: strin
   'quarter-rear-left':   { src: 'slot-quarter-rear-left.jpg' },
   'profile-left':        { src: 'slot-profile-left.jpg' },
   'profile-right':       { src: 'slot-profile-right.jpg', objectPosition: 'center calc(50% + 4px)' },
+  'quarter-rear-right':  { src: 'slot-quarter-rear-right.jpg' },
 };
 
 const PHOTO_SLOTS: { label: string; kind: SlotKind }[] = [
