@@ -18,7 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import {
   Shield, Flag, Ban, CheckCircle, XCircle, User,
-  Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush, Building2, Wrench, MapPin, Handshake,
+  Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush, Building2, Wrench, MapPin, Handshake, Power, DollarSign,
 } from 'lucide-react';
 
 type ReportStatus = 'pending' | 'reviewed' | 'dismissed';
@@ -1027,6 +1027,34 @@ function ServicesPanel() {
     });
   }
 
+  // ── Concierge enabled toggle ─────────────────────────────────────────────────
+  const { data: conciergeEnabledData, refetch: refetchConciergeEnabled } = useGetSiteSetting('concierge_enabled', { query: { retry: false } as any });
+  const conciergeOn = (conciergeEnabledData as any)?.value !== 'false';
+  function toggleConcierge() {
+    const next = !conciergeOn;
+    saveSetting.mutate({ params: { key: 'concierge_enabled' }, data: { value: String(next) } } as any, {
+      onSuccess: () => { refetchConciergeEnabled(); toast({ title: next ? '✓ Conciergerie activée' : '✓ Conciergerie désactivée' }); },
+      onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+    });
+  }
+
+  // ── Concierge min price ───────────────────────────────────────────────────────
+  const { data: conciergeMinData, refetch: refetchConciergeMin } = useGetSiteSetting('concierge_min_price', { query: { retry: false } as any });
+  const [conciergeMin, setConciergeMin] = React.useState('');
+  React.useEffect(() => {
+    const val = (conciergeMinData as any)?.value;
+    if (val !== undefined && conciergeMin === '') setConciergeMin(val);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [(conciergeMinData as any)?.value]);
+  function saveConciergeMin() {
+    const v = conciergeMin.replace(/\s/g, '');
+    if (v !== '' && isNaN(Number(v))) { toast({ title: 'Montant invalide', variant: 'destructive' }); return; }
+    saveSetting.mutate({ params: { key: 'concierge_min_price' }, data: { value: v || '0' } } as any, {
+      onSuccess: () => { refetchConciergeMin(); toast({ title: v && Number(v) > 0 ? `✓ Seuil enregistré — ${new Intl.NumberFormat('fr-FR').format(Number(v))} FCFA` : '✓ Aucun seuil (affiché pour tous)' }); },
+      onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+    });
+  }
+
   // ── Blocked slots ────────────────────────────────────────────────────────────
   const { data: blockedData, refetch: refetchBlocked } = useGetSiteSetting('inspection_blocked_slots', { query: { retry: false } as any });
   const [blockDate, setBlockDate] = React.useState('');
@@ -1115,6 +1143,60 @@ function ServicesPanel() {
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">%</span>
           </div>
           <Button onClick={saveManagedFee} disabled={saveSetting.isPending} className="gap-2 shrink-0">
+            {saveSetting.isPending ? <><Loader2 className="w-4 h-4 animate-spin" />…</> : 'Enregistrer'}
+          </Button>
+        </div>
+      </div>
+
+      {/* Concierge on/off */}
+      <div className="space-y-4 pt-6 border-t">
+        <div>
+          <h2 className="text-base font-semibold flex items-center gap-2">
+            <Power className="w-4 h-4 text-emerald-600" />
+            Activer / désactiver le service conciergerie
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Quand désactivé, la carte conciergerie n'apparaît plus dans le formulaire de vente.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={toggleConcierge}
+          disabled={saveSetting.isPending}
+          className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30 ${conciergeOn ? 'bg-emerald-500' : 'bg-gray-300'}`}
+        >
+          <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${conciergeOn ? 'translate-x-6' : 'translate-x-1'}`} />
+        </button>
+        <p className="text-sm font-medium">{conciergeOn ? <span className="text-emerald-600">Activé</span> : <span className="text-gray-400">Désactivé</span>}</p>
+      </div>
+
+      {/* Concierge min price */}
+      <div className="space-y-4 pt-6 border-t">
+        <div>
+          <h2 className="text-base font-semibold flex items-center gap-2">
+            <DollarSign className="w-4 h-4 text-emerald-600" />
+            Prix minimum pour afficher la conciergerie
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            La carte conciergerie n'apparaît que si le prix du véhicule est supérieur ou égal à ce montant. Mettre 0 pour toujours afficher.
+            {conciergeMinData && Number((conciergeMinData as any)?.value) > 0 && (
+              <span className="ml-1.5 font-medium text-accent">Actuel : {new Intl.NumberFormat('fr-FR').format(Number((conciergeMinData as any).value))} FCFA</span>
+            )}
+          </p>
+        </div>
+        <div className="flex items-center gap-3 max-w-xs">
+          <div className="relative flex-1">
+            <input
+              type="number"
+              min="0"
+              value={conciergeMin}
+              onChange={e => setConciergeMin(e.target.value)}
+              placeholder="0"
+              className="w-full h-10 rounded-lg border border-gray-200 px-3 pr-14 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">FCFA</span>
+          </div>
+          <Button onClick={saveConciergeMin} disabled={saveSetting.isPending} className="gap-2 shrink-0">
             {saveSetting.isPending ? <><Loader2 className="w-4 h-4 animate-spin" />…</> : 'Enregistrer'}
           </Button>
         </div>

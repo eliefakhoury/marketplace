@@ -523,6 +523,8 @@ export default function SellPage() {
   const { data: mechCardImgData }      = useGetSiteSetting('mechanic_check_card_image',   { query: { retry: false } as any });
   const { data: managedCardImgData }   = useGetSiteSetting('managed_service_card_image',  { query: { retry: false } as any });
   const { data: boostCardImgData }     = useGetSiteSetting('boost_card_image',            { query: { retry: false } as any });
+  const { data: conciergeEnabledData } = useGetSiteSetting('concierge_enabled',            { query: { retry: false } as any });
+  const { data: conciergeMinData }     = useGetSiteSetting('concierge_min_price',          { query: { retry: false } as any });
 
   const [step, setStep] = useState(1);
   const [identityVerified, setIdentityVerified] = useState(false);
@@ -547,8 +549,12 @@ export default function SellPage() {
   const hasDedicatedTechnician = sellerCity
     ? technicianCities.some(c => c.toLowerCase() === sellerCity.toLowerCase())
     : true;
-  const inspectionFee    = Number((inspectionFeeData as any)?.value ?? 25000);
+  const inspectionFee     = Number((inspectionFeeData as any)?.value ?? 25000);
   const managedServiceFee = Number((managedFeeData as any)?.value ?? 5);
+  const conciergeEnabled  = (conciergeEnabledData as any)?.value !== 'false';
+  const conciergeMinPrice = Number((conciergeMinData as any)?.value ?? 0);
+  const listingPrice      = Number(formData.price.replace(/\s/g, '')) || 0;
+  const showConciergeCard = conciergeEnabled && (conciergeMinPrice === 0 || listingPrice >= conciergeMinPrice);
   const mechCardImgUrl = (mechCardImgData as any)?.value
     ? `/api/storage/objects/${((mechCardImgData as any).value as string).replace(/^\/objects\//, '')}`
     : null;
@@ -1569,7 +1575,7 @@ export default function SellPage() {
               );
             })()}
 
-            <div className={`bg-white rounded-2xl border-2 shadow-sm overflow-hidden transition-colors flex min-h-[360px] ${wantsManagedService === true ? 'border-emerald-400' : 'border-gray-200'}`}>
+            {showConciergeCard && <div className={`bg-white rounded-2xl border-2 shadow-sm overflow-hidden transition-colors flex min-h-[360px] ${wantsManagedService === true ? 'border-emerald-400' : 'border-gray-200'}`}>
               {/* Content column */}
               <div className="flex-1 p-8 space-y-5 min-w-0">
                 <div className="flex items-start gap-4">
@@ -1629,7 +1635,7 @@ export default function SellPage() {
                   className="w-full h-full object-cover"
                 />
               </div>
-            </div>
+            </div>}
           </div>
         )}
 
