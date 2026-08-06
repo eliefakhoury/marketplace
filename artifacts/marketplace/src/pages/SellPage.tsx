@@ -1699,8 +1699,8 @@ export default function SellPage() {
                       </p>
                       <p className="text-sm text-muted-foreground mt-0.5">Obtenez plus de vues grâce à une mise en avant payante.</p>
                     </div>
-                    <div className={`w-11 h-6 rounded-full flex-shrink-0 relative transition-colors ${boostEnabled ? 'bg-amber-400' : 'bg-gray-200'}`}>
-                      <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${boostEnabled ? 'translate-x-5.5' : 'translate-x-0.5'}`} />
+                    <div className={`w-11 h-6 rounded-full flex-shrink-0 relative transition-colors ${boostEnabled ? 'bg-amber-600' : 'bg-gray-300'}`}>
+                      <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow-md transition-transform ${boostEnabled ? 'translate-x-5.5' : 'translate-x-0.5'}`} />
                     </div>
                   </div>
                 </button>
