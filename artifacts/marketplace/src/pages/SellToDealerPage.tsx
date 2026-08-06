@@ -1175,6 +1175,7 @@ export default function SellToDealerPage() {
               return (
                 <div className="bg-white rounded-2xl border-2 border-gray-200 shadow-sm overflow-hidden transition-colors flex min-h-[360px]">
                   <div className="flex-1 p-8 space-y-5 min-w-0 flex flex-col">
+                    <p className="font-semibold text-gray-900">Vendez 2× plus vite avec le badge AutoMoto ✓</p>
                     <div className="flex items-center gap-4 my-auto">
                       <div className="w-12 h-12 flex-shrink-0 flex items-center justify-center">
                         <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-12 h-12">
@@ -1190,8 +1191,7 @@ export default function SellToDealerPage() {
                         </svg>
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-gray-900">Vendez 2× plus vite avec le badge AutoMoto ✓</p>
-                        <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-1">
+                        <ul className="grid grid-cols-2 gap-x-4 gap-y-1">
                           {[
                             "2× plus de contacts",
                             "Acheteurs rassurés, moins de négociation",
