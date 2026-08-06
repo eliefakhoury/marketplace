@@ -534,9 +534,11 @@ export default function SellToDealerPage() {
   };
 
   const handleNext = () => {
-    if (step === 1 && !validateStep1()) return;
-    if (step === 3 && !validateStep3()) return;
-    if (step === 4 && !validateStep4()) return;
+    if (!import.meta.env.DEV) {
+      if (step === 1 && !validateStep1()) return;
+      if (step === 3 && !validateStep3()) return;
+      if (step === 4 && !validateStep4()) return;
+    }
     setStep(s => Math.min(s + 1, TOTAL_STEPS));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };

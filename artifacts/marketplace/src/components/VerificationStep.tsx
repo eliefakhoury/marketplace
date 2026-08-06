@@ -269,6 +269,12 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
   const allCaptured = !captureStep;
 
   useEffect(() => {
+    // Dev bypass: skip verification entirely so testers can fly through.
+    if (import.meta.env.DEV) {
+      setPhase('unconfigured');
+      onStatusChange(true);
+      return;
+    }
     (async () => {
       try {
         const status = await fetchStatus();
