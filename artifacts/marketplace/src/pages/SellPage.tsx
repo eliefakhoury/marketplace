@@ -37,6 +37,21 @@ const PHOTO_SLOTS: { label: string; kind: SlotKind }[] = [
   { label: 'Moteur',             kind: 'engine'              },
 ];
 
+// Photo-guide crops — each entry positions the stock reference image so the
+// correct angle fills the slot thumbnail.  The image (5000×2000 px) is divided
+// into: left strip (top-down), middle column (2 profiles + 2 small), and a
+// 2×2 right grid (four 3/4 angles).  All values are percentages of the slot
+// side length.  Formula: imgWidth = 5000/crop_h×100,
+//   left = −x1/crop_h×100,  top = −y1/crop_h×100.
+const SLOT_CROP: Partial<Record<SlotKind, { imgWidth: string; top: string; left: string }>> = {
+  'quarter-front-right': { imgWidth: '500%', top:    '0%', left: '-205%' },
+  'quarter-front-left':  { imgWidth: '500%', top:    '0%', left: '-353%' },
+  'profile-left':        { imgWidth: '658%', top:    '0%', left:  '-79%' },
+  'profile-right':       { imgWidth: '658%', top: '-100%', left:  '-79%' },
+  'quarter-rear-left':   { imgWidth: '500%', top: '-100%', left: '-205%' },
+  'quarter-rear-right':  { imgWidth: '500%', top: '-100%', left: '-353%' },
+};
+
 /* ── 3/4 front perspective ──────────────────────────────────────────────────
    Sedan silhouette with distinct roofline + wheel arches (not a rectangle).
    flip=false → front face RIGHT (avant droit)
@@ -1155,17 +1170,45 @@ export default function SellPage() {
                     );
                   }
                   // Empty guide slot
+                  const crop = SLOT_CROP[slot.kind];
                   return (
                     <button
                       key={`slot-${i}`}
                       type="button"
                       onClick={() => imageInputRef.current?.click()}
-                      className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-amber-300 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-amber-50/40 transition-colors group"
+                      className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-amber-300 bg-gray-50 hover:bg-amber-50/40 transition-colors group relative overflow-hidden flex flex-col items-center justify-center gap-1"
                     >
-                      <CarSlotIcon kind={slot.kind} />
-                      <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-amber-600 text-center px-1 leading-tight transition-colors">
-                        {slot.label}
-                      </span>
+                      {crop ? (
+                        <>
+                          {/* Cropped reference photo */}
+                          <div className="absolute inset-0 pointer-events-none">
+                            <img
+                              src={`${import.meta.env.BASE_URL}assets/car-guide.jpg`}
+                              alt=""
+                              style={{
+                                position: 'absolute',
+                                width: crop.imgWidth,
+                                height: 'auto',
+                                top: crop.top,
+                                left: crop.left,
+                                opacity: 0.6,
+                              }}
+                            />
+                            {/* gradient so label stays legible */}
+                            <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-white/95 via-white/60 to-transparent" />
+                          </div>
+                          <span className="relative z-10 mt-auto mb-1 text-[8.5px] font-semibold text-gray-500 group-hover:text-amber-600 text-center px-1 leading-tight transition-colors">
+                            {slot.label}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <CarSlotIcon kind={slot.kind} />
+                          <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-amber-600 text-center px-1 leading-tight transition-colors">
+                            {slot.label}
+                          </span>
+                        </>
+                      )}
                     </button>
                   );
                 })}
