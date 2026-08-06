@@ -24,6 +24,11 @@ type SlotKind =
   | 'profile-left' | 'profile-right'
   | 'interior' | 'dashboard' | 'trunk' | 'engine';
 
+// Individual guide photos for specific slots.  Add more entries as photos become available.
+const SLOT_IMAGE: Partial<Record<SlotKind, string>> = {
+  'quarter-front-right': 'slot-quarter-front-right.jpg',
+};
+
 const PHOTO_SLOTS: { label: string; kind: SlotKind }[] = [
   { label: '3/4 avant droit',    kind: 'quarter-front-right' },
   { label: '3/4 avant gauche',   kind: 'quarter-front-left'  },
@@ -1156,17 +1161,34 @@ export default function SellPage() {
                     );
                   }
                   // Empty guide slot
+                  const guideImg = SLOT_IMAGE[slot.kind];
                   return (
                     <button
                       key={`slot-${i}`}
                       type="button"
                       onClick={() => imageInputRef.current?.click()}
-                      className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-amber-300 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-amber-50/40 transition-colors group"
+                      className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-amber-300 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-amber-50/40 transition-colors group relative overflow-hidden"
                     >
-                      <CarSlotIcon kind={slot.kind} />
-                      <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-amber-600 text-center px-1 leading-tight transition-colors">
-                        {slot.label}
-                      </span>
+                      {guideImg ? (
+                        <>
+                          <img
+                            src={`${import.meta.env.BASE_URL}assets/${guideImg}`}
+                            alt=""
+                            className="absolute inset-0 w-full h-full object-cover opacity-70 pointer-events-none"
+                          />
+                          <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-white/95 via-white/60 to-transparent pointer-events-none" />
+                          <span className="relative z-10 mt-auto mb-1 text-[8.5px] font-semibold text-gray-600 group-hover:text-amber-600 text-center px-1 leading-tight transition-colors">
+                            {slot.label}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <CarSlotIcon kind={slot.kind} />
+                          <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-amber-600 text-center px-1 leading-tight transition-colors">
+                            {slot.label}
+                          </span>
+                        </>
+                      )}
                     </button>
                   );
                 })}
