@@ -17,3 +17,4 @@ export * from "./siteSettings";
 export * from "./dealerOffers";
 export * from "./notifications";
 export * from "./inspectionBookings";
+export * from "./procurations";

@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, desc, asc, sql, like, gte, lte, count, isNotNull } from "drizzle-orm";
-import { db, listingsTable, usersTable, dealersTable, dealerOffersTable, savedListingsTable, listingFeesTable } from "@workspace/db";
+import { db, listingsTable, usersTable, dealersTable, dealerOffersTable, savedListingsTable, listingFeesTable, procurationsTable } from "@workspace/db";
 import {
   CreateListingBody,
   UpdateListingBody,
@@ -261,6 +261,18 @@ router.post("/listings", requireAuth, async (req, res): Promise<void> => {
       expiresAt,
     })
     .returning();
+
+  // Auto-create procuration record for managed (concierge) listings
+  if (req.body?.wantsManagedService === true) {
+    await db.insert(procurationsTable).values({
+      listingId: listing.id,
+      sellerId:  user.id,
+      adminId:   listing.managedByAdminId ?? null,
+      status:    'pending',
+    }).catch(err => {
+      console.error('[procuration] Failed to create procuration record:', err);
+    });
+  }
 
   res.status(201).json(formatListing(listing));
 });

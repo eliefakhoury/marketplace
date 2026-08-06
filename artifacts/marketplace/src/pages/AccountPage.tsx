@@ -1094,6 +1094,62 @@ function MessagesTab({ conversations }: { conversations: any[] }) {
 
 // ── Tab: Documentation ────────────────────────────────────────────────────────
 function Documentation() {
+  const { toast } = useToast();
+  const [procurations, setProcurations] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [signing, setSigning] = React.useState<any | null>(null);
+  const [signedName, setSignedName] = React.useState('');
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const token = localStorage.getItem('automoto_token') ?? '';
+
+  const fetchProcurations = useCallback(async () => {
+    try {
+      const res = await fetch('/api/procurations/my', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) setProcurations(await res.json());
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => { fetchProcurations(); }, [fetchProcurations]);
+
+  async function handleSign() {
+    if (!signedName.trim()) {
+      toast({ title: 'Nom requis', description: 'Veuillez saisir votre nom complet.', variant: 'destructive' });
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/procurations/${signing.id}/sign`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ signedName: signedName.trim() }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error ?? 'Erreur');
+      }
+      toast({ title: '✅ Procuration signée', description: 'Votre signature a bien été enregistrée.' });
+      setSigning(null);
+      setSignedName('');
+      fetchProcurations();
+    } catch (e: any) {
+      toast({ title: 'Erreur', description: e.message, variant: 'destructive' });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function statusBadge(s: string) {
+    if (s === 'pending') return { label: 'En attente d\'envoi', cls: 'bg-gray-100 text-gray-600 border-gray-200' };
+    if (s === 'sent')    return { label: 'À signer',           cls: 'bg-amber-100 text-amber-700 border-amber-200' };
+    if (s === 'signed')  return { label: 'Signée',             cls: 'bg-emerald-100 text-emerald-700 border-emerald-200' };
+    return { label: s, cls: '' };
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
@@ -1106,13 +1162,103 @@ function Documentation() {
         </div>
       </div>
 
-      {/* Policy notice */}
       <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 flex items-start gap-3">
         <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
         <p className="text-sm text-amber-800">
-          Une fois signé, un document est <span className="font-semibold">définitif et ne peut pas être modifié ni supprimé</span>. Vous pouvez uniquement le télécharger pour l'imprimer.
+          Une fois signée, une procuration est <span className="font-semibold">définitive et ne peut pas être modifiée</span>.
         </p>
       </div>
+
+      {loading ? (
+        <div className="space-y-3">{[1,2].map(i => <div key={i} className="h-20 rounded-xl bg-gray-100 animate-pulse" />)}</div>
+      ) : procurations.length === 0 ? (
+        <div className="text-center py-12 text-muted-foreground">
+          <FileText className="w-10 h-10 mx-auto mb-3 opacity-30" />
+          <p className="text-sm">Aucun document pour le moment.</p>
+          <p className="text-xs mt-1">Les procurations liées à vos annonces conciergerie apparaîtront ici.</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {procurations.map((p: any) => {
+            const { label, cls } = statusBadge(p.status);
+            return (
+              <div key={p.id} className="bg-white rounded-2xl border border-gray-200 p-5 flex items-start gap-4">
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${p.status === 'signed' ? 'bg-emerald-50' : 'bg-gray-50'}`}>
+                  {p.status === 'signed'
+                    ? <CheckCircle className="w-5 h-5 text-emerald-600" />
+                    : <FileText className="w-5 h-5 text-gray-400" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-sm font-semibold text-gray-900 truncate">
+                      Procuration — {p.listing?.title ?? `Annonce #${p.listingId}`}
+                    </p>
+                    <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${cls}`}>{label}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Créée le {new Date(p.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                    {p.signedAt && ` · Signée le ${new Date(p.signedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`}
+                    {p.signedAt && p.signedName && ` par ${p.signedName}`}
+                  </p>
+                  {p.status === 'pending' && (
+                    <p className="text-xs text-gray-500 mt-1.5">En attente d'envoi par l'équipe AutoMoto. Vous recevrez une notification SMS dès qu'elle sera prête.</p>
+                  )}
+                </div>
+                {p.status === 'sent' && (
+                  <Button size="sm" onClick={() => { setSigning(p); setSignedName(''); }} className="shrink-0 gap-1.5">
+                    ✍️ Signer
+                  </Button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Signing modal */}
+      <Dialog open={!!signing} onOpenChange={open => { if (!open) { setSigning(null); setSignedName(''); } }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Signature de procuration</DialogTitle>
+            <DialogDescription>Lisez attentivement les conditions avant de signer.</DialogDescription>
+          </DialogHeader>
+
+          <div className="rounded-xl bg-gray-50 border border-gray-200 p-4 text-sm text-gray-700 space-y-3 leading-relaxed max-h-52 overflow-y-auto">
+            <p className="font-semibold text-gray-900">Procuration de mandat de vente</p>
+            <p>Je soussigné(e), autorise la société <strong>AutoMoto</strong> à agir en qualité de mandataire exclusif pour la vente de mon véhicule : <strong>{signing?.listing?.title ?? '—'}</strong>.</p>
+            <p>AutoMoto est habilitée à :</p>
+            <ul className="list-disc list-inside space-y-1 pl-2">
+              <li>Recevoir et traiter toutes les communications des acheteurs et concessionnaires en mon nom</li>
+              <li>Négocier le prix de vente dans le respect de mon prix minimum accepté</li>
+              <li>Coordonner les visites et essais du véhicule</li>
+              <li>Conclure la vente selon les conditions convenues avec moi</li>
+            </ul>
+            <p>Cette procuration prend effet à compter de la signature électronique et reste valable jusqu'à la conclusion de la vente ou jusqu'à révocation écrite.</p>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-gray-900">Nom complet <span className="text-destructive">*</span></label>
+            <Input
+              placeholder="Votre nom et prénom complets"
+              value={signedName}
+              onChange={e => setSignedName(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && !submitting) handleSign(); }}
+            />
+            <p className="text-xs text-muted-foreground">
+              En saisissant votre nom et en confirmant, vous acceptez les conditions ci-dessus. Cette signature électronique a valeur contractuelle.
+            </p>
+          </div>
+
+          <div className="flex gap-3 pt-1">
+            <Button variant="outline" className="flex-1" onClick={() => { setSigning(null); setSignedName(''); }}>
+              Annuler
+            </Button>
+            <Button className="flex-1 gap-2" onClick={handleSign} disabled={submitting || !signedName.trim()}>
+              {submitting ? <><Loader2 className="w-4 h-4 animate-spin" />Signature…</> : '✍️ Signer la procuration'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -1220,7 +1366,7 @@ export default function AccountPage() {
   useEffect(() => {
     const p = new URLSearchParams(search);
     const t = p.get('tab');
-    if (t && (['annonces','offres','favoris','parametres'] as string[]).includes(t)) {
+    if (t && (['annonces','offres','favoris','parametres','documentation'] as string[]).includes(t)) {
       setActiveTab(t as Tab);
     } else {
       setActiveTab('annonces' as Tab);

@@ -18,11 +18,11 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import {
   Shield, Flag, Ban, CheckCircle, XCircle, User,
-  Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush, Building2, Wrench, MapPin, Handshake, Power, DollarSign,
+  Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush, Building2, Wrench, MapPin, Handshake, Power, DollarSign, FileText, Send,
 } from 'lucide-react';
 
 type ReportStatus = 'pending' | 'reviewed' | 'dismissed';
-type AdminTab = 'boosts' | 'reports' | 'appearance' | 'dealers' | 'services';
+type AdminTab = 'boosts' | 'reports' | 'appearance' | 'dealers' | 'services' | 'conciergerie';
 
 const PROVIDER_LABELS: Record<string, string> = {
   wave:         'Wave',
@@ -1463,6 +1463,155 @@ function ConciergeBadgeImageUpload() {
   );
 }
 
+// ── Conciergerie Panel ────────────────────────────────────────────────────────
+function ConciergeriePanel() {
+  const { toast } = useToast();
+  const [procurations, setProcurations] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [sending, setSending] = React.useState<number | null>(null);
+
+  const token = localStorage.getItem('automoto_token') ?? '';
+
+  const fetchAll = React.useCallback(async () => {
+    try {
+      const res = await fetch('/api/procurations', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) setProcurations(await res.json());
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
+
+  React.useEffect(() => { fetchAll(); }, [fetchAll]);
+
+  async function handleSend(id: number) {
+    setSending(id);
+    try {
+      const res = await fetch(`/api/procurations/${id}/send`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) { const e = await res.json(); throw new Error(e.error ?? 'Erreur'); }
+      toast({ title: '✅ Procuration envoyée', description: 'Le vendeur a été notifié par notification et SMS.' });
+      fetchAll();
+    } catch (e: any) {
+      toast({ title: 'Erreur', description: e.message, variant: 'destructive' });
+    } finally {
+      setSending(null);
+    }
+  }
+
+  const groups = {
+    pending: procurations.filter(p => p.status === 'pending'),
+    sent:    procurations.filter(p => p.status === 'sent'),
+    signed:  procurations.filter(p => p.status === 'signed'),
+  };
+
+  const ProcRow = ({ p }: { p: any }) => (
+    <div className="flex items-start gap-4 py-4 border-b border-gray-100 last:border-0">
+      <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${
+        p.status === 'signed' ? 'bg-emerald-50' : p.status === 'sent' ? 'bg-amber-50' : 'bg-gray-50'
+      }`}>
+        {p.status === 'signed'
+          ? <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+          : <FileText className="w-5 h-5 text-gray-400" />}
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-semibold text-gray-900 truncate">
+          {p.listing?.title ?? `Annonce #${p.listingId}`}
+        </p>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          Vendeur : {p.seller?.name ?? `#${p.sellerId}`}
+          {p.sentAt && !p.signedAt && ` · Envoyée le ${new Date(p.sentAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`}
+          {p.signedAt && ` · Signée le ${new Date(p.signedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}`}
+          {p.signedName && ` par ${p.signedName}`}
+        </p>
+      </div>
+      {p.status === 'pending' && (
+        <button
+          type="button"
+          onClick={() => handleSend(p.id)}
+          disabled={sending === p.id}
+          className="flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-lg border border-primary text-primary hover:bg-primary/5 transition-colors disabled:opacity-50 shrink-0"
+        >
+          {sending === p.id
+            ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />Envoi…</>
+            : <><Send className="w-3.5 h-3.5" />Envoyer</>}
+        </button>
+      )}
+      {p.status === 'sent' && (
+        <span className="text-[11px] font-medium px-2 py-1 rounded-full bg-amber-100 text-amber-700 border border-amber-200 shrink-0">
+          En attente
+        </span>
+      )}
+      {p.status === 'signed' && (
+        <span className="text-[11px] font-medium px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 shrink-0">
+          Signée ✓
+        </span>
+      )}
+    </div>
+  );
+
+  if (loading) {
+    return (
+      <div className="space-y-3 pt-6">
+        {[1,2,3].map(i => <div key={i} className="h-16 rounded-xl bg-gray-100 animate-pulse" />)}
+      </div>
+    );
+  }
+
+  if (procurations.length === 0) {
+    return (
+      <div className="text-center py-16 text-muted-foreground">
+        <FileText className="w-10 h-10 mx-auto mb-3 opacity-30" />
+        <p className="text-sm">Aucune procuration pour le moment.</p>
+        <p className="text-xs mt-1">Elles apparaîtront ici dès qu'un vendeur activera le service conciergerie.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8 pt-6">
+      {groups.pending.length > 0 && (
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="w-2 h-2 rounded-full bg-gray-400 flex-shrink-0" />
+            <h3 className="text-sm font-semibold text-gray-700">À envoyer ({groups.pending.length})</h3>
+          </div>
+          <p className="text-xs text-muted-foreground mb-3 ml-4">Prêtes mais pas encore envoyées au vendeur.</p>
+          <div className="bg-white rounded-2xl border border-gray-200 px-5">
+            {groups.pending.map(p => <ProcRow key={p.id} p={p} />)}
+          </div>
+        </div>
+      )}
+      {groups.sent.length > 0 && (
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="w-2 h-2 rounded-full bg-amber-400 flex-shrink-0" />
+            <h3 className="text-sm font-semibold text-amber-700">En attente de signature ({groups.sent.length})</h3>
+          </div>
+          <p className="text-xs text-muted-foreground mb-3 ml-4">Envoyées au vendeur, en attente de sa signature électronique.</p>
+          <div className="bg-white rounded-2xl border border-gray-200 px-5">
+            {groups.sent.map(p => <ProcRow key={p.id} p={p} />)}
+          </div>
+        </div>
+      )}
+      {groups.signed.length > 0 && (
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0" />
+            <h3 className="text-sm font-semibold text-emerald-700">Signées ({groups.signed.length})</h3>
+          </div>
+          <div className="bg-white rounded-2xl border border-gray-200 px-5">
+            {groups.signed.map(p => <ProcRow key={p.id} p={p} />)}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function AdminPage() {
   const { user, isAuthenticated } = useAuth();
@@ -1536,13 +1685,24 @@ export default function AdminPage() {
         >
           <Wrench className="w-4 h-4" />Services
         </button>
+        <button
+          onClick={() => setTab('conciergerie')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
+            tab === 'conciergerie'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <FileText className="w-4 h-4" />Conciergerie
+        </button>
       </div>
 
-      {tab === 'boosts'     && <BoostsPanel />}
-      {tab === 'reports'    && <ReportsPanel />}
-      {tab === 'appearance' && <AppearancePanel />}
-      {tab === 'dealers'    && <DealersPanel />}
-      {tab === 'services'   && <ServicesPanel />}
+      {tab === 'boosts'       && <BoostsPanel />}
+      {tab === 'reports'      && <ReportsPanel />}
+      {tab === 'appearance'   && <AppearancePanel />}
+      {tab === 'dealers'      && <DealersPanel />}
+      {tab === 'services'     && <ServicesPanel />}
+      {tab === 'conciergerie' && <ConciergeriePanel />}
     </div>
   );
 }

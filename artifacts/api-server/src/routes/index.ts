@@ -13,6 +13,7 @@ import pushRouter from "./push";
 import notificationsRouter from "./notifications";
 import verificationRouter from "./verification";
 import vinRouter from "./vin";
+import procurationsRouter from "./procurations";
 
 const router: IRouter = Router();
 
@@ -30,5 +31,6 @@ router.use(pushRouter);
 router.use(notificationsRouter);
 router.use(verificationRouter);
 router.use(vinRouter);
+router.use(procurationsRouter);
 
 export default router;
