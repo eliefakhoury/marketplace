@@ -356,7 +356,7 @@ function CarSlotIcon({ kind }: { kind: SlotKind }) {
     case 'quarter-front-left':   return <QuarterFrontIcon flip />;
     case 'quarter-rear-right':   return <QuarterRearIcon />;
     case 'quarter-rear-left':    return <QuarterRearIcon flip />;
-    case 'front':                return <Car className="w-5 h-5 text-gray-300" />;
+    case 'front':                return <Camera className="w-5 h-5 text-gray-300" />;
     case 'extra':                return <ImagePlus className="w-5 h-5 text-gray-300" />;
   }
 }
