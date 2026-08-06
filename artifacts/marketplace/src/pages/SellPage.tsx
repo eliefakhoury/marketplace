@@ -1626,7 +1626,7 @@ export default function SellPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setWantsManagedService(false); setWantsVehicleCheck(null); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); setOriginalInspectionDate(''); setOriginalInspectionTime(''); }}
+                    onClick={() => { setWantsManagedService(false); setWantsVehicleCheck(false); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); setOriginalInspectionDate(''); setOriginalInspectionTime(''); }}
                     className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                       wantsManagedService === false
                         ? 'border-amber-500 bg-amber-500 text-[#040e24]'
