@@ -1101,7 +1101,7 @@ export default function SellToDealerPage() {
                     </div>
                     <div className="border-t border-gray-200 px-5 py-3 flex items-center justify-between bg-gray-50">
                       <p className="font-semibold text-foreground">Total à payer</p>
-                      <span className="text-lg font-bold text-foreground">{selectedOpt?.price.toLocaleString('fr-FR')} FCFA</span>
+                      <span className="text-lg font-bold text-foreground">{currentRadiusPrice.toLocaleString('fr-FR')} FCFA</span>
                     </div>
                   </div>
                 </>
