@@ -974,7 +974,7 @@ export default function SellToDealerPage() {
                       key={`slot-${i}`}
                       type="button"
                       onClick={() => imageInputRef.current?.click()}
-                      className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-accent/40 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100/60 transition-colors group relative overflow-hidden"
+                      className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-400 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100 transition-colors group relative overflow-hidden"
                     >
                       {guideImg ? (
                         <>
@@ -991,16 +991,16 @@ export default function SellToDealerPage() {
                             }}
                           />
                           {/* Camera icon — tap hint */}
-                          <Camera className="relative z-10 w-4 h-4 text-gray-400 group-hover:text-accent transition-colors" />
+                          <Camera className="relative z-10 w-4 h-4 text-gray-400 group-hover:text-gray-500 transition-colors" />
                           {/* Label */}
-                          <span className="relative z-10 text-[8.5px] font-medium text-gray-500 group-hover:text-accent text-center px-1 leading-tight transition-colors">
+                          <span className="relative z-10 text-[8.5px] font-medium text-gray-500 group-hover:text-gray-500 text-center px-1 leading-tight transition-colors">
                             {slot.label}
                           </span>
                         </>
                       ) : (
                         <>
                           <CarSlotIcon kind={slot.kind} />
-                          <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-accent text-center px-1 leading-tight transition-colors">
+                          <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-gray-500 text-center px-1 leading-tight transition-colors">
                             {slot.label}
                           </span>
                         </>
@@ -1030,7 +1030,7 @@ export default function SellToDealerPage() {
                   <button
                     type="button"
                     onClick={() => videoInputRef.current?.click()}
-                    className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-accent/40 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100/60 transition-colors group"
+                    className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-400 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100 transition-colors group"
                   >
                     <div className="w-10 h-10 rounded-full bg-gray-100 group-hover:bg-gray-200 flex items-center justify-center transition-colors">
                       <VideoIcon className="w-6 h-6 text-gray-600 group-hover:text-gray-700 transition-colors" />
@@ -1118,7 +1118,7 @@ export default function SellToDealerPage() {
                 <button
                   type="button"
                   onClick={() => { setNationalMode(m => !m); setRadiusChosen(true); }}
-                  className={`w-full flex items-center gap-4 p-4 rounded-xl border-2 transition-all ${nationalMode ? 'border-accent bg-accent/5' : 'border-gray-200 hover:border-accent/40'}`}
+                  className={`w-full flex items-center gap-4 p-4 rounded-xl border-2 transition-all ${nationalMode ? 'border-accent bg-accent/5' : 'border-gray-200 hover:border-gray-400'}`}
                 >
                   <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${nationalMode ? 'bg-accent text-accent-foreground' : 'bg-gray-100 text-muted-foreground'}`}>
                     <Globe className="w-5 h-5" />
@@ -1139,7 +1139,7 @@ export default function SellToDealerPage() {
                 {availablePM.map(m => (
                   <button key={m.key} type="button" onClick={() => togglePayment(m.key)}
                     className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
-                      paymentMethods.includes(m.key) ? 'border-accent bg-accent/5 text-accent' : 'border-border text-muted-foreground hover:border-accent/40'
+                      paymentMethods.includes(m.key) ? 'border-accent bg-accent/5 text-accent' : 'border-border text-muted-foreground hover:border-gray-400'
                     }`}>
                     {m.label}
                   </button>
@@ -1192,7 +1192,7 @@ export default function SellToDealerPage() {
                 {availablePM.map(m => (
                   <button key={m.key} type="button" onClick={() => setRadiusProvider(m.key)}
                     className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
-                      radiusProvider === m.key ? 'border-accent bg-accent/5 text-accent' : 'border-border text-muted-foreground hover:border-accent/40'
+                      radiusProvider === m.key ? 'border-accent bg-accent/5 text-accent' : 'border-border text-muted-foreground hover:border-gray-400'
                     }`}>
                     {m.label}
                   </button>

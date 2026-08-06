@@ -1190,7 +1190,7 @@ export default function SellPage() {
                       key={`slot-${i}`}
                       type="button"
                       onClick={() => imageInputRef.current?.click()}
-                      className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-amber-300 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-amber-50/40 transition-colors group relative overflow-hidden"
+                      className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-400 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100 transition-colors group relative overflow-hidden"
                     >
                       {guideImg ? (
                         <>
@@ -1207,16 +1207,16 @@ export default function SellPage() {
                             }}
                           />
                           {/* Camera icon — tap hint */}
-                          <Camera className="relative z-10 w-4 h-4 text-gray-400 group-hover:text-amber-500 transition-colors" />
+                          <Camera className="relative z-10 w-4 h-4 text-gray-400 group-hover:text-gray-500 transition-colors" />
                           {/* Label */}
-                          <span className="relative z-10 text-[8.5px] font-medium text-gray-500 group-hover:text-amber-600 text-center px-1 leading-tight transition-colors">
+                          <span className="relative z-10 text-[8.5px] font-medium text-gray-500 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">
                             {slot.label}
                           </span>
                         </>
                       ) : (
                         <>
                           <CarSlotIcon kind={slot.kind} />
-                          <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-amber-600 text-center px-1 leading-tight transition-colors">
+                          <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">
                             {slot.label}
                           </span>
                         </>
@@ -1246,7 +1246,7 @@ export default function SellPage() {
                   <button
                     type="button"
                     onClick={() => videoInputRef.current?.click()}
-                    className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-amber-300 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-amber-50/40 transition-colors group"
+                    className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-400 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100 transition-colors group"
                   >
                     <div className="w-10 h-10 rounded-full bg-gray-100 group-hover:bg-gray-200 flex items-center justify-center transition-colors">
                       <VideoIcon className="w-6 h-6 text-gray-600 group-hover:text-gray-700 transition-colors" />
