@@ -731,7 +731,17 @@ export default function SellToDealerPage() {
                     <Select value={formData.color} onValueChange={v => setFormData(f => ({ ...f, color: v }))}>
                       <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
                       <SelectContent>
-                        {VEHICLE_COLORS.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                        {VEHICLE_COLORS.map(c => (
+                          <SelectItem key={c.value} value={c.value}>
+                            <span className="flex items-center gap-2">
+                              <span
+                                className="w-3.5 h-3.5 rounded-full flex-shrink-0 border border-gray-300"
+                                style={{ backgroundColor: c.hex }}
+                              />
+                              {c.label}
+                            </span>
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </Field>
