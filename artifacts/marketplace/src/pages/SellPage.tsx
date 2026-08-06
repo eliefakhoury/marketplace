@@ -1586,6 +1586,7 @@ export default function SellPage() {
                     <p className="font-semibold text-gray-900">Service conciergerie — vendez sans stress, on s'occupe de tout ✓</p>
                     <ul className="mt-3 space-y-1">
                       {[
+                        "Publication gratuite incluse",
                         "Messages acheteurs gérés à votre place",
                         "Visites et rendez-vous organisés par AutoMoto",
                         "Négociations menées en votre nom",
