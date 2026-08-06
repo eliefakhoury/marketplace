@@ -1008,38 +1008,40 @@ export default function SellToDealerPage() {
                     </button>
                   );
                 })}
+                {/* ── Video upload slot ── */}
+                {video ? (
+                  <div className="aspect-square rounded-xl border-2 border-gray-200 bg-gray-900/80 relative overflow-hidden">
+                    <video src={video.previewUrl} className="absolute inset-0 w-full h-full object-cover opacity-70" muted />
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
+                      {video.status === 'uploading' && (
+                        <>
+                          <Loader2 className="w-4 h-4 text-white animate-spin" />
+                          <span className="text-[8.5px] text-white font-medium">{video.progress}%</span>
+                        </>
+                      )}
+                      {video.status === 'done' && <CheckCircle2 className="w-4 h-4 text-green-400" />}
+                      {video.status === 'error' && <AlertCircle className="w-4 h-4 text-red-400" />}
+                    </div>
+                    <button type="button" onClick={removeVideo} className="absolute top-1 right-1 z-10 bg-black/50 hover:bg-black/70 rounded-full p-0.5 transition-colors">
+                      <X className="w-3 h-3 text-white" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => videoInputRef.current?.click()}
+                    className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-accent/40 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100/60 transition-colors group"
+                  >
+                    <VideoIcon className="w-5 h-5 text-gray-300 group-hover:text-accent transition-colors" />
+                    <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-accent text-center px-1 leading-tight transition-colors">Vidéo</span>
+                  </button>
+                )}
               </div>
               <p className="mt-2 text-[11px] text-muted-foreground">{images.length}/{MAX_IMAGES} photos · La première sera affichée en couverture</p>
               <input ref={imageInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleImagePick} />
-            </SectionCard>
-
-            <SectionCard title="Vidéo" subtitle="Facultatif — une courte vidéo rassure les acheteurs">
-              {video ? (
-                <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl border border-gray-200">
-                  <video src={video.previewUrl} className="w-16 h-11 object-cover rounded-lg" muted />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{video.file.name}</p>
-                    {video.status === 'uploading' && (
-                      <div className="flex items-center gap-2 mt-1">
-                        <div className="flex-1 h-1 bg-border rounded-full overflow-hidden">
-                          <div className="h-full bg-accent transition-all" style={{ width: `${video.progress}%` }} />
-                        </div>
-                        <span className="text-xs">{video.progress}%</span>
-                      </div>
-                    )}
-                    {video.status === 'done' && <p className="text-xs text-green-600 flex items-center gap-1 mt-1"><CheckCircle2 className="w-3 h-3" /> Uploadée</p>}
-                    {video.status === 'error' && <p className="text-xs text-red-500 mt-1">{video.error}</p>}
-                  </div>
-                  <button type="button" onClick={removeVideo} className="text-muted-foreground hover:text-destructive flex-shrink-0"><X className="w-4 h-4" /></button>
-                </div>
-              ) : (
-                <button type="button" onClick={() => videoInputRef.current?.click()}
-                  className="w-full py-4 border-2 border-dashed border-gray-200 rounded-xl flex items-center justify-center gap-2 text-sm text-muted-foreground hover:text-accent hover:border-accent/40 transition-colors bg-gray-50">
-                  <Upload className="w-4 h-4" /> Ajouter une vidéo
-                </button>
-              )}
               <input ref={videoInputRef} type="file" accept="video/*" className="hidden" onChange={handleVideoPick} />
             </SectionCard>
+
 
             <SectionCard title="Documents du véhicule">
               <div className="space-y-3">
