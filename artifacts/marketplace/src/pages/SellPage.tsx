@@ -1324,7 +1324,7 @@ export default function SellPage() {
                             "2× plus de contacts",
                             "Acheteurs rassurés, moins de négociation",
                             hasDedicatedTechnician ? `Déplacement chez vous à ${sellerCity}` : "Centre agréé près de chez vous",
-                            "Contrôle 18 points (moteur, freins, suspension…)",
+                            "🔍 + 18 points de contrôle",
                             "Badge AutoMoto affiché sur votre annonce",
                             ...(hasDedicatedTechnician ? ["Nos techniciens experts se déplacent chez vous"] : []),
                           ].map((item, idx) => (
