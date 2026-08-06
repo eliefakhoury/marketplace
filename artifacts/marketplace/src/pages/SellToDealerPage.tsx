@@ -16,14 +16,14 @@ import { useAuth } from '@/hooks/useAuth';
 import {
   Loader2, ImagePlus, X, Upload, CheckCircle2, AlertCircle,
   Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Building2,
-  MapPin, Globe, ShieldCheck, ScanLine,
+  MapPin, Globe, ShieldCheck, ScanLine, Handshake, Wrench, Check,
 } from 'lucide-react';
 import VerificationStep from '@/components/VerificationStep';
 import VinScanner, { type VinDecodedData } from '@/components/VinScanner';
 
 const MAX_IMAGES = 10;
 const MAX_VIDEO_MB = 100;
-const TOTAL_STEPS = 5;
+const TOTAL_STEPS = 6;
 
 type SlotKind =
   | 'quarter-front-right' | 'quarter-front-left'
@@ -247,11 +247,12 @@ async function uploadToGcs(file: File, uploadURL: string) {
 }
 
 const STEPS = [
-  { n: 1, label: 'Véhicule',       icon: Car          },
-  { n: 2, label: 'Photos',         icon: Camera       },
-  { n: 3, label: 'Publication', icon: Tag          },
-  { n: 4, label: 'Vérification',   icon: ShieldCheck  },
-  { n: 5, label: 'Confirmation',   icon: CheckCircle2 },
+  { n: 1, label: 'Véhicule',     icon: Car          },
+  { n: 2, label: 'Photos',       icon: Camera       },
+  { n: 3, label: 'Publication',  icon: Tag          },
+  { n: 4, label: 'Vérification', icon: ShieldCheck  },
+  { n: 5, label: 'Services',     icon: Wrench       },
+  { n: 6, label: 'Paiement',     icon: CheckCircle2 },
 ];
 
 // ── Step indicator ──────────────────────────────────────────────────────────
@@ -412,6 +413,48 @@ export default function SellToDealerPage() {
 
   const currentRadiusPrice = nationalMode ? nationalPrice : priceForKm(sliderKm);
 
+  // ── Step 5 — services settings ──────────────────────────────────────────────
+  const { data: technicianCitiesData } = useGetSiteSetting('mechanic_technician_cities',  { query: { retry: false } as any });
+  const { data: inspectionFeeData }    = useGetSiteSetting('mechanic_inspection_fee',     { query: { retry: false } as any });
+  const { data: managedFeeData }       = useGetSiteSetting('managed_service_fee',         { query: { retry: false } as any });
+  const { data: mechCardImgData }      = useGetSiteSetting('mechanic_check_card_image',   { query: { retry: false } as any });
+  const { data: managedCardImgData }   = useGetSiteSetting('managed_service_card_image',  { query: { retry: false } as any });
+  const { data: conciergeEnabledData } = useGetSiteSetting('concierge_enabled',           { query: { retry: false } as any });
+  const { data: conciergeMinData }     = useGetSiteSetting('concierge_min_price',         { query: { retry: false } as any });
+
+  const technicianCities: string[] = ((technicianCitiesData as any)?.value ?? 'Abidjan')
+    .split(',').map((c: string) => c.trim()).filter(Boolean);
+  const sellerCity = formData.location.split(',')[0]?.trim() ?? '';
+  const hasDedicatedTechnician = sellerCity
+    ? technicianCities.some(c => c.toLowerCase() === sellerCity.toLowerCase())
+    : true;
+  const inspectionFee     = Number((inspectionFeeData as any)?.value ?? 25_000);
+  const managedServiceFee = Number((managedFeeData as any)?.value ?? 5);
+  const conciergeEnabled  = (conciergeEnabledData as any)?.value !== 'false';
+  const conciergeMinPrice = Number((conciergeMinData as any)?.value ?? 0);
+  const listingPrice      = Number(formData.price.replace(/\s/g, '')) || 0;
+  const showConciergeCard = conciergeEnabled && (conciergeMinPrice === 0 || listingPrice >= conciergeMinPrice);
+  const mechCardImgUrl    = (mechCardImgData as any)?.value
+    ? `/api/storage/objects/${((mechCardImgData as any).value as string).replace(/^\/objects\//, '')}`
+    : null;
+  const managedCardImgUrl = (managedCardImgData as any)?.value
+    ? `/api/storage/objects/${((managedCardImgData as any).value as string).replace(/^\/objects\//, '')}`
+    : null;
+
+  // Services state
+  const [wantsVehicleCheck,   setWantsVehicleCheck]   = useState<boolean | null>(null);
+  const [wantsManagedService, setWantsManagedService] = useState<boolean | null>(null);
+  const [inspectionDate,      setInspectionDate]      = useState('');
+  const [inspectionTime,      setInspectionTime]      = useState('');
+  const [inspectionConfirmed, setInspectionConfirmed] = useState(false);
+  const [originalInspectionDate, setOriginalInspectionDate] = useState('');
+  const [originalInspectionTime, setOriginalInspectionTime] = useState('');
+  const [availableSlots, setAvailableSlots] = useState<{ time: string; available: boolean }[]>([]);
+  const [slotsLoading,   setSlotsLoading]   = useState(false);
+  const [calendarMonth,  setCalendarMonth]  = useState<{ year: number; month: number }>(() => {
+    const d = new Date(); return { year: d.getFullYear(), month: d.getMonth() };
+  });
+
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const token = localStorage.getItem('automoto_token') ?? '';
@@ -541,11 +584,24 @@ export default function SellToDealerPage() {
     return true;
   };
 
+  const validateStep5 = () => {
+    if (wantsVehicleCheck === null) {
+      toast({ title: 'Contrôle mécanique', description: 'Veuillez répondre à la question sur le contrôle mécanique.', variant: 'destructive' });
+      return false;
+    }
+    if (wantsVehicleCheck === true && !(inspectionConfirmed && inspectionDate && inspectionTime)) {
+      toast({ title: 'Créneau requis', description: "Veuillez confirmer votre rendez-vous de contrôle pour continuer.", variant: 'destructive' });
+      return false;
+    }
+    return true;
+  };
+
   const handleNext = () => {
     if (!import.meta.env.DEV) {
       if (step === 1 && !validateStep1()) return;
       if (step === 3 && !validateStep3()) return;
       if (step === 4 && !validateStep4()) return;
+      if (step === 5 && !validateStep5()) return;
     }
     setStep(s => Math.min(s + 1, TOTAL_STEPS));
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1050,8 +1106,8 @@ export default function SellToDealerPage() {
           </>
         )}
 
-        {/* ══ STEP 5 — PAIEMENT ════════════════════════════════════════ */}
-        {step === 5 && (
+        {/* ══ STEP 6 — PAIEMENT ════════════════════════════════════════ */}
+        {step === 6 && (
           <>
             {/* Selected radius recap */}
             <div className="rounded-2xl bg-accent/5 border border-accent/20 px-5 py-4 flex items-center gap-3">
@@ -1111,6 +1167,254 @@ export default function SellToDealerPage() {
           </>
         )}
 
+        {/* ══ STEP 5 — SERVICES ════════════════════════════════════════ */}
+        {step === 5 && (
+          <div className="space-y-4">
+            {/* Mechanic check card */}
+            {(() => {
+              return (
+                <div className="bg-white rounded-2xl border-2 border-gray-200 shadow-sm overflow-hidden transition-colors flex min-h-[360px]">
+                  <div className="flex-1 p-8 space-y-5 min-w-0">
+                    <div className="flex items-start gap-4">
+                      <div className="w-12 h-12 flex-shrink-0 flex items-center justify-center">
+                        <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-12 h-12">
+                          <path d="M24 4L6 11v12c0 10.5 7.5 20.3 18 23 10.5-2.7 18-12.5 18-23V11L24 4Z" fill="#1e3a5f"/>
+                          <path d="M24 4L6 11v12c0 10.5 7.5 20.3 18 23 10.5-2.7 18-12.5 18-23V11L24 4Z" fill="url(#shieldGradD)"/>
+                          <defs>
+                            <linearGradient id="shieldGradD" x1="24" y1="4" x2="24" y2="46" gradientUnits="userSpaceOnUse">
+                              <stop stopColor="#1e40af"/><stop offset="1" stopColor="#1e3a5f"/>
+                            </linearGradient>
+                          </defs>
+                          <path d="M15 24l6.5 6.5L33 19" stroke="#f59e0b" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>
+                          <text x="24" y="15" textAnchor="middle" fill="#fbbf24" fontSize="5.5" fontWeight="bold" fontFamily="sans-serif">AutoMoto</text>
+                        </svg>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-gray-900">Vendez 2× plus vite avec le badge AutoMoto ✓</p>
+                        <ul className="mt-3 space-y-1">
+                          {[
+                            "2× plus de contacts",
+                            "Acheteurs rassurés, moins de négociation",
+                            hasDedicatedTechnician ? `Déplacement chez vous à ${sellerCity}` : "Centre agréé près de chez vous",
+                            "Contrôle 18 points (moteur, freins, suspension…)",
+                            "Badge AutoMoto affiché sur votre annonce",
+                          ].map(item => (
+                            <li key={item} className="flex items-center gap-2 text-sm text-gray-500">
+                              <Check className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" strokeWidth={3} />{item}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                    {hasDedicatedTechnician && (
+                      <p className="text-xs text-emerald-600 font-medium flex items-center gap-1">
+                        <MapPin className="w-3 h-3" />On se déplace chez vous à {sellerCity}
+                      </p>
+                    )}
+                    <p className="text-sm font-bold text-emerald-600">{new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA</p>
+                    {wantsManagedService && (
+                      <p className="text-xs text-red-600 bg-transparent border border-red-200 rounded-lg px-3 py-2 flex items-start gap-1.5">
+                        <Check className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" strokeWidth={3} />
+                        Le contrôle mécanique est inclus et obligatoire avec le service conciergerie. Choisissez votre créneau ci-dessous.
+                      </p>
+                    )}
+                    <div className="flex gap-3">
+                      <button type="button"
+                        onClick={() => {
+                          if (inspectionConfirmed && inspectionDate && inspectionTime) {
+                            setOriginalInspectionDate(inspectionDate);
+                            setOriginalInspectionTime(inspectionTime);
+                            setInspectionConfirmed(false);
+                          } else {
+                            setWantsVehicleCheck(true); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false);
+                            setOriginalInspectionDate(''); setOriginalInspectionTime('');
+                          }
+                        }}
+                        className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
+                          wantsVehicleCheck === true && inspectionConfirmed && inspectionDate && inspectionTime
+                            ? 'border-gray-300 bg-gray-200 text-gray-600 hover:border-amber-500 hover:bg-amber-500 hover:text-[#040e24]'
+                            : wantsVehicleCheck === true
+                            ? 'border-amber-500 bg-amber-500 text-[#040e24]'
+                            : 'border-gray-200 text-gray-600 hover:border-amber-500 hover:bg-amber-500 hover:text-[#040e24]'
+                        }`}>
+                        {wantsVehicleCheck === true && inspectionConfirmed && inspectionDate && inspectionTime ? 'Modifier' : 'Oui, ajouter'}
+                      </button>
+                      {!wantsManagedService && (
+                        <button type="button"
+                          onClick={() => { setWantsVehicleCheck(false); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); }}
+                          className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
+                            wantsVehicleCheck === false
+                              ? 'border-amber-500 bg-amber-500 text-[#040e24]'
+                              : 'border-gray-200 text-gray-600 hover:border-amber-500 hover:bg-amber-500 hover:text-[#040e24]'
+                          }`}>
+                          Non merci
+                        </button>
+                      )}
+                    </div>
+                    {wantsVehicleCheck === true && inspectionConfirmed && inspectionDate && inspectionTime && (
+                      <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3">
+                        <CheckCircle2 className="w-4 h-4 text-gray-500 flex-shrink-0" />
+                        <p className="text-sm font-medium text-gray-700">
+                          {new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à {inspectionTime}
+                        </p>
+                      </div>
+                    )}
+                    {wantsVehicleCheck === true && !inspectionConfirmed && (() => {
+                      const { year, month } = calendarMonth;
+                      const firstDow = new Date(year, month, 1).getDay();
+                      const offset   = (firstDow + 6) % 7;
+                      const daysInMonth = new Date(year, month + 1, 0).getDate();
+                      const cells: (number | null)[] = [...Array(offset).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+                      const todayMidnight = new Date(); todayMidnight.setHours(0,0,0,0);
+                      const minTs = todayMidnight.getTime() + 86400000;
+                      const maxTs = todayMidnight.getTime() + 30 * 86400000;
+                      const DAY_LABELS = ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+                      const MONTH_NAMES = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+                      const prevMonth = () => setCalendarMonth(m => { const d = new Date(m.year, m.month - 1, 1); return { year: d.getFullYear(), month: d.getMonth() }; });
+                      const nextMonth = () => setCalendarMonth(m => { const d = new Date(m.year, m.month + 1, 1); return { year: d.getFullYear(), month: d.getMonth() }; });
+                      const canGoPrev = new Date(year, month, 1).getTime() > new Date(todayMidnight.getFullYear(), todayMidnight.getMonth(), 1).getTime();
+                      const canGoNext = new Date(year, month + 1, 1).getTime() <= new Date(todayMidnight.getFullYear(), todayMidnight.getMonth() + 1, 1).getTime();
+                      async function pickDay(day: number) {
+                        const d = new Date(year, month, day);
+                        const iso = d.toISOString().split('T')[0];
+                        setInspectionDate(iso); setInspectionTime(''); setAvailableSlots([]); setSlotsLoading(true);
+                        try { const r = await fetch(`/api/inspection-slots?date=${iso}`); const json = await r.json(); setAvailableSlots(json.slots ?? []); }
+                        catch { setAvailableSlots([]); } finally { setSlotsLoading(false); }
+                      }
+                      return (
+                        <div className="border-t border-gray-100 pt-3 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide">Date et créneau</p>
+                            {originalInspectionDate && originalInspectionTime && (
+                              <button type="button" onClick={() => { setInspectionDate(originalInspectionDate); setInspectionTime(originalInspectionTime); setOriginalInspectionDate(''); setOriginalInspectionTime(''); setInspectionConfirmed(true); }}
+                                className="text-xs text-gray-400 hover:text-gray-600 transition-colors">Annuler</button>
+                            )}
+                          </div>
+                          <div className="rounded-xl border border-gray-200 overflow-hidden">
+                            <div className="flex items-center justify-between px-3 py-2 bg-gray-50 border-b border-gray-100">
+                              <button type="button" onClick={prevMonth} disabled={!canGoPrev} className={`w-6 h-6 flex items-center justify-center rounded transition-colors ${canGoPrev ? 'hover:bg-gray-200 text-gray-600' : 'text-gray-300 cursor-not-allowed'}`}><ChevronLeft className="w-3 h-3" /></button>
+                              <span className="text-xs font-semibold text-gray-800">{MONTH_NAMES[month]} {year}</span>
+                              <button type="button" onClick={nextMonth} disabled={!canGoNext} className={`w-6 h-6 flex items-center justify-center rounded transition-colors ${canGoNext ? 'hover:bg-gray-200 text-gray-600' : 'text-gray-300 cursor-not-allowed'}`}><ChevronRight className="w-3 h-3" /></button>
+                            </div>
+                            <div className="grid grid-cols-7 border-b border-gray-100">
+                              {DAY_LABELS.map(l => <div key={l} className="py-1 text-center text-[10px] font-semibold text-muted-foreground">{l}</div>)}
+                            </div>
+                            <div className="grid grid-cols-7 p-1.5 gap-0.5">
+                              {cells.map((day, idx) => {
+                                if (!day) return <div key={`e${idx}`} />;
+                                const ts = new Date(year, month, day).getTime();
+                                const dow = idx % 7;
+                                const disabled = dow === 6 || ts < minTs || ts > maxTs;
+                                const iso = new Date(year, month, day).toISOString().split('T')[0];
+                                const isSelected = iso === inspectionDate;
+                                const isToday = ts === todayMidnight.getTime();
+                                return (
+                                  <button key={day} type="button" disabled={disabled} onClick={() => pickDay(day)}
+                                    className={`h-7 w-full flex items-center justify-center rounded-lg text-xs font-medium transition-all ${disabled ? 'text-gray-200 cursor-not-allowed' : isSelected ? 'bg-gray-400 text-white' : isToday ? 'border border-gray-300 text-gray-700 hover:bg-gray-100' : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'}`}>
+                                    {day}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                          {inspectionDate && (
+                            <div className="space-y-1.5">
+                              <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide">
+                                {new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+                              </p>
+                              {slotsLoading ? (
+                                <div className="flex items-center gap-2 text-xs text-muted-foreground py-1"><Loader2 className="w-3 h-3 animate-spin" /> Chargement…</div>
+                              ) : availableSlots.length === 0 ? (
+                                <p className="text-xs text-red-500">Aucun créneau disponible — choisissez une autre date.</p>
+                              ) : (
+                                <div className="grid grid-cols-5 gap-1.5">
+                                  {availableSlots.map(({ time, available }) => (
+                                    <button key={time} type="button" disabled={!available} onClick={() => setInspectionTime(time)}
+                                      className={`py-1.5 rounded-lg text-xs font-semibold border transition-all text-center ${!available ? 'border-gray-100 bg-gray-50 text-gray-300 cursor-not-allowed' : inspectionTime === time ? 'border-gray-400 bg-gray-400 text-white' : 'border-gray-200 text-gray-700 hover:border-gray-300 hover:bg-gray-100'}`}>
+                                      {time}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                          {inspectionDate && inspectionTime && (
+                            <div className="space-y-3">
+                              <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-gray-500 flex-shrink-0" />
+                                <p className="text-xs font-medium text-gray-700">{new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à {inspectionTime}</p>
+                              </div>
+                              {(() => {
+                                const unchanged = !!originalInspectionDate && inspectionDate === originalInspectionDate && inspectionTime === originalInspectionTime;
+                                return (
+                                  <button type="button" onClick={() => { setOriginalInspectionDate(''); setOriginalInspectionTime(''); setInspectionConfirmed(true); }}
+                                    className="w-full py-2.5 rounded-xl text-sm font-semibold bg-amber-500 text-white hover:bg-amber-600 transition-colors">
+                                    {unchanged ? 'Fermer' : 'Confirmer le rendez-vous'}
+                                  </button>
+                                );
+                              })()}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                  <div className="w-64 flex-shrink-0 self-stretch">
+                    <img src={mechCardImgUrl ?? '/mechanic-placeholder.jpg'} alt="Contrôle mécanique" className="w-full h-full object-cover" />
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Concierge card */}
+            {showConciergeCard && (
+              <div className={`bg-white rounded-2xl border-2 shadow-sm overflow-hidden transition-colors flex min-h-[360px] ${wantsManagedService === true ? 'border-emerald-400' : 'border-gray-200'}`}>
+                <div className="flex-1 p-8 space-y-5 min-w-0">
+                  <div className="flex items-start gap-4">
+                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center flex-shrink-0">
+                      <Handshake className="w-6 h-6 text-emerald-600" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-gray-900">Service conciergerie — vendez sans stress, on s'occupe de tout ✓</p>
+                      <ul className="mt-3 space-y-1">
+                        {[
+                          "Publication gratuite incluse",
+                          "Messages acheteurs gérés à votre place",
+                          "Visites et rendez-vous organisés par AutoMoto",
+                          "Négociations menées en votre nom",
+                          "Documents et transfert de propriété pris en charge",
+                          "Paiement sécurisé avant remise du véhicule",
+                          "Suivi par des pros — 20 ans d'expérience",
+                        ].map(item => (
+                          <li key={item} className="flex items-center gap-2 text-sm text-gray-500">
+                            <Check className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" strokeWidth={3} />{item}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                  <p className="text-sm font-bold text-emerald-600">Nos honoraires : {managedServiceFee} % de commission — uniquement si la vente est conclue</p>
+                  <div className="flex gap-3">
+                    <button type="button"
+                      onClick={() => { setWantsManagedService(true); setWantsVehicleCheck(true); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); setOriginalInspectionDate(''); setOriginalInspectionTime(''); }}
+                      className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${wantsManagedService === true ? 'border-amber-500 bg-amber-500 text-[#040e24]' : 'border-gray-200 text-gray-600 hover:border-amber-500 hover:bg-amber-500 hover:text-[#040e24]'}`}>
+                      Accepter
+                    </button>
+                    <button type="button"
+                      onClick={() => { setWantsManagedService(false); setWantsVehicleCheck(false); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); setOriginalInspectionDate(''); setOriginalInspectionTime(''); }}
+                      className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${wantsManagedService === false ? 'border-amber-500 bg-amber-500 text-[#040e24]' : 'border-gray-200 text-gray-600 hover:border-amber-500 hover:bg-amber-500 hover:text-[#040e24]'}`}>
+                      Non merci
+                    </button>
+                  </div>
+                </div>
+                <div className="w-64 flex-shrink-0 self-stretch">
+                  <img src={managedCardImgUrl ?? '/managed-service-placeholder.jpg'} alt="Service de gestion complète" className="w-full h-full object-cover" />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* ══ STEP 4 — VÉRIFICATION ════════════════════════════════════ */}
         {step === 4 && (
           <VerificationStep
@@ -1133,12 +1437,12 @@ export default function SellToDealerPage() {
               <ChevronLeft className="w-4 h-4" /> Retour
             </Button>
           )}
-          {step < 5 && (
+          {step < 6 && (
             <Button type="button" onClick={handleNext} className="flex-1 h-11 text-base bg-accent text-accent-foreground hover:bg-accent/90 border-transparent gap-1.5">
               Continuer <ChevronRight className="w-4 h-4" />
             </Button>
           )}
-          {step === 5 && (
+          {step === 6 && (
             <Button type="button" onClick={handleSubmit}
               className="flex-1 h-11 text-base gap-2 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
               disabled={submitting || paymentPending || allUploading || !radiusChosen}>
