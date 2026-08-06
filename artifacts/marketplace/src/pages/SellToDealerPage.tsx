@@ -1023,45 +1023,7 @@ export default function SellToDealerPage() {
               </div>
             </SectionCard>
 
-            <SectionCard title="Modes de paiement acceptés" subtitle="Comment souhaitez-vous être payé ?">
-              <div className="grid grid-cols-2 gap-3">
-                {availablePM.map(m => (
-                  <button key={m.key} type="button" onClick={() => togglePayment(m.key)}
-                    className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
-                      paymentMethods.includes(m.key) ? 'border-accent bg-accent/5 text-accent' : 'border-border text-muted-foreground hover:border-accent/40'
-                    }`}>
-                    {m.label}
-                  </button>
-                ))}
-                {unavailablePM.map(m => (
-                  <button key={m.key} type="button" disabled
-                    className="flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed">
-                    <span>{m.label}</span><span className="text-[10px] ml-1">Bientôt</span>
-                  </button>
-                ))}
-              </div>
-            </SectionCard>
-
-            {/* Summary */}
-            <SectionCard title="Récapitulatif" subtitle="Vérifiez avant de continuer">
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
-                {[
-                  ['Véhicule', `${formData.make} ${formData.model} ${formData.year}`.trim() || '—'],
-                  ['Type', { car: 'Voiture', motorbike: 'Moto', van: 'Camion / Van', ev: 'Électrique' }[formData.vehicleType] ?? formData.vehicleType],
-                  ['État', formData.condition === 'new' ? 'Neuf' : 'Occasion'],
-                  ['Kilométrage', formData.mileage ? `${Number(formData.mileage).toLocaleString('fr-FR')} km` : '—'],
-                  ['Localisation', formData.location || '—'],
-                  ['Prix souhaité', formData.price ? `${Number(formData.price).toLocaleString('fr-FR')} FCFA` : '—'],
-                ].map(([k, v]) => (
-                  <React.Fragment key={k}>
-                    <dt className="text-muted-foreground">{k}</dt>
-                    <dd className="font-medium">{v}</dd>
-                  </React.Fragment>
-                ))}
-              </dl>
-            </SectionCard>
-
-            {/* Radius slider — same position as boost options in a standard post */}
+            {/* Radius slider */}
             <SectionCard title="Rayon de diffusion" subtitle="Choisissez jusqu'où diffuser votre annonce aux concessionnaires">
               <div className="space-y-5">
                 {/* Slider */}
@@ -1110,6 +1072,44 @@ export default function SellToDealerPage() {
                   </span>
                 </button>
               </div>
+            </SectionCard>
+
+            <SectionCard title="Modes de paiement acceptés" subtitle="Comment souhaitez-vous être payé ?">
+              <div className="grid grid-cols-2 gap-3">
+                {availablePM.map(m => (
+                  <button key={m.key} type="button" onClick={() => togglePayment(m.key)}
+                    className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
+                      paymentMethods.includes(m.key) ? 'border-accent bg-accent/5 text-accent' : 'border-border text-muted-foreground hover:border-accent/40'
+                    }`}>
+                    {m.label}
+                  </button>
+                ))}
+                {unavailablePM.map(m => (
+                  <button key={m.key} type="button" disabled
+                    className="flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed">
+                    <span>{m.label}</span><span className="text-[10px] ml-1">Bientôt</span>
+                  </button>
+                ))}
+              </div>
+            </SectionCard>
+
+            {/* Summary */}
+            <SectionCard title="Récapitulatif" subtitle="Vérifiez avant de continuer">
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
+                {[
+                  ['Véhicule', `${formData.make} ${formData.model} ${formData.year}`.trim() || '—'],
+                  ['Type', { car: 'Voiture', motorbike: 'Moto', van: 'Camion / Van', ev: 'Électrique' }[formData.vehicleType] ?? formData.vehicleType],
+                  ['État', formData.condition === 'new' ? 'Neuf' : 'Occasion'],
+                  ['Kilométrage', formData.mileage ? `${Number(formData.mileage).toLocaleString('fr-FR')} km` : '—'],
+                  ['Localisation', formData.location || '—'],
+                  ['Prix souhaité', formData.price ? `${Number(formData.price).toLocaleString('fr-FR')} FCFA` : '—'],
+                ].map(([k, v]) => (
+                  <React.Fragment key={k}>
+                    <dt className="text-muted-foreground">{k}</dt>
+                    <dd className="font-medium">{v}</dd>
+                  </React.Fragment>
+                ))}
+              </dl>
             </SectionCard>
           </>
         )}
