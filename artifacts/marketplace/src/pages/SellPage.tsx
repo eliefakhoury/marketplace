@@ -1755,7 +1755,12 @@ export default function SellPage() {
               {/* Total summary — always shown; boost lines added when enabled */}
               {(() => {
                 const effectiveFee = wantsManagedService ? 0 : (fee ?? 0);
-                const grandTotal   = effectiveFee + (boostEnabled ? boostTotal : 0) + (wantsVehicleCheck ? inspectionFee : 0);
+                // Mirror handleSubmit's payment paths: listing fee only charged with a boost
+                const grandTotal = boostEnabled
+                  ? effectiveFee + boostTotal + (wantsVehicleCheck ? inspectionFee : 0)
+                  : wantsVehicleCheck
+                    ? inspectionFee
+                    : 0;
                 return (
                   <div className="rounded-2xl bg-white border border-gray-200 overflow-hidden">
                     <div className="px-5 py-3 space-y-2">
