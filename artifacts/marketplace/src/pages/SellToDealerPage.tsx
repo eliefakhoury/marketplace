@@ -1191,7 +1191,7 @@ export default function SellToDealerPage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-gray-900">Vendez 2× plus vite avec le badge AutoMoto ✓</p>
-                        <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1">
+                        <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-1">
                           {[
                             "2× plus de contacts",
                             "Acheteurs rassurés, moins de négociation",
