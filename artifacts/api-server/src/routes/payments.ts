@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { createNotification } from "../lib/notifications";
 import { eq, and, inArray } from "drizzle-orm";
 import { db, paymentsTable, listingsTable, siteSettingsTable } from "@workspace/db";
@@ -8,6 +9,21 @@ import {
   initiate, verifyPayment, verifyWebhookSignature, parseWebhook,
   DEV_MODE, type MobileMoneyProvider,
 } from "../lib/mobileMoney";
+
+// Rate limiter for the CinetPay webhook endpoint.
+// CinetPay retries on non-2xx, so the limit must be generous enough to allow
+// legitimate retries (typically 3–5 per transaction) across many concurrent
+// transactions, while still blocking a sustained flood from a single IP.
+// 120 calls per 2-minute window = ~1 req/sec sustained before limiting.
+const webhookRateLimiter = rateLimit({
+  windowMs: 2 * 60 * 1000,
+  max: 120,
+  keyGenerator: (req) => ipKeyGenerator(req.ip ?? ""),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many webhook calls from this IP" },
+  // Never skip in any environment — rate limiting the public webhook is always desirable
+});
 
 const router: IRouter = Router();
 
@@ -296,7 +312,7 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
 });
 
 // POST /payments/mobile-money/webhook  (called by CinetPay, no auth)
-router.post("/payments/mobile-money/webhook", async (req, res): Promise<void> => {
+router.post("/payments/mobile-money/webhook", webhookRateLimiter, async (req, res): Promise<void> => {
   const rawBody = JSON.stringify(req.body);
   const sig     = req.headers["x-token"] as string | undefined;
 
@@ -460,6 +476,44 @@ router.post("/payments/mobile-money/webhook", async (req, res): Promise<void> =>
         "Dealer radius set after payment completion",
       );
     }
+
+    // Notify seller that their listing fee was received and listing is under review
+    if (payment.type === "listing_fee") {
+      createNotification({
+        userId: payment.userId,
+        type: "listing_published",
+        title: "💳 Paiement reçu",
+        body: `Votre paiement de publication a été reçu. Votre annonce est en cours d'examen.`,
+        url: `/account`,
+      });
+    }
+
+    // Notify seller that their inspection fee was received and a technician will be scheduled
+    if (payment.type === "inspection_fee") {
+      createNotification({
+        userId: payment.userId,
+        type: "listing_published",
+        title: "🔧 Paiement d'inspection reçu",
+        body: `Votre paiement pour la vérification mécanique a été reçu. Un technicien sera affecté à votre véhicule.`,
+        url: `/account`,
+      });
+    }
+  }
+
+  // Notify seller on payment failure so they can retry
+  if (confirmedStatus === "failed" || confirmedStatus === "cancelled") {
+    const typeLabel =
+      payment.type === "listing_fee"    ? "publication"
+      : payment.type === "inspection_fee" ? "vérification mécanique"
+      : payment.type === "dealer_radius"  ? "diffusion concessionnaires"
+      : "boost";
+    createNotification({
+      userId: payment.userId,
+      type: "listing_published",   // closest generic type available
+      title: confirmedStatus === "cancelled" ? "❌ Paiement annulé" : "❌ Paiement échoué",
+      body: `Votre paiement de ${typeLabel} n'a pas abouti. Vous pouvez réessayer depuis votre espace.`,
+      url: `/account`,
+    });
   }
 
   req.log.info({ paymentId, status: confirmedStatus }, "Mobile money webhook processed");
