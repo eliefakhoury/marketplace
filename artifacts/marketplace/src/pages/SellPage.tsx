@@ -1244,8 +1244,8 @@ export default function SellPage() {
             )}
 
             <SectionCard title="Durée de publication" subtitle="L'annonce est retirée automatiquement. Vous recevrez un WhatsApp pour la renouveler.">
-              <div className="grid grid-cols-5 gap-2">
-                {([7, 15, 30, 60, 90] as const).map(days => {
+              <div className="grid grid-cols-3 gap-2">
+                {([15, 30, 45] as const).map(days => {
                   const price = feeMap[days];
                   const selected = formData.durationDays === days;
                   return (
