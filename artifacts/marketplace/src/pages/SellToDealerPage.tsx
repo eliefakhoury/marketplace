@@ -35,6 +35,7 @@ type SlotKind =
 const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: string }>> = {
   'quarter-front-right': { src: 'slot-quarter-front-right-v2.jpg' },
   'quarter-front-left':  { src: 'slot-quarter-front-left.jpg', objectPosition: 'center calc(50% + 1px)' },
+  'quarter-rear-left':   { src: 'slot-quarter-rear-left.jpg' },
 };
 
 const PHOTO_SLOTS: { label: string; kind: SlotKind }[] = [
