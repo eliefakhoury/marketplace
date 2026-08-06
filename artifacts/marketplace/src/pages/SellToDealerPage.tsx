@@ -703,7 +703,7 @@ export default function SellToDealerPage() {
               const safeUrl = redirectUrl.replace(/^http:\/\//, 'https://');
               fetch(safeUrl, {
                 headers: { Authorization: `Bearer ${token}` },
-              }).finally(() => {
+              }).catch(() => {}).finally(() => {
                 setSubmitting(false);
                 setLocation('/account');
               });

@@ -14,6 +14,7 @@ export const conversationsTable = pgTable(
   },
   (t) => [
     unique().on(t.listingId, t.buyerId), // one thread per (listing, buyer)
+    index("idx_conversations_listing_id").on(t.listingId),
     index("idx_conversations_buyer_id").on(t.buyerId),
     index("idx_conversations_seller_id").on(t.sellerId),
     index("idx_conversations_last_message_at").on(t.lastMessageAt),

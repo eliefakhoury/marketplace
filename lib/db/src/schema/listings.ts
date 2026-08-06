@@ -13,7 +13,7 @@ import { dealersTable } from "./dealers";
 
 export const vehicleTypeEnum = pgEnum("vehicle_type", ["car", "van", "motorbike", "ev"]);
 export const conditionEnum = pgEnum("condition", ["new", "used"]);
-export const fuelTypeEnum = pgEnum("fuel_type", ["essence", "diesel", "hybride", "gpl", "autre"]);
+export const fuelTypeEnum = pgEnum("fuel_type", ["essence", "diesel", "hybride", "electrique", "gpl", "autre"]);
 export const listingStatusEnum = pgEnum("listing_status", ["pending", "live", "rejected", "expired", "sold"]);
 
 export const listingsTable = pgTable("listings", {
@@ -74,6 +74,8 @@ export const listingsTable = pgTable("listings", {
   // Boost expiry checker scans featuredUntil
   index("idx_listings_featured_until").on(t.featuredUntil),
   index("idx_listings_managed_by_admin").on(t.managedByAdminId),
+  // Dealer-associated listings lookup
+  index("idx_listings_dealer_id").on(t.dealerId),
 ]);
 
 export type InsertListing = typeof listingsTable.$inferInsert;

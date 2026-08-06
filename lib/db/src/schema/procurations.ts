@@ -26,6 +26,7 @@ export const procurationsTable = pgTable("procurations", {
   index("idx_procurations_listing_id").on(t.listingId),
   index("idx_procurations_seller_id").on(t.sellerId),
   index("idx_procurations_status").on(t.status),
+  index("idx_procurations_admin_id").on(t.adminId),
 ]);
 
 export type Procuration = typeof procurationsTable.$inferSelect;

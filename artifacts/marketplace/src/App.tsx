@@ -35,9 +35,6 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30000, retry: 1 } },
 });
 
-// Pages that should render without the shared Navbar/Footer
-const BARE_PAGES = ['/login', '/onboarding'];
-
 function Router() {
   return (
     <Switch>

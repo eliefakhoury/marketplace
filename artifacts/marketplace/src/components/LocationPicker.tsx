@@ -78,7 +78,6 @@ export default function LocationPicker({ value, onChange, required }: LocationPi
       );
       const city: string = bdc.city || bdc.principalSubdivision || '';
       const suburb: string = communeEntry?.name || '';
-      // Debug: console.log('[LocationPicker] BDC city:', city, 'commune:', suburb);
       if (city && applyResult(city, suburb)) return true;
     }
 

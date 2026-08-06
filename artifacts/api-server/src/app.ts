@@ -39,4 +39,19 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);
 
+// Centralised JSON error handler — catches any uncaught synchronous throws or
+// next(err) calls from routes and returns a consistent { error } shape instead
+// of Express's default HTML response.
+app.use(
+  (
+    err: Error,
+    _req: import("express").Request,
+    res: import("express").Response,
+    _next: import("express").NextFunction,
+  ) => {
+    logger.error({ err: err.message, stack: err.stack }, "Unhandled route error");
+    res.status(500).json({ error: "Internal server error" });
+  },
+);
+
 export default app;
