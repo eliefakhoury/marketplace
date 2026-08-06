@@ -24,6 +24,202 @@ const MAX_IMAGES = 10;
 const MAX_VIDEO_MB = 100;
 const TOTAL_STEPS = 5;
 
+type SlotKind =
+  | 'quarter-front-right' | 'quarter-front-left'
+  | 'quarter-rear-right'  | 'quarter-rear-left'
+  | 'profile-left' | 'profile-right'
+  | 'interior' | 'dashboard' | 'trunk' | 'engine';
+
+const PHOTO_SLOTS: { label: string; kind: SlotKind }[] = [
+  { label: '3/4 avant droit',    kind: 'quarter-front-right' },
+  { label: '3/4 avant gauche',   kind: 'quarter-front-left'  },
+  { label: 'Profil gauche',      kind: 'profile-left'        },
+  { label: 'Profil droit',       kind: 'profile-right'       },
+  { label: '3/4 arrière droit',  kind: 'quarter-rear-right'  },
+  { label: '3/4 arrière gauche', kind: 'quarter-rear-left'   },
+  { label: 'Intérieur avant',    kind: 'interior'            },
+  { label: 'Tableau de bord',    kind: 'dashboard'           },
+  { label: 'Coffre',             kind: 'trunk'               },
+  { label: 'Moteur',             kind: 'engine'              },
+];
+
+function QuarterFrontIcon({ flip }: { flip?: boolean }) {
+  return (
+    <svg viewBox="0 0 96 60" className="w-[3.4rem] h-[2.2rem]" fill="none" aria-hidden>
+      <g transform={flip ? 'scale(-1,1) translate(-96,0)' : undefined}>
+        <ellipse cx="46" cy="57" rx="42" ry="2" fill="#e5e7eb"/>
+        <path d="M54,10 L74,14 L88,32 L60,28 Z" fill="#f0f2f5" stroke="#9ca3af" strokeWidth="0.9"/>
+        <path d="M12,12 L54,10 L60,28 L60,42 Q52,50 44,50 Q36,50 30,42 L22,42 Q16,50 10,50 Q6,50 6,44 L6,28 Q8,16 12,12 Z" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2"/>
+        <path d="M28,14 L54,10 L60,28 L28,34 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.8" opacity="0.75"/>
+        <line x1="38" y1="12" x2="42" y2="34" stroke="#9ca3af" strokeWidth="1.1"/>
+        <line x1="12" y1="30" x2="60" y2="28" stroke="#9ca3af" strokeWidth="0.6" opacity="0.5"/>
+        <path d="M60,28 L88,32 L88,52 L60,48 Z" fill="#e8edf5" stroke="#9ca3af" strokeWidth="1.2"/>
+        <path d="M60,28 L74,30 L74,38 L60,36 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.7" opacity="0.7"/>
+        <line x1="54" y1="10" x2="60" y2="48" stroke="#9ca3af" strokeWidth="1.4"/>
+        <rect x="58" y="30" width="4" height="3" rx="1" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.7"/>
+        <rect x="62" y="33" width="24" height="9" rx="2" fill="#fef9c3" stroke="#f59e0b" strokeWidth="0.9"/>
+        <rect x="62" y="44" width="24" height="7" rx="1.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.8"/>
+        <line x1="62" y1="47" x2="86" y2="47" stroke="#9ca3af" strokeWidth="0.5"/>
+        <line x1="70" y1="44" x2="70" y2="51" stroke="#9ca3af" strokeWidth="0.5"/>
+        <line x1="78" y1="44" x2="78" y2="51" stroke="#9ca3af" strokeWidth="0.5"/>
+        <circle cx="76" cy="54" r="9" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1.2"/>
+        <circle cx="76" cy="54" r="5.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.9"/>
+        <circle cx="76" cy="54" r="1.8" fill="#9ca3af"/>
+        <circle cx="44" cy="52" r="7" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1"/>
+        <circle cx="44" cy="52" r="4.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.8"/>
+        <circle cx="44" cy="52" r="1.5" fill="#9ca3af"/>
+        <circle cx="10" cy="51" r="6" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1"/>
+        <circle cx="10" cy="51" r="3.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.7"/>
+        <circle cx="10" cy="51" r="1.2" fill="#9ca3af"/>
+      </g>
+    </svg>
+  );
+}
+function QuarterRearIcon({ flip }: { flip?: boolean }) {
+  return (
+    <svg viewBox="0 0 96 60" className="w-[3.4rem] h-[2.2rem]" fill="none" aria-hidden>
+      <g transform={flip ? 'scale(-1,1) translate(-96,0)' : undefined}>
+        <ellipse cx="46" cy="57" rx="42" ry="2" fill="#e5e7eb"/>
+        <path d="M54,10 L74,14 L88,32 L60,28 Z" fill="#f0f2f5" stroke="#9ca3af" strokeWidth="0.9"/>
+        <path d="M12,12 L54,10 L60,28 L60,42 Q52,50 44,50 Q36,50 30,42 L22,42 Q16,50 10,50 Q6,50 6,44 L6,28 Q8,16 12,12 Z" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2"/>
+        <path d="M28,14 L54,10 L60,28 L28,34 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.8" opacity="0.75"/>
+        <line x1="38" y1="12" x2="42" y2="34" stroke="#9ca3af" strokeWidth="1.1"/>
+        <line x1="12" y1="30" x2="60" y2="28" stroke="#9ca3af" strokeWidth="0.6" opacity="0.5"/>
+        <path d="M60,28 L88,32 L88,52 L60,48 Z" fill="#e8edf5" stroke="#9ca3af" strokeWidth="1.2"/>
+        <path d="M60,28 L74,30 L74,36 L60,34 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.7" opacity="0.7"/>
+        <line x1="54" y1="10" x2="60" y2="48" stroke="#9ca3af" strokeWidth="1.4"/>
+        <rect x="62" y="33" width="24" height="12" rx="2" fill="#fca5a5" stroke="#f87171" strokeWidth="0.9"/>
+        <line x1="74" y1="33" x2="74" y2="45" stroke="#f87171" strokeWidth="0.8"/>
+        <rect x="62" y="46" width="24" height="3.5" rx="1" fill="#fef3c7" stroke="#f59e0b" strokeWidth="0.7"/>
+        <rect x="60" y="49" width="28" height="5" rx="1.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.8"/>
+        <rect x="68" y="49" width="12" height="4.5" rx="1" fill="#f9fafb" stroke="#9ca3af" strokeWidth="0.6"/>
+        <circle cx="76" cy="54" r="9" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1.2"/>
+        <circle cx="76" cy="54" r="5.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.9"/>
+        <circle cx="76" cy="54" r="1.8" fill="#9ca3af"/>
+        <circle cx="44" cy="52" r="7" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1"/>
+        <circle cx="44" cy="52" r="4.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.8"/>
+        <circle cx="44" cy="52" r="1.5" fill="#9ca3af"/>
+        <circle cx="10" cy="51" r="6" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1"/>
+        <circle cx="10" cy="51" r="3.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.7"/>
+        <circle cx="10" cy="51" r="1.2" fill="#9ca3af"/>
+      </g>
+    </svg>
+  );
+}
+function ProfileIcon({ flip }: { flip?: boolean }) {
+  return (
+    <svg viewBox="0 0 96 60" className="w-[3.4rem] h-[2.2rem]" fill="none" aria-hidden>
+      <g transform={flip ? 'scale(-1,1) translate(-96,0)' : undefined}>
+        <ellipse cx="48" cy="58" rx="40" ry="2.2" fill="#e5e7eb"/>
+        <path d="M8,46 L8,40 Q9,36 13,34 L17,21 Q22,11 30,8 L36,4 Q39,3 44,3 L65,3 Q70,3 73,6 L78,15 Q82,22 84,32 L85,40 Q85,44 85,46 Z" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2"/>
+        <path d="M30,8 L22,30 L48,30 L50,8 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.9" opacity="0.75"/>
+        <path d="M65,3 L73,9 L61,30 L52,30 L54,3 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="0.9" opacity="0.75"/>
+        <line x1="50" y1="3" x2="52" y2="30" stroke="#9ca3af" strokeWidth="1.3"/>
+        <line x1="22" y1="30" x2="85" y2="40" stroke="#9ca3af" strokeWidth="0.7" opacity="0.5"/>
+        <line x1="36" y1="4" x2="65" y2="3" stroke="#d1d5db" strokeWidth="0.8"/>
+        <rect x="6" y="22" width="5" height="4" rx="1" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.7"/>
+        <path d="M8,46 Q8,57 19,57 Q30,57 30,46" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.1"/>
+        <path d="M63,46 Q63,57 74,57 Q85,57 85,46" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.1"/>
+        <circle cx="19" cy="49" r="10" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1.2"/>
+        <circle cx="19" cy="49" r="6" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.9"/>
+        <circle cx="19" cy="49" r="1.8" fill="#9ca3af"/>
+        <circle cx="74" cy="49" r="10" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1.2"/>
+        <circle cx="74" cy="49" r="6" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.9"/>
+        <circle cx="74" cy="49" r="1.8" fill="#9ca3af"/>
+      </g>
+    </svg>
+  );
+}
+function InteriorIcon() {
+  return (
+    <svg viewBox="0 0 80 80" className="w-11 h-11" fill="none" aria-hidden>
+      <path d="M8,12 Q40,5 72,12 L68,40 Q40,35 12,40 Z" fill="#dbeafe" stroke="#93c5fd" strokeWidth="1" opacity="0.6"/>
+      <line x1="8" y1="12" x2="12" y2="40" stroke="#6b7280" strokeWidth="3" strokeLinecap="round"/>
+      <line x1="72" y1="12" x2="68" y2="40" stroke="#6b7280" strokeWidth="3" strokeLinecap="round"/>
+      <rect x="10" y="42" width="60" height="9" rx="3" fill="#d1d5db" stroke="#9ca3af" strokeWidth="1"/>
+      <rect x="26" y="42" width="28" height="7" rx="2" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.7"/>
+      <rect x="37" y="51" width="6" height="12" rx="2" fill="#d1d5db" stroke="#9ca3af" strokeWidth="0.8"/>
+      <circle cx="40" cy="70" r="12" fill="none" stroke="#4b5563" strokeWidth="3.5"/>
+      <line x1="40" y1="58" x2="40" y2="65" stroke="#4b5563" strokeWidth="2.8" strokeLinecap="round"/>
+      <line x1="29" y1="76" x2="35" y2="71" stroke="#4b5563" strokeWidth="2.8" strokeLinecap="round"/>
+      <line x1="51" y1="76" x2="45" y2="71" stroke="#4b5563" strokeWidth="2.8" strokeLinecap="round"/>
+      <circle cx="40" cy="70" r="4" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="1.2"/>
+    </svg>
+  );
+}
+function DashboardIcon() {
+  return (
+    <svg viewBox="0 0 80 80" className="w-11 h-11" fill="none" aria-hidden>
+      <rect x="5" y="16" width="70" height="52" rx="6" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2"/>
+      <rect x="14" y="20" width="52" height="40" rx="4" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.9"/>
+      <circle cx="29" cy="40" r="13" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1.1"/>
+      <path d="M18,46 A13,13 0 1,1 40,27" fill="none" stroke="#d1d5db" strokeWidth="1.5"/>
+      <path d="M18,46 A13,13 0 0,1 36,28" fill="none" stroke="#6b7280" strokeWidth="1.5"/>
+      <line x1="29" y1="40" x2="37" y2="31" stroke="#ef4444" strokeWidth="1.8" strokeLinecap="round"/>
+      <circle cx="29" cy="40" r="2.2" fill="#6b7280"/>
+      <circle cx="51" cy="40" r="13" fill="#f9fafb" stroke="#9ca3af" strokeWidth="1.1"/>
+      <path d="M40,46 A13,13 0 1,1 62,27" fill="none" stroke="#d1d5db" strokeWidth="1.5"/>
+      <path d="M40,46 A13,13 0 0,1 58,29" fill="none" stroke="#6b7280" strokeWidth="1.5"/>
+      <line x1="51" y1="40" x2="45" y2="31" stroke="#ef4444" strokeWidth="1.8" strokeLinecap="round"/>
+      <circle cx="51" cy="40" r="2.2" fill="#6b7280"/>
+      <rect x="32" y="55" width="16" height="5" rx="2" fill="#bfdbfe" stroke="#93c5fd" strokeWidth="0.7"/>
+    </svg>
+  );
+}
+function TrunkIcon() {
+  return (
+    <svg viewBox="0 0 80 80" className="w-11 h-11" fill="none" aria-hidden>
+      <path d="M14,44 Q40,8 66,44" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2" strokeDasharray="3,2"/>
+      <path d="M14,44 Q40,56 66,44 L66,48 Q40,60 14,48 Z" fill="#e2e8f0" stroke="#9ca3af" strokeWidth="0.7"/>
+      <path d="M10,48 L10,70 Q10,74 14,74 L66,74 Q70,74 70,70 L70,48 Q55,56 40,56 Q25,56 10,48 Z" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2"/>
+      <rect x="12" y="49" width="14" height="12" rx="2" fill="#fca5a5" stroke="#f87171" strokeWidth="0.9"/>
+      <rect x="54" y="49" width="14" height="12" rx="2" fill="#fca5a5" stroke="#f87171" strokeWidth="0.9"/>
+      <rect x="12" y="62" width="14" height="4" rx="1" fill="#fef3c7" stroke="#f59e0b" strokeWidth="0.7"/>
+      <rect x="54" y="62" width="14" height="4" rx="1" fill="#fef3c7" stroke="#f59e0b" strokeWidth="0.7"/>
+      <rect x="29" y="63" width="22" height="8" rx="1.5" fill="#f9fafb" stroke="#9ca3af" strokeWidth="0.9"/>
+      <circle cx="40" cy="44" r="2" fill="#9ca3af"/>
+    </svg>
+  );
+}
+function EngineIcon() {
+  return (
+    <svg viewBox="0 0 80 80" className="w-11 h-11" fill="none" aria-hidden>
+      <path d="M12,40 Q40,6 68,40" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2" strokeDasharray="3,2"/>
+      <path d="M12,40 Q40,50 68,40 L68,44 Q40,54 12,44 Z" fill="#e2e8f0" stroke="#9ca3af" strokeWidth="0.7"/>
+      <rect x="24" y="14" width="32" height="22" rx="3" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="1"/>
+      <line x1="24" y1="20" x2="56" y2="20" stroke="#9ca3af" strokeWidth="0.6"/>
+      <line x1="24" y1="26" x2="56" y2="26" stroke="#9ca3af" strokeWidth="0.6"/>
+      <line x1="24" y1="32" x2="56" y2="32" stroke="#9ca3af" strokeWidth="0.6"/>
+      <circle cx="19" cy="22" r="5" fill="#d1d5db" stroke="#9ca3af" strokeWidth="0.9"/>
+      <circle cx="61" cy="22" r="5" fill="#d1d5db" stroke="#9ca3af" strokeWidth="0.9"/>
+      <rect x="31" y="8" width="18" height="8" rx="2" fill="#d1d5db" stroke="#9ca3af" strokeWidth="0.8"/>
+      <path d="M10,44 L10,68 Q10,72 14,72 L66,72 Q70,72 70,68 L70,44 Q55,52 40,52 Q25,52 10,44 Z" fill="#f3f4f6" stroke="#9ca3af" strokeWidth="1.2"/>
+      <rect x="12" y="46" width="16" height="10" rx="2" fill="#fef9c3" stroke="#f59e0b" strokeWidth="0.9"/>
+      <rect x="52" y="46" width="16" height="10" rx="2" fill="#fef9c3" stroke="#f59e0b" strokeWidth="0.9"/>
+      <rect x="28" y="47" width="24" height="14" rx="2" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="0.8"/>
+      <line x1="28" y1="51" x2="52" y2="51" stroke="#9ca3af" strokeWidth="0.5"/>
+      <line x1="28" y1="55" x2="52" y2="55" stroke="#9ca3af" strokeWidth="0.5"/>
+      <line x1="36" y1="47" x2="36" y2="61" stroke="#9ca3af" strokeWidth="0.5"/>
+      <line x1="44" y1="47" x2="44" y2="61" stroke="#9ca3af" strokeWidth="0.5"/>
+      <circle cx="40" cy="40" r="2" fill="#9ca3af"/>
+    </svg>
+  );
+}
+function CarSlotIcon({ kind }: { kind: SlotKind }) {
+  switch (kind) {
+    case 'profile-left':         return <ProfileIcon />;
+    case 'profile-right':        return <ProfileIcon flip />;
+    case 'interior':             return <InteriorIcon />;
+    case 'dashboard':            return <DashboardIcon />;
+    case 'trunk':                return <TrunkIcon />;
+    case 'engine':               return <EngineIcon />;
+    case 'quarter-front-right':  return <QuarterFrontIcon />;
+    case 'quarter-front-left':   return <QuarterFrontIcon flip />;
+    case 'quarter-rear-right':   return <QuarterRearIcon />;
+    case 'quarter-rear-left':    return <QuarterRearIcon flip />;
+  }
+}
+
 interface MediaFile {
   id: string;
   file: File;
@@ -607,53 +803,63 @@ export default function SellToDealerPage() {
         {/* ══ STEP 2 — PHOTOS ══════════════════════════════════════════ */}
         {step === 2 && (
           <>
-            <SectionCard title="Photos" subtitle={`Ajoutez jusqu'à ${MAX_IMAGES} photos. La première sera la photo principale.`}>
+            <SectionCard title="Photos" subtitle="Cliquez sur un emplacement pour ajouter la photo correspondante.">
               <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
-                {images.map(img => {
-                  const isMain = img.id === mainImageId;
-                  return (
-                    <div key={img.id} className={`relative aspect-square rounded-xl overflow-hidden bg-muted group border-2 transition-colors ${isMain ? 'border-accent' : 'border-border'}`}>
-                      <img src={img.previewUrl} alt="" className="w-full h-full object-cover" />
-                      {img.status === 'uploading' && (
-                        <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-1">
-                          <Loader2 className="w-4 h-4 text-white animate-spin" />
-                          <span className="text-white text-xs">{img.progress}%</span>
-                        </div>
-                      )}
-                      {img.status === 'error' && (
-                        <div className="absolute inset-0 bg-red-900/60 flex items-center justify-center">
-                          <AlertCircle className="w-4 h-4 text-red-200" />
-                        </div>
-                      )}
-                      {images.length > 1 && (
-                        <button type="button" onClick={() => setMainImageId(img.id)}
-                          className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full flex items-center justify-center transition-all ${
-                            isMain ? 'bg-accent text-accent-foreground opacity-100' : 'bg-black/50 text-yellow-300 opacity-0 group-hover:opacity-100'
-                          }`}
-                          title={isMain ? 'Photo principale' : 'Définir comme photo principale'}>
-                          <Star className={`w-3 h-3 ${isMain ? 'fill-accent-foreground' : 'fill-yellow-300'}`} />
+                {PHOTO_SLOTS.map((slot, i) => {
+                  const img = images[i];
+                  if (img) {
+                    const isMain = img.id === mainImageId;
+                    return (
+                      <div key={img.id} className={`relative aspect-square rounded-xl overflow-hidden bg-muted group border-2 transition-colors ${isMain ? 'border-accent' : 'border-border'}`}>
+                        <img src={img.previewUrl} alt="" className="w-full h-full object-cover" />
+                        {img.status === 'uploading' && (
+                          <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-1">
+                            <Loader2 className="w-4 h-4 text-white animate-spin" />
+                            <span className="text-white text-xs">{img.progress}%</span>
+                          </div>
+                        )}
+                        {img.status === 'error' && (
+                          <div className="absolute inset-0 bg-red-900/60 flex items-center justify-center">
+                            <AlertCircle className="w-4 h-4 text-red-200" />
+                          </div>
+                        )}
+                        {images.length > 1 && (
+                          <button type="button" onClick={() => setMainImageId(img.id)}
+                            className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full flex items-center justify-center transition-all ${
+                              isMain ? 'bg-accent text-accent-foreground opacity-100' : 'bg-black/50 text-yellow-300 opacity-0 group-hover:opacity-100'
+                            }`}
+                            title={isMain ? 'Photo principale' : 'Définir comme photo principale'}>
+                            <Star className={`w-3 h-3 ${isMain ? 'fill-accent-foreground' : 'fill-yellow-300'}`} />
+                          </button>
+                        )}
+                        {isMain && images.length > 1 && (
+                          <span className="absolute bottom-0 left-0 right-0 text-center text-[9px] font-semibold bg-accent/80 text-accent-foreground py-0.5">
+                            Principale
+                          </span>
+                        )}
+                        <button type="button" onClick={() => removeImage(img.id)}
+                          className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600">
+                          <X className="w-2.5 h-2.5" />
                         </button>
-                      )}
-                      {isMain && images.length > 1 && (
-                        <span className="absolute bottom-0 left-0 right-0 text-center text-[9px] font-semibold bg-accent/80 text-accent-foreground py-0.5">
-                          Principale
-                        </span>
-                      )}
-                      <button type="button" onClick={() => removeImage(img.id)}
-                        className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
+                      </div>
+                    );
+                  }
+                  return (
+                    <button
+                      key={`slot-${i}`}
+                      type="button"
+                      onClick={() => imageInputRef.current?.click()}
+                      className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-accent/40 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100/60 transition-colors group"
+                    >
+                      <CarSlotIcon kind={slot.kind} />
+                      <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-accent text-center px-1 leading-tight transition-colors">
+                        {slot.label}
+                      </span>
+                    </button>
                   );
                 })}
-                {images.length < MAX_IMAGES && (
-                  <button type="button" onClick={() => imageInputRef.current?.click()}
-                    className="aspect-square rounded-xl border-2 border-dashed border-gray-200 flex flex-col items-center justify-center gap-1 text-muted-foreground hover:text-accent hover:border-accent/40 transition-colors bg-gray-50">
-                    <ImagePlus className="w-5 h-5" />
-                    <span className="text-xs">Ajouter</span>
-                  </button>
-                )}
               </div>
+              <p className="mt-2 text-[11px] text-muted-foreground">{images.length}/{MAX_IMAGES} photos · La première sera affichée en couverture</p>
               <input ref={imageInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleImagePick} />
             </SectionCard>
 
