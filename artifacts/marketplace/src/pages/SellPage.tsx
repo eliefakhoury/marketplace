@@ -522,6 +522,8 @@ export default function SellPage() {
   const { data: managedFeeData }       = useGetSiteSetting('managed_service_fee',          { query: { retry: false } as any });
   const { data: mechCardImgData }      = useGetSiteSetting('mechanic_check_card_image',   { query: { retry: false } as any });
   const { data: managedCardImgData }   = useGetSiteSetting('managed_service_card_image',  { query: { retry: false } as any });
+  const { data: mechBadgeImgData }     = useGetSiteSetting('mechanic_badge_image',         { query: { retry: false } as any });
+  const { data: conciergeBadgeImgData }= useGetSiteSetting('concierge_badge_image',        { query: { retry: false } as any });
   const { data: boostCardImgData }     = useGetSiteSetting('boost_card_image',            { query: { retry: false } as any });
   const { data: conciergeEnabledData } = useGetSiteSetting('concierge_enabled',            { query: { retry: false } as any });
   const { data: conciergeMinData }     = useGetSiteSetting('concierge_min_price',          { query: { retry: false } as any });
@@ -560,6 +562,12 @@ export default function SellPage() {
     : null;
   const managedCardImgUrl = (managedCardImgData as any)?.value
     ? `/api/storage/objects/${((managedCardImgData as any).value as string).replace(/^\/objects\//, '')}`
+    : null;
+  const mechBadgeImgUrl = (mechBadgeImgData as any)?.value
+    ? `/api/storage/objects/${((mechBadgeImgData as any).value as string).replace(/^\/objects\//, '')}`
+    : null;
+  const conciergeBadgeImgUrl = (conciergeBadgeImgData as any)?.value
+    ? `/api/storage/objects/${((conciergeBadgeImgData as any).value as string).replace(/^\/objects\//, '')}`
     : null;
   const boostCardImgUrl = (boostCardImgData as any)?.value
     ? `/api/storage/objects/${((boostCardImgData as any).value as string).replace(/^\/objects\//, '')}`
@@ -1300,23 +1308,27 @@ export default function SellPage() {
                   {/* Content column */}
                   <div className="flex-1 p-8 space-y-5 min-w-0 flex flex-col">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 flex-shrink-0 flex items-center justify-center">
-                        <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-12 h-12">
-                          {/* Shield */}
-                          <path d="M24 4L6 11v12c0 10.5 7.5 20.3 18 23 10.5-2.7 18-12.5 18-23V11L24 4Z" fill="#1e3a5f"/>
-                          <path d="M24 4L6 11v12c0 10.5 7.5 20.3 18 23 10.5-2.7 18-12.5 18-23V11L24 4Z" fill="url(#shieldGrad)"/>
-                          <defs>
-                            <linearGradient id="shieldGrad" x1="24" y1="4" x2="24" y2="46" gradientUnits="userSpaceOnUse">
-                              <stop stopColor="#1e40af"/>
-                              <stop offset="1" stopColor="#1e3a5f"/>
-                            </linearGradient>
-                          </defs>
-                          {/* Checkmark */}
-                          <path d="M15 24l6.5 6.5L33 19" stroke="#f59e0b" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>
-                          {/* AM text */}
-                          <text x="24" y="15" textAnchor="middle" fill="#fbbf24" fontSize="5.5" fontWeight="bold" fontFamily="sans-serif">AutoMoto</text>
-                        </svg>
-                      </div>
+                      {mechBadgeImgUrl ? (
+                        <img src={mechBadgeImgUrl} alt="Badge AutoMoto" className="w-12 h-12 rounded-xl object-contain flex-shrink-0" />
+                      ) : (
+                        <div className="w-12 h-12 flex-shrink-0 flex items-center justify-center">
+                          <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-12 h-12">
+                            {/* Shield */}
+                            <path d="M24 4L6 11v12c0 10.5 7.5 20.3 18 23 10.5-2.7 18-12.5 18-23V11L24 4Z" fill="#1e3a5f"/>
+                            <path d="M24 4L6 11v12c0 10.5 7.5 20.3 18 23 10.5-2.7 18-12.5 18-23V11L24 4Z" fill="url(#shieldGrad)"/>
+                            <defs>
+                              <linearGradient id="shieldGrad" x1="24" y1="4" x2="24" y2="46" gradientUnits="userSpaceOnUse">
+                                <stop stopColor="#1e40af"/>
+                                <stop offset="1" stopColor="#1e3a5f"/>
+                              </linearGradient>
+                            </defs>
+                            {/* Checkmark */}
+                            <path d="M15 24l6.5 6.5L33 19" stroke="#f59e0b" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>
+                            {/* AM text */}
+                            <text x="24" y="15" textAnchor="middle" fill="#fbbf24" fontSize="5.5" fontWeight="bold" fontFamily="sans-serif">AutoMoto</text>
+                          </svg>
+                        </div>
+                      )}
                       <p className="font-semibold text-gray-900">Vendez 2× plus vite avec le badge AutoMoto ✓</p>
                     </div>
                     <ul className="grid grid-cols-2 gap-x-4 gap-y-1">
@@ -1598,9 +1610,13 @@ export default function SellPage() {
               {/* Content column */}
               <div className="flex-1 p-8 space-y-5 min-w-0 flex flex-col">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center flex-shrink-0">
-                    <Handshake className="w-6 h-6 text-emerald-600" />
-                  </div>
+                  {conciergeBadgeImgUrl ? (
+                    <img src={conciergeBadgeImgUrl} alt="Badge conciergerie" className="w-12 h-12 rounded-xl object-contain flex-shrink-0" />
+                  ) : (
+                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center flex-shrink-0">
+                      <Handshake className="w-6 h-6 text-emerald-600" />
+                    </div>
+                  )}
                   <p className="font-semibold text-gray-900">Service conciergerie — vendez sans stress, on s'occupe de tout ✓</p>
                 </div>
                 <ul className="grid grid-cols-2 gap-x-4 gap-y-1">
