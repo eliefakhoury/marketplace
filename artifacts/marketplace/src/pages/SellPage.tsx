@@ -1611,7 +1611,6 @@ export default function SellPage() {
                       "Négociations menées en votre nom",
                       "Documents et transfert de propriété pris en charge",
                       "Paiement sécurisé avant remise du véhicule",
-                      "Suivi par des pros de 20 ans d'expérience",
                     ].map((item, idx) => (
                       <li key={item} className={`flex items-center gap-2 text-sm text-gray-500${idx >= 2 ? ' mt-2' : ''}`}>
                         <Check className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" strokeWidth={3} />
