@@ -25,13 +25,14 @@ type SlotKind =
   | 'interior' | 'dashboard' | 'trunk' | 'engine';
 
 // Individual guide photos for specific slots.  Add more entries as photos become available.
-const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: string }>> = {
+// insetPx overrides the default 12 px inset (higher = smaller visible image).
+const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: string; insetPx?: number }>> = {
   'quarter-front-right': { src: 'slot-quarter-front-right-v2.jpg' },
   'quarter-front-left':  { src: 'slot-quarter-front-left.jpg', objectPosition: 'center calc(50% + 1px)' },
   'quarter-rear-left':   { src: 'slot-quarter-rear-left.jpg' },
   'profile-left':        { src: 'slot-profile-left.jpg' },
   'profile-right':       { src: 'slot-profile-right.jpg', objectPosition: 'center calc(50% + 4px)' },
-  'quarter-rear-right':  { src: 'slot-quarter-rear-right.jpg' },
+  'quarter-rear-right':  { src: 'slot-quarter-rear-right.jpg', objectPosition: 'center calc(50% + 3px)', insetPx: 14 },
 };
 
 const PHOTO_SLOTS: { label: string; kind: SlotKind }[] = [
@@ -1180,8 +1181,13 @@ export default function SellPage() {
                           <img
                             src={`${import.meta.env.BASE_URL}assets/${guideImg.src}`}
                             alt=""
-                            className="absolute inset-3 w-[calc(100%-1.5rem)] h-[calc(100%-1.5rem)] object-cover rounded-lg grayscale opacity-30 pointer-events-none"
-                            style={guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : undefined}
+                            className="absolute object-cover rounded-lg grayscale opacity-30 pointer-events-none"
+                            style={{
+                              inset: `${guideImg.insetPx ?? 12}px`,
+                              width: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
+                              height: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
+                              ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
+                            }}
                           />
                           {/* Camera icon — tap hint */}
                           <Camera className="relative z-10 w-4 h-4 text-gray-400 group-hover:text-amber-500 transition-colors" />
