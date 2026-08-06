@@ -16,13 +16,13 @@ import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, St
 import VerificationStep from '@/components/VerificationStep';
 import VinScanner, { type VinDecodedData } from '@/components/VinScanner';
 
-const MAX_IMAGES = 10;
+const MAX_IMAGES = 14;
 
 type SlotKind =
   | 'quarter-front-right' | 'quarter-front-left'
   | 'quarter-rear-right'  | 'quarter-rear-left'
   | 'profile-left' | 'profile-right'
-  | 'interior' | 'dashboard' | 'trunk' | 'engine';
+  | 'interior' | 'dashboard' | 'trunk' | 'engine' | 'extra';
 
 // Individual guide photos for specific slots.  Add more entries as photos become available.
 // insetPx overrides the default 12 px inset (higher = smaller visible image).
@@ -42,6 +42,10 @@ const PHOTO_SLOTS: { label: string; kind: SlotKind }[] = [
   { label: 'Profil droit',       kind: 'profile-right'       },
   { label: '3/4 arrière droit',  kind: 'quarter-rear-right'  },
   { label: '3/4 arrière gauche', kind: 'quarter-rear-left'   },
+  { label: '',                   kind: 'extra'               },
+  { label: '',                   kind: 'extra'               },
+  { label: '',                   kind: 'extra'               },
+  { label: '',                   kind: 'extra'               },
   { label: 'Intérieur avant',    kind: 'interior'            },
   { label: 'Tableau de bord',    kind: 'dashboard'           },
   { label: 'Coffre',             kind: 'trunk'               },
@@ -352,6 +356,7 @@ function CarSlotIcon({ kind }: { kind: SlotKind }) {
     case 'quarter-front-left':   return <QuarterFrontIcon flip />;
     case 'quarter-rear-right':   return <QuarterRearIcon />;
     case 'quarter-rear-left':    return <QuarterRearIcon flip />;
+    case 'extra':                return <ImagePlus className="w-5 h-5 text-gray-300" />;
   }
 }
 const MAX_VIDEO_MB = 100;
