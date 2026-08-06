@@ -33,7 +33,7 @@ type SlotKind =
 
 // Individual guide photos for specific slots.  Add more entries as photos become available.
 const SLOT_IMAGE: Partial<Record<SlotKind, string>> = {
-  'quarter-front-right': 'slot-quarter-front-right.jpg',
+  'quarter-front-right': 'slot-quarter-front-right-v2.jpg',
 };
 
 const PHOTO_SLOTS: { label: string; kind: SlotKind }[] = [
