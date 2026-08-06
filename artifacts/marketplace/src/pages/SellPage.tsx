@@ -1319,8 +1319,7 @@ export default function SellPage() {
                       </div>
                       <p className="font-semibold text-gray-900">Vendez 2× plus vite avec le badge AutoMoto ✓</p>
                     </div>
-                    <div className="my-auto">
-                      <ul className="grid grid-cols-2 gap-x-4 gap-y-1">
+                    <ul className="grid grid-cols-2 gap-x-4 gap-y-1">
                           {[
                             "2× plus de contacts",
                             "Acheteurs rassurés, moins de négociation",
@@ -1335,7 +1334,6 @@ export default function SellPage() {
                             </li>
                           ))}
                         </ul>
-                    </div>
                   <p className="text-sm font-bold text-emerald-600 mt-auto">
                     {new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA
                   </p>
@@ -1605,8 +1603,7 @@ export default function SellPage() {
                   </div>
                   <p className="font-semibold text-gray-900">Service conciergerie — vendez sans stress, on s'occupe de tout ✓</p>
                 </div>
-                <div className="my-auto">
-                  <ul className="grid grid-cols-2 gap-x-4 gap-y-1">
+                <ul className="grid grid-cols-2 gap-x-4 gap-y-1">
                     {[
                       "Publication gratuite incluse",
                       "Messages acheteurs gérés à votre place",
@@ -1614,7 +1611,7 @@ export default function SellPage() {
                       "Négociations menées en votre nom",
                       "Documents et transfert de propriété pris en charge",
                       "Paiement sécurisé avant remise du véhicule",
-                      "Suivi par des pros — 20 ans d'expérience",
+                      "Suivi par des pros de 20 ans d'expérience",
                     ].map((item, idx) => (
                       <li key={item} className={`flex items-center gap-2 text-sm text-gray-500${idx >= 2 ? ' mt-2' : ''}`}>
                         <Check className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" strokeWidth={3} />
@@ -1622,7 +1619,6 @@ export default function SellPage() {
                       </li>
                     ))}
                   </ul>
-                </div>
                 <p className="text-sm font-bold text-emerald-600 mt-auto">Nos honoraires : {managedServiceFee} % de commission — uniquement si la vente est conclue</p>
                 <div className="flex gap-3">
                   <button
