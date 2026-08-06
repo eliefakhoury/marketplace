@@ -1889,7 +1889,15 @@ export default function SellPage() {
             const effectiveBoost = boostEnabled && !wantsManagedService;
             const effectiveFee   = wantsManagedService ? 0 : (fee ?? 0);
             const boostTotal6    = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0), 0);
-            const totalDue       = effectiveFee + (effectiveBoost ? boostTotal6 : 0) + (wantsVehicleCheck ? inspectionFee : 0);
+            // Mirror handleSubmit's three payment paths exactly:
+            //  1. boost → listing fee + boost + optional inspection
+            //  2. inspection-only → just inspection fee (listing fee not charged separately)
+            //  3. nothing → 0
+            const totalDue = effectiveBoost
+              ? effectiveFee + boostTotal6 + (wantsVehicleCheck ? inspectionFee : 0)
+              : wantsVehicleCheck
+                ? inspectionFee
+                : 0;
             const fmtXOF = (n: number) => new Intl.NumberFormat('fr-FR').format(n);
             const label = (submitting || boostPending)
               ? <><Loader2 className="w-4 h-4 animate-spin" /> {effectiveBoost ? 'Redirection vers le paiement…' : 'Publication en cours…'}</>
