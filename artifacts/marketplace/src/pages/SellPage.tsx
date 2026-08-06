@@ -1599,7 +1599,7 @@ export default function SellPage() {
                 <div className="flex gap-3">
                   <button
                     type="button"
-                    onClick={() => setWantsManagedService(true)}
+                    onClick={() => { setWantsManagedService(true); setBoostEnabled(false); }}
                     className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                       wantsManagedService === true
                         ? 'border-amber-500 bg-amber-500 text-[#040e24]'
@@ -1641,8 +1641,8 @@ export default function SellPage() {
 
           return (
             <>
-              {/* Enable-boost toggle card */}
-              <div className={`rounded-2xl border-2 shadow-sm overflow-hidden transition-colors flex min-h-[220px] ${boostEnabled ? 'border-amber-400' : 'border-gray-200'}`}>
+              {/* Enable-boost toggle card — hidden when concierge manages the listing */}
+              {!wantsManagedService && <div className={`rounded-2xl border-2 shadow-sm overflow-hidden transition-colors flex min-h-[220px] ${boostEnabled ? 'border-amber-400' : 'border-gray-200'}`}>
                 {/* Left image */}
                 <div className="w-52 flex-shrink-0 self-stretch">
                   <img
@@ -1672,10 +1672,10 @@ export default function SellPage() {
                     </div>
                   </div>
                 </button>
-              </div>
+              </div>}
 
               {/* Boost form — type + duration only */}
-              {boostEnabled && (
+              {!wantsManagedService && boostEnabled && (
                 <>
                   <SectionCard title="① Type de mise en avant" subtitle="Sélectionnez un ou plusieurs types de boost">
                     <div className="space-y-3">
