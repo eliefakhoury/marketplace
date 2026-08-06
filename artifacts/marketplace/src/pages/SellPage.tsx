@@ -1790,7 +1790,7 @@ export default function SellPage() {
                     {wantsManagedService && (
                       <div className="border-t border-emerald-100 px-5 py-3 bg-emerald-50 flex items-start gap-2 text-xs text-emerald-800">
                         <svg className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-emerald-600" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20A10 10 0 0012 2z"/></svg>
-                        <span>Votre annonce ne sera pas publiée tant que la procuration n'aura pas été reçue et validée par notre équipe.</span>
+                        <span>En attente de signature de la procuration pour activer votre annonce.</span>
                       </div>
                     )}
                   </div>
