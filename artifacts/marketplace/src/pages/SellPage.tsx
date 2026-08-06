@@ -1334,7 +1334,7 @@ export default function SellPage() {
                             </li>
                           ))}
                         </ul>
-                  <p className="text-sm font-bold text-emerald-600 mt-auto">
+                  <p className="text-sm font-bold text-gray-900 mt-auto">
                     {new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA
                   </p>
 
@@ -1618,7 +1618,7 @@ export default function SellPage() {
                       </li>
                     ))}
                   </ul>
-                <p className="text-sm font-bold text-emerald-600 mt-auto">Nos honoraires : {managedServiceFee} % de commission — uniquement si la vente est conclue</p>
+                <p className="text-sm font-bold text-gray-900 mt-auto">Nos honoraires : {managedServiceFee} % de commission — uniquement si la vente est conclue</p>
                 <div className="flex gap-3">
                   <button
                     type="button"
