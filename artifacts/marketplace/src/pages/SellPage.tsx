@@ -1196,55 +1196,6 @@ export default function SellPage() {
               </div>
             </SectionCard>
 
-            {/* Dealer broadcast toggle — hidden for users who are already dealers */}
-            {!myDealerProfile && <>
-              <button type="button" onClick={() => setBroadcastDealers(v => !v)}
-                style={{ padding: broadcastDealers ? '1.5rem' : '1.25rem' }}
-                className={`w-full text-left flex items-center gap-4 rounded-2xl border-2 transition-all ${
-                  broadcastDealers ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white hover:border-blue-300'
-                }`}>
-                <div className={`w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 transition-colors ${broadcastDealers ? 'bg-blue-500' : 'bg-gray-100'}`}>
-                  <Building2 className={`w-5 h-5 ${broadcastDealers ? 'text-white' : 'text-gray-400'}`} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className={`font-semibold ${broadcastDealers ? 'text-blue-900' : 'text-foreground'}`}>
-                    Vendre à un concessionnaire <span className="text-xs font-normal text-muted-foreground ml-1">— facultatif</span>
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-0.5">Diffusez votre véhicule aux concessionnaires agrées pour recevoir leurs meilleures offres.</p>
-                </div>
-                <div className={`w-11 h-6 rounded-full flex-shrink-0 relative transition-colors ${broadcastDealers ? 'bg-blue-500' : 'bg-gray-200'}`}>
-                  <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${broadcastDealers ? 'translate-x-5.5' : 'translate-x-0.5'}`} />
-                </div>
-              </button>
-
-              {broadcastDealers && (
-                <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-5 space-y-3 -mt-2">
-                  <p className="text-sm font-medium text-blue-900">Zone de diffusion</p>
-                  <div className="flex gap-2 flex-wrap">
-                    {([
-                      { value: 0   as const, label: 'National' },
-                      { value: 25  as const, label: '25 km'    },
-                      { value: 50  as const, label: '50 km'    },
-                      { value: 100 as const, label: '100 km'   },
-                    ]).map(opt => (
-                      <button key={opt.value} type="button" onClick={() => setDealerRadius(opt.value)}
-                        className={`px-4 py-2 rounded-full text-sm font-medium border-2 transition-colors ${
-                          dealerRadius === opt.value
-                            ? 'bg-blue-600 text-white border-blue-600'
-                            : 'bg-white text-foreground border-blue-200 hover:border-blue-400'
-                        }`}>
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="text-xs text-blue-700">
-                    {dealerRadius === 0
-                      ? 'Tous les concessionnaires AutoMoto pourront vous faire une offre.'
-                      : `Seuls les concessionnaires situés à moins de ${dealerRadius} km recevront votre annonce.`}
-                  </p>
-                </div>
-              )}
-            </>}
 
             <SectionCard title="Durée de publication" subtitle="L'annonce est retirée automatiquement. Vous recevrez un WhatsApp pour la renouveler.">
               <div className="grid grid-cols-3 gap-2">
