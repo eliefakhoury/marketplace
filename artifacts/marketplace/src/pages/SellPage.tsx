@@ -1770,6 +1770,7 @@ export default function SellPage() {
                           </button>
                         );
                       })}
+                    </div>
                   </SectionCard>
                 </>
               )}
