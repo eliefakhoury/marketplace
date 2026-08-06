@@ -1748,27 +1748,28 @@ export default function SellPage() {
 
                   <SectionCard title="② Durée du boost">
                     <div className="grid grid-cols-3 gap-3">
-                      {BOOST_DURATIONS.filter(d => d <= formData.durationDays).map(d => {
-                        const price = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[d] ?? 0), 0);
+                      {BOOST_DURATIONS.map(d => {
+                        const price      = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[d] ?? 0), 0);
+                        const unavailable = d > formData.durationDays;
                         return (
-                          <button key={d} type="button" onClick={() => setBoostDays(d)}
+                          <button key={d} type="button"
+                            onClick={() => !unavailable && setBoostDays(d)}
+                            disabled={unavailable}
                             className={`flex flex-col items-center py-4 rounded-xl border-2 transition-all ${
-                              boostDays === d ? 'border-accent bg-accent/5 text-accent' : 'border-gray-200 text-muted-foreground hover:border-accent/40'
+                              unavailable
+                                ? 'border-gray-200 bg-gray-50 text-gray-300 cursor-not-allowed opacity-50'
+                                : boostDays === d
+                                  ? 'border-accent bg-accent/5 text-accent'
+                                  : 'border-gray-200 text-muted-foreground hover:border-accent/40'
                             }`}>
                             <span className="text-2xl font-bold leading-tight">{d}</span>
                             <span className="text-sm">jours</span>
-                            <span className={`text-xs mt-1 font-semibold ${boostDays === d ? 'text-accent/80' : 'text-muted-foreground'}`}>
-                              {new Intl.NumberFormat('fr-FR').format(price)} FCFA
+                            <span className={`text-xs mt-1 font-semibold ${boostDays === d && !unavailable ? 'text-accent/80' : 'text-muted-foreground'}`}>
+                              {unavailable ? 'Non disponible' : `${new Intl.NumberFormat('fr-FR').format(price)} FCFA`}
                             </span>
                           </button>
                         );
                       })}
-                    </div>
-                    {boostDays > formData.durationDays && (
-                      <p className="text-xs text-destructive mt-2">
-                        Votre durée de boost ({boostDays}j) dépasse la durée de publication ({formData.durationDays}j). Veuillez sélectionner une durée valide.
-                      </p>
-                    )}
                   </SectionCard>
                 </>
               )}
