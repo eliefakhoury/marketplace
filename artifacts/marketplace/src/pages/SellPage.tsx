@@ -754,6 +754,10 @@ export default function SellPage() {
     if (step === 1 && !validateStep1()) return;
     if (step === 3 && !validateStep3()) return;
     // if (step === 4 && !validateStep4()) return; // disabled during testing
+    if (step === 5 && wantsManagedService === true && !(inspectionConfirmed && inspectionDate && inspectionTime)) {
+      toast({ title: 'Créneau requis', description: "Veuillez choisir et confirmer un créneau d'inspection pour continuer.", variant: 'destructive' });
+      return;
+    }
     setStep(s => Math.min(s + 1, TOTAL_STEPS));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
