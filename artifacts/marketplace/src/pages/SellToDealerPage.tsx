@@ -273,13 +273,13 @@ function StepIndicator({ current }: { current: number }) {
               }`}>
                 {done ? (
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 10 8">
-                    <path d="M1 4l3 3 5-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                    <path d="M1 4l3 3 5-6" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                   </svg>
                 ) : (
                   <Icon className="w-4 h-4" />
                 )}
               </div>
-              <span className={`text-xs font-medium whitespace-nowrap ${active ? 'text-foreground' : done ? 'text-white' : 'text-muted-foreground'}`}>
+              <span className={`text-xs font-medium whitespace-nowrap ${active ? 'text-foreground' : done ? 'text-accent' : 'text-muted-foreground'}`}>
                 {s.label}
               </span>
             </div>
