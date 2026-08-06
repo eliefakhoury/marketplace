@@ -1198,6 +1198,7 @@ export default function SellToDealerPage() {
                             hasDedicatedTechnician ? `Déplacement chez vous à ${sellerCity}` : "Centre agréé près de chez vous",
                             "Contrôle 18 points (moteur, freins, suspension…)",
                             "Badge AutoMoto affiché sur votre annonce",
+                            ...(hasDedicatedTechnician ? [`On se déplace chez vous à ${sellerCity}`] : []),
                           ].map((item, idx) => (
                             <li key={item} className={`flex items-center gap-2 text-sm text-gray-500${idx >= 2 ? ' mt-2' : ''}`}>
                               <Check className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" strokeWidth={3} />{item}
@@ -1206,11 +1207,6 @@ export default function SellToDealerPage() {
                         </ul>
                       </div>
                     </div>
-                    {hasDedicatedTechnician && (
-                      <p className="text-xs text-emerald-600 font-medium flex items-center gap-1">
-                        <MapPin className="w-3 h-3" />On se déplace chez vous à {sellerCity}
-                      </p>
-                    )}
                     <p className="text-sm font-bold text-emerald-600">{new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA</p>
                     {wantsManagedService && (
                       <p className="text-xs text-red-600 bg-transparent border border-red-200 rounded-lg px-3 py-2 flex items-start gap-1.5">
