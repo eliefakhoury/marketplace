@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
@@ -42,12 +43,12 @@ async function decodeViaGlobalVin(vin: string, apiKey: string): Promise<{
 
     if (!r.ok) {
       const body = await r.text().catch(() => "(no body)");
-      console.warn(`[VIN route] GlobalVIN ${r.status} for ${vin}: ${body}`);
+      logger.warn({ vin, status: r.status, body }, "[VIN] GlobalVIN error response");
       return null;
     }
 
     const data = await r.json() as any;
-    console.info(`[VIN route] GlobalVIN raw response for ${vin}:`, JSON.stringify(data).slice(0, 400));
+    logger.debug({ vin, preview: JSON.stringify(data).slice(0, 200) }, "[VIN] GlobalVIN raw response");
 
     // Normalise across possible response shapes
     const d = data?.data ?? data?.vehicle ?? data?.result ?? data ?? {};
@@ -70,7 +71,7 @@ async function decodeViaGlobalVin(vin: string, apiKey: string): Promise<{
       trim:            d.trim ?? d.Trim ?? d.series ?? d.Series ?? null,
     };
   } catch (err) {
-    console.warn(`[VIN route] GlobalVIN fetch error for ${vin}:`, err);
+    logger.warn({ vin, err }, "[VIN] GlobalVIN fetch error");
     return null;
   }
 }
@@ -133,9 +134,9 @@ router.get("/vin/:vin", async (req, res): Promise<void> => {
     const gv = await decodeViaGlobalVin(upper, globalVinKey);
     const response = buildResponse(gv);
     if (response) { res.json(response); return; }
-    console.warn(`[VIN route] GlobalVIN returned no usable data for ${upper}, trying NHTSA fallback`);
+    req.log.warn({ vin: upper }, "[VIN] GlobalVIN returned no usable data — trying NHTSA fallback");
   } else {
-    console.warn("[VIN route] GLOBALVIN_API_KEY not set, skipping primary decoder");
+    req.log.warn("[VIN] GLOBALVIN_API_KEY not set — using NHTSA fallback only");
   }
 
   // 2 — NHTSA fallback
@@ -143,13 +144,13 @@ router.get("/vin/:vin", async (req, res): Promise<void> => {
     const nhtsa = await decodeViaNhtsa(upper);
     const response = buildResponse(nhtsa);
     if (response) {
-      console.info(`[VIN route] NHTSA fallback succeeded for ${upper}: ${nhtsa?.make} ${nhtsa?.model} ${nhtsa?.year}`);
+      req.log.info({ vin: upper, make: nhtsa?.make, model: nhtsa?.model, year: nhtsa?.year }, "[VIN] NHTSA fallback succeeded");
       res.json(response);
       return;
     }
     res.status(422).json({ error: "Ce VIN est inconnu dans nos bases de données. Vérifiez le numéro et réessayez." });
   } catch (err) {
-    console.error("[VIN route] NHTSA fallback error", err);
+    req.log.error({ vin: upper, err }, "[VIN] NHTSA fallback error");
     res.status(502).json({ error: "Impossible de joindre le service de décodage VIN" });
   }
 });

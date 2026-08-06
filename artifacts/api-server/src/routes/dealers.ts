@@ -166,7 +166,10 @@ router.post("/dealers/:dealerId/staff", requireAuth, async (req, res): Promise<v
     role: parsed.data.role,
   }).returning();
 
-  res.status(201).json({ ...staff, user: targetUser });
+  res.status(201).json({
+    ...staff,
+    user: { id: targetUser.id, name: targetUser.name, phone: targetUser.phone },
+  });
 });
 
 // DELETE /dealers/:id/staff/:staffId

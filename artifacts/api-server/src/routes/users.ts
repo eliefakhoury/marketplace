@@ -128,7 +128,12 @@ router.post("/users/:userId/report", requireAuth, async (req, res): Promise<void
   if (targetId === user.id) { res.status(400).json({ error: "Cannot report yourself" }); return; }
   const reason = String(req.body?.reason ?? "").trim();
   if (!reason) { res.status(400).json({ error: "reason required" }); return; }
-  const conversationId = req.body?.conversationId ? Number(req.body.conversationId) : null;
+  const rawConvId = req.body?.conversationId;
+  const conversationId = rawConvId != null ? parseInt(String(rawConvId), 10) : null;
+  if (conversationId !== null && isNaN(conversationId)) {
+    res.status(400).json({ error: "Invalid conversationId" });
+    return;
+  }
   await db.insert(reportsTable).values({
     reporterId: user.id,
     reportedId: targetId,

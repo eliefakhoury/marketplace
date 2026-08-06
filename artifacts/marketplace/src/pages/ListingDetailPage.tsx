@@ -103,7 +103,7 @@ export default function ListingDetailPage() {
             {images.length > 1 && (
               <div className="flex gap-2 p-2 overflow-x-auto">
                 {images.slice(1).map((img, idx) => (
-                  <img key={idx} src={img} className="w-24 h-24 object-cover rounded-lg cursor-pointer hover:opacity-80" />
+                  <img key={img} src={img} alt={`${listing.title} — photo ${idx + 2}`} className="w-24 h-24 object-cover rounded-lg cursor-pointer hover:opacity-80" />
                 ))}
               </div>
             )}

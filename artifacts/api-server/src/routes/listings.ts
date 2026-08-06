@@ -252,7 +252,7 @@ router.post("/listings", requireAuth, async (req, res): Promise<void> => {
           .where(eq(usersTable.role, 'admin'))
           .limit(1);
         if (!admin) {
-          console.warn('[concierge] No admin account found — managed listing created without assignment; messages will route to seller until an admin is assigned.');
+          req.log.warn("[concierge] No admin account found — managed listing created without assignment");
           return null;
         }
         return admin.id;
@@ -270,7 +270,7 @@ router.post("/listings", requireAuth, async (req, res): Promise<void> => {
       adminId:   listing.managedByAdminId ?? null,
       status:    'pending',
     }).catch(err => {
-      console.error('[procuration] Failed to create procuration record:', err);
+      req.log.error({ err }, "[procuration] Failed to create procuration record");
     });
   }
 
