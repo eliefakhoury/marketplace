@@ -249,7 +249,7 @@ async function uploadToGcs(file: File, uploadURL: string) {
 const STEPS = [
   { n: 1, label: 'Véhicule',       icon: Car          },
   { n: 2, label: 'Photos',         icon: Camera       },
-  { n: 3, label: 'Prix & Détails', icon: Tag          },
+  { n: 3, label: 'Publication', icon: Tag          },
   { n: 4, label: 'Vérification',   icon: ShieldCheck  },
   { n: 5, label: 'Confirmation',   icon: CheckCircle2 },
 ];
