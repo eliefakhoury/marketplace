@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Slider } from '@/components/ui/slider';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
 import LocationPicker from '@/components/LocationPicker';
 import { enginesForModel } from '@/data/vehicleEngines';
@@ -381,29 +382,35 @@ export default function SellToDealerPage() {
   const [submitting, setSubmitting]       = useState(false);
 
   // ── Step 4 — radius + payment state ────────────────────────────────────────
-  const [selectedRadius, setSelectedRadius] = useState<25 | 50 | 100 | null>(null); // null = national
-  const [radiusChosen,   setRadiusChosen]   = useState(false); // has the user explicitly picked one
+  const [sliderKm,      setSliderKm]      = useState(100);
+  const [nationalMode,  setNationalMode]  = useState(false);
+  const [radiusChosen,  setRadiusChosen]  = useState(false);
   const [radiusProvider, setRadiusProvider] = useState('');
   const [radiusPhone,    setRadiusPhone]    = useState(() => (user as any)?.phone ?? '');
 
   const { mutate: initiateMobileMoney, isPending: paymentPending } = useInitiateMobileMoneyPayment();
 
-  // Prices from admin settings (fall back to defaults if not set)
-  const { data: p25Data }  = useGetSiteSetting('dealer_radius_25km',      { query: { retry: false } as any });
-  const { data: p50Data }  = useGetSiteSetting('dealer_radius_50km',      { query: { retry: false } as any });
-  const { data: p100Data } = useGetSiteSetting('dealer_radius_100km',     { query: { retry: false } as any });
-  const { data: pNatData } = useGetSiteSetting('dealer_radius_national',  { query: { retry: false } as any });
+  // Slider pricing from admin settings (fall back to defaults if not set)
+  const { data: kmMinData }    = useGetSiteSetting('dealer_radius_km_min',         { query: { retry: false } as any });
+  const { data: kmMaxData }    = useGetSiteSetting('dealer_radius_km_max',         { query: { retry: false } as any });
+  const { data: priceMinData } = useGetSiteSetting('dealer_radius_price_min',      { query: { retry: false } as any });
+  const { data: priceMaxData } = useGetSiteSetting('dealer_radius_price_max',      { query: { retry: false } as any });
+  const { data: natPriceData } = useGetSiteSetting('dealer_radius_national_price', { query: { retry: false } as any });
 
-  const parsePrice = (data: any, fallback: number) => {
+  const parseNum = (data: any, fallback: number) => {
     const v = data?.value ? parseInt(data.value, 10) : NaN;
     return isNaN(v) ? fallback : v;
   };
-  const RADIUS_OPTIONS = [
-    { km: 25  as const, label: '25 km',  subtitle: 'Concessionnaires dans un rayon de 25 km', price: parsePrice(p25Data,  5_000),  Icon: MapPin },
-    { km: 50  as const, label: '50 km',  subtitle: 'Concessionnaires dans un rayon de 50 km', price: parsePrice(p50Data,  10_000), Icon: MapPin },
-    { km: 100 as const, label: '100 km', subtitle: 'Concessionnaires dans un rayon de 100 km', price: parsePrice(p100Data, 18_000), Icon: MapPin },
-    { km: null,          label: 'National', subtitle: 'Tous les concessionnaires du pays',     price: parsePrice(pNatData, 30_000), Icon: Globe  },
-  ] as const;
+  const kmMin         = parseNum(kmMinData,     25);
+  const kmMax         = parseNum(kmMaxData,    500);
+  const priceMin      = parseNum(priceMinData,  5_000);
+  const priceMax      = parseNum(priceMaxData, 30_000);
+  const nationalPrice = parseNum(natPriceData, 35_000);
+
+  const priceForKm = (km: number) =>
+    Math.round(priceMin + ((km - kmMin) / Math.max(1, kmMax - kmMin)) * (priceMax - priceMin));
+
+  const currentRadiusPrice = nationalMode ? nationalPrice : priceForKm(sliderKm);
 
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -606,7 +613,6 @@ export default function SellToDealerPage() {
       }
 
       // Initiate mobile money payment for dealer radius broadcast
-      const selectedOpt = RADIUS_OPTIONS.find(o => o.km === selectedRadius)!;
       initiateMobileMoney(
         {
           data: {
@@ -616,7 +622,7 @@ export default function SellToDealerPage() {
             amount:      0, // server derives from settings
             returnUrl:   `${window.location.origin}/account?dealer_radius_pending=1`,
             featureType: 'dealer_radius' as any,
-            radiusKm:    (selectedRadius ?? undefined) as any,
+            radiusKm:    (nationalMode ? undefined : sliderKm) as any,
           } as any,
         },
         {
@@ -994,39 +1000,61 @@ export default function SellToDealerPage() {
 
         {/* ══ STEP 5 — RAYON & PAIEMENT ════════════════════════════════ */}
         {step === 5 && (() => {
-          const selectedOpt = RADIUS_OPTIONS.find(o => o.km === selectedRadius);
           const availablePM   = PAYMENT_METHODS.filter(m => m.available);
           const unavailablePM = PAYMENT_METHODS.filter(m => !m.available);
           return (
             <>
-              {/* Radius selector */}
-              <SectionCard title="Rayon de diffusion" subtitle="Choisissez jusqu'où vous souhaitez diffuser votre annonce aux concessionnaires">
-                <div className="space-y-3">
-                  {RADIUS_OPTIONS.map(opt => {
-                    const Icon = opt.Icon;
-                    const isSelected = radiusChosen && selectedRadius === opt.km;
-                    return (
-                      <button
-                        key={String(opt.km)}
-                        type="button"
-                        onClick={() => { setSelectedRadius(opt.km as any); setRadiusChosen(true); }}
-                        className={`w-full text-left flex items-center gap-4 p-4 rounded-xl border-2 transition-all ${
-                          isSelected ? 'border-accent bg-accent/5' : 'border-gray-200 hover:border-accent/40'
-                        }`}
-                      >
-                        <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${isSelected ? 'bg-accent text-accent-foreground' : 'bg-gray-100 text-muted-foreground'}`}>
-                          <Icon className="w-5 h-5" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className={`font-semibold text-sm ${isSelected ? 'text-accent' : ''}`}>{opt.label}</p>
-                          <p className="text-xs text-muted-foreground mt-0.5">{opt.subtitle}</p>
-                        </div>
-                        <span className={`text-base font-bold flex-shrink-0 ${isSelected ? 'text-accent' : 'text-foreground'}`}>
-                          {opt.price.toLocaleString('fr-FR')} <span className="text-xs font-normal">FCFA</span>
-                        </span>
-                      </button>
-                    );
-                  })}
+              {/* Radius slider */}
+              <SectionCard title="Rayon de diffusion" subtitle="Faites glisser le curseur pour choisir la portée de votre annonce">
+                <div className="space-y-5">
+
+                  {/* Slider section */}
+                  <div className={`space-y-4 p-4 rounded-xl border-2 transition-all ${!nationalMode && radiusChosen ? 'border-accent bg-accent/5' : 'border-gray-200'}`}>
+                    <div className="flex items-end justify-between">
+                      <div>
+                        <p className="text-3xl font-bold text-foreground tabular-nums">{sliderKm} <span className="text-lg font-medium text-muted-foreground">km</span></p>
+                        <p className="text-xs text-muted-foreground mt-0.5">Rayon de diffusion</p>
+                      </div>
+                      <div className="text-right">
+                        <p className={`text-2xl font-bold tabular-nums ${!nationalMode && radiusChosen ? 'text-accent' : 'text-foreground'}`}>
+                          {priceForKm(sliderKm).toLocaleString('fr-FR')} <span className="text-sm font-normal text-muted-foreground">FCFA</span>
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5">Prix</p>
+                      </div>
+                    </div>
+                    <Slider
+                      min={kmMin}
+                      max={kmMax}
+                      step={25}
+                      value={[sliderKm]}
+                      disabled={nationalMode}
+                      onValueChange={([v]) => { setSliderKm(v); setNationalMode(false); setRadiusChosen(true); }}
+                      className="w-full"
+                    />
+                    <div className="flex justify-between text-[11px] text-muted-foreground">
+                      <span>{kmMin} km</span>
+                      <span>{kmMax} km</span>
+                    </div>
+                  </div>
+
+                  {/* National toggle */}
+                  <button
+                    type="button"
+                    onClick={() => { setNationalMode(m => !m); setRadiusChosen(true); }}
+                    className={`w-full flex items-center gap-4 p-4 rounded-xl border-2 transition-all ${nationalMode ? 'border-accent bg-accent/5' : 'border-gray-200 hover:border-accent/40'}`}
+                  >
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${nationalMode ? 'bg-accent text-accent-foreground' : 'bg-gray-100 text-muted-foreground'}`}>
+                      <Globe className="w-5 h-5" />
+                    </div>
+                    <div className="flex-1 min-w-0 text-left">
+                      <p className={`font-semibold text-sm ${nationalMode ? 'text-accent' : ''}`}>Toute la Côte d'Ivoire</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Tous les concessionnaires du pays, sans limite de rayon</p>
+                    </div>
+                    <span className={`text-base font-bold flex-shrink-0 ${nationalMode ? 'text-accent' : 'text-foreground'}`}>
+                      {nationalPrice.toLocaleString('fr-FR')} <span className="text-xs font-normal">FCFA</span>
+                    </span>
+                  </button>
+
                 </div>
               </SectionCard>
 
@@ -1067,8 +1095,8 @@ export default function SellToDealerPage() {
                   <div className="rounded-2xl bg-white border border-gray-200 overflow-hidden">
                     <div className="px-5 py-3">
                       <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">Diffusion concessionnaires — {selectedOpt?.label}</span>
-                        <span className="font-semibold text-foreground">{selectedOpt?.price.toLocaleString('fr-FR')} FCFA</span>
+                        <span className="text-muted-foreground">Diffusion — {nationalMode ? 'Nationale' : `${sliderKm} km`}</span>
+                        <span className="font-semibold text-foreground">{currentRadiusPrice.toLocaleString('fr-FR')} FCFA</span>
                       </div>
                     </div>
                     <div className="border-t border-gray-200 px-5 py-3 flex items-center justify-between bg-gray-50">
@@ -1111,23 +1139,20 @@ export default function SellToDealerPage() {
               Continuer <ChevronRight className="w-4 h-4" />
             </Button>
           )}
-          {step === 5 && (() => {
-            const selectedOpt = RADIUS_OPTIONS.find(o => o.km === selectedRadius);
-            return (
-              <Button type="button" onClick={handleSubmit}
-                className="flex-1 h-11 text-base gap-2 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
-                disabled={submitting || paymentPending || allUploading || !radiusChosen}>
-                {(submitting || paymentPending)
-                  ? <><Loader2 className="w-4 h-4 animate-spin" /> Redirection vers le paiement…</>
-                  : allUploading
-                    ? <><Loader2 className="w-4 h-4 animate-spin" /> Upload en cours…</>
-                    : !radiusChosen
-                      ? 'Choisissez un rayon ci-dessus'
-                      : <><Building2 className="w-4 h-4" /> Payer — {selectedOpt?.price.toLocaleString('fr-FR')} FCFA</>
-                }
-              </Button>
-            );
-          })()}
+          {step === 5 && (
+            <Button type="button" onClick={handleSubmit}
+              className="flex-1 h-11 text-base gap-2 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
+              disabled={submitting || paymentPending || allUploading || !radiusChosen}>
+              {(submitting || paymentPending)
+                ? <><Loader2 className="w-4 h-4 animate-spin" /> Redirection vers le paiement…</>
+                : allUploading
+                  ? <><Loader2 className="w-4 h-4 animate-spin" /> Upload en cours…</>
+                  : !radiusChosen
+                    ? 'Déplacez le curseur pour choisir un rayon'
+                    : <><Building2 className="w-4 h-4" /> Payer — {currentRadiusPrice.toLocaleString('fr-FR')} FCFA</>
+              }
+            </Button>
+          )}
         </div>
       </div>
 

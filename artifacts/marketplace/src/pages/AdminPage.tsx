@@ -295,36 +295,33 @@ function AppearancePanel() {
 
 // ── Boosts tab ────────────────────────────────────────────────────────────────
 // ── Dealers / radius pricing tab ──────────────────────────────────────────────
-const RADIUS_OPTIONS = [
-  { key: 'dealer_radius_25km',      label: '25 km',   defaultPrice: 5_000  },
-  { key: 'dealer_radius_50km',      label: '50 km',   defaultPrice: 10_000 },
-  { key: 'dealer_radius_100km',     label: '100 km',  defaultPrice: 18_000 },
-  { key: 'dealer_radius_national',  label: 'National (sans limite)', defaultPrice: 30_000 },
+
+const SLIDER_SETTINGS = [
+  { key: 'dealer_radius_km_min',         label: 'Rayon minimum (km)',           defaultVal: '25',    unit: 'km',   hint: 'Valeur minimale du curseur' },
+  { key: 'dealer_radius_km_max',         label: 'Rayon maximum (km)',           defaultVal: '500',   unit: 'km',   hint: 'Valeur maximale du curseur' },
+  { key: 'dealer_radius_price_min',      label: 'Prix au rayon minimum',        defaultVal: '5000',  unit: 'FCFA', hint: 'Prix affiché quand le curseur est au minimum' },
+  { key: 'dealer_radius_price_max',      label: 'Prix au rayon maximum',        defaultVal: '30000', unit: 'FCFA', hint: 'Prix affiché quand le curseur est au maximum' },
+  { key: 'dealer_radius_national_price', label: 'Prix — Toute la Côte d\'Ivoire', defaultVal: '35000', unit: 'FCFA', hint: 'Prix pour la couverture nationale complète' },
 ] as const;
 
 function DealersPanel() {
   const { toast } = useToast();
   const saveSetting = useAdminSaveSetting();
-  const [prices, setPrices] = useState<Record<string, string>>({});
+  const [fields, setFields] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
-  const queries = RADIUS_OPTIONS.map(opt =>
+  const queries = SLIDER_SETTINGS.map(s =>
     // eslint-disable-next-line react-hooks/rules-of-hooks
-    useGetSiteSetting(opt.key, { query: { retry: false } as any })
+    useGetSiteSetting(s.key, { query: { retry: false } as any })
   );
 
-  // Sync loaded values into local state once
   React.useEffect(() => {
     const loaded: Record<string, string> = {};
-    RADIUS_OPTIONS.forEach((opt, i) => {
+    SLIDER_SETTINGS.forEach((s, i) => {
       const val = (queries[i].data as any)?.value;
-      if (val !== undefined && prices[opt.key] === undefined) {
-        loaded[opt.key] = val;
-      }
+      if (val !== undefined && fields[s.key] === undefined) loaded[s.key] = val;
     });
-    if (Object.keys(loaded).length > 0) {
-      setPrices(prev => ({ ...prev, ...loaded }));
-    }
+    if (Object.keys(loaded).length > 0) setFields(prev => ({ ...prev, ...loaded }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queries.map(q => (q.data as any)?.value).join(',')]);
 
@@ -332,18 +329,18 @@ function DealersPanel() {
     setSaving(true);
     try {
       await Promise.all(
-        RADIUS_OPTIONS.map(opt =>
+        SLIDER_SETTINGS.map(s =>
           new Promise<void>((res, rej) =>
             saveSetting.mutate(
-              { key: opt.key, data: { value: prices[opt.key] ?? String(opt.defaultPrice) } },
+              { key: s.key, data: { value: fields[s.key] ?? s.defaultVal } },
               { onSuccess: () => res(), onError: rej },
             )
           )
         )
       );
-      toast({ title: 'Tarifs sauvegardés', description: 'Les nouveaux prix sont effectifs immédiatement.' });
+      toast({ title: 'Paramètres sauvegardés', description: 'Le curseur de rayon utilise désormais ces valeurs.' });
     } catch {
-      toast({ title: 'Erreur', description: 'Impossible de sauvegarder les tarifs.', variant: 'destructive' });
+      toast({ title: 'Erreur', description: 'Impossible de sauvegarder.', variant: 'destructive' });
     } finally {
       setSaving(false);
     }
@@ -352,34 +349,36 @@ function DealersPanel() {
   return (
     <div className="space-y-6 max-w-lg">
       <div>
-        <h2 className="text-lg font-semibold">Tarifs de diffusion aux concessionnaires</h2>
+        <h2 className="text-lg font-semibold">Curseur de rayon — tarification</h2>
         <p className="text-sm text-muted-foreground mt-1">
-          Définissez le prix (FCFA) pour chaque rayon de diffusion. Laissez vide pour utiliser le tarif par défaut.
+          Le prix est calculé par interpolation linéaire entre le rayon minimum et le rayon maximum. La couverture nationale est un tarif fixe distinct.
         </p>
       </div>
       <div className="space-y-4">
-        {RADIUS_OPTIONS.map(opt => (
-          <div key={opt.key} className="flex items-center gap-4">
-            <div className="w-44 flex-shrink-0">
-              <p className="text-sm font-medium">{opt.label}</p>
-              <p className="text-xs text-muted-foreground">Défaut : {opt.defaultPrice.toLocaleString('fr-FR')} FCFA</p>
-            </div>
-            <div className="flex-1 relative">
-              <input
-                type="number"
-                min="0"
-                className="w-full h-10 rounded-lg border border-gray-200 px-3 pr-16 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                placeholder={String(opt.defaultPrice)}
-                value={prices[opt.key] ?? ''}
-                onChange={e => setPrices(p => ({ ...p, [opt.key]: e.target.value }))}
-              />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">FCFA</span>
+        {SLIDER_SETTINGS.map(s => (
+          <div key={s.key}>
+            <div className="flex items-center gap-4">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium">{s.label}</p>
+                <p className="text-xs text-muted-foreground">{s.hint} · Défaut : {s.defaultVal} {s.unit}</p>
+              </div>
+              <div className="relative w-40 flex-shrink-0">
+                <input
+                  type="number"
+                  min="0"
+                  className="w-full h-10 rounded-lg border border-gray-200 px-3 pr-14 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  placeholder={s.defaultVal}
+                  value={fields[s.key] ?? ''}
+                  onChange={e => setFields(f => ({ ...f, [s.key]: e.target.value }))}
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{s.unit}</span>
+              </div>
             </div>
           </div>
         ))}
       </div>
       <Button onClick={saveAll} disabled={saving} className="gap-2">
-        {saving ? <><Loader2 className="w-4 h-4 animate-spin" /> Sauvegarde…</> : 'Enregistrer les tarifs'}
+        {saving ? <><Loader2 className="w-4 h-4 animate-spin" /> Sauvegarde…</> : 'Enregistrer'}
       </Button>
 
       <RenewalDiscountPanel />

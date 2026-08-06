@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { createNotification } from "../lib/notifications";
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import { db, paymentsTable, listingsTable, siteSettingsTable } from "@workspace/db";
 import { PayListingFeeBody, PayPremiumFeatureBody } from "@workspace/api-zod";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
@@ -180,24 +180,40 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
     // Bundle inspection fee when requested (concierge + boost + inspection case)
     if (includeInspectionFee) amount += await getInspectionFee();
   } else if (featureType === "dealer_radius") {
-    // Dealer-broadcast payment — server reads price from admin-configurable site settings
-    const DEALER_RADIUS_DEFAULTS: Record<string, number> = {
-      dealer_radius_25km:      5_000,
-      dealer_radius_50km:     10_000,
-      dealer_radius_100km:    18_000,
-      dealer_radius_national: 30_000,
-    };
-    const km = rawRadius ? Number(rawRadius) : null;
-    const settingKey = km === 25 ? "dealer_radius_25km"
-      : km === 50  ? "dealer_radius_50km"
-      : km === 100 ? "dealer_radius_100km"
-      : "dealer_radius_national";
-    const [setting] = await db
+    // Dealer-broadcast payment — price derived from slider settings via linear interpolation.
+    // Settings keys: dealer_radius_km_min, dealer_radius_km_max,
+    //                dealer_radius_price_min, dealer_radius_price_max,
+    //                dealer_radius_national_price
+    const km = rawRadius ? Number(rawRadius) : null; // null = national
+    const settingKeys = [
+      "dealer_radius_km_min",
+      "dealer_radius_km_max",
+      "dealer_radius_price_min",
+      "dealer_radius_price_max",
+      "dealer_radius_national_price",
+    ];
+    const rows = await db
       .select()
       .from(siteSettingsTable)
-      .where(eq(siteSettingsTable.key, settingKey))
-      .limit(1);
-    amount      = setting ? parseInt(setting.value, 10) : DEALER_RADIUS_DEFAULTS[settingKey];
+      .where(inArray(siteSettingsTable.key, settingKeys));
+    const getSetting = (key: string, fallback: number) => {
+      const row = rows.find(r => r.key === key);
+      const v = row ? parseInt(row.value, 10) : NaN;
+      return isNaN(v) ? fallback : v;
+    };
+    const kmMin        = getSetting("dealer_radius_km_min",        25);
+    const kmMax        = getSetting("dealer_radius_km_max",       500);
+    const priceMin     = getSetting("dealer_radius_price_min",  5_000);
+    const priceMax     = getSetting("dealer_radius_price_max", 30_000);
+    const nationalPrice = getSetting("dealer_radius_national_price", 35_000);
+
+    if (km === null) {
+      // National coverage — flat rate
+      amount = nationalPrice;
+    } else {
+      const t = Math.min(1, Math.max(0, (km - kmMin) / Math.max(1, kmMax - kmMin)));
+      amount  = Math.round(priceMin + t * (priceMax - priceMin));
+    }
     paymentType = "dealer_radius";
     radiusKm    = km;
   } else if (featureType === "inspection_fee") {
