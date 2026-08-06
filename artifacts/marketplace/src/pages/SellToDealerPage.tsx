@@ -1365,31 +1365,31 @@ export default function SellToDealerPage() {
             {/* Concierge card */}
             {showConciergeCard && (
               <div className={`bg-white rounded-2xl border-2 shadow-sm overflow-hidden transition-colors flex min-h-[360px] ${wantsManagedService === true ? 'border-emerald-400' : 'border-gray-200'}`}>
-                <div className="flex-1 p-8 space-y-5 min-w-0">
-                  <div className="flex items-start gap-4">
+                <div className="flex-1 p-8 space-y-5 min-w-0 flex flex-col">
+                  <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center flex-shrink-0">
                       <Handshake className="w-6 h-6 text-emerald-600" />
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-gray-900">Service conciergerie — vendez sans stress, on s'occupe de tout ✓</p>
-                      <ul className="mt-3 space-y-1">
-                        {[
-                          "Publication gratuite incluse",
-                          "Messages acheteurs gérés à votre place",
-                          "Visites et rendez-vous organisés par AutoMoto",
-                          "Négociations menées en votre nom",
-                          "Documents et transfert de propriété pris en charge",
-                          "Paiement sécurisé avant remise du véhicule",
-                          "Suivi par des pros — 20 ans d'expérience",
-                        ].map(item => (
-                          <li key={item} className="flex items-center gap-2 text-sm text-gray-500">
-                            <Check className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" strokeWidth={3} />{item}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+                    <p className="font-semibold text-gray-900">Service conciergerie — vendez sans stress, on s'occupe de tout ✓</p>
                   </div>
-                  <p className="text-sm font-bold text-emerald-600">Nos honoraires : {managedServiceFee} % de commission — uniquement si la vente est conclue</p>
+                  <div className="my-auto">
+                    <ul className="grid grid-cols-2 gap-x-4 gap-y-1">
+                      {[
+                        "Publication gratuite incluse",
+                        "Messages acheteurs gérés à votre place",
+                        "Visites et rendez-vous organisés par AutoMoto",
+                        "Négociations menées en votre nom",
+                        "Documents et transfert de propriété pris en charge",
+                        "Paiement sécurisé avant remise du véhicule",
+                        "Suivi par des pros — 20 ans d'expérience",
+                      ].map((item, idx) => (
+                        <li key={item} className={`flex items-center gap-2 text-sm text-gray-500${idx >= 2 ? ' mt-2' : ''}`}>
+                          <Check className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" strokeWidth={3} />{item}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <p className="text-sm font-bold text-emerald-600 mt-auto">Nos honoraires : {managedServiceFee} % de commission — uniquement si la vente est conclue</p>
                   <div className="flex gap-3">
                     <button type="button"
                       onClick={() => { setWantsManagedService(true); setWantsVehicleCheck(true); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); setOriginalInspectionDate(''); setOriginalInspectionTime(''); }}

@@ -1298,8 +1298,8 @@ export default function SellPage() {
               return (
                 <div className="bg-white rounded-2xl border-2 border-gray-200 shadow-sm overflow-hidden transition-colors flex min-h-[360px]">
                   {/* Content column */}
-                  <div className="flex-1 p-8 space-y-5 min-w-0">
-                    <div className="flex items-start gap-4">
+                  <div className="flex-1 p-8 space-y-5 min-w-0 flex flex-col">
+                    <div className="flex items-center gap-3">
                       <div className="w-12 h-12 flex-shrink-0 flex items-center justify-center">
                         <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-12 h-12">
                           {/* Shield */}
@@ -1317,32 +1317,26 @@ export default function SellPage() {
                           <text x="24" y="15" textAnchor="middle" fill="#fbbf24" fontSize="5.5" fontWeight="bold" fontFamily="sans-serif">AutoMoto</text>
                         </svg>
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-gray-900">Vendez 2× plus vite avec le badge AutoMoto ✓</p>
-                        <ul className="mt-3 space-y-1">
+                      <p className="font-semibold text-gray-900">Vendez 2× plus vite avec le badge AutoMoto ✓</p>
+                    </div>
+                    <div className="my-auto">
+                      <ul className="grid grid-cols-2 gap-x-4 gap-y-1">
                           {[
                             "2× plus de contacts",
                             "Acheteurs rassurés, moins de négociation",
                             hasDedicatedTechnician ? `Déplacement chez vous à ${sellerCity}` : "Centre agréé près de chez vous",
                             "Contrôle 18 points (moteur, freins, suspension…)",
                             "Badge AutoMoto affiché sur votre annonce",
-                          ].map((item) => (
-                            <li key={item} className="flex items-center gap-2 text-sm text-gray-500">
+                            ...(hasDedicatedTechnician ? [`On se déplace chez vous à ${sellerCity}`] : []),
+                          ].map((item, idx) => (
+                            <li key={item} className={`flex items-center gap-2 text-sm text-gray-500${idx >= 2 ? ' mt-2' : ''}`}>
                               <Check className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" strokeWidth={3} />
                               {item}
                             </li>
                           ))}
                         </ul>
-                      </div>
                     </div>
-
-                  {hasDedicatedTechnician && (
-                    <p className="text-xs text-emerald-600 font-medium flex items-center gap-1">
-                      <MapPin className="w-3 h-3" />
-                      On se déplace chez vous à {sellerCity}
-                    </p>
-                  )}
-                  <p className="text-sm font-bold text-emerald-600">
+                  <p className="text-sm font-bold text-emerald-600 mt-auto">
                     {new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA
                   </p>
 
@@ -1604,32 +1598,32 @@ export default function SellPage() {
 
             {showConciergeCard && <div className={`bg-white rounded-2xl border-2 shadow-sm overflow-hidden transition-colors flex min-h-[360px] ${wantsManagedService === true ? 'border-emerald-400' : 'border-gray-200'}`}>
               {/* Content column */}
-              <div className="flex-1 p-8 space-y-5 min-w-0">
-                <div className="flex items-start gap-4">
+              <div className="flex-1 p-8 space-y-5 min-w-0 flex flex-col">
+                <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center flex-shrink-0">
                     <Handshake className="w-6 h-6 text-emerald-600" />
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-gray-900">Service conciergerie — vendez sans stress, on s'occupe de tout ✓</p>
-                    <ul className="mt-3 space-y-1">
-                      {[
-                        "Publication gratuite incluse",
-                        "Messages acheteurs gérés à votre place",
-                        "Visites et rendez-vous organisés par AutoMoto",
-                        "Négociations menées en votre nom",
-                        "Documents et transfert de propriété pris en charge",
-                        "Paiement sécurisé avant remise du véhicule",
-                        "Suivi par des pros — 20 ans d'expérience",
-                      ].map((item) => (
-                        <li key={item} className="flex items-center gap-2 text-sm text-gray-500">
-                          <Check className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" strokeWidth={3} />
-                          {item}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                  <p className="font-semibold text-gray-900">Service conciergerie — vendez sans stress, on s'occupe de tout ✓</p>
                 </div>
-                <p className="text-sm font-bold text-emerald-600">Nos honoraires : {managedServiceFee} % de commission — uniquement si la vente est conclue</p>
+                <div className="my-auto">
+                  <ul className="grid grid-cols-2 gap-x-4 gap-y-1">
+                    {[
+                      "Publication gratuite incluse",
+                      "Messages acheteurs gérés à votre place",
+                      "Visites et rendez-vous organisés par AutoMoto",
+                      "Négociations menées en votre nom",
+                      "Documents et transfert de propriété pris en charge",
+                      "Paiement sécurisé avant remise du véhicule",
+                      "Suivi par des pros — 20 ans d'expérience",
+                    ].map((item, idx) => (
+                      <li key={item} className={`flex items-center gap-2 text-sm text-gray-500${idx >= 2 ? ' mt-2' : ''}`}>
+                        <Check className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" strokeWidth={3} />
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <p className="text-sm font-bold text-emerald-600 mt-auto">Nos honoraires : {managedServiceFee} % de commission — uniquement si la vente est conclue</p>
                 <div className="flex gap-3">
                   <button
                     type="button"
