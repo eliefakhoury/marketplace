@@ -126,9 +126,10 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
     provider,
     phone,
     returnUrl,
-    featureType,   // "sponsored_banner" | "top_category" | "dealer_radius" | undefined (listing_fee)
+    featureType,         // "sponsored_banner" | "top_category" | "dealer_radius" | "inspection_fee" | undefined (listing_fee)
     durationDays:  rawDuration,
     radiusKm:      rawRadius,
+    includeInspectionFee, // boolean — when true, adds the mechanic inspection fee on top of the base amount
   } = req.body ?? {};
 
   if (!listingId || !provider || !phone) {
@@ -146,10 +147,16 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
   if (!listing) { res.status(404).json({ error: "Listing not found" }); return; }
 
   // ── Server-side pricing — never trust client-supplied amount ────────────────
-  let paymentType: "listing_fee" | "sponsored_banner" | "top_category" | "both_boosts" | "dealer_radius" = "listing_fee";
+  let paymentType: "listing_fee" | "sponsored_banner" | "top_category" | "both_boosts" | "dealer_radius" | "inspection_fee" = "listing_fee";
   let amount: number;
   let durationDays: number | null = null;
   let radiusKm: number | null = null;
+
+  // Helper: read inspection fee from site settings (falls back to 0 when unset)
+  async function getInspectionFee(): Promise<number> {
+    const [s] = await db.select().from(siteSettingsTable).where(eq(siteSettingsTable.key, "mechanic_inspection_fee")).limit(1);
+    return s ? parseInt(s.value, 10) : 0;
+  }
 
   if (featureType === "sponsored_banner" || featureType === "top_category" || featureType === "both_boosts") {
     // Mirror the /payments/premium guard: only live listings can be boosted.
@@ -170,6 +177,8 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
     paymentType  = featureType;
     durationDays = dur;
     amount       = computeBoostAmount(featureType, dur as 7 | 15 | 30);
+    // Bundle inspection fee when requested (concierge + boost + inspection case)
+    if (includeInspectionFee) amount += await getInspectionFee();
   } else if (featureType === "dealer_radius") {
     // Dealer-broadcast payment — server reads price from admin-configurable site settings
     const DEALER_RADIUS_DEFAULTS: Record<string, number> = {
@@ -191,8 +200,19 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
     amount      = setting ? parseInt(setting.value, 10) : DEALER_RADIUS_DEFAULTS[settingKey];
     paymentType = "dealer_radius";
     radiusKm    = km;
+  } else if (featureType === "inspection_fee") {
+    // Standalone 18-point mechanic inspection payment — amount from admin site settings
+    paymentType = "inspection_fee";
+    amount      = await getInspectionFee();
+    if (amount <= 0) {
+      res.status(400).json({ error: "Inspection fee is not configured. Contact the admin." });
+      return;
+    }
   } else {
+    // Default: listing publication fee
     amount = LISTING_FEE_XOF;
+    // Bundle inspection fee when both listing fee and inspection are being paid together
+    if (includeInspectionFee) amount += await getInspectionFee();
   }
 
   // Create a pending payment record — amount and duration/radius are server-computed

@@ -2393,8 +2393,8 @@ components:
           description: "Amount in XOF — ignored by the server for boost payments (server derives price from featureType + durationDays). Pass 0 or omit when featureType is set."
         featureType:
           type: string
-          enum: [sponsored_banner, top_category, both_boosts, dealer_radius]
-          description: "Boost type. Omit for a generic listing-fee payment. Use dealer_radius for dealer broadcast payments."
+          enum: [sponsored_banner, top_category, both_boosts, dealer_radius, inspection_fee]
+          description: "Payment type. Omit for a generic listing-fee payment. Use dealer_radius for dealer broadcast payments. Use inspection_fee for standalone 18-point inspection payments."
         durationDays:
           type: number
           enum: [7, 15, 30]
@@ -2663,7 +2663,7 @@ components:
           type: ["integer", "null"]
         type:
           type: string
-          enum: [listing_fee, sponsored_banner, top_category, both_boosts, dealer_radius]
+          enum: [listing_fee, sponsored_banner, top_category, both_boosts, dealer_radius, inspection_fee]
         amount:
           type: number
           description: Amount in XOF CFA

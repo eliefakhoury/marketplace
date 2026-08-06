@@ -764,8 +764,9 @@ export default function SellPage() {
   const handleSubmit = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
     if (allUploading) { toast({ title: 'Upload en cours', description: 'Veuillez attendre la fin des uploads', variant: 'destructive' }); return; }
-    if (boostEnabled && !boostProvider) { toast({ title: 'Opérateur requis', description: 'Choisissez votre opérateur mobile money pour le boost.', variant: 'destructive' }); return; }
-    if (boostEnabled && !boostPhone.trim()) { toast({ title: 'Numéro requis', description: 'Entrez votre numéro mobile money pour le boost.', variant: 'destructive' }); return; }
+    const needsPayment = boostEnabled || wantsVehicleCheck;
+    if (needsPayment && !boostProvider) { toast({ title: 'Opérateur requis', description: 'Choisissez votre opérateur mobile money.', variant: 'destructive' }); return; }
+    if (needsPayment && !boostPhone.trim()) { toast({ title: 'Numéro requis', description: 'Entrez votre numéro mobile money.', variant: 'destructive' }); return; }
 
     setSubmitting(true);
     try {
@@ -809,6 +810,22 @@ export default function SellPage() {
         });
       }
 
+      const onPaymentSuccess = (result: any) => {
+        const redirectUrl: string = result.redirectUrl ?? '';
+        if (redirectUrl.includes('/dev-complete/')) {
+          const safeUrl = redirectUrl.replace(/^http:\/\//, 'https://');
+          fetch(safeUrl, { headers: { Authorization: `Bearer ${token}` } })
+            .finally(() => { window.location.href = `${window.location.origin}/account?boost_pending=1`; });
+        } else {
+          window.location.href = redirectUrl;
+        }
+      };
+      const onPaymentError = (err: any) => {
+        const msg = err?.response?.data?.error ?? "Erreur lors de l'initialisation du paiement.";
+        toast({ title: 'Erreur paiement', description: msg, variant: 'destructive' });
+        setSubmitting(false);
+      };
+
       if (boostEnabled) {
         // Derive single featureType from the selected set
         const featureType: 'sponsored_banner' | 'top_category' | 'both_boosts' =
@@ -817,26 +834,16 @@ export default function SellPage() {
           : 'sponsored_banner';
         const boostTotal    = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0), 0);
         const publishingFee = wantsManagedService ? 0 : (feeMap[formData.durationDays] ?? 0);
-        const combinedTotal = boostTotal + publishingFee;
+        const combinedTotal = boostTotal + publishingFee + (wantsVehicleCheck ? inspectionFee : 0);
         initiateMobileMoney(
-          { data: { listingId: listing.id, provider: boostProvider as any, phone: boostPhone.trim(), amount: combinedTotal, returnUrl: `${window.location.origin}/account?boost_pending=1`, featureType: featureType as any, durationDays: boostDays as any } },
-          {
-            onSuccess: (result: any) => {
-              const redirectUrl: string = result.redirectUrl ?? '';
-              if (redirectUrl.includes('/dev-complete/')) {
-                const safeUrl = redirectUrl.replace(/^http:\/\//, 'https://');
-                fetch(safeUrl, { headers: { Authorization: `Bearer ${token}` } })
-                  .finally(() => { window.location.href = `${window.location.origin}/account?boost_pending=1`; });
-              } else {
-                window.location.href = redirectUrl;
-              }
-            },
-            onError: (err: any) => {
-              const msg = err?.response?.data?.error ?? "Erreur lors de l'initialisation du paiement boost.";
-              toast({ title: 'Erreur boost', description: msg, variant: 'destructive' });
-              setSubmitting(false);
-            },
-          },
+          { data: { listingId: listing.id, provider: boostProvider as any, phone: boostPhone.trim(), amount: combinedTotal, returnUrl: `${window.location.origin}/account?boost_pending=1`, featureType: featureType as any, durationDays: boostDays as any, ...(wantsVehicleCheck ? { includeInspectionFee: true } : {}) } as any },
+          { onSuccess: onPaymentSuccess, onError: onPaymentError },
+        );
+      } else if (wantsVehicleCheck) {
+        // Inspection-only payment — no boost selected
+        initiateMobileMoney(
+          { data: { listingId: listing.id, provider: boostProvider as any, phone: boostPhone.trim(), amount: inspectionFee, returnUrl: `${window.location.origin}/account?listing_pending=1`, featureType: 'inspection_fee' as any } as any },
+          { onSuccess: onPaymentSuccess, onError: onPaymentError },
         );
       } else {
         toast({ title: '🎉 Annonce soumise !', description: "Notre équipe la vérifie et vous notifiera dès qu'elle sera publiée.", duration: 6000 });
@@ -1790,8 +1797,8 @@ export default function SellPage() {
                 );
               })()}
 
-              {/* Payment operator — only shown when boost (or listing fee) requires mobile money */}
-              {boostEnabled && (
+              {/* Payment operator — shown whenever a mobile money charge is needed */}
+              {(boostEnabled || wantsVehicleCheck) && (
                 <>
                   <SectionCard title="Opérateur mobile money">
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
