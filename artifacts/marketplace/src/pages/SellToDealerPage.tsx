@@ -529,6 +529,7 @@ export default function SellToDealerPage() {
 
   const validateStep3 = () => {
     if (!formData.price) { toast({ title: 'Prix requis', description: 'Veuillez saisir un prix indicatif', variant: 'destructive' }); return false; }
+    if (!radiusChosen) { toast({ title: 'Rayon requis', description: 'Déplacez le curseur pour choisir un rayon de diffusion', variant: 'destructive' }); return false; }
     return true;
   };
 
@@ -995,122 +996,120 @@ export default function SellToDealerPage() {
                 ))}
               </dl>
             </SectionCard>
+
+            {/* Radius slider — same position as boost options in a standard post */}
+            <SectionCard title="Rayon de diffusion" subtitle="Choisissez jusqu'où diffuser votre annonce aux concessionnaires">
+              <div className="space-y-5">
+                {/* Slider */}
+                <div className={`space-y-4 p-4 rounded-xl border-2 transition-all ${!nationalMode && radiusChosen ? 'border-accent bg-accent/5' : 'border-gray-200'}`}>
+                  <div className="flex items-end justify-between">
+                    <div>
+                      <p className="text-3xl font-bold text-foreground tabular-nums">{sliderKm} <span className="text-lg font-medium text-muted-foreground">km</span></p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Rayon de diffusion</p>
+                    </div>
+                    <div className="text-right">
+                      <p className={`text-2xl font-bold tabular-nums ${!nationalMode && radiusChosen ? 'text-accent' : 'text-foreground'}`}>
+                        {priceForKm(sliderKm).toLocaleString('fr-FR')} <span className="text-sm font-normal text-muted-foreground">FCFA</span>
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Prix</p>
+                    </div>
+                  </div>
+                  <Slider
+                    min={kmMin}
+                    max={kmMax}
+                    step={25}
+                    value={[sliderKm]}
+                    disabled={nationalMode}
+                    onValueChange={([v]) => { setSliderKm(v); setNationalMode(false); setRadiusChosen(true); }}
+                    className="w-full"
+                  />
+                  <div className="flex justify-between text-[11px] text-muted-foreground">
+                    <span>{kmMin} km</span>
+                    <span>{kmMax} km</span>
+                  </div>
+                </div>
+                {/* National toggle */}
+                <button
+                  type="button"
+                  onClick={() => { setNationalMode(m => !m); setRadiusChosen(true); }}
+                  className={`w-full flex items-center gap-4 p-4 rounded-xl border-2 transition-all ${nationalMode ? 'border-accent bg-accent/5' : 'border-gray-200 hover:border-accent/40'}`}
+                >
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${nationalMode ? 'bg-accent text-accent-foreground' : 'bg-gray-100 text-muted-foreground'}`}>
+                    <Globe className="w-5 h-5" />
+                  </div>
+                  <div className="flex-1 min-w-0 text-left">
+                    <p className={`font-semibold text-sm ${nationalMode ? 'text-accent' : ''}`}>Toute la Côte d'Ivoire</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Tous les concessionnaires du pays, sans limite de rayon</p>
+                  </div>
+                  <span className={`text-base font-bold flex-shrink-0 ${nationalMode ? 'text-accent' : 'text-foreground'}`}>
+                    {nationalPrice.toLocaleString('fr-FR')} <span className="text-xs font-normal">FCFA</span>
+                  </span>
+                </button>
+              </div>
+            </SectionCard>
           </>
         )}
 
-        {/* ══ STEP 5 — RAYON & PAIEMENT ════════════════════════════════ */}
-        {step === 5 && (() => {
-          const availablePM   = PAYMENT_METHODS.filter(m => m.available);
-          const unavailablePM = PAYMENT_METHODS.filter(m => !m.available);
-          return (
-            <>
-              {/* Radius slider */}
-              <SectionCard title="Rayon de diffusion" subtitle="Faites glisser le curseur pour choisir la portée de votre annonce">
-                <div className="space-y-5">
+        {/* ══ STEP 5 — PAIEMENT ════════════════════════════════════════ */}
+        {step === 5 && (
+          <>
+            {/* Selected radius recap */}
+            <div className="rounded-2xl bg-accent/5 border border-accent/20 px-5 py-4 flex items-center gap-3">
+              {nationalMode ? <Globe className="w-5 h-5 text-accent flex-shrink-0" /> : <MapPin className="w-5 h-5 text-accent flex-shrink-0" />}
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-foreground">{nationalMode ? 'Toute la Côte d\'Ivoire' : `Rayon ${sliderKm} km`}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Rayon de diffusion sélectionné</p>
+              </div>
+              <span className="text-base font-bold text-accent flex-shrink-0">{currentRadiusPrice.toLocaleString('fr-FR')} <span className="text-xs font-normal">FCFA</span></span>
+            </div>
 
-                  {/* Slider section */}
-                  <div className={`space-y-4 p-4 rounded-xl border-2 transition-all ${!nationalMode && radiusChosen ? 'border-accent bg-accent/5' : 'border-gray-200'}`}>
-                    <div className="flex items-end justify-between">
-                      <div>
-                        <p className="text-3xl font-bold text-foreground tabular-nums">{sliderKm} <span className="text-lg font-medium text-muted-foreground">km</span></p>
-                        <p className="text-xs text-muted-foreground mt-0.5">Rayon de diffusion</p>
-                      </div>
-                      <div className="text-right">
-                        <p className={`text-2xl font-bold tabular-nums ${!nationalMode && radiusChosen ? 'text-accent' : 'text-foreground'}`}>
-                          {priceForKm(sliderKm).toLocaleString('fr-FR')} <span className="text-sm font-normal text-muted-foreground">FCFA</span>
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-0.5">Prix</p>
-                      </div>
-                    </div>
-                    <Slider
-                      min={kmMin}
-                      max={kmMax}
-                      step={25}
-                      value={[sliderKm]}
-                      disabled={nationalMode}
-                      onValueChange={([v]) => { setSliderKm(v); setNationalMode(false); setRadiusChosen(true); }}
-                      className="w-full"
-                    />
-                    <div className="flex justify-between text-[11px] text-muted-foreground">
-                      <span>{kmMin} km</span>
-                      <span>{kmMax} km</span>
-                    </div>
-                  </div>
-
-                  {/* National toggle */}
-                  <button
-                    type="button"
-                    onClick={() => { setNationalMode(m => !m); setRadiusChosen(true); }}
-                    className={`w-full flex items-center gap-4 p-4 rounded-xl border-2 transition-all ${nationalMode ? 'border-accent bg-accent/5' : 'border-gray-200 hover:border-accent/40'}`}
-                  >
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${nationalMode ? 'bg-accent text-accent-foreground' : 'bg-gray-100 text-muted-foreground'}`}>
-                      <Globe className="w-5 h-5" />
-                    </div>
-                    <div className="flex-1 min-w-0 text-left">
-                      <p className={`font-semibold text-sm ${nationalMode ? 'text-accent' : ''}`}>Toute la Côte d'Ivoire</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Tous les concessionnaires du pays, sans limite de rayon</p>
-                    </div>
-                    <span className={`text-base font-bold flex-shrink-0 ${nationalMode ? 'text-accent' : 'text-foreground'}`}>
-                      {nationalPrice.toLocaleString('fr-FR')} <span className="text-xs font-normal">FCFA</span>
-                    </span>
+            <SectionCard title="Opérateur mobile money">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {availablePM.map(m => (
+                  <button key={m.key} type="button" onClick={() => setRadiusProvider(m.key)}
+                    className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
+                      radiusProvider === m.key ? 'border-accent bg-accent/5 text-accent' : 'border-border text-muted-foreground hover:border-accent/40'
+                    }`}>
+                    {m.label}
                   </button>
+                ))}
+                {unavailablePM.map(m => (
+                  <button key={m.key} type="button" disabled
+                    className="flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed">
+                    <span>{m.label}</span><span className="text-[10px] ml-1">Bientôt</span>
+                  </button>
+                ))}
+              </div>
+            </SectionCard>
 
+            <SectionCard title="Numéro mobile money">
+              <Input
+                placeholder="+225 07 00 00 00 00"
+                value={radiusPhone}
+                onChange={e => setRadiusPhone(e.target.value)}
+                type="tel"
+                className="h-11"
+              />
+              <p className="text-sm text-muted-foreground mt-2">Le numéro associé à votre compte mobile money.</p>
+            </SectionCard>
+
+            {/* Total */}
+            <div className="rounded-2xl bg-white border border-gray-200 overflow-hidden">
+              <div className="px-5 py-3">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Diffusion — {nationalMode ? 'Nationale' : `${sliderKm} km`}</span>
+                  <span className="font-semibold text-foreground">{currentRadiusPrice.toLocaleString('fr-FR')} FCFA</span>
                 </div>
-              </SectionCard>
+              </div>
+              <div className="border-t border-gray-200 px-5 py-3 flex items-center justify-between bg-gray-50">
+                <p className="font-semibold text-foreground">Total à payer</p>
+                <span className="text-lg font-bold text-foreground">{currentRadiusPrice.toLocaleString('fr-FR')} FCFA</span>
+              </div>
+            </div>
 
-              {/* Payment form — shown only after radius is chosen */}
-              {radiusChosen && (
-                <>
-                  <SectionCard title="Opérateur mobile money">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {availablePM.map(m => (
-                        <button key={m.key} type="button" onClick={() => setRadiusProvider(m.key)}
-                          className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
-                            radiusProvider === m.key ? 'border-accent bg-accent/5 text-accent' : 'border-border text-muted-foreground hover:border-accent/40'
-                          }`}>
-                          {m.label}
-                        </button>
-                      ))}
-                      {unavailablePM.map(m => (
-                        <button key={m.key} type="button" disabled
-                          className="flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed">
-                          <span>{m.label}</span><span className="text-[10px] ml-1">Bientôt</span>
-                        </button>
-                      ))}
-                    </div>
-                  </SectionCard>
-
-                  <SectionCard title="Numéro mobile money">
-                    <Input
-                      placeholder="+225 07 00 00 00 00"
-                      value={radiusPhone}
-                      onChange={e => setRadiusPhone(e.target.value)}
-                      type="tel"
-                      className="h-11"
-                    />
-                    <p className="text-sm text-muted-foreground mt-2">Le numéro associé à votre compte mobile money.</p>
-                  </SectionCard>
-
-                  {/* Total */}
-                  <div className="rounded-2xl bg-white border border-gray-200 overflow-hidden">
-                    <div className="px-5 py-3">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">Diffusion — {nationalMode ? 'Nationale' : `${sliderKm} km`}</span>
-                        <span className="font-semibold text-foreground">{currentRadiusPrice.toLocaleString('fr-FR')} FCFA</span>
-                      </div>
-                    </div>
-                    <div className="border-t border-gray-200 px-5 py-3 flex items-center justify-between bg-gray-50">
-                      <p className="font-semibold text-foreground">Total à payer</p>
-                      <span className="text-lg font-bold text-foreground">{currentRadiusPrice.toLocaleString('fr-FR')} FCFA</span>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              <div className="h-4" />
-            </>
-          );
-        })()}
+            <div className="h-4" />
+          </>
+        )}
 
         {/* ══ STEP 4 — VÉRIFICATION ════════════════════════════════════ */}
         {step === 4 && (
