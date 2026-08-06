@@ -1784,46 +1784,46 @@ export default function SellPage() {
                   <div className="rounded-2xl bg-white border border-gray-200 overflow-hidden">
                     <div className="px-5 py-3 space-y-2">
                       {fee !== undefined && (
-                        <div className="flex items-start justify-between text-sm gap-3">
+                        <div className="flex items-start justify-between text-xs gap-3">
                           {wantsManagedService ? (
                             <span className="text-muted-foreground flex-1">
                               Frais de publication ({formData.durationDays} jours)
-                              <span className="block text-xs text-emerald-700 font-medium mt-0.5">Offert — en attente de signature de procuration</span>
+                              <span className="block text-emerald-700 font-medium mt-0.5">Offert — en attente de signature de procuration</span>
                             </span>
                           ) : (
                             <span className="text-muted-foreground">Frais de publication ({formData.durationDays} jours)</span>
                           )}
                           {wantsManagedService ? (
-                            <span className="font-semibold text-muted-foreground line-through whitespace-nowrap">
+                            <span className="font-bold text-muted-foreground line-through whitespace-nowrap">
                               {fee === 0 ? 'Gratuit' : `${new Intl.NumberFormat('fr-FR').format(fee)} FCFA`}
                             </span>
                           ) : (
-                            <span className={`font-semibold whitespace-nowrap ${fee === 0 ? 'text-emerald-600' : 'text-foreground'}`}>
+                            <span className={`font-bold whitespace-nowrap ${fee === 0 ? 'text-emerald-600' : 'text-foreground'}`}>
                               {fee === 0 ? 'Gratuit' : `${new Intl.NumberFormat('fr-FR').format(fee)} FCFA`}
                             </span>
                           )}
                         </div>
                       )}
                       {wantsVehicleCheck && (
-                        <div className="flex items-center justify-between text-sm">
+                        <div className="flex items-center justify-between text-xs">
                           <span className="text-muted-foreground">Contrôle mécanique 18 points{inspectionDate && inspectionTime ? ` — ${new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} à ${inspectionTime}` : ''}</span>
-                          <span className="font-semibold text-foreground">{new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA</span>
+                          <span className="font-bold text-foreground">{new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA</span>
                         </div>
                       )}
                       {boostEnabled && Array.from(boostTypes).map(t => {
                         const opt = BOOST_OPTIONS.find(o => o.key === t)!;
                         const price = BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0;
                         return (
-                          <div key={t} className="flex items-center justify-between text-sm">
+                          <div key={t} className="flex items-center justify-between text-xs">
                             <span className="text-muted-foreground">Boost — {opt.label} · {boostDays} jours</span>
-                            <span className="font-semibold text-foreground">{new Intl.NumberFormat('fr-FR').format(price)} FCFA</span>
+                            <span className="font-bold text-foreground">{new Intl.NumberFormat('fr-FR').format(price)} FCFA</span>
                           </div>
                         );
                       })}
                     </div>
                     <div className="border-t border-gray-200 px-5 py-3 flex items-center justify-between bg-gray-50">
-                      <p className="font-semibold text-foreground">Total à payer</p>
-                      <span className="text-lg font-bold text-foreground">
+                      <p className="text-sm font-semibold text-foreground">Total à payer</p>
+                      <span className="text-sm font-bold text-foreground">
                         {grandTotal === 0 ? <span className="text-emerald-600">Gratuit</span> : `${new Intl.NumberFormat('fr-FR').format(grandTotal)} FCFA`}
                       </span>
                     </div>
