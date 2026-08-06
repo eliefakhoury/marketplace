@@ -959,7 +959,7 @@ export default function SellToDealerPage() {
                           <img
                             src={`${import.meta.env.BASE_URL}assets/${guideImg}`}
                             alt=""
-                            className="absolute inset-2 w-[calc(100%-1rem)] h-[calc(100%-1rem)] object-cover rounded-lg grayscale opacity-30 pointer-events-none"
+                            className="absolute inset-3 w-[calc(100%-1.5rem)] h-[calc(100%-1.5rem)] object-cover rounded-lg grayscale opacity-30 pointer-events-none"
                           />
                           {/* Camera icon — tap hint */}
                           <Camera className="relative z-10 w-4 h-4 text-gray-400 group-hover:text-accent transition-colors" />
