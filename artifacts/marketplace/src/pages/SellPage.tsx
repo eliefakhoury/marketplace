@@ -816,7 +816,7 @@ export default function SellPage() {
           : boostTypes.has('top_category') ? 'top_category'
           : 'sponsored_banner';
         const boostTotal    = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0), 0);
-        const publishingFee = feeMap[formData.durationDays] ?? 0;
+        const publishingFee = wantsManagedService ? 0 : (feeMap[formData.durationDays] ?? 0);
         const combinedTotal = boostTotal + publishingFee;
         initiateMobileMoney(
           { data: { listingId: listing.id, provider: boostProvider as any, phone: boostPhone.trim(), amount: combinedTotal, returnUrl: `${window.location.origin}/account?boost_pending=1`, featureType: featureType as any, durationDays: boostDays as any } },
@@ -1730,72 +1730,101 @@ export default function SellPage() {
               )}
 
               {/* Total summary — always shown; boost lines added when enabled */}
-              <div className="rounded-2xl bg-white border border-gray-200 overflow-hidden">
-                <div className="px-5 py-3 space-y-2">
-                  {fee !== undefined && (
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Frais de publication ({formData.durationDays} jours)</span>
-                      <span className={`font-semibold ${fee === 0 ? 'text-emerald-600' : 'text-foreground'}`}>
-                        {fee === 0 ? 'Gratuit' : `${new Intl.NumberFormat('fr-FR').format(fee)} FCFA`}
+              {(() => {
+                const effectiveFee = wantsManagedService ? 0 : (fee ?? 0);
+                const grandTotal   = effectiveFee + (boostEnabled ? boostTotal : 0) + (wantsVehicleCheck ? inspectionFee : 0);
+                return (
+                  <div className="rounded-2xl bg-white border border-gray-200 overflow-hidden">
+                    <div className="px-5 py-3 space-y-2">
+                      {fee !== undefined && (
+                        <div className="flex items-start justify-between text-sm gap-3">
+                          {wantsManagedService ? (
+                            <span className="text-muted-foreground flex-1">
+                              Frais de publication ({formData.durationDays} jours)
+                              <span className="block text-xs text-emerald-700 font-medium mt-0.5">Offert — en attente de signature de procuration</span>
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">Frais de publication ({formData.durationDays} jours)</span>
+                          )}
+                          {wantsManagedService ? (
+                            <span className="font-semibold text-muted-foreground line-through whitespace-nowrap">
+                              {fee === 0 ? 'Gratuit' : `${new Intl.NumberFormat('fr-FR').format(fee)} FCFA`}
+                            </span>
+                          ) : (
+                            <span className={`font-semibold whitespace-nowrap ${fee === 0 ? 'text-emerald-600' : 'text-foreground'}`}>
+                              {fee === 0 ? 'Gratuit' : `${new Intl.NumberFormat('fr-FR').format(fee)} FCFA`}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {wantsVehicleCheck && (
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-muted-foreground">Contrôle mécanique 18 points{inspectionDate && inspectionTime ? ` — ${new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} à ${inspectionTime}` : ''}</span>
+                          <span className="font-semibold text-foreground">{new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA</span>
+                        </div>
+                      )}
+                      {boostEnabled && Array.from(boostTypes).map(t => {
+                        const opt = BOOST_OPTIONS.find(o => o.key === t)!;
+                        const price = BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0;
+                        return (
+                          <div key={t} className="flex items-center justify-between text-sm">
+                            <span className="text-muted-foreground">Boost — {opt.label} · {boostDays} jours</span>
+                            <span className="font-semibold text-foreground">{new Intl.NumberFormat('fr-FR').format(price)} FCFA</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="border-t border-gray-200 px-5 py-3 flex items-center justify-between bg-gray-50">
+                      <p className="font-semibold text-foreground">Total à payer</p>
+                      <span className="text-lg font-bold text-foreground">
+                        {grandTotal === 0 ? <span className="text-emerald-600">Gratuit</span> : `${new Intl.NumberFormat('fr-FR').format(grandTotal)} FCFA`}
                       </span>
                     </div>
-                  )}
-                  {wantsVehicleCheck && (
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Contrôle mécanique 18 points{inspectionDate && inspectionTime ? ` — ${new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} à ${inspectionTime}` : ''}</span>
-                      <span className="font-semibold text-foreground">{new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA</span>
-                    </div>
-                  )}
-                  {boostEnabled && Array.from(boostTypes).map(t => {
-                    const opt = BOOST_OPTIONS.find(o => o.key === t)!;
-                    const price = BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0;
-                    return (
-                      <div key={t} className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">Boost — {opt.label} · {boostDays} jours</span>
-                        <span className="font-semibold text-foreground">{new Intl.NumberFormat('fr-FR').format(price)} FCFA</span>
+                    {wantsManagedService && (
+                      <div className="border-t border-emerald-100 px-5 py-3 bg-emerald-50 flex items-start gap-2 text-xs text-emerald-800">
+                        <svg className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-emerald-600" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20A10 10 0 0012 2z"/></svg>
+                        <span>Votre annonce ne sera pas publiée tant que la procuration n'aura pas été reçue et validée par notre équipe.</span>
                       </div>
-                    );
-                  })}
-                </div>
-                <div className="border-t border-gray-200 px-5 py-3 flex items-center justify-between bg-gray-50">
-                  <p className="font-semibold text-foreground">Total à payer</p>
-                  <span className="text-lg font-bold text-foreground">
-                    {new Intl.NumberFormat('fr-FR').format((fee ?? 0) + (boostEnabled ? boostTotal : 0) + (wantsVehicleCheck ? inspectionFee : 0))} FCFA
-                  </span>
-                </div>
-              </div>
+                    )}
+                  </div>
+                );
+              })()}
 
-              {/* Payment operator — always last before publish */}
-              <SectionCard title="Opérateur mobile money">
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {availablePM.map(m => (
-                    <button key={m.key} type="button" onClick={() => setBoostProvider(m.key)}
-                      className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
-                        boostProvider === m.key ? 'border-accent bg-accent/5 text-accent' : 'border-border text-muted-foreground hover:border-accent/40'
-                      }`}>
-                      {m.label}
-                    </button>
-                  ))}
-                  {unavailablePM.map(m => (
-                    <button key={m.key} type="button" disabled
-                      className="flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed">
-                      <span>{m.label}</span>
-                      <span className="text-[10px] ml-1">Bientôt</span>
-                    </button>
-                  ))}
-                </div>
-              </SectionCard>
+              {/* Payment operator — only shown when boost (or listing fee) requires mobile money */}
+              {boostEnabled && (
+                <>
+                  <SectionCard title="Opérateur mobile money">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {availablePM.map(m => (
+                        <button key={m.key} type="button" onClick={() => setBoostProvider(m.key)}
+                          className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
+                            boostProvider === m.key ? 'border-accent bg-accent/5 text-accent' : 'border-border text-muted-foreground hover:border-accent/40'
+                          }`}>
+                          {m.label}
+                        </button>
+                      ))}
+                      {unavailablePM.map(m => (
+                        <button key={m.key} type="button" disabled
+                          className="flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed">
+                          <span>{m.label}</span>
+                          <span className="text-[10px] ml-1">Bientôt</span>
+                        </button>
+                      ))}
+                    </div>
+                  </SectionCard>
 
-              <SectionCard title="Numéro mobile money">
-                <Input
-                  placeholder="+225 07 00 00 00 00"
-                  value={boostPhone}
-                  onChange={e => setBoostPhone(e.target.value)}
-                  type="tel"
-                  className="h-11"
-                />
-                <p className="text-sm text-muted-foreground mt-2">Le numéro associé à votre compte mobile money.</p>
-              </SectionCard>
+                  <SectionCard title="Numéro mobile money">
+                    <Input
+                      placeholder="+225 07 00 00 00 00"
+                      value={boostPhone}
+                      onChange={e => setBoostPhone(e.target.value)}
+                      type="tel"
+                      className="h-11"
+                    />
+                    <p className="text-sm text-muted-foreground mt-2">Le numéro associé à votre compte mobile money.</p>
+                  </SectionCard>
+                </>
+              )}
 
               {/* spacer so content clears the sticky nav */}
               <div className="h-4" />
