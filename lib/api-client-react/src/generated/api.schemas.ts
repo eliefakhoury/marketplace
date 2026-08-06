@@ -320,6 +320,8 @@ export interface ListingInput {
   fuelType?: ListingInputFuelType;
   /** Engine displacement in cc (e.g. "1600") — omit for electric vehicles */
   engineSize?: string | null;
+  /** Exterior color of the vehicle */
+  color?: string | null;
   description?: string;
   images?: string[];
   /** List of vehicle option codes */
@@ -384,6 +386,8 @@ export interface ListingUpdate {
   fuelType?: ListingUpdateFuelType;
   /** Engine displacement in cc (e.g. "1600") — omit for electric vehicles */
   engineSize?: string | null;
+  /** Exterior color of the vehicle */
+  color?: string | null;
   /** List of vehicle option codes */
   features?: string[];
   /** Payment methods the seller accepts */
