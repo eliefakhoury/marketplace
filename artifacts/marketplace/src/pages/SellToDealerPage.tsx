@@ -29,7 +29,7 @@ type SlotKind =
   | 'quarter-front-right' | 'quarter-front-left'
   | 'quarter-rear-right'  | 'quarter-rear-left'
   | 'profile-left' | 'profile-right'
-  | 'interior' | 'dashboard' | 'trunk' | 'engine' | 'front' | 'rear' | 'extra';
+  | 'interior' | 'dashboard' | 'trunk' | 'engine' | 'front' | 'rear' | 'interior-front' | 'interior-rear' | 'extra';
 
 // Individual guide photos for specific slots.  Add more entries as photos become available.
 // insetPx overrides the default 12 px inset (higher = smaller visible image).
@@ -51,8 +51,8 @@ const PHOTO_SLOTS: { label: string; kind: SlotKind }[] = [
   { label: '3/4 arrière gauche', kind: 'quarter-rear-left'   },
   { label: 'Vue de face',        kind: 'front'               },
   { label: 'Vue arrière',        kind: 'rear'                },
-  { label: '',                   kind: 'extra'               },
-  { label: '',                   kind: 'extra'               },
+  { label: 'Intérieur avant',    kind: 'interior-front'      },
+  { label: 'Intérieur arrière',  kind: 'interior-rear'       },
   { label: 'Intérieur avant',    kind: 'interior'            },
   { label: 'Tableau de bord',    kind: 'dashboard'           },
   { label: 'Coffre',             kind: 'trunk'               },
@@ -236,6 +236,8 @@ function CarSlotIcon({ kind }: { kind: SlotKind }) {
     case 'quarter-rear-left':    return <QuarterRearIcon flip />;
     case 'front':                return <Camera className="w-5 h-5 text-gray-300" />;
     case 'rear':                 return <Camera className="w-5 h-5 text-gray-300" />;
+    case 'interior-front':       return <Camera className="w-5 h-5 text-gray-300" />;
+    case 'interior-rear':        return <Camera className="w-5 h-5 text-gray-300" />;
     case 'extra':                return <ImagePlus className="w-5 h-5 text-gray-300" />;
   }
 }
