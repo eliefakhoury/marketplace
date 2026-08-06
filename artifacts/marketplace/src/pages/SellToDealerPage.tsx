@@ -32,9 +32,9 @@ type SlotKind =
   | 'interior' | 'dashboard' | 'trunk' | 'engine';
 
 // Individual guide photos for specific slots.  Add more entries as photos become available.
-const SLOT_IMAGE: Partial<Record<SlotKind, string>> = {
-  'quarter-front-right': 'slot-quarter-front-right-v2.jpg',
-  'quarter-front-left':  'slot-quarter-front-left.jpg',
+const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: string }>> = {
+  'quarter-front-right': { src: 'slot-quarter-front-right-v2.jpg' },
+  'quarter-front-left':  { src: 'slot-quarter-front-left.jpg', objectPosition: 'center calc(50% + 1px)' },
 };
 
 const PHOTO_SLOTS: { label: string; kind: SlotKind }[] = [
@@ -958,9 +958,10 @@ export default function SellToDealerPage() {
                         <>
                           {/* Ghost reference photo */}
                           <img
-                            src={`${import.meta.env.BASE_URL}assets/${guideImg}`}
+                            src={`${import.meta.env.BASE_URL}assets/${guideImg.src}`}
                             alt=""
                             className="absolute inset-3 w-[calc(100%-1.5rem)] h-[calc(100%-1.5rem)] object-cover rounded-lg grayscale opacity-30 pointer-events-none"
+                            style={guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : undefined}
                           />
                           {/* Camera icon — tap hint */}
                           <Camera className="relative z-10 w-4 h-4 text-gray-400 group-hover:text-accent transition-colors" />
