@@ -1784,11 +1784,11 @@ export default function SellPage() {
                   <div className="rounded-2xl bg-white border border-gray-200 overflow-hidden">
                     <div className="px-5 py-3 space-y-2">
                       {fee !== undefined && (
-                        <div className="flex items-start justify-between text-xs gap-3">
+                        <div className="flex items-start justify-between text-sm gap-3">
                           {wantsManagedService ? (
                             <span className="text-muted-foreground flex-1">
                               Frais de publication ({formData.durationDays} jours)
-                              <span className="block text-emerald-700 font-medium mt-0.5">Offert — en attente de signature de procuration</span>
+                              <span className="block text-xs text-emerald-700 font-medium mt-0.5">Offert — en attente de signature de procuration</span>
                             </span>
                           ) : (
                             <span className="text-muted-foreground">Frais de publication ({formData.durationDays} jours)</span>
@@ -1805,7 +1805,7 @@ export default function SellPage() {
                         </div>
                       )}
                       {wantsVehicleCheck && (
-                        <div className="flex items-center justify-between text-xs">
+                        <div className="flex items-center justify-between text-sm">
                           <span className="text-muted-foreground">Contrôle mécanique 18 points{inspectionDate && inspectionTime ? ` — ${new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} à ${inspectionTime}` : ''}</span>
                           <span className="font-bold text-foreground">{new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA</span>
                         </div>
@@ -1814,7 +1814,7 @@ export default function SellPage() {
                         const opt = BOOST_OPTIONS.find(o => o.key === t)!;
                         const price = BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0;
                         return (
-                          <div key={t} className="flex items-center justify-between text-xs">
+                          <div key={t} className="flex items-center justify-between text-sm">
                             <span className="text-muted-foreground">Boost — {opt.label} · {boostDays} jours</span>
                             <span className="font-bold text-foreground">{new Intl.NumberFormat('fr-FR').format(price)} FCFA</span>
                           </div>
