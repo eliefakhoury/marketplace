@@ -33,6 +33,10 @@ function getRouteInfo(path: string): RouteInfo | null {
  */
 const SELF_MANAGED = [
   '/dealer/marketplace',
+  '/sell/formulaire',
+  '/sell/concessionnaire',
+  '/sell/modifier/',
+  '/sell/boost/',
 ];
 
 export default function BackBar() {
