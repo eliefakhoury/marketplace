@@ -1674,7 +1674,7 @@ export default function SellPage() {
           return (
             <>
               {/* Enable-boost toggle card — hidden when concierge manages the listing */}
-              {!wantsManagedService && <div className={`rounded-2xl border-2 shadow-sm overflow-hidden transition-colors flex min-h-[220px] ${boostEnabled ? 'border-amber-400' : 'border-gray-200'}`}>
+              {!wantsManagedService && <div className={`rounded-2xl border-2 shadow-sm overflow-hidden transition-colors flex min-h-[220px] ${boostEnabled ? 'border-accent' : 'border-gray-200'}`}>
                 {/* Left image */}
                 <div className="w-52 flex-shrink-0 self-stretch">
                   <img
@@ -1687,19 +1687,19 @@ export default function SellPage() {
                 <button
                   type="button"
                   onClick={() => setBoostEnabled(v => !v)}
-                  className={`flex-1 p-8 text-left flex flex-col justify-center gap-5 transition-colors ${boostEnabled ? 'bg-amber-50' : 'bg-white hover:bg-amber-50/40'}`}
+                  className={`flex-1 p-8 text-left flex flex-col justify-center gap-5 transition-colors ${boostEnabled ? 'bg-accent/5' : 'bg-white hover:bg-gray-50'}`}
                 >
                   <div className="flex items-center gap-4">
-                    <div className={`w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 transition-colors ${boostEnabled ? 'bg-amber-400' : 'bg-gray-100'}`}>
-                      <Zap className={`w-5 h-5 ${boostEnabled ? 'text-white' : 'text-gray-400'}`} />
+                    <div className={`w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 transition-colors ${boostEnabled ? 'bg-accent' : 'bg-gray-100'}`}>
+                      <Zap className={`w-5 h-5 ${boostEnabled ? 'text-accent-foreground' : 'text-gray-400'}`} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className={`font-semibold ${boostEnabled ? 'text-amber-800' : 'text-foreground'}`}>
+                      <p className={`font-semibold ${boostEnabled ? 'text-accent' : 'text-foreground'}`}>
                         Booster mon annonce <span className="text-xs font-normal text-muted-foreground ml-1">— facultatif</span>
                       </p>
                       <p className="text-sm text-muted-foreground mt-0.5">Obtenez plus de vues grâce à une mise en avant payante.</p>
                     </div>
-                    <div className={`w-11 h-6 rounded-full flex-shrink-0 relative transition-colors ${boostEnabled ? 'bg-amber-600' : 'bg-gray-300'}`}>
+                    <div className={`w-11 h-6 rounded-full flex-shrink-0 relative transition-colors ${boostEnabled ? 'bg-accent' : 'bg-gray-300'}`}>
                       <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow-md transition-transform ${boostEnabled ? 'translate-x-5.5' : 'translate-x-0.5'}`} />
                     </div>
                   </div>
