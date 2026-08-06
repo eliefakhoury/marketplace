@@ -770,7 +770,8 @@ export default function SellPage() {
   const handleSubmit = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
     if (allUploading) { toast({ title: 'Upload en cours', description: 'Veuillez attendre la fin des uploads', variant: 'destructive' }); return; }
-    const needsPayment = boostEnabled || wantsVehicleCheck;
+    // Listing fee is always collected unless concierge waives it; inspection adds to the total
+    const needsPayment = !wantsManagedService || Boolean(wantsVehicleCheck);
     if (needsPayment && !boostProvider) { toast({ title: 'Opérateur requis', description: 'Choisissez votre opérateur mobile money.', variant: 'destructive' }); return; }
     if (needsPayment && !boostPhone.trim()) { toast({ title: 'Numéro requis', description: 'Entrez votre numéro mobile money.', variant: 'destructive' }); return; }
 
@@ -832,29 +833,40 @@ export default function SellPage() {
         setSubmitting(false);
       };
 
-      if (boostEnabled) {
-        // Derive single featureType from the selected set
+      if (wantsManagedService) {
+        if (wantsVehicleCheck) {
+          // Concierge: listing is free, pay inspection fee only
+          initiateMobileMoney(
+            { data: { listingId: listing.id, provider: boostProvider as any, phone: boostPhone.trim(), amount: inspectionFee, returnUrl: `${window.location.origin}/account?listing_pending=1`, featureType: 'inspection_fee' as any } as any },
+            { onSuccess: onPaymentSuccess, onError: onPaymentError },
+          );
+        } else {
+          // Concierge with no inspection — truly free
+          toast({ title: '🎉 Annonce soumise !', description: "Notre équipe la vérifie et vous notifiera dès qu'elle sera publiée.", duration: 6000 });
+          handleClose();
+          setLocation(`/listings/${listing.id}`);
+        }
+      } else if (boostEnabled) {
+        // Listing fee + boost + optional inspection
         const featureType: 'sponsored_banner' | 'top_category' | 'both_boosts' =
           boostTypes.has('sponsored_banner') && boostTypes.has('top_category') ? 'both_boosts'
           : boostTypes.has('top_category') ? 'top_category'
           : 'sponsored_banner';
         const boostTotal    = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0), 0);
-        const publishingFee = wantsManagedService ? 0 : (feeMap[formData.durationDays] ?? 0);
-        const combinedTotal = boostTotal + publishingFee + (wantsVehicleCheck ? inspectionFee : 0);
+        const combinedTotal = boostTotal + (feeMap[formData.durationDays] ?? 0) + (wantsVehicleCheck ? inspectionFee : 0);
         initiateMobileMoney(
           { data: { listingId: listing.id, provider: boostProvider as any, phone: boostPhone.trim(), amount: combinedTotal, returnUrl: `${window.location.origin}/account?boost_pending=1`, featureType: featureType as any, durationDays: boostDays as any, ...(wantsVehicleCheck ? { includeInspectionFee: true } : {}) } as any },
           { onSuccess: onPaymentSuccess, onError: onPaymentError },
         );
-      } else if (wantsVehicleCheck) {
-        // Inspection-only payment — no boost selected
+      } else {
+        // No boost — listing fee always due (+ inspection if selected)
+        // Omitting featureType → backend defaults to listing_fee
+        const listingFee    = feeMap[formData.durationDays] ?? 0;
+        const combinedTotal = listingFee + (wantsVehicleCheck ? inspectionFee : 0);
         initiateMobileMoney(
-          { data: { listingId: listing.id, provider: boostProvider as any, phone: boostPhone.trim(), amount: inspectionFee, returnUrl: `${window.location.origin}/account?listing_pending=1`, featureType: 'inspection_fee' as any } as any },
+          { data: { listingId: listing.id, provider: boostProvider as any, phone: boostPhone.trim(), amount: combinedTotal, returnUrl: `${window.location.origin}/account?listing_pending=1`, ...(wantsVehicleCheck ? { includeInspectionFee: true } : {}) } as any },
           { onSuccess: onPaymentSuccess, onError: onPaymentError },
         );
-      } else {
-        toast({ title: '🎉 Annonce soumise !', description: "Notre équipe la vérifie et vous notifiera dès qu'elle sera publiée.", duration: 6000 });
-        handleClose();
-        setLocation(`/listings/${listing.id}`);
       }
     } catch {
       toast({ title: 'Erreur', description: "Impossible de créer l'annonce", variant: 'destructive' });
@@ -1755,12 +1767,8 @@ export default function SellPage() {
               {/* Total summary — always shown; boost lines added when enabled */}
               {(() => {
                 const effectiveFee = wantsManagedService ? 0 : (fee ?? 0);
-                // Mirror handleSubmit's payment paths: listing fee only charged with a boost
-                const grandTotal = boostEnabled
-                  ? effectiveFee + boostTotal + (wantsVehicleCheck ? inspectionFee : 0)
-                  : wantsVehicleCheck
-                    ? inspectionFee
-                    : 0;
+                // Listing fee is always collected (unless concierge waives it)
+                const grandTotal = effectiveFee + (boostEnabled ? boostTotal : 0) + (wantsVehicleCheck ? inspectionFee : 0);
                 return (
                   <div className="rounded-2xl bg-white border border-gray-200 overflow-hidden">
                     <div className="px-5 py-3 space-y-2">
@@ -1819,7 +1827,7 @@ export default function SellPage() {
               })()}
 
               {/* Payment operator — shown whenever a mobile money charge is needed */}
-              {(boostEnabled || wantsVehicleCheck) && (
+              {(!wantsManagedService || Boolean(wantsVehicleCheck)) && (
                 <>
                   <SectionCard title="Opérateur mobile money">
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -1894,15 +1902,8 @@ export default function SellPage() {
             const effectiveBoost = boostEnabled && !wantsManagedService;
             const effectiveFee   = wantsManagedService ? 0 : (fee ?? 0);
             const boostTotal6    = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[boostDays as 7|15|30] ?? 0), 0);
-            // Mirror handleSubmit's three payment paths exactly:
-            //  1. boost → listing fee + boost + optional inspection
-            //  2. inspection-only → just inspection fee (listing fee not charged separately)
-            //  3. nothing → 0
-            const totalDue = effectiveBoost
-              ? effectiveFee + boostTotal6 + (wantsVehicleCheck ? inspectionFee : 0)
-              : wantsVehicleCheck
-                ? inspectionFee
-                : 0;
+            // Listing fee always collected unless concierge waives it
+            const totalDue = effectiveFee + (effectiveBoost ? boostTotal6 : 0) + (wantsVehicleCheck ? inspectionFee : 0);
             const fmtXOF = (n: number) => new Intl.NumberFormat('fr-FR').format(n);
             const label = (submitting || boostPending)
               ? <><Loader2 className="w-4 h-4 animate-spin" /> {effectiveBoost ? 'Redirection vers le paiement…' : 'Publication en cours…'}</>
