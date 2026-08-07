@@ -39,7 +39,7 @@ const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: strin
   'interior-rear':       { src: 'slot-interior-rear.jpg' },
   'quarter-rear-left':   { src: 'slot-quarter-rear-left.jpg', objectPosition: 'center calc(50% + 6px)' },
   'profile-left':        { src: 'slot-profile-left-diagram-v3.png', insetPx: 2, objectFit: 'contain', objectPosition: 'center calc(50% + 8px)', wizardScale: 1.35, gridScale: 1.2, opacity: 58, hideLabel: true },
-  'profile-right':       { src: 'slot-profile-right-diagram-v2.png', insetPx: 2, objectFit: 'contain', objectPosition: 'center calc(50% + 8px)', wizardScale: 1.35, gridScale: 1.2, opacity: 72, hideLabel: true },
+  'profile-right':       { src: 'slot-profile-right-diagram-v3.png', insetPx: 2, objectFit: 'contain', objectPosition: 'center calc(50% + 8px)', wizardScale: 1.35, gridScale: 1.2, opacity: 58, hideLabel: true },
   'quarter-rear-right':  { src: 'slot-quarter-rear-right.jpg', objectPosition: 'center calc(50% + 9px)', insetPx: 14 },
 };
 
