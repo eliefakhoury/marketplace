@@ -28,7 +28,22 @@ type SlotKind =
 // insetPx overrides the default 12 px inset (higher = smaller visible image).
 const SLOT_IMG_V = 12; // bump to bust browser cache on ghost images
 
-const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: string; insetPx?: number; objectFit?: 'cover' | 'contain'; wizardScale?: number; gridScale?: number; opacity?: number; hideLabel?: boolean }>> = {
+const SLOT_IMAGE: Partial<Record<SlotKind, {
+  src: string;
+  objectPosition?: string;
+  insetPx?: number;
+  objectFit?: 'cover' | 'contain';
+  wizardScale?: number;
+  gridScale?: number;
+  opacity?: number;
+  hideLabel?: boolean;
+  /** Separate camera-icon image to composite over the car diagram */
+  cameraIconSrc?: string;
+  /** Icon width as % of the slot's width (default 20) */
+  cameraIconSize?: number;
+  /** Distance from bottom of slot in px (default 6) */
+  cameraIconBottom?: number;
+}>> = {
   'quarter-front-right': { src: 'slot-qfr-v2.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 10px)', wizardScale: 1.35, gridScale: 1.25, opacity: 68, hideLabel: true },
   'quarter-front-left':  { src: 'slot-qfl-v5.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 10px)', wizardScale: 1.35, gridScale: 1.25, opacity: 68, hideLabel: true },
   'profile-left':        { src: 'slot-profile-left-v5.jpg', insetPx: 2, objectFit: 'contain', objectPosition: 'center calc(50% + 16px)', wizardScale: 1.35, gridScale: 0.88, opacity: 58, hideLabel: true },
@@ -1393,7 +1408,21 @@ export default function SellPage() {
                                 ...(guideImg.gridScale ? { transform: `scale(${guideImg.gridScale})` } : {}),
                                 opacity: (guideImg.opacity ?? 45) / 100,
                               }} />
-                            <Camera className={`z-10 w-4 h-4 text-gray-400 group-hover:text-gray-500 transition-colors ${guideImg.hideLabel ? 'absolute top-1.5 right-1.5' : 'relative'}`} />
+                            {guideImg.cameraIconSrc ? (
+                              <img
+                                src={`${import.meta.env.BASE_URL}assets/${guideImg.cameraIconSrc}?v=${SLOT_IMG_V}`}
+                                alt=""
+                                className="absolute z-10 pointer-events-none"
+                                style={{
+                                  width: `${guideImg.cameraIconSize ?? 20}%`,
+                                  bottom: `${guideImg.cameraIconBottom ?? 6}px`,
+                                  left: '50%',
+                                  transform: 'translateX(-50%)',
+                                }}
+                              />
+                            ) : (
+                              <Camera className={`z-10 w-4 h-4 text-gray-400 group-hover:text-gray-500 transition-colors ${guideImg.hideLabel ? 'absolute top-1.5 right-1.5' : 'relative'}`} />
+                            )}
                             {!guideImg.hideLabel && <span className="relative z-10 text-[8.5px] font-medium text-gray-500 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">{slot.label}</span>}
                           </>
                         ) : (
