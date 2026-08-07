@@ -1237,7 +1237,7 @@ export default function SellPage() {
                     {/* Main wizard area */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                       {/* Left — guide image */}
-                      <div className="aspect-video sm:aspect-square rounded-2xl overflow-hidden bg-gray-100 flex items-center justify-center">
+                      <div className="aspect-video sm:aspect-square rounded-2xl overflow-hidden bg-[#F9FAFB] flex items-center justify-center">
                         {isVideoStep ? (
                           <div key="video" className="wizard-guide-fade flex flex-col items-center gap-3 text-gray-400">
                             <div className="w-16 h-16 rounded-full bg-gray-200 flex items-center justify-center">
@@ -1250,7 +1250,7 @@ export default function SellPage() {
                             key={wizardSlot}
                             src={`${import.meta.env.BASE_URL}assets/${guideImg.src}?v=${SLOT_IMG_V}`}
                             alt={slot!.label}
-                            className={`wizard-guide-fade w-full h-full ${guideImg.objectFit === 'contain' ? 'object-contain p-2' : 'object-cover'}`}
+                            className={`wizard-guide-fade w-full h-full ${guideImg.objectFit === 'contain' ? 'object-contain' : 'object-cover'}`}
                             style={{
                               ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
                               ...(guideImg.wizardScale ? { transform: `scale(${guideImg.wizardScale})` } : {}),
