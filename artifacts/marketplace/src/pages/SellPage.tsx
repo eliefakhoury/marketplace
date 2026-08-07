@@ -69,12 +69,12 @@ const PHOTO_SLOTS: { label: string; kind: SlotKind; hint: string }[] = [
   { label: '3/4 arrière gauche', kind: 'quarter-rear-left',   hint: "Depuis l'arrière, légèrement sur la gauche" },
   { label: 'Vue de face',        kind: 'front',               hint: "Face avant du véhicule, bien centré" },
   { label: 'Vue arrière',        kind: 'rear',                hint: "Face arrière du véhicule, bien centré" },
-  { label: 'Intérieur avant',    kind: 'interior-front',      hint: "Sièges avant photographiés depuis les sièges arrière" },
-  { label: 'Intérieur arrière',  kind: 'interior-rear',       hint: "Sièges arrière depuis la porte ouverte" },
-  { label: 'Habitacle',          kind: 'interior',            hint: "Vue de l'habitacle depuis le siège conducteur" },
-  { label: 'Tableau de bord',    kind: 'dashboard',           hint: "Tableau de bord complet, compteur visible" },
   { label: 'Coffre',             kind: 'trunk',               hint: "Coffre ouvert, vide de préférence" },
   { label: 'Moteur',             kind: 'engine',              hint: "Capot ouvert, compartiment moteur bien visible" },
+  { label: 'Habitacle',          kind: 'interior',            hint: "Vue de l'habitacle depuis le siège conducteur" },
+  { label: 'Tableau de bord',    kind: 'dashboard',           hint: "Tableau de bord complet, compteur visible" },
+  { label: 'Intérieur avant',    kind: 'interior-front',      hint: "Sièges avant photographiés depuis les sièges arrière" },
+  { label: 'Intérieur arrière',  kind: 'interior-rear',       hint: "Sièges arrière depuis la porte ouverte" },
 ];
 
 
