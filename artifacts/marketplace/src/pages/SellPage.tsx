@@ -44,9 +44,6 @@ const SLOT_IMAGE: Partial<Record<SlotKind, {
   /** Distance from bottom of slot in px (default 6) */
   cameraIconBottom?: number;
 }>> = {
-  'quarter-front-right': { src: 'slot-qfr-v2.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 10px)', wizardScale: 1.35, gridScale: 1.25, opacity: 68, hideLabel: true },
-  'quarter-front-left':  { src: 'slot-qfl-v5.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 10px)', wizardScale: 1.35, gridScale: 1.25, opacity: 68, hideLabel: true },
-  'profile-left':        { src: 'slot-profile-left-v5.jpg', insetPx: 2, objectFit: 'contain', objectPosition: 'center calc(50% + 16px)', wizardScale: 1.35, gridScale: 0.88, opacity: 58, hideLabel: true },
   'front':               { src: 'slot-vue-de-face-v2.jpg' },
   'rear':                { src: 'slot-vue-arriere.jpg', insetPx: 16 },
   'interior':            { src: 'slot-front.jpg' },
