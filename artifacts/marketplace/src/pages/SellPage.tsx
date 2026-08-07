@@ -26,6 +26,8 @@ type SlotKind =
 
 // Individual guide photos for specific slots.  Add more entries as photos become available.
 // insetPx overrides the default 12 px inset (higher = smaller visible image).
+const SLOT_IMG_V = 5; // bump to bust browser cache on ghost images
+
 const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: string; insetPx?: number; objectFit?: 'cover' | 'contain'; wizardScale?: number; gridScale?: number; opacity?: number; hideLabel?: boolean }>> = {
   'quarter-front-right': { src: 'slot-quarter-front-right-diagram.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 10px)', wizardScale: 1.35, gridScale: 1.2, hideLabel: true },
   'quarter-front-left':  { src: 'slot-qfl-v4.png', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 10px)', wizardScale: 1.35, gridScale: 1.2, hideLabel: true },
@@ -1228,7 +1230,7 @@ export default function SellPage() {
                           </div>
                         ) : guideImg ? (
                           <img
-                            src={`${import.meta.env.BASE_URL}assets/${guideImg.src}`}
+                            src={`${import.meta.env.BASE_URL}assets/${guideImg.src}?v=${SLOT_IMG_V}`}
                             alt={slot!.label}
                             className={`w-full h-full ${guideImg.objectFit === 'contain' ? 'object-contain p-2' : 'object-cover'}`}
                             style={{
@@ -1382,7 +1384,7 @@ export default function SellPage() {
                         className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-400 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100 transition-colors group relative overflow-hidden">
                         {guideImg ? (
                           <>
-                            <img src={`${import.meta.env.BASE_URL}assets/${guideImg.src}`} alt=""
+                            <img src={`${import.meta.env.BASE_URL}assets/${guideImg.src}?v=${SLOT_IMG_V}`} alt=""
                               className={`absolute ${guideImg.objectFit === 'contain' ? 'object-contain' : 'object-cover'} rounded-lg grayscale pointer-events-none`}
                               style={{
                                 inset: `${guideImg.insetPx ?? 12}px`,
