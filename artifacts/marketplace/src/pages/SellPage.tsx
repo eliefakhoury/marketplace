@@ -1379,8 +1379,7 @@ export default function SellPage() {
                     const guideImg = SLOT_IMAGE[slot.kind];
                     return (
                       <button key={`slot-${i}`} type="button" onClick={() => imageInputRef.current?.click()}
-                        className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-400 flex flex-col items-center justify-center gap-1 transition-colors group relative overflow-hidden"
-                       style={guideImg?.objectFit === 'contain' ? { backgroundColor: '#F1F3F2' } : { backgroundColor: '#f9fafb' }}>
+                        className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-400 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100 transition-colors group relative overflow-hidden">
                         {guideImg ? (
                           <>
                             <img src={`${import.meta.env.BASE_URL}assets/${guideImg.src}`} alt=""
