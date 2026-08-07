@@ -70,8 +70,8 @@ const PHOTO_SLOTS: { label: string; kind: SlotKind; hint: string }[] = [
   { label: '3/4 arrière gauche', kind: 'quarter-rear-left',   hint: "Depuis l'arrière, légèrement sur la gauche" },
   { label: 'Profil gauche',      kind: 'profile-left',        hint: "Côté gauche entier, voiture bien dans le cadre" },
   { label: '3/4 avant gauche',   kind: 'quarter-front-left',  hint: "Même angle côté gauche, légèrement en diagonale" },
-  { label: 'Moteur',             kind: 'engine',              hint: "Capot ouvert — vous êtes déjà à l'avant" },
   { label: 'Vue de face',        kind: 'front',               hint: "Face avant du véhicule, bien centré" },
+  { label: 'Moteur',             kind: 'engine',              hint: "Capot ouvert, compartiment moteur bien visible" },
   // — Interior —
   { label: 'Tableau de bord',    kind: 'dashboard',           hint: "Tableau de bord complet, compteur visible" },
   { label: 'Habitacle',          kind: 'interior',            hint: "Vue de l'habitacle depuis le siège conducteur" },
