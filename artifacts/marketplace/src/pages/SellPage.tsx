@@ -1379,11 +1379,12 @@ export default function SellPage() {
                     const guideImg = SLOT_IMAGE[slot.kind];
                     return (
                       <button key={`slot-${i}`} type="button" onClick={() => imageInputRef.current?.click()}
-                        className={`aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-400 flex flex-col items-center justify-center gap-1 ${guideImg?.objectFit === 'contain' ? 'bg-white hover:bg-gray-50' : 'bg-gray-50 hover:bg-gray-100'} transition-colors group relative overflow-hidden`}>
+                        className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-400 flex flex-col items-center justify-center gap-1 transition-colors group relative overflow-hidden"
+                       style={guideImg?.objectFit === 'contain' ? { backgroundColor: '#F1F3F2' } : { backgroundColor: '#f9fafb' }}>
                         {guideImg ? (
                           <>
                             <img src={`${import.meta.env.BASE_URL}assets/${guideImg.src}`} alt=""
-                              className={`absolute ${guideImg.objectFit === 'contain' ? 'object-contain mix-blend-multiply' : 'object-cover'} rounded-lg grayscale opacity-45 pointer-events-none`}
+                              className={`absolute ${guideImg.objectFit === 'contain' ? 'object-contain' : 'object-cover'} rounded-lg grayscale opacity-45 pointer-events-none`}
                               style={{
                                 inset: `${guideImg.insetPx ?? 12}px`,
                                 width: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
