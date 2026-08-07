@@ -1309,24 +1309,16 @@ export default function SellPage() {
                             <button
                               type="button"
                               onClick={() => wizardCameraInputRef.current?.click()}
-                              className="flex-1 border-2 border-dashed border-gray-400 hover:border-gray-600 rounded-xl flex items-center justify-center gap-3 px-4 py-4 transition-colors hover:bg-gray-50 group"
+                              className="flex-1 border-2 border-dashed border-gray-400 hover:border-gray-600 rounded-xl flex items-center justify-center transition-colors hover:bg-gray-50 group"
                             >
-                              <Camera className="w-6 h-6 text-gray-400 group-hover:text-gray-600 transition-colors shrink-0" />
-                              <div className="text-left">
-                                <div className="text-sm font-medium text-gray-700 group-hover:text-gray-900 transition-colors">Prendre une photo</div>
-                                <div className="text-xs text-gray-400">Ouvrir la caméra</div>
-                              </div>
+                              <Camera className="w-6 h-6 text-gray-400 group-hover:text-gray-600 transition-colors" />
                             </button>
                             <button
                               type="button"
                               onClick={() => wizardImageInputRef.current?.click()}
-                              className="flex-1 border-2 border-dashed border-gray-400 hover:border-gray-600 rounded-xl flex items-center justify-center gap-3 px-4 py-4 transition-colors hover:bg-gray-50 group"
+                              className="flex-1 border-2 border-dashed border-gray-400 hover:border-gray-600 rounded-xl flex items-center justify-center transition-colors hover:bg-gray-50 group"
                             >
-                              <ImageIcon className="w-6 h-6 text-gray-400 group-hover:text-gray-600 transition-colors shrink-0" />
-                              <div className="text-left">
-                                <div className="text-sm font-medium text-gray-700 group-hover:text-gray-900 transition-colors">Choisir une photo</div>
-                                <div className="text-xs text-gray-400">Depuis la galerie</div>
-                              </div>
+                              <ImageIcon className="w-6 h-6 text-gray-400 group-hover:text-gray-600 transition-colors" />
                             </button>
                           </div>
                         )}
