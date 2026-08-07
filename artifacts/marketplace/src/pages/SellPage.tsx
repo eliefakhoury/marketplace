@@ -1383,7 +1383,7 @@ export default function SellPage() {
                         {guideImg ? (
                           <>
                             <img src={`${import.meta.env.BASE_URL}assets/${guideImg.src}`} alt=""
-                              className={`absolute ${guideImg.objectFit === 'contain' ? 'object-contain' : 'object-cover'} rounded-lg grayscale opacity-45 pointer-events-none`}
+                              className={`absolute ${guideImg.objectFit === 'contain' ? 'object-contain mix-blend-multiply' : 'object-cover'} rounded-lg grayscale opacity-45 pointer-events-none`}
                               style={{
                                 inset: `${guideImg.insetPx ?? 12}px`,
                                 width: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
