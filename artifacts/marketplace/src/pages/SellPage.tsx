@@ -26,7 +26,7 @@ type SlotKind =
 
 // Individual guide photos for specific slots.  Add more entries as photos become available.
 // insetPx overrides the default 12 px inset (higher = smaller visible image).
-const SLOT_IMG_V = 31; // bump to bust browser cache on ghost images
+const SLOT_IMG_V = 32; // bump to bust browser cache on ghost images
 
 const SLOT_IMAGE: Partial<Record<SlotKind, {
   src: string;
@@ -46,8 +46,8 @@ const SLOT_IMAGE: Partial<Record<SlotKind, {
 }>> = {
   'quarter-front-right': { src: 'slot-qfr-v4.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
   'quarter-front-left':  { src: 'slot-qfl-v7.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'profile-left':        { src: 'slot-profile-left-v7.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'profile-right':       { src: 'slot-profile-right-v7.jpg',insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'profile-left':        { src: 'slot-profile-left-v7.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.9, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'profile-right':       { src: 'slot-profile-right-v7.jpg',insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.9, gridScale: 1.1, opacity: 68, hideLabel: true },
   'quarter-rear-right':  { src: 'slot-qrr-v2.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
   'quarter-rear-left':   { src: 'slot-qrl-v2.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
   'front':               { src: 'slot-front-v5.jpg',        insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
@@ -61,18 +61,21 @@ const SLOT_IMAGE: Partial<Record<SlotKind, {
 };
 
 const PHOTO_SLOTS: { label: string; kind: SlotKind; hint: string }[] = [
+  // — Exterior 360° walk-around (clockwise from front-right) —
   { label: '3/4 avant droit',    kind: 'quarter-front-right', hint: "Placez-vous à l'avant droit, légèrement en diagonale" },
-  { label: '3/4 avant gauche',   kind: 'quarter-front-left',  hint: "Même angle côté gauche, légèrement en diagonale" },
-  { label: 'Profil gauche',      kind: 'profile-left',        hint: "Côté gauche entier, voiture bien dans le cadre" },
   { label: 'Profil droit',       kind: 'profile-right',       hint: "Côté droit entier, voiture bien dans le cadre" },
   { label: '3/4 arrière droit',  kind: 'quarter-rear-right',  hint: "Depuis l'arrière, légèrement sur la droite" },
-  { label: '3/4 arrière gauche', kind: 'quarter-rear-left',   hint: "Depuis l'arrière, légèrement sur la gauche" },
-  { label: 'Vue de face',        kind: 'front',               hint: "Face avant du véhicule, bien centré" },
   { label: 'Vue arrière',        kind: 'rear',                hint: "Face arrière du véhicule, bien centré" },
-  { label: 'Coffre',             kind: 'trunk',               hint: "Coffre ouvert, vide de préférence" },
+  { label: '3/4 arrière gauche', kind: 'quarter-rear-left',   hint: "Depuis l'arrière, légèrement sur la gauche" },
+  { label: 'Profil gauche',      kind: 'profile-left',        hint: "Côté gauche entier, voiture bien dans le cadre" },
+  { label: '3/4 avant gauche',   kind: 'quarter-front-left',  hint: "Même angle côté gauche, légèrement en diagonale" },
+  { label: 'Vue de face',        kind: 'front',               hint: "Face avant du véhicule, bien centré" },
+  // — Under the bonnet & boot —
   { label: 'Moteur',             kind: 'engine',              hint: "Capot ouvert, compartiment moteur bien visible" },
-  { label: 'Habitacle',          kind: 'interior',            hint: "Vue de l'habitacle depuis le siège conducteur" },
+  { label: 'Coffre',             kind: 'trunk',               hint: "Coffre ouvert, vide de préférence" },
+  // — Interior —
   { label: 'Tableau de bord',    kind: 'dashboard',           hint: "Tableau de bord complet, compteur visible" },
+  { label: 'Habitacle',          kind: 'interior',            hint: "Vue de l'habitacle depuis le siège conducteur" },
   { label: 'Intérieur avant',    kind: 'interior-front',      hint: "Sièges avant photographiés depuis les sièges arrière" },
   { label: 'Intérieur arrière',  kind: 'interior-rear',       hint: "Sièges arrière depuis la porte ouverte" },
 ];

@@ -8,3 +8,4 @@
 - [API body vs DB schema drift](api-db-schema-drift.md) — new field needs wiring in OpenAPI spec, DB schema column, AND route .values()/.set(); missing any one silently discards the field
 - [express-rate-limit IPv6 keyGenerator](rate-limit-ipv6.md) — use `ipKeyGenerator` helper from express-rate-limit when falling back to IP; plain `req.ip` triggers ERR_ERL_KEY_GEN_IPV6 validation error at startup
 - [Full-system audit 2026-08](system-audit-2026-08.md) — 30+ DB indexes added across all tables; rate limiting on OTP; ErrorBoundary; admin role gate; draft preserve on message send; PII logging removed from idAnalyzer; dev CAS race fixed
+- [Photo slot diagram system](slot-image-diagram-system.md) — SLOT_IMAGE/SLOT_IMG_V pattern; profile views need wizardScale:1.9 (not 1.35) to match 3/4 views; background fix command; mirror-flip recipe
