@@ -26,9 +26,9 @@ type SlotKind =
 
 // Individual guide photos for specific slots.  Add more entries as photos become available.
 // insetPx overrides the default 12 px inset (higher = smaller visible image).
-const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: string; insetPx?: number; objectFit?: 'cover' | 'contain'; wizardScale?: number; hideLabel?: boolean }>> = {
-  'quarter-front-right': { src: 'slot-quarter-front-right-diagram.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 10px)', wizardScale: 1.35, hideLabel: true },
-  'quarter-front-left':  { src: 'slot-qfl-v3.png', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 10px)', wizardScale: 1.35, hideLabel: true },
+const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: string; insetPx?: number; objectFit?: 'cover' | 'contain'; wizardScale?: number; gridScale?: number; hideLabel?: boolean }>> = {
+  'quarter-front-right': { src: 'slot-quarter-front-right-diagram.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 10px)', wizardScale: 1.35, gridScale: 1.2, hideLabel: true },
+  'quarter-front-left':  { src: 'slot-qfl-v3.png', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 10px)', wizardScale: 1.35, gridScale: 1.2, hideLabel: true },
   'front':               { src: 'slot-vue-de-face-v2.jpg' },
   'rear':                { src: 'slot-vue-arriere.jpg', insetPx: 16 },
   'interior':            { src: 'slot-front.jpg' },
@@ -38,7 +38,7 @@ const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: strin
   'interior-front':      { src: 'slot-rear.jpg' },
   'interior-rear':       { src: 'slot-interior-rear.jpg' },
   'quarter-rear-left':   { src: 'slot-quarter-rear-left.jpg', objectPosition: 'center calc(50% + 6px)' },
-  'profile-left':        { src: 'slot-profile-left-diagram.png', insetPx: 2, objectFit: 'contain', wizardScale: 1.35, hideLabel: true },
+  'profile-left':        { src: 'slot-profile-left-diagram.png', insetPx: 2, objectFit: 'contain', wizardScale: 1.35, gridScale: 1.2, hideLabel: true },
   'profile-right':       { src: 'slot-profile-right.jpg', objectPosition: 'center calc(50% + 4px)' },
   'quarter-rear-right':  { src: 'slot-quarter-rear-right.jpg', objectPosition: 'center calc(50% + 9px)', insetPx: 14 },
 };
@@ -1389,6 +1389,7 @@ export default function SellPage() {
                                 width: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
                                 height: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
                                 ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
+                                ...(guideImg.gridScale ? { transform: `scale(${guideImg.gridScale})` } : {}),
                               }} />
                             <Camera className={`z-10 w-4 h-4 text-gray-400 group-hover:text-gray-500 transition-colors ${guideImg.hideLabel ? 'absolute top-1.5 right-1.5' : 'relative'}`} />
                             {!guideImg.hideLabel && <span className="relative z-10 text-[8.5px] font-medium text-gray-500 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">{slot.label}</span>}
