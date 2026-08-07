@@ -26,7 +26,7 @@ type SlotKind =
 
 // Individual guide photos for specific slots.  Add more entries as photos become available.
 // insetPx overrides the default 12 px inset (higher = smaller visible image).
-const SLOT_IMG_V = 14; // bump to bust browser cache on ghost images
+const SLOT_IMG_V = 15; // bump to bust browser cache on ghost images
 
 const SLOT_IMAGE: Partial<Record<SlotKind, {
   src: string;
@@ -46,6 +46,7 @@ const SLOT_IMAGE: Partial<Record<SlotKind, {
 }>> = {
   'quarter-front-right': { src: 'slot-qfr-v3.jpg', insetPx: 0, objectFit: 'contain', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
   'quarter-front-left':  { src: 'slot-qfl-v6.jpg', insetPx: 0, objectFit: 'contain', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'profile-left':        { src: 'slot-profile-left-v6.jpg', insetPx: 0, objectFit: 'contain', wizardScale: 1.35, gridScale: 0.95, opacity: 68, hideLabel: true },
   'front':               { src: 'slot-vue-de-face-v2.jpg' },
   'rear':                { src: 'slot-vue-arriere.jpg', insetPx: 16 },
   'interior':            { src: 'slot-front.jpg' },
