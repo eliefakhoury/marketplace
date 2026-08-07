@@ -26,8 +26,8 @@ type SlotKind =
 
 // Individual guide photos for specific slots.  Add more entries as photos become available.
 // insetPx overrides the default 12 px inset (higher = smaller visible image).
-const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: string; insetPx?: number; objectFit?: 'cover' | 'contain' }>> = {
-  'quarter-front-right': { src: 'slot-quarter-front-right-diagram.jpg', insetPx: 14, objectFit: 'contain', objectPosition: 'center calc(50% + 8px)' },
+const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: string; insetPx?: number; objectFit?: 'cover' | 'contain'; wizardScale?: number }>> = {
+  'quarter-front-right': { src: 'slot-quarter-front-right-diagram.jpg', insetPx: 14, objectFit: 'contain', objectPosition: 'center calc(50% + 8px)', wizardScale: 1.35 },
   'quarter-front-left':  { src: 'slot-quarter-front-left.jpg', objectPosition: 'center calc(50% + 1px)' },
   'front':               { src: 'slot-vue-de-face-v2.jpg' },
   'rear':                { src: 'slot-vue-arriere.jpg', insetPx: 16 },
@@ -1231,7 +1231,10 @@ export default function SellPage() {
                             src={`${import.meta.env.BASE_URL}assets/${guideImg.src}`}
                             alt={slot!.label}
                             className={`w-full h-full ${guideImg.objectFit === 'contain' ? 'object-contain p-2' : 'object-cover'}`}
-                            style={guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}}
+                            style={{
+                              ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
+                              ...(guideImg.wizardScale ? { transform: `scale(${guideImg.wizardScale})` } : {}),
+                            }}
                           />
                         ) : (
                           <div className="flex flex-col items-center gap-2 text-gray-400 p-6">
