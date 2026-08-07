@@ -1237,7 +1237,7 @@ export default function SellPage() {
                     {/* Main wizard area */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                       {/* Left — guide image */}
-                      <div className="aspect-video sm:aspect-square rounded-2xl overflow-hidden bg-[#F9FAFB] flex items-center justify-center">
+                      <div className="aspect-video sm:aspect-square rounded-2xl overflow-hidden bg-[#F9FAFB] border border-gray-200 flex items-center justify-center">
                         {isVideoStep ? (
                           <div key="video" className="wizard-guide-fade flex flex-col items-center gap-3 text-gray-400">
                             <div className="w-16 h-16 rounded-full bg-gray-200 flex items-center justify-center">
