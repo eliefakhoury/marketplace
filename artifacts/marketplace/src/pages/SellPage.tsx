@@ -26,7 +26,7 @@ type SlotKind =
 
 // Individual guide photos for specific slots.  Add more entries as photos become available.
 // insetPx overrides the default 12 px inset (higher = smaller visible image).
-const SLOT_IMG_V = 28; // bump to bust browser cache on ghost images
+const SLOT_IMG_V = 29; // bump to bust browser cache on ghost images
 
 const SLOT_IMAGE: Partial<Record<SlotKind, {
   src: string;
@@ -52,7 +52,7 @@ const SLOT_IMAGE: Partial<Record<SlotKind, {
   'rear':                { src: 'slot-rear-v3.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
   'interior':            { src: 'slot-front.jpg' },
   'dashboard':           { src: 'slot-dashboard.jpg', insetPx: 16 },
-  'trunk':               { src: 'slot-trunk-v3.jpg', insetPx: 0, objectFit: 'contain', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'trunk':               { src: 'slot-trunk-v3.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 3px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
   'engine':              { src: 'slot-engine-v2.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 6px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
   'interior-front':      { src: 'slot-rear.jpg' },
   'interior-rear':       { src: 'slot-interior-rear.jpg' },
