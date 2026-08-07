@@ -1390,7 +1390,7 @@ export default function SellPage() {
                                 height: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
                                 ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
                               }} />
-                            <Camera className="relative z-10 w-4 h-4 text-gray-400 group-hover:text-gray-500 transition-colors" />
+                            <Camera className={`z-10 w-4 h-4 text-gray-400 group-hover:text-gray-500 transition-colors ${guideImg.hideLabel ? 'absolute top-1.5 right-1.5' : 'relative'}`} />
                             {!guideImg.hideLabel && <span className="relative z-10 text-[8.5px] font-medium text-gray-500 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">{slot.label}</span>}
                           </>
                         ) : (
