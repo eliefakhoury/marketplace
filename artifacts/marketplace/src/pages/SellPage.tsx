@@ -1309,7 +1309,7 @@ export default function SellPage() {
                             <button
                               type="button"
                               onClick={() => wizardCameraInputRef.current?.click()}
-                              className="flex-1 border-2 border-dashed border-gray-300 hover:border-accent rounded-xl flex items-center justify-center gap-3 px-4 py-4 transition-colors hover:bg-accent/5 group"
+                              className="flex-1 border-2 border-dashed border-gray-400 hover:border-accent rounded-xl flex items-center justify-center gap-3 px-4 py-4 transition-colors hover:bg-accent/5 group"
                             >
                               <Camera className="w-6 h-6 text-gray-400 group-hover:text-accent transition-colors shrink-0" />
                               <div className="text-left">
@@ -1320,7 +1320,7 @@ export default function SellPage() {
                             <button
                               type="button"
                               onClick={() => wizardImageInputRef.current?.click()}
-                              className="flex-1 border-2 border-dashed border-gray-300 hover:border-accent rounded-xl flex items-center justify-center gap-3 px-4 py-4 transition-colors hover:bg-accent/5 group"
+                              className="flex-1 border-2 border-dashed border-gray-400 hover:border-accent rounded-xl flex items-center justify-center gap-3 px-4 py-4 transition-colors hover:bg-accent/5 group"
                             >
                               <ImageIcon className="w-6 h-6 text-gray-400 group-hover:text-accent transition-colors shrink-0" />
                               <div className="text-left">
