@@ -16,7 +16,7 @@ import { useAuth } from '@/hooks/useAuth';
 import {
   Loader2, ImagePlus, X, Upload, CheckCircle2, AlertCircle,
   Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Building2,
-  MapPin, Globe, ShieldCheck, ScanLine, Handshake, Wrench, Check,
+  MapPin, Globe, ShieldCheck, ScanLine, Handshake, Wrench, Check, VideoIcon,
 } from 'lucide-react';
 import VerificationStep from '@/components/VerificationStep';
 import VinScanner, { type VinDecodedData } from '@/components/VinScanner';
