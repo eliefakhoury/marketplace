@@ -12,7 +12,7 @@ import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { Loader2, ImagePlus, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Zap, TrendingUp, ArrowRight, Building2, ShieldCheck, ScanLine, Wrench, Handshake, MapPin, Check, CreditCard } from 'lucide-react';
+import { Loader2, ImagePlus, ImageIcon, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Zap, TrendingUp, ArrowRight, Building2, ShieldCheck, ScanLine, Wrench, Handshake, MapPin, Check, CreditCard } from 'lucide-react';
 import VerificationStep from '@/components/VerificationStep';
 import VinScanner, { type VinDecodedData } from '@/components/VinScanner';
 
@@ -667,6 +667,7 @@ export default function SellPage() {
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const wizardImageInputRef = useRef<HTMLInputElement>(null);
+  const wizardCameraInputRef = useRef<HTMLInputElement>(null);
   const wizardVideoInputRef = useRef<HTMLInputElement>(null);
   const token = localStorage.getItem('automoto_token') ?? '';
   const [feeMap, setFeeMap] = useState<FeeMap>({});
@@ -1281,28 +1282,50 @@ export default function SellPage() {
                         </div>
 
                         {/* Upload zone */}
-                        <button
-                          type="button"
-                          onClick={() => isVideoStep
-                            ? wizardVideoInputRef.current?.click()
-                            : wizardImageInputRef.current?.click()}
-                          className="flex-1 min-h-[110px] border-2 border-dashed border-gray-300 hover:border-gray-400 rounded-xl flex flex-col items-center justify-center gap-2 py-6 transition-colors hover:bg-gray-50 group"
-                        >
-                          {isVideoStep
-                            ? (video
+                        {isVideoStep ? (
+                          <button
+                            type="button"
+                            onClick={() => wizardVideoInputRef.current?.click()}
+                            className="flex-1 min-h-[110px] border-2 border-dashed border-gray-300 hover:border-gray-400 rounded-xl flex flex-col items-center justify-center gap-2 py-6 transition-colors hover:bg-gray-50 group"
+                          >
+                            {video
                               ? <CheckCircle2 className="w-8 h-8 text-green-500" />
-                              : <VideoIcon className="w-8 h-8 text-gray-400 group-hover:text-gray-500 transition-colors" />)
-                            : (images.length > wizardSlot
-                              ? <CheckCircle2 className="w-8 h-8 text-green-500" />
-                              : <Camera className="w-8 h-8 text-gray-400 group-hover:text-gray-500 transition-colors" />)
-                          }
-                          <span className="text-sm font-medium text-gray-600">
-                            {isVideoStep
-                              ? (video ? 'Vidéo ajoutée · remplacer' : 'Ajouter la vidéo')
-                              : (images.length > wizardSlot ? 'Photo ajoutée · remplacer' : 'Ajouter cette photo')}
-                          </span>
-                          <span className="text-xs text-gray-400">Appuyez pour ouvrir la caméra</span>
-                        </button>
+                              : <VideoIcon className="w-8 h-8 text-gray-400 group-hover:text-gray-500 transition-colors" />}
+                            <span className="text-sm font-medium text-gray-600">
+                              {video ? 'Vidéo ajoutée · remplacer' : 'Ajouter la vidéo'}
+                            </span>
+                          </button>
+                        ) : images.length > wizardSlot ? (
+                          <button
+                            type="button"
+                            onClick={() => wizardImageInputRef.current?.click()}
+                            className="flex-1 min-h-[110px] border-2 border-dashed border-green-300 hover:border-green-400 rounded-xl flex flex-col items-center justify-center gap-2 py-6 transition-colors hover:bg-green-50 group"
+                          >
+                            <CheckCircle2 className="w-8 h-8 text-green-500" />
+                            <span className="text-sm font-medium text-gray-600">Photo ajoutée · remplacer</span>
+                          </button>
+                        ) : (
+                          <div className="flex gap-3">
+                            <button
+                              type="button"
+                              onClick={() => wizardCameraInputRef.current?.click()}
+                              className="flex-1 min-h-[110px] border-2 border-dashed border-gray-300 hover:border-accent rounded-xl flex flex-col items-center justify-center gap-2 py-5 transition-colors hover:bg-accent/5 group"
+                            >
+                              <Camera className="w-7 h-7 text-gray-400 group-hover:text-accent transition-colors" />
+                              <span className="text-sm font-medium text-gray-600 group-hover:text-accent transition-colors">Prendre une photo</span>
+                              <span className="text-xs text-gray-400">Caméra</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => wizardImageInputRef.current?.click()}
+                              className="flex-1 min-h-[110px] border-2 border-dashed border-gray-300 hover:border-accent rounded-xl flex flex-col items-center justify-center gap-2 py-5 transition-colors hover:bg-accent/5 group"
+                            >
+                              <ImageIcon className="w-7 h-7 text-gray-400 group-hover:text-accent transition-colors" />
+                              <span className="text-sm font-medium text-gray-600 group-hover:text-accent transition-colors">Choisir une photo</span>
+                              <span className="text-xs text-gray-400">Galerie</span>
+                            </button>
+                          </div>
+                        )}
 
                         {/* Nav */}
                         <div className="flex gap-2">
@@ -1464,6 +1487,7 @@ export default function SellPage() {
               </div>
               )}
               <input ref={wizardImageInputRef} type="file" accept="image/*" className="hidden" onChange={handleWizardImagePick} />
+              <input ref={wizardCameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleWizardImagePick} />
               <input ref={wizardVideoInputRef} type="file" accept="video/*" className="hidden" onChange={handleWizardVideoPick} />
               <input ref={imageInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleImagePick} />
               <input ref={videoInputRef} type="file" accept="video/*" className="hidden" onChange={handleVideoPick} />
