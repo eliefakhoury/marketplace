@@ -26,8 +26,8 @@ type SlotKind =
 
 // Individual guide photos for specific slots.  Add more entries as photos become available.
 // insetPx overrides the default 12 px inset (higher = smaller visible image).
-const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: string; insetPx?: number; objectFit?: 'cover' | 'contain'; wizardScale?: number }>> = {
-  'quarter-front-right': { src: 'slot-quarter-front-right-diagram.jpg', insetPx: 14, objectFit: 'contain', objectPosition: 'center calc(50% + 8px)', wizardScale: 1.35 },
+const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: string; insetPx?: number; objectFit?: 'cover' | 'contain'; wizardScale?: number; hideLabel?: boolean }>> = {
+  'quarter-front-right': { src: 'slot-quarter-front-right-diagram.jpg', insetPx: 14, objectFit: 'contain', objectPosition: 'center calc(50% + 10px)', wizardScale: 1.35, hideLabel: true },
   'quarter-front-left':  { src: 'slot-quarter-front-left.jpg', objectPosition: 'center calc(50% + 1px)' },
   'front':               { src: 'slot-vue-de-face-v2.jpg' },
   'rear':                { src: 'slot-vue-arriere.jpg', insetPx: 16 },
@@ -1391,7 +1391,7 @@ export default function SellPage() {
                                 ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
                               }} />
                             <Camera className="relative z-10 w-4 h-4 text-gray-400 group-hover:text-gray-500 transition-colors" />
-                            <span className="relative z-10 text-[8.5px] font-medium text-gray-500 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">{slot.label}</span>
+                            {!guideImg.hideLabel && <span className="relative z-10 text-[8.5px] font-medium text-gray-500 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">{slot.label}</span>}
                           </>
                         ) : (
                           <>
