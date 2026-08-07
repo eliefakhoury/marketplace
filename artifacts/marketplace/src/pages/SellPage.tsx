@@ -1305,24 +1305,28 @@ export default function SellPage() {
                             <span className="text-sm font-medium text-gray-600">Photo ajoutée · remplacer</span>
                           </button>
                         ) : (
-                          <div className="flex gap-3">
+                          <div className="flex flex-col gap-2 flex-1">
                             <button
                               type="button"
                               onClick={() => wizardCameraInputRef.current?.click()}
-                              className="flex-1 min-h-[110px] border-2 border-dashed border-gray-300 hover:border-accent rounded-xl flex flex-col items-center justify-center gap-2 py-5 transition-colors hover:bg-accent/5 group"
+                              className="flex-1 border-2 border-dashed border-gray-300 hover:border-accent rounded-xl flex items-center justify-center gap-3 px-4 py-4 transition-colors hover:bg-accent/5 group"
                             >
-                              <Camera className="w-7 h-7 text-gray-400 group-hover:text-accent transition-colors" />
-                              <span className="text-sm font-medium text-gray-600 group-hover:text-accent transition-colors">Prendre une photo</span>
-                              <span className="text-xs text-gray-400">Caméra</span>
+                              <Camera className="w-6 h-6 text-gray-400 group-hover:text-accent transition-colors shrink-0" />
+                              <div className="text-left">
+                                <div className="text-sm font-medium text-gray-700 group-hover:text-accent transition-colors">Prendre une photo</div>
+                                <div className="text-xs text-gray-400">Ouvrir la caméra</div>
+                              </div>
                             </button>
                             <button
                               type="button"
                               onClick={() => wizardImageInputRef.current?.click()}
-                              className="flex-1 min-h-[110px] border-2 border-dashed border-gray-300 hover:border-accent rounded-xl flex flex-col items-center justify-center gap-2 py-5 transition-colors hover:bg-accent/5 group"
+                              className="flex-1 border-2 border-dashed border-gray-300 hover:border-accent rounded-xl flex items-center justify-center gap-3 px-4 py-4 transition-colors hover:bg-accent/5 group"
                             >
-                              <ImageIcon className="w-7 h-7 text-gray-400 group-hover:text-accent transition-colors" />
-                              <span className="text-sm font-medium text-gray-600 group-hover:text-accent transition-colors">Choisir une photo</span>
-                              <span className="text-xs text-gray-400">Galerie</span>
+                              <ImageIcon className="w-6 h-6 text-gray-400 group-hover:text-accent transition-colors shrink-0" />
+                              <div className="text-left">
+                                <div className="text-sm font-medium text-gray-700 group-hover:text-accent transition-colors">Choisir une photo</div>
+                                <div className="text-xs text-gray-400">Depuis la galerie</div>
+                              </div>
                             </button>
                           </div>
                         )}
