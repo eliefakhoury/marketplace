@@ -1239,7 +1239,7 @@ export default function SellPage() {
                       {/* Left — guide image */}
                       <div className="aspect-video sm:aspect-square rounded-2xl overflow-hidden bg-gray-100 flex items-center justify-center">
                         {isVideoStep ? (
-                          <div className="flex flex-col items-center gap-3 text-gray-400">
+                          <div key="video" className="wizard-guide-fade flex flex-col items-center gap-3 text-gray-400">
                             <div className="w-16 h-16 rounded-full bg-gray-200 flex items-center justify-center">
                               <VideoIcon className="w-8 h-8 text-gray-500" />
                             </div>
@@ -1247,16 +1247,17 @@ export default function SellPage() {
                           </div>
                         ) : guideImg ? (
                           <img
+                            key={wizardSlot}
                             src={`${import.meta.env.BASE_URL}assets/${guideImg.src}?v=${SLOT_IMG_V}`}
                             alt={slot!.label}
-                            className={`w-full h-full ${guideImg.objectFit === 'contain' ? 'object-contain p-2' : 'object-cover'}`}
+                            className={`wizard-guide-fade w-full h-full ${guideImg.objectFit === 'contain' ? 'object-contain p-2' : 'object-cover'}`}
                             style={{
                               ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
                               ...(guideImg.wizardScale ? { transform: `scale(${guideImg.wizardScale})` } : {}),
                             }}
                           />
                         ) : (
-                          <div className="flex flex-col items-center gap-2 text-gray-400 p-6">
+                          <div key={wizardSlot} className="wizard-guide-fade flex flex-col items-center gap-2 text-gray-400 p-6">
                             <CarSlotIcon kind={slot!.kind} />
                           </div>
                         )}
