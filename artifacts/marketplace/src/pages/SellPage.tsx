@@ -27,7 +27,7 @@ type SlotKind =
 // Individual guide photos for specific slots.  Add more entries as photos become available.
 // insetPx overrides the default 12 px inset (higher = smaller visible image).
 const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: string; insetPx?: number }>> = {
-  'quarter-front-right': { src: 'slot-quarter-front-right-v2.jpg' },
+  'quarter-front-right': { src: 'slot-quarter-front-right-diagram.jpg', insetPx: 4 },
   'quarter-front-left':  { src: 'slot-quarter-front-left.jpg', objectPosition: 'center calc(50% + 1px)' },
   'front':               { src: 'slot-vue-de-face-v2.jpg' },
   'rear':                { src: 'slot-vue-arriere.jpg', insetPx: 16 },
