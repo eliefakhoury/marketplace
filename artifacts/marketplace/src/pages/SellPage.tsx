@@ -28,7 +28,7 @@ type SlotKind =
 // insetPx overrides the default 12 px inset (higher = smaller visible image).
 const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: string; insetPx?: number; objectFit?: 'cover' | 'contain'; wizardScale?: number; hideLabel?: boolean }>> = {
   'quarter-front-right': { src: 'slot-quarter-front-right-diagram.jpg', insetPx: 14, objectFit: 'contain', objectPosition: 'center calc(50% + 10px)', wizardScale: 1.35, hideLabel: true },
-  'quarter-front-left':  { src: 'slot-quarter-front-left-diagram.png', insetPx: 14, objectFit: 'contain', objectPosition: 'center calc(50% + 10px)', wizardScale: 1.35, hideLabel: true },
+  'quarter-front-left':  { src: 'slot-quarter-front-left-diagram-v2.png', insetPx: 14, objectFit: 'contain', objectPosition: 'center calc(50% + 10px)', wizardScale: 1.35, hideLabel: true },
   'front':               { src: 'slot-vue-de-face-v2.jpg' },
   'rear':                { src: 'slot-vue-arriere.jpg', insetPx: 16 },
   'interior':            { src: 'slot-front.jpg' },
