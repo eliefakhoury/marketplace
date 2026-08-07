@@ -30,7 +30,7 @@ const SLOT_IMG_V = 5; // bump to bust browser cache on ghost images
 
 const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: string; insetPx?: number; objectFit?: 'cover' | 'contain'; wizardScale?: number; gridScale?: number; opacity?: number; hideLabel?: boolean }>> = {
   'quarter-front-right': { src: 'slot-quarter-front-right-diagram.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 10px)', wizardScale: 1.35, gridScale: 1.2, hideLabel: true },
-  'quarter-front-left':  { src: 'slot-qfl-v4.png', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 10px)', wizardScale: 1.35, gridScale: 1.2, hideLabel: true },
+  'quarter-front-left':  { src: 'slot-qfl-v4.png', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 10px)', wizardScale: 1.35, gridScale: 1.35, hideLabel: true },
   'front':               { src: 'slot-vue-de-face-v2.jpg' },
   'rear':                { src: 'slot-vue-arriere.jpg', insetPx: 16 },
   'interior':            { src: 'slot-front.jpg' },
