@@ -26,7 +26,7 @@ type SlotKind =
 
 // Individual guide photos for specific slots.  Add more entries as photos become available.
 // insetPx overrides the default 12 px inset (higher = smaller visible image).
-const SLOT_IMG_V = 30; // bump to bust browser cache on ghost images
+const SLOT_IMG_V = 31; // bump to bust browser cache on ghost images
 
 const SLOT_IMAGE: Partial<Record<SlotKind, {
   src: string;
@@ -44,20 +44,20 @@ const SLOT_IMAGE: Partial<Record<SlotKind, {
   /** Distance from bottom of slot in px (default 6) */
   cameraIconBottom?: number;
 }>> = {
-  'quarter-front-right': { src: 'slot-qfr-v4.jpg', insetPx: 0, objectFit: 'contain', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'quarter-front-left':  { src: 'slot-qfl-v7.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'profile-left':        { src: 'slot-profile-left-v7.jpg', insetPx: 0, objectFit: 'contain', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'profile-right':       { src: 'slot-profile-right-v7.jpg', insetPx: 0, objectFit: 'contain', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'front':               { src: 'slot-front-v5.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'rear':                { src: 'slot-rear-v3.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'quarter-front-right': { src: 'slot-qfr-v4.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'quarter-front-left':  { src: 'slot-qfl-v7.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'profile-left':        { src: 'slot-profile-left-v7.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'profile-right':       { src: 'slot-profile-right-v7.jpg',insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'quarter-rear-right':  { src: 'slot-qrr-v2.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'quarter-rear-left':   { src: 'slot-qrl-v2.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'front':               { src: 'slot-front-v5.jpg',        insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'rear':                { src: 'slot-rear-v3.jpg',         insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'trunk':               { src: 'slot-trunk-v3.jpg',        insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'engine':              { src: 'slot-engine-v2.jpg',       insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
   'interior':            { src: 'slot-front.jpg' },
   'dashboard':           { src: 'slot-dashboard.jpg', insetPx: 16 },
-  'trunk':               { src: 'slot-trunk-v3.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 5px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'engine':              { src: 'slot-engine-v2.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 6px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
   'interior-front':      { src: 'slot-rear.jpg' },
   'interior-rear':       { src: 'slot-interior-rear.jpg' },
-  'quarter-rear-left':   { src: 'slot-qrl-v2.jpg', insetPx: 0, objectFit: 'contain', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'quarter-rear-right':  { src: 'slot-qrr-v2.jpg', insetPx: 0, objectFit: 'contain', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
 };
 
 const PHOTO_SLOTS: { label: string; kind: SlotKind; hint: string }[] = [
