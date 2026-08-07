@@ -12,10 +12,13 @@ description: How the SLOT_IMAGE ghost diagram system works in SellPage.tsx, and 
 
 ## Key tuning rules
 
-### Landscape (profile/side) images in the wizard
-Profile views are ~2:1 landscape. In the square wizard panel with `object-contain`, they letterbox to ~50% of the panel height. `wizardScale: 1.35` (used for all other shots) leaves them visually much smaller than 3/4 views → causes a noticeable jump.
+### Profile image src values are intentionally swapped
+`profile-right` kind uses `slot-profile-left-v7.jpg` (car nose points RIGHT — conventional "hero shot" direction). `profile-left` kind uses `slot-profile-right-v7.jpg` (car nose points LEFT). This matches user visual convention where "droit" = car faces right in the image.
 
-**Fix:** set `wizardScale: 1.9` for profile-left and profile-right. This brings the car to ~95% of the panel height, matching the 3/4 views.
+**Why:** The flipped image (slot-profile-right) has the nose on the LEFT, which users read as "gauche." Swapping the src values makes the labels match what users see.
+
+### All wizardScale values must be uniform
+All exterior slots use `wizardScale: 1.35`. Do NOT give profile slots a different value — any per-slot scale difference causes a visible size jump in the wizard guide when stepping through slots.
 
 ### Consistency across wizard frames
 All new-style slots use `objectPosition: 'center calc(50% + 2px)'` to pin the car ground level at the same height. Any deviation causes visible jumping when flicking through the wizard.
@@ -23,8 +26,16 @@ All new-style slots use `objectPosition: 'center calc(50% + 2px)'` to pin the ca
 ### Standard settings for new-style exterior slots
 ```
 insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)',
-wizardScale: 1.35 (1.9 for profiles), gridScale: 1.1, opacity: 68, hideLabel: true
+wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true
 ```
+
+### Wizard guide panel styling
+Container: `bg-[#F9FAFB] border border-gray-200` — matches image background exactly so no color gap at edges.
+Image: no `p-2` padding — fills edge-to-edge.
+Fade on step change: `wizard-guide-fade` CSS class (defined in index.css) + `key={wizardSlot}` on the img/fallback element.
+
+### PHOTO_SLOTS order — 360° clockwise walk-around
+1. 3/4 avant droit → 2. Profil droit → 3. 3/4 arrière droit → 4. Vue arrière → 5. Coffre (boot, open while at rear) → 6. 3/4 arrière gauche → 7. Profil gauche → 8. 3/4 avant gauche → 9. Vue de face → 10. Moteur (bonnet, open while at front) → 11–14. Interior slots
 
 ## Background correction for Gemini-generated images
 Gemini images have a blue-gray background (~#E8EDF2), not gray-50 (#F9FAFB). Fix with:
