@@ -1231,10 +1231,7 @@ export default function SellPage() {
                             src={`${import.meta.env.BASE_URL}assets/${guideImg.src}`}
                             alt={slot!.label}
                             className={`w-full h-full ${guideImg.objectFit === 'contain' ? 'object-contain p-2' : 'object-cover'}`}
-                            style={{
-                              ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
-                              ...(guideImg.objectFit === 'contain' ? { filter: 'contrast(0.6) brightness(1.08)' } : {}),
-                            }}
+                            style={guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}}
                           />
                         ) : (
                           <div className="flex flex-col items-center gap-2 text-gray-400 p-6">
