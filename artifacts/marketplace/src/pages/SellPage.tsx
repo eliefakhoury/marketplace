@@ -43,21 +43,21 @@ const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: strin
   'quarter-rear-right':  { src: 'slot-quarter-rear-right.jpg', objectPosition: 'center calc(50% + 9px)', insetPx: 14 },
 };
 
-const PHOTO_SLOTS: { label: string; kind: SlotKind }[] = [
-  { label: '3/4 avant droit',    kind: 'quarter-front-right' },
-  { label: '3/4 avant gauche',   kind: 'quarter-front-left'  },
-  { label: 'Profil gauche',      kind: 'profile-left'        },
-  { label: 'Profil droit',       kind: 'profile-right'       },
-  { label: '3/4 arrière droit',  kind: 'quarter-rear-right'  },
-  { label: '3/4 arrière gauche', kind: 'quarter-rear-left'   },
-  { label: 'Vue de face',        kind: 'front'               },
-  { label: 'Vue arrière',        kind: 'rear'                },
-  { label: 'Intérieur avant',    kind: 'interior-front'      },
-  { label: 'Intérieur arrière',  kind: 'interior-rear'       },
-  { label: 'Intérieur avant',    kind: 'interior'            },
-  { label: 'Tableau de bord',    kind: 'dashboard'           },
-  { label: 'Coffre',             kind: 'trunk'               },
-  { label: 'Moteur',             kind: 'engine'              },
+const PHOTO_SLOTS: { label: string; kind: SlotKind; hint: string }[] = [
+  { label: '3/4 avant droit',    kind: 'quarter-front-right', hint: "Placez-vous à l'avant droit, légèrement en diagonale" },
+  { label: '3/4 avant gauche',   kind: 'quarter-front-left',  hint: "Même angle côté gauche, légèrement en diagonale" },
+  { label: 'Profil gauche',      kind: 'profile-left',        hint: "Côté gauche entier, voiture bien dans le cadre" },
+  { label: 'Profil droit',       kind: 'profile-right',       hint: "Côté droit entier, voiture bien dans le cadre" },
+  { label: '3/4 arrière droit',  kind: 'quarter-rear-right',  hint: "Depuis l'arrière, légèrement sur la droite" },
+  { label: '3/4 arrière gauche', kind: 'quarter-rear-left',   hint: "Depuis l'arrière, légèrement sur la gauche" },
+  { label: 'Vue de face',        kind: 'front',               hint: "Face avant du véhicule, bien centré" },
+  { label: 'Vue arrière',        kind: 'rear',                hint: "Face arrière du véhicule, bien centré" },
+  { label: 'Intérieur avant',    kind: 'interior-front',      hint: "Sièges avant photographiés depuis les sièges arrière" },
+  { label: 'Intérieur arrière',  kind: 'interior-rear',       hint: "Sièges arrière depuis la porte ouverte" },
+  { label: 'Habitacle',          kind: 'interior',            hint: "Vue de l'habitacle depuis le siège conducteur" },
+  { label: 'Tableau de bord',    kind: 'dashboard',           hint: "Tableau de bord complet, compteur visible" },
+  { label: 'Coffre',             kind: 'trunk',               hint: "Coffre ouvert, vide de préférence" },
+  { label: 'Moteur',             kind: 'engine',              hint: "Capot ouvert, compartiment moteur bien visible" },
 ];
 
 
@@ -642,8 +642,13 @@ export default function SellPage() {
       return next;
     });
 
+  const [wizardSlot, setWizardSlot] = useState(0);
+  const [photoMode, setPhotoMode] = useState<'wizard' | 'grid'>('wizard');
+
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
+  const wizardImageInputRef = useRef<HTMLInputElement>(null);
+  const wizardVideoInputRef = useRef<HTMLInputElement>(null);
   const token = localStorage.getItem('automoto_token') ?? '';
   const [feeMap, setFeeMap] = useState<FeeMap>({});
 
@@ -714,6 +719,42 @@ export default function SellPage() {
   };
 
   const removeVideo = () => { if (video) URL.revokeObjectURL(video.previewUrl); setVideo(null); };
+
+  const handleWizardImagePick = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (!picked.length) return;
+    const toAdd = picked.slice(0, MAX_IMAGES - images.length);
+    if (!toAdd.length) return;
+    const newFiles: MediaFile[] = toAdd.map(f => ({
+      id: crypto.randomUUID(), file: f,
+      previewUrl: URL.createObjectURL(f), objectPath: null,
+      status: 'pending' as const, progress: 0,
+    }));
+    setImages(prev => {
+      const next = [...prev, ...newFiles];
+      if (!mainImageId && next.length > 0) setMainImageId(next[0].id);
+      return next;
+    });
+    for (const mf of newFiles) {
+      uploadMedia(mf, u => setImages(prev => prev.map(x => x.id === mf.id ? { ...x, ...u } : x)));
+    }
+    setWizardSlot(s => Math.min(s + 1, PHOTO_SLOTS.length));
+  }, [images.length, uploadMedia, mainImageId]);
+
+  const handleWizardVideoPick = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > MAX_VIDEO_MB * 1024 * 1024) {
+      toast({ title: 'Vidéo trop lourde', description: `Maximum ${MAX_VIDEO_MB} Mo`, variant: 'destructive' });
+      return;
+    }
+    const mf: MediaFile = { id: crypto.randomUUID(), file, previewUrl: URL.createObjectURL(file), objectPath: null, status: 'pending', progress: 0 };
+    setVideo(mf);
+    uploadMedia(mf, u => setVideo(prev => prev ? { ...prev, ...u } : null));
+    setPhotoMode('grid');
+  }, [uploadMedia, toast]);
 
   const reset = () => {
     setFormData({ make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', color: '', description: '', durationDays: 30 });
@@ -1142,120 +1183,249 @@ export default function SellPage() {
         {/* ══ STEP 2 — PHOTOS & OPTIONS ════════════════════════════════ */}
         {step === 2 && (
           <>
-            <SectionCard title="Photos" subtitle="Cliquez sur un emplacement pour ajouter la photo correspondante.">
-              <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
-                {PHOTO_SLOTS.map((slot, i) => {
-                  const img = images[i];
-                  if (img) {
-                    const isMain = img.id === mainImageId;
-                    return (
-                      <div key={img.id} className={`relative aspect-square rounded-xl overflow-hidden bg-muted group border-2 transition-colors ${isMain ? 'border-accent' : 'border-border'}`}>
-                        <img src={img.previewUrl} alt="" className="w-full h-full object-cover" />
-                        {img.status === 'uploading' && (
-                          <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-1">
-                            <Loader2 className="w-4 h-4 text-white animate-spin" />
-                            <span className="text-white text-xs">{img.progress}%</span>
-                          </div>
-                        )}
-                        {img.status === 'error' && (
-                          <div className="absolute inset-0 bg-red-900/60 flex items-center justify-center">
-                            <AlertCircle className="w-4 h-4 text-red-200" />
-                          </div>
-                        )}
-                        {images.length > 1 && (
-                          <button type="button" onClick={() => setMainImageId(img.id)}
-                            className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full flex items-center justify-center transition-all ${
-                              isMain ? 'bg-accent text-accent-foreground opacity-100' : 'bg-black/50 text-yellow-300 opacity-0 group-hover:opacity-100'
-                            }`}
-                            title={isMain ? 'Photo principale' : 'Définir comme photo principale'}>
-                            <Star className={`w-3 h-3 ${isMain ? 'fill-accent-foreground' : 'fill-yellow-300'}`} />
-                          </button>
-                        )}
-                        {isMain && images.length > 1 && (
-                          <span className="absolute bottom-0 left-0 right-0 text-center text-[9px] font-semibold bg-accent/80 text-accent-foreground py-0.5">
-                            Principale
-                          </span>
-                        )}
-                        <button type="button" onClick={() => removeImage(img.id)}
-                          className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600">
-                          <X className="w-2.5 h-2.5" />
-                        </button>
+            <SectionCard title="Photos & Vidéo" subtitle="Suivez le guide pour présenter votre véhicule sous son meilleur jour.">
+              {/* ── WIZARD MODE ── */}
+              {photoMode === 'wizard' ? (() => {
+                const isVideoStep = wizardSlot === PHOTO_SLOTS.length;
+                const slot = !isVideoStep ? PHOTO_SLOTS[wizardSlot] : null;
+                const guideImg = slot ? SLOT_IMAGE[slot.kind] : null;
+                const totalSteps = PHOTO_SLOTS.length + 1;
+                const filledCount = images.length + (video ? 1 : 0);
+                return (
+                  <div className="space-y-5">
+                    {/* Progress bar */}
+                    <div>
+                      <div className="flex justify-between items-center mb-2">
+                        <span className="text-xs font-medium text-gray-500">
+                          {filledCount} / {totalSteps} médias ajoutés
+                        </span>
+                        <span className="text-xs text-gray-400">Étape {wizardSlot + 1} / {totalSteps}</span>
                       </div>
-                    );
-                  }
-                  // Empty guide slot
-                  const guideImg = SLOT_IMAGE[slot.kind];
-                  return (
-                    <button
-                      key={`slot-${i}`}
-                      type="button"
-                      onClick={() => imageInputRef.current?.click()}
-                      className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-400 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100 transition-colors group relative overflow-hidden"
-                    >
-                      {guideImg ? (
-                        <>
-                          {/* Ghost reference photo */}
+                      <div className="flex gap-0.5">
+                        {PHOTO_SLOTS.map((_, i) => (
+                          <button key={i} type="button" onClick={() => setWizardSlot(i)}
+                            className={`h-1.5 flex-1 rounded-full transition-colors ${
+                              images[i] ? 'bg-accent' : i === wizardSlot ? 'bg-accent/40' : 'bg-gray-200 hover:bg-gray-300'
+                            }`} />
+                        ))}
+                        <button type="button" onClick={() => setWizardSlot(PHOTO_SLOTS.length)}
+                          className={`h-1.5 flex-1 rounded-full transition-colors ${
+                            video ? 'bg-accent' : wizardSlot === PHOTO_SLOTS.length ? 'bg-accent/40' : 'bg-gray-200 hover:bg-gray-300'
+                          }`} />
+                      </div>
+                    </div>
+
+                    {/* Main wizard area */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                      {/* Left — guide image */}
+                      <div className="aspect-video sm:aspect-square rounded-2xl overflow-hidden bg-gray-100 flex items-center justify-center">
+                        {isVideoStep ? (
+                          <div className="flex flex-col items-center gap-3 text-gray-400">
+                            <div className="w-16 h-16 rounded-full bg-gray-200 flex items-center justify-center">
+                              <VideoIcon className="w-8 h-8 text-gray-500" />
+                            </div>
+                            <span className="text-sm font-medium text-gray-500 px-4 text-center">Faites le tour complet du véhicule</span>
+                          </div>
+                        ) : guideImg ? (
                           <img
                             src={`${import.meta.env.BASE_URL}assets/${guideImg.src}`}
-                            alt=""
-                            className="absolute object-cover rounded-lg grayscale opacity-30 pointer-events-none"
-                            style={{
-                              inset: `${guideImg.insetPx ?? 12}px`,
-                              width: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
-                              height: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
-                              ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
-                            }}
+                            alt={slot!.label}
+                            className="w-full h-full object-cover"
+                            style={guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}}
                           />
-                          {/* Camera icon — tap hint */}
-                          <Camera className="relative z-10 w-4 h-4 text-gray-400 group-hover:text-gray-500 transition-colors" />
-                          {/* Label */}
-                          <span className="relative z-10 text-[8.5px] font-medium text-gray-500 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">
-                            {slot.label}
+                        ) : (
+                          <div className="flex flex-col items-center gap-2 text-gray-400 p-6">
+                            <CarSlotIcon kind={slot!.kind} />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Right — info + upload */}
+                      <div className="flex flex-col gap-3">
+                        <div>
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-400 uppercase tracking-wide">
+                            {isVideoStep ? <VideoIcon className="w-3 h-3" /> : <Camera className="w-3 h-3" />}
+                            {isVideoStep ? 'Vidéo 360' : `Photo ${wizardSlot + 1} sur ${PHOTO_SLOTS.length}`}
                           </span>
-                        </>
-                      ) : (
-                        <>
-                          <CarSlotIcon kind={slot.kind} />
-                          <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">
-                            {slot.label}
+                          <h3 className="text-xl font-bold text-gray-900 mt-0.5">
+                            {isVideoStep ? 'Vidéo 360°' : slot!.label}
+                          </h3>
+                          <p className="text-sm text-gray-500 mt-1 leading-relaxed">
+                            {isVideoStep
+                              ? 'Faites le tour du véhicule en une seule prise continue (30 secondes max)'
+                              : slot!.hint}
+                          </p>
+                        </div>
+
+                        {/* Upload zone */}
+                        <button
+                          type="button"
+                          onClick={() => isVideoStep
+                            ? wizardVideoInputRef.current?.click()
+                            : wizardImageInputRef.current?.click()}
+                          className="flex-1 min-h-[110px] border-2 border-dashed border-gray-300 hover:border-gray-400 rounded-xl flex flex-col items-center justify-center gap-2 py-6 transition-colors hover:bg-gray-50 group"
+                        >
+                          {isVideoStep
+                            ? (video
+                              ? <CheckCircle2 className="w-8 h-8 text-green-500" />
+                              : <VideoIcon className="w-8 h-8 text-gray-400 group-hover:text-gray-500 transition-colors" />)
+                            : (images.length > wizardSlot
+                              ? <CheckCircle2 className="w-8 h-8 text-green-500" />
+                              : <Camera className="w-8 h-8 text-gray-400 group-hover:text-gray-500 transition-colors" />)
+                          }
+                          <span className="text-sm font-medium text-gray-600">
+                            {isVideoStep
+                              ? (video ? 'Vidéo ajoutée · remplacer' : 'Ajouter la vidéo')
+                              : (images.length > wizardSlot ? 'Photo ajoutée · remplacer' : 'Ajouter cette photo')}
                           </span>
-                        </>
-                      )}
-                    </button>
-                  );
-                })}
-                {/* ── Video upload slot ── */}
-                {video ? (
-                  <div className="aspect-square rounded-xl border-2 border-gray-200 bg-gray-900/80 relative overflow-hidden">
-                    <video src={video.previewUrl} className="absolute inset-0 w-full h-full object-cover opacity-70" muted />
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
-                      {video.status === 'uploading' && (
-                        <>
-                          <Loader2 className="w-4 h-4 text-white animate-spin" />
-                          <span className="text-[8.5px] text-white font-medium">{video.progress}%</span>
-                        </>
-                      )}
-                      {video.status === 'done' && <CheckCircle2 className="w-4 h-4 text-green-400" />}
-                      {video.status === 'error' && <AlertCircle className="w-4 h-4 text-red-400" />}
+                          <span className="text-xs text-gray-400">Appuyez pour ouvrir la caméra</span>
+                        </button>
+
+                        {/* Nav */}
+                        <div className="flex gap-2">
+                          {wizardSlot > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setWizardSlot(s => s - 1)}
+                              className="flex items-center gap-1 px-3 py-2 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 transition-colors"
+                            >
+                              <ChevronLeft className="w-4 h-4" />
+                              Précédent
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (wizardSlot >= PHOTO_SLOTS.length) {
+                                setPhotoMode('grid');
+                              } else {
+                                setWizardSlot(s => s + 1);
+                              }
+                            }}
+                            className="flex-1 flex items-center justify-center gap-1 px-3 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-sm font-medium text-gray-700 transition-colors"
+                          >
+                            {wizardSlot >= PHOTO_SLOTS.length
+                              ? 'Voir toutes les photos'
+                              : <>{images.length > wizardSlot ? 'Suivant' : 'Passer'} <ChevronRight className="w-4 h-4" /></>}
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                    <button type="button" onClick={removeVideo} className="absolute top-1 right-1 z-10 bg-black/50 hover:bg-black/70 rounded-full p-0.5 transition-colors">
-                      <X className="w-3 h-3 text-white" />
-                    </button>
+
+                    {/* Footer */}
+                    <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+                      <p className="text-[11px] text-muted-foreground">{images.length}/{MAX_IMAGES} photos · La première sera affichée en couverture</p>
+                      <button type="button" onClick={() => setPhotoMode('grid')}
+                        className="text-[11px] text-gray-400 hover:text-gray-600 underline transition-colors">
+                        Voir la grille
+                      </button>
+                    </div>
                   </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => videoInputRef.current?.click()}
-                    className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-400 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100 transition-colors group"
-                  >
-                    <div className="w-10 h-10 rounded-full bg-gray-100 group-hover:bg-gray-200 flex items-center justify-center transition-colors">
-                      <VideoIcon className="w-6 h-6 text-gray-600 group-hover:text-gray-700 transition-colors" />
-                    </div>
-                    <span className="text-[8.5px] font-semibold text-gray-500 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">Vidéo 360</span>
+                );
+              })() : (
+              /* ── GRID MODE ── */
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] text-muted-foreground">{images.length}/{MAX_IMAGES} photos · La première sera affichée en couverture</p>
+                  <button type="button"
+                    onClick={() => { setPhotoMode('wizard'); setWizardSlot(Math.min(images.length, PHOTO_SLOTS.length)); }}
+                    className="text-[11px] text-accent hover:underline flex items-center gap-1 font-medium">
+                    <Camera className="w-3 h-3" /> Guide photo
                   </button>
-                )}
+                </div>
+                <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
+                  {PHOTO_SLOTS.map((slot, i) => {
+                    const img = images[i];
+                    if (img) {
+                      const isMain = img.id === mainImageId;
+                      return (
+                        <div key={img.id} className={`relative aspect-square rounded-xl overflow-hidden bg-muted group border-2 transition-colors ${isMain ? 'border-accent' : 'border-border'}`}>
+                          <img src={img.previewUrl} alt="" className="w-full h-full object-cover" />
+                          {img.status === 'uploading' && (
+                            <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-1">
+                              <Loader2 className="w-4 h-4 text-white animate-spin" />
+                              <span className="text-white text-xs">{img.progress}%</span>
+                            </div>
+                          )}
+                          {img.status === 'error' && (
+                            <div className="absolute inset-0 bg-red-900/60 flex items-center justify-center">
+                              <AlertCircle className="w-4 h-4 text-red-200" />
+                            </div>
+                          )}
+                          {images.length > 1 && (
+                            <button type="button" onClick={() => setMainImageId(img.id)}
+                              className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full flex items-center justify-center transition-all ${
+                                isMain ? 'bg-accent text-accent-foreground opacity-100' : 'bg-black/50 text-yellow-300 opacity-0 group-hover:opacity-100'
+                              }`}
+                              title={isMain ? 'Photo principale' : 'Définir comme photo principale'}>
+                              <Star className={`w-3 h-3 ${isMain ? 'fill-accent-foreground' : 'fill-yellow-300'}`} />
+                            </button>
+                          )}
+                          {isMain && images.length > 1 && (
+                            <span className="absolute bottom-0 left-0 right-0 text-center text-[9px] font-semibold bg-accent/80 text-accent-foreground py-0.5">
+                              Principale
+                            </span>
+                          )}
+                          <button type="button" onClick={() => removeImage(img.id)}
+                            className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600">
+                            <X className="w-2.5 h-2.5" />
+                          </button>
+                        </div>
+                      );
+                    }
+                    const guideImg = SLOT_IMAGE[slot.kind];
+                    return (
+                      <button key={`slot-${i}`} type="button" onClick={() => imageInputRef.current?.click()}
+                        className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-400 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100 transition-colors group relative overflow-hidden">
+                        {guideImg ? (
+                          <>
+                            <img src={`${import.meta.env.BASE_URL}assets/${guideImg.src}`} alt=""
+                              className="absolute object-cover rounded-lg grayscale opacity-30 pointer-events-none"
+                              style={{
+                                inset: `${guideImg.insetPx ?? 12}px`,
+                                width: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
+                                height: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
+                                ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
+                              }} />
+                            <Camera className="relative z-10 w-4 h-4 text-gray-400 group-hover:text-gray-500 transition-colors" />
+                            <span className="relative z-10 text-[8.5px] font-medium text-gray-500 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">{slot.label}</span>
+                          </>
+                        ) : (
+                          <>
+                            <CarSlotIcon kind={slot.kind} />
+                            <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">{slot.label}</span>
+                          </>
+                        )}
+                      </button>
+                    );
+                  })}
+                  {/* Video slot */}
+                  {video ? (
+                    <div className="aspect-square rounded-xl border-2 border-gray-200 bg-gray-900/80 relative overflow-hidden">
+                      <video src={video.previewUrl} className="absolute inset-0 w-full h-full object-cover opacity-70" muted />
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
+                        {video.status === 'uploading' && <><Loader2 className="w-4 h-4 text-white animate-spin" /><span className="text-[8.5px] text-white font-medium">{video.progress}%</span></>}
+                        {video.status === 'done' && <CheckCircle2 className="w-4 h-4 text-green-400" />}
+                        {video.status === 'error' && <AlertCircle className="w-4 h-4 text-red-400" />}
+                      </div>
+                      <button type="button" onClick={removeVideo} className="absolute top-1 right-1 z-10 bg-black/50 hover:bg-black/70 rounded-full p-0.5 transition-colors">
+                        <X className="w-3 h-3 text-white" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button type="button" onClick={() => videoInputRef.current?.click()}
+                      className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-400 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100 transition-colors group">
+                      <div className="w-10 h-10 rounded-full bg-gray-100 group-hover:bg-gray-200 flex items-center justify-center transition-colors">
+                        <VideoIcon className="w-6 h-6 text-gray-600 group-hover:text-gray-700 transition-colors" />
+                      </div>
+                      <span className="text-[8.5px] font-semibold text-gray-500 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">Vidéo 360</span>
+                    </button>
+                  )}
+                </div>
               </div>
-              <p className="mt-2 text-[11px] text-muted-foreground">{images.length}/{MAX_IMAGES} photos · La première sera affichée en couverture</p>
+              )}
+              <input ref={wizardImageInputRef} type="file" accept="image/*" className="hidden" onChange={handleWizardImagePick} />
+              <input ref={wizardVideoInputRef} type="file" accept="video/*" className="hidden" onChange={handleWizardVideoPick} />
               <input ref={imageInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleImagePick} />
               <input ref={videoInputRef} type="file" accept="video/*" className="hidden" onChange={handleVideoPick} />
             </SectionCard>
