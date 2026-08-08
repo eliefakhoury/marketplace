@@ -1309,18 +1309,22 @@ export default function SellPage() {
                         )}
                         {/* Upload zone */}
                         {isVideoStep ? (
-                          <button
-                            type="button"
-                            onClick={() => wizardVideoInputRef.current?.click()}
-                            className="flex-1 min-h-[110px] border-2 border-dashed border-gray-300 hover:border-gray-400 rounded-xl flex flex-col items-center justify-center gap-2 py-6 transition-colors hover:bg-gray-50 group"
-                          >
-                            {video
-                              ? <CheckCircle2 className="w-8 h-8 text-green-500" />
-                              : <VideoIcon className="w-8 h-8 text-gray-400 group-hover:text-gray-500 transition-colors" />}
-                            <span className="text-sm font-medium text-gray-600">
-                              {video ? 'Vidéo ajoutée · remplacer' : 'Ajouter la vidéo'}
-                            </span>
-                          </button>
+                          <div className="flex flex-col gap-2 flex-1">
+                            <label className={`relative flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors group cursor-pointer ${video ? 'border-green-300 hover:border-green-400 hover:bg-green-50' : 'border-gray-200 hover:border-gray-400 hover:bg-gray-50'}`}>
+                              <input type="file" accept="video/*" capture="camcorder" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleWizardVideoPick} />
+                              <div className={`w-11 h-11 rounded-full transition-colors flex items-center justify-center ${video ? 'bg-green-100 group-hover:bg-green-200' : 'bg-gray-200 group-hover:bg-gray-300'}`}>
+                                <VideoIcon className={`w-5 h-5 transition-colors ${video ? 'text-green-600 group-hover:text-green-700' : 'text-gray-500 group-hover:text-gray-700'}`} />
+                              </div>
+                              <span className={`text-[11px] font-medium transition-colors ${video ? 'text-green-700 group-hover:text-green-800' : 'text-gray-500 group-hover:text-gray-700'}`}>{video ? 'Réenregistrer la vidéo' : 'Enregistrer une vidéo'}</span>
+                            </label>
+                            <button type="button" onClick={() => wizardVideoInputRef.current?.click()}
+                              className={`flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors group ${video ? 'border-green-300 hover:border-green-400 hover:bg-green-50' : 'border-gray-200 hover:border-gray-400 hover:bg-gray-50'}`}>
+                              <div className={`w-11 h-11 rounded-full transition-colors flex items-center justify-center ${video ? 'bg-green-100 group-hover:bg-green-200' : 'bg-gray-200 group-hover:bg-gray-300'}`}>
+                                <ImageIcon className={`w-5 h-5 transition-colors ${video ? 'text-green-600 group-hover:text-green-700' : 'text-gray-500 group-hover:text-gray-700'}`} />
+                              </div>
+                              <span className={`text-[11px] font-medium transition-colors ${video ? 'text-green-700 group-hover:text-green-800' : 'text-gray-500 group-hover:text-gray-700'}`}>Choisir depuis la galerie</span>
+                            </button>
+                          </div>
                         ) : images.length > wizardSlot ? (
                           <div className="flex flex-col gap-2 flex-1">
                             <label className="relative flex-1 border-2 border-dashed border-green-300 hover:border-green-400 rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors hover:bg-green-50 group cursor-pointer">
