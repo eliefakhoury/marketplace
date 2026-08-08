@@ -1421,59 +1421,51 @@ export default function SellToDealerPage() {
         {/* ══ STEP 6 — PAIEMENT ════════════════════════════════════════ */}
         {step === 6 && (
           <>
-            {/* Selected radius recap */}
-            <div className="rounded-2xl bg-accent/5 border border-accent/20 px-5 py-4 flex items-center gap-3">
-              {nationalMode ? <Globe className="w-5 h-5 text-accent flex-shrink-0" /> : <MapPin className="w-5 h-5 text-accent flex-shrink-0" />}
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-foreground">{nationalMode ? 'Toute la Côte d\'Ivoire' : `Rayon ${sliderKm} km`}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Rayon de diffusion sélectionné</p>
-              </div>
-              <span className="text-base font-bold text-accent flex-shrink-0">{currentRadiusPrice.toLocaleString('fr-FR')} <span className="text-xs font-normal">FCFA</span></span>
-            </div>
-
             <SectionCard title="Choisissez votre méthode de paiement">
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {availablePM.map(m => (
-                  <button key={m.key} type="button" onClick={() => setRadiusProvider(m.key)}
-                    className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
-                      radiusProvider === m.key ? 'border-foreground bg-foreground text-white' : 'border-gray-200 text-gray-700 hover:border-gray-400 hover:bg-gray-100'
-                    }`}>
-                    {m.label}
-                  </button>
-                ))}
-                {unavailablePM.map(m => (
-                  <button key={m.key} type="button" disabled
-                    className="flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed">
-                    <span>{m.label}</span><span className="text-[10px] ml-1">Bientôt</span>
-                  </button>
-                ))}
-              </div>
-            </SectionCard>
-
-            <SectionCard title="Numéro mobile money">
-              <Input
-                placeholder="+225 07 00 00 00 00"
-                value={radiusPhone}
-                onChange={e => setRadiusPhone(e.target.value)}
-                type="tel"
-                className="h-11"
-              />
-              <p className="text-sm text-muted-foreground mt-2">Le numéro associé à votre compte mobile money.</p>
-            </SectionCard>
-
-            {/* Total */}
-            <div className="rounded-2xl bg-white border border-gray-200 overflow-hidden">
-              <div className="px-5 py-3">
+              {/* Line item */}
+              <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">Diffusion — {nationalMode ? 'Nationale' : `${sliderKm} km`}</span>
-                  <span className="font-semibold text-foreground">{currentRadiusPrice.toLocaleString('fr-FR')} FCFA</span>
+                  <span className="text-xs font-semibold text-foreground">{currentRadiusPrice.toLocaleString('fr-FR')} FCFA</span>
                 </div>
               </div>
-              <div className="border-t border-gray-200 px-5 py-3 flex items-center justify-between bg-gray-50">
-                <p className="font-semibold text-foreground">Total à payer</p>
-                <span className="text-lg font-bold text-foreground">{currentRadiusPrice.toLocaleString('fr-FR')} FCFA</span>
+
+              {/* Total row */}
+              <div className="flex items-center justify-between pt-3 mt-3 border-t border-gray-200">
+                <p className="text-sm font-semibold text-foreground">Total à payer</p>
+                <span className="text-sm font-bold text-foreground">{currentRadiusPrice.toLocaleString('fr-FR')} FCFA</span>
               </div>
-            </div>
+
+              {/* Payment method + number */}
+              <div className="mt-5 pt-5 border-t border-gray-200 space-y-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {availablePM.map(m => (
+                    <button key={m.key} type="button" onClick={() => setRadiusProvider(m.key)}
+                      className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
+                        radiusProvider === m.key ? 'border-foreground bg-foreground text-white' : 'border-gray-200 text-gray-700 hover:border-gray-400 hover:bg-gray-100'
+                      }`}>
+                      {m.label}
+                    </button>
+                  ))}
+                  {unavailablePM.map(m => (
+                    <button key={m.key} type="button" disabled
+                      className="flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed">
+                      <span>{m.label}</span><span className="text-[10px] ml-1">Bientôt</span>
+                    </button>
+                  ))}
+                </div>
+                <div>
+                  <Input
+                    placeholder="+225 07 00 00 00 00"
+                    value={radiusPhone}
+                    onChange={e => setRadiusPhone(e.target.value)}
+                    type="tel"
+                    className="h-11"
+                  />
+                  <p className="text-sm text-muted-foreground mt-2">Le numéro associé à votre compte mobile money.</p>
+                </div>
+              </div>
+            </SectionCard>
 
             <div className="h-4" />
           </>
