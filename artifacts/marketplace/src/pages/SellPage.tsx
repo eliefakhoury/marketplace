@@ -1552,12 +1552,12 @@ export default function SellPage() {
                             onClick={() => toggleFeature(opt.key)}
                             className={`flex items-center justify-between gap-2 w-full px-3 py-2.5 rounded-lg text-sm text-left transition-all ${
                               active
-                                ? 'bg-primary/10 text-primary font-medium'
+                                ? 'bg-gray-800 text-white font-medium'
                                 : 'text-gray-600 hover:bg-black/5 hover:text-gray-900'
                             }`}
                           >
                             <span>{opt.label}</span>
-                            {active && <Check className="w-4 h-4 flex-shrink-0" />}
+                            {active && <Check className="w-4 h-4 flex-shrink-0 text-accent" />}
                           </button>
                         );
                       })}
