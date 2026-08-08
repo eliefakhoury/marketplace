@@ -62,21 +62,21 @@ const SLOT_IMAGE: Partial<Record<SlotKind, {
 
 const PHOTO_SLOTS: { label: string; kind: SlotKind; hint: string }[] = [
   // — Exterior 360° walk-around (clockwise from front-right) —
-  { label: '3/4 avant droit',    kind: 'quarter-front-right', hint: "Placez-vous à l'avant droit, légèrement en diagonale" },
-  { label: 'Profil droit',       kind: 'profile-right',       hint: "Côté droit entier, voiture bien dans le cadre" },
-  { label: '3/4 arrière droit',  kind: 'quarter-rear-right',  hint: "Depuis l'arrière, légèrement sur la droite" },
-  { label: 'Vue arrière',        kind: 'rear',                hint: "Face arrière du véhicule, bien centré" },
-  { label: 'Coffre',             kind: 'trunk',               hint: "Coffre ouvert, vide de préférence — vous êtes déjà à l'arrière" },
-  { label: '3/4 arrière gauche', kind: 'quarter-rear-left',   hint: "Depuis l'arrière, légèrement sur la gauche" },
-  { label: 'Profil gauche',      kind: 'profile-left',        hint: "Côté gauche entier, voiture bien dans le cadre" },
-  { label: '3/4 avant gauche',   kind: 'quarter-front-left',  hint: "Même angle côté gauche, légèrement en diagonale" },
-  { label: 'Vue de face',        kind: 'front',               hint: "Face avant du véhicule, bien centré" },
-  { label: 'Moteur',             kind: 'engine',              hint: "Capot ouvert, compartiment moteur bien visible" },
+  { label: '3/4 avant droit',    kind: 'quarter-front-right', hint: "À environ 3–4 m, à 45° avant droit. Capot, phare avant droit et roue avant droite doivent être tous visibles dans le cadre." },
+  { label: 'Profil droit',       kind: 'profile-right',       hint: "Placez-vous à mi-longueur côté droit, à 4 m. Le véhicule doit occuper toute la largeur du cadre, des roues au toit." },
+  { label: '3/4 arrière droit',  kind: 'quarter-rear-right',  hint: "À environ 3 m, à 45° arrière droit. Feu arrière, coffre et roue arrière droite doivent être nets et bien cadrés." },
+  { label: 'Vue arrière',        kind: 'rear',                hint: "Face arrière, bien centré à 3 m. Capturez la plaque, les feux, le pare-chocs et tout le bas de caisse arrière." },
+  { label: 'Coffre',             kind: 'trunk',               hint: "Ouvrez le coffre en grand. Depuis l'arrière, montrez le volume intérieur et l'état du plancher. Videz-le de préférence." },
+  { label: '3/4 arrière gauche', kind: 'quarter-rear-left',   hint: "À environ 3 m, à 45° arrière gauche. Feu arrière gauche et roue arrière gauche doivent être bien visibles et nets." },
+  { label: 'Profil gauche',      kind: 'profile-left',        hint: "À mi-longueur côté gauche, à 4 m. Cadrez tout le flanc — roues, portes, vitres et toit — de bout en bout." },
+  { label: '3/4 avant gauche',   kind: 'quarter-front-left',  hint: "À environ 3–4 m, à 45° avant gauche. Phare avant gauche, calandre et roue avant gauche doivent tous apparaître." },
+  { label: 'Vue de face',        kind: 'front',               hint: "Face avant, bien centré à 3 m. Montrez la calandre, les deux phares et la plaque d'immatriculation dans le même cadre." },
+  { label: 'Moteur',             kind: 'engine',              hint: "Ouvrez le capot en grand. Depuis l'avant, cadrez tout le compartiment moteur. Nettoyez les traces d'huile visibles si possible." },
   // — Interior —
-  { label: 'Tableau de bord',    kind: 'dashboard',           hint: "Tableau de bord complet, compteur visible" },
-  { label: 'Habitacle',          kind: 'interior',            hint: "Vue de l'habitacle depuis le siège conducteur" },
-  { label: 'Intérieur avant',    kind: 'interior-front',      hint: "Sièges avant photographiés depuis les sièges arrière" },
-  { label: 'Intérieur arrière',  kind: 'interior-rear',       hint: "Sièges arrière depuis la porte ouverte" },
+  { label: 'Tableau de bord',    kind: 'dashboard',           hint: "Depuis le siège conducteur, cadrez tout le tableau de bord. Le compteur, l'écran central et les commandes doivent être lisibles." },
+  { label: 'Habitacle',          kind: 'interior',            hint: "Depuis la porte conducteur ouverte, montrez l'habitacle complet — sièges, moquette et planche de bord. Allumez le plafonnier si besoin." },
+  { label: 'Intérieur avant',    kind: 'interior-front',      hint: "Depuis les sièges arrière, photographiez les sièges avant pour montrer leur état, leur finition et l'espace disponible." },
+  { label: 'Intérieur arrière',  kind: 'interior-rear',       hint: "Ouvrez la porte arrière. Montrez la banquette entière — état du tissu ou cuir, espace aux jambes et propreté de la moquette." },
 ];
 
 
