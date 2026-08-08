@@ -1421,7 +1421,7 @@ export default function SellToDealerPage() {
               <span className="text-base font-bold text-accent flex-shrink-0">{currentRadiusPrice.toLocaleString('fr-FR')} <span className="text-xs font-normal">FCFA</span></span>
             </div>
 
-            <SectionCard title="Opérateur mobile money">
+            <SectionCard title="Choisissez votre méthode de paiement">
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {availablePM.map(m => (
                   <button key={m.key} type="button" onClick={() => setRadiusProvider(m.key)}

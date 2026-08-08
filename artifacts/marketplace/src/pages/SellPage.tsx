@@ -2197,7 +2197,7 @@ export default function SellPage() {
               {/* Payment operator — shown whenever a mobile money charge is needed */}
               {(!wantsManagedService || Boolean(wantsVehicleCheck)) && (
                 <>
-                  <SectionCard title="Opérateur mobile money">
+                  <SectionCard title="Choisissez votre méthode de paiement">
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       {availablePM.map(m => (
                         <button key={m.key} type="button" onClick={() => setBoostProvider(m.key)}

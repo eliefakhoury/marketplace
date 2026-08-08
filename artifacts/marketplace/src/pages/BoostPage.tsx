@@ -224,7 +224,7 @@ export default function BoostPage() {
         </div>
 
         {/* Operator */}
-        <SectionCard title="③ Opérateur mobile money">
+        <SectionCard title="③ Choisissez votre méthode de paiement">
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {availablePM.map(m => (
               <button key={m.key} type="button" onClick={() => setProvider(m.key)}
