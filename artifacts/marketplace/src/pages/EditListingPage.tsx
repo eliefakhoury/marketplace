@@ -735,16 +735,16 @@ export default function EditListingPage() {
                       : null;
                     return (
                       <button key={d} type="button" onClick={() => setRenewDays(d)}
-                        className={`flex flex-col items-center py-3 px-1 rounded-xl border-2 transition-all ${selected ? 'border-accent bg-accent/5 text-accent' : 'border-gray-200 text-muted-foreground hover:border-accent/40'}`}>
+                        className={`flex flex-col items-center py-3 px-1 rounded-xl border-2 transition-all ${selected ? 'border-accent bg-accent text-white' : 'border-gray-800 bg-gray-800 text-white hover:border-gray-700 hover:bg-gray-700'}`}>
                         <span className="text-lg font-bold leading-tight">{d}</span>
-                        <span className="text-xs">jours</span>
+                        <span className="text-xs opacity-80">jours</span>
                         {f && discounted !== null ? (
                           <span className="flex flex-col items-center mt-1 gap-0">
-                            <span className={`text-[9px] line-through ${selected ? 'text-accent/50' : 'text-muted-foreground/60'}`}>{new Intl.NumberFormat('fr-FR').format(f.priceXof)}</span>
-                            <span className={`text-[10px] font-semibold ${selected ? 'text-accent' : 'text-muted-foreground'}`}>{discounted === 0 ? 'Gratuit' : new Intl.NumberFormat('fr-FR').format(discounted)}</span>
+                            <span className={`text-[9px] line-through ${selected ? 'text-white/50' : 'text-white/40'}`}>{new Intl.NumberFormat('fr-FR').format(f.priceXof)}</span>
+                            <span className="text-[10px] font-semibold text-white">{discounted === 0 ? 'Gratuit' : new Intl.NumberFormat('fr-FR').format(discounted)}</span>
                           </span>
                         ) : (
-                          f && <span className={`text-[10px] mt-1 font-semibold ${selected ? 'text-accent' : 'text-muted-foreground'}`}>{f.priceXof === 0 ? 'Gratuit' : new Intl.NumberFormat('fr-FR').format(f.priceXof)}</span>
+                          f && <span className="text-[10px] mt-1 font-semibold text-white/80">{f.priceXof === 0 ? 'Gratuit' : new Intl.NumberFormat('fr-FR').format(f.priceXof)}</span>
                         )}
                       </button>
                     );
