@@ -19,6 +19,7 @@ export default function ListingDetailPage() {
   const startConversation = useStartConversation();
   const initiateCall = useInitiateCall();
   const [callingConvId, setCallingConvId] = useState<number | null>(null);
+  const [activeIdx, setActiveIdx] = useState(0);
 
   useEffect(() => {
     if (id) incrementView.mutate({ listingId: Number(id) });
@@ -98,12 +99,15 @@ export default function ListingDetailPage() {
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-card rounded-2xl overflow-hidden border">
             <div className="aspect-[4/3] bg-muted relative">
-              <img src={images[0]} alt={listing.title} className="w-full h-full object-cover" />
+              <img src={images[activeIdx]} alt={listing.title} className="w-full h-full object-cover" />
             </div>
             {images.length > 1 && (
               <div className="flex gap-2 p-2 overflow-x-auto">
-                {images.slice(1).map((img, idx) => (
-                  <img key={img} src={img} alt={`${listing.title} — photo ${idx + 2}`} className="w-24 h-24 object-cover rounded-lg cursor-pointer hover:opacity-80" />
+                {images.map((img, idx) => (
+                  <button key={img} type="button" onClick={() => setActiveIdx(idx)}
+                    className={`flex-none rounded-lg overflow-hidden transition-all ${activeIdx === idx ? 'ring-2 ring-primary ring-offset-1' : 'opacity-70 hover:opacity-100'}`}>
+                    <img src={img} alt={`${listing.title} — photo ${idx + 1}`} className="w-24 h-24 object-cover" />
+                  </button>
                 ))}
               </div>
             )}
