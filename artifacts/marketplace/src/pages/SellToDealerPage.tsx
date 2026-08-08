@@ -1697,7 +1697,7 @@ export default function SellToDealerPage() {
                   <p className="text-sm font-bold text-gray-900 mt-auto">Nos honoraires : {managedServiceFee} % de commission — uniquement si la vente est conclue</p>
                   <div className="flex gap-3">
                     <button type="button"
-                      onClick={() => { setWantsManagedService(true); setWantsVehicleCheck(true); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); setOriginalInspectionDate(''); setOriginalInspectionTime(''); }}
+                      onClick={() => { setWantsManagedService(true); setWantsVehicleCheck(true); if (!(inspectionConfirmed && inspectionDate && inspectionTime)) { setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); setOriginalInspectionDate(''); setOriginalInspectionTime(''); } }}
                       className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${wantsManagedService === true ? 'border-foreground bg-foreground text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400 hover:bg-gray-100'}`}>
                       Accepter
                     </button>
