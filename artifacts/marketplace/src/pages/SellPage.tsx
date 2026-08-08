@@ -2040,6 +2040,39 @@ export default function SellPage() {
 
           return (
             <>
+              {/* ── Reassurance notices ── */}
+              {(wantsVehicleCheck || wantsManagedService) && (
+                <div className="space-y-2">
+                  {wantsVehicleCheck && (
+                    <div className="rounded-xl bg-blue-50 border border-blue-100 px-4 py-3.5 flex items-start gap-3">
+                      <svg className="w-4 h-4 mt-0.5 flex-shrink-0 text-blue-500" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20A10 10 0 0012 2z"/></svg>
+                      <p className="text-sm text-blue-900 leading-relaxed">
+                        <span className="font-semibold">Contrôle mécanique 18 points inclus — </span>
+                        votre annonce ne sera pas mise en ligne avant que le contrôle n'ait eu lieu. Vous ne perdrez donc aucun jour sur la durée de diffusion payée.
+                      </p>
+                    </div>
+                  )}
+                  {wantsManagedService && (
+                    <div className="rounded-xl bg-emerald-50 border border-emerald-100 px-4 py-3.5 flex items-start gap-3">
+                      <svg className="w-4 h-4 mt-0.5 flex-shrink-0 text-emerald-600" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20A10 10 0 0012 2z"/></svg>
+                      <p className="text-sm text-emerald-900 leading-relaxed">
+                        <span className="font-semibold">Service conciergerie activé — </span>
+                        votre annonce ne sera publiée qu'une fois notre équipe prête à prendre en charge votre dossier. Vous ne perdrez aucun temps sur la durée de diffusion.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Biometric verification pending — IDAnalyzer confirmation is async */}
+              <div className="rounded-xl bg-amber-50 border border-amber-100 px-4 py-3.5 flex items-start gap-3">
+                <svg className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-500" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M12 2a10 10 0 100 20A10 10 0 0012 2z"/></svg>
+                <p className="text-sm text-amber-900 leading-relaxed">
+                  <span className="font-semibold">Vérification biométrique en cours — </span>
+                  votre annonce ne sera publiée qu'après confirmation de votre identité. Ce délai ne réduit pas votre durée de diffusion — vous ne perdrez aucun temps.
+                </p>
+              </div>
+
               {/* Enable-boost toggle card — hidden when concierge manages the listing */}
               {!wantsManagedService && <div className="rounded-2xl border-2 border-gray-200 shadow-sm overflow-hidden transition-colors">
                 {/* Top row: image + toggle */}
