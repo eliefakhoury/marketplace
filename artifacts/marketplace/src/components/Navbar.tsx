@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
-import { useGetConversations, useGetNotifications, useMarkAllNotificationsRead, getGetNotificationsQueryKey } from '@workspace/api-client-react';
+import { useGetConversations, useGetNotifications, useMarkAllNotificationsRead, getGetNotificationsQueryKey, useGetMyDealer } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Menu, X, User, LogOut, LayoutDashboard, MessageCircle, Shield, Bell, CheckCircle, XCircle, Briefcase, Zap, Settings } from 'lucide-react';
@@ -25,6 +25,8 @@ export default function Navbar() {
     query: { enabled: isAuthenticated, refetchInterval: 30000 } as any,
   });
   const { mutate: markAllRead } = useMarkAllNotificationsRead();
+  const { data: myDealer } = useGetMyDealer({ query: { enabled: isAuthenticated } as any });
+  const isDealer = !!(myDealer as any)?.id;
   const unreadCount = (conversations as any[]).reduce((sum: number, c: any) => sum + (c.unreadCount ?? 0), 0);
   const unreadNotifCount = (notifications as any[]).filter((n: any) => !n.read).length;
 
@@ -179,17 +181,17 @@ export default function Navbar() {
                   <Settings className="mr-2 h-4 w-4" />
                   Paramètres
                 </DropdownMenuItem>
+                {(isDealer || user?.role === 'admin') && (
+                  <DropdownMenuItem onClick={() => setLocation('/dealer/dashboard')} className="focus:bg-gray-100">
+                    <LayoutDashboard className="mr-2 h-4 w-4" />
+                    Espace pro
+                  </DropdownMenuItem>
+                )}
                 {user?.role === 'admin' && (
-                  <>
-                    <DropdownMenuItem onClick={() => setLocation('/dealer/dashboard')} className="focus:bg-gray-100">
-                      <LayoutDashboard className="mr-2 h-4 w-4" />
-                      Espace pro
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setLocation('/admin')} className="focus:bg-gray-100">
-                      <Shield className="mr-2 h-4 w-4" />
-                      Modération
-                    </DropdownMenuItem>
-                  </>
+                  <DropdownMenuItem onClick={() => setLocation('/admin')} className="focus:bg-gray-100">
+                    <Shield className="mr-2 h-4 w-4" />
+                    Modération
+                  </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
@@ -246,15 +248,15 @@ export default function Navbar() {
               <Link href="/account?tab=parametres" className="text-foreground py-1" onClick={close}>
                 Paramètres
               </Link>
+              {(isDealer || user?.role === 'admin') && (
+                <Link href="/dealer/dashboard" className="text-foreground py-1" onClick={close}>
+                  Espace pro
+                </Link>
+              )}
               {user?.role === 'admin' && (
-                <>
-                  <Link href="/dealer/dashboard" className="text-foreground py-1" onClick={close}>
-                    Espace pro
-                  </Link>
-                  <Link href="/admin" className="text-foreground py-1" onClick={close}>
-                    Modération
-                  </Link>
-                </>
+                <Link href="/admin" className="text-foreground py-1" onClick={close}>
+                  Modération
+                </Link>
               )}
               <button
                 onClick={handleLogout}
