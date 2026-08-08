@@ -2149,14 +2149,15 @@ export default function SellPage() {
                 </div>
               </div>}
 
-              {/* Total summary — always shown; boost lines added when enabled */}
+              {/* Payment section — fees summary + method + number, all in one card */}
               {(() => {
                 const effectiveFee = wantsManagedService ? 0 : (fee ?? 0);
-                // Listing fee is always collected (unless concierge waives it)
                 const grandTotal = effectiveFee + (boostEnabled ? boostTotal : 0) + (wantsVehicleCheck ? inspectionFee : 0);
+                const needsPayment = !wantsManagedService || Boolean(wantsVehicleCheck);
                 return (
-                  <div className="rounded-2xl bg-white border border-gray-200 overflow-hidden">
-                    <div className="px-5 py-3 space-y-2">
+                  <SectionCard title={needsPayment ? "Choisissez votre méthode de paiement" : "Récapitulatif des frais"}>
+                    {/* Line items */}
+                    <div className="space-y-2">
                       {fee !== undefined && (
                         <div className="flex items-start justify-between text-sm gap-3">
                           {wantsManagedService ? (
@@ -2195,57 +2196,58 @@ export default function SellPage() {
                         );
                       })}
                     </div>
-                    <div className="border-t border-gray-200 px-5 py-3 flex items-center justify-between bg-gray-50">
+
+                    {/* Total row */}
+                    <div className="flex items-center justify-between pt-3 mt-3 border-t border-gray-200">
                       <p className="text-sm font-semibold text-foreground">Total à payer</p>
                       <span className="text-sm font-bold text-foreground">
                         {grandTotal === 0 ? <span className="text-emerald-600">Gratuit</span> : `${new Intl.NumberFormat('fr-FR').format(grandTotal)} FCFA`}
                       </span>
                     </div>
+
+                    {/* Managed service note */}
                     {wantsManagedService && (
-                      <div className="border-t border-emerald-100 px-5 py-3 bg-emerald-50 flex items-start gap-2 text-xs text-emerald-800">
+                      <div className="mt-3 rounded-lg bg-emerald-50 border border-emerald-100 px-3 py-2.5 flex items-start gap-2 text-xs text-emerald-800">
                         <svg className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-emerald-600" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20A10 10 0 0012 2z"/></svg>
                         <span>En attente de signature de la procuration pour activer votre annonce.</span>
                       </div>
                     )}
-                  </div>
+
+                    {/* Payment method + number — only when a charge is due */}
+                    {needsPayment && (
+                      <div className="mt-5 pt-5 border-t border-gray-200 space-y-4">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          {availablePM.map(m => (
+                            <button key={m.key} type="button" onClick={() => setBoostProvider(m.key)}
+                              className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
+                                boostProvider === m.key ? 'border-foreground bg-foreground text-white' : 'border-gray-200 text-gray-700 hover:border-gray-400 hover:bg-gray-100'
+                              }`}>
+                              {m.label}
+                            </button>
+                          ))}
+                          {unavailablePM.map(m => (
+                            <button key={m.key} type="button" disabled
+                              className="flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed">
+                              <span>{m.label}</span>
+                              <span className="text-[10px] ml-1">Bientôt</span>
+                            </button>
+                          ))}
+                        </div>
+                        <div>
+                          <Input
+                            placeholder="+225 07 00 00 00 00"
+                            value={boostPhone}
+                            onChange={e => setBoostPhone(e.target.value)}
+                            type="tel"
+                            className="h-11"
+                          />
+                          <p className="text-sm text-muted-foreground mt-2">Le numéro associé à votre compte mobile money.</p>
+                        </div>
+                      </div>
+                    )}
+                  </SectionCard>
                 );
               })()}
-
-              {/* Payment operator — shown whenever a mobile money charge is needed */}
-              {(!wantsManagedService || Boolean(wantsVehicleCheck)) && (
-                <>
-                  <SectionCard title="Choisissez votre méthode de paiement">
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {availablePM.map(m => (
-                        <button key={m.key} type="button" onClick={() => setBoostProvider(m.key)}
-                          className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
-                            boostProvider === m.key ? 'border-foreground bg-foreground text-white' : 'border-gray-200 text-gray-700 hover:border-gray-400 hover:bg-gray-100'
-                          }`}>
-                          {m.label}
-                        </button>
-                      ))}
-                      {unavailablePM.map(m => (
-                        <button key={m.key} type="button" disabled
-                          className="flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed">
-                          <span>{m.label}</span>
-                          <span className="text-[10px] ml-1">Bientôt</span>
-                        </button>
-                      ))}
-                    </div>
-                  </SectionCard>
-
-                  <SectionCard title="Numéro mobile money">
-                    <Input
-                      placeholder="+225 07 00 00 00 00"
-                      value={boostPhone}
-                      onChange={e => setBoostPhone(e.target.value)}
-                      type="tel"
-                      className="h-11"
-                    />
-                    <p className="text-sm text-muted-foreground mt-2">Le numéro associé à votre compte mobile money.</p>
-                  </SectionCard>
-                </>
-              )}
 
               {/* spacer so content clears the sticky nav */}
               <div className="h-4" />
