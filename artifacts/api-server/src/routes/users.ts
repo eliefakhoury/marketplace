@@ -88,16 +88,23 @@ router.post("/users/me/verify-name", requireAuth, async (req, res): Promise<void
   });
 });
 
-// POST /users/me/change-name ──────────────────────────────────────────────────
-// OTP-gated name change: sends code to the user's own phone, verifies it, then
-// updates the name and re-runs the mobile-registry cross-check.
-router.post("/users/me/change-name", requireAuth, async (req, res): Promise<void> => {
+// POST /users/me/change-phone ─────────────────────────────────────────────────
+// Allows a user to change their WhatsApp number.
+// Flow: client first calls POST /auth/otp/request with {phone: newPhone} to send
+// a code to the new number, then calls this endpoint with {newPhone, otp}.
+// The mobile-registry API confirms the new number is registered to the same name.
+// On success the phone is updated and identity verification is reset.
+router.post("/users/me/change-phone", requireAuth, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
-  const { otp, newName } = req.body as { otp?: string; newName?: string };
+  const { newPhone, otp } = req.body as { newPhone?: string; otp?: string };
 
-  const name = String(newName ?? "").trim();
-  if (!name) {
-    res.status(400).json({ error: "newName est requis" });
+  const phone = String(newPhone ?? "").trim();
+  if (!phone) {
+    res.status(400).json({ error: "newPhone est requis" });
+    return;
+  }
+  if (phone === user.phone) {
+    res.status(400).json({ error: "Le nouveau numéro est identique au numéro actuel." });
     return;
   }
   if (!otp || otp.trim().length < 4) {
@@ -105,14 +112,26 @@ router.post("/users/me/change-name", requireAuth, async (req, res): Promise<void
     return;
   }
 
-  // Validate OTP against the user's own phone
+  // 1. Check the new number isn't already taken by another account
+  const [existing] = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(eq(usersTable.phone, phone))
+    .limit(1);
+
+  if (existing) {
+    res.status(409).json({ error: "Ce numéro est déjà associé à un autre compte." });
+    return;
+  }
+
+  // 2. Verify OTP sent to the new number (proves the user owns it)
   const now = new Date();
   const [otpRecord] = await db
     .select()
     .from(otpSessionsTable)
     .where(
       and(
-        eq(otpSessionsTable.phone, user.phone),
+        eq(otpSessionsTable.phone, phone),
         eq(otpSessionsTable.otp, otp.trim()),
         gt(otpSessionsTable.expiresAt, now),
       )
@@ -124,26 +143,44 @@ router.post("/users/me/change-name", requireAuth, async (req, res): Promise<void
     return;
   }
 
-  // Consume OTP
   await db.delete(otpSessionsTable).where(eq(otpSessionsTable.id, otpRecord.id));
 
-  // Update name
-  await db.update(usersTable).set({ name }).where(eq(usersTable.id, user.id));
-
-  // Re-run mobile registry check (non-blocking)
-  const result = await checkMobileNameMatch(user.phone, name);
-  try {
-    await db.update(usersTable).set({
-      phoneNameMatched: result.skipped ? null : result.matched,
-      phoneNameCheckedAt: result.skipped ? null : new Date(),
-      phoneRegisteredName: result.registeredName ?? null,
-    }).where(eq(usersTable.id, user.id));
-  } catch (err) {
-    logger.warn({ err, userId: user.id }, "Failed to persist mobile name check after name change");
+  // 3. Mobile-registry check: confirm the new number belongs to the same person
+  const nameOnFile = user.verifiedName || user.name || "";
+  if (nameOnFile) {
+    const registryResult = await checkMobileNameMatch(phone, nameOnFile);
+    if (!registryResult.skipped && !registryResult.matched) {
+      logger.warn(
+        { userId: user.id, newPhone: phone, registeredName: registryResult.registeredName },
+        "Phone change blocked — new number not registered to same name"
+      );
+      res.status(422).json({
+        error:
+          `Le numéro ${phone} n'est pas enregistré au nom « ${nameOnFile} » dans l'annuaire mobile.` +
+          (registryResult.registeredName
+            ? ` Nom trouvé : ${registryResult.registeredName}.`
+            : ""),
+      });
+      return;
+    }
   }
 
-  logger.info({ userId: user.id, newName: name }, "User changed name via OTP verification");
-  res.json({ success: true, name });
+  // 4. Update phone and reset identity verification
+  await db
+    .update(usersTable)
+    .set({
+      phone,
+      identityVerifiedAt: null,
+      verificationPendingReview: false,
+      verificationReviewReason: null,
+      phoneNameMatched: null,
+      phoneNameCheckedAt: null,
+      phoneRegisteredName: null,
+    })
+    .where(eq(usersTable.id, user.id));
+
+  logger.info({ userId: user.id, oldPhone: user.phone, newPhone: phone }, "User changed phone number");
+  res.json({ success: true });
 });
 
 // GET /users/:userId/listings

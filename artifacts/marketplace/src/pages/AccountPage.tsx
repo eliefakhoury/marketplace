@@ -1923,64 +1923,61 @@ function Parametres() {
   const queryClient = useQueryClient();
   const [email, setEmail] = useState(user?.email ?? '');
 
-  // ── Name-change OTP flow ──────────────────────────────────────────────────
-  type NamePhase = 'locked' | 'requesting' | 'otp-sent' | 'verifying';
-  const [namePhase, setNamePhase] = useState<NamePhase>('locked');
-  const [newName, setNewName]     = useState('');
-  const [otpCode, setOtpCode]     = useState('');
-  const [nameError, setNameError] = useState<string | null>(null);
+  // ── Phone-change OTP flow ─────────────────────────────────────────────────
+  type PhonePhase = 'locked' | 'entering' | 'requesting' | 'otp-sent' | 'verifying';
+  const [phonePhase, setPhonePhase] = useState<PhonePhase>('locked');
+  const [newPhone, setNewPhone]     = useState('');
+  const [phoneOtp, setPhoneOtp]     = useState('');
+  const [phoneError, setPhoneError] = useState<string | null>(null);
 
-  const requestNameOtp = async () => {
-    setNamePhase('requesting');
-    setNameError(null);
+  const startPhoneEdit = () => { setPhonePhase('entering'); setNewPhone(''); setPhoneOtp(''); setPhoneError(null); };
+  const cancelPhoneEdit = () => { setPhonePhase('locked'); setNewPhone(''); setPhoneOtp(''); setPhoneError(null); };
+
+  const sendPhoneOtp = async () => {
+    const phone = newPhone.trim();
+    if (!phone) return;
+    setPhonePhase('requesting');
+    setPhoneError(null);
     try {
       const res = await fetch('/api/auth/otp/request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: user?.phone }),
+        body: JSON.stringify({ phone }),
       });
       if (!res.ok) throw new Error('send_failed');
-      setNewName(user?.name ?? '');
-      setOtpCode('');
-      setNamePhase('otp-sent');
+      setPhoneOtp('');
+      setPhonePhase('otp-sent');
     } catch {
-      setNameError("Impossible d'envoyer le code. Veuillez réessayer.");
-      setNamePhase('locked');
+      setPhoneError("Impossible d'envoyer le code. Veuillez réessayer.");
+      setPhonePhase('entering');
     }
   };
 
-  const cancelNameEdit = () => {
-    setNamePhase('locked');
-    setOtpCode('');
-    setNewName('');
-    setNameError(null);
-  };
-
-  const submitNameChange = async () => {
-    const trimmedName = newName.trim();
-    const trimmedOtp  = otpCode.trim();
-    if (!trimmedName || !trimmedOtp) return;
-    setNamePhase('verifying');
-    setNameError(null);
+  const submitPhoneChange = async () => {
+    const phone = newPhone.trim();
+    const otp   = phoneOtp.trim();
+    if (!phone || !otp) return;
+    setPhonePhase('verifying');
+    setPhoneError(null);
     try {
       const token = localStorage.getItem('automoto_token') ?? '';
-      const res = await fetch('/api/users/me/change-name', {
+      const res = await fetch('/api/users/me/change-phone', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ otp: trimmedOtp, newName: trimmedName }),
+        body: JSON.stringify({ newPhone: phone, otp }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setNameError(data.error ?? 'Code invalide ou expiré. Réessayez.');
-        setNamePhase('otp-sent');
+        setPhoneError(data.error ?? 'Erreur. Veuillez réessayer.');
+        setPhonePhase('otp-sent');
       } else {
         await queryClient.invalidateQueries({ queryKey: ['/api/auth/me'] });
-        toast({ title: 'Nom mis à jour ✓' });
-        cancelNameEdit();
+        toast({ title: 'Numéro mis à jour — veuillez relancer la vérification d\'identité.' });
+        cancelPhoneEdit();
       }
     } catch {
-      setNameError('Erreur de connexion. Veuillez réessayer.');
-      setNamePhase('otp-sent');
+      setPhoneError('Erreur de connexion. Veuillez réessayer.');
+      setPhonePhase('otp-sent');
     }
   };
 
@@ -2036,62 +2033,72 @@ function Parametres() {
       ) : (
         /* ── Not yet verified: fields editable ── */
         <form onSubmit={handleSave} className="space-y-5">
+
+          {/* ── Phone — changeable via OTP + mobile-registry check ── */}
           <div className="space-y-1.5">
             <Label htmlFor="phone">Numéro WhatsApp</Label>
-            <Input id="phone" value={user?.phone ?? ''} disabled className="bg-muted" />
-            <p className="text-xs text-muted-foreground">Le numéro ne peut pas être modifié</p>
-          </div>
-
-          {/* ── Name — locked, change via OTP ── */}
-          <div className="space-y-1.5">
-            <Label htmlFor="name">Nom complet</Label>
-            {namePhase === 'otp-sent' || namePhase === 'verifying' ? (
+            {phonePhase === 'entering' || phonePhase === 'requesting' ? (
               <div className="space-y-2">
                 <Input
-                  value={newName}
-                  onChange={e => setNewName(e.target.value)}
-                  placeholder="Nouveau nom"
-                  disabled={namePhase === 'verifying'}
+                  value={newPhone}
+                  onChange={e => setNewPhone(e.target.value)}
+                  placeholder="+225XXXXXXXXXX"
+                  disabled={phonePhase === 'requesting'}
+                  inputMode="tel"
                 />
-                <Input
-                  value={otpCode}
-                  onChange={e => setOtpCode(e.target.value)}
-                  placeholder="Code reçu par WhatsApp"
-                  maxLength={6}
-                  disabled={namePhase === 'verifying'}
-                  inputMode="numeric"
-                />
-                {nameError && <p className="text-xs text-destructive">{nameError}</p>}
+                {phoneError && <p className="text-xs text-destructive">{phoneError}</p>}
                 <div className="flex gap-2">
-                  <Button type="button" variant="outline" size="sm" className="flex-1" onClick={cancelNameEdit} disabled={namePhase === 'verifying'}>
-                    Annuler
-                  </Button>
+                  <Button type="button" variant="outline" size="sm" className="flex-1" onClick={cancelPhoneEdit}>Annuler</Button>
                   <Button
                     type="button" size="sm" className="flex-1 bg-primary text-primary-foreground"
-                    disabled={namePhase === 'verifying' || !otpCode.trim() || !newName.trim()}
-                    onClick={submitNameChange}
+                    disabled={phonePhase === 'requesting' || !newPhone.trim()}
+                    onClick={sendPhoneOtp}
                   >
-                    {namePhase === 'verifying' ? <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />Vérification…</> : 'Confirmer'}
+                    {phonePhase === 'requesting' ? <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />Envoi…</> : 'Envoyer le code'}
+                  </Button>
+                </div>
+              </div>
+            ) : phonePhase === 'otp-sent' || phonePhase === 'verifying' ? (
+              <div className="space-y-2">
+                <Input value={newPhone} disabled className="bg-muted" />
+                <Input
+                  value={phoneOtp}
+                  onChange={e => setPhoneOtp(e.target.value)}
+                  placeholder="Code reçu sur le nouveau numéro"
+                  maxLength={6}
+                  disabled={phonePhase === 'verifying'}
+                  inputMode="numeric"
+                />
+                {phoneError && <p className="text-xs text-destructive">{phoneError}</p>}
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" size="sm" className="flex-1" onClick={cancelPhoneEdit} disabled={phonePhase === 'verifying'}>Annuler</Button>
+                  <Button
+                    type="button" size="sm" className="flex-1 bg-primary text-primary-foreground"
+                    disabled={phonePhase === 'verifying' || !phoneOtp.trim()}
+                    onClick={submitPhoneChange}
+                  >
+                    {phonePhase === 'verifying' ? <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />Vérification…</> : 'Confirmer'}
                   </Button>
                 </div>
               </div>
             ) : (
               <>
                 <div className="flex items-center gap-2">
-                  <Input id="name" value={user?.name ?? ''} disabled className="bg-muted flex-1" />
-                  <Button
-                    type="button" variant="outline" size="sm"
-                    className="shrink-0 text-xs"
-                    disabled={namePhase === 'requesting'}
-                    onClick={requestNameOtp}
-                  >
-                    {namePhase === 'requesting' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Modifier'}
+                  <Input id="phone" value={user?.phone ?? ''} disabled className="bg-muted flex-1" />
+                  <Button type="button" variant="outline" size="sm" className="shrink-0 text-xs" onClick={startPhoneEdit}>
+                    Modifier
                   </Button>
                 </div>
-                {nameError && <p className="text-xs text-destructive">{nameError}</p>}
-                <p className="text-xs text-muted-foreground">Vérification WhatsApp requise pour changer le nom.</p>
+                <p className="text-xs text-muted-foreground">Le nouveau numéro doit être enregistré à votre nom.</p>
               </>
             )}
+          </div>
+
+          {/* ── Name — permanently locked ── */}
+          <div className="space-y-1.5">
+            <Label htmlFor="name">Nom complet</Label>
+            <Input id="name" value={user?.name ?? ''} disabled className="bg-muted" />
+            <p className="text-xs text-muted-foreground">Le nom ne peut pas être modifié.</p>
           </div>
 
           <div className="space-y-1.5">
