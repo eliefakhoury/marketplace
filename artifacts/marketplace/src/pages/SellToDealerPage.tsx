@@ -1006,11 +1006,18 @@ export default function SellToDealerPage() {
                       <div className="flex flex-col items-center gap-2">
                       <div className="relative w-full aspect-video sm:aspect-square rounded-2xl overflow-hidden bg-[#F9FAFB] border border-gray-200 flex items-center justify-center">
                         {isVideoStep ? (
-                          <div key="video" className="wizard-guide-fade flex flex-col items-center gap-3 text-gray-400">
-                            <div className="w-16 h-16 rounded-full bg-gray-200 flex items-center justify-center">
+                          <div key="video" className="wizard-guide-fade flex flex-col items-center justify-center gap-4 p-6 text-center w-full">
+                            <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center">
                               <VideoIcon className="w-8 h-8 text-gray-500" />
                             </div>
-                            <span className="text-sm font-medium text-gray-500 px-4 text-center">Faites le tour complet du véhicule</span>
+                            <div>
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-400 uppercase tracking-wide">
+                                <VideoIcon className="w-3 h-3" /> Vidéo 360
+                              </span>
+                              <h3 className="text-lg font-bold text-gray-900 mt-1">Vidéo 360°</h3>
+                              <p className="text-xs text-gray-500 mt-2 leading-relaxed">Faites le tour complet du véhicule en une seule prise continue (30 secondes max).</p>
+                              <p className="text-xs text-gray-500 mt-2 leading-relaxed">🔊 <strong>Activez le son.</strong> Commencez près du moteur pour que les acheteurs puissent l'entendre tourner.</p>
+                            </div>
                           </div>
                         ) : images[wizardSlot] ? (
                           <img
@@ -1067,16 +1074,6 @@ export default function SellToDealerPage() {
 
                       {/* Right — upload */}
                       <div className="flex flex-col gap-3">
-                        {isVideoStep && (
-                          <div>
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-400 uppercase tracking-wide">
-                              <VideoIcon className="w-3 h-3" />
-                              Vidéo 360
-                            </span>
-                            <h3 className="text-xl font-bold text-gray-900 mt-0.5">Vidéo 360°</h3>
-                            <p className="text-sm text-gray-500 mt-1 leading-relaxed">Faites le tour du véhicule en une seule prise continue (30 secondes max)</p>
-                          </div>
-                        )}
                         {/* Upload zone */}
                         {isVideoStep ? (
                           <div className="flex flex-col gap-2 flex-1">
