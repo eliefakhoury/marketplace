@@ -1142,14 +1142,12 @@ export default function SellToDealerPage() {
                               <AlertCircle className="w-4 h-4 text-red-200" />
                             </div>
                           )}
-                          {images.length > 1 && (
-                            <button type="button" onClick={() => setMainImageId(img.id)}
-                              className={`absolute bottom-0 left-0 right-0 flex items-center justify-center gap-1 py-1 transition-colors ${isMain ? 'bg-accent/90 text-accent-foreground' : 'bg-black/45 text-white hover:bg-black/65'}`}
-                              title={isMain ? 'Photo principale' : 'Définir comme photo principale'}>
-                              <Star className={`w-3 h-3 ${isMain ? 'fill-accent-foreground' : 'fill-yellow-300'}`} />
-                              <span className="text-[9px] font-semibold leading-none">{isMain ? 'Photo principale' : 'Définir en principale'}</span>
-                            </button>
-                          )}
+                          <button type="button" onClick={() => setMainImageId(img.id)} disabled={isMain}
+                            className={`absolute bottom-0 left-0 right-0 flex items-center justify-center gap-1 py-1 transition-colors ${isMain ? 'bg-accent/90 text-accent-foreground cursor-default' : 'bg-black/45 text-white hover:bg-black/65 cursor-pointer'}`}
+                            title={isMain ? 'Photo principale' : 'Définir comme photo principale'}>
+                            <Star className={`w-3 h-3 ${isMain ? 'fill-accent-foreground' : 'fill-yellow-300'}`} />
+                            <span className="text-[9px] font-semibold leading-none">{isMain ? 'Photo principale' : 'Définir en principale'}</span>
+                          </button>
                           <button type="button" onClick={() => removeImage(img.id)}
                             className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600">
                             <X className="w-2.5 h-2.5" />
