@@ -35,12 +35,16 @@ export default function ListingDetailPage() {
   const images = listing.images?.length ? listing.images : ['https://placehold.co/800x600/eeeeee/aaaaaa?text=Pas+d%27image'];
   const isOwner = isAuthenticated && user?.id === listing.userId;
 
+  const [showVerifGate, setShowVerifGate] = useState(false);
+
   const handleContact = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
     try {
       const conv = await startConversation.mutateAsync({ data: { listingId: listing.id } });
       setLocation(`/messages/${conv.id}`);
-    } catch {
+    } catch (err: any) {
+      const body = await err?.response?.json?.().catch(() => null);
+      if (body?.code === 'IDENTITY_NOT_VERIFIED') { setShowVerifGate(true); return; }
       toast({ title: 'Erreur', description: "Impossible d'ouvrir la conversation", variant: 'destructive' });
     }
   };
@@ -66,8 +70,10 @@ export default function ListingDetailPage() {
           },
         },
       );
-    } catch {
+    } catch (err: any) {
       setCallingConvId(null);
+      const body = await err?.response?.json?.().catch(() => null);
+      if (body?.code === 'IDENTITY_NOT_VERIFIED') { setShowVerifGate(true); return; }
       toast({ title: 'Appel masqué', description: 'Service temporairement indisponible.' });
     }
   };
@@ -195,7 +201,7 @@ export default function ListingDetailPage() {
               </div>
             ) : isOwner ? (
               <p className="text-sm text-center text-muted-foreground py-2">C'est votre annonce</p>
-            ) : !user?.identityVerifiedAt ? (
+            ) : (!user?.identityVerifiedAt || showVerifGate) ? (
               /* ── Verification gate (inline) ─────────────────────────── */
               <div className="bg-white rounded-2xl border border-border p-6 text-center space-y-4">
                 <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mx-auto">

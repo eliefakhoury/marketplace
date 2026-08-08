@@ -16,6 +16,12 @@ router.post("/conversations", requireAuth, async (req, res): Promise<void> => {
     return;
   }
 
+  // Identity must be verified before contacting any seller
+  if (!user.identityVerifiedAt) {
+    res.status(403).json({ code: "IDENTITY_NOT_VERIFIED", error: "Vous devez vérifier votre identité pour contacter un vendeur." });
+    return;
+  }
+
   const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, listingId)).limit(1);
   if (!listing) { res.status(404).json({ error: "Listing not found" }); return; }
 
