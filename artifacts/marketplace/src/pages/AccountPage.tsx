@@ -1508,7 +1508,7 @@ type VerifStatus = {
   pendingReview: boolean;
 };
 
-type VerifStep = 'selfie' | 'id' | 'cg' | 'review';
+type VerifStep = 'selfie' | 'id' | 'review';
 
 function VerificationSection() {
   const token = localStorage.getItem('automoto_token') ?? '';
@@ -1520,11 +1520,9 @@ function VerificationSection() {
   const [step, setStep] = useState<VerifStep>('selfie');
   const [selfie, setSelfie] = useState<string | null>(null);
   const [idFront, setIdFront] = useState<string | null>(null);
-  const [carteGrise, setCarteGrise] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<any>(null);
   const idRef = useRef<HTMLInputElement>(null);
-  const cgRef = useRef<HTMLInputElement>(null);
   const selfieWidgetRef = useRef<SelfieCaptureHandle>(null);
 
   const fetchStatus = useCallback(async () => {
@@ -1559,7 +1557,7 @@ function VerificationSection() {
       const res = await fetch('/api/verification/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ selfie, idFront, carteGrise }),
+        body: JSON.stringify({ selfie, idFront }),
       });
       const data = await res.json();
       setResult(data);
@@ -1579,7 +1577,6 @@ function VerificationSection() {
     setStep('selfie');
     setSelfie(null);
     setIdFront(null);
-    setCarteGrise(null);
     setResult(null);
   };
 
@@ -1594,7 +1591,6 @@ function VerificationSection() {
   const STEPS: { key: VerifStep; label: string }[] = [
     { key: 'selfie', label: 'Selfie' },
     { key: 'id',     label: "Pièce d'identité" },
-    { key: 'cg',     label: 'Carte grise' },
     { key: 'review', label: 'Confirmation' },
   ];
   const stepIdx = STEPS.findIndex(s => s.key === step);
@@ -1870,28 +1866,7 @@ function VerificationSection() {
                 />
                 <div className="flex gap-3">
                   <Button variant="outline" className="flex-1" onClick={() => setStep('selfie')}>Retour</Button>
-                  <Button className="flex-1 bg-[#040e24] text-white" disabled={!idFront} onClick={() => setStep('cg')}>Continuer</Button>
-                </div>
-              </div>
-            )}
-
-            {/* ── Step: Carte grise ── */}
-            {step === 'cg' && (
-              <div className="space-y-4">
-                <div>
-                  <p className="text-sm font-semibold text-gray-900 flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-[#040e24]/60" /> Carte grise du véhicule
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Document d'immatriculation — assurez-vous que le nom et la plaque sont lisibles.</p>
-                </div>
-                <CaptureCard
-                  title="Carte grise" hint="Photo ou scan du document" icon={FileText}
-                  value={carteGrise} inputRef={cgRef} capture="environment"
-                  onCapture={e => handleFile(e, setCarteGrise)} onClear={() => setCarteGrise(null)}
-                />
-                <div className="flex gap-3">
-                  <Button variant="outline" className="flex-1" onClick={() => setStep('id')}>Retour</Button>
-                  <Button className="flex-1 bg-[#040e24] text-white" disabled={!carteGrise} onClick={() => setStep('review')}>Continuer</Button>
+                  <Button className="flex-1 bg-[#040e24] text-white" disabled={!idFront} onClick={() => setStep('review')}>Continuer</Button>
                 </div>
               </div>
             )}
@@ -1900,11 +1875,10 @@ function VerificationSection() {
             {step === 'review' && (
               <div className="space-y-4">
                 <p className="text-sm font-semibold text-gray-900">Vérifiez vos documents</p>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-3">
                   {[
                     { label: 'Selfie', src: selfie },
                     { label: "Pièce d'identité", src: idFront },
-                    { label: 'Carte grise', src: carteGrise },
                   ].map(({ label, src }) => (
                     <div key={label} className="space-y-1">
                       <div className="rounded-lg overflow-hidden border border-gray-200 aspect-[4/3] bg-gray-50">
@@ -1919,7 +1893,7 @@ function VerificationSection() {
                   <p>Vos documents sont transmis de manière chiffrée et ne sont pas conservés après la vérification. L'analyse est effectuée par IA puis validée par notre équipe si nécessaire.</p>
                 </div>
                 <div className="flex gap-3">
-                  <Button variant="outline" className="flex-1" onClick={() => setStep('cg')}>Retour</Button>
+                  <Button variant="outline" className="flex-1" onClick={() => setStep('id')}>Retour</Button>
                   <Button
                     className="flex-1 bg-[#040e24] text-white gap-2"
                     onClick={handleSubmit}
@@ -1978,35 +1952,57 @@ function Parametres() {
 
       <div className="border-t" />
 
-      <form onSubmit={handleSave} className="space-y-5">
-        <div className="space-y-1.5">
-          <Label htmlFor="phone">Numéro WhatsApp</Label>
-          <Input id="phone" value={user?.phone ?? ''} disabled className="bg-muted" />
-          <p className="text-xs text-muted-foreground">Le numéro ne peut pas être modifié</p>
+      {user?.identityVerifiedAt ? (
+        /* ── Verified: all fields locked — re-verify to change anything ── */
+        <div className="space-y-5">
+          <div className="space-y-1.5">
+            <Label htmlFor="phone">Numéro WhatsApp</Label>
+            <Input id="phone" value={user?.phone ?? ''} disabled className="bg-muted" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="name">Nom complet</Label>
+            <Input id="name" value={name} disabled className="bg-muted" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="email">Email (facultatif)</Label>
+            <Input id="email" type="email" value={email || '—'} disabled className="bg-muted" />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Vos informations sont verrouillées après vérification. Pour les modifier, lancez une nouvelle vérification d'identité ci-dessus.
+          </p>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="name">Nom complet</Label>
-          <Input
-            id="name"
-            value={name}
-            onChange={e => setName(e.target.value)}
-            placeholder="Votre nom"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="email">Email (facultatif)</Label>
-          <Input
-            id="email"
-            type="email"
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            placeholder="votre@email.com"
-          />
-        </div>
-        <Button type="submit" disabled={isPending} className="w-full bg-primary hover:bg-primary/90">
-          {isPending ? 'Enregistrement…' : 'Sauvegarder les modifications'}
-        </Button>
-      </form>
+      ) : (
+        /* ── Not yet verified: fields editable ── */
+        <form onSubmit={handleSave} className="space-y-5">
+          <div className="space-y-1.5">
+            <Label htmlFor="phone">Numéro WhatsApp</Label>
+            <Input id="phone" value={user?.phone ?? ''} disabled className="bg-muted" />
+            <p className="text-xs text-muted-foreground">Le numéro ne peut pas être modifié</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="name">Nom complet</Label>
+            <Input
+              id="name"
+              value={name}
+              onChange={e => setName(e.target.value)}
+              placeholder="Votre nom"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="email">Email (facultatif)</Label>
+            <Input
+              id="email"
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="votre@email.com"
+            />
+          </div>
+          <Button type="submit" disabled={isPending} className="w-full bg-primary hover:bg-primary/90">
+            {isPending ? 'Enregistrement…' : 'Sauvegarder les modifications'}
+          </Button>
+        </form>
+      )}
 
       <div className="border-t pt-6 space-y-3">
         <p className="text-sm font-medium text-foreground">Espace professionnel</p>
