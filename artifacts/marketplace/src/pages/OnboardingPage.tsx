@@ -32,7 +32,10 @@ export default function OnboardingPage() {
   const { user, refreshUser } = useAuth();
   const { toast } = useToast();
 
-  const [step, setStep] = useState<Step>(user?.name ? 'account_type' : 'name');
+  // Force back to name step if the user has a name but it didn't match the registry
+  const [step, setStep] = useState<Step>(
+    user?.name && user?.phoneNameMatched !== false ? 'account_type' : 'name'
+  );
   const [name, setName] = useState(user?.name ?? '');
   const [saving, setSaving] = useState(false);
   const [verifyResult, setVerifyResult] = useState<VerifyResult>(null);
@@ -226,21 +229,33 @@ export default function OnboardingPage() {
                 </>
               ) : (
                 <>
-                  <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center">
-                    <AlertTriangle className="w-8 h-8 text-amber-500" />
+                  <div className="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center">
+                    <AlertTriangle className="w-8 h-8 text-red-500" />
                   </div>
                   <div>
-                    <p className="font-semibold text-amber-800">Vérification en attente</p>
+                    <p className="font-semibold text-red-800">Nom introuvable</p>
                     <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
-                      Nous n'avons pas pu confirmer automatiquement que ce numéro est enregistré à votre nom. Notre équipe examinera votre dossier — cela ne bloque pas votre accès.
+                      Le numéro <span className="font-medium text-gray-700">{user?.phone}</span> n'est pas enregistré au nom de <span className="font-medium text-gray-700">{name}</span>.
+                      {verifyResult.registeredName && (
+                        <> Le registre indique le nom <span className="font-medium text-gray-700">«&nbsp;{verifyResult.registeredName}&nbsp;»</span>.</>
+                      )}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Veuillez saisir le nom exact tel qu'il apparaît sur votre pièce d'identité.
                     </p>
                   </div>
                 </>
               )}
 
-              <Button className="w-full gap-2" onClick={() => setStep('account_type')}>
-                Continuer <ArrowRight className="w-4 h-4" />
-              </Button>
+              {matched ? (
+                <Button className="w-full gap-2" onClick={() => setStep('account_type')}>
+                  Continuer <ArrowRight className="w-4 h-4" />
+                </Button>
+              ) : (
+                <Button variant="outline" className="w-full gap-2" onClick={() => { setName(''); setStep('name'); }}>
+                  Réessayer avec un autre nom
+                </Button>
+              )}
             </div>
           </div>
         </div>

@@ -151,6 +151,8 @@ router.get("/auth/me", requireAuth, async (req, res): Promise<void> => {
     isBanned: user.isBanned,
     createdAt: user.createdAt,
     identityVerifiedAt: user.identityVerifiedAt ?? null,
+    phoneNameMatched: user.phoneNameMatched ?? null,
+    phoneRegisteredName: user.phoneRegisteredName ?? null,
   });
 });
 

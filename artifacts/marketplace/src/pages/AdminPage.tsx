@@ -5,6 +5,7 @@ import {
   useAdminGetReports,
   useAdminUpdateReportStatus,
   useAdminUpdateUser,
+  useAdminGetUsers,
   useAdminGetBoosts,
   useAdminApproveBoost,
   useAdminRejectBoost,
@@ -19,12 +20,12 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import {
-  Shield, Flag, Ban, CheckCircle, XCircle, User,
+  Shield, Flag, Ban, CheckCircle, XCircle, User, AlertTriangle,
   Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush, Building2, Wrench, MapPin, Handshake, Power, DollarSign, FileText, Send,
 } from 'lucide-react';
 
 type ReportStatus = 'pending' | 'reviewed' | 'dismissed';
-type AdminTab = 'boosts' | 'reports' | 'appearance' | 'dealers' | 'services' | 'conciergerie';
+type AdminTab = 'boosts' | 'reports' | 'appearance' | 'dealers' | 'services' | 'conciergerie' | 'users';
 
 const PROVIDER_LABELS: Record<string, string> = {
   wave:         'Wave',
@@ -726,6 +727,100 @@ function BoostsPanel() {
 }
 
 // ── Reports tab ───────────────────────────────────────────────────────────────
+// ── Users tab ─────────────────────────────────────────────────────────────────
+function UsersPanel() {
+  const { toast } = useToast();
+  const [search, setSearch] = useState('');
+  const [filterMismatch, setFilterMismatch] = useState(false);
+  const { data, refetch } = useAdminGetUsers({ search: search || undefined, limit: 50 } as any);
+  const updateUser = useAdminUpdateUser();
+
+  const users: any[] = (data as any)?.items ?? [];
+
+  const filtered = filterMismatch ? users.filter((u: any) => u.phoneNameMatched === false) : users;
+
+  const handleBan = (userId: number, isBanned: boolean) => {
+    updateUser.mutate({ userId, data: { isBanned } }, {
+      onSuccess: () => {
+        toast({ title: isBanned ? 'Compte suspendu' : 'Suspension levée' });
+        refetch();
+      },
+    });
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Filters */}
+      <div className="flex gap-3 flex-wrap items-center">
+        <input
+          type="text"
+          placeholder="Rechercher par nom ou numéro…"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          className="flex-1 min-w-[200px] h-9 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+        />
+        <button
+          onClick={() => setFilterMismatch(v => !v)}
+          className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors flex items-center gap-1.5 ${
+            filterMismatch ? 'bg-red-100 text-red-700' : 'bg-muted text-muted-foreground hover:bg-muted/80'
+          }`}
+        >
+          <AlertTriangle className="w-3.5 h-3.5" />
+          Nom non vérifié seulement
+        </button>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="text-center py-16 text-muted-foreground">
+          <User className="w-10 h-10 mx-auto mb-3 opacity-30" />
+          <p>Aucun utilisateur trouvé.</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filtered.map((u: any) => {
+            const mismatch = u.phoneNameMatched === false;
+            return (
+              <div key={u.id} className={`bg-card rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center gap-4 ${mismatch ? 'border-red-200 bg-red-50/30' : ''}`}>
+                <div className="flex-1 min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-semibold text-sm">{u.name ?? <span className="text-muted-foreground italic">Sans nom</span>}</span>
+                    {u.isBanned && <Badge variant="destructive" className="text-[10px]">Suspendu</Badge>}
+                    {mismatch && (
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-700 flex items-center gap-1">
+                        <AlertTriangle className="w-3 h-3" />Nom non vérifié
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground font-mono">{u.phone}</p>
+                  {mismatch && u.phoneRegisteredName && (
+                    <p className="text-xs text-red-600">
+                      Nom dans le registre : <span className="font-medium">«&nbsp;{u.phoneRegisteredName}&nbsp;»</span>
+                    </p>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    Inscrit le {new Date(u.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {!u.isBanned ? (
+                    <Button size="sm" variant="destructive" className="gap-1.5" onClick={() => handleBan(u.id, true)}>
+                      <Ban className="w-3.5 h-3.5" /> Suspendre
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="outline" className="gap-1.5 text-green-600 border-green-200 hover:bg-green-50" onClick={() => handleBan(u.id, false)}>
+                      <CheckCircle className="w-3.5 h-3.5" /> Lever la suspension
+                    </Button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ReportsPanel() {
   const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState<string>('pending');
@@ -1880,6 +1975,16 @@ export default function AdminPage() {
         >
           <FileText className="w-4 h-4" />Conciergerie
         </button>
+        <button
+          onClick={() => setTab('users')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
+            tab === 'users'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <User className="w-4 h-4" />Utilisateurs
+        </button>
       </div>
 
       {tab === 'boosts'       && <BoostsPanel />}
@@ -1888,6 +1993,7 @@ export default function AdminPage() {
       {tab === 'dealers'      && <DealersPanel />}
       {tab === 'services'     && <ServicesPanel />}
       {tab === 'conciergerie' && <ConciergeriePanel />}
+      {tab === 'users'        && <UsersPanel />}
     </div>
   );
 }

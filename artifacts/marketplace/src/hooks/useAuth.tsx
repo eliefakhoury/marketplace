@@ -10,6 +10,8 @@ export type AuthUser = {
   avatarUrl?: string | null; 
   role: string; 
   identityVerifiedAt?: string | null;
+  phoneNameMatched?: boolean | null;
+  phoneRegisteredName?: string | null;
 };
 
 type AuthCtx = { 
