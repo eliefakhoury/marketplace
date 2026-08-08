@@ -1594,7 +1594,7 @@ export default function SellPage() {
                   return (
                     <button key={days} type="button" onClick={() => setFormData(f => ({ ...f, durationDays: days }))}
                       className={`flex flex-col items-center py-3 px-1 rounded-xl border-2 transition-all ${
-                        selected ? 'border-accent bg-accent/5 text-accent' : 'border-gray-200 text-muted-foreground hover:bg-gray-800 hover:text-white hover:border-gray-800'
+                        selected ? 'border-accent bg-accent/5 text-accent' : 'border-gray-200 text-muted-foreground hover:border-gray-400 hover:bg-gray-50'
                       }`}>
                       <span className="text-lg font-bold leading-tight">{days}</span>
                       <span className="text-xs">jours</span>
