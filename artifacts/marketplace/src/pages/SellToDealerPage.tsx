@@ -1286,7 +1286,7 @@ export default function SellToDealerPage() {
                             onClick={() => toggleFeature(opt.key)}
                             className={`flex items-center justify-between gap-2 w-full px-3 py-2.5 rounded-lg text-sm text-left transition-all ${
                               active
-                                ? 'bg-gray-800 text-white font-medium'
+                                ? 'bg-gray-500 text-white font-medium'
                                 : 'text-gray-600 hover:bg-black/5 hover:text-gray-900'
                             }`}
                           >
