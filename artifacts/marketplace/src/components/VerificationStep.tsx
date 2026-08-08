@@ -539,47 +539,50 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
               : 'Obligatoire — prouve que vous êtes bien le propriétaire du véhicule'}
           </p>
         </div>
-        {sellerRole && (
-          <button
-            type="button"
-            onClick={handleRetry}
-            className="text-[11px] text-muted-foreground underline underline-offset-2 flex-shrink-0"
-          >
-            Changer
-          </button>
-        )}
       </div>
 
-      {/* ── Role picker — shown until user chooses ── */}
-      {!sellerRole ? (
-        <div className="px-6 py-5 space-y-4">
-          <p className="text-sm font-medium text-foreground">Vous êtes…</p>
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => onSellerRoleChange('owner')}
-              className="flex flex-col items-center gap-2 rounded-xl border-2 border-gray-200 px-4 py-5 text-center hover:border-gray-400 hover:bg-gray-50 active:scale-[0.98] transition-all"
-            >
-              <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gray-200 border border-gray-200">
-                <User className="w-8 h-8 text-gray-600" />
-              </div>
-              <span className="text-sm font-semibold">Le propriétaire</span>
-              <span className="text-[11px] text-muted-foreground leading-snug">Le véhicule est à votre nom</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onSellerRoleChange('representative')}
-              className="flex flex-col items-center gap-2 rounded-xl border-2 border-gray-200 px-4 py-5 text-center hover:border-gray-400 hover:bg-gray-50 active:scale-[0.98] transition-all"
-            >
-              <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gray-200 border border-gray-200">
-                <Users className="w-8 h-8 text-gray-600" />
-              </div>
-              <span className="text-sm font-semibold">Un mandataire</span>
-              <span className="text-[11px] text-muted-foreground leading-snug">Vous vendez pour le compte du propriétaire</span>
-            </button>
-          </div>
+      {/* ── Role picker — always visible ── */}
+      <div className="px-6 py-5 space-y-4 border-b border-gray-100">
+        <p className="text-sm font-medium text-foreground">Vous êtes…</p>
+        <div className="grid grid-cols-2 gap-3">
+          {([
+            { role: 'owner', icon: <User className="w-8 h-8" />, label: 'Le propriétaire', sub: 'Le véhicule est à votre nom' },
+            { role: 'representative', icon: <Users className="w-8 h-8" />, label: 'Un mandataire', sub: 'Vous vendez pour le compte du propriétaire' },
+          ] as const).map(({ role, icon, label, sub }) => {
+            const selected = sellerRole === role;
+            return (
+              <button
+                key={role}
+                type="button"
+                onClick={() => {
+                  if (sellerRole !== role) {
+                    setSelfie({ dataUrl: null });
+                    setIdFront({ dataUrl: null });
+                    setOwnerIdFront({ dataUrl: null });
+                    setProcuration({ dataUrl: null });
+                    setCarteGrise({ dataUrl: null });
+                    onSellerRoleChange(role);
+                  }
+                }}
+                className={`flex flex-col items-center gap-2 rounded-xl border-2 px-4 py-5 text-center active:scale-[0.98] transition-all ${
+                  selected
+                    ? 'border-foreground bg-foreground text-white'
+                    : 'border-gray-200 text-muted-foreground hover:border-gray-400 hover:bg-gray-50'
+                }`}
+              >
+                <div className={`flex items-center justify-center w-16 h-16 rounded-2xl border ${selected ? 'bg-white/15 border-white/20' : 'bg-gray-200 border-gray-200'}`}>
+                  {icon}
+                </div>
+                <span className="text-sm font-semibold">{label}</span>
+                <span className={`text-[11px] leading-snug ${selected ? 'text-white/70' : 'text-muted-foreground'}`}>{sub}</span>
+              </button>
+            );
+          })}
         </div>
-      ) : (
+      </div>
+
+      {/* ── Capture panels — expand inline below role picker ── */}
+      {sellerRole && (
         <>
           {/* Progress pills */}
           <div className="px-6 pt-4 flex items-center gap-1.5 flex-wrap">
