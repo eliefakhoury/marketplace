@@ -1724,10 +1724,10 @@ export default function SellPage() {
                       }}
                       className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                         wantsVehicleCheck === true && inspectionConfirmed && inspectionDate && inspectionTime
-                          ? 'border-gray-300 bg-gray-200 text-gray-600 hover:border-amber-500 hover:bg-amber-500 hover:text-[#040e24]'
+                          ? 'border-foreground bg-foreground text-white hover:opacity-80'
                           : wantsVehicleCheck === true
-                          ? 'border-amber-500 bg-amber-500 text-[#040e24]'
-                          : 'border-gray-200 text-gray-600 hover:border-amber-500 hover:bg-amber-500 hover:text-[#040e24]'
+                          ? 'border-foreground bg-foreground text-white'
+                          : 'border-gray-800 bg-gray-800 text-white hover:bg-gray-700 hover:border-gray-700'
                       }`}
                     >
                       {wantsVehicleCheck === true && inspectionConfirmed && inspectionDate && inspectionTime ? 'Modifier' : 'Oui, ajouter'}
@@ -1738,8 +1738,8 @@ export default function SellPage() {
                         onClick={() => { setWantsVehicleCheck(false); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); }}
                         className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                           wantsVehicleCheck === false
-                            ? 'border-amber-500 bg-amber-500 text-[#040e24]'
-                            : 'border-gray-200 text-gray-600 hover:border-amber-500 hover:bg-amber-500 hover:text-[#040e24]'
+                            ? 'border-foreground bg-foreground text-white'
+                            : 'border-gray-800 bg-gray-800 text-white hover:bg-gray-700 hover:border-gray-700'
                         }`}
                       >
                         Non merci
@@ -1992,8 +1992,8 @@ export default function SellPage() {
                     onClick={() => { setWantsManagedService(true); setBoostEnabled(false); setWantsVehicleCheck(true); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); setOriginalInspectionDate(''); setOriginalInspectionTime(''); }}
                     className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                       wantsManagedService === true
-                        ? 'border-amber-500 bg-amber-500 text-[#040e24]'
-                        : 'border-gray-200 text-gray-600 hover:border-amber-500 hover:bg-amber-500 hover:text-[#040e24]'
+                        ? 'border-foreground bg-foreground text-white'
+                        : 'border-gray-800 bg-gray-800 text-white hover:bg-gray-700 hover:border-gray-700'
                     }`}
                   >
                     Accepter
@@ -2003,8 +2003,8 @@ export default function SellPage() {
                     onClick={() => { setWantsManagedService(false); setWantsVehicleCheck(false); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); setOriginalInspectionDate(''); setOriginalInspectionTime(''); }}
                     className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                       wantsManagedService === false
-                        ? 'border-amber-500 bg-amber-500 text-[#040e24]'
-                        : 'border-gray-200 text-gray-600 hover:border-amber-500 hover:bg-amber-500 hover:text-[#040e24]'
+                        ? 'border-foreground bg-foreground text-white'
+                        : 'border-gray-800 bg-gray-800 text-white hover:bg-gray-700 hover:border-gray-700'
                     }`}
                   >
                     Non merci
