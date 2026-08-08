@@ -243,10 +243,9 @@ function CapturePanel({ title, hint, icon, facingMode, captured, onCaptured, act
           <button
             type="button"
             onClick={openCamera}
-            className="w-full h-9 flex items-center justify-center gap-2 rounded-md border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+            className="w-full h-9 flex items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 transition-colors"
           >
-            <Camera className="w-4 h-4" />
-            Ouvrir la caméra
+            <Camera className="w-5 h-5" />
           </button>
         </div>
       )}
