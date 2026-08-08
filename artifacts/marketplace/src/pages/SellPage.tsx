@@ -1267,7 +1267,7 @@ export default function SellPage() {
                             className="absolute bottom-[4.5rem] left-1/2 -translate-x-1/2 w-24 h-24 object-contain opacity-50 pointer-events-none" />
                         )}
                         {!isVideoStep && slot && (
-                          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent px-3 pt-12 pb-3 pointer-events-none">
+                          <div className="absolute top-0 left-0 right-0 bg-gradient-to-b from-black/70 to-transparent px-3 pt-3 pb-10 pointer-events-none">
                             <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-white/70 uppercase tracking-wide">
                               <Camera className="w-3 h-3" />
                               {`Photo ${wizardSlot + 1} sur ${PHOTO_SLOTS.length}`}
