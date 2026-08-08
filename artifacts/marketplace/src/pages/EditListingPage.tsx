@@ -705,7 +705,7 @@ export default function EditListingPage() {
                       : null;
                     return (
                       <button key={d} type="button" onClick={() => setRenewDays(d)}
-                        className={`flex flex-col items-center py-3 px-1 rounded-xl border-2 transition-all ${selected ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-800 bg-gray-800 text-white hover:border-gray-700 hover:bg-gray-700'}`}>
+                        className={`flex flex-col items-center py-3 px-1 rounded-xl border-2 transition-all ${selected ? 'border-gray-800 bg-gray-800 text-white' : 'border-gray-200 bg-gray-100 text-gray-700 hover:border-gray-300 hover:bg-gray-200'}`}>
                         <span className="text-lg font-bold leading-tight">{d}</span>
                         <span className="text-xs opacity-80">jours</span>
                         {f && discounted !== null ? (
