@@ -46,8 +46,8 @@ export default function Navbar() {
 
   const handleLogout = () => {
     logout();
-    setLocation('/');
     close();
+    window.location.href = '/';
   };
 
   // Avatar initials from name or last 2 digits of phone
