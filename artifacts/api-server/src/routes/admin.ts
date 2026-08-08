@@ -14,7 +14,7 @@ import { sendWebPushToUser } from "../lib/webPush";
 import { sendSms } from "../lib/twilio";
 import { createNotification } from "../lib/notifications";
 
-const VALID_DURATIONS = [7, 15, 30, 60, 90] as const;
+const VALID_DURATIONS = [7, 15, 30, 45, 60, 90] as const;
 
 const router: IRouter = Router();
 

@@ -12,6 +12,8 @@ import {
   useAdminSaveSetting,
   useAdminSetRenewalDiscount,
   useGetSiteSetting,
+  useGetListingFees,
+  useAdminUpdateListingFees,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -1083,8 +1085,65 @@ function ServicesPanel() {
     });
   }
 
+  // ── Publication fees ─────────────────────────────────────────────────────────
+  const { data: listingFees = [], refetch: refetchListingFees } = useGetListingFees();
+  const updateListingFees = useAdminUpdateListingFees();
+  const [feeEdits, setFeeEdits] = React.useState<Record<number, string>>({});
+  React.useEffect(() => {
+    if (listingFees.length && !Object.keys(feeEdits).length) {
+      const init: Record<number, string> = {};
+      listingFees.forEach((f: any) => { init[f.durationDays] = String(f.priceXof); });
+      setFeeEdits(init);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listingFees]);
+
+  function saveListingFees() {
+    const fees = Object.entries(feeEdits).map(([d, p]) => ({
+      durationDays: Number(d),
+      priceXof: Number(String(p).replace(/\s/g, '')),
+    }));
+    updateListingFees.mutate({ data: { fees } } as any, {
+      onSuccess: () => { refetchListingFees(); toast({ title: '✓ Tarifs de publication enregistrés' }); },
+      onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+    });
+  }
+
   return (
     <div className="space-y-10">
+
+      {/* Publication fees */}
+      <div className="space-y-4">
+        <div>
+          <h2 className="text-base font-semibold flex items-center gap-2">
+            <FileText className="w-4 h-4 text-primary" />
+            Tarifs de publication par durée
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Prix facturé au vendeur selon la durée choisie. Modifiez et enregistrez.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-lg">
+          {listingFees.map((f: any) => (
+            <div key={f.durationDays} className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">{f.durationDays} jours</label>
+              <div className="relative">
+                <input
+                  type="number"
+                  min="0"
+                  value={feeEdits[f.durationDays] ?? ''}
+                  onChange={e => setFeeEdits(prev => ({ ...prev, [f.durationDays]: e.target.value }))}
+                  className="w-full h-10 rounded-lg border border-gray-200 px-3 pr-14 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">FCFA</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <Button onClick={saveListingFees} disabled={updateListingFees.isPending} className="gap-2">
+          {updateListingFees.isPending ? <><Loader2 className="w-4 h-4 animate-spin" />…</> : 'Enregistrer les tarifs'}
+        </Button>
+      </div>
 
       {/* Inspection fee */}
       <div className="space-y-4 pt-6 border-t">
