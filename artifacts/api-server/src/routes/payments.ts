@@ -232,6 +232,7 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
     }
     paymentType = "dealer_radius";
     radiusKm    = km;
+    if (includeInspectionFee) amount += await getInspectionFee();
   } else if (featureType === "inspection_fee") {
     // Standalone 18-point mechanic inspection payment — amount from admin site settings
     paymentType = "inspection_fee";
@@ -259,10 +260,12 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
       status:     "pending",
       provider:   provider as MobileMoneyProvider,
       payerPhone: String(phone),
-      // For boosts: stores durationDays. For dealer_radius: stores radiusKm (0 = national).
+      // For boosts: stores durationDays. For dealer_radius: stores radiusKm (0 = national),
+      // with "|inspection" suffix when the mechanic inspection fee is bundled in.
       reference:  durationDays !== null ? String(durationDays)
-        : radiusKm !== null ? String(radiusKm)
-        : null,
+        : paymentType === "dealer_radius"
+          ? `${radiusKm ?? 0}${includeInspectionFee ? "|inspection" : ""}`
+          : null,
     })
     .returning();
 
@@ -475,6 +478,16 @@ router.post("/payments/mobile-money/webhook", webhookRateLimiter, async (req, re
         { paymentId, listingId: payment.listingId, dealerRadiusKm },
         "Dealer radius set after payment completion",
       );
+      // If the inspection fee was bundled in, notify so a technician can be scheduled
+      if (payment.reference?.includes("|inspection")) {
+        createNotification({
+          userId: payment.userId,
+          type: "listing_published",
+          title: "🔧 Paiement d'inspection reçu",
+          body: `Votre paiement pour la vérification mécanique a été reçu. Un technicien sera affecté à votre véhicule.`,
+          url: `/account`,
+        });
+      }
     }
 
     // Notify seller that their listing fee was received and listing is under review

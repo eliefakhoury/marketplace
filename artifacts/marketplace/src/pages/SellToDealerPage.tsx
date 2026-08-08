@@ -767,13 +767,14 @@ export default function SellToDealerPage() {
       initiateMobileMoney(
         {
           data: {
-            listingId:   listing.id,
-            provider:    radiusProvider as any,
-            phone:       radiusPhone.trim(),
-            amount:      0, // server derives from settings
-            returnUrl:   `${window.location.origin}/account?dealer_radius_pending=1`,
-            featureType: 'dealer_radius' as any,
-            radiusKm:    (nationalMode ? undefined : sliderKm) as any,
+            listingId:          listing.id,
+            provider:           radiusProvider as any,
+            phone:              radiusPhone.trim(),
+            amount:             0, // server derives from settings
+            returnUrl:          `${window.location.origin}/account?dealer_radius_pending=1`,
+            featureType:        'dealer_radius' as any,
+            radiusKm:           (nationalMode ? undefined : sliderKm) as any,
+            ...(wantsVehicleCheck ? { includeInspectionFee: true } : {}),
           } as any,
         },
         {
@@ -1422,19 +1423,30 @@ export default function SellToDealerPage() {
         {step === 6 && (
           <>
             <SectionCard title="Choisissez votre méthode de paiement">
-              {/* Line item */}
+              {/* Line items */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">Diffusion — {nationalMode ? 'Nationale' : `${sliderKm} km`}</span>
                   <span className="text-xs font-semibold text-foreground">{currentRadiusPrice.toLocaleString('fr-FR')} FCFA</span>
                 </div>
+                {wantsVehicleCheck && (
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Contrôle mécanique 18 points{inspectionDate && inspectionTime ? ` — ${new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} à ${inspectionTime}` : ''}</span>
+                    <span className="text-xs font-semibold text-foreground">{new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA</span>
+                  </div>
+                )}
               </div>
 
               {/* Total row */}
-              <div className="flex items-center justify-between pt-3 mt-3 border-t border-gray-200">
-                <p className="text-sm font-semibold text-foreground">Total à payer</p>
-                <span className="text-sm font-bold text-foreground">{currentRadiusPrice.toLocaleString('fr-FR')} FCFA</span>
-              </div>
+              {(() => {
+                const grandTotal = currentRadiusPrice + (wantsVehicleCheck ? inspectionFee : 0);
+                return (
+                  <div className="flex items-center justify-between pt-3 mt-3 border-t border-gray-200">
+                    <p className="text-sm font-semibold text-foreground">Total à payer</p>
+                    <span className="text-sm font-bold text-foreground">{new Intl.NumberFormat('fr-FR').format(grandTotal)} FCFA</span>
+                  </div>
+                );
+              })()}
 
               {/* Payment method + number */}
               <div className="mt-5 pt-5 border-t border-gray-200 space-y-4">
@@ -1753,7 +1765,8 @@ export default function SellToDealerPage() {
                   ? <><Loader2 className="w-4 h-4 animate-spin" /> Upload en cours…</>
                   : !radiusChosen
                     ? 'Déplacez le curseur pour choisir un rayon'
-                    : <><Building2 className="w-4 h-4" /> Payer — {currentRadiusPrice.toLocaleString('fr-FR')} FCFA</>
+                    : <><Building2 className="w-4 h-4" /> Payer — {new Intl.NumberFormat('fr-FR').format(currentRadiusPrice + (wantsVehicleCheck ? inspectionFee : 0))} FCFA</>
+
               }
             </Button>
           )}
