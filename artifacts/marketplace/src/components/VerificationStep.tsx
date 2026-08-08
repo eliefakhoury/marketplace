@@ -548,7 +548,7 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
             <button
               type="button"
               onClick={() => onSellerRoleChange('owner')}
-              className="flex flex-col items-center gap-2 rounded-xl border-2 border-gray-200 px-4 py-5 text-center hover:border-primary hover:bg-primary/5 active:scale-[0.98] transition-all"
+              className="flex flex-col items-center gap-2 rounded-xl border-2 border-gray-200 px-4 py-5 text-center hover:border-gray-400 hover:bg-gray-50 active:scale-[0.98] transition-all"
             >
               <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gray-200 border border-gray-200">
                 <User className="w-8 h-8 text-gray-600" />
@@ -559,7 +559,7 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
             <button
               type="button"
               onClick={() => onSellerRoleChange('representative')}
-              className="flex flex-col items-center gap-2 rounded-xl border-2 border-gray-200 px-4 py-5 text-center hover:border-primary hover:bg-primary/5 active:scale-[0.98] transition-all"
+              className="flex flex-col items-center gap-2 rounded-xl border-2 border-gray-200 px-4 py-5 text-center hover:border-gray-400 hover:bg-gray-50 active:scale-[0.98] transition-all"
             >
               <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gray-200 border border-gray-200">
                 <Users className="w-8 h-8 text-gray-600" />
