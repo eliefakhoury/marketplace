@@ -759,7 +759,6 @@ export default function SellPage() {
     for (const mf of newFiles) {
       uploadMedia(mf, u => setImages(prev => prev.map(x => x.id === mf.id ? { ...x, ...u } : x)));
     }
-    setWizardSlot(s => Math.min(s + 1, PHOTO_SLOTS.length));
   }, [images.length, uploadMedia, mainImageId]);
 
   const handleWizardVideoPick = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1246,6 +1245,13 @@ export default function SellPage() {
                             </div>
                             <span className="text-sm font-medium text-gray-500 px-4 text-center">Faites le tour complet du véhicule</span>
                           </div>
+                        ) : images[wizardSlot] ? (
+                          <img
+                            key={`preview-${wizardSlot}`}
+                            src={images[wizardSlot].previewUrl}
+                            alt={slot!.label}
+                            className="wizard-guide-fade w-full h-full object-cover"
+                          />
                         ) : guideImg ? (
                           <img
                             key={wizardSlot}
@@ -1263,14 +1269,25 @@ export default function SellPage() {
                           </div>
                         )}
                         {!isVideoStep && slot && (
-                          <div className="absolute top-0 left-0 right-0 px-3 pt-3 pb-10 pointer-events-none">
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-500 uppercase tracking-wide">
-                              <Camera className="w-3 h-3 text-gray-500" />
-                              {`Photo ${wizardSlot + 1} sur ${PHOTO_SLOTS.length}`}
-                            </span>
-                            <h3 className="text-base font-bold text-gray-900 mt-0.5 leading-tight">{slot.label}</h3>
-                            <p className="text-xs text-gray-500 mt-0.5 leading-snug">{slot.hint}</p>
-                          </div>
+                          images[wizardSlot] ? (
+                            <div className="absolute top-0 left-0 right-0 px-3 pt-3 pb-10 pointer-events-none">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-white/80 uppercase tracking-wide">
+                                <Camera className="w-3 h-3" />
+                                {`Photo ${wizardSlot + 1} sur ${PHOTO_SLOTS.length}`}
+                              </span>
+                              <h3 className="text-base font-bold text-white mt-0.5 leading-tight drop-shadow">{slot.label}</h3>
+                              <p className="text-xs text-white/80 mt-0.5 leading-snug drop-shadow">Appuyez sur Suivant pour continuer, ou remplacez la photo.</p>
+                            </div>
+                          ) : (
+                            <div className="absolute top-0 left-0 right-0 px-3 pt-3 pb-10 pointer-events-none">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-500 uppercase tracking-wide">
+                                <Camera className="w-3 h-3 text-gray-500" />
+                                {`Photo ${wizardSlot + 1} sur ${PHOTO_SLOTS.length}`}
+                              </span>
+                              <h3 className="text-base font-bold text-gray-900 mt-0.5 leading-tight">{slot.label}</h3>
+                              <p className="text-xs text-gray-500 mt-0.5 leading-snug">{slot.hint}</p>
+                            </div>
+                          )
                         )}
                       </div>
                       </div>
