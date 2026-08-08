@@ -1047,6 +1047,21 @@ export default function SellToDealerPage() {
                           </div>
                         )}
                       </div>
+                      {!isVideoStep && images[wizardSlot] && (
+                        <button
+                          type="button"
+                          onClick={() => setMainImageId(images[wizardSlot].id)}
+                          disabled={images[wizardSlot].id === mainImageId}
+                          className={`flex items-center justify-center gap-1.5 w-full py-2 rounded-xl text-[11px] font-semibold transition-colors border ${
+                            images[wizardSlot].id === mainImageId
+                              ? 'border-accent/30 bg-accent/10 text-accent cursor-default'
+                              : 'border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-600'
+                          }`}
+                        >
+                          <Star className={`w-3.5 h-3.5 ${images[wizardSlot].id === mainImageId ? 'fill-accent' : ''}`} />
+                          {images[wizardSlot].id === mainImageId ? 'Photo principale' : 'Définir en photo principale'}
+                        </button>
+                      )}
                       </div>
 
                       {/* Right — upload */}
