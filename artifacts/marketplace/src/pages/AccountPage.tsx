@@ -23,7 +23,7 @@ import {
   User, Heart, Settings, Plus, Trash2, Edit3, Eye,
   Clock, CheckCircle, XCircle, Building2, ChevronLeft, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle,
   Zap, Star, TrendingUp, Tag, Pencil, Info, Loader2, ImagePlus, X, AlertCircle, GripVertical, Camera,
-  ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare, FileText,
+  ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare, FileText, Shield, ShieldCheck, ScanFace, CreditCard, Upload,
 } from 'lucide-react';
 
 type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres' | 'documentation';
@@ -1309,6 +1309,363 @@ function Documentation() {
   );
 }
 
+// ── Identity verification section (used inside Paramètres) ───────────────────
+type VerifStatus = {
+  configured: boolean;
+  verified: boolean;
+  verifiedAt: string | null;
+  verifiedName: string | null;
+  pendingReview: boolean;
+};
+
+type VerifStep = 'selfie' | 'id' | 'cg' | 'review';
+
+function VerificationSection() {
+  const token = localStorage.getItem('automoto_token') ?? '';
+  const { toast } = useToast();
+  const [status, setStatus] = useState<VerifStatus | null>(null);
+  const [loadingStatus, setLoadingStatus] = useState(true);
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<VerifStep>('selfie');
+  const [selfie, setSelfie] = useState<string | null>(null);
+  const [idFront, setIdFront] = useState<string | null>(null);
+  const [carteGrise, setCarteGrise] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState<any>(null);
+  const selfieRef = useRef<HTMLInputElement>(null);
+  const idRef = useRef<HTMLInputElement>(null);
+  const cgRef = useRef<HTMLInputElement>(null);
+
+  const fetchStatus = useCallback(async () => {
+    setLoadingStatus(true);
+    try {
+      const res = await fetch('/api/verification/status', { headers: { Authorization: `Bearer ${token}` } });
+      if (res.ok) setStatus(await res.json());
+    } finally {
+      setLoadingStatus(false);
+    }
+  }, [token]);
+
+  useEffect(() => { fetchStatus(); }, [fetchStatus]);
+
+  const toBase64 = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>, setter: (v: string) => void) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setter(await toBase64(file));
+  };
+
+  const handleSubmit = async () => {
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/verification/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ selfie, idFront, carteGrise }),
+      });
+      const data = await res.json();
+      setResult(data);
+      if (data.verified) fetchStatus();
+    } catch {
+      toast({ title: 'Erreur réseau', variant: 'destructive' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const resetFlow = () => { setStep('selfie'); setSelfie(null); setIdFront(null); setCarteGrise(null); setResult(null); };
+  const closeModal = () => { setOpen(false); setTimeout(resetFlow, 300); };
+
+  const STEPS: { key: VerifStep; label: string; sub: string }[] = [
+    { key: 'selfie', label: 'Selfie', sub: 'Photo de votre visage' },
+    { key: 'id',     label: "Pièce d'identité", sub: 'CNI ou passeport (recto)' },
+    { key: 'cg',     label: 'Carte grise', sub: 'Document du véhicule' },
+    { key: 'review', label: 'Confirmation', sub: 'Vérification et envoi' },
+  ];
+  const stepIdx = STEPS.findIndex(s => s.key === step);
+
+  // ── Capture card ─────────────────────────────────────────────────────────
+  function CaptureCard({
+    title, hint, icon: Icon, value, inputRef, accept, capture, onCapture, onClear,
+  }: {
+    title: string; hint: string; icon: React.ElementType;
+    value: string | null; inputRef: React.RefObject<HTMLInputElement>;
+    accept?: string; capture?: 'user' | 'environment';
+    onCapture: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onClear: () => void;
+  }) {
+    return (
+      <div className="rounded-xl border border-gray-200 overflow-hidden">
+        {value ? (
+          <div className="relative">
+            <img src={value} alt={title} className="w-full h-48 object-cover" />
+            <button
+              onClick={onClear}
+              className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/60 flex items-center justify-center text-white hover:bg-black/80"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+            <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/60 to-transparent px-3 py-2">
+              <p className="text-xs text-white font-medium flex items-center gap-1.5">
+                <CheckCircle className="w-3.5 h-3.5 text-emerald-400" /> {title} capturé
+              </p>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className="w-full flex flex-col items-center justify-center gap-3 py-10 bg-gray-50 hover:bg-gray-100 transition-colors"
+          >
+            <div className="w-12 h-12 rounded-full bg-[#040e24]/8 flex items-center justify-center">
+              <Icon className="w-6 h-6 text-[#040e24]/50" />
+            </div>
+            <div className="text-center">
+              <p className="text-sm font-semibold text-gray-800">{title}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{hint}</p>
+            </div>
+            <div className="flex items-center gap-1.5 text-xs text-[#040e24] font-medium border border-[#040e24]/20 rounded-lg px-3 py-1.5">
+              <Upload className="w-3.5 h-3.5" /> Choisir / Prendre une photo
+            </div>
+          </button>
+        )}
+        <input
+          ref={inputRef}
+          type="file"
+          accept={accept ?? 'image/*'}
+          capture={capture}
+          className="hidden"
+          onChange={onCapture}
+        />
+      </div>
+    );
+  }
+
+  // ── Status badge in settings list ─────────────────────────────────────────
+  if (loadingStatus) {
+    return <div className="h-20 rounded-xl bg-gray-100 animate-pulse" />;
+  }
+
+  const verified = status?.verified;
+  const pending  = status?.pendingReview;
+
+  return (
+    <>
+      {/* Status row */}
+      <div
+        onClick={() => { if (!verified) { resetFlow(); setOpen(true); } }}
+        className={`rounded-xl border p-4 flex items-center gap-4 ${verified ? 'bg-emerald-50 border-emerald-200' : pending ? 'bg-amber-50 border-amber-200' : 'bg-white border-gray-200 cursor-pointer hover:border-[#040e24]/30 transition-colors'}`}
+      >
+        <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${verified ? 'bg-emerald-100' : pending ? 'bg-amber-100' : 'bg-gray-100'}`}>
+          {verified
+            ? <ShieldCheck className="w-5 h-5 text-emerald-600" />
+            : pending
+              ? <Shield className="w-5 h-5 text-amber-500" />
+              : <Shield className="w-5 h-5 text-gray-400" />}
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className={`text-sm font-semibold ${verified ? 'text-emerald-800' : pending ? 'text-amber-800' : 'text-gray-900'}`}>
+            {verified ? 'Identité vérifiée' : pending ? 'En cours d\'examen' : 'Vérification d\'identité'}
+          </p>
+          <p className={`text-xs mt-0.5 ${verified ? 'text-emerald-600' : pending ? 'text-amber-600' : 'text-muted-foreground'}`}>
+            {verified
+              ? `Vérifié${status?.verifiedName ? ` · ${status.verifiedName}` : ''}${status?.verifiedAt ? ` · ${new Date(status.verifiedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}`
+              : pending
+                ? 'Notre équipe examine vos documents — vous serez notifié par SMS.'
+                : 'Requis pour publier une annonce. Cliquez pour commencer.'}
+          </p>
+        </div>
+        {!verified && !pending && (
+          <div className="flex items-center gap-1 text-xs font-medium text-[#040e24] bg-[#040e24]/8 px-3 py-1.5 rounded-lg whitespace-nowrap">
+            Commencer <ChevronRight className="w-3.5 h-3.5" />
+          </div>
+        )}
+      </div>
+
+      {/* Verification dialog */}
+      <Dialog open={open} onOpenChange={o => { if (!o) closeModal(); }}>
+        <DialogContent className="max-w-lg p-0 overflow-hidden">
+
+          {/* Header */}
+          <div className="bg-[#040e24] px-6 py-5">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center">
+                <Shield className="w-4.5 h-4.5 text-amber-400" style={{ width: 18, height: 18 }} />
+              </div>
+              <div>
+                <DialogTitle className="text-white text-sm font-semibold leading-tight">Vérification d'identité</DialogTitle>
+                <DialogDescription className="text-white/40 text-xs">Propulsé par IA · Sécurisé et chiffré</DialogDescription>
+              </div>
+            </div>
+            {/* Step bar */}
+            {!result && (
+              <div className="flex gap-1.5">
+                {STEPS.map((s, i) => (
+                  <div key={s.key} className="flex-1 flex flex-col gap-1">
+                    <div className={`h-1 rounded-full transition-all ${i < stepIdx ? 'bg-emerald-400' : i === stepIdx ? 'bg-amber-400' : 'bg-white/15'}`} />
+                    <p className={`text-[10px] font-medium ${i === stepIdx ? 'text-white/80' : i < stepIdx ? 'text-emerald-400' : 'text-white/25'}`}>{s.label}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="px-6 py-5 space-y-5">
+            {/* ── Result screen ── */}
+            {result ? (
+              <div className="text-center py-4 space-y-4">
+                {result.verified ? (
+                  <>
+                    <div className="w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center mx-auto">
+                      <ShieldCheck className="w-8 h-8 text-emerald-600" />
+                    </div>
+                    <div>
+                      <p className="font-semibold text-gray-900">Identité confirmée</p>
+                      <p className="text-sm text-muted-foreground mt-1">Bienvenue, {result.verifiedName}. Votre compte est maintenant vérifié.</p>
+                    </div>
+                    <Button className="w-full bg-[#040e24] text-white" onClick={closeModal}>Fermer</Button>
+                  </>
+                ) : result.pendingReview ? (
+                  <>
+                    <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center mx-auto">
+                      <Shield className="w-8 h-8 text-amber-500" />
+                    </div>
+                    <div>
+                      <p className="font-semibold text-gray-900">Examen manuel requis</p>
+                      <p className="text-sm text-muted-foreground mt-1">Nos équipes vont examiner vos documents et vous contacter par SMS.</p>
+                    </div>
+                    <Button className="w-full bg-[#040e24] text-white" onClick={closeModal}>Compris</Button>
+                  </>
+                ) : (
+                  <>
+                    <div className="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center mx-auto">
+                      <XCircle className="w-8 h-8 text-red-500" />
+                    </div>
+                    <div>
+                      <p className="font-semibold text-gray-900">Vérification échouée</p>
+                      <p className="text-sm text-muted-foreground mt-1">{result.message ?? 'Les documents fournis n\'ont pas pu être validés. Veuillez réessayer.'}</p>
+                    </div>
+                    <div className="flex gap-3">
+                      <Button variant="outline" className="flex-1" onClick={closeModal}>Annuler</Button>
+                      <Button className="flex-1 bg-[#040e24] text-white" onClick={resetFlow}>Réessayer</Button>
+                    </div>
+                  </>
+                )}
+              </div>
+            ) : (
+              <>
+                {/* ── Step: Selfie ── */}
+                {step === 'selfie' && (
+                  <div className="space-y-4">
+                    <div>
+                      <p className="text-sm font-semibold text-gray-900 flex items-center gap-2">
+                        <ScanFace className="w-4 h-4 text-[#040e24]/60" /> Selfie
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Photo de votre visage bien éclairée, sans lunettes ni chapeau.</p>
+                    </div>
+                    <CaptureCard
+                      title="Selfie" hint="Prenez une photo de face" icon={ScanFace}
+                      value={selfie} inputRef={selfieRef} capture="user"
+                      onCapture={e => handleFile(e, setSelfie)} onClear={() => setSelfie(null)}
+                    />
+                    <Button className="w-full bg-[#040e24] text-white" disabled={!selfie} onClick={() => setStep('id')}>
+                      Continuer
+                    </Button>
+                  </div>
+                )}
+
+                {/* ── Step: ID ── */}
+                {step === 'id' && (
+                  <div className="space-y-4">
+                    <div>
+                      <p className="text-sm font-semibold text-gray-900 flex items-center gap-2">
+                        <CreditCard className="w-4 h-4 text-[#040e24]/60" /> Pièce d'identité (recto)
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-0.5">CNI ivoirienne ou passeport — recto uniquement, texte lisible.</p>
+                    </div>
+                    <CaptureCard
+                      title="Pièce d'identité" hint="Photo ou scan du recto" icon={CreditCard}
+                      value={idFront} inputRef={idRef} capture="environment"
+                      onCapture={e => handleFile(e, setIdFront)} onClear={() => setIdFront(null)}
+                    />
+                    <div className="flex gap-3">
+                      <Button variant="outline" className="flex-1" onClick={() => setStep('selfie')}>Retour</Button>
+                      <Button className="flex-1 bg-[#040e24] text-white" disabled={!idFront} onClick={() => setStep('cg')}>Continuer</Button>
+                    </div>
+                  </div>
+                )}
+
+                {/* ── Step: Carte grise ── */}
+                {step === 'cg' && (
+                  <div className="space-y-4">
+                    <div>
+                      <p className="text-sm font-semibold text-gray-900 flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-[#040e24]/60" /> Carte grise du véhicule
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Document d'immatriculation — assurez-vous que le nom et la plaque sont lisibles.</p>
+                    </div>
+                    <CaptureCard
+                      title="Carte grise" hint="Photo ou scan du document" icon={FileText}
+                      value={carteGrise} inputRef={cgRef} capture="environment"
+                      onCapture={e => handleFile(e, setCarteGrise)} onClear={() => setCarteGrise(null)}
+                    />
+                    <div className="flex gap-3">
+                      <Button variant="outline" className="flex-1" onClick={() => setStep('id')}>Retour</Button>
+                      <Button className="flex-1 bg-[#040e24] text-white" disabled={!carteGrise} onClick={() => setStep('review')}>Continuer</Button>
+                    </div>
+                  </div>
+                )}
+
+                {/* ── Step: Review ── */}
+                {step === 'review' && (
+                  <div className="space-y-4">
+                    <p className="text-sm font-semibold text-gray-900">Vérifiez vos documents</p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { label: 'Selfie', src: selfie },
+                        { label: "Pièce d'identité", src: idFront },
+                        { label: 'Carte grise', src: carteGrise },
+                      ].map(({ label, src }) => (
+                        <div key={label} className="space-y-1">
+                          <div className="rounded-lg overflow-hidden border border-gray-200 aspect-[4/3] bg-gray-50">
+                            {src && <img src={src} alt={label} className="w-full h-full object-cover" />}
+                          </div>
+                          <p className="text-[10px] text-center text-muted-foreground">{label}</p>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="rounded-xl bg-gray-50 border border-gray-200 px-4 py-3 text-xs text-gray-600 flex items-start gap-2.5">
+                      <Info className="w-3.5 h-3.5 text-gray-400 flex-shrink-0 mt-0.5" />
+                      <p>Vos documents sont transmis de manière chiffrée et ne sont pas conservés après la vérification. L'analyse est effectuée par IA puis validée par notre équipe si nécessaire.</p>
+                    </div>
+                    <div className="flex gap-3">
+                      <Button variant="outline" className="flex-1" onClick={() => setStep('cg')}>Retour</Button>
+                      <Button
+                        className="flex-1 bg-[#040e24] text-white gap-2"
+                        onClick={handleSubmit}
+                        disabled={submitting}
+                      >
+                        {submitting ? <><Loader2 className="w-4 h-4 animate-spin" />Analyse en cours…</> : <><ShieldCheck className="w-4 h-4" />Soumettre</>}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 // ── Tab: Paramètres ───────────────────────────────────────────────────────────
 function Parametres() {
   const { user, logout } = useAuth();
@@ -1336,6 +1693,18 @@ function Parametres() {
 
   return (
     <div className="max-w-md space-y-8">
+
+      {/* Identity verification */}
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <Shield className="w-4 h-4 text-muted-foreground" />
+          <p className="text-sm font-semibold text-foreground">Vérification d'identité</p>
+        </div>
+        <VerificationSection />
+      </div>
+
+      <div className="border-t" />
+
       <form onSubmit={handleSave} className="space-y-5">
         <div className="space-y-1.5">
           <Label htmlFor="phone">Numéro WhatsApp</Label>
