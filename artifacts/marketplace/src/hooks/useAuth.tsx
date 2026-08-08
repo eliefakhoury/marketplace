@@ -40,7 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = (newToken: string, user: AuthUser) => {
     localStorage.setItem('automoto_token', newToken);
     setToken(newToken);
-    queryClient.invalidateQueries();
+    queryClient.clear(); // clear all cached data so stale verified-user data never bleeds into a new session
   };
   
   const logout = () => {
