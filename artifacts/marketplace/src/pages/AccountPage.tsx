@@ -1313,14 +1313,15 @@ function Documentation() {
 export interface SelfieCaptureHandle { stop: () => void; }
 type SelfieCaptureProps = { onCapture: (dataUrl: string) => void };
 
-const SelfieCaptureWidget = React.forwardRef<SelfieCaptureHandle, SelfieCaptureProps>(
-function SelfieCaptureWidget({ onCapture }, ref) {
+const SelfieCaptureWidget = React.forwardRef(
+function SelfieCaptureWidget({ onCapture }: SelfieCaptureProps, ref: React.ForwardedRef<SelfieCaptureHandle>) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(true);
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach(t => t.stop());
@@ -1410,8 +1411,6 @@ function SelfieCaptureWidget({ onCapture }, ref) {
   }
 
   // Idle — camera was closed without capturing; show re-open prompt
-  const [cameraOpen, setCameraOpen] = useState(true);
-
   const closeCamera = () => {
     stopCamera();
     setCameraReady(false);
@@ -2155,7 +2154,7 @@ export default function AccountPage() {
         </div>
 
         {/* Tab content card */}
-        <div className={`bg-card border border-border rounded-2xl p-6${activeTab === 'parametres' || activeTab === 'documentation' ? ' max-w-2xl' : ''}`}>
+        <div className="bg-card border border-border rounded-2xl p-6">
           {activeTab === 'annonces'      && <MesAnnonces />}
           {activeTab === 'offres'        && <OffresConcessionnaires />}
           {activeTab === 'favoris'       && <MesFavoris />}
