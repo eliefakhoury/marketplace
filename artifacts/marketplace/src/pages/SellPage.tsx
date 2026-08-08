@@ -1251,7 +1251,7 @@ export default function SellPage() {
                             key={wizardSlot}
                             src={`${import.meta.env.BASE_URL}assets/${guideImg.src}?v=${SLOT_IMG_V}`}
                             alt={slot!.label}
-                            className={`wizard-guide-fade w-full h-full ${guideImg.objectFit === 'contain' ? 'object-contain' : 'object-cover'}`}
+                            className={`wizard-guide-fade w-full h-full opacity-75 ${guideImg.objectFit === 'contain' ? 'object-contain' : 'object-cover'}`}
                             style={{
                               ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
                               ...(guideImg.wizardScale ? { transform: `scale(${guideImg.wizardScale})` } : {}),
