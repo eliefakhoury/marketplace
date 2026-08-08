@@ -195,6 +195,28 @@ export default function ListingDetailPage() {
               </div>
             ) : isOwner ? (
               <p className="text-sm text-center text-muted-foreground py-2">C'est votre annonce</p>
+            ) : !user?.identityVerifiedAt ? (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3">
+                <div className="flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <svg className="w-4 h-4 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+                    </svg>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-amber-900">Identité non vérifiée</p>
+                    <p className="text-xs text-amber-700 mt-0.5 leading-relaxed">
+                      Vérifiez votre identité pour contacter ce vendeur et consulter ses coordonnées.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setLocation('/account?tab=parametres')}
+                  className="w-full py-2.5 rounded-lg bg-amber-600 text-white text-sm font-semibold hover:bg-amber-700 transition-colors"
+                >
+                  Vérifier mon identité
+                </button>
+              </div>
             ) : (
               <div className="space-y-3">
                 <Button

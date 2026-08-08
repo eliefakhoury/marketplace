@@ -150,6 +150,7 @@ router.get("/auth/me", requireAuth, async (req, res): Promise<void> => {
     role: user.role,
     isBanned: user.isBanned,
     createdAt: user.createdAt,
+    identityVerifiedAt: user.identityVerifiedAt ?? null,
   });
 });
 

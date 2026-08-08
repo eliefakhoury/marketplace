@@ -9,6 +9,7 @@ export type AuthUser = {
   email?: string | null; 
   avatarUrl?: string | null; 
   role: string; 
+  identityVerifiedAt?: string | null;
 };
 
 type AuthCtx = { 
