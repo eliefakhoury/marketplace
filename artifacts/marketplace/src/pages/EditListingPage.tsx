@@ -12,9 +12,9 @@ import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { useToast } from '@/hooks/use-toast';
 import {
-  Loader2, ImagePlus, X, AlertCircle, GripVertical,
+  Loader2, ImagePlus, X, AlertCircle,
   ChevronLeft, ChevronRight, Pencil, Clock,
-  Tag, RefreshCw, Camera, Image as ImageIcon, Star, Check,
+  Tag, RefreshCw, Camera, Star, Check,
 } from 'lucide-react';
 
 const DURATION_OPTIONS = [7, 15, 30, 60, 90];
@@ -388,12 +388,9 @@ export default function EditListingPage() {
   }, [listing, seeded]);
 
   // ── Photo management ────────────────────────────────────────────────────
-  const imageInputRef       = useRef<HTMLInputElement>(null);
-  const wizardImageInputRef = useRef<HTMLInputElement>(null);
-  const dragIndexRef        = useRef<number | null>(null);
-  const [dragOverIdx,  setDragOverIdx]  = useState<number | null>(null);
-  const [photoMode,    setPhotoMode]    = useState<'wizard' | 'grid'>('wizard');
-  const [wizardSlot,   setWizardSlot]   = useState(0);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const dragIndexRef  = useRef<number | null>(null);
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
   const uploadMedia = useCallback(async (mf: MediaFile, update: (u: Partial<MediaFile>) => void) => {
     update({ status: 'uploading', progress: 10 });
@@ -428,33 +425,6 @@ export default function EditListingPage() {
       );
     }
   }, [photos.length, uploadMedia]);
-
-  const handleWizardImagePick = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const picked = Array.from(e.target.files ?? []);
-    e.target.value = '';
-    if (!picked.length) return;
-    const file = picked[0];
-    const mf: MediaFile = {
-      id: crypto.randomUUID(), file,
-      previewUrl: URL.createObjectURL(file), objectPath: null,
-      status: 'pending' as const, progress: 0,
-    };
-    setPhotos(prev => {
-      const next = [...prev];
-      if (wizardSlot < next.length) {
-        if (next[wizardSlot].kind === 'new') URL.revokeObjectURL((next[wizardSlot] as { kind: 'new'; mf: MediaFile }).mf.previewUrl);
-        next[wizardSlot] = { kind: 'new', mf };
-      } else {
-        next.push({ kind: 'new', mf });
-      }
-      return next;
-    });
-    uploadMedia(mf, u =>
-      setPhotos(prev => prev.map(s =>
-        s.kind === 'new' && s.mf.id === mf.id ? { kind: 'new', mf: { ...s.mf, ...u } } : s
-      ))
-    );
-  }, [wizardSlot, uploadMedia]);
 
   const removePhoto = (index: number) =>
     setPhotos(prev => {
@@ -785,165 +755,18 @@ export default function EditListingPage() {
         })()}
 
         {/* ── Photos ─────────────────────────────────────────────────── */}
-        <SectionCard title="Photos" subtitle="Suivez le guide pour présenter votre véhicule sous son meilleur jour.">
-          {photoMode === 'wizard' ? (() => {
-            const slot      = PHOTO_SLOTS[wizardSlot] ?? null;
-            const guideImg  = slot ? SLOT_IMAGE[slot.kind] : null;
-            const photoSlot = photos[wizardSlot] ?? null;
-            const previewUrl = photoSlot
-              ? (photoSlot.kind === 'existing' ? photoSlot.url : photoSlot.mf.previewUrl)
-              : null;
-            const isUploading = photoSlot?.kind === 'new' && (photoSlot.mf.status === 'uploading' || photoSlot.mf.status === 'pending');
-            const hasPhoto = !!photoSlot && !isUploading;
-            return (
-              <div className="space-y-5">
-                {/* Progress bar */}
-                <div>
-                  <div className="flex justify-start items-center mb-2">
-                    <span className="text-xs text-gray-400">Étape {wizardSlot + 1} / {PHOTO_SLOTS.length}</span>
-                  </div>
-                  <div className="flex gap-0.5">
-                    {PHOTO_SLOTS.map((_, i) => (
-                      <button key={i} type="button" onClick={() => setWizardSlot(i)}
-                        className={`h-1.5 flex-1 rounded-full transition-colors ${
-                          photos[i] ? 'bg-accent' : i === wizardSlot ? 'bg-accent/40' : 'bg-gray-200 hover:bg-gray-300'
-                        }`} />
-                    ))}
-                  </div>
-                </div>
-
-                {/* Main wizard area */}
-                <div className="flex flex-col gap-3">
-                  {/* Top row: guide image | upload buttons */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 items-stretch">
-                    {/* Left — guide / preview image */}
-                    <div className="relative w-full aspect-video sm:aspect-square rounded-2xl overflow-hidden bg-[#F9FAFB] border border-gray-200 flex items-center justify-center">
-                      {previewUrl ? (
-                        <img key={`preview-${wizardSlot}`} src={previewUrl} alt={slot?.label}
-                          className="wizard-guide-fade w-full h-full object-contain" />
-                      ) : isUploading ? (
-                        <div className="flex flex-col items-center gap-2 text-gray-400 p-6">
-                          <Loader2 className="w-8 h-8 animate-spin text-accent" />
-                        </div>
-                      ) : guideImg ? (
-                        <img key={wizardSlot} src={`${import.meta.env.BASE_URL}assets/${guideImg.src}?v=${SLOT_IMG_V}`}
-                          alt={slot?.label}
-                          className={`wizard-guide-fade w-full h-full opacity-60 ${guideImg.objectFit === 'contain' ? 'object-contain' : 'object-cover'}`}
-                          style={{
-                            ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
-                            ...(guideImg.wizardScale ? { transform: `scale(${guideImg.wizardScale})` } : {}),
-                          }} />
-                      ) : slot ? (
-                        <div key={wizardSlot} className="wizard-guide-fade flex flex-col items-center gap-2 text-gray-400 p-6">
-                          <CarSlotIcon kind={slot.kind} />
-                        </div>
-                      ) : null}
-                      {slot && !previewUrl && !isUploading && (
-                        <div className="absolute top-0 left-0 right-0 px-3 pt-3 pb-10 pointer-events-none">
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-500 uppercase tracking-wide">
-                            <Camera className="w-3 h-3 text-gray-500" />
-                            {`Photo ${wizardSlot + 1} sur ${PHOTO_SLOTS.length}`}
-                          </span>
-                          <h3 className="text-base font-bold text-gray-900 mt-0.5 leading-tight">{slot.label}</h3>
-                          <p className="text-xs text-gray-500 mt-0.5 leading-snug">{slot.hint}</p>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Right — upload buttons */}
-                    <div className="aspect-video sm:aspect-square flex flex-col gap-2">
-                      <div className="flex flex-col gap-2 flex-1">
-                        <label className={`relative flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors group cursor-pointer ${hasPhoto ? 'border-green-300 hover:border-green-400 hover:bg-green-50' : 'border-gray-200 hover:border-gray-400 hover:bg-gray-50'}`}>
-                          <input type="file" accept="image/*" capture="environment" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleWizardImagePick} />
-                          <div className={`w-11 h-11 rounded-full transition-colors flex items-center justify-center ${hasPhoto ? 'bg-green-100 group-hover:bg-green-200' : 'bg-gray-200 group-hover:bg-gray-300'}`}>
-                            <Camera className={`w-5 h-5 transition-colors ${hasPhoto ? 'text-green-600 group-hover:text-green-700' : 'text-gray-500 group-hover:text-gray-700'}`} />
-                          </div>
-                          <span className={`text-[11px] font-medium transition-colors ${hasPhoto ? 'text-green-700 group-hover:text-green-800' : 'text-gray-500 group-hover:text-gray-700'}`}>
-                            {hasPhoto ? 'Reprendre la photo' : 'Prendre une photo'}
-                          </span>
-                        </label>
-                        <button type="button" onClick={() => wizardImageInputRef.current?.click()}
-                          className={`flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors group ${hasPhoto ? 'border-green-300 hover:border-green-400 hover:bg-green-50' : 'border-gray-200 hover:border-gray-400 hover:bg-gray-50'}`}>
-                          <div className={`w-11 h-11 rounded-full transition-colors flex items-center justify-center ${hasPhoto ? 'bg-green-100 group-hover:bg-green-200' : 'bg-gray-200 group-hover:bg-gray-300'}`}>
-                            <ImageIcon className={`w-5 h-5 transition-colors ${hasPhoto ? 'text-green-600 group-hover:text-green-700' : 'text-gray-500 group-hover:text-gray-700'}`} />
-                          </div>
-                          <span className={`text-[11px] font-medium transition-colors ${hasPhoto ? 'text-green-700 group-hover:text-green-800' : 'text-gray-500 group-hover:text-gray-700'}`}>
-                            Choisir depuis la galerie
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Bottom row: set main (left) | nav (right) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 items-center">
-                    <div className="flex flex-col gap-2">
-                      <button type="button"
-                        onClick={() => wizardSlot > 0 && movePhoto(wizardSlot, 0)}
-                        disabled={!hasPhoto || wizardSlot === 0}
-                        className={`flex items-center justify-center gap-1.5 w-full py-2 rounded-xl text-[11px] font-semibold transition-colors border ${
-                          !hasPhoto ? 'border-transparent invisible'
-                          : wizardSlot === 0 ? 'border-accent/30 bg-accent/10 text-accent cursor-default'
-                          : 'border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-600'
-                        }`}>
-                        <Star className={`w-3.5 h-3.5 ${wizardSlot === 0 ? 'fill-accent' : ''}`} />
-                        {wizardSlot === 0 ? 'Photo principale' : 'Définir en photo principale'}
-                      </button>
-                    </div>
-                    <div className="flex gap-2">
-                      {wizardSlot > 0 && (
-                        <button type="button" onClick={() => setWizardSlot(s => s - 1)}
-                          className="flex items-center gap-1 px-3 py-2 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 transition-colors">
-                          <ChevronLeft className="w-4 h-4" />Précédent
-                        </button>
-                      )}
-                      <button type="button"
-                        onClick={() => {
-                          if (wizardSlot >= PHOTO_SLOTS.length - 1) {
-                            setPhotoMode('grid');
-                          } else {
-                            setWizardSlot(s => s + 1);
-                          }
-                        }}
-                        className="flex-1 flex items-center justify-center gap-1 px-3 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-sm font-medium text-gray-700 transition-colors">
-                        {wizardSlot >= PHOTO_SLOTS.length - 1
-                          ? 'Voir toutes les photos'
-                          : <>{hasPhoto ? 'Suivant' : 'Passer'} <ChevronRight className="w-4 h-4" /></>}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Footer */}
-                <div className="flex items-center justify-between pt-2 border-t border-gray-100">
-                  <p className="text-[11px] text-muted-foreground">{photos.length}/{MAX_IMAGES} photos · La première sera affichée en couverture</p>
-                  <button type="button" onClick={() => setPhotoMode('grid')}
-                    className="text-[11px] text-gray-400 hover:text-gray-600 underline transition-colors">
-                    Voir la grille
-                  </button>
-                </div>
-              </div>
-            );
-          })() : (
-          /* ── GRID MODE ── */
+        <SectionCard title="Photos" subtitle={`La première photo sera la photo principale. Jusqu'à ${MAX_IMAGES} photos.`}>
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <p className="text-[11px] text-muted-foreground">{photos.length}/{MAX_IMAGES} photos · La première sera affichée en couverture</p>
-              <button type="button"
-                onClick={() => { setPhotoMode('wizard'); setWizardSlot(0); }}
-                className="text-[11px] text-accent hover:underline flex items-center gap-1 font-medium">
-                <Camera className="w-3 h-3" /> Guide photo
-              </button>
-            </div>
+            <p className="text-[11px] text-muted-foreground">{photos.length}/{MAX_IMAGES} photos · La première sera affichée en couverture</p>
             <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
               {PHOTO_SLOTS.map((pslot, i) => {
                 const photo = photos[i];
                 if (photo) {
-                  const isMain   = i === 0;
-                  const pUrl     = photo.kind === 'existing' ? photo.url : photo.mf.previewUrl;
+                  const isMain    = i === 0;
+                  const pUrl      = photo.kind === 'existing' ? photo.url : photo.mf.previewUrl;
                   const uploading = photo.kind === 'new' && (photo.mf.status === 'uploading' || photo.mf.status === 'pending');
-                  const err      = photo.kind === 'new' && photo.mf.status === 'error';
-                  const prog     = photo.kind === 'new' ? photo.mf.progress : 100;
+                  const err       = photo.kind === 'new' && photo.mf.status === 'error';
+                  const prog      = photo.kind === 'new' ? photo.mf.progress : 100;
                   return (
                     <div key={photo.kind === 'existing' ? photo.url : photo.mf.id}
                       draggable
@@ -984,7 +807,7 @@ export default function EditListingPage() {
                 const guideImg = SLOT_IMAGE[pslot.kind];
                 return (
                   <button key={`slot-${i}`} type="button"
-                    onClick={() => { setPhotoMode('wizard'); setWizardSlot(i); }}
+                    onClick={() => imageInputRef.current?.click()}
                     className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-400 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100 transition-colors group relative overflow-hidden">
                     {guideImg ? (
                       <>
@@ -1010,11 +833,10 @@ export default function EditListingPage() {
                   </button>
                 );
               })}
-              {/* Extra photos beyond the 14 slots */}
+              {/* Extra photos beyond the guide slots */}
               {photos.slice(PHOTO_SLOTS.length).map((photo, ei) => {
-                const realIdx  = PHOTO_SLOTS.length + ei;
-                const isMain   = realIdx === 0;
-                const pUrl     = photo.kind === 'existing' ? photo.url : photo.mf.previewUrl;
+                const realIdx   = PHOTO_SLOTS.length + ei;
+                const pUrl      = photo.kind === 'existing' ? photo.url : photo.mf.previewUrl;
                 const uploading = photo.kind === 'new' && (photo.mf.status === 'uploading' || photo.mf.status === 'pending');
                 return (
                   <div key={photo.kind === 'existing' ? photo.url : photo.mf.id}
@@ -1024,7 +846,7 @@ export default function EditListingPage() {
                     onDragLeave={handleDragLeave}
                     onDrop={e => handleDrop(e, realIdx)}
                     onDragEnd={handleDragEnd}
-                    className={`relative aspect-square rounded-xl overflow-hidden bg-muted group border-2 cursor-grab active:cursor-grabbing ${isMain ? 'border-accent' : 'border-border'} ${dragOverIdx === realIdx ? 'ring-2 ring-primary ring-offset-1 scale-105' : ''}`}>
+                    className={`relative aspect-square rounded-xl overflow-hidden bg-muted group border-2 cursor-grab active:cursor-grabbing border-border ${dragOverIdx === realIdx ? 'ring-2 ring-primary ring-offset-1 scale-105' : ''}`}>
                     <img src={pUrl} alt="" className="w-full h-full object-cover" />
                     {uploading && (
                       <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
@@ -1047,8 +869,6 @@ export default function EditListingPage() {
               )}
             </div>
           </div>
-          )}
-          <input ref={wizardImageInputRef} type="file" accept="image/*" className="hidden" onChange={handleWizardImagePick} />
           <input ref={imageInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleImagePick} />
           {anyUploading && (
             <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-3">
