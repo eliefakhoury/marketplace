@@ -53,7 +53,11 @@ export default function ListingCard({ listing, hideSave = false }: ListingCardPr
     try {
       const conv = await startConversation.mutateAsync({ data: { listingId: listing.id } });
       setLocation(`/messages/${conv.id}`);
-    } catch {
+    } catch (err: any) {
+      if (err?.status === 403) {
+        setLocation('/account?tab=verification');
+        return;
+      }
       toast({ title: 'Erreur', description: 'Impossible de démarrer la conversation.', variant: 'destructive' });
     } finally {
       setContacting(false);
