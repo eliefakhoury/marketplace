@@ -1007,7 +1007,7 @@ export default function SellToDealerPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                       {/* Left — guide image */}
                       <div className="flex flex-col items-center gap-2">
-                      <div className="w-full aspect-video sm:aspect-square rounded-2xl overflow-hidden bg-[#F9FAFB] border border-gray-200 flex items-center justify-center">
+                      <div className="relative w-full aspect-video sm:aspect-square rounded-2xl overflow-hidden bg-[#F9FAFB] border border-gray-200 flex items-center justify-center">
                         {isVideoStep ? (
                           <div key="video" className="wizard-guide-fade flex flex-col items-center gap-3 text-gray-400">
                             <div className="w-16 h-16 rounded-full bg-gray-200 flex items-center justify-center">
@@ -1031,10 +1031,11 @@ export default function SellToDealerPage() {
                             <CarSlotIcon kind={slot!.kind} />
                           </div>
                         )}
+                        {!isVideoStep && (
+                          <img src={`${import.meta.env.BASE_URL}assets/wizard-cam-icon.jpg`} alt="angle de prise de vue"
+                            className="absolute bottom-3 left-1/2 -translate-x-1/2 w-10 h-10 object-contain opacity-50 pointer-events-none" />
+                        )}
                       </div>
-                      {!isVideoStep && (
-                        <img src={`${import.meta.env.BASE_URL}assets/wizard-cam-icon.jpg`} alt="angle de prise de vue" className="w-10 h-10 object-contain opacity-40" />
-                      )}
                       </div>
 
                       {/* Right — info + upload */}
