@@ -1406,17 +1406,15 @@ export default function SellPage() {
                           )}
                           {images.length > 1 && (
                             <button type="button" onClick={() => setMainImageId(img.id)}
-                              className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full flex items-center justify-center transition-all ${
-                                isMain ? 'bg-accent text-accent-foreground opacity-100' : 'bg-black/50 text-yellow-300 opacity-0 group-hover:opacity-100'
+                              className={`absolute bottom-0 left-0 right-0 flex items-center justify-center gap-1 py-1 transition-colors ${
+                                isMain ? 'bg-accent/90 text-accent-foreground' : 'bg-black/45 text-white hover:bg-black/65'
                               }`}
                               title={isMain ? 'Photo principale' : 'Définir comme photo principale'}>
                               <Star className={`w-3 h-3 ${isMain ? 'fill-accent-foreground' : 'fill-yellow-300'}`} />
+                              <span className="text-[9px] font-semibold leading-none">
+                                {isMain ? 'Photo principale' : 'Définir en principale'}
+                              </span>
                             </button>
-                          )}
-                          {isMain && images.length > 1 && (
-                            <span className="absolute bottom-0 left-0 right-0 text-center text-[9px] font-semibold bg-accent/80 text-accent-foreground py-0.5">
-                              Principale
-                            </span>
                           )}
                           <button type="button" onClick={() => removeImage(img.id)}
                             className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600">
