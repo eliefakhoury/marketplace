@@ -1598,11 +1598,9 @@ export default function SellPage() {
                       }`}>
                       <span className="text-lg font-bold leading-tight">{days}</span>
                       <span className="text-xs">jours</span>
-                      {price !== undefined && (
-                        <span className={`text-[10px] mt-1 font-semibold ${selected ? 'text-white/80' : 'text-muted-foreground'}`}>
-                          {price === 0 ? 'Gratuit' : new Intl.NumberFormat('fr-FR').format(price)}
-                        </span>
-                      )}
+                      <span className={`text-[10px] mt-1 font-semibold ${selected ? 'text-white/80' : 'text-muted-foreground'}`}>
+                        {price === undefined ? '…' : price === 0 ? 'Gratuit' : `${new Intl.NumberFormat('fr-FR').format(price)} FCFA`}
+                      </span>
                     </button>
                   );
                 })}
