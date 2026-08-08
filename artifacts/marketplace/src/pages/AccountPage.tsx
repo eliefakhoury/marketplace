@@ -1508,7 +1508,7 @@ type VerifStatus = {
   pendingReview: boolean;
 };
 
-type VerifStep = 'selfie' | 'id' | 'review';
+type VerifStep = 'capture' | 'review';
 
 function VerificationSection() {
   const token = localStorage.getItem('automoto_token') ?? '';
@@ -1574,7 +1574,7 @@ function VerificationSection() {
   };
 
   const resetFlow = () => {
-    setStep('selfie');
+    setStep('capture');
     setSelfie(null);
     setIdFront(null);
     setResult(null);
@@ -1589,9 +1589,8 @@ function VerificationSection() {
   };
 
   const STEPS: { key: VerifStep; label: string }[] = [
-    { key: 'selfie', label: 'Selfie' },
-    { key: 'id',     label: "Pièce d'identité" },
-    { key: 'review', label: 'Confirmation' },
+    { key: 'capture', label: 'Documents' },
+    { key: 'review',  label: 'Confirmation' },
   ];
   const stepIdx = STEPS.findIndex(s => s.key === step);
 
@@ -1820,54 +1819,56 @@ function VerificationSection() {
           </div>
         ) : (
           <>
-            {/* ── Step: Selfie ── */}
-            {step === 'selfie' && (
+            {/* ── Step: Capture (selfie + ID side by side) ── */}
+            {step === 'capture' && (
               <div className="space-y-4">
-                <div>
-                  <p className="text-sm font-semibold text-gray-900 flex items-center gap-2">
-                    <ScanFace className="w-4 h-4 text-[#040e24]/60" /> Selfie
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Photo de votre visage bien éclairée, sans lunettes ni chapeau.</p>
-                </div>
-                {selfie ? (
-                  <div className="rounded-xl border border-emerald-200 overflow-hidden">
-                    <img src={selfie} alt="Selfie" className="w-full h-52 object-cover" style={{ transform: 'scaleX(-1)' }} />
-                    <div className="flex items-center justify-between px-4 py-2.5 bg-emerald-50">
-                      <p className="text-xs text-emerald-700 font-medium flex items-center gap-1.5">
-                        <CheckCircle className="w-3.5 h-3.5" /> Selfie enregistré
-                      </p>
-                      <button onClick={() => setSelfie(null)} className="text-xs text-gray-500 underline hover:text-gray-700">
-                        Reprendre
-                      </button>
-                    </div>
+                <p className="text-xs text-muted-foreground">
+                  Prenez votre selfie puis photographiez votre pièce d'identité.
+                </p>
+
+                <div className="grid grid-cols-2 gap-3">
+                  {/* ── Left: Selfie ── */}
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-semibold text-gray-700 flex items-center gap-1">
+                      <ScanFace className="w-3.5 h-3.5 text-[#040e24]/60" /> Selfie
+                    </p>
+                    {selfie ? (
+                      <div className="rounded-xl border border-emerald-200 overflow-hidden">
+                        <img src={selfie} alt="Selfie" className="w-full h-36 object-cover" style={{ transform: 'scaleX(-1)' }} />
+                        <div className="flex items-center justify-between px-3 py-2 bg-emerald-50">
+                          <p className="text-[10px] text-emerald-700 font-medium flex items-center gap-1">
+                            <CheckCircle className="w-3 h-3" /> Capturé
+                          </p>
+                          <button onClick={() => setSelfie(null)} className="text-[10px] text-gray-500 underline">
+                            Reprendre
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <SelfieCaptureWidget ref={selfieWidgetRef} onCapture={setSelfie} />
+                    )}
                   </div>
-                ) : (
-                  <SelfieCaptureWidget ref={selfieWidgetRef} onCapture={setSelfie} />
-                )}
-                <Button className="w-full bg-[#040e24] text-white" disabled={!selfie} onClick={() => setStep('id')}>
+
+                  {/* ── Right: ID card ── */}
+                  <div className={`space-y-1.5 transition-opacity ${selfie ? '' : 'opacity-40 pointer-events-none'}`}>
+                    <p className="text-xs font-semibold text-gray-700 flex items-center gap-1">
+                      <CreditCard className="w-3.5 h-3.5 text-[#040e24]/60" /> Pièce d'identité
+                    </p>
+                    <CaptureCard
+                      title="CNI / Passeport" hint="Recto, texte lisible" icon={CreditCard}
+                      value={idFront} inputRef={idRef} capture="environment"
+                      onCapture={e => handleFile(e, setIdFront)} onClear={() => setIdFront(null)}
+                    />
+                  </div>
+                </div>
+
+                <Button
+                  className="w-full bg-[#040e24] text-white"
+                  disabled={!selfie || !idFront}
+                  onClick={() => setStep('review')}
+                >
                   Continuer
                 </Button>
-              </div>
-            )}
-
-            {/* ── Step: ID ── */}
-            {step === 'id' && (
-              <div className="space-y-4">
-                <div>
-                  <p className="text-sm font-semibold text-gray-900 flex items-center gap-2">
-                    <CreditCard className="w-4 h-4 text-[#040e24]/60" /> Pièce d'identité (recto)
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">CNI ivoirienne ou passeport — recto uniquement, texte lisible.</p>
-                </div>
-                <CaptureCard
-                  title="Pièce d'identité" hint="Photo ou scan du recto" icon={CreditCard}
-                  value={idFront} inputRef={idRef} capture="environment"
-                  onCapture={e => handleFile(e, setIdFront)} onClear={() => setIdFront(null)}
-                />
-                <div className="flex gap-3">
-                  <Button variant="outline" className="flex-1" onClick={() => setStep('selfie')}>Retour</Button>
-                  <Button className="flex-1 bg-[#040e24] text-white" disabled={!idFront} onClick={() => setStep('review')}>Continuer</Button>
-                </div>
               </div>
             )}
 
@@ -1893,7 +1894,7 @@ function VerificationSection() {
                   <p>Vos documents sont transmis de manière chiffrée et ne sont pas conservés après la vérification. L'analyse est effectuée par IA puis validée par notre équipe si nécessaire.</p>
                 </div>
                 <div className="flex gap-3">
-                  <Button variant="outline" className="flex-1" onClick={() => setStep('id')}>Retour</Button>
+                  <Button variant="outline" className="flex-1" onClick={() => setStep('capture')}>Retour</Button>
                   <Button
                     className="flex-1 bg-[#040e24] text-white gap-2"
                     onClick={handleSubmit}
