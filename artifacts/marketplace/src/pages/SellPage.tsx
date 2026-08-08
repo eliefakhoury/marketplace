@@ -2169,11 +2169,11 @@ export default function SellPage() {
                             <span className="text-muted-foreground">Frais de publication ({formData.durationDays} jours)</span>
                           )}
                           {wantsManagedService ? (
-                            <span className="font-bold text-muted-foreground line-through whitespace-nowrap">
+                            <span className="text-xs font-semibold text-muted-foreground line-through whitespace-nowrap">
                               {fee === 0 ? 'Gratuit' : `${new Intl.NumberFormat('fr-FR').format(fee)} FCFA`}
                             </span>
                           ) : (
-                            <span className={`font-bold whitespace-nowrap ${fee === 0 ? 'text-emerald-600' : 'text-foreground'}`}>
+                            <span className={`text-xs font-semibold whitespace-nowrap ${fee === 0 ? 'text-emerald-600' : 'text-foreground'}`}>
                               {fee === 0 ? 'Gratuit' : `${new Intl.NumberFormat('fr-FR').format(fee)} FCFA`}
                             </span>
                           )}
@@ -2182,7 +2182,7 @@ export default function SellPage() {
                       {wantsVehicleCheck && (
                         <div className="flex items-center justify-between text-sm">
                           <span className="text-muted-foreground">Contrôle mécanique 18 points{inspectionDate && inspectionTime ? ` — ${new Date(inspectionDate + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} à ${inspectionTime}` : ''}</span>
-                          <span className="font-bold text-foreground">{new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA</span>
+                          <span className="text-xs font-semibold text-foreground">{new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA</span>
                         </div>
                       )}
                       {boostEnabled && Array.from(boostTypes).map(t => {
@@ -2191,7 +2191,7 @@ export default function SellPage() {
                         return (
                           <div key={t} className="flex items-center justify-between text-sm">
                             <span className="text-muted-foreground">Boost — {opt.label} · {boostDays} jours</span>
-                            <span className="font-bold text-foreground">{new Intl.NumberFormat('fr-FR').format(price)} FCFA</span>
+                            <span className="text-xs font-semibold text-foreground">{new Intl.NumberFormat('fr-FR').format(price)} FCFA</span>
                           </div>
                         );
                       })}
