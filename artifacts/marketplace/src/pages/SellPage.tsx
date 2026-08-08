@@ -1232,151 +1232,149 @@ export default function SellPage() {
                     </div>
 
                     {/* Main wizard area */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                      {/* Left — guide image */}
-                      <div className="flex flex-col items-center gap-2">
-                      <div className="relative w-full aspect-video sm:aspect-square rounded-2xl overflow-hidden bg-[#F9FAFB] border border-gray-200 flex items-center justify-center">
-                        {isVideoStep ? (
-                          <div key="video" className="wizard-guide-fade flex flex-col items-center justify-center gap-4 p-6 text-center w-full">
-                            <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center">
-                              <VideoIcon className="w-8 h-8 text-gray-500" />
+                    <div className="flex flex-col gap-3">
+                      {/* Top row: image | upload buttons */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 items-stretch">
+                        {/* Left — guide image */}
+                        <div className="relative w-full aspect-video sm:aspect-square rounded-2xl overflow-hidden bg-[#F9FAFB] border border-gray-200 flex items-center justify-center">
+                          {isVideoStep ? (
+                            <div key="video" className="wizard-guide-fade flex flex-col items-center justify-center gap-4 p-6 text-center w-full">
+                              <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center">
+                                <VideoIcon className="w-8 h-8 text-gray-500" />
+                              </div>
+                              <div>
+                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-400 uppercase tracking-wide">
+                                  <VideoIcon className="w-3 h-3" /> Vidéo 360
+                                </span>
+                                <h3 className="text-lg font-bold text-gray-900 mt-1">Vidéo 360°</h3>
+                                <p className="text-xs text-gray-500 mt-2 leading-relaxed">Faites le tour complet du véhicule en une seule prise continue (30 secondes max).</p>
+                                <p className="text-xs text-gray-500 mt-2 leading-relaxed">🔊 <strong>Activez le son.</strong> Commencez près du moteur pour que les acheteurs puissent l'entendre tourner.</p>
+                              </div>
                             </div>
-                            <div>
-                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-400 uppercase tracking-wide">
-                                <VideoIcon className="w-3 h-3" /> Vidéo 360
+                          ) : images[wizardSlot] ? (
+                            <img
+                              key={`preview-${wizardSlot}`}
+                              src={images[wizardSlot].previewUrl}
+                              alt={slot!.label}
+                              className="wizard-guide-fade w-full h-full object-contain"
+                            />
+                          ) : guideImg ? (
+                            <img
+                              key={wizardSlot}
+                              src={`${import.meta.env.BASE_URL}assets/${guideImg.src}?v=${SLOT_IMG_V}`}
+                              alt={slot!.label}
+                              className={`wizard-guide-fade w-full h-full opacity-60 ${guideImg.objectFit === 'contain' ? 'object-contain' : 'object-cover'}`}
+                              style={{
+                                ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
+                                ...(guideImg.wizardScale ? { transform: `scale(${guideImg.wizardScale})` } : {}),
+                              }}
+                            />
+                          ) : (
+                            <div key={wizardSlot} className="wizard-guide-fade flex flex-col items-center gap-2 text-gray-400 p-6">
+                              <CarSlotIcon kind={slot!.kind} />
+                            </div>
+                          )}
+                          {!isVideoStep && slot && !images[wizardSlot] && (
+                            <div className="absolute top-0 left-0 right-0 px-3 pt-3 pb-10 pointer-events-none">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-500 uppercase tracking-wide">
+                                <Camera className="w-3 h-3 text-gray-500" />
+                                {`Photo ${wizardSlot + 1} sur ${PHOTO_SLOTS.length}`}
                               </span>
-                              <h3 className="text-lg font-bold text-gray-900 mt-1">Vidéo 360°</h3>
-                              <p className="text-xs text-gray-500 mt-2 leading-relaxed">Faites le tour complet du véhicule en une seule prise continue (30 secondes max).</p>
-                              <p className="text-xs text-gray-500 mt-2 leading-relaxed">🔊 <strong>Activez le son.</strong> Commencez près du moteur pour que les acheteurs puissent l'entendre tourner.</p>
+                              <h3 className="text-base font-bold text-gray-900 mt-0.5 leading-tight">{slot.label}</h3>
+                              <p className="text-xs text-gray-500 mt-0.5 leading-snug">{slot.hint}</p>
                             </div>
-                          </div>
-                        ) : images[wizardSlot] ? (
-                          <img
-                            key={`preview-${wizardSlot}`}
-                            src={images[wizardSlot].previewUrl}
-                            alt={slot!.label}
-                            className="wizard-guide-fade w-full h-full object-contain"
-                          />
-                        ) : guideImg ? (
-                          <img
-                            key={wizardSlot}
-                            src={`${import.meta.env.BASE_URL}assets/${guideImg.src}?v=${SLOT_IMG_V}`}
-                            alt={slot!.label}
-                            className={`wizard-guide-fade w-full h-full opacity-60 ${guideImg.objectFit === 'contain' ? 'object-contain' : 'object-cover'}`}
-                            style={{
-                              ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
-                              ...(guideImg.wizardScale ? { transform: `scale(${guideImg.wizardScale})` } : {}),
-                            }}
-                          />
-                        ) : (
-                          <div key={wizardSlot} className="wizard-guide-fade flex flex-col items-center gap-2 text-gray-400 p-6">
-                            <CarSlotIcon kind={slot!.kind} />
-                          </div>
-                        )}
-                        {!isVideoStep && slot && !images[wizardSlot] && (
-                          <div className="absolute top-0 left-0 right-0 px-3 pt-3 pb-10 pointer-events-none">
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-500 uppercase tracking-wide">
-                              <Camera className="w-3 h-3 text-gray-500" />
-                              {`Photo ${wizardSlot + 1} sur ${PHOTO_SLOTS.length}`}
-                            </span>
-                            <h3 className="text-base font-bold text-gray-900 mt-0.5 leading-tight">{slot.label}</h3>
-                            <p className="text-xs text-gray-500 mt-0.5 leading-snug">{slot.hint}</p>
-                          </div>
-                        )}
-                      </div>
-                      {!isVideoStep && (
-                        <button
-                          type="button"
-                          onClick={() => images[wizardSlot] && setMainImageId(images[wizardSlot].id)}
-                          disabled={!images[wizardSlot] || images[wizardSlot].id === mainImageId}
-                          className={`flex items-center justify-center gap-1.5 w-full py-2 rounded-xl text-[11px] font-semibold transition-colors border ${
-                            !images[wizardSlot]
-                              ? 'border-transparent invisible'
-                              : images[wizardSlot].id === mainImageId
-                                ? 'border-accent/30 bg-accent/10 text-accent cursor-default'
-                                : 'border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-600'
-                          }`}
-                        >
-                          <Star className={`w-3.5 h-3.5 ${images[wizardSlot]?.id === mainImageId ? 'fill-accent' : ''}`} />
-                          {images[wizardSlot]?.id === mainImageId ? 'Photo principale' : 'Définir en photo principale'}
-                        </button>
-                      )}
-                      {!isVideoStep && (
-                        <label className="flex items-center justify-between w-full gap-3 px-1 cursor-pointer select-none">
-                          <span className="text-[11px] font-medium text-gray-600">Masquer la plaque d'immatriculation</span>
-                          <div className="relative flex-shrink-0">
-                            <input type="checkbox" className="sr-only peer" checked={hideNumberPlate} onChange={e => setHideNumberPlate(e.target.checked)} />
-                            <div className="w-9 h-5 bg-gray-200 peer-checked:bg-accent rounded-full transition-colors" />
-                            <div className="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform peer-checked:translate-x-4" />
-                          </div>
-                        </label>
-                      )}
+                          )}
+                        </div>
+
+                        {/* Right — upload buttons */}
+                        <div className="aspect-video sm:aspect-square flex flex-col gap-2">
+                          {isVideoStep ? (
+                            <div className="flex flex-col gap-2 flex-1">
+                              <label className={`relative flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors group cursor-pointer ${video ? 'border-green-300 hover:border-green-400 hover:bg-green-50' : 'border-gray-200 hover:border-gray-400 hover:bg-gray-50'}`}>
+                                <input type="file" accept="video/*" capture="camcorder" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleWizardVideoPick} />
+                                <div className={`w-11 h-11 rounded-full transition-colors flex items-center justify-center ${video ? 'bg-green-100 group-hover:bg-green-200' : 'bg-gray-200 group-hover:bg-gray-300'}`}>
+                                  <VideoIcon className={`w-5 h-5 transition-colors ${video ? 'text-green-600 group-hover:text-green-700' : 'text-gray-500 group-hover:text-gray-700'}`} />
+                                </div>
+                                <span className={`text-[11px] font-medium transition-colors ${video ? 'text-green-700 group-hover:text-green-800' : 'text-gray-500 group-hover:text-gray-700'}`}>{video ? 'Réenregistrer la vidéo' : 'Enregistrer une vidéo'}</span>
+                              </label>
+                              <button type="button" onClick={() => wizardVideoInputRef.current?.click()}
+                                className={`flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors group ${video ? 'border-green-300 hover:border-green-400 hover:bg-green-50' : 'border-gray-200 hover:border-gray-400 hover:bg-gray-50'}`}>
+                                <div className={`w-11 h-11 rounded-full transition-colors flex items-center justify-center ${video ? 'bg-green-100 group-hover:bg-green-200' : 'bg-gray-200 group-hover:bg-gray-300'}`}>
+                                  <ImageIcon className={`w-5 h-5 transition-colors ${video ? 'text-green-600 group-hover:text-green-700' : 'text-gray-500 group-hover:text-gray-700'}`} />
+                                </div>
+                                <span className={`text-[11px] font-medium transition-colors ${video ? 'text-green-700 group-hover:text-green-800' : 'text-gray-500 group-hover:text-gray-700'}`}>Choisir depuis la galerie</span>
+                              </button>
+                            </div>
+                          ) : images.length > wizardSlot ? (
+                            <div className="flex flex-col gap-2 flex-1">
+                              <label className="relative flex-1 border-2 border-dashed border-green-300 hover:border-green-400 rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors hover:bg-green-50 group cursor-pointer">
+                                <input type="file" accept="image/*" capture="environment" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleWizardImagePick} />
+                                <div className="w-11 h-11 rounded-full bg-green-100 group-hover:bg-green-200 transition-colors flex items-center justify-center">
+                                  <Camera className="w-5 h-5 text-green-600 group-hover:text-green-700 transition-colors" />
+                                </div>
+                                <span className="text-[11px] font-medium text-green-700 group-hover:text-green-800 transition-colors">Reprendre la photo</span>
+                              </label>
+                              <button type="button" onClick={() => wizardImageInputRef.current?.click()}
+                                className="flex-1 border-2 border-dashed border-green-300 hover:border-green-400 rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors hover:bg-green-50 group">
+                                <div className="w-11 h-11 rounded-full bg-green-100 group-hover:bg-green-200 transition-colors flex items-center justify-center">
+                                  <ImageIcon className="w-5 h-5 text-green-600 group-hover:text-green-700 transition-colors" />
+                                </div>
+                                <span className="text-[11px] font-medium text-green-700 group-hover:text-green-800 transition-colors">Choisir depuis la galerie</span>
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex flex-col gap-2 flex-1">
+                              {/* Camera — label wraps input directly so iOS opens camera without a file-picker sheet */}
+                              <label className="relative flex-1 border-2 border-dashed border-gray-200 hover:border-gray-400 rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors hover:bg-gray-50 group cursor-pointer">
+                                <input type="file" accept="image/*" capture="environment" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleWizardImagePick} />
+                                <div className="w-11 h-11 rounded-full bg-gray-200 group-hover:bg-gray-300 transition-colors flex items-center justify-center">
+                                  <Camera className="w-5 h-5 text-gray-500 group-hover:text-gray-700 transition-colors" />
+                                </div>
+                                <span className="text-[11px] font-medium text-gray-500 group-hover:text-gray-700 transition-colors">Prendre une photo</span>
+                              </label>
+                              <button type="button" onClick={() => wizardImageInputRef.current?.click()}
+                                className="flex-1 border-2 border-dashed border-gray-200 hover:border-gray-400 rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors hover:bg-gray-50 group">
+                                <div className="w-11 h-11 rounded-full bg-gray-200 group-hover:bg-gray-300 transition-colors flex items-center justify-center">
+                                  <ImageIcon className="w-5 h-5 text-gray-500 group-hover:text-gray-700 transition-colors" />
+                                </div>
+                                <span className="text-[11px] font-medium text-gray-500 group-hover:text-gray-700 transition-colors">Choisir depuis la galerie</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
 
-                      {/* Right — upload */}
-                      <div className="flex flex-col gap-3">
-                        {/* Upload zone */}
-                        {isVideoStep ? (
-                          <div className="flex flex-col gap-2 flex-1">
-                            <label className={`relative flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors group cursor-pointer ${video ? 'border-green-300 hover:border-green-400 hover:bg-green-50' : 'border-gray-200 hover:border-gray-400 hover:bg-gray-50'}`}>
-                              <input type="file" accept="video/*" capture="camcorder" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleWizardVideoPick} />
-                              <div className={`w-11 h-11 rounded-full transition-colors flex items-center justify-center ${video ? 'bg-green-100 group-hover:bg-green-200' : 'bg-gray-200 group-hover:bg-gray-300'}`}>
-                                <VideoIcon className={`w-5 h-5 transition-colors ${video ? 'text-green-600 group-hover:text-green-700' : 'text-gray-500 group-hover:text-gray-700'}`} />
-                              </div>
-                              <span className={`text-[11px] font-medium transition-colors ${video ? 'text-green-700 group-hover:text-green-800' : 'text-gray-500 group-hover:text-gray-700'}`}>{video ? 'Réenregistrer la vidéo' : 'Enregistrer une vidéo'}</span>
-                            </label>
-                            <button type="button" onClick={() => wizardVideoInputRef.current?.click()}
-                              className={`flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors group ${video ? 'border-green-300 hover:border-green-400 hover:bg-green-50' : 'border-gray-200 hover:border-gray-400 hover:bg-gray-50'}`}>
-                              <div className={`w-11 h-11 rounded-full transition-colors flex items-center justify-center ${video ? 'bg-green-100 group-hover:bg-green-200' : 'bg-gray-200 group-hover:bg-gray-300'}`}>
-                                <ImageIcon className={`w-5 h-5 transition-colors ${video ? 'text-green-600 group-hover:text-green-700' : 'text-gray-500 group-hover:text-gray-700'}`} />
-                              </div>
-                              <span className={`text-[11px] font-medium transition-colors ${video ? 'text-green-700 group-hover:text-green-800' : 'text-gray-500 group-hover:text-gray-700'}`}>Choisir depuis la galerie</span>
-                            </button>
-                          </div>
-                        ) : images.length > wizardSlot ? (
-                          <div className="flex flex-col gap-2 flex-1">
-                            <label className="relative flex-1 border-2 border-dashed border-green-300 hover:border-green-400 rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors hover:bg-green-50 group cursor-pointer">
-                              <input type="file" accept="image/*" capture="environment" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleWizardImagePick} />
-                              <div className="w-11 h-11 rounded-full bg-green-100 group-hover:bg-green-200 transition-colors flex items-center justify-center">
-                                <Camera className="w-5 h-5 text-green-600 group-hover:text-green-700 transition-colors" />
-                              </div>
-                              <span className="text-[11px] font-medium text-green-700 group-hover:text-green-800 transition-colors">Reprendre la photo</span>
-                            </label>
+                      {/* Bottom row: star + toggle (left) | nav (right) */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 items-center">
+                        <div className="flex flex-col gap-2">
+                          {!isVideoStep && (
                             <button
                               type="button"
-                              onClick={() => wizardImageInputRef.current?.click()}
-                              className="flex-1 border-2 border-dashed border-green-300 hover:border-green-400 rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors hover:bg-green-50 group"
+                              onClick={() => images[wizardSlot] && setMainImageId(images[wizardSlot].id)}
+                              disabled={!images[wizardSlot] || images[wizardSlot].id === mainImageId}
+                              className={`flex items-center justify-center gap-1.5 w-full py-2 rounded-xl text-[11px] font-semibold transition-colors border ${
+                                !images[wizardSlot]
+                                  ? 'border-transparent invisible'
+                                  : images[wizardSlot].id === mainImageId
+                                    ? 'border-accent/30 bg-accent/10 text-accent cursor-default'
+                                    : 'border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-600'
+                              }`}
                             >
-                              <div className="w-11 h-11 rounded-full bg-green-100 group-hover:bg-green-200 transition-colors flex items-center justify-center">
-                                <ImageIcon className="w-5 h-5 text-green-600 group-hover:text-green-700 transition-colors" />
-                              </div>
-                              <span className="text-[11px] font-medium text-green-700 group-hover:text-green-800 transition-colors">Choisir depuis la galerie</span>
+                              <Star className={`w-3.5 h-3.5 ${images[wizardSlot]?.id === mainImageId ? 'fill-accent' : ''}`} />
+                              {images[wizardSlot]?.id === mainImageId ? 'Photo principale' : 'Définir en photo principale'}
                             </button>
-                          </div>
-                        ) : (
-                          <div className="flex flex-col gap-2 flex-1">
-                            {/* Camera — label wraps input directly so iOS opens camera without a file-picker sheet */}
-                            <label className="relative flex-1 border-2 border-dashed border-gray-200 hover:border-gray-400 rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors hover:bg-gray-50 group cursor-pointer">
-                              <input type="file" accept="image/*" capture="environment" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleWizardImagePick} />
-                              <div className="w-11 h-11 rounded-full bg-gray-200 group-hover:bg-gray-300 transition-colors flex items-center justify-center">
-                                <Camera className="w-5 h-5 text-gray-500 group-hover:text-gray-700 transition-colors" />
+                          )}
+                          {!isVideoStep && (
+                            <label className="flex items-center justify-between w-full gap-3 px-1 cursor-pointer select-none">
+                              <span className="text-[11px] font-medium text-gray-600">Masquer la plaque d'immatriculation</span>
+                              <div className="relative flex-shrink-0">
+                                <input type="checkbox" className="sr-only peer" checked={hideNumberPlate} onChange={e => setHideNumberPlate(e.target.checked)} />
+                                <div className="w-9 h-5 bg-gray-200 peer-checked:bg-accent rounded-full transition-colors" />
+                                <div className="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform peer-checked:translate-x-4" />
                               </div>
-                              <span className="text-[11px] font-medium text-gray-500 group-hover:text-gray-700 transition-colors">Prendre une photo</span>
                             </label>
-                            <button
-                              type="button"
-                              onClick={() => wizardImageInputRef.current?.click()}
-                              className="flex-1 border-2 border-dashed border-gray-200 hover:border-gray-400 rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors hover:bg-gray-50 group"
-                            >
-                              <div className="w-11 h-11 rounded-full bg-gray-200 group-hover:bg-gray-300 transition-colors flex items-center justify-center">
-                                <ImageIcon className="w-5 h-5 text-gray-500 group-hover:text-gray-700 transition-colors" />
-                              </div>
-                              <span className="text-[11px] font-medium text-gray-500 group-hover:text-gray-700 transition-colors">Choisir depuis la galerie</span>
-                            </button>
-                          </div>
-                        )}
-
-                        {/* Nav */}
+                          )}
+                        </div>
                         <div className="flex gap-2">
                           {wizardSlot > 0 && (
                             <button
