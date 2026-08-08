@@ -2116,42 +2116,38 @@ export default function SellPage() {
                         );
                       })}
                     </div>
+
+                    {/* Duration grid */}
+                    <div className="mt-5 pt-5 border-t border-gray-200">
+                      <p className="font-semibold text-foreground text-sm mb-3">Durée du boost</p>
+                      <div className="grid grid-cols-3 gap-3">
+                        {BOOST_DURATIONS.map(d => {
+                          const price      = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[d] ?? 0), 0);
+                          const unavailable = d > formData.durationDays;
+                          return (
+                            <button key={d} type="button"
+                              onClick={() => !unavailable && setBoostDays(d)}
+                              disabled={unavailable}
+                              className={`flex flex-col items-center py-4 rounded-xl border-2 transition-all bg-white ${
+                                unavailable
+                                  ? 'border-gray-200 bg-gray-50 text-gray-300 cursor-not-allowed opacity-50'
+                                  : boostDays === d
+                                    ? 'border-foreground bg-foreground text-white'
+                                    : 'border-gray-200 text-muted-foreground hover:border-gray-400 hover:bg-gray-100'
+                              }`}>
+                              <span className="text-2xl font-bold leading-tight">{d}</span>
+                              <span className="text-sm">jours</span>
+                              <span className={`text-xs mt-1 font-semibold ${boostDays === d && !unavailable ? 'text-white/80' : 'text-muted-foreground'}`}>
+                                {unavailable ? 'Non disponible' : `${new Intl.NumberFormat('fr-FR').format(price)} FCFA`}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>}
-
-              {/* Boost form — duration only */}
-              {!wantsManagedService && boostEnabled && (
-                <>
-
-                  <SectionCard title="Durée du boost">
-                    <div className="grid grid-cols-3 gap-3">
-                      {BOOST_DURATIONS.map(d => {
-                        const price      = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[d] ?? 0), 0);
-                        const unavailable = d > formData.durationDays;
-                        return (
-                          <button key={d} type="button"
-                            onClick={() => !unavailable && setBoostDays(d)}
-                            disabled={unavailable}
-                            className={`flex flex-col items-center py-4 rounded-xl border-2 transition-all ${
-                              unavailable
-                                ? 'border-gray-200 bg-gray-50 text-gray-300 cursor-not-allowed opacity-50'
-                                : boostDays === d
-                                  ? 'border-foreground bg-foreground text-white'
-                                  : 'border-gray-200 text-muted-foreground hover:border-gray-400 hover:bg-gray-100'
-                            }`}>
-                            <span className="text-2xl font-bold leading-tight">{d}</span>
-                            <span className="text-sm">jours</span>
-                            <span className={`text-xs mt-1 font-semibold ${boostDays === d && !unavailable ? 'text-white/80' : 'text-muted-foreground'}`}>
-                              {unavailable ? 'Non disponible' : `${new Intl.NumberFormat('fr-FR').format(price)} FCFA`}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </SectionCard>
-                </>
-              )}
 
               {/* Total summary — always shown; boost lines added when enabled */}
               {(() => {
