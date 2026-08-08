@@ -2076,7 +2076,7 @@ export default function SellPage() {
               {/* Boost form — type + duration only */}
               {!wantsManagedService && boostEnabled && (
                 <>
-                  <SectionCard title="① Type de mise en avant" subtitle="Sélectionnez un ou plusieurs types de boost">
+                  <SectionCard title="Type de mise en avant" subtitle="Sélectionnez un ou plusieurs types de boost">
                     <div className="space-y-3">
                       {BOOST_OPTIONS.map(opt => {
                         const Icon = opt.Icon;

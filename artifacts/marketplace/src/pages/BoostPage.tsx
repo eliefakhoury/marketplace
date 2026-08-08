@@ -153,7 +153,7 @@ export default function BoostPage() {
       <div className="max-w-[1200px] mx-auto px-6 py-8 space-y-5">
 
         {/* Boost type */}
-        <SectionCard title="① Type de mise en avant">
+        <SectionCard title="Type de mise en avant">
           <div className="space-y-3">
             {BOOST_OPTIONS.map(opt => {
               const Icon = opt.Icon;
