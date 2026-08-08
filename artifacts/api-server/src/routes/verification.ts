@@ -6,7 +6,9 @@ import {
   isAwsConfigured,
   compareFaces,
   extractIdCardName,
+  extractCarteGriseName,
 } from "../lib/awsVerification";
+import { fuzzyNameMatch } from "../lib/idAnalyzer";
 import { ObjectStorageService } from "../lib/objectStorage";
 import pino from "pino";
 
@@ -140,34 +142,15 @@ router.post(
       return;
     }
 
-    // ── Step 3: representative mode — route to pending review ───────────────
-    // Procuration must be reviewed manually; automatic checks are done.
-    if (isRepresentative) {
-      logger.info({ userId: user.id, idName }, "Representative verification — routing to pending review");
-      try {
-        await db
-          .update(usersTable)
-          .set({
-            verificationPendingReview: true,
-            verificationReviewReason: `representative_procuration: ownerName=${idName ?? "unknown"}`,
-          })
-          .where(eq(usersTable.id, user.id));
-      } catch (err) {
-        logger.error({ err }, "Failed to save representative pending review state");
-      }
-      res.json({
-        verified: false,
-        pendingReview: true,
-        message:
-          "Les vérifications automatiques ont réussi. Votre dossier de procuration est transmis à notre équipe pour validation manuelle sous 24 h.",
-      });
-      return;
-    }
-
-    // ── Step 7: owner mode — mark user verified ──────────────────────────────
+    // ── Step 3: route to pending admin review (all submissions) ─────────────
+    // Biometric check passed. Every submission — owner or representative —
+    // is reviewed manually by the team before identityVerifiedAt is set.
     const verifiedName = idName || user.name || "Vérifié";
+    const reviewReason = isRepresentative
+      ? `representative_procuration: ownerName=${idName ?? "unknown"}`
+      : `biometric_ok: faceSimilarity=${Math.round(faceResult.similarity)}% idName=${idName ?? "unknown"}`;
 
-    // Store selfie + ID images for future per-listing re-verification
+    // Store selfie + ID images now so the admin and listing-check can use them later
     let verifiedSelfieKey: string | null = null;
     let verifiedIdKey: string | null = null;
     try {
@@ -178,37 +161,36 @@ router.post(
         objectStorageService.uploadBuffer(`verifications/${user.id}/id.jpg`,     idBuffer),
       ]);
     } catch (err) {
-      // Non-fatal — verification still succeeds; re-verification will fall back gracefully
-      logger.warn({ err, userId: user.id }, "Failed to store reference images; re-verification disabled for this user");
+      logger.warn({ err, userId: user.id }, "Failed to store reference images for re-verification");
     }
 
     try {
       await db
         .update(usersTable)
         .set({
-          identityVerifiedAt: new Date(),
+          verificationPendingReview: true,
           verifiedName,
-          verificationPendingReview: false,
-          verificationReviewReason: null,
+          verificationReviewReason: reviewReason,
           ...(verifiedSelfieKey ? { verifiedSelfieKey } : {}),
           ...(verifiedIdKey     ? { verifiedIdKey }     : {}),
         })
         .where(eq(usersTable.id, user.id));
     } catch (err: unknown) {
-      logger.error({ err }, "Failed to save verification result");
+      logger.error({ err }, "Failed to save pending review state");
       res.status(500).json({ error: "Database error" });
       return;
     }
 
     logger.info(
-      { userId: user.id, verifiedName, faceSimilarity: faceResult.similarity, idName },
-      "User identity verified"
+      { userId: user.id, verifiedName, faceSimilarity: faceResult.similarity, idName, isRepresentative },
+      "Verification routed to admin review"
     );
     res.json({
-      verified: true,
-      verifiedName,
-      faceSimilarity: faceResult.similarity,
-      idName,
+      verified: false,
+      pendingReview: true,
+      message: isRepresentative
+        ? "Votre dossier de procuration a été transmis à notre équipe pour validation manuelle sous 24 h."
+        : "Vos documents ont bien été reçus. Notre équipe les examinera sous 24 h et vous confirmera votre vérification.",
     });
   }
 );
@@ -228,10 +210,14 @@ router.post(
       return;
     }
 
-    const { selfie, idFront } = req.body as { selfie?: string; idFront?: string };
+    const { selfie, idFront, carteGrise } = req.body as {
+      selfie?: string;
+      idFront?: string;
+      carteGrise?: string;
+    };
 
-    if (!selfie || !idFront) {
-      res.status(400).json({ error: "selfie and idFront are required" });
+    if (!selfie || !idFront || !carteGrise) {
+      res.status(400).json({ error: "selfie, idFront and carteGrise are required" });
       return;
     }
 
@@ -303,6 +289,41 @@ router.post(
         return;
       }
 
+      // ── OCR + owner name cross-check ────────────────────────────────────────
+      let idName = "";
+      let cgName = "";
+      try {
+        [idName, cgName] = await Promise.race([
+          Promise.all([
+            extractIdCardName(idFront),
+            extractCarteGriseName(carteGrise),
+          ]),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error("ocr_timeout")), 20_000)
+          ),
+        ]);
+      } catch (ocrErr) {
+        logger.warn({ ocrErr, userId: user.id }, "OCR timed out or failed during listing check — skipping name match");
+      }
+
+      if (idName && cgName && !fuzzyNameMatch(idName, cgName)) {
+        logger.warn({ userId: user.id, idName, cgName }, "Listing check: owner name mismatch");
+        res.json({
+          passed: false,
+          reason: "name_mismatch",
+          message:
+            `Le nom sur la carte grise (${cgName}) ne correspond pas au nom sur votre pièce d'identité (${idName}). ` +
+            "Vous devez être le propriétaire du véhicule.",
+          idName,
+          cgName,
+        });
+        return;
+      }
+
+      logger.info(
+        { userId: user.id, selfieSimilarity: selfieVsStored.similarity, idSimilarity: idVsStored.similarity, idName, cgName },
+        "Listing check passed"
+      );
       res.json({
         passed: true,
         selfieSimilarity: selfieVsStored.similarity,

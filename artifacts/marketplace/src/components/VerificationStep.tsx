@@ -365,18 +365,18 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
   };
 
   const handleListingCheck = async () => {
-    if (!selfie.dataUrl || !idFront.dataUrl) return;
+    if (!selfie.dataUrl || !idFront.dataUrl || !carteGrise.dataUrl) return;
     setPhase('reverify_submitting');
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 30_000);
+      const timer = setTimeout(() => controller.abort(), 40_000);
       let result: { passed: boolean; skipped?: boolean; reason?: string; message?: string };
       try {
         const res = await fetch('/api/verification/listing-check', {
           method: 'POST',
           signal: controller.signal,
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await getToken()}` },
-          body: JSON.stringify({ selfie: selfie.dataUrl, idFront: idFront.dataUrl }),
+          body: JSON.stringify({ selfie: selfie.dataUrl, idFront: idFront.dataUrl, carteGrise: carteGrise.dataUrl }),
         });
         result = await res.json();
       } finally {
@@ -404,6 +404,7 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
     setSubmitError(null);
     setSelfie({ dataUrl: null });
     setIdFront({ dataUrl: null });
+    setCarteGrise({ dataUrl: null });
     setPhase('reverify');
     onStatusChange(false);
   };
@@ -411,19 +412,20 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
 
   // ── Re-verification (already-verified seller must re-confirm identity per listing) ──
   if (phase === 'reverify') {
-    const reverifyStep = !selfie.dataUrl ? 'selfie' : !idFront.dataUrl ? 'id' : null;
+    const reverifyStep = !selfie.dataUrl ? 'selfie' : !idFront.dataUrl ? 'id' : !carteGrise.dataUrl ? 'carteGrise' : null;
     const reverifySteps = [
-      { key: 'selfie', label: 'Selfie', done: !!selfie.dataUrl },
-      { key: 'id',     label: "Pièce d'identité", done: !!idFront.dataUrl },
+      { key: 'selfie',     label: 'Selfie',           done: !!selfie.dataUrl },
+      { key: 'id',         label: "Pièce d'identité", done: !!idFront.dataUrl },
+      { key: 'carteGrise', label: 'Carte grise',       done: !!carteGrise.dataUrl },
     ];
     return (
       <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
         <div className="px-6 py-5 border-b border-gray-100 flex items-center gap-3">
           <ShieldCheck className="w-5 h-5 text-primary flex-shrink-0" />
           <div className="flex-1">
-            <h3 className="font-semibold text-base">Confirmation d'identité</h3>
+            <h3 className="font-semibold text-base">Confirmation d'identité et de propriété</h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Votre compte est vérifié — prenez un nouveau selfie et scannez votre pièce d'identité pour confirmer que c'est bien vous.
+              Selfie, pièce d'identité et carte grise du véhicule requis pour chaque annonce.
             </p>
           </div>
           {verifiedName && (
@@ -434,7 +436,7 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
         </div>
 
         {/* Progress pills */}
-        <div className="px-6 pt-4 flex items-center gap-1.5">
+        <div className="px-6 pt-4 flex items-center gap-1.5 flex-wrap">
           {reverifySteps.map((s, i) => (
             <React.Fragment key={s.key}>
               <div className={`flex items-center rounded-full font-medium text-xs px-2 py-1 transition-all ${
@@ -452,7 +454,7 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
         </div>
 
         <div className="px-6 pt-4 pb-7 space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <CapturePanel
               title="Selfie"
               hint="Visage bien éclairé, de face"
@@ -472,6 +474,16 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
               captured={idFront}
               onCaptured={(dataUrl) => setIdFront({ dataUrl: dataUrl || null })}
             />
+            <CapturePanel
+              title="Carte grise"
+              hint="Au nom du propriétaire du véhicule"
+              icon={<FileText className="w-8 h-8 text-gray-600" />}
+              facingMode="environment"
+              active={reverifyStep === 'carteGrise'}
+              disabled={!idFront.dataUrl}
+              captured={carteGrise}
+              onCaptured={(dataUrl) => setCarteGrise({ dataUrl: dataUrl || null })}
+            />
           </div>
 
           {!reverifyStep && (
@@ -480,11 +492,11 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
               onClick={handleListingCheck}
               className="w-full h-11 gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
             >
-              <ShieldCheck className="w-4 h-4" /> Confirmer mon identité
+              <ShieldCheck className="w-4 h-4" /> Vérifier mon identité et la carte grise
             </Button>
           )}
           <p className="text-[11px] text-muted-foreground text-center">
-            Ces captures sont comparées à vos documents d'origine — elles ne sont pas conservées.
+            Ces captures sont analysées par IA — elles ne sont pas conservées après la vérification.
           </p>
         </div>
       </div>
@@ -502,7 +514,7 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
           </div>
         </div>
         <div className="px-6 pb-5 space-y-1.5">
-          {['Comparaison du selfie avec la référence', 'Vérification de la pièce d\'identité'].map((s) => (
+          {['Comparaison biométrique avec vos documents d\'origine', 'Lecture OCR de la carte grise', 'Contrôle du nom du propriétaire'].map((s) => (
             <div key={s} className="flex items-center gap-2 text-xs text-muted-foreground">
               <Loader2 className="w-3 h-3 animate-spin flex-shrink-0" />{s}
             </div>
@@ -532,19 +544,38 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
   }
 
   if (phase === 'reverify_failed') {
+    const isNameMismatch = submitError?.reason === 'name_mismatch';
     return (
       <div className="bg-white rounded-2xl border border-amber-200 shadow-sm overflow-hidden">
         <div className="px-6 py-5 border-b border-amber-100 flex items-center gap-3">
           <Clock className="w-5 h-5 text-amber-500 flex-shrink-0" />
           <div>
-            <h3 className="font-semibold text-base text-amber-800">Vérification transmise à notre équipe</h3>
-            <p className="text-xs text-amber-600 mt-0.5">Votre annonce sera publiée après examen</p>
+            <h3 className="font-semibold text-base text-amber-800">
+              {isNameMismatch ? 'Propriétaire non concordant' : 'Vérification transmise à notre équipe'}
+            </h3>
+            <p className="text-xs text-amber-600 mt-0.5">
+              {isNameMismatch ? 'Le nom sur la carte grise ne correspond pas à votre pièce d\'identité' : 'Votre annonce sera publiée après examen'}
+            </p>
           </div>
         </div>
-        <div className="px-6 py-4 bg-amber-50/50">
+        <div className="px-6 py-4 bg-amber-50/50 space-y-3">
           <p className="text-sm text-amber-700 leading-relaxed">
-            Votre identité n'a pas pu être confirmée automatiquement. Notre équipe examinera votre dossier avant la mise en ligne de l'annonce. Vous pouvez continuer la publication.
+            {submitError?.message ?? "Votre identité n'a pas pu être confirmée automatiquement. Notre équipe examinera votre dossier avant la mise en ligne de l'annonce."}
           </p>
+          {isNameMismatch && submitError?.idName && submitError?.cgName && (
+            <div className="rounded-lg bg-amber-100 border border-amber-200 px-4 py-3 text-xs space-y-1">
+              <div><span className="font-medium">Pièce d'identité :</span> {submitError.idName}</div>
+              <div><span className="font-medium">Carte grise :</span> {submitError.cgName}</div>
+            </div>
+          )}
+          <p className="text-xs text-amber-600">Vous pouvez continuer la publication — notre équipe traitera votre dossier.</p>
+          <button
+            type="button"
+            onClick={handleReverifyRetry}
+            className="w-full py-2 rounded-xl border border-amber-300 text-amber-800 text-sm font-medium hover:bg-amber-100 transition-colors"
+          >
+            Réessayer avec d'autres documents
+          </button>
         </div>
       </div>
     );
