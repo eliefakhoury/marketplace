@@ -4,7 +4,7 @@ import { MAKES, modelsForMake } from '@/data/vehicleData';
 import LocationPicker from '@/components/LocationPicker';
 import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useImperativeHandle } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, useGetConversations, RenewListingBodyDurationDays } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
@@ -1310,7 +1310,11 @@ function Documentation() {
 }
 
 // ── Live selfie capture (getUserMedia, front camera only) ─────────────────────
-function SelfieCaptureWidget({ onCapture }: { onCapture: (dataUrl: string) => void }) {
+export interface SelfieCaptureHandle { stop: () => void; }
+type SelfieCaptureProps = { onCapture: (dataUrl: string) => void };
+
+const SelfieCaptureWidget = React.forwardRef<SelfieCaptureHandle, SelfieCaptureProps>(
+function SelfieCaptureWidget({ onCapture }, ref) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -1318,10 +1322,14 @@ function SelfieCaptureWidget({ onCapture }: { onCapture: (dataUrl: string) => vo
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
 
-  const stopCamera = () => {
+  const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach(t => t.stop());
     streamRef.current = null;
-  };
+    if (videoRef.current) videoRef.current.srcObject = null;
+  }, []);
+
+  // Expose stop() so the parent can kill the stream without waiting for unmount
+  useImperativeHandle(ref, () => ({ stop: stopCamera }), [stopCamera]);
 
   const startCamera = useCallback(async () => {
     setCameraError(null);
@@ -1342,8 +1350,16 @@ function SelfieCaptureWidget({ onCapture }: { onCapture: (dataUrl: string) => vo
 
   useEffect(() => {
     startCamera();
-    return () => stopCamera();
-  }, [startCamera]);
+
+    // Stop camera when the user switches browser tabs or navigates away
+    const onVisibilityChange = () => { if (document.hidden) stopCamera(); };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      stopCamera();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [startCamera, stopCamera]);
 
   const capture = () => {
     const video = videoRef.current;
@@ -1443,7 +1459,7 @@ function SelfieCaptureWidget({ onCapture }: { onCapture: (dataUrl: string) => vo
       <canvas ref={canvasRef} className="hidden" />
     </div>
   );
-}
+});
 
 // ── Identity verification section (used inside Paramètres) ───────────────────
 type VerifStatus = {
@@ -1471,6 +1487,7 @@ function VerificationSection() {
   const [result, setResult] = useState<any>(null);
   const idRef = useRef<HTMLInputElement>(null);
   const cgRef = useRef<HTMLInputElement>(null);
+  const selfieWidgetRef = useRef<SelfieCaptureHandle>(null);
 
   const fetchStatus = useCallback(async () => {
     setLoadingStatus(true);
@@ -1529,7 +1546,12 @@ function VerificationSection() {
   };
 
   const startFlow = () => { resetFlow(); setFlowActive(true); };
-  const cancelFlow = () => { setFlowActive(false); resetFlow(); };
+  const cancelFlow = () => {
+    // Explicitly kill the camera stream before unmounting the widget
+    selfieWidgetRef.current?.stop();
+    setFlowActive(false);
+    resetFlow();
+  };
 
   const STEPS: { key: VerifStep; label: string }[] = [
     { key: 'selfie', label: 'Selfie' },
@@ -1786,7 +1808,7 @@ function VerificationSection() {
                     </div>
                   </div>
                 ) : (
-                  <SelfieCaptureWidget onCapture={setSelfie} />
+                  <SelfieCaptureWidget ref={selfieWidgetRef} onCapture={setSelfie} />
                 )}
                 <Button className="w-full bg-[#040e24] text-white" disabled={!selfie} onClick={() => setStep('id')}>
                   Continuer
