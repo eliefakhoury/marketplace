@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, ne, desc, count, isNotNull, sql } from "drizzle-orm";
+import { eq, and, ne, desc, isNotNull, sql, or } from "drizzle-orm";
 import {
   db, dealerOffersTable, dealersTable, listingsTable, usersTable,
 } from "@workspace/db";
@@ -9,16 +9,22 @@ import { createNotification } from "../lib/notifications";
 
 const router: IRouter = Router();
 
-// GET /listings/my/dealer-offers  — seller sees ALL offers across their broadcast listings
+// GET /listings/my/dealer-offers  — seller (or assigned concierge admin) sees ALL offers across broadcast listings
 // (must come before /listings/:listingId/dealer-offers to avoid param capture)
 router.get("/listings/my/dealer-offers", requireAuth, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
 
-  // All the seller's broadcast listings
+  // Include listings owned by the user OR managed concierge listings assigned to this admin
   const broadcastListings = await db
     .select()
     .from(listingsTable)
-    .where(and(eq(listingsTable.userId, user.id), isNotNull(listingsTable.dealerRadiusKm)))
+    .where(and(
+      isNotNull(listingsTable.dealerRadiusKm),
+      or(
+        eq(listingsTable.userId, user.id),
+        eq(listingsTable.managedByAdminId, user.id),
+      ),
+    ))
     .orderBy(desc(listingsTable.createdAt));
 
   if (!broadcastListings.length) { res.json([]); return; }
@@ -65,16 +71,19 @@ function formatOffer(
   };
 }
 
-// GET /listings/:id/dealer-offers  — listing owner sees all offers
+// GET /listings/:id/dealer-offers  — listing owner or assigned concierge admin sees all offers
 router.get("/listings/:listingId/dealer-offers", requireAuth, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
   const listingId = parseInt(req.params.listingId as string, 10);
   if (isNaN(listingId)) { res.status(400).json({ error: "Invalid listingId" }); return; }
 
-  // Only the listing owner may see the offers
+  // Allow the listing owner OR the assigned concierge admin
   const [listing] = await db.select().from(listingsTable)
-    .where(and(eq(listingsTable.id, listingId), eq(listingsTable.userId, user.id))).limit(1);
-  if (!listing) { res.status(403).json({ error: "Not your listing" }); return; }
+    .where(eq(listingsTable.id, listingId)).limit(1);
+  if (!listing) { res.status(404).json({ error: "Listing not found" }); return; }
+  const canView = listing.userId === user.id ||
+    (listing.wantsManagedService && listing.managedByAdminId != null && listing.managedByAdminId === user.id);
+  if (!canView) { res.status(403).json({ error: "Not your listing" }); return; }
 
   const rows = await db
     .select({ offer: dealerOffersTable, dealer: dealersTable })
