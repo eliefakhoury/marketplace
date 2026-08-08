@@ -188,7 +188,7 @@ export default function BoostPage() {
               return (
                 <button key={d} type="button" onClick={() => setBoostDays(d)}
                   className={`flex flex-col items-center py-4 rounded-xl border-2 transition-all ${
-                    boostDays === d ? 'border-accent bg-accent/5 text-accent' : 'border-gray-200 text-muted-foreground hover:bg-gray-100 hover:border-gray-300'
+                    boostDays === d ? 'border-accent bg-accent/5 text-accent' : 'border-gray-200 text-muted-foreground hover:bg-gray-800 hover:text-white hover:border-gray-800'
                   }`}>
                   <span className="text-2xl font-bold leading-tight">{d}</span>
                   <span className="text-sm">jours</span>
