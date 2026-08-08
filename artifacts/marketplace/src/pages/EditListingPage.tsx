@@ -566,8 +566,9 @@ export default function EditListingPage() {
               Toute modification est re-validée par notre équipe avant republication.
             </p>
           </div>
-          <button type="button" onClick={handleCancel} className="text-white/50 hover:text-white transition-colors text-sm">
-            Annuler
+          <button type="button" onClick={handleCancel}
+            className="flex items-center gap-1.5 text-white/70 hover:text-white transition-colors text-sm">
+            <ChevronLeft className="w-4 h-4" /> Retour
           </button>
         </div>
       </div>
