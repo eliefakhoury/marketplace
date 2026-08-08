@@ -1608,7 +1608,7 @@ export default function SellToDealerPage() {
                                 const isToday = ts === todayMidnight.getTime();
                                 return (
                                   <button key={day} type="button" disabled={disabled} onClick={() => pickDay(day)}
-                                    className={`h-7 w-full flex items-center justify-center rounded-lg text-xs font-medium transition-all ${disabled ? 'text-gray-200 cursor-not-allowed' : isSelected ? 'bg-gray-400 text-white' : isToday ? 'border border-gray-300 text-gray-700 hover:bg-gray-100' : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'}`}>
+                                    className={`h-7 w-full flex items-center justify-center rounded-lg text-xs font-medium transition-all ${disabled ? 'text-gray-200 cursor-not-allowed' : isSelected ? 'bg-foreground text-white' : isToday ? 'border border-gray-300 text-gray-700 hover:bg-gray-100' : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'}`}>
                                     {day}
                                   </button>
                                 );
@@ -1628,7 +1628,7 @@ export default function SellToDealerPage() {
                                 <div className="grid grid-cols-5 gap-1.5">
                                   {availableSlots.map(({ time, available }) => (
                                     <button key={time} type="button" disabled={!available} onClick={() => setInspectionTime(time)}
-                                      className={`py-1.5 rounded-lg text-xs font-semibold border transition-all text-center ${!available ? 'border-gray-100 bg-gray-50 text-gray-300 cursor-not-allowed' : inspectionTime === time ? 'border-gray-400 bg-gray-400 text-white' : 'border-gray-200 text-gray-700 hover:border-gray-300 hover:bg-gray-100'}`}>
+                                      className={`py-1.5 rounded-lg text-xs font-semibold border transition-all text-center ${!available ? 'border-gray-100 bg-gray-50 text-gray-300 cursor-not-allowed' : inspectionTime === time ? 'border-foreground bg-foreground text-white' : 'border-gray-200 text-gray-700 hover:border-gray-300 hover:bg-gray-100'}`}>
                                       {time}
                                     </button>
                                   ))}
@@ -1646,7 +1646,7 @@ export default function SellToDealerPage() {
                                 const unchanged = !!originalInspectionDate && inspectionDate === originalInspectionDate && inspectionTime === originalInspectionTime;
                                 return (
                                   <button type="button" onClick={() => { setOriginalInspectionDate(''); setOriginalInspectionTime(''); setInspectionConfirmed(true); }}
-                                    className="w-full py-2.5 rounded-xl text-sm font-semibold bg-amber-500 text-white hover:bg-amber-600 transition-colors">
+                                    className="w-full py-2.5 rounded-xl text-sm font-semibold bg-foreground text-white hover:opacity-80 transition-all">
                                     {unchanged ? 'Fermer' : 'Confirmer le rendez-vous'}
                                   </button>
                                 );

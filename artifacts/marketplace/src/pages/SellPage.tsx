@@ -1862,7 +1862,7 @@ export default function SellPage() {
                                     ${disabled
                                       ? 'text-gray-200 cursor-not-allowed'
                                       : isSelected
-                                      ? 'bg-gray-400 text-white'
+                                      ? 'bg-foreground text-white'
                                       : isToday
                                       ? 'border border-gray-300 text-gray-700 hover:bg-gray-100'
                                       : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
@@ -1899,7 +1899,7 @@ export default function SellPage() {
                                       ${!available
                                         ? 'border-gray-100 bg-gray-50 text-gray-300 cursor-not-allowed'
                                         : inspectionTime === time
-                                        ? 'border-gray-400 bg-gray-400 text-white'
+                                        ? 'border-foreground bg-foreground text-white'
                                         : 'border-gray-200 text-gray-700 hover:border-gray-300 hover:bg-gray-100'
                                       }`}
                                   >
@@ -1931,7 +1931,7 @@ export default function SellPage() {
                                     setOriginalInspectionTime('');
                                     setInspectionConfirmed(true);
                                   }}
-                                  className="w-full py-2.5 rounded-xl text-sm font-semibold bg-amber-500 text-white hover:bg-amber-600 transition-colors"
+                                  className="w-full py-2.5 rounded-xl text-sm font-semibold bg-foreground text-white hover:opacity-80 transition-all"
                                 >
                                   {unchanged ? 'Fermer' : 'Confirmer le rendez-vous'}
                                 </button>
