@@ -2128,12 +2128,12 @@ export default function SellPage() {
                             <button key={d} type="button"
                               onClick={() => !unavailable && setBoostDays(d)}
                               disabled={unavailable}
-                              className={`flex flex-col items-center py-6 rounded-xl border-2 transition-all bg-white ${
+                              className={`flex flex-col items-center py-6 rounded-xl border-2 transition-all ${
                                 unavailable
                                   ? 'border-gray-200 bg-gray-50 text-gray-300 cursor-not-allowed opacity-50'
                                   : boostDays === d
                                     ? 'border-foreground bg-foreground text-white'
-                                    : 'border-gray-200 text-muted-foreground hover:border-gray-400 hover:bg-gray-100'
+                                    : 'bg-white border-gray-200 text-muted-foreground hover:border-gray-400 hover:bg-gray-100'
                               }`}>
                               <span className="text-2xl font-bold leading-tight">{d}</span>
                               <span className="text-sm">jours</span>
