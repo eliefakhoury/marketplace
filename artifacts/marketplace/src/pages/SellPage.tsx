@@ -2116,8 +2116,8 @@ export default function SellPage() {
                               unavailable
                                 ? 'border-gray-200 bg-gray-50 text-gray-300 cursor-not-allowed opacity-50'
                                 : boostDays === d
-                                  ? 'border-accent bg-accent/5 text-accent'
-                                  : 'border-gray-200 text-muted-foreground hover:border-accent/40'
+                                  ? 'border-foreground bg-foreground text-white'
+                                  : 'border-gray-200 text-muted-foreground hover:border-gray-400 hover:bg-gray-100'
                             }`}>
                             <span className="text-2xl font-bold leading-tight">{d}</span>
                             <span className="text-sm">jours</span>

@@ -54,7 +54,7 @@ export default function BoostPage() {
   const [boostTypes, setBoostTypes] = useState<Set<'sponsored_banner' | 'top_category'>>(
     new Set(['sponsored_banner']),
   );
-  const [boostDays, setBoostDays]     = useState<7 | 15 | 30 | null>(null);
+  const [boostDays, setBoostDays]     = useState<7 | 15 | 30 | null>(7);
   const [provider, setProvider]       = useState('');
   const [phone, setPhone]             = useState(user?.phone ?? '');
 
@@ -188,7 +188,7 @@ export default function BoostPage() {
               return (
                 <button key={d} type="button" onClick={() => setBoostDays(d)}
                   className={`flex flex-col items-center py-4 rounded-xl border-2 transition-all ${
-                    boostDays === d ? 'border-gray-800 bg-gray-800 text-white' : 'border-gray-200 text-muted-foreground hover:border-gray-400 hover:bg-gray-50'
+                    boostDays === d ? 'border-foreground bg-foreground text-white' : 'border-gray-200 text-muted-foreground hover:border-gray-400 hover:bg-gray-50'
                   }`}>
                   <span className="text-2xl font-bold leading-tight">{d}</span>
                   <span className="text-sm">jours</span>
