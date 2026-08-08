@@ -1373,7 +1373,7 @@ export default function SellToDealerPage() {
                 {availablePM.map(m => (
                   <button key={m.key} type="button" onClick={() => togglePayment(m.key)}
                     className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
-                      paymentMethods.includes(m.key) ? 'border-accent bg-accent/5 text-accent' : 'border-border text-muted-foreground hover:border-gray-400'
+                      paymentMethods.includes(m.key) ? 'border-foreground bg-foreground text-white' : 'border-gray-200 text-gray-700 hover:border-gray-400 hover:bg-gray-100'
                     }`}>
                     {m.label}
                   </button>
@@ -1426,7 +1426,7 @@ export default function SellToDealerPage() {
                 {availablePM.map(m => (
                   <button key={m.key} type="button" onClick={() => setRadiusProvider(m.key)}
                     className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
-                      radiusProvider === m.key ? 'border-accent bg-accent/5 text-accent' : 'border-border text-muted-foreground hover:border-gray-400'
+                      radiusProvider === m.key ? 'border-foreground bg-foreground text-white' : 'border-gray-200 text-gray-700 hover:border-gray-400 hover:bg-gray-100'
                     }`}>
                     {m.label}
                   </button>

@@ -2202,7 +2202,7 @@ export default function SellPage() {
                       {availablePM.map(m => (
                         <button key={m.key} type="button" onClick={() => setBoostProvider(m.key)}
                           className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
-                            boostProvider === m.key ? 'border-accent bg-accent/5 text-accent' : 'border-border text-muted-foreground hover:border-accent/40'
+                            boostProvider === m.key ? 'border-foreground bg-foreground text-white' : 'border-gray-200 text-gray-700 hover:border-gray-400 hover:bg-gray-100'
                           }`}>
                           {m.label}
                         </button>
