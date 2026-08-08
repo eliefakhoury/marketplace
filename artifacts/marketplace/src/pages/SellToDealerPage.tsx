@@ -23,6 +23,7 @@ import VinScanner, { type VinDecodedData } from '@/components/VinScanner';
 
 const MAX_IMAGES = 14;
 const MAX_VIDEO_MB = 100;
+const SLOT_IMG_V = 33; // bump to bust browser cache on ghost images
 const TOTAL_STEPS = 6;
 
 type SlotKind =
@@ -31,40 +32,45 @@ type SlotKind =
   | 'profile-left' | 'profile-right'
   | 'interior' | 'dashboard' | 'trunk' | 'engine' | 'front' | 'rear' | 'interior-front' | 'interior-rear' | 'extra';
 
-// Individual guide photos for specific slots.  Add more entries as photos become available.
-// insetPx overrides the default 12 px inset (higher = smaller visible image).
-const SLOT_IMAGE: Partial<Record<SlotKind, { src: string; objectPosition?: string; insetPx?: number }>> = {
-  'quarter-front-right': { src: 'slot-quarter-front-right-v2.jpg' },
-  'quarter-front-left':  { src: 'slot-quarter-front-left.jpg', objectPosition: 'center calc(50% + 1px)' },
-  'front':               { src: 'slot-vue-de-face-v2.jpg' },
-  'rear':                { src: 'slot-vue-arriere.jpg', insetPx: 16 },
+// Guide diagram images — one per slot kind.  Bump SLOT_IMG_V whenever a file changes.
+const SLOT_IMAGE: Partial<Record<SlotKind, {
+  src: string; insetPx?: number; objectFit?: 'contain' | 'cover';
+  objectPosition?: string; wizardScale?: number; gridScale?: number;
+  opacity?: number; hideLabel?: boolean;
+}>> = {
+  'quarter-front-right': { src: 'slot-qfr-v4.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'quarter-front-left':  { src: 'slot-qfl-v7.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'profile-left':        { src: 'slot-profile-right-v7.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'profile-right':       { src: 'slot-profile-left-v7.jpg',  insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'quarter-rear-right':  { src: 'slot-qrr-v2.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'quarter-rear-left':   { src: 'slot-qrl-v2.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'front':               { src: 'slot-front-v5.jpg',        insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'rear':                { src: 'slot-rear-v3.jpg',         insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'trunk':               { src: 'slot-trunk-v3.jpg',        insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'engine':              { src: 'slot-engine-v2.jpg',       insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
   'interior':            { src: 'slot-front.jpg' },
   'dashboard':           { src: 'slot-dashboard.jpg', insetPx: 16 },
-  'trunk':               { src: 'slot-coffre-v2.jpg', insetPx: 8 },
-  'engine':              { src: 'slot-moteur.jpg', insetPx: 12, objectPosition: 'center calc(50% + 3px)' },
   'interior-front':      { src: 'slot-rear.jpg' },
   'interior-rear':       { src: 'slot-interior-rear.jpg' },
-  'quarter-rear-left':   { src: 'slot-quarter-rear-left.jpg', objectPosition: 'center calc(50% + 6px)' },
-  'profile-left':        { src: 'slot-profile-left.jpg' },
-  'profile-right':       { src: 'slot-profile-right.jpg', objectPosition: 'center calc(50% + 4px)' },
-  'quarter-rear-right':  { src: 'slot-quarter-rear-right.jpg', objectPosition: 'center calc(50% + 9px)', insetPx: 14 },
 };
 
 const PHOTO_SLOTS: { label: string; kind: SlotKind }[] = [
+  // — Exterior 360° walk-around (clockwise from front-right) —
   { label: '3/4 avant droit',    kind: 'quarter-front-right' },
-  { label: '3/4 avant gauche',   kind: 'quarter-front-left'  },
-  { label: 'Profil gauche',      kind: 'profile-left'        },
   { label: 'Profil droit',       kind: 'profile-right'       },
   { label: '3/4 arrière droit',  kind: 'quarter-rear-right'  },
-  { label: '3/4 arrière gauche', kind: 'quarter-rear-left'   },
-  { label: 'Vue de face',        kind: 'front'               },
   { label: 'Vue arrière',        kind: 'rear'                },
+  { label: 'Coffre',             kind: 'trunk'               },
+  { label: '3/4 arrière gauche', kind: 'quarter-rear-left'   },
+  { label: 'Profil gauche',      kind: 'profile-left'        },
+  { label: '3/4 avant gauche',   kind: 'quarter-front-left'  },
+  { label: 'Vue de face',        kind: 'front'               },
+  { label: 'Moteur',             kind: 'engine'              },
+  // — Interior —
+  { label: 'Tableau de bord',    kind: 'dashboard'           },
+  { label: 'Habitacle',          kind: 'interior'            },
   { label: 'Intérieur avant',    kind: 'interior-front'      },
   { label: 'Intérieur arrière',  kind: 'interior-rear'       },
-  { label: 'Intérieur avant',    kind: 'interior'            },
-  { label: 'Tableau de bord',    kind: 'dashboard'           },
-  { label: 'Coffre',             kind: 'trunk'               },
-  { label: 'Moteur',             kind: 'engine'              },
 ];
 
 
@@ -978,31 +984,23 @@ export default function SellToDealerPage() {
                     >
                       {guideImg ? (
                         <>
-                          {/* Ghost reference photo */}
-                          <img
-                            src={`${import.meta.env.BASE_URL}assets/${guideImg.src}`}
-                            alt=""
-                            className="absolute object-cover rounded-lg grayscale opacity-30 pointer-events-none"
+                          <img src={`${import.meta.env.BASE_URL}assets/${guideImg.src}?v=${SLOT_IMG_V}`} alt=""
+                            className={`absolute ${guideImg.objectFit === 'contain' ? 'object-contain' : 'object-cover'} rounded-lg grayscale pointer-events-none`}
                             style={{
                               inset: `${guideImg.insetPx ?? 12}px`,
                               width: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
                               height: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
                               ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
-                            }}
-                          />
-                          {/* Camera icon — tap hint */}
-                          <Camera className="relative z-10 w-4 h-4 text-gray-400 group-hover:text-gray-500 transition-colors" />
-                          {/* Label */}
-                          <span className="relative z-10 text-[8.5px] font-medium text-gray-500 group-hover:text-gray-500 text-center px-1 leading-tight transition-colors">
-                            {slot.label}
-                          </span>
+                              ...(guideImg.gridScale ? { transform: `scale(${guideImg.gridScale})` } : {}),
+                              opacity: (guideImg.opacity ?? 45) / 100,
+                            }} />
+                          <Camera className={`z-10 w-4 h-4 text-gray-400 group-hover:text-gray-500 transition-colors ${guideImg.hideLabel ? 'absolute top-1.5 right-1.5' : 'relative'}`} />
+                          {!guideImg.hideLabel && <span className="relative z-10 text-[8.5px] font-medium text-gray-500 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">{slot.label}</span>}
                         </>
                       ) : (
                         <>
                           <CarSlotIcon kind={slot.kind} />
-                          <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-gray-500 text-center px-1 leading-tight transition-colors">
-                            {slot.label}
-                          </span>
+                          <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">{slot.label}</span>
                         </>
                       )}
                     </button>
