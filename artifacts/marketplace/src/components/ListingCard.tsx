@@ -55,7 +55,7 @@ export default function ListingCard({ listing, hideSave = false }: ListingCardPr
       setLocation(`/messages/${conv.id}`);
     } catch (err: any) {
       if (err?.status === 403) {
-        setLocation('/account?tab=verification');
+        setLocation('/account?tab=parametres');
         return;
       }
       toast({ title: 'Erreur', description: 'Impossible de démarrer la conversation.', variant: 'destructive' });

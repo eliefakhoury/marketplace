@@ -224,7 +224,7 @@ export default function ListingDetailPage() {
                   ))}
                 </div>
                 <button
-                  onClick={() => setLocation('/account?tab=verification')}
+                  onClick={() => setLocation('/account?tab=parametres')}
                   className="w-full py-3 rounded-xl bg-accent text-accent-foreground font-semibold text-sm hover:bg-accent/90 transition-colors"
                 >
                   Vérifier mon identité
