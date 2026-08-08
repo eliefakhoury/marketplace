@@ -14,7 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import {
   Loader2, ImagePlus, X, AlertCircle, GripVertical,
   ChevronLeft, ChevronRight, Pencil, Clock,
-  Tag, RefreshCw, Camera, Image as ImageIcon, Star,
+  Tag, RefreshCw, Camera, Image as ImageIcon, Star, Check,
 } from 'lucide-react';
 
 const DURATION_OPTIONS = [7, 15, 30, 60, 90];
@@ -1178,14 +1178,29 @@ export default function EditListingPage() {
 
         {/* ── Options ─────────────────────────────────────────────────── */}
         <SectionCard title="Options & équipements" subtitle="Sélectionnez tout ce qui est présent sur le véhicule">
-          <div className="space-y-6">
-            {VEHICLE_OPTIONS.map(group => (
-              <div key={group.group}>
+          <div className="-mx-6 -mb-6">
+            {VEHICLE_OPTIONS.map((group, i) => (
+              <div key={group.group} className={`px-6 py-5 ${i % 2 === 0 ? 'bg-gray-50' : 'bg-white'}`}>
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">{group.group}</p>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
-                  {group.options.map(opt => (
-                    <Checkbox key={opt.key} checked={features.includes(opt.key)} onChange={() => toggleFeature(opt.key)} label={opt.label} />
-                  ))}
+                <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
+                  {group.options.map(opt => {
+                    const active = features.includes(opt.key);
+                    return (
+                      <button
+                        type="button"
+                        key={opt.key}
+                        onClick={() => toggleFeature(opt.key)}
+                        className={`flex items-center justify-between gap-2 w-full px-3 py-2.5 rounded-lg text-sm text-left transition-all ${
+                          active
+                            ? 'bg-gray-800 text-white font-medium'
+                            : 'text-gray-600 hover:bg-black/5 hover:text-gray-900'
+                        }`}
+                      >
+                        <span>{opt.label}</span>
+                        {active && <Check className="w-4 h-4 flex-shrink-0 text-accent" />}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ))}
