@@ -1062,14 +1062,14 @@ export default function SellToDealerPage() {
                           </button>
                         ) : (
                           <div className="flex flex-col gap-2 flex-1">
-                            <label className="relative flex-1 border-2 border-dashed border-gray-400 hover:border-gray-600 rounded-xl flex items-center justify-center transition-colors hover:bg-gray-50 group cursor-pointer">
+                            <label className="relative flex-1 border-2 border-dashed border-gray-200 hover:border-gray-400 rounded-xl flex items-center justify-center transition-colors hover:bg-gray-50 group cursor-pointer">
                               <input type="file" accept="image/*" capture="environment" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleWizardImagePick} />
                               <div className="w-11 h-11 rounded-full bg-gray-200 group-hover:bg-gray-300 transition-colors flex items-center justify-center">
                                 <Camera className="w-5 h-5 text-gray-500 group-hover:text-gray-700 transition-colors" />
                               </div>
                             </label>
                             <button type="button" onClick={() => wizardImageInputRef.current?.click()}
-                              className="flex-1 border-2 border-dashed border-gray-400 hover:border-gray-600 rounded-xl flex items-center justify-center transition-colors hover:bg-gray-50 group">
+                              className="flex-1 border-2 border-dashed border-gray-200 hover:border-gray-400 rounded-xl flex items-center justify-center transition-colors hover:bg-gray-50 group">
                               <div className="w-11 h-11 rounded-full bg-gray-200 group-hover:bg-gray-300 transition-colors flex items-center justify-center">
                                 <ImageIcon className="w-5 h-5 text-gray-500 group-hover:text-gray-700 transition-colors" />
                               </div>
