@@ -633,9 +633,9 @@ export default function EditListingPage() {
                         return (
                           <button key={pct} type="button"
                             onClick={() => { setOfferPriceRaw(sel ? '' : String(pct)); setManualPriceRaw(''); }}
-                            className={`flex flex-col items-center py-3 px-1 rounded-xl border-2 transition-all ${sel ? 'border-green-600 bg-green-50 text-green-700' : 'border-gray-200 text-muted-foreground hover:border-green-400/60'}`}>
+                            className={`flex flex-col items-center py-3 px-1 rounded-xl border-2 transition-all ${sel ? 'border-gray-800 bg-gray-800 text-white' : 'border-gray-200 bg-gray-100 text-gray-700 hover:border-gray-300 hover:bg-gray-200'}`}>
                             <span className="text-lg font-bold leading-tight">−{pct}%</span>
-                            <span className={`text-[10px] mt-1 font-semibold ${sel ? 'text-green-600' : 'text-muted-foreground'}`}>
+                            <span className={`text-[10px] mt-1 font-semibold ${sel ? 'text-white/80' : 'text-gray-500'}`}>
                               {new Intl.NumberFormat('fr-FR').format(newP)} FCFA
                             </span>
                           </button>
