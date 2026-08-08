@@ -849,7 +849,7 @@ export default function SellToDealerPage() {
               <ChevronRight className="w-4 h-4 opacity-60 flex-shrink-0" />
             </button>
 
-            <SectionCard title="Informations générales" subtitle="Type, état, carburant et localisation">
+            <SectionCard title="Informations générales" subtitle="Marque, modèle, type, état et localisation">
               <div className="grid grid-cols-2 gap-4">
                 <Field label="Type" required>
                   <Select value={formData.vehicleType} onValueChange={v => setFormData(f => ({ ...f, vehicleType: v }))}>
@@ -910,9 +910,8 @@ export default function SellToDealerPage() {
                   <LocationPicker required value={formData.location} onChange={loc => setFormData(f => ({ ...f, location: loc }))} />
                 </div>
               </div>
-            </SectionCard>
 
-            <SectionCard title="Marque & Modèle" subtitle="Identifiez précisément votre véhicule">
+              <hr className="border-gray-100 -mx-5" />
               <div className="grid grid-cols-2 gap-4">
                 <Field label="Marque" required>
                   <Select value={formData.make} onValueChange={v => setFormData(f => ({ ...f, make: v, model: '', engineSize: '' }))}>
