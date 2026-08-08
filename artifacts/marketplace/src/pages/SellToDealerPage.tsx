@@ -1274,12 +1274,27 @@ export default function SellToDealerPage() {
             <SectionCard title="Options & équipements" subtitle="Sélectionnez tout ce qui est présent sur le véhicule">
               <div className="-mx-6 -mb-6">
                 {VEHICLE_OPTIONS.map((group, i) => (
-                  <div key={group.group} className={`px-6 py-4 ${i % 2 === 0 ? 'bg-gray-50' : 'bg-white'}`}>
+                  <div key={group.group} className={`px-6 py-5 ${i % 2 === 0 ? 'bg-gray-50' : 'bg-white'}`}>
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">{group.group}</p>
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
-                      {group.options.map(opt => (
-                        <Checkbox key={opt.key} checked={features.includes(opt.key)} onChange={() => toggleFeature(opt.key)} label={opt.label} />
-                      ))}
+                    <div className="flex flex-wrap gap-2">
+                      {group.options.map(opt => {
+                        const active = features.includes(opt.key);
+                        return (
+                          <button
+                            type="button"
+                            key={opt.key}
+                            onClick={() => toggleFeature(opt.key)}
+                            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm border transition-all select-none ${
+                              active
+                                ? 'bg-primary/10 border-primary text-primary font-medium'
+                                : 'bg-white border-gray-200 text-gray-600 hover:border-gray-400 hover:text-gray-800'
+                            }`}
+                          >
+                            {active && <Check className="w-3.5 h-3.5 flex-shrink-0" />}
+                            {opt.label}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 ))}
