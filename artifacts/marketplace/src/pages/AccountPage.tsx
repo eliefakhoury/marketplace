@@ -253,7 +253,7 @@ function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: ()
               return (
                 <button key={d} type="button" onClick={() => setDays(d)}
                   className={`flex flex-col items-center py-2 rounded-lg border-2 text-xs font-medium transition-all ${
-                    days === d ? 'border-primary bg-primary/5 text-primary' : 'border-border text-muted-foreground hover:border-primary/40'
+                    days === d ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-800 bg-gray-800 text-white hover:border-gray-700 hover:bg-gray-700'
                   }`}>
                   <span className="text-sm font-bold">{d}</span>
                   <span>jours</span>
