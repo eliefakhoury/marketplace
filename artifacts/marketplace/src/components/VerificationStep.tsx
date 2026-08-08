@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-type Phase = 'loading' | 'unconfigured' | 'already_verified' | 'selfie' | 'id' | 'carteGrise' | 'submitting' | 'failed' | 'verified' | 'pending_review';
+type Phase = 'loading' | 'unconfigured' | 'already_verified' | 'selfie' | 'id' | 'carteGrise' | 'submitting' | 'failed' | 'verified' | 'pending_review' | 'reverify' | 'reverify_submitting' | 'reverify_passed' | 'reverify_failed';
 
 interface CaptureState {
   dataUrl: string | null;
@@ -287,8 +287,9 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
           onStatusChange(true);
         } else if (status.verified) {
           setVerifiedName(status.verifiedName ?? null);
-          setPhase('already_verified');
-          onStatusChange(true);
+          // Re-verification required: compare new selfie+ID against stored originals
+          setPhase('reverify');
+          onStatusChange(false);
         } else if (status.pendingReview) {
           setPhase('pending_review');
           onStatusChange(true); // allow them to continue while waiting
@@ -363,6 +364,192 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
     onStatusChange(false);
   };
 
+  const handleListingCheck = async () => {
+    if (!selfie.dataUrl || !idFront.dataUrl) return;
+    setPhase('reverify_submitting');
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 30_000);
+      let result: { passed: boolean; skipped?: boolean; reason?: string; message?: string };
+      try {
+        const res = await fetch('/api/verification/listing-check', {
+          method: 'POST',
+          signal: controller.signal,
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await getToken()}` },
+          body: JSON.stringify({ selfie: selfie.dataUrl, idFront: idFront.dataUrl }),
+        });
+        result = await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
+      if (result.passed) {
+        setPhase('reverify_passed');
+        onStatusChange(true);
+      } else {
+        setSubmitError({ reason: result.reason, message: result.message ?? 'Correspondance insuffisante.' });
+        setPhase('reverify_failed');
+        onStatusChange(false);
+      }
+    } catch (err) {
+      const isTimeout = err instanceof DOMException && err.name === 'AbortError';
+      setSubmitError({ message: isTimeout ? 'Délai dépassé. Veuillez réessayer.' : 'Erreur de connexion.' });
+      setPhase('reverify_failed');
+      onStatusChange(false);
+    }
+  };
+
+  const handleReverifyRetry = () => {
+    setSubmitError(null);
+    setSelfie({ dataUrl: null });
+    setIdFront({ dataUrl: null });
+    setPhase('reverify');
+    onStatusChange(false);
+  };
+
+
+  // ── Re-verification (already-verified seller must re-confirm identity per listing) ──
+  if (phase === 'reverify') {
+    const reverifyStep = !selfie.dataUrl ? 'selfie' : !idFront.dataUrl ? 'id' : null;
+    const reverifySteps = [
+      { key: 'selfie', label: 'Selfie', done: !!selfie.dataUrl },
+      { key: 'id',     label: "Pièce d'identité", done: !!idFront.dataUrl },
+    ];
+    return (
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+        <div className="px-6 py-5 border-b border-gray-100 flex items-center gap-3">
+          <ShieldCheck className="w-5 h-5 text-primary flex-shrink-0" />
+          <div className="flex-1">
+            <h3 className="font-semibold text-base">Confirmation d'identité</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Votre compte est vérifié — prenez un nouveau selfie et scannez votre pièce d'identité pour confirmer que c'est bien vous.
+            </p>
+          </div>
+          {verifiedName && (
+            <span className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-full whitespace-nowrap">
+              ✓ {verifiedName}
+            </span>
+          )}
+        </div>
+
+        {/* Progress pills */}
+        <div className="px-6 pt-4 flex items-center gap-1.5">
+          {reverifySteps.map((s, i) => (
+            <React.Fragment key={s.key}>
+              <div className={`flex items-center rounded-full font-medium text-xs px-2 py-1 transition-all ${
+                s.done
+                  ? 'bg-green-100 text-green-700'
+                  : reverifyStep === s.key
+                    ? 'bg-primary/10 text-primary ring-1 ring-primary/30'
+                    : 'bg-gray-100 text-muted-foreground'
+              }`}>
+                {s.done ? '✓ ' : ''}{s.label}
+              </div>
+              {i < reverifySteps.length - 1 && <ChevronRight className="w-3 h-3 text-gray-400 flex-shrink-0" />}
+            </React.Fragment>
+          ))}
+        </div>
+
+        <div className="px-6 pt-4 pb-7 space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <CapturePanel
+              title="Selfie"
+              hint="Visage bien éclairé, de face"
+              icon={<User className="w-8 h-8 text-gray-600" />}
+              facingMode="user"
+              active={reverifyStep === 'selfie'}
+              captured={selfie}
+              onCaptured={(dataUrl) => setSelfie({ dataUrl: dataUrl || null })}
+            />
+            <CapturePanel
+              title="Pièce d'identité"
+              hint="La même que lors de la vérification"
+              icon={<IdCard className="w-8 h-8 text-gray-600" />}
+              facingMode="environment"
+              active={reverifyStep === 'id'}
+              disabled={!selfie.dataUrl}
+              captured={idFront}
+              onCaptured={(dataUrl) => setIdFront({ dataUrl: dataUrl || null })}
+            />
+          </div>
+
+          {!reverifyStep && (
+            <Button
+              type="button"
+              onClick={handleListingCheck}
+              className="w-full h-11 gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              <ShieldCheck className="w-4 h-4" /> Confirmer mon identité
+            </Button>
+          )}
+          <p className="text-[11px] text-muted-foreground text-center">
+            Ces captures sont comparées à vos documents d'origine — elles ne sont pas conservées.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === 'reverify_submitting') {
+    return (
+      <div className="bg-white rounded-2xl border border-blue-200 shadow-sm overflow-hidden">
+        <div className="px-6 py-5 flex items-center gap-3">
+          <Loader2 className="w-5 h-5 text-blue-500 animate-spin flex-shrink-0" />
+          <div>
+            <h3 className="font-semibold text-base">Vérification en cours…</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">Comparaison avec vos documents d'origine</p>
+          </div>
+        </div>
+        <div className="px-6 pb-5 space-y-1.5">
+          {['Comparaison du selfie avec la référence', 'Vérification de la pièce d\'identité'].map((s) => (
+            <div key={s} className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="w-3 h-3 animate-spin flex-shrink-0" />{s}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === 'reverify_passed') {
+    return (
+      <div className="bg-white rounded-2xl border border-green-200 shadow-sm overflow-hidden">
+        <div className="px-6 py-5 border-b border-green-100 flex items-center gap-3">
+          <CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" />
+          <div>
+            <h3 className="font-semibold text-base text-green-800">Identité confirmée</h3>
+            {verifiedName && <p className="text-xs text-green-600 mt-0.5">{verifiedName}</p>}
+          </div>
+        </div>
+        <div className="px-6 py-4 bg-green-50/50">
+          <p className="text-sm text-green-700">
+            Votre selfie et votre pièce d'identité correspondent bien à vos documents d'origine.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === 'reverify_failed') {
+    return (
+      <div className="bg-white rounded-2xl border border-red-200 shadow-sm overflow-hidden">
+        <div className="px-6 py-5 border-b border-red-100 flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0" />
+          <div>
+            <h3 className="font-semibold text-base text-red-800">Correspondance insuffisante</h3>
+            <p className="text-xs text-red-600 mt-0.5">
+              {submitError?.reason === 'selfie_mismatch' ? 'Selfie non reconnu' : 'Pièce d\'identité non reconnue'}
+            </p>
+          </div>
+        </div>
+        <div className="px-6 py-5 space-y-4">
+          <p className="text-sm text-muted-foreground leading-relaxed">{submitError?.message}</p>
+          <Button type="button" onClick={handleReverifyRetry} className="w-full gap-2">
+            <RefreshCw className="w-4 h-4" /> Réessayer
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   // ── Already verified ──────────────────────────────────────────────────────
   if (phase === 'already_verified' || phase === 'verified') {

@@ -15,6 +15,8 @@ export const usersTable = pgTable("users", {
   smileJobId: text("smile_job_id"), // repurposed: stores IDAnalyzer transactionId
   verificationPendingReview: boolean("verification_pending_review").notNull().default(false),
   verificationReviewReason: text("verification_review_reason"),
+  verifiedSelfieKey: text("verified_selfie_key"), // object-storage subpath for re-verification
+  verifiedIdKey: text("verified_id_key"),          // object-storage subpath for re-verification
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

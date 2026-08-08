@@ -152,6 +152,33 @@ export class ObjectStorageService {
     });
   }
 
+  /**
+   * Upload a raw buffer directly to the private object dir under a given subPath.
+   * Returns the subPath so it can be stored in the DB.
+   */
+  async uploadBuffer(subPath: string, buffer: Buffer, contentType = 'image/jpeg'): Promise<string> {
+    const privateObjectDir = this.getPrivateObjectDir();
+    const fullPath = `${privateObjectDir}/${subPath}`;
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+    const file = objectStorageClient.bucket(bucketName).file(objectName);
+    await file.save(buffer, { contentType, resumable: false });
+    return subPath;
+  }
+
+  /**
+   * Download a file stored at a given subPath (relative to private object dir) as a Buffer.
+   */
+  async downloadBufferBySubPath(subPath: string): Promise<Buffer> {
+    const privateObjectDir = this.getPrivateObjectDir();
+    const fullPath = `${privateObjectDir}/${subPath}`;
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+    const file = objectStorageClient.bucket(bucketName).file(objectName);
+    const [exists] = await file.exists();
+    if (!exists) throw new ObjectNotFoundError();
+    const [contents] = await file.download();
+    return contents;
+  }
+
   async getObjectEntityFile(objectPath: string): Promise<File> {
     if (!objectPath.startsWith('/objects/')) {
       throw new ObjectNotFoundError();
