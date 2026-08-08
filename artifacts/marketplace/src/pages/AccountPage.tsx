@@ -26,7 +26,7 @@ import {
   ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare, FileText, Shield, ShieldCheck, ScanFace, CreditCard, Upload,
 } from 'lucide-react';
 
-type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres' | 'documentation';
+type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'verification';
 
 // ── DealerOffersPanel — shown under listings with dealer broadcast ────────────
 function DealerOffersPanel({ listingId }: { listingId: number }) {
@@ -2155,7 +2155,7 @@ export default function AccountPage() {
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     const p = new URLSearchParams(window.location.search);
     const t = p.get('tab');
-    return (['annonces','offres','favoris','parametres','documentation'].includes(t ?? '') ? t : 'annonces') as Tab;
+    return (['annonces','offres','favoris','parametres','documentation','verification'].includes(t ?? '') ? t : 'annonces') as Tab;
   });
 
   // Sync tab when query string changes (e.g. already on /account and user clicks
@@ -2163,7 +2163,7 @@ export default function AccountPage() {
   useEffect(() => {
     const p = new URLSearchParams(search);
     const t = p.get('tab');
-    if (t && (['annonces','offres','favoris','parametres','documentation'] as string[]).includes(t)) {
+    if (t && (['annonces','offres','favoris','parametres','documentation','verification'] as string[]).includes(t)) {
       setActiveTab(t as Tab);
     } else {
       setActiveTab('annonces' as Tab);
@@ -2272,6 +2272,14 @@ export default function AccountPage() {
           {activeTab === 'favoris'       && <MesFavoris />}
           {activeTab === 'parametres'    && <Parametres />}
           {activeTab === 'documentation' && <Documentation />}
+          {activeTab === 'verification'  && (
+            <div className="max-w-lg mx-auto py-4">
+              <button onClick={() => setActiveTab('parametres')} className="text-sm text-muted-foreground mb-4 flex items-center gap-1 hover:text-foreground">
+                ← Retour aux paramètres
+              </button>
+              <VerificationSection />
+            </div>
+          )}
         </div>
       </div>
     </div>
