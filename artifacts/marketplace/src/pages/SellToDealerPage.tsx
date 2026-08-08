@@ -1139,7 +1139,7 @@ export default function SellToDealerPage() {
                 <div className="flex items-center justify-between">
                   <p className="text-[11px] text-muted-foreground">{images.length}/{MAX_IMAGES} photos · La première sera affichée en couverture</p>
                   <button type="button"
-                    onClick={() => { setPhotoMode('wizard'); setWizardSlot(Math.min(images.length, PHOTO_SLOTS.length)); }}
+                    onClick={() => { setPhotoMode('wizard'); setWizardSlot(0); }}
                     className="text-[11px] text-accent hover:underline flex items-center gap-1 font-medium">
                     <Camera className="w-3 h-3" /> Guide photo
                   </button>
