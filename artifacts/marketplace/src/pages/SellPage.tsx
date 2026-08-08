@@ -1262,10 +1262,6 @@ export default function SellPage() {
                             <CarSlotIcon kind={slot!.kind} />
                           </div>
                         )}
-                        {!isVideoStep && (
-                          <img src={`${import.meta.env.BASE_URL}assets/wizard-cam-icon.jpg`} alt="angle de prise de vue"
-                            className="absolute bottom-[4.5rem] left-1/2 -translate-x-1/2 w-24 h-24 object-contain opacity-50 pointer-events-none" />
-                        )}
                         {!isVideoStep && slot && (
                           <div className="absolute top-0 left-0 right-0 px-3 pt-3 pb-10 pointer-events-none">
                             <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-500 uppercase tracking-wide">
