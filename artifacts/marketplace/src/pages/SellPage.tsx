@@ -591,7 +591,7 @@ export default function SellPage() {
     year: new Date().getFullYear().toString(),
     price: '', minPrice: '', mileage: '', location: '',
     vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', color: '', description: '',
-    durationDays: 30,
+    durationDays: 0,
   });
   const technicianCities: string[] = ((technicianCitiesData as any)?.value ?? 'Abidjan')
     .split(',').map((c: string) => c.trim()).filter(Boolean);
@@ -777,7 +777,7 @@ export default function SellPage() {
   }, [uploadMedia, toast]);
 
   const reset = () => {
-    setFormData({ make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', color: '', description: '', durationDays: 30 });
+    setFormData({ make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', color: '', description: '', durationDays: 0 });
     setFeatures([]);
     setPaymentMethods([]);
     setImages([]); setVideo(null); setMainImageId(null);
@@ -876,6 +876,7 @@ export default function SellPage() {
     if (allUploading) { toast({ title: 'Upload en cours', description: 'Veuillez attendre la fin des uploads', variant: 'destructive' }); return; }
     // Listing fee is always collected unless concierge waives it; inspection adds to the total
     const needsPayment = !wantsManagedService || Boolean(wantsVehicleCheck);
+    if (!formData.durationDays) { toast({ title: 'Durée requise', description: 'Choisissez une durée de publication.', variant: 'destructive' }); return; }
     if (needsPayment && !boostProvider) { toast({ title: 'Opérateur requis', description: 'Choisissez votre opérateur mobile money.', variant: 'destructive' }); return; }
     if (needsPayment && !boostPhone.trim()) { toast({ title: 'Numéro requis', description: 'Entrez votre numéro mobile money.', variant: 'destructive' }); return; }
 
@@ -1593,7 +1594,7 @@ export default function SellPage() {
                   return (
                     <button key={days} type="button" onClick={() => setFormData(f => ({ ...f, durationDays: days }))}
                       className={`flex flex-col items-center py-3 px-1 rounded-xl border-2 transition-all ${
-                        selected ? 'border-accent bg-accent/5 text-accent' : 'border-gray-200 text-muted-foreground hover:border-accent/40'
+                        selected ? 'border-accent bg-accent/5 text-accent' : 'border-gray-200 text-muted-foreground hover:bg-gray-800 hover:text-white hover:border-gray-800'
                       }`}>
                       <span className="text-lg font-bold leading-tight">{days}</span>
                       <span className="text-xs">jours</span>
@@ -1606,14 +1607,16 @@ export default function SellPage() {
                   );
                 })}
               </div>
-              <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-100 text-sm">
-                <span className="text-muted-foreground">Expire le <span className="font-medium text-foreground">{expiry}</span></span>
-                {fee !== undefined && (
-                  <span className="font-semibold text-foreground">
-                    {fee === 0 ? 'Gratuit' : `${new Intl.NumberFormat('fr-FR').format(fee)} FCFA`}
-                  </span>
-                )}
-              </div>
+              {formData.durationDays > 0 && (
+                <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-100 text-sm">
+                  <span className="text-muted-foreground">Expire le <span className="font-medium text-foreground">{expiry}</span></span>
+                  {fee !== undefined && (
+                    <span className="font-semibold text-foreground">
+                      {fee === 0 ? 'Gratuit' : `${new Intl.NumberFormat('fr-FR').format(fee)} FCFA`}
+                    </span>
+                  )}
+                </div>
+              )}
             </SectionCard>
 
             {/* Summary card */}
@@ -1627,7 +1630,7 @@ export default function SellPage() {
                   ['Localisation', formData.location || '—'],
                   ['Photos', `${images.length} photo${images.length !== 1 ? 's' : ''}`],
                   ['Options', `${features.length} sélectionnée${features.length !== 1 ? 's' : ''}`],
-                  ['Durée', `${formData.durationDays} jours`],
+                  ['Durée', formData.durationDays > 0 ? `${formData.durationDays} jours` : '—'],
                 ].map(([k, v]) => (
                   <div key={String(k)}>
                     <dt className="text-muted-foreground text-xs">{k}</dt>
