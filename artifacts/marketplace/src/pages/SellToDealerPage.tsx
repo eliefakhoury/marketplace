@@ -1513,14 +1513,24 @@ export default function SellToDealerPage() {
               </div>
             )}
 
-            {/* Biometric verification pending — IDAnalyzer confirmation is async */}
-            <div className="rounded-xl bg-amber-50 border border-amber-100 px-4 py-3.5 flex items-start gap-3">
-              <svg className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-500" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M12 2a10 10 0 100 20A10 10 0 0012 2z"/></svg>
-              <p className="text-sm text-amber-900 leading-relaxed">
-                <span className="font-semibold">Vérification biométrique en cours — </span>
-                votre annonce ne sera publiée qu'après confirmation de votre identité. Ce délai ne réduit pas votre durée de diffusion — vous ne perdrez aucun temps.
-              </p>
-            </div>
+            {/* Biometric + pending-gates notice */}
+            {(() => {
+              const gates: string[] = ['la confirmation de votre identité'];
+              if (wantsVehicleCheck)   gates.push('la réalisation du contrôle mécanique 18 points');
+              if (wantsManagedService) gates.push('la prise en charge par notre équipe conciergerie');
+              const gateList = gates.length === 1
+                ? gates[0]
+                : gates.slice(0, -1).join(', ') + ' et ' + gates[gates.length - 1];
+              return (
+                <div className="rounded-xl bg-amber-50 border border-amber-100 px-4 py-3.5 flex items-start gap-3">
+                  <svg className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-500" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M12 2a10 10 0 100 20A10 10 0 0012 2z"/></svg>
+                  <p className="text-sm text-amber-900 leading-relaxed">
+                    <span className="font-semibold">Votre annonce ne sera publiée qu'après </span>
+                    {gateList}. Ces étapes ne réduisent pas votre durée de diffusion — vous ne perdrez aucun temps.
+                  </p>
+                </div>
+              );
+            })()}
 
             <SectionCard title="Choisissez votre méthode de paiement">
               {/* Line items */}
