@@ -820,7 +820,7 @@ export default function SellToDealerPage() {
           </div>
           <div className="bg-gray-50 rounded-xl p-4 text-left space-y-2">
             <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide">Ce qu'il vous faut</p>
-            {['Un selfie en temps réel', 'Votre carte nationale d\'identité', 'La carte grise du véhicule'].map(item => (
+            {['Un selfie en temps réel', 'Votre carte nationale d\'identité'].map(item => (
               <div key={item} className="flex items-center gap-2 text-sm text-gray-600">
                 <svg className="w-4 h-4 text-primary flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
@@ -832,7 +832,7 @@ export default function SellToDealerPage() {
           <div className="space-y-3 pt-1">
             <button
               onClick={() => setLocation('/account?tab=parametres')}
-              className="w-full py-3 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition-colors"
+              className="w-full py-3 rounded-xl bg-accent text-accent-foreground font-semibold text-sm hover:bg-accent/90 transition-colors"
             >
               Vérifier mon identité
             </button>
