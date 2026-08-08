@@ -1250,7 +1250,7 @@ export default function SellPage() {
                             key={`preview-${wizardSlot}`}
                             src={images[wizardSlot].previewUrl}
                             alt={slot!.label}
-                            className="wizard-guide-fade w-full h-full object-cover"
+                            className="wizard-guide-fade w-full h-full object-contain"
                           />
                         ) : guideImg ? (
                           <img
