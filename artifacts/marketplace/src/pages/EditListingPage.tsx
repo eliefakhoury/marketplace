@@ -17,7 +17,7 @@ import {
   Tag, RefreshCw, Camera, Star, Check,
 } from 'lucide-react';
 
-const DURATION_OPTIONS = [7, 15, 30, 60, 90];
+const DURATION_OPTIONS = [7, 15, 30, 45];
 
 const MAX_IMAGES = 10;
 

@@ -151,7 +151,7 @@ const STATUS_CONFIG = {
   sold:     { label: 'Vendu',        icon: CheckCircle,   className: 'bg-blue-100 text-blue-700 border-blue-200' },
 } as const;
 
-const DURATION_OPTIONS = [7, 15, 30, 60, 90] as const;
+const DURATION_OPTIONS = [7, 15, 30, 45] as const;
 
 function ExpiryInfo({ expiresAt }: { expiresAt?: string | null }) {
   const [now, setNow] = React.useState(() => Date.now());

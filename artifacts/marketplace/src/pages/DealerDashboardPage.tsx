@@ -13,7 +13,7 @@ import {
   Loader2, Settings2, Zap, ZapOff, Tag, TrendingDown, RotateCcw, Building2,
 } from 'lucide-react';
 
-const DURATIONS = [7, 15, 30, 60, 90] as const;
+const DURATIONS = [7, 15, 30, 45] as const;
 
 function formatXof(n: number) {
   return new Intl.NumberFormat('fr-FR').format(n) + ' FCFA';
