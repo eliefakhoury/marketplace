@@ -2124,7 +2124,7 @@ export default function SellPage() {
               {!wantsManagedService && boostEnabled && (
                 <>
 
-                  <SectionCard title="② Durée du boost">
+                  <SectionCard title="Durée du boost">
                     <div className="grid grid-cols-3 gap-3">
                       {BOOST_DURATIONS.map(d => {
                         const price      = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[d] ?? 0), 0);
