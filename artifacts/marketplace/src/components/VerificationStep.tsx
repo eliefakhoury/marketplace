@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2, ShieldCheck, ShieldAlert, Loader2,
-  Camera, RefreshCw, ChevronRight, AlertCircle, Clock,
+  Camera, ImagePlus, RefreshCw, ChevronRight, AlertCircle, Clock,
   User, Users, IdCard, CreditCard, FileText, Clipboard,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -130,26 +130,26 @@ interface CapturePanelProps {
 }
 
 function CapturePanel({ title, hint, icon, facingMode, captured, onCaptured, active, disabled }: CapturePanelProps) {
-  const { videoRef, ready, cameraError, startCamera, stopCamera, capture } = useCameraCapture(facingMode);
-  const [cameraOpen, setCameraOpen] = useState(false);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
 
-  const openCamera = () => {
-    setCameraOpen(true);
-    startCamera();
+  const readFile = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target?.result as string;
+      if (dataUrl) onCaptured(dataUrl);
+    };
+    reader.readAsDataURL(file);
   };
 
-  const handleCapture = () => {
-    const dataUrl = capture();
-    if (dataUrl) {
-      stopCamera();
-      setCameraOpen(false);
-      onCaptured(dataUrl);
-    }
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) readFile(file);
+    e.target.value = '';
   };
 
   const handleRetake = () => {
-    onCaptured(''); // clear
-    openCamera();
+    onCaptured('');
   };
 
   // If already captured — show preview
@@ -189,56 +189,53 @@ function CapturePanel({ title, hint, icon, facingMode, captured, onCaptured, act
         <p className="text-[10px] text-muted-foreground mt-0.5 leading-snug">{hint}</p>
       </div>
 
-      {cameraOpen ? (
-        <div className="relative bg-black" style={{ aspectRatio: '4/3' }}>
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            muted
-            className="w-full h-full object-cover"
-          />
-          {!ready && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/60">
-              <Loader2 className="w-6 h-6 text-white animate-spin" />
-            </div>
-          )}
-          {ready && (
-            <div className="absolute bottom-3 inset-x-0 flex justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => { stopCamera(); setCameraOpen(false); }}
-                className="px-3 py-1.5 rounded-lg bg-white/20 text-white text-xs backdrop-blur"
-              >
-                Annuler
-              </button>
-              <button
-                type="button"
-                onClick={handleCapture}
-                className="px-4 py-1.5 rounded-lg bg-white text-black text-xs font-semibold"
-              >
-                📷 Capturer
-              </button>
-            </div>
-          )}
+      <div className="flex flex-col items-center gap-3 px-3 py-5 bg-gray-100">
+        {/* Hidden file inputs */}
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture={facingMode === 'user' ? 'user' : 'environment'}
+          className="hidden"
+          onChange={handleFileChange}
+        />
+        <input
+          ref={galleryInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={handleFileChange}
+        />
+
+        {/* Icon illustration */}
+        <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gray-200 border border-gray-200">
+          {icon}
         </div>
-      ) : (
-        <div className="flex flex-col items-center gap-3 px-3 py-5 bg-gray-100">
-          {/* Icon illustration */}
-          <div className="flex items-center justify-center w-16 h-16 rounded-2xl bg-gray-200 border border-gray-200">
-            {icon}
-          </div>
-          {cameraError ? (
-            <p className="text-[10px] text-red-600 bg-red-50 rounded-lg px-2 py-1.5 text-center leading-relaxed w-full">
-              ⚠️ {cameraError}
-            </p>
-          ) : (
-            <Button type="button" variant="outline" size="sm" onClick={openCamera} className="w-full h-9">
-              <Camera className="w-4 h-4" />
-            </Button>
-          )}
+
+        {/* Camera + gallery buttons */}
+        <div className="flex gap-2 w-full">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => cameraInputRef.current?.click()}
+            className="flex-1 h-9 gap-1.5"
+          >
+            <Camera className="w-4 h-4" />
+            <span className="text-xs">Caméra</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => galleryInputRef.current?.click()}
+            className="flex-1 h-9 gap-1.5"
+          >
+            <ImagePlus className="w-4 h-4" />
+            <span className="text-xs">Galerie</span>
+          </Button>
         </div>
-      )}
+      </div>
     </div>
   );
 }
