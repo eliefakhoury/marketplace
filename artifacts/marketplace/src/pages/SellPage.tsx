@@ -2041,50 +2041,55 @@ export default function SellPage() {
           return (
             <>
               {/* Enable-boost toggle card — hidden when concierge manages the listing */}
-              {!wantsManagedService && <div className={`rounded-2xl border-2 shadow-sm overflow-hidden transition-colors flex min-h-[220px] ${boostEnabled ? 'border-accent' : 'border-gray-200'}`}>
-                {/* Left image */}
-                <div className="w-52 flex-shrink-0 self-stretch">
-                  <img
-                    src={boostCardImgUrl ?? '/boost-placeholder.jpg'}
-                    alt="Boost"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                {/* Right content — clickable toggle */}
-                <button
-                  type="button"
-                  onClick={() => setBoostEnabled(v => !v)}
-                  className={`flex-1 p-8 text-left flex flex-col justify-center gap-5 transition-colors ${boostEnabled ? 'bg-gray-50' : 'bg-white hover:bg-gray-50'}`}
-                >
-                  <div className="flex items-center gap-4">
-                    <div className={`w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 transition-colors ${boostEnabled ? 'bg-gray-800' : 'bg-gray-100'}`}>
-                      <Zap className={`w-5 h-5 ${boostEnabled ? 'text-white' : 'text-gray-400'}`} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className={`font-semibold ${boostEnabled ? 'text-foreground' : 'text-foreground'}`}>
-                        Booster mon annonce <span className="text-xs font-normal text-muted-foreground ml-1">— facultatif</span>
-                      </p>
-                      <p className="text-sm text-muted-foreground mt-0.5">Obtenez plus de vues grâce à une mise en avant payante.</p>
-                    </div>
-                    <div className={`w-11 h-6 rounded-full flex-shrink-0 relative transition-colors ${boostEnabled ? 'bg-gray-800' : 'bg-gray-300'}`}>
-                      <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow-md transition-transform ${boostEnabled ? 'translate-x-5.5' : 'translate-x-0.5'}`} />
-                    </div>
+              {!wantsManagedService && <div className={`rounded-2xl border-2 shadow-sm overflow-hidden transition-colors ${boostEnabled ? 'border-gray-400' : 'border-gray-200'}`}>
+                {/* Top row: image + toggle */}
+                <div className="flex min-h-[220px]">
+                  {/* Left image */}
+                  <div className="w-52 flex-shrink-0 self-stretch">
+                    <img
+                      src={boostCardImgUrl ?? '/boost-placeholder.jpg'}
+                      alt="Boost"
+                      className="w-full h-full object-cover"
+                    />
                   </div>
-                </button>
-              </div>}
+                  {/* Right content — clickable toggle */}
+                  <button
+                    type="button"
+                    onClick={() => setBoostEnabled(v => !v)}
+                    className={`flex-1 p-8 text-left flex flex-col justify-center gap-5 transition-colors ${boostEnabled ? 'bg-gray-50' : 'bg-white hover:bg-gray-50'}`}
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className={`w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 transition-colors ${boostEnabled ? 'bg-gray-800' : 'bg-gray-100'}`}>
+                        <Zap className={`w-5 h-5 ${boostEnabled ? 'text-white' : 'text-gray-400'}`} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-foreground">
+                          Booster mon annonce <span className="text-xs font-normal text-muted-foreground ml-1">— facultatif</span>
+                        </p>
+                        <p className="text-sm text-muted-foreground mt-0.5">Obtenez plus de vues grâce à une mise en avant payante.</p>
+                      </div>
+                      <div className={`w-11 h-6 rounded-full flex-shrink-0 relative transition-colors ${boostEnabled ? 'bg-gray-800' : 'bg-gray-300'}`}>
+                        <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow-md transition-transform ${boostEnabled ? 'translate-x-5.5' : 'translate-x-0.5'}`} />
+                      </div>
+                    </div>
+                  </button>
+                </div>
 
-              {/* Boost form — type + duration only */}
-              {!wantsManagedService && boostEnabled && (
-                <>
-                  <SectionCard title="Type de mise en avant" subtitle="Sélectionnez un ou plusieurs types de boost">
-                    <div className="space-y-3">
+                {/* Slide-down: boost type options */}
+                <div className={`grid transition-all duration-300 ease-in-out ${boostEnabled ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+                  <div className="overflow-hidden">
+                    <div className="border-t border-gray-100 px-8 py-6 bg-gray-50 space-y-3">
+                      <div className="mb-1">
+                        <p className="font-semibold text-foreground text-sm">Type de mise en avant</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">Sélectionnez un ou plusieurs types de boost</p>
+                      </div>
                       {BOOST_OPTIONS.map(opt => {
                         const Icon = opt.Icon;
                         const isSelected = boostTypes.has(opt.key);
                         return (
                           <button key={opt.key} type="button" onClick={() => toggleBoostType(opt.key)}
-                            className={`w-full text-left flex items-start gap-3 p-4 rounded-xl border-2 transition-all ${
-                              isSelected ? 'border-gray-800 bg-gray-50' : 'border-gray-200 hover:border-gray-400 hover:bg-gray-100'
+                            className={`w-full text-left flex items-start gap-3 p-4 rounded-xl border-2 transition-all bg-white ${
+                              isSelected ? 'border-gray-800' : 'border-gray-200 hover:border-gray-400 hover:bg-gray-50'
                             }`}>
                             <div className={`w-5 h-5 mt-0.5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
                               isSelected ? 'bg-gray-800 border-gray-800' : 'border-gray-300'
@@ -2111,7 +2116,13 @@ export default function SellPage() {
                         );
                       })}
                     </div>
-                  </SectionCard>
+                  </div>
+                </div>
+              </div>}
+
+              {/* Boost form — duration only */}
+              {!wantsManagedService && boostEnabled && (
+                <>
 
                   <SectionCard title="② Durée du boost">
                     <div className="grid grid-cols-3 gap-3">
