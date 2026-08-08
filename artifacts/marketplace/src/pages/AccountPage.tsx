@@ -400,7 +400,7 @@ function UserAvatar({ user, dark }: { user: { name?: string | null; phone: strin
         onClick={() => inputRef.current?.click()}
         disabled={uploading}
         aria-label="Changer la photo de profil"
-        className="absolute inset-0 rounded-full flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity disabled:cursor-not-allowed"
+        className="absolute inset-0 rounded-full flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity disabled:cursor-not-allowed focus:outline-none"
       >
         {uploading
           ? <Loader2 className="w-5 h-5 text-white animate-spin" />
