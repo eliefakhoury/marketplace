@@ -662,6 +662,7 @@ export default function SellPage() {
     });
 
   const [wizardSlot, setWizardSlot] = useState(0);
+  const [hideNumberPlate, setHideNumberPlate] = useState(false);
   const [photoMode, setPhotoMode] = useState<'wizard' | 'grid'>('wizard');
 
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -1299,6 +1300,16 @@ export default function SellPage() {
                           <Star className={`w-3.5 h-3.5 ${images[wizardSlot]?.id === mainImageId ? 'fill-accent' : ''}`} />
                           {images[wizardSlot]?.id === mainImageId ? 'Photo principale' : 'Définir en photo principale'}
                         </button>
+                      )}
+                      {!isVideoStep && (
+                        <label className="flex items-center justify-between w-full gap-3 px-1 cursor-pointer select-none">
+                          <span className="text-[11px] font-medium text-gray-600">Masquer la plaque d'immatriculation</span>
+                          <div className="relative flex-shrink-0">
+                            <input type="checkbox" className="sr-only peer" checked={hideNumberPlate} onChange={e => setHideNumberPlate(e.target.checked)} />
+                            <div className="w-9 h-5 bg-gray-200 peer-checked:bg-accent rounded-full transition-colors" />
+                            <div className="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform peer-checked:translate-x-4" />
+                          </div>
+                        </label>
                       )}
                       </div>
 
