@@ -1271,13 +1271,6 @@ export default function SellToDealerPage() {
             </SectionCard>
 
 
-            <SectionCard title="Documents du véhicule">
-              <div className="space-y-3">
-                <Checkbox checked={features.includes('carte_grise')} onChange={() => toggleFeature('carte_grise')} label="Carte grise présente et en règle" />
-                <Checkbox checked={features.includes('vignette')}    onChange={() => toggleFeature('vignette')}    label="Vignette présente et en date" />
-              </div>
-            </SectionCard>
-
             <SectionCard title="Options & équipements" subtitle="Sélectionnez tout ce qui est présent sur le véhicule">
               <div className="space-y-6">
                 {VEHICLE_OPTIONS.map(group => (
