@@ -44,16 +44,16 @@ const SLOT_IMAGE: Partial<Record<SlotKind, {
   /** Distance from bottom of slot in px (default 6) */
   cameraIconBottom?: number;
 }>> = {
-  'quarter-front-right': { src: 'slot-qfr-v4.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'quarter-front-left':  { src: 'slot-qfl-v7.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'profile-left':        { src: 'slot-profile-right-v7.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'profile-right':       { src: 'slot-profile-left-v7.jpg',  insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'quarter-rear-right':  { src: 'slot-qrr-v2.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'quarter-rear-left':   { src: 'slot-qrl-v2.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'front':               { src: 'slot-front-v5.jpg',        insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'rear':                { src: 'slot-rear-v3.jpg',         insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'trunk':               { src: 'slot-trunk-v3.jpg',        insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'engine':              { src: 'slot-engine-v2.jpg',       insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 2px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'quarter-front-right': { src: 'slot-qfr-v4.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'quarter-front-left':  { src: 'slot-qfl-v7.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'profile-left':        { src: 'slot-profile-right-v7.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'profile-right':       { src: 'slot-profile-left-v7.jpg',  insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'quarter-rear-right':  { src: 'slot-qrr-v2.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'quarter-rear-left':   { src: 'slot-qrl-v2.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'front':               { src: 'slot-front-v5.jpg',        insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'rear':                { src: 'slot-rear-v3.jpg',         insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'trunk':               { src: 'slot-trunk-v3.jpg',        insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'engine':              { src: 'slot-engine-v2.jpg',       insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
   'interior':            { src: 'slot-front.jpg' },
   'dashboard':           { src: 'slot-dashboard.jpg', insetPx: 16 },
   'interior-front':      { src: 'slot-rear.jpg' },
@@ -1267,13 +1267,13 @@ export default function SellPage() {
                             className="absolute bottom-[4.5rem] left-1/2 -translate-x-1/2 w-24 h-24 object-contain opacity-50 pointer-events-none" />
                         )}
                         {!isVideoStep && slot && (
-                          <div className="absolute top-0 left-0 right-0 bg-gradient-to-b from-black/70 to-transparent px-3 pt-3 pb-10 pointer-events-none">
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-white/70 uppercase tracking-wide">
-                              <Camera className="w-3 h-3" />
+                          <div className="absolute top-0 left-0 right-0 px-3 pt-3 pb-10 pointer-events-none">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-500 uppercase tracking-wide">
+                              <Camera className="w-3 h-3 text-gray-500" />
                               {`Photo ${wizardSlot + 1} sur ${PHOTO_SLOTS.length}`}
                             </span>
-                            <h3 className="text-base font-bold text-white mt-0.5 leading-tight">{slot.label}</h3>
-                            <p className="text-xs text-white/75 mt-0.5 leading-snug">{slot.hint}</p>
+                            <h3 className="text-base font-bold text-gray-900 mt-0.5 leading-tight">{slot.label}</h3>
+                            <p className="text-xs text-gray-500 mt-0.5 leading-snug">{slot.hint}</p>
                           </div>
                         )}
                       </div>
