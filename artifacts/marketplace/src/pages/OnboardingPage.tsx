@@ -235,13 +235,7 @@ export default function OnboardingPage() {
                   <div>
                     <p className="font-semibold text-red-800">Nom introuvable</p>
                     <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
-                      Le numéro <span className="font-medium text-gray-700">{user?.phone}</span> n'est pas enregistré au nom de <span className="font-medium text-gray-700">{name}</span>.
-                      {verifyResult.registeredName && (
-                        <> Le registre indique le nom <span className="font-medium text-gray-700">«&nbsp;{verifyResult.registeredName}&nbsp;»</span>.</>
-                      )}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-2">
-                      Veuillez saisir le nom exact tel qu'il apparaît sur votre pièce d'identité.
+                      Le nom saisi ne correspond pas à ce numéro de téléphone. Veuillez vérifier l'orthographe et saisir votre nom exactement tel qu'il apparaît sur votre pièce d'identité.
                     </p>
                   </div>
                 </>
