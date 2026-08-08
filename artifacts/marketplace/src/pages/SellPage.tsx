@@ -1711,7 +1711,7 @@ export default function SellPage() {
                     {new Intl.NumberFormat('fr-FR').format(inspectionFee)} FCFA
                   </p>
 
-                  {wantsManagedService && (
+                  {wantsManagedService && !(inspectionConfirmed && inspectionDate && inspectionTime) && (
                     <p className="text-xs text-red-600 bg-transparent border border-red-200 rounded-lg px-3 py-2 flex items-start gap-1.5">
                       <Check className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" strokeWidth={3} />
                       Le contrôle mécanique est inclus et obligatoire avec le service conciergerie. Choisissez votre créneau ci-dessous.
