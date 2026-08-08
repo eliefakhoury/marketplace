@@ -1032,26 +1032,33 @@ export default function SellToDealerPage() {
                         )}
                         {!isVideoStep && (
                           <img src={`${import.meta.env.BASE_URL}assets/wizard-cam-icon.jpg`} alt="angle de prise de vue"
-                            className="absolute bottom-4 left-1/2 -translate-x-1/2 w-24 h-24 object-contain opacity-50 pointer-events-none" />
+                            className="absolute bottom-[4.5rem] left-1/2 -translate-x-1/2 w-24 h-24 object-contain opacity-50 pointer-events-none" />
+                        )}
+                        {!isVideoStep && slot && (
+                          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent px-3 pt-12 pb-3 pointer-events-none">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-white/70 uppercase tracking-wide">
+                              <Camera className="w-3 h-3" />
+                              {`Photo ${wizardSlot + 1} sur ${PHOTO_SLOTS.length}`}
+                            </span>
+                            <h3 className="text-base font-bold text-white mt-0.5 leading-tight">{slot.label}</h3>
+                            <p className="text-xs text-white/75 mt-0.5 leading-snug">{slot.hint}</p>
+                          </div>
                         )}
                       </div>
                       </div>
 
-                      {/* Right — info + upload */}
+                      {/* Right — upload */}
                       <div className="flex flex-col gap-3">
-                        <div>
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-400 uppercase tracking-wide">
-                            {isVideoStep ? <VideoIcon className="w-3 h-3" /> : <Camera className="w-3 h-3" />}
-                            {isVideoStep ? 'Vidéo 360' : `Photo ${wizardSlot + 1} sur ${PHOTO_SLOTS.length}`}
-                          </span>
-                          <h3 className="text-xl font-bold text-gray-900 mt-0.5">
-                            {isVideoStep ? 'Vidéo 360°' : slot!.label}
-                          </h3>
-                          <p className="text-sm text-gray-500 mt-1 leading-relaxed">
-                            {isVideoStep ? 'Faites le tour du véhicule en une seule prise continue (30 secondes max)' : slot!.hint}
-                          </p>
-                        </div>
-
+                        {isVideoStep && (
+                          <div>
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-400 uppercase tracking-wide">
+                              <VideoIcon className="w-3 h-3" />
+                              Vidéo 360
+                            </span>
+                            <h3 className="text-xl font-bold text-gray-900 mt-0.5">Vidéo 360°</h3>
+                            <p className="text-sm text-gray-500 mt-1 leading-relaxed">Faites le tour du véhicule en une seule prise continue (30 secondes max)</p>
+                          </div>
+                        )}
                         {/* Upload zone */}
                         {isVideoStep ? (
                           <button type="button" onClick={() => wizardVideoInputRef.current?.click()}
