@@ -1276,7 +1276,7 @@ export default function SellToDealerPage() {
                 {VEHICLE_OPTIONS.map((group, i) => (
                   <div key={group.group} className={`px-6 py-5 ${i % 2 === 0 ? 'bg-gray-50' : 'bg-white'}`}>
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">{group.group}</p>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-0.5">
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
                       {group.options.map(opt => {
                         const active = features.includes(opt.key);
                         return (
@@ -1284,16 +1284,14 @@ export default function SellToDealerPage() {
                             type="button"
                             key={opt.key}
                             onClick={() => toggleFeature(opt.key)}
-                            className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-left transition-colors ${
-                              active ? 'text-primary' : 'text-gray-600 hover:bg-black/5'
+                            className={`flex items-center justify-between gap-2 w-full px-3 py-2.5 rounded-lg text-sm text-left transition-all ${
+                              active
+                                ? 'bg-primary/10 text-primary font-medium'
+                                : 'text-gray-600 hover:bg-black/5 hover:text-gray-900'
                             }`}
                           >
-                            <div className={`w-4 h-4 rounded-full flex-shrink-0 flex items-center justify-center border-2 transition-colors ${
-                              active ? 'bg-primary border-primary' : 'border-gray-300'
-                            }`}>
-                              {active && <Check className="w-2.5 h-2.5 text-white stroke-[3]" />}
-                            </div>
                             <span>{opt.label}</span>
+                            {active && <Check className="w-4 h-4 flex-shrink-0" />}
                           </button>
                         );
                       })}
