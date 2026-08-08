@@ -2111,7 +2111,7 @@ function Parametres() {
               placeholder="votre@email.com"
             />
           </div>
-          <Button type="submit" disabled={isPending} className="w-full bg-primary hover:bg-primary/90">
+          <Button type="submit" disabled={isPending} className="w-full bg-accent text-accent-foreground hover:bg-accent/90">
             {isPending ? 'Enregistrement…' : 'Sauvegarder les modifications'}
           </Button>
         </form>
