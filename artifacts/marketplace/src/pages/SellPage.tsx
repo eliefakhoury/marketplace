@@ -1265,7 +1265,7 @@ export default function SellPage() {
                         )}
                         {!isVideoStep && (
                           <img src={`${import.meta.env.BASE_URL}assets/wizard-cam-icon.jpg`} alt="angle de prise de vue"
-                            className="absolute bottom-3 left-1/2 -translate-x-1/2 w-6 h-6 object-contain opacity-50 pointer-events-none" />
+                            className="absolute bottom-3 left-1/2 -translate-x-1/2 w-9 h-9 object-contain opacity-50 pointer-events-none" />
                         )}
                       </div>
                       </div>
