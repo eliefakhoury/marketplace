@@ -43,44 +43,46 @@ export default function DealerPage() {
   return (
     <div className="min-h-screen bg-background">
 
-      {/* ── Cover + logo hero ── */}
-      <div className="relative h-52 sm:h-64 bg-gradient-to-br from-slate-700 to-slate-900 overflow-hidden">
-        {d.coverUrl && (
+      {/* ── Full-bleed cover ── */}
+      {d.coverUrl ? (
+        <div className="w-full h-52 sm:h-64 overflow-hidden">
           <img src={d.coverUrl} alt="Couverture" className="w-full h-full object-cover" />
-        )}
-        {/* Gradient overlay for readability */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
-      </div>
+        </div>
+      ) : (
+        <div className="w-full h-32 bg-gradient-to-br from-slate-700 to-slate-900" />
+      )}
 
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-
-        {/* ── Logo + name row ── */}
-        <div className="flex items-end gap-4 sm:gap-6 -mt-12 mb-6">
-          <div className="w-24 h-24 rounded-2xl border-4 border-white shadow-lg bg-primary overflow-hidden flex-shrink-0 flex items-center justify-center text-primary-foreground font-bold text-2xl">
+      {/* ── Dealer identity bar ── */}
+      <div className="border-b bg-card">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-5 flex items-center gap-5">
+          <div className="w-20 h-20 rounded-2xl border border-border shadow-sm bg-primary overflow-hidden flex-shrink-0 flex items-center justify-center text-primary-foreground font-bold text-xl">
             {d.logoUrl
               ? <img src={d.logoUrl} alt={d.name} className="w-full h-full object-cover" />
               : d.name?.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2)
             }
           </div>
-          <div className="pb-1 min-w-0 flex-1">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl font-bold text-foreground truncate">{d.name}</h1>
+              <h1 className="text-2xl font-bold text-foreground">{d.name}</h1>
               {d.status === 'approved' && (
-                <span className="flex items-center gap-1 text-xs font-medium text-green-700 bg-green-100 px-2 py-0.5 rounded-full flex-shrink-0">
+                <span className="flex items-center gap-1 text-xs font-medium text-green-700 bg-green-100 px-2 py-0.5 rounded-full">
                   <CheckCircle className="w-3 h-3" />Vérifié
                 </span>
               )}
               {d.plan === 'premium' && (
-                <span className="text-xs font-semibold text-accent bg-accent/10 px-2 py-0.5 rounded-full flex-shrink-0">Premium</span>
+                <span className="text-xs font-semibold text-accent bg-accent/10 px-2 py-0.5 rounded-full">Premium</span>
               )}
             </div>
             {d.city && (
-              <p className="text-sm text-muted-foreground flex items-center gap-1 mt-0.5">
-                <MapPin className="w-3 h-3" />{d.city}
+              <p className="text-sm text-muted-foreground flex items-center gap-1.5 mt-1">
+                <MapPin className="w-3.5 h-3.5" />{d.city}
               </p>
             )}
           </div>
         </div>
+      </div>
+
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-6">
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
 
