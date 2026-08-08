@@ -2041,7 +2041,7 @@ export default function SellPage() {
           return (
             <>
               {/* Enable-boost toggle card — hidden when concierge manages the listing */}
-              {!wantsManagedService && <div className={`rounded-2xl border-2 shadow-sm overflow-hidden transition-colors ${boostEnabled ? 'border-gray-400' : 'border-gray-200'}`}>
+              {!wantsManagedService && <div className="rounded-2xl border-2 border-gray-200 shadow-sm overflow-hidden transition-colors">
                 {/* Top row: image + toggle */}
                 <div className="flex min-h-[220px]">
                   {/* Left image */}
