@@ -250,7 +250,7 @@ export default function MessagesPage() {
             {/* Thread header */}
             <div className="px-4 py-3 border-b flex-shrink-0">
               <div className="flex items-start gap-3">
-                <button className="md:hidden p-1 -ml-1 text-muted-foreground mt-1" onClick={() => setLocation('/messages')}>
+                <button className="md:hidden p-1 -ml-1 text-muted-foreground mt-1" onClick={() => window.history.back()}>
                   <ChevronLeft className="w-5 h-5" />
                 </button>
 

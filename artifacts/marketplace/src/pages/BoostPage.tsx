@@ -138,7 +138,7 @@ export default function BoostPage() {
     return (
       <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center gap-4">
         <p className="text-muted-foreground">Annonce introuvable.</p>
-        <Button variant="outline" onClick={() => setLocation('/account')}>
+        <Button variant="outline" onClick={() => window.history.back()}>
           <ChevronLeft className="w-4 h-4 mr-1" /> Retour
         </Button>
       </div>
@@ -272,7 +272,7 @@ export default function BoostPage() {
       {/* Sticky footer */}
       <div className="sticky bottom-0 bg-white border-t border-gray-200 z-10">
         <div className="max-w-[1200px] mx-auto px-6 py-4 flex gap-3">
-          <Button type="button" variant="outline" onClick={() => setLocation('/account')}
+          <Button type="button" variant="outline" onClick={() => window.history.back()}
             className="h-11 px-5 gap-1.5 border-gray-200" disabled={isPending}>
             <ChevronLeft className="w-4 h-4" /> Retour
           </Button>

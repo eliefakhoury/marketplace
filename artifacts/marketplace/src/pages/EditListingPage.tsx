@@ -515,9 +515,9 @@ export default function EditListingPage() {
 
   const handleCancel = () => {
     if (seeded && window.confirm('Vous avez des modifications non sauvegardées. Quitter quand même ?')) {
-      setLocation('/account');
+      window.history.back();
     } else if (!seeded) {
-      setLocation('/account');
+      window.history.back();
     }
   };
 
