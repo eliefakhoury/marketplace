@@ -10,7 +10,7 @@ import { MAKES, modelsForMake } from '@/data/vehicleData';
 import LocationPicker from '@/components/LocationPicker';
 import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
-import { PAYMENT_METHODS } from '@/data/paymentMethods';
+import { PAYMENT_METHODS, BUYER_PAYMENT_METHODS } from '@/data/paymentMethods';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import {
@@ -1380,7 +1380,7 @@ export default function SellToDealerPage() {
 
             <SectionCard title="Modes de paiement acceptés" subtitle="Comment souhaitez-vous être payé ?">
               <div className="grid grid-cols-2 gap-3">
-                {availablePM.map(m => (
+                {BUYER_PAYMENT_METHODS.filter(m => m.available).map(m => (
                   <button key={m.key} type="button" onClick={() => togglePayment(m.key)}
                     className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
                       paymentMethods.includes(m.key) ? 'border-foreground bg-foreground text-white' : 'border-gray-200 text-gray-700 hover:border-gray-400 hover:bg-gray-100'
@@ -1388,7 +1388,7 @@ export default function SellToDealerPage() {
                     {m.label}
                   </button>
                 ))}
-                {unavailablePM.map(m => (
+                {BUYER_PAYMENT_METHODS.filter(m => !m.available).map(m => (
                   <button key={m.key} type="button" disabled
                     className="flex items-center justify-between px-3 py-2.5 rounded-lg border-2 text-sm font-medium border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed">
                     <span>{m.label}</span><span className="text-[10px] ml-1">Bientôt</span>
