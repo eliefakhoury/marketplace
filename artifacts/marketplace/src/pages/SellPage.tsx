@@ -1309,9 +1309,7 @@ export default function SellPage() {
                             {/* Camera — label wraps input directly so iOS opens camera without a file-picker sheet */}
                             <label className="relative flex-1 border-2 border-dashed border-gray-200 hover:border-gray-400 rounded-xl flex items-center justify-center transition-colors hover:bg-gray-50 group cursor-pointer">
                               <input type="file" accept="image/*" capture="environment" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleWizardImagePick} />
-                              <div className="w-11 h-11 rounded-full bg-gray-200 group-hover:bg-gray-300 transition-colors flex items-center justify-center">
-                                <Camera className="w-5 h-5 text-gray-500 group-hover:text-gray-700 transition-colors" />
-                              </div>
+                              <img src={`${import.meta.env.BASE_URL}assets/wizard-cam-icon.jpg`} alt="" className="w-8 h-8 object-contain opacity-50 group-hover:opacity-70 transition-opacity" />
                             </label>
                             <button
                               type="button"
