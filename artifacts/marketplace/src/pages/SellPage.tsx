@@ -2115,34 +2115,34 @@ export default function SellPage() {
                           </button>
                         );
                       })}
-                    </div>
 
-                    {/* Duration grid */}
-                    <div className="mt-5 pt-5 border-t border-gray-200">
-                      <p className="font-semibold text-foreground text-sm mb-3">Durée du boost</p>
-                      <div className="flex gap-3 max-w-sm">
-                        {BOOST_DURATIONS.map(d => {
-                          const price      = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[d] ?? 0), 0);
-                          const unavailable = d > formData.durationDays;
-                          return (
-                            <button key={d} type="button"
-                              onClick={() => !unavailable && setBoostDays(d)}
-                              disabled={unavailable}
-                              className={`flex-1 flex flex-col items-center py-6 rounded-xl border-2 transition-all ${
-                                unavailable
-                                  ? 'border-gray-200 bg-gray-50 text-gray-300 cursor-not-allowed opacity-50'
-                                  : boostDays === d
-                                    ? 'border-foreground bg-foreground text-white'
-                                    : 'bg-white border-gray-200 text-muted-foreground hover:border-gray-400 hover:bg-gray-100'
-                              }`}>
-                              <span className="text-2xl font-bold leading-tight">{d}</span>
-                              <span className="text-sm">jours</span>
-                              <span className={`text-xs mt-1 font-semibold ${boostDays === d && !unavailable ? 'text-white/80' : 'text-muted-foreground'}`}>
-                                {unavailable ? 'Non disponible' : `${new Intl.NumberFormat('fr-FR').format(price)} FCFA`}
-                              </span>
-                            </button>
-                          );
-                        })}
+                      {/* Duration grid */}
+                      <div className="pt-5 border-t border-gray-200">
+                        <p className="font-semibold text-foreground text-sm mb-3">Durée du boost</p>
+                        <div className="flex gap-3">
+                          {BOOST_DURATIONS.map(d => {
+                            const price      = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[d] ?? 0), 0);
+                            const unavailable = d > formData.durationDays;
+                            return (
+                              <button key={d} type="button"
+                                onClick={() => !unavailable && setBoostDays(d)}
+                                disabled={unavailable}
+                                className={`flex-1 flex flex-col items-center py-6 rounded-xl border-2 transition-all ${
+                                  unavailable
+                                    ? 'border-gray-200 bg-gray-50 text-gray-300 cursor-not-allowed opacity-50'
+                                    : boostDays === d
+                                      ? 'border-foreground bg-foreground text-white'
+                                      : 'bg-white border-gray-200 text-muted-foreground hover:border-gray-400 hover:bg-gray-100'
+                                }`}>
+                                <span className="text-2xl font-bold leading-tight">{d}</span>
+                                <span className="text-sm">jours</span>
+                                <span className={`text-xs mt-1 font-semibold ${boostDays === d && !unavailable ? 'text-white/80' : 'text-muted-foreground'}`}>
+                                  {unavailable ? 'Non disponible' : `${new Intl.NumberFormat('fr-FR').format(price)} FCFA`}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
                   </div>
