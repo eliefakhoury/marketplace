@@ -20,6 +20,7 @@ export default function ListingDetailPage() {
   const initiateCall = useInitiateCall();
   const [callingConvId, setCallingConvId] = useState<number | null>(null);
   const [activeIdx, setActiveIdx] = useState(0);
+  const [showVerifGate, setShowVerifGate] = useState(false);
 
   useEffect(() => {
     if (id) incrementView.mutate({ listingId: Number(id) });
@@ -34,8 +35,6 @@ export default function ListingDetailPage() {
 
   const images = listing.images?.length ? listing.images : ['https://placehold.co/800x600/eeeeee/aaaaaa?text=Pas+d%27image'];
   const isOwner = isAuthenticated && user?.id === listing.userId;
-
-  const [showVerifGate, setShowVerifGate] = useState(false);
 
   const handleContact = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
