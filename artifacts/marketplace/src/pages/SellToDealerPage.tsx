@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Slider } from '@/components/ui/slider';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
 import LocationPicker from '@/components/LocationPicker';
 import { enginesForModel } from '@/data/vehicleEngines';
@@ -16,7 +15,7 @@ import { useAuth } from '@/hooks/useAuth';
 import {
   Loader2, ImagePlus, ImageIcon, X, Upload, CheckCircle2, AlertCircle,
   Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Building2,
-  MapPin, Globe, ShieldCheck, ScanLine, Handshake, Wrench, Check, VideoIcon,
+  Globe, ShieldCheck, ScanLine, Handshake, Wrench, Check, VideoIcon,
 } from 'lucide-react';
 import VerificationStep from '@/components/VerificationStep';
 import VinScanner, { type VinDecodedData } from '@/components/VinScanner';
@@ -427,36 +426,19 @@ export default function SellToDealerPage() {
   const [video, setVideo]                 = useState<MediaFile | null>(null);
   const [submitting, setSubmitting]       = useState(false);
 
-  // ── Step 4 — radius + payment state ────────────────────────────────────────
-  const [sliderKm,      setSliderKm]      = useState(100);
-  const [nationalMode,  setNationalMode]  = useState(false);
-  const [radiusChosen,  setRadiusChosen]  = useState(false);
+  // ── Step 4 — network broadcast + payment state ─────────────────────────────
   const [radiusProvider, setRadiusProvider] = useState('');
   const [radiusPhone,    setRadiusPhone]    = useState(() => (user as any)?.phone ?? '');
 
   const { mutate: initiateMobileMoney, isPending: paymentPending } = useInitiateMobileMoneyPayment();
 
-  // Slider pricing from admin settings (fall back to defaults if not set)
-  const { data: kmMinData }    = useGetSiteSetting('dealer_radius_km_min',         { query: { retry: false } as any });
-  const { data: kmMaxData }    = useGetSiteSetting('dealer_radius_km_max',         { query: { retry: false } as any });
-  const { data: priceMinData } = useGetSiteSetting('dealer_radius_price_min',      { query: { retry: false } as any });
-  const { data: priceMaxData } = useGetSiteSetting('dealer_radius_price_max',      { query: { retry: false } as any });
+  // Flat network broadcast fee from admin settings (default 100 000 FCFA)
   const { data: natPriceData } = useGetSiteSetting('dealer_radius_national_price', { query: { retry: false } as any });
-
   const parseNum = (data: any, fallback: number) => {
     const v = data?.value ? parseInt(data.value, 10) : NaN;
     return isNaN(v) ? fallback : v;
   };
-  const kmMin         = parseNum(kmMinData,     25);
-  const kmMax         = parseNum(kmMaxData,    500);
-  const priceMin      = parseNum(priceMinData,  5_000);
-  const priceMax      = parseNum(priceMaxData, 30_000);
-  const nationalPrice = parseNum(natPriceData, 35_000);
-
-  const priceForKm = (km: number) =>
-    Math.round(priceMin + ((km - kmMin) / Math.max(1, kmMax - kmMin)) * (priceMax - priceMin));
-
-  const currentRadiusPrice = nationalMode ? nationalPrice : priceForKm(sliderKm);
+  const networkFee = parseNum(natPriceData, 100_000);
 
   // ── Step 5 — services settings ──────────────────────────────────────────────
   const { data: technicianCitiesData } = useGetSiteSetting('mechanic_technician_cities',  { query: { retry: false } as any });
@@ -665,7 +647,7 @@ export default function SellToDealerPage() {
 
   const validateStep3 = () => {
     if (!formData.price) { toast({ title: 'Prix requis', description: 'Veuillez saisir un prix indicatif', variant: 'destructive' }); return false; }
-    if (!radiusChosen) { toast({ title: 'Rayon requis', description: 'Déplacez le curseur pour choisir un rayon de diffusion', variant: 'destructive' }); return false; }
+
     return true;
   };
 
@@ -713,7 +695,6 @@ export default function SellToDealerPage() {
 
   const handleSubmit = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
-    if (!radiusChosen) { toast({ title: 'Rayon requis', description: 'Veuillez choisir un rayon de diffusion', variant: 'destructive' }); return; }
     if (!radiusProvider) { toast({ title: 'Opérateur requis', description: 'Choisissez votre opérateur mobile money', variant: 'destructive' }); return; }
     if (!radiusPhone.trim()) { toast({ title: 'Numéro requis', description: 'Entrez votre numéro mobile money', variant: 'destructive' }); return; }
     if (allUploading) { toast({ title: 'Upload en cours', description: 'Veuillez attendre la fin des uploads', variant: 'destructive' }); return; }
@@ -773,7 +754,7 @@ export default function SellToDealerPage() {
             amount:             0, // server derives from settings
             returnUrl:          `${window.location.origin}/account?dealer_radius_pending=1`,
             featureType:        'dealer_radius' as any,
-            radiusKm:           (nationalMode ? undefined : sliderKm) as any,
+            radiusKm:           undefined, // always national broadcast
             ...(wantsVehicleCheck ? { includeInspectionFee: true } : {}),
           } as any,
         },
@@ -1328,56 +1309,22 @@ export default function SellToDealerPage() {
               </div>
             </SectionCard>
 
-            {/* Radius slider */}
-            <SectionCard title="Rayon de diffusion" subtitle="Choisissez jusqu'où diffuser votre annonce aux concessionnaires">
-              <div className="space-y-5">
-                {/* Slider */}
-                <div className={`space-y-4 p-4 rounded-xl border-2 transition-all ${!nationalMode && radiusChosen ? 'border-accent bg-accent/5' : 'border-gray-200'}`}>
-                  <div className="flex items-end justify-between">
-                    <div>
-                      <p className="text-3xl font-bold text-foreground tabular-nums">{sliderKm} <span className="text-lg font-medium text-muted-foreground">km</span></p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Rayon de diffusion</p>
-                    </div>
-                    <div className="text-right">
-                      <p className={`text-2xl font-bold tabular-nums ${!nationalMode && radiusChosen ? 'text-accent' : 'text-foreground'}`}>
-                        {priceForKm(sliderKm).toLocaleString('fr-FR')} <span className="text-sm font-normal text-muted-foreground">FCFA</span>
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Prix</p>
-                    </div>
-                  </div>
-                  <Slider
-                    min={kmMin}
-                    max={kmMax}
-                    step={25}
-                    value={[sliderKm]}
-                    disabled={nationalMode}
-                    onValueChange={([v]) => { setSliderKm(v); setNationalMode(false); setRadiusChosen(true); }}
-                    className="w-full"
-                  />
-                  <div className="flex justify-between text-[11px] text-muted-foreground">
-                    <span>{kmMin} km</span>
-                    <span>{kmMax} km</span>
-                  </div>
-                </div>
-                {/* National toggle */}
-                <button
-                  type="button"
-                  onClick={() => { setNationalMode(m => !m); setRadiusChosen(true); }}
-                  className={`w-full flex items-center gap-4 p-4 rounded-xl border-2 transition-all ${nationalMode ? 'border-accent bg-accent/5' : 'border-gray-200 hover:border-gray-400'}`}
-                >
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${nationalMode ? 'bg-accent text-accent-foreground' : 'bg-gray-100 text-muted-foreground'}`}>
-                    <Globe className="w-5 h-5" />
-                  </div>
-                  <div className="flex-1 min-w-0 text-left">
-                    <p className={`font-semibold text-sm ${nationalMode ? 'text-accent' : ''}`}>Toute la Côte d'Ivoire</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">Tous les concessionnaires du pays, sans limite de rayon</p>
-                  </div>
-                  <span className={`text-base font-bold flex-shrink-0 ${nationalMode ? 'text-accent' : 'text-foreground'}`}>
-                    {nationalPrice.toLocaleString('fr-FR')} <span className="text-xs font-normal">FCFA</span>
-                  </span>
-                </button>
+            {/* Network broadcast card */}
+            <div className="rounded-2xl border-2 border-foreground bg-foreground text-white p-6 flex items-start gap-5">
+              <div className="w-11 h-11 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+                <Globe className="w-5 h-5 text-white" />
               </div>
-            </SectionCard>
+              <div className="flex-1 min-w-0 space-y-1.5">
+                <p className="font-bold text-base leading-snug">Diffusion nationale — réseau AutoMoto</p>
+                <p className="text-sm text-white/75 leading-relaxed">
+                  Votre annonce sera partagée avec <span className="text-white font-semibold">+200 concessionnaires agréés</span> partout en Côte d'Ivoire, ainsi qu'avec nos <span className="text-white font-semibold">exportateurs partenaires</span> en Afrique de l'Ouest.
+                </p>
+              </div>
+              <div className="text-right flex-shrink-0">
+                <p className="text-2xl font-bold tabular-nums">{new Intl.NumberFormat('fr-FR').format(networkFee)}</p>
+                <p className="text-xs text-white/60 mt-0.5">FCFA</p>
+              </div>
+            </div>
 
             <SectionCard title="Modes de paiement acceptés" subtitle="Comment souhaitez-vous être payé ?">
               <div className="grid grid-cols-2 gap-3">
@@ -1426,8 +1373,8 @@ export default function SellToDealerPage() {
               {/* Line items */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Diffusion — {nationalMode ? 'Nationale' : `${sliderKm} km`}</span>
-                  <span className="text-xs font-semibold text-foreground">{currentRadiusPrice.toLocaleString('fr-FR')} FCFA</span>
+                  <span className="text-muted-foreground">Diffusion réseau national AutoMoto</span>
+                  <span className="text-xs font-semibold text-foreground">{new Intl.NumberFormat('fr-FR').format(networkFee)} FCFA</span>
                 </div>
                 {wantsVehicleCheck && (
                   <div className="flex items-center justify-between text-sm">
@@ -1439,7 +1386,7 @@ export default function SellToDealerPage() {
 
               {/* Total row */}
               {(() => {
-                const grandTotal = currentRadiusPrice + (wantsVehicleCheck ? inspectionFee : 0);
+                const grandTotal = networkFee + (wantsVehicleCheck ? inspectionFee : 0);
                 return (
                   <div className="flex items-center justify-between pt-3 mt-3 border-t border-gray-200">
                     <p className="text-sm font-semibold text-foreground">Total à payer</p>
@@ -1758,14 +1705,12 @@ export default function SellToDealerPage() {
           {step === 6 && (
             <Button type="button" onClick={handleSubmit}
               className="flex-1 h-11 text-base gap-2 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
-              disabled={submitting || paymentPending || allUploading || !radiusChosen}>
+              disabled={submitting || paymentPending || allUploading}>
               {(submitting || paymentPending)
                 ? <><Loader2 className="w-4 h-4 animate-spin" /> Redirection vers le paiement…</>
                 : allUploading
                   ? <><Loader2 className="w-4 h-4 animate-spin" /> Upload en cours…</>
-                  : !radiusChosen
-                    ? 'Déplacez le curseur pour choisir un rayon'
-                    : <><Building2 className="w-4 h-4" /> Payer — {new Intl.NumberFormat('fr-FR').format(currentRadiusPrice + (wantsVehicleCheck ? inspectionFee : 0))} FCFA</>
+                  : <><Building2 className="w-4 h-4" /> Payer — {new Intl.NumberFormat('fr-FR').format(networkFee + (wantsVehicleCheck ? inspectionFee : 0))} FCFA</>
 
               }
             </Button>

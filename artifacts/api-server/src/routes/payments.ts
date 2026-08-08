@@ -221,7 +221,7 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
     const kmMax        = getSetting("dealer_radius_km_max",       500);
     const priceMin     = getSetting("dealer_radius_price_min",  5_000);
     const priceMax     = getSetting("dealer_radius_price_max", 30_000);
-    const nationalPrice = getSetting("dealer_radius_national_price", 35_000);
+    const nationalPrice = getSetting("dealer_radius_national_price", 100_000);
 
     if (km === null) {
       // National coverage — flat rate
