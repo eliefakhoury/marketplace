@@ -258,7 +258,7 @@ function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: ()
                   <span className="text-sm font-bold">{d}</span>
                   <span>jours</span>
                   {f && (
-                    <span className={`mt-0.5 text-[9px] ${days === d ? 'text-primary/70' : 'text-muted-foreground'}`}>
+                    <span className={`mt-0.5 text-[9px] ${days === d ? 'text-white/70' : 'text-gray-500'}`}>
                       {f.priceXof === 0 ? 'Gratuit' : `${(f.priceXof / 1000).toFixed(0)}k`}
                     </span>
                   )}
