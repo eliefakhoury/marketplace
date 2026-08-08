@@ -54,7 +54,7 @@ export default function BoostPage() {
   const [boostTypes, setBoostTypes] = useState<Set<'sponsored_banner' | 'top_category'>>(
     new Set(['sponsored_banner']),
   );
-  const [boostDays, setBoostDays]     = useState<7 | 15 | 30>(7);
+  const [boostDays, setBoostDays]     = useState<7 | 15 | 30 | null>(null);
   const [provider, setProvider]       = useState('');
   const [phone, setPhone]             = useState(user?.phone ?? '');
 
@@ -67,8 +67,8 @@ export default function BoostPage() {
     });
   };
 
-  const boostTotal = Array.from(boostTypes).reduce(
-    (s, t) => s + (BOOST_PRICES[t]?.[boostDays] ?? 0), 0,
+  const boostTotal = boostDays === null ? 0 : Array.from(boostTypes).reduce(
+    (s, t) => s + (BOOST_PRICES[t]?.[boostDays!] ?? 0), 0,
   );
 
   const featureType =
@@ -82,6 +82,10 @@ export default function BoostPage() {
   const unavailablePM = PAYMENT_METHODS.filter(m => !m.available);
 
   const handleSubmit = () => {
+    if (!boostDays) {
+      toast({ title: 'Durée requise', description: 'Choisissez une durée de boost.', variant: 'destructive' });
+      return;
+    }
     if (!provider) {
       toast({ title: 'Opérateur requis', description: 'Choisissez votre opérateur mobile money.', variant: 'destructive' });
       return;
@@ -165,7 +169,7 @@ export default function BoostPage() {
                     <div className="flex items-center justify-between gap-2">
                       <span className={`font-semibold ${isSelected ? 'text-accent' : ''}`}>{opt.label}</span>
                       <span className={`text-sm font-bold flex-shrink-0 ${isSelected ? 'text-accent' : 'text-muted-foreground'}`}>
-                        {new Intl.NumberFormat('fr-FR').format(BOOST_PRICES[opt.key][boostDays])} FCFA
+                        {new Intl.NumberFormat('fr-FR').format(boostDays ? BOOST_PRICES[opt.key][boostDays] : 0)} FCFA
                       </span>
                     </div>
                     <p className="text-sm text-muted-foreground mt-0.5">{opt.description}</p>
@@ -184,7 +188,7 @@ export default function BoostPage() {
               return (
                 <button key={d} type="button" onClick={() => setBoostDays(d)}
                   className={`flex flex-col items-center py-4 rounded-xl border-2 transition-all ${
-                    boostDays === d ? 'border-accent bg-accent/5 text-accent' : 'border-gray-200 text-muted-foreground hover:border-accent/40'
+                    boostDays === d ? 'border-accent bg-accent/5 text-accent' : 'border-gray-200 text-muted-foreground hover:bg-gray-100 hover:border-gray-300'
                   }`}>
                   <span className="text-2xl font-bold leading-tight">{d}</span>
                   <span className="text-sm">jours</span>
@@ -202,10 +206,10 @@ export default function BoostPage() {
           <div className="px-5 py-3 space-y-2">
             {Array.from(boostTypes).map(t => {
               const opt = BOOST_OPTIONS.find(o => o.key === t)!;
-              const price = BOOST_PRICES[t]?.[boostDays] ?? 0;
+              const price = boostDays ? (BOOST_PRICES[t]?.[boostDays] ?? 0) : 0;
               return (
                 <div key={t} className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">{opt.label} · {boostDays} jours</span>
+                  <span className="text-muted-foreground">{opt.label}{boostDays ? ` · ${boostDays} jours` : ''}</span>
                   <span className="font-semibold text-foreground">{new Intl.NumberFormat('fr-FR').format(price)} FCFA</span>
                 </div>
               );
