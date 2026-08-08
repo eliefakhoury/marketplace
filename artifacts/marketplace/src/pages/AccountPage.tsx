@@ -2094,7 +2094,7 @@ export default function AccountPage() {
         </div>
 
         {/* Tab content card */}
-        <div className="bg-card border border-border rounded-2xl p-6">
+        <div className={`bg-card border border-border rounded-2xl p-6${activeTab === 'parametres' || activeTab === 'documentation' ? ' max-w-2xl' : ''}`}>
           {activeTab === 'annonces'      && <MesAnnonces />}
           {activeTab === 'offres'        && <OffresConcessionnaires />}
           {activeTab === 'favoris'       && <MesFavoris />}
