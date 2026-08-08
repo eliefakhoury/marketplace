@@ -3,6 +3,10 @@ import { eq, and } from "drizzle-orm";
 import { db, usersTable, listingsTable, deviceTokensTable, blocksTable, reportsTable } from "@workspace/db";
 import { UpdateMeBody } from "@workspace/api-zod";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
+import { checkMobileNameMatch } from "../lib/mobileRegistry";
+import pino from "pino";
+
+const logger = pino();
 
 const router: IRouter = Router();
 
@@ -36,6 +40,51 @@ router.patch("/users/me", requireAuth, async (req, res): Promise<void> => {
     role: updated.role,
     isBanned: updated.isBanned,
     createdAt: updated.createdAt,
+  });
+});
+
+// POST /users/me/verify-name ─────────────────────────────────────────────────
+// Called during onboarding: saves the user's name and runs a mobile-registry
+// check to confirm the number is registered to that name.
+// Always returns 200 — the result is informational and never blocks sign-up.
+router.post("/users/me/verify-name", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const name = String(req.body?.name ?? "").trim();
+
+  if (!name) {
+    res.status(400).json({ error: "name is required" });
+    return;
+  }
+
+  // 1. Persist name immediately so the user is never stuck name-less
+  await db.update(usersTable).set({ name }).where(eq(usersTable.id, user.id));
+
+  // 2. Run mobile registry check (non-blocking — errors are caught internally)
+  const result = await checkMobileNameMatch(user.phone, name);
+
+  // 3. Save result for admin review (best-effort — never fails the request)
+  try {
+    await db
+      .update(usersTable)
+      .set({
+        phoneNameMatched: result.skipped ? null : result.matched,
+        phoneNameCheckedAt: result.skipped ? null : new Date(),
+        phoneRegisteredName: result.registeredName ?? null,
+      })
+      .where(eq(usersTable.id, user.id));
+  } catch (err) {
+    logger.warn({ err, userId: user.id }, "Failed to persist mobile name check result");
+  }
+
+  logger.info(
+    { userId: user.id, matched: result.matched, skipped: result.skipped },
+    "Mobile name verification completed"
+  );
+
+  res.json({
+    matched: result.matched,
+    registeredName: result.registeredName ?? null,
+    skipped: result.skipped ?? false,
   });
 });
 

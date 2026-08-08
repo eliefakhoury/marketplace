@@ -17,6 +17,9 @@ export const usersTable = pgTable("users", {
   verificationReviewReason: text("verification_review_reason"),
   verifiedSelfieKey: text("verified_selfie_key"), // object-storage subpath for re-verification
   verifiedIdKey: text("verified_id_key"),          // object-storage subpath for re-verification
+  phoneNameMatched: boolean("phone_name_matched"),         // null = not checked, true = matched, false = mismatch
+  phoneNameCheckedAt: timestamp("phone_name_checked_at"),  // when the mobile registry was queried
+  phoneRegisteredName: text("phone_registered_name"),      // name returned by mobile registry
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
