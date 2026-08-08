@@ -1,12 +1,19 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useParams } from 'wouter';
 import { useGetDealer, useGetDealerListings, useGetDealerStats } from '@workspace/api-client-react';
 import ListingCard from '@/components/ListingCard';
-import { AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2 } from 'lucide-react';
+import {
+  AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2,
+  FileText, Car, Info, Clock,
+} from 'lucide-react';
+
+type Tab = 'annonces' | 'apropos' | 'contact';
 
 export default function DealerPage() {
   const { id } = useParams<{ id: string }>();
   const dealerId = Number(id);
+  const [tab, setTab] = useState<Tab>('annonces');
+
   const { data: dealer, isLoading: dealerLoading, isError: dealerError } = useGetDealer(dealerId);
   const { data: listings, isLoading: listingsLoading, isError: listingsError } = useGetDealerListings(dealerId, {});
   const { data: stats } = useGetDealerStats(dealerId, { query: { enabled: !!dealerId } });
@@ -39,6 +46,14 @@ export default function DealerPage() {
   }
 
   const d = dealer as any;
+  const liveCount = (stats as any)?.liveListings ?? 0;
+  const totalViews = (stats as any)?.totalViews ?? 0;
+
+  const TABS: { id: Tab; label: string; icon: React.ElementType; count?: number }[] = [
+    { id: 'annonces', label: 'Annonces', icon: Car, count: liveCount },
+    { id: 'apropos',  label: 'À propos',  icon: Info },
+    { id: 'contact',  label: 'Contact',   icon: Phone },
+  ];
 
   return (
     <div className="min-h-screen bg-background">
@@ -52,7 +67,7 @@ export default function DealerPage() {
         <div className="w-full h-32 bg-gradient-to-br from-slate-700 to-slate-900" />
       )}
 
-      {/* ── Dealer identity bar ── */}
+      {/* ── Identity bar ── */}
       <div className="border-b bg-card">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-5 flex items-center gap-5">
           <div className="w-20 h-20 rounded-2xl border border-border shadow-sm bg-primary overflow-hidden flex-shrink-0 flex items-center justify-center text-primary-foreground font-bold text-xl">
@@ -79,88 +94,188 @@ export default function DealerPage() {
               </p>
             )}
           </div>
+
+          {/* Quick stats */}
+          <div className="hidden sm:flex items-center gap-6 flex-shrink-0">
+            <div className="text-center">
+              <p className="text-xl font-bold text-green-600">{liveCount}</p>
+              <p className="text-xs text-muted-foreground">Annonces</p>
+            </div>
+            <div className="w-px h-8 bg-border" />
+            <div className="text-center">
+              <p className="text-xl font-bold text-purple-600">{totalViews.toLocaleString('fr-FR')}</p>
+              <p className="text-xs text-muted-foreground">Vues</p>
+            </div>
+          </div>
+        </div>
+
+        {/* ── Tab bar ── */}
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+          <div className="flex gap-0 border-b-0">
+            {TABS.map(({ id, label, icon: Icon, count }) => (
+              <button
+                key={id}
+                onClick={() => setTab(id)}
+                className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors focus:outline-none ${
+                  tab === id
+                    ? 'border-accent text-accent'
+                    : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                {label}
+                {count !== undefined && count > 0 && (
+                  <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${
+                    tab === id ? 'bg-accent/10 text-accent' : 'bg-muted text-muted-foreground'
+                  }`}>
+                    {count}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-6">
+      {/* ── Tab content ── */}
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8">
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
-
-          {/* ── Left: info card ── */}
-          <div className="lg:col-span-1 space-y-4">
-
-            {/* Stats */}
-            {stats && (
-              <div className="bg-card border border-border rounded-2xl p-4 grid grid-cols-2 gap-3">
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-green-600">{(stats as any).liveListings ?? 0}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Annonces actives</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-purple-600">{(stats as any).totalViews ?? 0}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Vues totales</p>
-                </div>
-              </div>
-            )}
-
-            {/* Description */}
-            {d.description && (
-              <div className="bg-card border border-border rounded-2xl p-4">
-                <p className="text-sm text-gray-700 leading-relaxed">{d.description}</p>
-              </div>
-            )}
-
-            {/* Contact */}
-            {(d.phone || d.email || d.address) && (
-              <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
-                <h3 className="font-semibold text-sm text-foreground">Contact</h3>
-                {d.phone && (
-                  <a href={`tel:${d.phone}`} className="flex items-center gap-2.5 text-sm text-foreground hover:text-accent transition-colors">
-                    <Phone className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-                    {d.phone}
-                  </a>
-                )}
-                {d.email && (
-                  <a href={`mailto:${d.email}`} className="flex items-center gap-2.5 text-sm text-foreground hover:text-accent transition-colors">
-                    <Mail className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-                    {d.email}
-                  </a>
-                )}
-                {d.address && (
-                  <div className="flex items-start gap-2.5 text-sm text-muted-foreground">
-                    <MapPin className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                    <span>{d.address}{d.city ? `, ${d.city}` : ''}</span>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* ── Right: listings ── */}
-          <div className="lg:col-span-2">
-            <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-              <BarChart2 className="w-5 h-5 text-muted-foreground" />
-              Annonces de ce professionnel
-            </h2>
+        {/* Annonces */}
+        {tab === 'annonces' && (
+          <>
             {listingsLoading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                 {[1,2,3,4].map(i => <div key={i} className="h-72 rounded-xl bg-muted animate-pulse" />)}
               </div>
             ) : listingsError ? (
               <div className="text-center py-10 text-muted-foreground">
-                <p className="text-sm">Impossible de charger les annonces de ce concessionnaire.</p>
+                <p className="text-sm">Impossible de charger les annonces.</p>
               </div>
             ) : listings && listings.items.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                 {listings.items.map(listing => <ListingCard key={listing.id} listing={listing} />)}
               </div>
             ) : (
-              <div className="text-center py-16 text-muted-foreground bg-muted/30 rounded-2xl">
-                <p className="text-sm italic">Aucune annonce pour ce concessionnaire pour le moment.</p>
+              <div className="text-center py-20 text-muted-foreground">
+                <Car className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                <p className="text-sm italic">Aucune annonce active pour le moment.</p>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* À propos */}
+        {tab === 'apropos' && (
+          <div className="max-w-2xl space-y-6">
+            {d.description ? (
+              <div className="bg-card border border-border rounded-2xl p-6">
+                <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
+                  <FileText className="w-4 h-4" />Présentation
+                </h2>
+                <p className="text-gray-700 leading-relaxed">{d.description}</p>
+              </div>
+            ) : (
+              <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-8 text-center text-muted-foreground">
+                <Info className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                <p className="text-sm">Ce concessionnaire n'a pas encore renseigné sa présentation.</p>
+              </div>
+            )}
+
+            {/* Stats */}
+            {stats && (
+              <div className="bg-card border border-border rounded-2xl p-6">
+                <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-4 flex items-center gap-2">
+                  <BarChart2 className="w-4 h-4" />Statistiques
+                </h2>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                  <div>
+                    <p className="text-2xl font-bold text-green-600">{liveCount}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Annonces actives</p>
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold text-purple-600">{totalViews.toLocaleString('fr-FR')}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Vues totales</p>
+                  </div>
+                  {(stats as any).totalListings > 0 && (
+                    <div>
+                      <p className="text-2xl font-bold text-blue-600">{(stats as any).totalListings}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Total annonces</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Member since */}
+            {d.createdAt && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground px-1">
+                <Clock className="w-4 h-4" />
+                Membre depuis {new Date(d.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
               </div>
             )}
           </div>
-        </div>
+        )}
+
+        {/* Contact */}
+        {tab === 'contact' && (
+          <div className="max-w-md space-y-4">
+            {(d.phone || d.email || d.address || d.city || d.licenseNumber) ? (
+              <div className="bg-card border border-border rounded-2xl divide-y divide-border overflow-hidden">
+                {d.phone && (
+                  <a href={`tel:${d.phone}`} className="flex items-center gap-4 px-6 py-4 hover:bg-muted/40 transition-colors">
+                    <div className="w-9 h-9 rounded-full bg-green-50 flex items-center justify-center flex-shrink-0">
+                      <Phone className="w-4 h-4 text-green-600" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Téléphone</p>
+                      <p className="font-medium text-foreground">{d.phone}</p>
+                    </div>
+                  </a>
+                )}
+                {d.email && (
+                  <a href={`mailto:${d.email}`} className="flex items-center gap-4 px-6 py-4 hover:bg-muted/40 transition-colors">
+                    <div className="w-9 h-9 rounded-full bg-blue-50 flex items-center justify-center flex-shrink-0">
+                      <Mail className="w-4 h-4 text-blue-600" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Email</p>
+                      <p className="font-medium text-foreground">{d.email}</p>
+                    </div>
+                  </a>
+                )}
+                {(d.address || d.city) && (
+                  <div className="flex items-center gap-4 px-6 py-4">
+                    <div className="w-9 h-9 rounded-full bg-orange-50 flex items-center justify-center flex-shrink-0">
+                      <MapPin className="w-4 h-4 text-orange-500" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Adresse</p>
+                      <p className="font-medium text-foreground">
+                        {[d.address, d.city].filter(Boolean).join(', ')}
+                      </p>
+                    </div>
+                  </div>
+                )}
+                {d.licenseNumber && (
+                  <div className="flex items-center gap-4 px-6 py-4">
+                    <div className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
+                      <FileText className="w-4 h-4 text-gray-500" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Numéro de licence</p>
+                      <p className="font-medium text-foreground">{d.licenseNumber}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-8 text-center text-muted-foreground">
+                <Phone className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                <p className="text-sm">Aucune information de contact renseignée.</p>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
