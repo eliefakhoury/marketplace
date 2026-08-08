@@ -343,7 +343,7 @@ export default function EditListingPage() {
   const { mutate: setOffer, isPending: offerPending } = useSetListingOffer();
 
   // ── Renewal ──────────────────────────────────────────────────────────────
-  const [renewDays, setRenewDays] = useState(30);
+  const [renewDays, setRenewDays] = useState<number | null>(null);
   const [renewPriceRaw, setRenewPriceRaw] = useState('');
   const { data: fees = [] } = useGetListingFees();
   const { mutate: renewListing, isPending: renewPending } = useRenewListing();
@@ -597,10 +597,10 @@ export default function EditListingPage() {
           const offerIsLower = offerIsValid;
           const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n) + ' FCFA';
 
-          const feeEntry = fees.find((f: any) => f.durationDays === renewDays);
+          const feeEntry = renewDays != null ? fees.find((f: any) => f.durationDays === renewDays) : null;
           const feeXof: number = feeEntry?.priceXof ?? 0;
           const base = (listing.expiresAt && new Date(listing.expiresAt) > new Date()) ? new Date(listing.expiresAt) : new Date();
-          const newExpiry = new Date(base); newExpiry.setDate(newExpiry.getDate() + renewDays);
+          const newExpiry = renewDays != null ? new Date(base.getTime() + renewDays * 86400000) : null;
           const isDealer = (listing as any).dealerRadiusKm != null;
           const renewNumeric = renewPriceRaw === '' ? null : Number(renewPriceRaw.replace(/\s/g, ''));
           const daysLeft = listing.expiresAt ? Math.ceil((new Date(listing.expiresAt).getTime() - Date.now()) / 86400000) : null;
@@ -733,22 +733,24 @@ export default function EditListingPage() {
                     </div>
                   </div>
                 )}
-                <div className="rounded-xl bg-muted/60 border px-4 py-3 space-y-1.5 text-sm">
-                  {daysLeft !== null && (
-                    <div className="flex justify-between pb-1.5 mb-0.5 border-b">
-                      <span className="text-muted-foreground">Temps restant</span>
-                      <span className={`font-semibold ${daysLeft <= 3 ? 'text-destructive' : daysLeft <= 7 ? 'text-amber-600' : 'text-foreground'}`}>
-                        {daysLeft > 0 ? `${daysLeft} jour${daysLeft > 1 ? 's' : ''}` : 'Expiré'}
-                      </span>
-                    </div>
-                  )}
-                  <div className="flex justify-between"><span className="text-muted-foreground">Nouvelle expiration</span><span className="font-semibold">{newExpiry.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
-                  <div className="flex justify-between items-center border-t pt-1.5 mt-1.5"><span className="text-muted-foreground">Frais</span><span className={`font-bold text-base ${feeXof === 0 ? 'text-green-600' : ''}`}>{feeXof === 0 ? 'Gratuit' : fmt(feeXof)}</span></div>
-                </div>
-                <Button type="button" className="w-full bg-accent text-accent-foreground hover:bg-accent/90 border-transparent" disabled={renewPending}
+                {renewDays != null && (
+                  <div className="rounded-xl bg-muted/60 border px-4 py-3 space-y-1.5 text-sm">
+                    {daysLeft !== null && (
+                      <div className="flex justify-between pb-1.5 mb-0.5 border-b">
+                        <span className="text-muted-foreground">Temps restant</span>
+                        <span className={`font-semibold ${daysLeft <= 3 ? 'text-destructive' : daysLeft <= 7 ? 'text-amber-600' : 'text-foreground'}`}>
+                          {daysLeft > 0 ? `${daysLeft} jour${daysLeft > 1 ? 's' : ''}` : 'Expiré'}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between"><span className="text-muted-foreground">Nouvelle expiration</span><span className="font-semibold">{newExpiry!.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
+                    <div className="flex justify-between items-center border-t pt-1.5 mt-1.5"><span className="text-muted-foreground">Frais</span><span className={`font-bold text-base ${feeXof === 0 ? 'text-green-600' : ''}`}>{feeXof === 0 ? 'Gratuit' : fmt(feeXof)}</span></div>
+                  </div>
+                )}
+                <Button type="button" className="w-full bg-accent text-accent-foreground hover:bg-accent/90 border-transparent" disabled={renewPending || renewDays == null}
                   onClick={() => renewListing({ listingId, data: { durationDays: renewDays as RenewListingBodyDurationDays, ...(isDealer && renewNumeric && renewNumeric < currentPrice ? { newPrice: renewNumeric } : {}) } },
                     { onSuccess: () => { toast({ title: 'Prolongation demandée ✓', description: 'Elle sera visible après validation.' }); setLocation('/account'); }, onError: (err: any) => toast({ title: 'Erreur', description: err?.message, variant: 'destructive' }) })}>
-                  {renewPending ? <><RefreshCw className="w-4 h-4 mr-1.5 animate-spin" />…</> : feeXof === 0 ? 'Prolonger gratuitement' : `Prolonger — ${fmt(feeXof)}`}
+                  {renewPending ? <><RefreshCw className="w-4 h-4 mr-1.5 animate-spin" />…</> : renewDays == null ? 'Choisir une durée' : feeXof === 0 ? 'Prolonger gratuitement' : `Prolonger — ${fmt(feeXof)}`}
                 </Button>
               </div>
             </SectionCard>
