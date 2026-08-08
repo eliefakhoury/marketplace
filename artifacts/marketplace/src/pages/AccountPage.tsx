@@ -1210,46 +1210,99 @@ function Documentation() {
 
       {/* Signing modal */}
       <Dialog open={!!signing} onOpenChange={open => { if (!open) { setSigning(null); setSignedName(''); } }}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Signature de procuration</DialogTitle>
-            <DialogDescription>Lisez attentivement les conditions avant de signer.</DialogDescription>
-          </DialogHeader>
+        <DialogContent className="max-w-2xl p-0 overflow-hidden">
 
-          <div className="rounded-xl bg-gray-50 border border-gray-200 p-4 text-sm text-gray-700 space-y-3 leading-relaxed max-h-52 overflow-y-auto">
-            <p className="font-semibold text-gray-900">Procuration de mandat de vente</p>
-            <p>Je soussigné(e), autorise la société <strong>AutoMoto</strong> à agir en qualité de mandataire exclusif pour la vente de mon véhicule : <strong>{signing?.listing?.title ?? '—'}</strong>.</p>
-            <p>AutoMoto est habilitée à :</p>
-            <ul className="list-disc list-inside space-y-1 pl-2">
-              <li>Recevoir et traiter toutes les communications des acheteurs et concessionnaires en mon nom</li>
-              <li>Négocier le prix de vente dans le respect de mon prix minimum accepté</li>
-              <li>Coordonner les visites et essais du véhicule</li>
-              <li>Conclure la vente selon les conditions convenues avec moi</li>
-            </ul>
-            <p>Cette procuration prend effet à compter de la signature électronique et reste valable jusqu'à la conclusion de la vente ou jusqu'à révocation écrite.</p>
+          {/* Header */}
+          <div className="bg-[#040e24] px-7 py-5 flex items-center gap-4">
+            <div className="w-10 h-10 rounded-xl bg-amber-400/20 flex items-center justify-center flex-shrink-0">
+              <FileText className="w-5 h-5 text-amber-400" />
+            </div>
+            <div>
+              <DialogTitle className="text-white text-base font-semibold leading-tight">Procuration de mandat de vente</DialogTitle>
+              <DialogDescription className="text-white/50 text-xs mt-0.5">
+                {signing?.listing?.title ?? '—'}
+              </DialogDescription>
+            </div>
+            <div className="ml-auto text-right">
+              <p className="text-white/40 text-[10px] uppercase tracking-widest">Date</p>
+              <p className="text-white/70 text-xs font-medium">
+                {new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+              </p>
+            </div>
           </div>
 
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-gray-900">Nom complet <span className="text-destructive">*</span></label>
-            <Input
-              placeholder="Votre nom et prénom complets"
-              value={signedName}
-              onChange={e => setSignedName(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter' && !submitting) handleSign(); }}
-            />
-            <p className="text-xs text-muted-foreground">
-              En saisissant votre nom et en confirmant, vous acceptez les conditions ci-dessus. Cette signature électronique a valeur contractuelle.
-            </p>
+          <div className="px-7 py-6 space-y-6">
+            {/* Document body */}
+            <div className="rounded-xl border border-gray-200 bg-gray-50/60 divide-y divide-gray-100 text-sm text-gray-700 leading-relaxed overflow-hidden">
+              <div className="px-5 py-4">
+                <p>
+                  Je soussigné(e), autorise la société{' '}
+                  <span className="font-semibold text-gray-900">AutoMoto</span> à agir en qualité de
+                  mandataire exclusif pour la vente de mon véhicule :{' '}
+                  <span className="font-semibold text-gray-900">{signing?.listing?.title ?? '—'}</span>.
+                </p>
+              </div>
+              <div className="px-5 py-4 space-y-2.5">
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">AutoMoto est habilitée à</p>
+                <ul className="space-y-2">
+                  {[
+                    'Recevoir et traiter toutes les communications des acheteurs et concessionnaires en mon nom',
+                    'Négocier le prix de vente dans le respect de mon prix minimum accepté',
+                    'Coordonner les visites et essais du véhicule',
+                    'Conclure la vente selon les conditions convenues avec moi',
+                  ].map((item, i) => (
+                    <li key={i} className="flex items-start gap-2.5">
+                      <span className="w-5 h-5 rounded-full bg-[#040e24]/8 text-[#040e24] text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">{i + 1}</span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="px-5 py-4 bg-white">
+                <p className="text-xs text-gray-500">
+                  Cette procuration prend effet à compter de la signature électronique et reste valable
+                  jusqu'à la conclusion de la vente ou jusqu'à révocation écrite de votre part.
+                </p>
+              </div>
+            </div>
+
+            {/* Signature zone */}
+            <div className="rounded-xl border-2 border-dashed border-gray-200 bg-white px-5 py-5 space-y-3">
+              <div className="flex items-center gap-2">
+                <div className="w-5 h-5 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
+                  <svg className="w-3 h-3 text-amber-600" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487a2.032 2.032 0 112.872 2.872L7.5 19.594l-4 1 1-4 12.362-12.107z"/></svg>
+                </div>
+                <p className="text-xs font-semibold text-gray-700 uppercase tracking-wider">Zone de signature</p>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-gray-900">Nom complet <span className="text-destructive">*</span></label>
+                <Input
+                  placeholder="Votre nom et prénom complets"
+                  value={signedName}
+                  onChange={e => setSignedName(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter' && !submitting) handleSign(); }}
+                  className="text-base font-medium"
+                />
+              </div>
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                En saisissant votre nom complet et en cliquant sur <em>Signer</em>, vous reconnaissez avoir lu et accepté
+                les conditions ci-dessus. Cette signature électronique a pleine valeur contractuelle.
+              </p>
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-3">
+              <Button variant="outline" className="flex-1" onClick={() => { setSigning(null); setSignedName(''); }}>
+                Annuler
+              </Button>
+              <Button className="flex-1 gap-2 bg-[#040e24] hover:bg-[#040e24]/90 text-white" onClick={handleSign} disabled={submitting || !signedName.trim()}>
+                {submitting
+                  ? <><Loader2 className="w-4 h-4 animate-spin" />Signature en cours…</>
+                  : <><svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487a2.032 2.032 0 112.872 2.872L7.5 19.594l-4 1 1-4 12.362-12.107z"/></svg>Signer la procuration</>}
+              </Button>
+            </div>
           </div>
 
-          <div className="flex gap-3 pt-1">
-            <Button variant="outline" className="flex-1" onClick={() => { setSigning(null); setSignedName(''); }}>
-              Annuler
-            </Button>
-            <Button className="flex-1 gap-2" onClick={handleSign} disabled={submitting || !signedName.trim()}>
-              {submitting ? <><Loader2 className="w-4 h-4 animate-spin" />Signature…</> : '✍️ Signer la procuration'}
-            </Button>
-          </div>
         </DialogContent>
       </Dialog>
     </div>
