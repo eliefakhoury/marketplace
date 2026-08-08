@@ -384,17 +384,19 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
       }
       if (result.passed) {
         setPhase('reverify_passed');
-        onStatusChange(true);
       } else {
         setSubmitError({ reason: result.reason, message: result.message ?? 'Correspondance insuffisante.' });
         setPhase('reverify_failed');
-        onStatusChange(false);
       }
+      // Non-blocking: the seller always proceeds regardless of the biometric result.
+      // The result is logged server-side for admin review during final verification.
+      onStatusChange(true);
     } catch (err) {
       const isTimeout = err instanceof DOMException && err.name === 'AbortError';
       setSubmitError({ message: isTimeout ? 'Délai dépassé. Veuillez réessayer.' : 'Erreur de connexion.' });
+      // Even a network error must not block the seller from posting.
       setPhase('reverify_failed');
-      onStatusChange(false);
+      onStatusChange(true);
     }
   };
 
@@ -531,21 +533,18 @@ export default function VerificationStep({ onStatusChange, sellerRole, onSellerR
 
   if (phase === 'reverify_failed') {
     return (
-      <div className="bg-white rounded-2xl border border-red-200 shadow-sm overflow-hidden">
-        <div className="px-6 py-5 border-b border-red-100 flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0" />
+      <div className="bg-white rounded-2xl border border-amber-200 shadow-sm overflow-hidden">
+        <div className="px-6 py-5 border-b border-amber-100 flex items-center gap-3">
+          <Clock className="w-5 h-5 text-amber-500 flex-shrink-0" />
           <div>
-            <h3 className="font-semibold text-base text-red-800">Correspondance insuffisante</h3>
-            <p className="text-xs text-red-600 mt-0.5">
-              {submitError?.reason === 'selfie_mismatch' ? 'Selfie non reconnu' : 'Pièce d\'identité non reconnue'}
-            </p>
+            <h3 className="font-semibold text-base text-amber-800">Vérification transmise à notre équipe</h3>
+            <p className="text-xs text-amber-600 mt-0.5">Votre annonce sera publiée après examen</p>
           </div>
         </div>
-        <div className="px-6 py-5 space-y-4">
-          <p className="text-sm text-muted-foreground leading-relaxed">{submitError?.message}</p>
-          <Button type="button" onClick={handleReverifyRetry} className="w-full gap-2">
-            <RefreshCw className="w-4 h-4" /> Réessayer
-          </Button>
+        <div className="px-6 py-4 bg-amber-50/50">
+          <p className="text-sm text-amber-700 leading-relaxed">
+            Votre identité n'a pas pu être confirmée automatiquement. Notre équipe examinera votre dossier avant la mise en ligne de l'annonce. Vous pouvez continuer la publication.
+          </p>
         </div>
       </div>
     );
