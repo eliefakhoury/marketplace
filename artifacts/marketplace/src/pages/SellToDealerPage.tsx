@@ -809,7 +809,7 @@ export default function SellToDealerPage() {
 
       {/* Dark top bar */}
       <div className="bg-[#040e24] text-white">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex items-center justify-between">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-5 flex items-center justify-between">
           <div>
             <h1 className="text-lg font-bold">Vendre à un concessionnaire</h1>
             <p className="text-white/60 text-xs mt-0.5">Étape {step} sur {TOTAL_STEPS} — Gratuit</p>
@@ -822,13 +822,13 @@ export default function SellToDealerPage() {
 
       {/* Step indicator */}
       <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-5">
           <StepIndicator current={step} />
         </div>
       </div>
 
       {/* Content */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-5">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 space-y-5">
 
         {/* ══ STEP 1 — VÉHICULE ════════════════════════════════════════ */}
         {step === 1 && (
@@ -1724,7 +1724,7 @@ export default function SellToDealerPage() {
 
       {/* Sticky nav bar */}
       <div className="sticky bottom-0 bg-white border-t border-gray-200 z-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex gap-3">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-4 flex gap-3">
           {step > 1 && (
             <Button type="button" variant="outline" onClick={handleBack} className="h-11 px-5 gap-1.5 border-gray-200" disabled={submitting}>
               <ChevronLeft className="w-4 h-4" /> Retour

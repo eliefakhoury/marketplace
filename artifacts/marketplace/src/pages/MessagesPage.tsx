@@ -145,7 +145,7 @@ export default function MessagesPage() {
   return (<>
     {/* ── Dark profile banner ──────────────────────────────────────────── */}
     <div className="bg-[#040e24] text-white">
-      <div className="max-w-6xl mx-auto px-6 py-5 flex items-center gap-4">
+      <div className="max-w-[1200px] mx-auto px-6 py-5 flex items-center gap-4">
         <div className="w-12 h-12 rounded-full bg-primary flex-shrink-0 overflow-hidden flex items-center justify-center text-primary-foreground font-bold text-lg">
           {(user as any)?.avatarUrl
             ? <img src={(user as any).avatarUrl} alt="" className="w-full h-full object-cover" />
@@ -173,7 +173,7 @@ export default function MessagesPage() {
       </div>
     )}
     {conversations.length > 0 && (
-    <div className="max-w-6xl mx-auto px-0 md:px-6 py-0 md:py-4">
+    <div className="max-w-[1200px] mx-auto px-0 md:px-6 py-0 md:py-4">
       <div className="flex h-[calc(100dvh-12.5rem)] md:h-[calc(100dvh-15.5rem)] md:rounded-2xl border overflow-hidden bg-card">
 
         {/* ── Conversation list ─────────────────────────────────────────── */}

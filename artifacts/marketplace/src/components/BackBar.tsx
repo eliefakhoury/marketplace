@@ -51,7 +51,7 @@ export default function BackBar() {
 
   return (
     <div className="w-full bg-neutral-200 border-b border-neutral-300">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 flex items-center gap-3">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 flex items-center gap-3">
         <button
           onClick={() => info ? setLocation(info.back) : window.history.back()}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors min-h-[44px]"
