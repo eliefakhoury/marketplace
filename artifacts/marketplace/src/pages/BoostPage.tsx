@@ -192,12 +192,12 @@ export default function BoostPage() {
 
         {/* Duration */}
         <SectionCard title="Durée du boost">
-          <div className="grid grid-cols-3 gap-3">
+          <div className="flex gap-3 max-w-sm">
             {BOOST_DURATIONS.map(d => {
               const price = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[d] ?? 0), 0);
               return (
                 <button key={d} type="button" onClick={() => setBoostDays(d)}
-                  className={`flex flex-col items-center py-6 rounded-xl border-2 transition-all ${
+                  className={`flex-1 flex flex-col items-center py-6 rounded-xl border-2 transition-all ${
                     boostDays === d ? 'border-foreground bg-foreground text-white' : 'border-gray-200 text-muted-foreground hover:border-gray-400 hover:bg-gray-50'
                   }`}>
                   <span className="text-2xl font-bold leading-tight">{d}</span>

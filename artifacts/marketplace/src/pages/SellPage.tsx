@@ -2120,7 +2120,7 @@ export default function SellPage() {
                     {/* Duration grid */}
                     <div className="mt-5 pt-5 border-t border-gray-200">
                       <p className="font-semibold text-foreground text-sm mb-3">Durée du boost</p>
-                      <div className="grid grid-cols-3 gap-3">
+                      <div className="flex gap-3 max-w-sm">
                         {BOOST_DURATIONS.map(d => {
                           const price      = Array.from(boostTypes).reduce((s, t) => s + (BOOST_PRICES[t]?.[d] ?? 0), 0);
                           const unavailable = d > formData.durationDays;
@@ -2128,7 +2128,7 @@ export default function SellPage() {
                             <button key={d} type="button"
                               onClick={() => !unavailable && setBoostDays(d)}
                               disabled={unavailable}
-                              className={`flex flex-col items-center py-6 rounded-xl border-2 transition-all ${
+                              className={`flex-1 flex flex-col items-center py-6 rounded-xl border-2 transition-all ${
                                 unavailable
                                   ? 'border-gray-200 bg-gray-50 text-gray-300 cursor-not-allowed opacity-50'
                                   : boostDays === d
