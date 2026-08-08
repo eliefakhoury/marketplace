@@ -1320,14 +1320,25 @@ export default function SellPage() {
                             </span>
                           </button>
                         ) : images.length > wizardSlot ? (
-                          <button
-                            type="button"
-                            onClick={() => wizardImageInputRef.current?.click()}
-                            className="flex-1 min-h-[110px] border-2 border-dashed border-green-300 hover:border-green-400 rounded-xl flex flex-col items-center justify-center gap-2 py-6 transition-colors hover:bg-green-50 group"
-                          >
-                            <CheckCircle2 className="w-8 h-8 text-green-500" />
-                            <span className="text-sm font-medium text-gray-600">Photo ajoutée · remplacer</span>
-                          </button>
+                          <div className="flex flex-col gap-2 flex-1">
+                            <label className="relative flex-1 border-2 border-dashed border-green-300 hover:border-green-400 rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors hover:bg-green-50 group cursor-pointer">
+                              <input type="file" accept="image/*" capture="environment" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleWizardImagePick} />
+                              <div className="w-11 h-11 rounded-full bg-green-100 group-hover:bg-green-200 transition-colors flex items-center justify-center">
+                                <Camera className="w-5 h-5 text-green-600 group-hover:text-green-700 transition-colors" />
+                              </div>
+                              <span className="text-[11px] font-medium text-green-700 group-hover:text-green-800 transition-colors">Reprendre la photo</span>
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => wizardImageInputRef.current?.click()}
+                              className="flex-1 border-2 border-dashed border-green-300 hover:border-green-400 rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors hover:bg-green-50 group"
+                            >
+                              <div className="w-11 h-11 rounded-full bg-green-100 group-hover:bg-green-200 transition-colors flex items-center justify-center">
+                                <ImageIcon className="w-5 h-5 text-green-600 group-hover:text-green-700 transition-colors" />
+                              </div>
+                              <span className="text-[11px] font-medium text-green-700 group-hover:text-green-800 transition-colors">Choisir depuis la galerie</span>
+                            </button>
+                          </div>
                         ) : (
                           <div className="flex flex-col gap-2 flex-1">
                             {/* Camera — label wraps input directly so iOS opens camera without a file-picker sheet */}
