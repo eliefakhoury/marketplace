@@ -43,8 +43,7 @@ export default function ListingDetailPage() {
       const conv = await startConversation.mutateAsync({ data: { listingId: listing.id } });
       setLocation(`/messages/${conv.id}`);
     } catch (err: any) {
-      const body = await err?.response?.json?.().catch(() => null);
-      if (body?.code === 'IDENTITY_NOT_VERIFIED') { setShowVerifGate(true); return; }
+      if (err?.data?.code === 'IDENTITY_NOT_VERIFIED') { setShowVerifGate(true); return; }
       toast({ title: 'Erreur', description: "Impossible d'ouvrir la conversation", variant: 'destructive' });
     }
   };
@@ -72,8 +71,7 @@ export default function ListingDetailPage() {
       );
     } catch (err: any) {
       setCallingConvId(null);
-      const body = await err?.response?.json?.().catch(() => null);
-      if (body?.code === 'IDENTITY_NOT_VERIFIED') { setShowVerifGate(true); return; }
+      if (err?.data?.code === 'IDENTITY_NOT_VERIFIED') { setShowVerifGate(true); return; }
       toast({ title: 'Appel masqué', description: 'Service temporairement indisponible.' });
     }
   };
