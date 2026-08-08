@@ -1642,7 +1642,12 @@ export default function SellPage() {
 
         {/* ══ STEP 5 — SERVICES ════════════════════════════════════════ */}
         {step === 5 && (
-          <div className="space-y-4">
+          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-100">
+              <h3 className="font-semibold text-base">Services</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">Sélectionnez les services qui vous conviennent</p>
+            </div>
+            <div className="p-6 space-y-4">
             {(() => {
               const today = new Date();
               const minD = new Date(today); minD.setDate(today.getDate() + 1);
@@ -2015,6 +2020,7 @@ export default function SellPage() {
                 />
               </div>
             </div>}
+            </div>
           </div>
         )}
 
