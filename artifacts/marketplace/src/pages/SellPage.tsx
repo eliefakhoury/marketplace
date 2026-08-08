@@ -75,7 +75,7 @@ const PHOTO_SLOTS: { label: string; kind: SlotKind; hint: string }[] = [
   // — Interior —
   { label: 'Tableau de bord',    kind: 'dashboard',           hint: "Depuis le siège conducteur, cadrez tout le tableau de bord. Le compteur, l'écran central et les commandes doivent être lisibles." },
   { label: 'Habitacle',          kind: 'interior',            hint: "Depuis la porte conducteur ouverte, montrez l'habitacle complet — sièges, moquette et planche de bord. Allumez le plafonnier si besoin." },
-  { label: 'Intérieur avant',    kind: 'interior-front',      hint: "Depuis les sièges arrière, photographiez les sièges avant pour montrer leur état, leur finition et l'espace disponible." },
+  { label: 'Intérieur avant',    kind: 'interior-front',      hint: "Ouvrez la portière avant. Depuis l'extérieur ou le seuil de porte, photographiez les sièges avant pour montrer leur état et leur finition." },
   { label: 'Intérieur arrière',  kind: 'interior-rear',       hint: "Ouvrez la porte arrière. Montrez la banquette entière — état du tissu ou cuir, espace aux jambes et propreté de la moquette." },
 ];
 
