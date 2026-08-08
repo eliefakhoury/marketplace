@@ -1531,11 +1531,9 @@ export default function SellToDealerPage() {
                           }
                         }}
                         className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
-                          wantsVehicleCheck === true && inspectionConfirmed && inspectionDate && inspectionTime
-                            ? 'border-foreground bg-foreground text-white hover:opacity-80'
-                            : wantsVehicleCheck === true
+                          wantsVehicleCheck === true
                             ? 'border-foreground bg-foreground text-white'
-                            : 'border-gray-800 bg-gray-800 text-white hover:bg-gray-700 hover:border-gray-700'
+                            : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400 hover:bg-gray-100'
                         }`}>
                         {wantsVehicleCheck === true && inspectionConfirmed && inspectionDate && inspectionTime ? 'Modifier' : 'Oui, ajouter'}
                       </button>
@@ -1545,7 +1543,7 @@ export default function SellToDealerPage() {
                           className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
                             wantsVehicleCheck === false
                               ? 'border-foreground bg-foreground text-white'
-                              : 'border-gray-800 bg-gray-800 text-white hover:bg-gray-700 hover:border-gray-700'
+                              : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400 hover:bg-gray-100'
                           }`}>
                           Non merci
                         </button>
@@ -1698,12 +1696,12 @@ export default function SellToDealerPage() {
                   <div className="flex gap-3">
                     <button type="button"
                       onClick={() => { setWantsManagedService(true); setWantsVehicleCheck(true); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); setOriginalInspectionDate(''); setOriginalInspectionTime(''); }}
-                      className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${wantsManagedService === true ? 'border-foreground bg-foreground text-white' : 'border-gray-800 bg-gray-800 text-white hover:bg-gray-700 hover:border-gray-700'}`}>
+                      className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${wantsManagedService === true ? 'border-foreground bg-foreground text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400 hover:bg-gray-100'}`}>
                       Accepter
                     </button>
                     <button type="button"
                       onClick={() => { setWantsManagedService(false); setWantsVehicleCheck(false); setInspectionDate(''); setInspectionTime(''); setAvailableSlots([]); setInspectionConfirmed(false); setOriginalInspectionDate(''); setOriginalInspectionTime(''); }}
-                      className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${wantsManagedService === false ? 'border-foreground bg-foreground text-white' : 'border-gray-800 bg-gray-800 text-white hover:bg-gray-700 hover:border-gray-700'}`}>
+                      className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${wantsManagedService === false ? 'border-foreground bg-foreground text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400 hover:bg-gray-100'}`}>
                       Non merci
                     </button>
                   </div>
