@@ -1162,13 +1162,6 @@ function Documentation() {
         </div>
       </div>
 
-      <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 flex items-start gap-3">
-        <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
-        <p className="text-sm text-amber-800">
-          Une fois signée, une procuration est <span className="font-semibold">définitive et ne peut pas être modifiée</span>.
-        </p>
-      </div>
-
       {loading ? (
         <div className="space-y-3">{[1,2].map(i => <div key={i} className="h-20 rounded-xl bg-gray-100 animate-pulse" />)}</div>
       ) : procurations.length === 0 ? (
