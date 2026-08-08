@@ -1310,19 +1310,125 @@ export default function SellToDealerPage() {
             </SectionCard>
 
             {/* Network broadcast card */}
-            <div className="rounded-2xl border-2 border-foreground bg-foreground text-white p-6 flex items-start gap-5">
-              <div className="w-11 h-11 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0 mt-0.5">
-                <Globe className="w-5 h-5 text-white" />
-              </div>
-              <div className="flex-1 min-w-0 space-y-1.5">
-                <p className="font-bold text-base leading-snug">Diffusion nationale — réseau AutoMoto</p>
-                <p className="text-sm text-white/75 leading-relaxed">
-                  Votre annonce sera partagée avec <span className="text-white font-semibold">+200 concessionnaires agréés</span> partout en Côte d'Ivoire, ainsi qu'avec nos <span className="text-white font-semibold">exportateurs partenaires</span> en Afrique de l'Ouest.
-                </p>
-              </div>
-              <div className="text-right flex-shrink-0">
-                <p className="text-2xl font-bold tabular-nums">{new Intl.NumberFormat('fr-FR').format(networkFee)}</p>
-                <p className="text-xs text-white/60 mt-0.5">FCFA</p>
+            <div className="rounded-2xl border-2 border-foreground bg-foreground text-white overflow-hidden">
+              <div className="flex flex-col lg:flex-row">
+                {/* Left — content */}
+                <div className="flex-1 p-8 space-y-6">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0">
+                      <Globe className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-xl leading-tight">Diffusion nationale — réseau AutoMoto</p>
+                      <p className="text-xs text-white/50 mt-0.5">Couverture complète, un seul paiement</p>
+                    </div>
+                  </div>
+
+                  <p className="text-sm text-white/75 leading-relaxed">
+                    Votre annonce sera partagée avec{' '}
+                    <span className="text-white font-semibold">+200 concessionnaires agréés</span>{' '}
+                    partout en Côte d'Ivoire, ainsi qu'avec nos{' '}
+                    <span className="text-white font-semibold">exportateurs partenaires</span>{' '}
+                    en Afrique de l'Ouest.
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    {([
+                      { label: 'Concessionnaires', value: '+200' },
+                      { label: 'Pays sous-région', value: '6' },
+                      { label: 'Durée de diffusion', value: '30 jours' },
+                      { label: 'Acheteurs potentiels', value: '+50 000' },
+                    ] as const).map(s => (
+                      <div key={s.label} className="rounded-xl bg-white/10 px-4 py-3">
+                        <p className="text-xl font-bold tabular-nums">{s.value}</p>
+                        <p className="text-xs text-white/50 mt-0.5">{s.label}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex items-end justify-between pt-3 border-t border-white/10">
+                    <p className="text-sm text-white/50">Forfait unique — diffusion immédiate</p>
+                    <div className="text-right">
+                      <p className="text-3xl font-bold tabular-nums">{new Intl.NumberFormat('fr-FR').format(networkFee)}</p>
+                      <p className="text-xs text-white/50 mt-0.5">FCFA</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right — West Africa dispatch diagram */}
+                <div className="lg:w-80 flex-shrink-0 bg-white/5 flex items-center justify-center p-6">
+                  <svg viewBox="0 0 280 240" className="w-full max-w-[280px]" aria-hidden="true">
+                    <defs>
+                      <radialGradient id="hubGlow" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stopColor="#ffffff" stopOpacity="0.3" />
+                        <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+                      </radialGradient>
+                    </defs>
+
+                    {/* Surrounding region — faint */}
+                    <ellipse cx="140" cy="120" rx="128" ry="108" fill="white" fillOpacity="0.03" stroke="white" strokeOpacity="0.06" strokeWidth="1" />
+
+                    {/* Ivory Coast outline */}
+                    <path
+                      d="M55,180 L50,160 L45,135 L48,105 L55,80 L65,58 L82,40 L108,30 L145,28 L175,33 L210,50 L218,78 L220,108 L215,135 L210,158 L215,178 L208,196 L185,206 L158,210 L128,208 L96,204 L75,196 L60,188 Z"
+                      fill="white" fillOpacity="0.08"
+                      stroke="white" strokeOpacity="0.25" strokeWidth="1.5"
+                    />
+
+                    {/* CI label */}
+                    <text x="130" y="122" textAnchor="middle" fill="white" fillOpacity="0.35" fontSize="9" fontWeight="600" letterSpacing="1.5">CÔTE D'IVOIRE</text>
+
+                    {/* Lines from hub to CI dealers */}
+                    {([
+                      [138, 118], [162, 90], [80, 192], [56, 130],
+                      [108, 128], [158, 44], [200, 128], [138, 158], [204, 84],
+                    ] as [number,number][]).map(([x, y], i) => (
+                      <line key={i} x1="206" y1="194" x2={x} y2={y}
+                        stroke="white" strokeOpacity="0.25" strokeWidth="1"
+                        strokeDasharray="3 3" />
+                    ))}
+
+                    {/* Lines from hub to sub-regional exporters */}
+                    {([
+                      [248, 168], [22, 155], [26, 108], [152, 10], [248, 112],
+                    ] as [number,number][]).map(([x, y], i) => (
+                      <line key={i} x1="206" y1="194" x2={x} y2={y}
+                        stroke="#60a5fa" strokeOpacity="0.4" strokeWidth="1"
+                        strokeDasharray="4 4" />
+                    ))}
+
+                    {/* CI dealer dots */}
+                    {([
+                      [138, 118], [162, 90], [80, 192], [56, 130],
+                      [108, 128], [158, 44], [200, 128], [138, 158], [204, 84],
+                    ] as [number,number][]).map(([x, y], i) => (
+                      <circle key={i} cx={x} cy={y} r="3.5" fill="white" fillOpacity="0.7" />
+                    ))}
+
+                    {/* Sub-regional exporter dots */}
+                    {([
+                      [248, 168], [22, 155], [26, 108], [152, 10], [248, 112],
+                    ] as [number,number][]).map(([x, y], i) => (
+                      <circle key={i} cx={x} cy={y} r="4" fill="#60a5fa" fillOpacity="0.8" />
+                    ))}
+
+                    {/* Hub glow */}
+                    <circle cx="206" cy="194" r="18" fill="url(#hubGlow)" />
+                    {/* Hub ring */}
+                    <circle cx="206" cy="194" r="8" fill="none" stroke="white" strokeOpacity="0.4" strokeWidth="1.5" />
+                    {/* Hub dot */}
+                    <circle cx="206" cy="194" r="5" fill="white" />
+
+                    {/* Hub label */}
+                    <text x="206" y="216" textAnchor="middle" fill="white" fillOpacity="0.7" fontSize="7.5" fontWeight="700">Abidjan</text>
+
+                    {/* Legend */}
+                    <circle cx="20" cy="224" r="3.5" fill="white" fillOpacity="0.7" />
+                    <text x="28" y="227" fill="white" fillOpacity="0.5" fontSize="7">Concessionnaires CI</text>
+                    <circle cx="130" cy="224" r="3.5" fill="#60a5fa" fillOpacity="0.8" />
+                    <text x="138" y="227" fill="white" fillOpacity="0.5" fontSize="7">Exportateurs sous-région</text>
+                  </svg>
+                </div>
               </div>
             </div>
 
