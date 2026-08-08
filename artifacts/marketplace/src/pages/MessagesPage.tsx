@@ -42,8 +42,9 @@ export default function MessagesPage() {
   const [draft, setDraft] = useState('');
   const [reportOpen, setReportOpen]   = useState(false);
   const [reportReason, setReportReason] = useState('');
-  const bottomRef = useRef<HTMLDivElement>(null);
-  const inputRef  = useRef<HTMLTextAreaElement>(null);
+  const bottomRef    = useRef<HTMLDivElement>(null);
+  const messagesRef  = useRef<HTMLDivElement>(null);
+  const inputRef     = useRef<HTMLTextAreaElement>(null);
 
   const activeConv = conversations.find((c: any) => c.id === activeId);
 
@@ -61,9 +62,10 @@ export default function MessagesPage() {
     }
   }, [activeId]);
 
-  // Scroll to bottom on new messages
+  // Scroll to bottom on new messages — scroll the inner container, not the page
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const el = messagesRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length]);
 
   const handleSend = async () => {
@@ -308,7 +310,7 @@ export default function MessagesPage() {
             </div>
 
             {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-1">
+            <div ref={messagesRef} className="flex-1 overflow-y-auto p-4 space-y-1">
               {(messages as any[]).map((msg: any, i: number) => {
                 const mine = msg.senderId === user?.id;
                 const nextMsg = (messages as any[])[i + 1];
