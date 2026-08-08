@@ -99,7 +99,7 @@ export default function ListingDetailPage() {
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-card rounded-2xl overflow-hidden border">
             <div className="aspect-[4/3] bg-muted relative">
-              <img src={images[activeIdx]} alt={listing.title} className="w-full h-full object-cover" />
+              <img src={images[activeIdx]} alt={listing.title} className="w-full h-full object-contain" />
             </div>
             {images.length > 1 && (
               <div className="flex gap-2 p-2 overflow-x-auto">
