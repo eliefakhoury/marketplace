@@ -73,11 +73,21 @@ function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: ()
 
 // ── Section card ─────────────────────────────────────────────────────────────
 function SectionCard({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
+  const m = title.match(/^([①②③④⑤⑥⑦⑧⑨⑩])\s*/);
+  const step = m?.[1] ?? null;
+  const label = m ? title.slice(m[0].length) : title;
   return (
     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
       <div className="px-6 py-5 border-b border-gray-100">
-        <h3 className="font-semibold text-base">{title}</h3>
-        {subtitle && <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>}
+        <div className="flex items-center gap-2.5">
+          {step && (
+            <span className="w-5 h-5 rounded-full bg-foreground text-white text-[10px] font-bold flex items-center justify-center flex-shrink-0">
+              {step}
+            </span>
+          )}
+          <h3 className="font-semibold text-base">{label}</h3>
+        </div>
+        {subtitle && <p className="text-xs text-muted-foreground mt-0.5 ml-7">{subtitle}</p>}
       </div>
       <div className="p-6">{children}</div>
     </div>

@@ -31,10 +31,20 @@ const BOOST_PRICES: Record<string, Record<number, number>> = {
 };
 
 function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
+  const m = title.match(/^([①②③④⑤⑥⑦⑧⑨⑩])\s*/);
+  const step = m?.[1] ?? null;
+  const label = m ? title.slice(m[0].length) : title;
   return (
     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
       <div className="px-6 py-4 border-b border-gray-100">
-        <h3 className="font-semibold text-foreground">{title}</h3>
+        <div className="flex items-center gap-2.5">
+          {step && (
+            <span className="w-5 h-5 rounded-full bg-foreground text-white text-[10px] font-bold flex items-center justify-center flex-shrink-0">
+              {step}
+            </span>
+          )}
+          <h3 className="font-semibold text-foreground">{label}</h3>
+        </div>
       </div>
       <div className="px-6 py-5">{children}</div>
     </div>
