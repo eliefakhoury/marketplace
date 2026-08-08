@@ -1965,7 +1965,7 @@ function Parametres() {
   };
 
   return (
-    <div className="max-w-md space-y-8">
+    <div className="space-y-8">
 
       {/* Identity verification */}
       <div className="space-y-3">
