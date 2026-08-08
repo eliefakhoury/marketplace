@@ -1329,7 +1329,7 @@ export default function SellToDealerPage() {
                     <span className="text-foreground font-semibold">+200 concessionnaires agréés</span>{' '}
                     partout en Côte d'Ivoire, ainsi qu'avec nos{' '}
                     <span className="text-foreground font-semibold">exportateurs partenaires</span>{' '}
-                    en Afrique de l'Ouest.
+                    en Afrique de l'Ouest. Chaque concessionnaire recevra votre annonce et pourra vous soumettre une offre — libre à vous de l'accepter ou de la refuser.
                   </p>
 
                   <div className="grid grid-cols-2 gap-3">
