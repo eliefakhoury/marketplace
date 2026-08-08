@@ -20,6 +20,7 @@ export default function ListingDetailPage() {
   const initiateCall = useInitiateCall();
   const [callingConvId, setCallingConvId] = useState<number | null>(null);
   const [activeIdx, setActiveIdx] = useState(0);
+  const [showVerifGate, setShowVerifGate] = useState(false);
 
   useEffect(() => {
     if (id) incrementView.mutate({ listingId: Number(id) });
@@ -37,6 +38,7 @@ export default function ListingDetailPage() {
 
   const handleContact = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
+    if (!user?.identityVerifiedAt) { setShowVerifGate(true); return; }
     try {
       const conv = await startConversation.mutateAsync({ data: { listingId: listing.id } });
       setLocation(`/messages/${conv.id}`);
@@ -47,6 +49,7 @@ export default function ListingDetailPage() {
 
   const handleCall = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
+    if (!user?.identityVerifiedAt) { setShowVerifGate(true); return; }
     try {
       const conv = await startConversation.mutateAsync({ data: { listingId: listing.id } });
       setCallingConvId(conv.id);
@@ -84,7 +87,7 @@ export default function ListingDetailPage() {
     'AutoMoto Côte d\'Ivoire',
   ].filter(Boolean).join(' · ');
 
-  return (
+  return (<>
     <div className="container mx-auto px-4 py-5 sm:py-8">
       <SeoHead
         title={listing.title}
@@ -195,28 +198,6 @@ export default function ListingDetailPage() {
               </div>
             ) : isOwner ? (
               <p className="text-sm text-center text-muted-foreground py-2">C'est votre annonce</p>
-            ) : !user?.identityVerifiedAt ? (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3">
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0 mt-0.5">
-                    <svg className="w-4 h-4 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-                    </svg>
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-amber-900">Identité non vérifiée</p>
-                    <p className="text-xs text-amber-700 mt-0.5 leading-relaxed">
-                      Vérifiez votre identité pour contacter ce vendeur et consulter ses coordonnées.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setLocation('/account?tab=parametres')}
-                  className="w-full py-2.5 rounded-lg bg-amber-600 text-white text-sm font-semibold hover:bg-amber-700 transition-colors"
-                >
-                  Vérifier mon identité
-                </button>
-              </div>
             ) : (
               <div className="space-y-3">
                 <Button
@@ -279,5 +260,49 @@ export default function ListingDetailPage() {
 
       </div>
     </div>
-  );
+
+    {/* ── Identity verification gate overlay ───────────────────────────── */}
+    {showVerifGate && (
+      <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-4">
+        <div className="w-full max-w-lg bg-white rounded-2xl shadow-xl border border-border p-10 text-center space-y-5">
+          <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto">
+            <svg className="w-8 h-8 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+            </svg>
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-gray-900">Vérification d'identité requise</h2>
+            <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+              Pour contacter un vendeur, vous devez d'abord vérifier votre identité. Cela garantit la sécurité des transactions pour tous les utilisateurs.
+            </p>
+          </div>
+          <div className="text-left rounded-xl border border-border p-4 space-y-2 bg-gray-50">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">CE QU'IL VOUS FAUT</p>
+            {['Un selfie en temps réel', 'Votre carte nationale d\'identité'].map(item => (
+              <div key={item} className="flex items-center gap-2 text-sm text-gray-700">
+                <svg className="w-4 h-4 text-green-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                </svg>
+                {item}
+              </div>
+            ))}
+          </div>
+          <div className="space-y-2 pt-1">
+            <button
+              onClick={() => setLocation('/account?tab=parametres')}
+              className="w-full py-3 rounded-xl bg-accent text-accent-foreground font-semibold text-sm hover:bg-accent/90 transition-colors"
+            >
+              Vérifier mon identité
+            </button>
+            <button
+              onClick={() => setShowVerifGate(false)}
+              className="w-full py-2.5 rounded-xl border border-border text-sm text-muted-foreground hover:bg-gray-50 transition-colors"
+            >
+              Retour
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+  </>);
 }
