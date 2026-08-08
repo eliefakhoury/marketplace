@@ -4,6 +4,7 @@ import SeoHead from '@/components/SeoHead';
 import { useGetListing, useIncrementListingView, useStartConversation, useInitiateCall } from '@workspace/api-client-react';
 import { useAuth } from '@/hooks/useAuth';
 import PriceDisplay from '@/components/PriceDisplay';
+import VerificationRequiredGate from '@/components/VerificationRequiredGate';
 import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -35,6 +36,10 @@ export default function ListingDetailPage() {
 
   const images = listing.images?.length ? listing.images : ['https://placehold.co/800x600/eeeeee/aaaaaa?text=Pas+d%27image'];
   const isOwner = isAuthenticated && user?.id === listing.userId;
+
+  if (isAuthenticated && !isOwner && (!user?.identityVerifiedAt || showVerifGate)) {
+    return <VerificationRequiredGate onBack={() => { setShowVerifGate(false); window.history.back(); }} />;
+  }
 
   const handleContact = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
