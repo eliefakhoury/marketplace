@@ -1213,7 +1213,7 @@ export default function SellPage() {
                   <div className="space-y-5">
                     {/* Progress bar */}
                     <div>
-                      <div className="flex justify-end items-center mb-2">
+                      <div className="flex justify-start items-center mb-2">
                         <span className="text-xs text-gray-400">Étape {wizardSlot + 1} / {totalSteps}</span>
                       </div>
                       <div className="flex gap-0.5">
