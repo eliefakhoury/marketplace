@@ -1309,6 +1309,142 @@ function Documentation() {
   );
 }
 
+// ── Live selfie capture (getUserMedia, front camera only) ─────────────────────
+function SelfieCaptureWidget({ onCapture }: { onCapture: (dataUrl: string) => void }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+
+  const stopCamera = () => {
+    streamRef.current?.getTracks().forEach(t => t.stop());
+    streamRef.current = null;
+  };
+
+  const startCamera = useCallback(async () => {
+    setCameraError(null);
+    setCameraReady(false);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.onloadedmetadata = () => setCameraReady(true);
+      }
+    } catch {
+      setCameraError("Caméra inaccessible. Autorisez l'accès à la caméra dans les paramètres de votre navigateur.");
+    }
+  }, []);
+
+  useEffect(() => {
+    startCamera();
+    return () => stopCamera();
+  }, [startCamera]);
+
+  const capture = () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas) return;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    // Draw real (unmirrored) frame — correct orientation for biometric API
+    canvas.getContext('2d')!.drawImage(video, 0, 0);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+    stopCamera();
+    setPreview(dataUrl);
+  };
+
+  const retake = () => {
+    setPreview(null);
+    startCamera();
+  };
+
+  // Captured — confirm or retake
+  if (preview) {
+    return (
+      <div className="rounded-xl border border-gray-200 overflow-hidden">
+        {/* Mirror preview so it looks identical to the live feed */}
+        <img src={preview} alt="Selfie" className="w-full h-56 object-cover" style={{ transform: 'scaleX(-1)' }} />
+        <div className="flex gap-2 p-3 bg-gray-50">
+          <Button variant="outline" size="sm" className="flex-1" onClick={retake}>
+            <Camera className="w-3.5 h-3.5 mr-1.5" /> Reprendre
+          </Button>
+          <Button size="sm" className="flex-1 bg-[#040e24] text-white" onClick={() => { onCapture(preview); }}>
+            <CheckCircle className="w-3.5 h-3.5 mr-1.5" /> Utiliser cette photo
+          </Button>
+        </div>
+        <canvas ref={canvasRef} className="hidden" />
+      </div>
+    );
+  }
+
+  // Camera error
+  if (cameraError) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center space-y-3">
+        <AlertCircle className="w-8 h-8 text-red-400 mx-auto" />
+        <p className="text-sm text-red-700 leading-relaxed">{cameraError}</p>
+        <Button variant="outline" size="sm" onClick={startCamera}>Réessayer</Button>
+      </div>
+    );
+  }
+
+  // Live viewfinder
+  return (
+    <div className="rounded-xl border border-gray-200 overflow-hidden bg-black">
+      {/* Loading spinner while stream initialises */}
+      {!cameraReady && (
+        <div className="h-56 flex flex-col items-center justify-center gap-2">
+          <Loader2 className="w-6 h-6 text-white/50 animate-spin" />
+          <p className="text-xs text-white/40">Activation de la caméra…</p>
+        </div>
+      )}
+
+      <div className={cameraReady ? 'relative' : 'hidden'}>
+        {/* Mirror video for natural selfie feel */}
+        <video
+          ref={videoRef}
+          autoPlay
+          playsInline
+          muted
+          className="w-full h-56 object-cover"
+          style={{ transform: 'scaleX(-1)' }}
+        />
+        {/* Oval face guide */}
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div className="w-32 h-40 rounded-full border-2 border-white/50 border-dashed" />
+        </div>
+        {/* Hint label */}
+        <div className="absolute top-3 inset-x-0 flex justify-center pointer-events-none">
+          <span className="text-[11px] text-white/90 bg-black/50 px-3 py-1 rounded-full">
+            Centrez votre visage dans le cadre
+          </span>
+        </div>
+      </div>
+
+      {/* Shutter button */}
+      {cameraReady && (
+        <div className="flex justify-center py-4 bg-black/80">
+          <button
+            type="button"
+            onClick={capture}
+            aria-label="Prendre la photo"
+            className="w-16 h-16 rounded-full border-4 border-white/70 bg-white/10 flex items-center justify-center hover:bg-white/20 active:scale-90 transition-all"
+          >
+            <div className="w-11 h-11 rounded-full bg-white" />
+          </button>
+        </div>
+      )}
+
+      <canvas ref={canvasRef} className="hidden" />
+    </div>
+  );
+}
+
 // ── Identity verification section (used inside Paramètres) ───────────────────
 type VerifStatus = {
   configured: boolean;
@@ -1332,7 +1468,6 @@ function VerificationSection() {
   const [carteGrise, setCarteGrise] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<any>(null);
-  const selfieRef = useRef<HTMLInputElement>(null);
   const idRef = useRef<HTMLInputElement>(null);
   const cgRef = useRef<HTMLInputElement>(null);
 
@@ -1570,11 +1705,22 @@ function VerificationSection() {
                       </p>
                       <p className="text-xs text-muted-foreground mt-0.5">Photo de votre visage bien éclairée, sans lunettes ni chapeau.</p>
                     </div>
-                    <CaptureCard
-                      title="Selfie" hint="Prenez une photo de face" icon={ScanFace}
-                      value={selfie} inputRef={selfieRef} capture="user"
-                      onCapture={e => handleFile(e, setSelfie)} onClear={() => setSelfie(null)}
-                    />
+                    {selfie ? (
+                      /* Confirmed capture — show frozen preview with retake option */
+                      <div className="rounded-xl border border-emerald-200 overflow-hidden">
+                        <img src={selfie} alt="Selfie" className="w-full h-56 object-cover" style={{ transform: 'scaleX(-1)' }} />
+                        <div className="flex items-center justify-between px-4 py-2.5 bg-emerald-50">
+                          <p className="text-xs text-emerald-700 font-medium flex items-center gap-1.5">
+                            <CheckCircle className="w-3.5 h-3.5" /> Selfie enregistré
+                          </p>
+                          <button onClick={() => setSelfie(null)} className="text-xs text-gray-500 underline hover:text-gray-700">
+                            Reprendre
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <SelfieCaptureWidget onCapture={setSelfie} />
+                    )}
                     <Button className="w-full bg-[#040e24] text-white" disabled={!selfie} onClick={() => setStep('id')}>
                       Continuer
                     </Button>
