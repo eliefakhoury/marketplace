@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, and } from "drizzle-orm";
-import { db, usersTable, listingsTable, deviceTokensTable, blocksTable, reportsTable } from "@workspace/db";
+import { eq, and, gt } from "drizzle-orm";
+import { db, usersTable, listingsTable, deviceTokensTable, blocksTable, reportsTable, otpSessionsTable } from "@workspace/db";
 import { UpdateMeBody } from "@workspace/api-zod";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 import { checkMobileNameMatch } from "../lib/mobileRegistry";
@@ -86,6 +86,64 @@ router.post("/users/me/verify-name", requireAuth, async (req, res): Promise<void
     registeredName: result.registeredName ?? null,
     skipped: result.skipped ?? false,
   });
+});
+
+// POST /users/me/change-name ──────────────────────────────────────────────────
+// OTP-gated name change: sends code to the user's own phone, verifies it, then
+// updates the name and re-runs the mobile-registry cross-check.
+router.post("/users/me/change-name", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const { otp, newName } = req.body as { otp?: string; newName?: string };
+
+  const name = String(newName ?? "").trim();
+  if (!name) {
+    res.status(400).json({ error: "newName est requis" });
+    return;
+  }
+  if (!otp || otp.trim().length < 4) {
+    res.status(400).json({ error: "otp est requis" });
+    return;
+  }
+
+  // Validate OTP against the user's own phone
+  const now = new Date();
+  const [otpRecord] = await db
+    .select()
+    .from(otpSessionsTable)
+    .where(
+      and(
+        eq(otpSessionsTable.phone, user.phone),
+        eq(otpSessionsTable.otp, otp.trim()),
+        gt(otpSessionsTable.expiresAt, now),
+      )
+    )
+    .limit(1);
+
+  if (!otpRecord) {
+    res.status(401).json({ error: "Code invalide ou expiré. Veuillez réessayer." });
+    return;
+  }
+
+  // Consume OTP
+  await db.delete(otpSessionsTable).where(eq(otpSessionsTable.id, otpRecord.id));
+
+  // Update name
+  await db.update(usersTable).set({ name }).where(eq(usersTable.id, user.id));
+
+  // Re-run mobile registry check (non-blocking)
+  const result = await checkMobileNameMatch(user.phone, name);
+  try {
+    await db.update(usersTable).set({
+      phoneNameMatched: result.skipped ? null : result.matched,
+      phoneNameCheckedAt: result.skipped ? null : new Date(),
+      phoneRegisteredName: result.registeredName ?? null,
+    }).where(eq(usersTable.id, user.id));
+  } catch (err) {
+    logger.warn({ err, userId: user.id }, "Failed to persist mobile name check after name change");
+  }
+
+  logger.info({ userId: user.id, newName: name }, "User changed name via OTP verification");
+  res.json({ success: true, name });
 });
 
 // GET /users/:userId/listings
