@@ -2044,19 +2044,19 @@ export default function SellPage() {
                 <button
                   type="button"
                   onClick={() => setBoostEnabled(v => !v)}
-                  className={`flex-1 p-8 text-left flex flex-col justify-center gap-5 transition-colors ${boostEnabled ? 'bg-accent/5' : 'bg-white hover:bg-gray-50'}`}
+                  className={`flex-1 p-8 text-left flex flex-col justify-center gap-5 transition-colors ${boostEnabled ? 'bg-gray-50' : 'bg-white hover:bg-gray-50'}`}
                 >
                   <div className="flex items-center gap-4">
-                    <div className={`w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 transition-colors ${boostEnabled ? 'bg-accent' : 'bg-gray-100'}`}>
-                      <Zap className={`w-5 h-5 ${boostEnabled ? 'text-accent-foreground' : 'text-gray-400'}`} />
+                    <div className={`w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 transition-colors ${boostEnabled ? 'bg-gray-800' : 'bg-gray-100'}`}>
+                      <Zap className={`w-5 h-5 ${boostEnabled ? 'text-white' : 'text-gray-400'}`} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className={`font-semibold ${boostEnabled ? 'text-accent' : 'text-foreground'}`}>
+                      <p className={`font-semibold ${boostEnabled ? 'text-foreground' : 'text-foreground'}`}>
                         Booster mon annonce <span className="text-xs font-normal text-muted-foreground ml-1">— facultatif</span>
                       </p>
                       <p className="text-sm text-muted-foreground mt-0.5">Obtenez plus de vues grâce à une mise en avant payante.</p>
                     </div>
-                    <div className={`w-11 h-6 rounded-full flex-shrink-0 relative transition-colors ${boostEnabled ? 'bg-accent' : 'bg-gray-300'}`}>
+                    <div className={`w-11 h-6 rounded-full flex-shrink-0 relative transition-colors ${boostEnabled ? 'bg-gray-800' : 'bg-gray-300'}`}>
                       <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow-md transition-transform ${boostEnabled ? 'translate-x-5.5' : 'translate-x-0.5'}`} />
                     </div>
                   </div>
@@ -2074,10 +2074,10 @@ export default function SellPage() {
                         return (
                           <button key={opt.key} type="button" onClick={() => toggleBoostType(opt.key)}
                             className={`w-full text-left flex items-start gap-3 p-4 rounded-xl border-2 transition-all ${
-                              isSelected ? 'border-accent bg-accent/5' : 'border-gray-200 hover:border-accent/40'
+                              isSelected ? 'border-gray-800 bg-gray-50' : 'border-gray-200 hover:border-gray-400 hover:bg-gray-100'
                             }`}>
                             <div className={`w-5 h-5 mt-0.5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
-                              isSelected ? 'bg-accent border-accent' : 'border-gray-300'
+                              isSelected ? 'bg-gray-800 border-gray-800' : 'border-gray-300'
                             }`}>
                               {isSelected && (
                                 <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 10 8">
@@ -2090,8 +2090,8 @@ export default function SellPage() {
                             </div>
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center justify-between gap-2">
-                                <span className={`font-semibold ${isSelected ? 'text-accent' : ''}`}>{opt.label}</span>
-                                <span className={`text-sm font-bold flex-shrink-0 ${isSelected ? 'text-accent' : 'text-muted-foreground'}`}>
+                                <span className={`font-semibold ${isSelected ? 'text-foreground' : ''}`}>{opt.label}</span>
+                                <span className={`text-sm font-bold flex-shrink-0 ${isSelected ? 'text-foreground' : 'text-muted-foreground'}`}>
                                   {new Intl.NumberFormat('fr-FR').format(BOOST_PRICES[opt.key][boostDays])} FCFA
                                 </span>
                               </div>
@@ -2121,7 +2121,7 @@ export default function SellPage() {
                             }`}>
                             <span className="text-2xl font-bold leading-tight">{d}</span>
                             <span className="text-sm">jours</span>
-                            <span className={`text-xs mt-1 font-semibold ${boostDays === d && !unavailable ? 'text-accent/80' : 'text-muted-foreground'}`}>
+                            <span className={`text-xs mt-1 font-semibold ${boostDays === d && !unavailable ? 'text-white/80' : 'text-muted-foreground'}`}>
                               {unavailable ? 'Non disponible' : `${new Intl.NumberFormat('fr-FR').format(price)} FCFA`}
                             </span>
                           </button>

@@ -151,10 +151,10 @@ export default function BoostPage() {
               return (
                 <button key={opt.key} type="button" onClick={() => toggleBoostType(opt.key)}
                   className={`w-full text-left flex items-start gap-3 p-4 rounded-xl border-2 transition-all ${
-                    isSelected ? 'border-accent bg-accent/5' : 'border-gray-200 hover:border-accent/40'
+                    isSelected ? 'border-gray-800 bg-gray-50' : 'border-gray-200 hover:border-gray-400 hover:bg-gray-100'
                   }`}>
                   <div className={`w-5 h-5 mt-0.5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
-                    isSelected ? 'bg-accent border-accent' : 'border-gray-300'
+                    isSelected ? 'bg-gray-800 border-gray-800' : 'border-gray-300'
                   }`}>
                     {isSelected && (
                       <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 10 8">
@@ -167,8 +167,8 @@ export default function BoostPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <span className={`font-semibold ${isSelected ? 'text-accent' : ''}`}>{opt.label}</span>
-                      <span className={`text-sm font-bold flex-shrink-0 ${isSelected ? 'text-accent' : 'text-muted-foreground'}`}>
+                      <span className={`font-semibold ${isSelected ? 'text-foreground' : ''}`}>{opt.label}</span>
+                      <span className={`text-sm font-bold flex-shrink-0 ${isSelected ? 'text-foreground' : 'text-muted-foreground'}`}>
                         {new Intl.NumberFormat('fr-FR').format(boostDays ? BOOST_PRICES[opt.key][boostDays] : 0)} FCFA
                       </span>
                     </div>
