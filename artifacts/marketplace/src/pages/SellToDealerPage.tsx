@@ -432,13 +432,19 @@ export default function SellToDealerPage() {
 
   const { mutate: initiateMobileMoney, isPending: paymentPending } = useInitiateMobileMoneyPayment();
 
-  // Flat network broadcast fee from admin settings (default 100 000 FCFA)
-  const { data: natPriceData } = useGetSiteSetting('dealer_radius_national_price', { query: { retry: false } as any });
+  // Flat network broadcast fee + card content from admin settings
+  const { data: natPriceData }    = useGetSiteSetting('dealer_radius_national_price',      { query: { retry: false } as any });
+  const { data: networkDescData } = useGetSiteSetting('dealer_network_card_description',   { query: { retry: false } as any });
+  const { data: networkImgData }  = useGetSiteSetting('dealer_network_card_image',         { query: { retry: false } as any });
   const parseNum = (data: any, fallback: number) => {
     const v = data?.value ? parseInt(data.value, 10) : NaN;
     return isNaN(v) ? fallback : v;
   };
-  const networkFee = parseNum(natPriceData, 100_000);
+  const networkFee    = parseNum(natPriceData, 100_000);
+  const networkDesc   = (networkDescData as any)?.value || null;
+  const networkImgUrl = (networkImgData as any)?.value
+    ? `/api/storage/objects/${((networkImgData as any).value as string).replace(/^\/objects\//, '')}`
+    : null;
 
   // ── Step 5 — services settings ──────────────────────────────────────────────
   const { data: technicianCitiesData } = useGetSiteSetting('mechanic_technician_cities',  { query: { retry: false } as any });
@@ -1324,13 +1330,17 @@ export default function SellToDealerPage() {
                     </div>
                   </div>
 
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    Votre annonce sera partagée avec{' '}
-                    <span className="text-foreground font-semibold">+200 concessionnaires agréés</span>{' '}
-                    partout en Côte d'Ivoire, ainsi qu'avec nos{' '}
-                    <span className="text-foreground font-semibold">exportateurs partenaires</span>{' '}
-                    en Afrique de l'Ouest. Chaque concessionnaire recevra votre annonce et pourra vous soumettre une offre — libre à vous de l'accepter ou de la refuser.
-                  </p>
+                  {networkDesc ? (
+                    <p className="text-sm text-muted-foreground leading-relaxed">{networkDesc}</p>
+                  ) : (
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      Votre annonce sera partagée avec{' '}
+                      <span className="text-foreground font-semibold">+200 concessionnaires agréés</span>{' '}
+                      partout en Côte d'Ivoire, ainsi qu'avec nos{' '}
+                      <span className="text-foreground font-semibold">exportateurs partenaires</span>{' '}
+                      en Afrique de l'Ouest. Chaque concessionnaire recevra votre annonce et pourra vous soumettre une offre — libre à vous de l'accepter ou de la refuser.
+                    </p>
+                  )}
 
                   <div className="grid grid-cols-2 gap-3">
                     {([
@@ -1355,8 +1365,11 @@ export default function SellToDealerPage() {
                   </div>
                 </div>
 
-                {/* Right — West Africa dispatch diagram */}
+                {/* Right — admin image or fallback SVG diagram */}
                 <div className="lg:w-80 flex-shrink-0 bg-gray-50 border-t lg:border-t-0 lg:border-l border-gray-200 flex items-center justify-center p-6">
+                  {networkImgUrl ? (
+                    <img src={networkImgUrl} alt="Réseau concessionnaires AutoMoto" className="w-full h-full object-contain rounded-xl" />
+                  ) : (
                   <svg viewBox="0 0 280 240" className="w-full max-w-[280px]" aria-hidden="true">
                     <defs>
                       <radialGradient id="hubGlow" cx="50%" cy="50%" r="50%">
@@ -1428,6 +1441,7 @@ export default function SellToDealerPage() {
                     <circle cx="130" cy="224" r="3.5" fill="#60a5fa" fillOpacity="0.8" />
                     <text x="138" y="227" fill="white" fillOpacity="0.5" fontSize="7">Exportateurs sous-région</text>
                   </svg>
+                  )}
                 </div>
               </div>
             </div>
