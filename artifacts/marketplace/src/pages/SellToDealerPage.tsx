@@ -1310,25 +1310,25 @@ export default function SellToDealerPage() {
             </SectionCard>
 
             {/* Network broadcast card */}
-            <div className="rounded-2xl border-2 border-foreground bg-foreground text-white overflow-hidden">
+            <div className="rounded-2xl border-2 border-gray-200 bg-white overflow-hidden shadow-sm">
               <div className="flex flex-col lg:flex-row">
                 {/* Left — content */}
                 <div className="flex-1 p-8 space-y-6">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0">
-                      <Globe className="w-5 h-5 text-white" />
+                    <div className="w-10 h-10 rounded-full bg-foreground/10 flex items-center justify-center flex-shrink-0">
+                      <Globe className="w-5 h-5 text-foreground" />
                     </div>
                     <div>
-                      <p className="font-bold text-xl leading-tight">Diffusion nationale — réseau AutoMoto</p>
-                      <p className="text-xs text-white/50 mt-0.5">Couverture complète, un seul paiement</p>
+                      <p className="font-bold text-xl leading-tight text-foreground">Diffusion nationale — réseau AutoMoto</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Couverture complète, un seul paiement</p>
                     </div>
                   </div>
 
-                  <p className="text-sm text-white/75 leading-relaxed">
+                  <p className="text-sm text-muted-foreground leading-relaxed">
                     Votre annonce sera partagée avec{' '}
-                    <span className="text-white font-semibold">+200 concessionnaires agréés</span>{' '}
+                    <span className="text-foreground font-semibold">+200 concessionnaires agréés</span>{' '}
                     partout en Côte d'Ivoire, ainsi qu'avec nos{' '}
-                    <span className="text-white font-semibold">exportateurs partenaires</span>{' '}
+                    <span className="text-foreground font-semibold">exportateurs partenaires</span>{' '}
                     en Afrique de l'Ouest.
                   </p>
 
@@ -1339,24 +1339,24 @@ export default function SellToDealerPage() {
                       { label: 'Durée de diffusion', value: '30 jours' },
                       { label: 'Acheteurs potentiels', value: '+50 000' },
                     ] as const).map(s => (
-                      <div key={s.label} className="rounded-xl bg-white/10 px-4 py-3">
-                        <p className="text-xl font-bold tabular-nums">{s.value}</p>
-                        <p className="text-xs text-white/50 mt-0.5">{s.label}</p>
+                      <div key={s.label} className="rounded-xl bg-gray-50 border border-gray-100 px-4 py-3">
+                        <p className="text-xl font-bold tabular-nums text-foreground">{s.value}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{s.label}</p>
                       </div>
                     ))}
                   </div>
 
-                  <div className="flex items-end justify-between pt-3 border-t border-white/10">
-                    <p className="text-sm text-white/50">Forfait unique — diffusion immédiate</p>
+                  <div className="flex items-end justify-between pt-3 border-t border-gray-200">
+                    <p className="text-sm text-muted-foreground">Forfait unique — diffusion immédiate</p>
                     <div className="text-right">
-                      <p className="text-3xl font-bold tabular-nums">{new Intl.NumberFormat('fr-FR').format(networkFee)}</p>
-                      <p className="text-xs text-white/50 mt-0.5">FCFA</p>
+                      <p className="text-3xl font-bold tabular-nums text-foreground">{new Intl.NumberFormat('fr-FR').format(networkFee)}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">FCFA</p>
                     </div>
                   </div>
                 </div>
 
                 {/* Right — West Africa dispatch diagram */}
-                <div className="lg:w-80 flex-shrink-0 bg-white/5 flex items-center justify-center p-6">
+                <div className="lg:w-80 flex-shrink-0 bg-gray-50 border-t lg:border-t-0 lg:border-l border-gray-200 flex items-center justify-center p-6">
                   <svg viewBox="0 0 280 240" className="w-full max-w-[280px]" aria-hidden="true">
                     <defs>
                       <radialGradient id="hubGlow" cx="50%" cy="50%" r="50%">
