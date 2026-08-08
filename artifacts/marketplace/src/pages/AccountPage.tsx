@@ -2181,9 +2181,12 @@ export default function AccountPage() {
         duration: 8000,
       });
     }
-    // Clean all query params without a page reload
+    // Clean transient query params (boost_pending etc.) but keep ?tab so the
+    // tab sync effect doesn't fire with an empty search and reset to 'annonces'.
     if (window.location.search) {
-      window.history.replaceState({}, '', window.location.pathname);
+      const tab = params.get('tab');
+      const newSearch = tab ? `?tab=${encodeURIComponent(tab)}` : '';
+      window.history.replaceState({}, '', window.location.pathname + newSearch);
     }
   }, []);  // eslint-disable-line react-hooks/exhaustive-deps
   const { data: myListings } = useGetMyListings({ status: 'all' as any, limit: 1 });
