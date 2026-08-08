@@ -475,7 +475,7 @@ export default function DealerDashboardPage() {
 
       {/* ── Top bar ── */}
       <div className="bg-[#040e24] text-white">
-        <div className="max-w-[900px] mx-auto px-4 py-3 flex items-center gap-3">
+        <div className="max-w-[1200px] mx-auto px-4 py-3 flex items-center gap-3">
           <button
             onClick={() => window.history.back()}
             className="p-1.5 rounded-lg hover:bg-white/10 transition-colors focus:outline-none"
@@ -501,7 +501,7 @@ export default function DealerDashboardPage() {
         </div>
       </div>
 
-      <div className="max-w-[900px] mx-auto pb-16">
+      <div className="max-w-[1200px] mx-auto pb-16">
 
         {/* ── Dealer storefront section ── */}
         {hasDealer && (
