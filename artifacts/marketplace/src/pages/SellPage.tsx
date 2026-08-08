@@ -1594,12 +1594,12 @@ export default function SellPage() {
                   return (
                     <button key={days} type="button" onClick={() => setFormData(f => ({ ...f, durationDays: days }))}
                       className={`flex flex-col items-center py-3 px-1 rounded-xl border-2 transition-all ${
-                        selected ? 'border-accent bg-accent/5 text-accent' : 'border-gray-200 text-muted-foreground hover:border-gray-400 hover:bg-gray-50'
+                        selected ? 'border-gray-800 bg-gray-800 text-white' : 'border-gray-200 text-muted-foreground hover:border-gray-400 hover:bg-gray-50'
                       }`}>
                       <span className="text-lg font-bold leading-tight">{days}</span>
                       <span className="text-xs">jours</span>
                       {price !== undefined && (
-                        <span className={`text-[10px] mt-1 font-semibold ${selected ? 'text-accent' : 'text-muted-foreground'}`}>
+                        <span className={`text-[10px] mt-1 font-semibold ${selected ? 'text-white/80' : 'text-muted-foreground'}`}>
                           {price === 0 ? 'Gratuit' : new Intl.NumberFormat('fr-FR').format(price)}
                         </span>
                       )}

@@ -188,11 +188,11 @@ export default function BoostPage() {
               return (
                 <button key={d} type="button" onClick={() => setBoostDays(d)}
                   className={`flex flex-col items-center py-4 rounded-xl border-2 transition-all ${
-                    boostDays === d ? 'border-accent bg-accent/5 text-accent' : 'border-gray-200 text-muted-foreground hover:border-gray-400 hover:bg-gray-50'
+                    boostDays === d ? 'border-gray-800 bg-gray-800 text-white' : 'border-gray-200 text-muted-foreground hover:border-gray-400 hover:bg-gray-50'
                   }`}>
                   <span className="text-2xl font-bold leading-tight">{d}</span>
                   <span className="text-sm">jours</span>
-                  <span className={`text-xs mt-1 font-semibold ${boostDays === d ? 'text-accent/80' : 'text-muted-foreground'}`}>
+                  <span className={`text-xs mt-1 font-semibold ${boostDays === d ? 'text-white/80' : 'text-muted-foreground'}`}>
                     {new Intl.NumberFormat('fr-FR').format(price)} FCFA
                   </span>
                 </button>
