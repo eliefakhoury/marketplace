@@ -1409,6 +1409,36 @@ function SelfieCaptureWidget({ onCapture }, ref) {
     );
   }
 
+  // Idle — camera was closed without capturing; show re-open prompt
+  const [cameraOpen, setCameraOpen] = useState(true);
+
+  const closeCamera = () => {
+    stopCamera();
+    setCameraReady(false);
+    setCameraOpen(false);
+  };
+
+  if (!cameraOpen) {
+    return (
+      <div className="rounded-xl border border-gray-200 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => { setCameraOpen(true); startCamera(); }}
+          className="w-full flex flex-col items-center justify-center gap-3 py-10 bg-gray-50 hover:bg-gray-100 transition-colors"
+        >
+          <div className="w-12 h-12 rounded-full bg-[#040e24]/8 flex items-center justify-center">
+            <Camera className="w-6 h-6 text-[#040e24]/50" />
+          </div>
+          <div className="text-center">
+            <p className="text-sm font-semibold text-gray-800">Ouvrir la caméra</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Appuyez pour activer le selfie</p>
+          </div>
+        </button>
+        <canvas ref={canvasRef} className="hidden" />
+      </div>
+    );
+  }
+
   // Live viewfinder
   return (
     <div className="rounded-xl border border-gray-200 overflow-hidden bg-black">
@@ -1430,6 +1460,15 @@ function SelfieCaptureWidget({ onCapture }, ref) {
           className="w-full h-56 object-cover"
           style={{ transform: 'scaleX(-1)' }}
         />
+        {/* Close / terminate camera button */}
+        <button
+          type="button"
+          onClick={closeCamera}
+          aria-label="Fermer la caméra"
+          className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 flex items-center justify-center transition-colors"
+        >
+          <X className="w-4 h-4 text-white" />
+        </button>
         {/* Oval face guide */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div className="w-32 h-40 rounded-full border-2 border-white/50 border-dashed" />
