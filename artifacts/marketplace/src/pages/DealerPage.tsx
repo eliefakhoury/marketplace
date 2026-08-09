@@ -216,7 +216,7 @@ export default function DealerPage() {
   const qc = useQueryClient();
 
   const { data: dealer, isLoading: dealerLoading, isError: dealerError } = useGetDealer(dealerId);
-  const { data: listings, isLoading: listingsLoading, isError: listingsError } = useGetDealerListings(dealerId, {});
+  const { data: listings, isLoading: listingsLoading, isError: listingsError } = useGetDealerListings(dealerId, { limit: 50 } as any);
   const { data: stats } = useGetDealerStats(dealerId, { query: { enabled: !!dealerId } });
   const { data: customPages = [] } = useQuery<any[]>({
     queryKey: ['dealerCustomPages', dealerId],
@@ -241,9 +241,12 @@ export default function DealerPage() {
   const [vehEngine,   setVehEngine]   = useState(''); // fuelType or 'ev'
   const [vehYear,     setVehYear]     = useState('');
   const [vehMaxPrice, setVehMaxPrice] = useState('');
-  const [vehPage,     setVehPage]     = useState(0);
+  const [vehPage,      setVehPage]      = useState(0);
+  const [annoncesPage, setAnnoncesPage] = useState(0);
   // Reset to page 0 whenever any filter changes
   useEffect(() => { setVehPage(0); }, [vehMake, vehType, vehEngine, vehYear, vehMaxPrice]);
+  // Reset annonces page when switching tabs
+  useEffect(() => { setAnnoncesPage(0); }, [tab]);
 
   // ── Listings carousel autoscroll (must be before early returns) ──
   const [showBooking, setShowBooking] = useState(false);
@@ -655,22 +658,37 @@ export default function DealerPage() {
               ) : (
                 <>
                   {(() => {
-                    const visibleItems = listingsLimit ? listings.items.slice(0, listingsLimit) : listings.items;
-                    const hasMore = listingsLimit != null && listings.items.length > listingsLimit;
+                    const allItems  = listings.items;
+                    const pageSize  = listingsLimit ?? allItems.length; // null = show all on one page
+                    const totalPages = pageSize > 0 ? Math.ceil(allItems.length / pageSize) : 1;
+                    const safePage  = Math.min(annoncesPage, Math.max(0, totalPages - 1));
+                    const pageItems = allItems.slice(safePage * pageSize, (safePage + 1) * pageSize);
                     return (
                       <>
                         <div className={listingsGridClass}>
-                          {visibleItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} />)}
+                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} />)}
                         </div>
-                        {hasMore && (
-                          <div className="mt-5 text-center">
-                            <a
-                              href={`/dealers/${dealerId}?tab=annonces`}
-                              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors"
-                              style={brandPrimary ? { borderColor: brandPrimary + '60', color: brandPrimary } : undefined}
+                        {totalPages > 1 && (
+                          <div className="mt-6 flex items-center justify-center gap-3">
+                            <button
+                              onClick={() => setAnnoncesPage(p => Math.max(0, p - 1))}
+                              disabled={safePage === 0}
+                              className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none"
+                              style={brandPrimary && safePage > 0 ? { borderColor: brandPrimary + '60', color: brandPrimary } : undefined}
                             >
-                              Voir toutes les annonces ({listings.items.length})
-                            </a>
+                              <ChevronLeft className="w-4 h-4" /> Précédent
+                            </button>
+                            <span className="text-sm text-muted-foreground tabular-nums">
+                              {safePage + 1} / {totalPages}
+                            </span>
+                            <button
+                              onClick={() => setAnnoncesPage(p => Math.min(totalPages - 1, p + 1))}
+                              disabled={safePage === totalPages - 1}
+                              className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none"
+                              style={brandPrimary && safePage < totalPages - 1 ? { borderColor: brandPrimary + '60', color: brandPrimary } : undefined}
+                            >
+                              Suivant <ChevronRight className="w-4 h-4" />
+                            </button>
                           </div>
                         )}
                       </>
