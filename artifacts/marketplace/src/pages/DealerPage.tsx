@@ -485,8 +485,16 @@ export default function DealerPage() {
 
         {/* ── Pourquoi nous choisir ? (below annonces) ── */}
         {tab === 'annonces' && (
-          <div className="mt-10">
-            <h3 className="text-lg font-bold mb-5 text-center" style={brandPrimary ? { color: brandPrimary } : undefined}>
+          <div
+            className="mt-10 rounded-2xl p-6 sm:p-8"
+            style={brandPrimary
+              ? { backgroundColor: `${brandPrimary}12`, borderColor: `${brandPrimary}30`, border: '1px solid' }
+              : undefined}
+          >
+            <h3
+              className="text-lg font-bold mb-6 text-center"
+              style={brandPrimary ? { color: brandPrimary } : undefined}
+            >
               Pourquoi nous choisir ?
             </h3>
             {whyDisplayMode === 'paragraph' ? (
@@ -496,8 +504,11 @@ export default function DealerPage() {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                 {whyChooseUs.map((item, i) => (
-                  <div key={i} className="flex gap-4 p-4 rounded-2xl border border-border bg-white dark:bg-card">
-                    <div className="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-xl bg-muted text-accent">
+                  <div key={i} className="flex gap-4 p-4 rounded-2xl border border-border bg-white dark:bg-card shadow-sm">
+                    <div
+                      className="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-xl"
+                      style={brandPrimary ? { backgroundColor: `${brandPrimary}20`, color: brandPrimary } : undefined}
+                    >
                       {renderWhyIcon(item.icon || 'Star', 'w-5 h-5')}
                     </div>
                     <div>
