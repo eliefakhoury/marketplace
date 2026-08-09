@@ -15,6 +15,9 @@ const WHY_ICON_MAP: Record<string, React.ElementType> = {
   Award, ThumbsUp, MapPin, Phone, Zap, Users, Heart, CheckCircle,
 };
 function renderWhyIcon(icon: string, className: string) {
+  if (icon.startsWith('/') || icon.startsWith('http')) {
+    return <img src={icon} alt="" className={`object-contain ${className}`} />;
+  }
   const Comp = WHY_ICON_MAP[icon];
   if (Comp) return <Comp className={className} />;
   return <span className="text-xl leading-none">{icon}</span>;

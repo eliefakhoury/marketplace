@@ -46,6 +46,9 @@ const WHY_ICON_OPTIONS = [
 
 type WhyIconName = typeof WHY_ICON_OPTIONS[number]['name'];
 function WhyIcon({ name, className }: { name: string; className?: string }) {
+  if (name.startsWith('/') || name.startsWith('http')) {
+    return <img src={name} alt="" className={`object-contain ${className ?? ''}`} />;
+  }
   const opt = WHY_ICON_OPTIONS.find(o => o.name === name);
   if (opt) return <opt.Comp className={className} />;
   return <span className="text-lg leading-none">{name}</span>;
@@ -1658,7 +1661,24 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   );
   const [savingWhy, setSavingWhy] = useState(false);
   const [openIconPicker, setOpenIconPicker] = useState<number | null>(null);
+  const [uploadingIconId, setUploadingIconId] = useState<number | null>(null);
+  const whyFileInputRef = React.useRef<HTMLInputElement>(null);
   const nextWhyId = React.useRef(whyItems.length);
+
+  const handleWhyIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || uploadingIconId === null) return;
+    const id = uploadingIconId;
+    setUploadingIconId(null);
+    try {
+      const token = localStorage.getItem('automoto_token');
+      const url = await uploadImage(file, token);
+      updateWhyItem(id, 'icon', url);
+    } catch {
+      toast({ title: 'Erreur lors du téléchargement', variant: 'destructive' });
+    }
+  };
 
   const saveWhyChooseUs = async (items: WhyItem[]) => {
     setSavingWhy(true);
@@ -1839,6 +1859,15 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     </div>
                     <p className="text-xs text-muted-foreground -mt-1">Points forts affichés sur votre vitrine, sous les annonces.</p>
 
+                    {/* Hidden file input for custom icon upload */}
+                    <input
+                      ref={whyFileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                      className="hidden"
+                      onChange={handleWhyIconUpload}
+                    />
+
                     <div className="space-y-2">
                       {whyItems.map(item => (
                         <div key={item._id} className="flex gap-2 items-start bg-card border border-border rounded-xl p-3">
@@ -1852,21 +1881,33 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                               <WhyIcon name={item.icon} className="w-4 h-4" />
                             </button>
                             {openIconPicker === item._id && (
-                              <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg grid grid-cols-5 gap-1 w-[160px]">
-                                {WHY_ICON_OPTIONS.map(opt => (
+                              <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[160px]">
+                                <div className="grid grid-cols-5 gap-1">
+                                  {WHY_ICON_OPTIONS.map(opt => (
+                                    <button
+                                      key={opt.name}
+                                      type="button"
+                                      onClick={() => { updateWhyItem(item._id, 'icon', opt.name); setOpenIconPicker(null); }}
+                                      className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${
+                                        item.icon === opt.name
+                                          ? 'bg-accent text-accent-foreground'
+                                          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                                      }`}
+                                    >
+                                      <opt.Comp className="w-4 h-4" />
+                                    </button>
+                                  ))}
+                                </div>
+                                <div className="border-t border-border mt-2 pt-2">
                                   <button
-                                    key={opt.name}
                                     type="button"
-                                    onClick={() => { updateWhyItem(item._id, 'icon', opt.name); setOpenIconPicker(null); }}
-                                    className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${
-                                      item.icon === opt.name
-                                        ? 'bg-accent text-accent-foreground'
-                                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                                    }`}
+                                    onClick={() => { setUploadingIconId(item._id); setOpenIconPicker(null); whyFileInputRef.current?.click(); }}
+                                    className="w-full flex items-center gap-1.5 px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg focus:outline-none"
                                   >
-                                    <opt.Comp className="w-4 h-4" />
+                                    <Image className="w-3.5 h-3.5" />
+                                    Importer une icône…
                                   </button>
-                                ))}
+                                </div>
                               </div>
                             )}
                           </div>
