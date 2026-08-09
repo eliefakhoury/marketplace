@@ -475,7 +475,7 @@ export default function DealerPage() {
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               {whyChooseUs.map((item, i) => (
-                <div key={i} className="flex gap-4 p-4 rounded-2xl border border-border bg-card">
+                <div key={i} className="flex gap-4 p-4 rounded-2xl border border-border bg-white dark:bg-card">
                   <div className="text-2xl flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-xl bg-muted">{item.icon || '⭐'}</div>
                   <div>
                     <p className="text-sm font-semibold">{item.title}</p>
