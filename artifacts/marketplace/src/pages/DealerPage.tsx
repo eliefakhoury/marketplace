@@ -794,8 +794,8 @@ export default function DealerPage() {
                             {renderWhyIcon(card.icon, 'w-4 h-4')}
                           </div>
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold leading-snug">{card.title}</p>
-                            {card.text && <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed line-clamp-2">{card.text}</p>}
+                            <p className={`text-${card.titleSize ?? 'sm'} font-semibold leading-snug`}>{card.title}</p>
+                            {card.text && <p className={`text-${card.textSize ?? 'xs'} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`}>{card.text}</p>}
                           </div>
                         </div>
                       ))}
@@ -807,8 +807,8 @@ export default function DealerPage() {
                         {renderWhyIcon(card.icon, 'w-6 h-6')}
                       </div>
                       <div>
-                        <p className="font-semibold">{card.title}</p>
-                        {card.text && <p className="text-sm text-muted-foreground mt-1 leading-relaxed">{card.text}</p>}
+                        <p className={`text-${card.titleSize ?? 'base'} font-semibold`}>{card.title}</p>
+                        {card.text && <p className={`text-${card.textSize ?? 'sm'} text-muted-foreground mt-1 leading-relaxed`}>{card.text}</p>}
                       </div>
                     </div>
                   ))}

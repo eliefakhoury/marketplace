@@ -1776,19 +1776,26 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; title: string; text: string; size: 'sm' | 'lg' };
+  type InfoCard = { _id: number; icon: string; title: string; text: string; size: 'sm' | 'lg'; titleSize: string; textSize: string };
+  const INFO_TITLE_SIZES = [
+    { label: 'S', value: 'sm' }, { label: 'M', value: 'base' }, { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
+  ];
+  const INFO_TEXT_SIZES = [
+    { label: 'S', value: 'xs' }, { label: 'M', value: 'sm' }, { label: 'L', value: 'base' },
+  ];
   const [infoCards, setInfoCards] = useState<InfoCard[]>(
     (currentDispOpts.infoCards ?? []).map((x: any, i: number) => ({
       _id: i, icon: x.icon ?? 'Star', title: x.title ?? '', text: x.text ?? '', size: x.size ?? 'lg',
+      titleSize: x.titleSize ?? 'base', textSize: x.textSize ?? 'sm',
     }))
   );
   const [openInfoIconPicker, setOpenInfoIconPicker] = useState<number | null>(null);
   const nextInfoId = React.useRef(infoCards.length);
   const [savingInfoCards, setSavingInfoCards] = useState(false);
   const addInfoCard = () => {
-    setInfoCards(prev => [...prev, { _id: nextInfoId.current++, icon: 'Star', title: '', text: '', size: 'lg' }]);
+    setInfoCards(prev => [...prev, { _id: nextInfoId.current++, icon: 'Star', title: '', text: '', size: 'lg', titleSize: 'base', textSize: 'sm' }]);
   };
-  const updateInfoCard = (id: number, field: 'icon' | 'title' | 'text' | 'size', value: string) =>
+  const updateInfoCard = (id: number, field: keyof Omit<InfoCard, '_id'>, value: string) =>
     setInfoCards(prev => prev.map(x => x._id === id ? { ...x, [field]: value } : x));
   const removeInfoCard = (id: number) => setInfoCards(prev => prev.filter(x => x._id !== id));
   const saveInfoCards = async () => {
@@ -2459,15 +2466,41 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                             <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
                               placeholder="Titre (ex : 10 ans d'expérience)" className="text-sm h-8" />
                             <Input value={card.text} onChange={e => updateInfoCard(card._id, 'text', e.target.value)}
-                              placeholder="Description (optionnelle — affichée en mode Grande)" className="text-sm h-8" />
-                            <div className="flex gap-1.5">
-                              {(['sm', 'lg'] as const).map(s => (
-                                <button key={s} type="button"
-                                  onClick={() => updateInfoCard(card._id, 'size', s)}
-                                  className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
-                                  {s === 'sm' ? 'Compacte' : 'Grande'}
-                                </button>
-                              ))}
+                              placeholder="Description (optionnelle)" className="text-sm h-8" />
+                            {/* Card display + font size controls */}
+                            <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center">
+                              {/* Compacte / Grande */}
+                              <div className="flex gap-1">
+                                {(['sm', 'lg'] as const).map(s => (
+                                  <button key={s} type="button"
+                                    onClick={() => updateInfoCard(card._id, 'size', s)}
+                                    className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                                    {s === 'sm' ? 'Compacte' : 'Grande'}
+                                  </button>
+                                ))}
+                              </div>
+                              {/* Title size */}
+                              <div className="flex items-center gap-1">
+                                <span className="text-[10px] text-muted-foreground">Titre</span>
+                                {INFO_TITLE_SIZES.map(opt => (
+                                  <button key={opt.value} type="button"
+                                    onClick={() => updateInfoCard(card._id, 'titleSize', opt.value)}
+                                    className={`w-6 h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${card.titleSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                                    {opt.label}
+                                  </button>
+                                ))}
+                              </div>
+                              {/* Text size */}
+                              <div className="flex items-center gap-1">
+                                <span className="text-[10px] text-muted-foreground">Texte</span>
+                                {INFO_TEXT_SIZES.map(opt => (
+                                  <button key={opt.value} type="button"
+                                    onClick={() => updateInfoCard(card._id, 'textSize', opt.value)}
+                                    className={`w-6 h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${card.textSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                                    {opt.label}
+                                  </button>
+                                ))}
+                              </div>
                             </div>
                           </div>
                           <button type="button" onClick={() => removeInfoCard(card._id)}
