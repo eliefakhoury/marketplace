@@ -1681,7 +1681,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     (currentDispOpts.vehiculesColumns ?? '4') as ListingsColumns
   );
   const [vehRows, setVehRows] = useState<ListingsRows>(
-    (currentDispOpts.vehiculesRows ?? 'all') as ListingsRows
+    (currentDispOpts.vehiculesRows ?? '3') as ListingsRows
   );
   const [savingVehLayout, setSavingVehLayout] = useState(false);
   const saveVehiculesLayout = async (cols: ListingsColumns, rows: ListingsRows) => {

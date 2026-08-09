@@ -343,7 +343,7 @@ export default function DealerPage() {
   const listingsColumns: string = (disp.listingsColumns && disp.listingsColumns !== 'carousel') ? disp.listingsColumns : '4';
   const listingsRows:    string = disp.listingsRows ?? 'all';
   const vehiculesColumns: string = disp.vehiculesColumns ?? '4';
-  const vehiculesRows:   string = disp.vehiculesRows ?? 'all';
+  const vehiculesRows:   string = disp.vehiculesRows ?? '3';
   const vehiculesGridClass = (() => {
     switch (vehiculesColumns) {
       case '1': return 'grid grid-cols-1 gap-4';
@@ -353,7 +353,7 @@ export default function DealerPage() {
     }
   })();
   const vehiculesColCount = Number(vehiculesColumns) || 3;
-  const vehiculesLimit = vehiculesRows === '1' ? vehiculesColCount : vehiculesRows === '2' ? vehiculesColCount * 2 : null;
+  const vehiculesLimit = vehiculesRows === '1' ? vehiculesColCount : vehiculesRows === '2' ? vehiculesColCount * 2 : vehiculesRows === '3' ? vehiculesColCount * 3 : null;
   const DEFAULT_WHY_ITEMS = [
     { icon: 'ShieldCheck', title: 'Véhicules vérifiés',    text: 'Tous nos véhicules sont inspectés avant mise en vente.' },
     { icon: 'CreditCard',  title: 'Financement disponible', text: 'Des solutions adaptées à chaque budget.' },
