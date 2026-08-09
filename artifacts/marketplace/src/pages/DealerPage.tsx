@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 
 // ── Cover carousel ─────────────────────────────────────────────────────────────
-interface HeroTextCfg { text: string; font: string; size: number; color: string; align: 'left'|'center'|'right'; bold?: boolean; italic?: boolean; shadow?: boolean; }
+interface HeroTextCfg { text: string; text2?: string; font: string; size: number; color: string; align: 'left'|'center'|'right'; bold?: boolean; italic?: boolean; shadow?: boolean; }
 
 function parseHeroTexts(raw?: string | null): (HeroTextCfg | null)[] {
   try {
@@ -68,6 +68,11 @@ function CoverCarousel({ photos, heroText }: { photos: string[]; heroText?: stri
             <span style={{ fontFamily: firstCfg.font, fontSize: firstCfg.size, color: firstCfg.color, fontWeight: firstCfg.bold !== false ? 700 : 400, fontStyle: firstCfg.italic ? 'italic' : 'normal', textShadow: firstCfg.shadow !== false ? '0 2px 8px rgba(0,0,0,.7)' : 'none', lineHeight: 1.2, display: 'block' }}>
               {firstCfg.text}
             </span>
+            {firstCfg.text2 && (
+              <span style={{ fontFamily: firstCfg.font, fontSize: Math.round(firstCfg.size * 0.62), color: firstCfg.color, fontWeight: firstCfg.bold !== false ? 600 : 400, fontStyle: firstCfg.italic ? 'italic' : 'normal', textShadow: firstCfg.shadow !== false ? '0 1px 6px rgba(0,0,0,.7)' : 'none', lineHeight: 1.3, display: 'block', marginTop: '0.3em', opacity: 0.88 }}>
+                {firstCfg.text2}
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -100,6 +105,11 @@ function CoverCarousel({ photos, heroText }: { photos: string[]; heroText?: stri
             <span style={{ fontFamily: cfg.font, fontSize: cfg.size, color: cfg.color, fontWeight: cfg.bold !== false ? 700 : 400, fontStyle: cfg.italic ? 'italic' : 'normal', textShadow: cfg.shadow !== false ? '0 2px 12px rgba(0,0,0,.8)' : 'none', lineHeight: 1.2, display: 'block' }}>
               {cfg.text}
             </span>
+            {cfg.text2 && (
+              <span style={{ fontFamily: cfg.font, fontSize: Math.round(cfg.size * 0.62), color: cfg.color, fontWeight: cfg.bold !== false ? 600 : 400, fontStyle: cfg.italic ? 'italic' : 'normal', textShadow: cfg.shadow !== false ? '0 1px 8px rgba(0,0,0,.8)' : 'none', lineHeight: 1.3, display: 'block', marginTop: '0.3em', opacity: 0.88 }}>
+                {cfg.text2}
+              </span>
+            )}
           </div>
         </div>
       )}

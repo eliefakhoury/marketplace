@@ -119,7 +119,7 @@ function normalizeHeroCfg(p: Partial<HeroTextConfig>): HeroTextConfig {
   return {
     ...HERO_TEXT_DEFAULTS,
     ...p,
-    // Ensure booleans are never undefined (old saved data may omit them)
+    text2:  p.text2  !== undefined ? String(p.text2)    : HERO_TEXT_DEFAULTS.text2,
     bold:   p.bold   !== undefined ? Boolean(p.bold)   : HERO_TEXT_DEFAULTS.bold,
     italic: p.italic !== undefined ? Boolean(p.italic) : HERO_TEXT_DEFAULTS.italic,
     shadow: p.shadow !== undefined ? Boolean(p.shadow) : HERO_TEXT_DEFAULTS.shadow,
@@ -247,24 +247,42 @@ function CoverUploader({
         )}
 
         {/* Text overlay preview */}
-        {activeCfg && (
+        {activeCfg && (activeCfg.text || activeCfg.text2) && (
           <div
-            className={`absolute inset-0 flex items-center pointer-events-none z-10 ${alignClass}`}
+            className="absolute inset-0 flex items-center pointer-events-none z-10"
             style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,.30) 0%, rgba(0,0,0,.06) 70%, transparent 100%)' }}
           >
-            <div className={`w-full px-6 ${alignClass}`}>
-              <span style={{
-                fontFamily: activeCfg.font,
-                fontSize: Math.min(activeCfg.size, 48),
-                color: activeCfg.color,
-                fontWeight: activeCfg.bold !== false ? 700 : 400,
-                fontStyle: activeCfg.italic ? 'italic' : 'normal',
-                textShadow: activeCfg.shadow !== false ? '0 2px 8px rgba(0,0,0,.7)' : 'none',
-                lineHeight: 1.2,
-                display: 'block',
-              }}>
-                {activeCfg.text}
-              </span>
+            <div className="w-full px-6" style={{ textAlign: activeCfg.align ?? 'left' }}>
+              {activeCfg.text && (
+                <span style={{
+                  fontFamily: activeCfg.font,
+                  fontSize: Math.min(activeCfg.size, 48),
+                  color: activeCfg.color,
+                  fontWeight: activeCfg.bold !== false ? 700 : 400,
+                  fontStyle: activeCfg.italic ? 'italic' : 'normal',
+                  textShadow: activeCfg.shadow !== false ? '0 2px 8px rgba(0,0,0,.7)' : 'none',
+                  lineHeight: 1.2,
+                  display: 'block',
+                }}>
+                  {activeCfg.text}
+                </span>
+              )}
+              {activeCfg.text2 && (
+                <span style={{
+                  fontFamily: activeCfg.font,
+                  fontSize: Math.min(Math.round(activeCfg.size * 0.62), 30),
+                  color: activeCfg.color,
+                  fontWeight: activeCfg.bold !== false ? 600 : 400,
+                  fontStyle: activeCfg.italic ? 'italic' : 'normal',
+                  textShadow: activeCfg.shadow !== false ? '0 1px 6px rgba(0,0,0,.7)' : 'none',
+                  lineHeight: 1.3,
+                  display: 'block',
+                  marginTop: '0.3em',
+                  opacity: 0.88,
+                }}>
+                  {activeCfg.text2}
+                </span>
+              )}
             </div>
           </div>
         )}
@@ -948,6 +966,7 @@ function loadGoogleFont(family: string) {
 
 interface HeroTextConfig {
   text: string;
+  text2: string;
   font: string;
   size: number;
   color: string;
@@ -957,7 +976,7 @@ interface HeroTextConfig {
   shadow: boolean;
 }
 
-const HERO_TEXT_DEFAULTS: HeroTextConfig = { text: '', font: 'Inter', size: 36, color: '#ffffff', align: 'left', bold: true, italic: false, shadow: true };
+const HERO_TEXT_DEFAULTS: HeroTextConfig = { text: '', text2: '', font: 'Inter', size: 36, color: '#ffffff', align: 'left', bold: true, italic: false, shadow: true };
 
 function HeroTextEditor({
   value, onSave,
@@ -996,16 +1015,28 @@ function HeroTextEditor({
 
   return (
     <div className="space-y-5">
-      {/* Text input */}
-      <div>
-        <p className="text-xs text-muted-foreground font-medium mb-1.5">Texte à afficher</p>
-        <textarea
-          value={cfg.text}
-          onChange={e => set('text', e.target.value)}
-          placeholder="Ex : Votre concessionnaire de confiance à Abidjan"
-          rows={2}
-          className="w-full text-sm rounded-lg border border-border bg-background px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-ring"
-        />
+      {/* Text inputs — line 1 + line 2 */}
+      <div className="space-y-2">
+        <div>
+          <p className="text-xs text-muted-foreground font-medium mb-1">Ligne 1 <span className="font-normal opacity-60">(titre principal)</span></p>
+          <textarea
+            value={cfg.text}
+            onChange={e => set('text', e.target.value)}
+            placeholder="Ex : Votre concessionnaire de confiance"
+            rows={2}
+            className="w-full text-sm rounded-lg border border-border bg-background px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-ring"
+          />
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground font-medium mb-1">Ligne 2 <span className="font-normal opacity-60">(sous-titre)</span></p>
+          <textarea
+            value={cfg.text2}
+            onChange={e => set('text2', e.target.value)}
+            placeholder="Ex : À Abidjan depuis 2010"
+            rows={2}
+            className="w-full text-sm rounded-lg border border-border bg-background px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-ring"
+          />
+        </div>
       </div>
 
       {/* Font + size row */}
@@ -1115,18 +1146,39 @@ function HeroTextEditor({
           className="relative z-10 w-full px-4"
           style={{ textAlign: cfg.align ?? 'left' }}
         >
-          {cfg.text
-            ? <span style={{
-                fontFamily: cfg.font,
-                fontSize: Math.min(cfg.size, 36),
-                color: cfg.color,
-                fontWeight: cfg.bold ? 700 : 400,
-                fontStyle: cfg.italic ? 'italic' : 'normal',
-                textShadow: cfg.shadow ? '0 1px 4px rgba(0,0,0,.7)' : 'none',
-                lineHeight: 1.2,
-              }}>
-                {cfg.text}
-              </span>
+          {(cfg.text || cfg.text2)
+            ? <>
+                {cfg.text && (
+                  <span style={{
+                    fontFamily: cfg.font,
+                    fontSize: Math.min(cfg.size, 36),
+                    color: cfg.color,
+                    fontWeight: cfg.bold ? 700 : 400,
+                    fontStyle: cfg.italic ? 'italic' : 'normal',
+                    textShadow: cfg.shadow ? '0 1px 4px rgba(0,0,0,.7)' : 'none',
+                    lineHeight: 1.2,
+                    display: 'block',
+                  }}>
+                    {cfg.text}
+                  </span>
+                )}
+                {cfg.text2 && (
+                  <span style={{
+                    fontFamily: cfg.font,
+                    fontSize: Math.min(Math.round(cfg.size * 0.62), 22),
+                    color: cfg.color,
+                    fontWeight: cfg.bold ? 600 : 400,
+                    fontStyle: cfg.italic ? 'italic' : 'normal',
+                    textShadow: cfg.shadow ? '0 1px 3px rgba(0,0,0,.7)' : 'none',
+                    lineHeight: 1.3,
+                    display: 'block',
+                    marginTop: '0.3em',
+                    opacity: 0.88,
+                  }}>
+                    {cfg.text2}
+                  </span>
+                )}
+              </>
             : <span className="text-white/30 text-sm italic">Aperçu — saisissez un texte ci-dessus</span>
           }
         </div>
