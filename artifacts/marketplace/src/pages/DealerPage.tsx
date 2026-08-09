@@ -235,9 +235,10 @@ export default function DealerPage() {
   const [myComment, setMyComment] = useState('');
 
   // ── Véhicules catalogue filters (must be before early returns) ──
-  const [vehMake, setVehMake] = useState('');
-  const [vehFuel, setVehFuel] = useState('');
-  const [vehYear, setVehYear] = useState('');
+  const [vehMake,     setVehMake]     = useState('');
+  const [vehType,     setVehType]     = useState(''); // vehicleType (car/van/motorbike/ev/truck…)
+  const [vehEngine,   setVehEngine]   = useState(''); // fuelType or 'ev'
+  const [vehYear,     setVehYear]     = useState('');
   const [vehMaxPrice, setVehMaxPrice] = useState('');
 
   // ── Listings carousel autoscroll (must be before early returns) ──
@@ -578,26 +579,49 @@ export default function DealerPage() {
         {/* Nos véhicules — full catalogue with filters */}
         {tab === 'vehicules' && (() => {
           const allItems = (listings?.items ?? []) as any[];
-          const makes    = [...new Set(allItems.map(l => l.make).filter(Boolean))].sort() as string[];
-          const fuels    = [...new Set(allItems.map(l => l.fuelType).filter(Boolean))].sort() as string[];
-          const years    = [...new Set(allItems.map(l => l.year).filter(Boolean))].sort((a: any, b: any) => b - a) as number[];
-          const maxStock = allItems.reduce((m: number, l: any) => Math.max(m, l.price ?? 0), 0);
+
+          // ── Derive available filter options from stock only ──
+          const makes       = [...new Set(allItems.map((l:any) => l.make).filter(Boolean))].sort() as string[];
+          const years       = [...new Set(allItems.map((l:any) => l.year).filter(Boolean))].sort((a:any,b:any) => b - a) as number[];
+          const stockTypes  = [...new Set(allItems.map((l:any) => l.vehicleType).filter(Boolean))].sort() as string[];
+          const stockFuels  = [...new Set(allItems.map((l:any) => l.fuelType).filter(Boolean))].sort() as string[];
+          // 'ev' appears as vehicleType, not fuelType — surface it in engine options too
+          const engineOptions: string[] = [
+            ...stockFuels,
+            ...(stockTypes.includes('ev') && !stockFuels.includes('ev') ? ['ev'] : []),
+          ];
+
+          const maxStock = allItems.reduce((m:number, l:any) => Math.max(m, l.price ?? 0), 0);
           const budgetBuckets: { label: string; value: string }[] = [];
           if (maxStock > 0) {
-            const thresholds = [500000, 1000000, 2000000, 5000000, 10000000, 20000000, 50000000, 100000000];
-            thresholds.filter(t => t <= maxStock * 1.1).forEach(t => {
-              budgetBuckets.push({ label: `< ${(t/1000000).toLocaleString('fr-FR')} M`, value: String(t) });
-            });
+            [500000, 1000000, 2000000, 5000000, 10000000, 20000000, 50000000, 100000000]
+              .filter(t => t <= maxStock * 1.1)
+              .forEach(t => budgetBuckets.push({ label: `< ${(t/1000000).toLocaleString('fr-FR')} M`, value: String(t) }));
           }
-          const fuelLabel: Record<string, string> = { essence: 'Essence', diesel: 'Diesel', hybride: 'Hybride', electrique: 'Électrique', gpl: 'GPL' };
-          const filtered = allItems.filter((l: any) => {
+
+          const VEH_LABELS: Record<string,string> = { car:'Voiture', van:'Van / Camion', motorbike:'Moto', motorcycle:'Moto', ev:'Électrique', truck:'Camion', pickup:'Pickup', minivan:'Minivan' };
+          const ENGINE_LABELS: Record<string,string> = { essence:'Essence', diesel:'Diesel', hybride:'Hybride', gpl:'GPL', ev:'Électrique' };
+
+          // ── Apply filters ──
+          const filtered = allItems.filter((l:any) => {
             if (vehMake && l.make !== vehMake) return false;
-            if (vehFuel && l.fuelType !== vehFuel) return false;
-            if (vehYear && String(l.year) !== vehYear) return false;
+            if (vehType && l.vehicleType !== vehType) return false;
+            if (vehEngine) {
+              if (vehEngine === 'ev') { if (l.vehicleType !== 'ev') return false; }
+              else                    { if (l.fuelType !== vehEngine) return false; }
+            }
+            if (vehYear     && String(l.year) !== vehYear) return false;
             if (vehMaxPrice && l.price > Number(vehMaxPrice)) return false;
             return true;
           });
-          const hasFilters = !!(vehMake || vehFuel || vehYear || vehMaxPrice);
+          const clearAll = () => { setVehMake(''); setVehType(''); setVehEngine(''); setVehYear(''); setVehMaxPrice(''); };
+          const hasFilters = !!(vehMake || vehType || vehEngine || vehYear || vehMaxPrice);
+
+          const chipClass = (active: boolean) =>
+            `h-8 px-3 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${
+              active ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'
+            }`;
+
           return (
             <div className="space-y-6">
               {/* Filter bar */}
@@ -606,50 +630,51 @@ export default function DealerPage() {
                   <span className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium shrink-0">
                     <SlidersHorizontal className="w-3.5 h-3.5" /> Filtrer
                   </span>
+
+                  {/* Make */}
                   {makes.length > 1 && (
-                    <select
-                      value={vehMake} onChange={e => setVehMake(e.target.value)}
-                      className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                    >
+                    <select value={vehMake} onChange={e => setVehMake(e.target.value)}
+                      className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
                       <option value="">Toutes marques</option>
                       {makes.map(m => <option key={m} value={m}>{m}</option>)}
                     </select>
                   )}
-                  {fuels.length > 1 && fuels.map(f => (
-                    <button
-                      key={f} type="button"
-                      onClick={() => setVehFuel(vehFuel === f ? '' : f)}
-                      className={`h-8 px-3 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${
-                        vehFuel === f
-                          ? 'bg-accent text-accent-foreground border-accent'
-                          : 'border-border text-muted-foreground hover:bg-muted'
-                      }`}
-                    >{fuelLabel[f] ?? f}</button>
+
+                  {/* Vehicle type chips */}
+                  {stockTypes.filter(t => t !== 'ev').length > 1 && stockTypes.filter(t => t !== 'ev').map(t => (
+                    <button key={t} type="button" onClick={() => setVehType(vehType === t ? '' : t)} className={chipClass(vehType === t)}>
+                      {VEH_LABELS[t] ?? t}
+                    </button>
                   ))}
+
+                  {/* Engine / motorisation chips */}
+                  {engineOptions.length > 1 && engineOptions.map(e => (
+                    <button key={e} type="button" onClick={() => setVehEngine(vehEngine === e ? '' : e)} className={chipClass(vehEngine === e)}>
+                      {ENGINE_LABELS[e] ?? e}
+                    </button>
+                  ))}
+
+                  {/* Year */}
                   {years.length > 1 && (
-                    <select
-                      value={vehYear} onChange={e => setVehYear(e.target.value)}
-                      className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                    >
+                    <select value={vehYear} onChange={e => setVehYear(e.target.value)}
+                      className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
                       <option value="">Toutes années</option>
                       {years.map(y => <option key={y} value={String(y)}>{y}</option>)}
                     </select>
                   )}
+
+                  {/* Budget */}
                   {budgetBuckets.length > 0 && (
-                    <select
-                      value={vehMaxPrice} onChange={e => setVehMaxPrice(e.target.value)}
-                      className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                    >
+                    <select value={vehMaxPrice} onChange={e => setVehMaxPrice(e.target.value)}
+                      className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
                       <option value="">Tout budget</option>
                       {budgetBuckets.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}
                     </select>
                   )}
+
                   {hasFilters && (
-                    <button
-                      type="button"
-                      onClick={() => { setVehMake(''); setVehFuel(''); setVehYear(''); setVehMaxPrice(''); }}
-                      className="h-8 px-2.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted flex items-center gap-1 transition-colors focus:outline-none"
-                    >
+                    <button type="button" onClick={clearAll}
+                      className="h-8 px-2.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted flex items-center gap-1 transition-colors focus:outline-none">
                       <X className="w-3 h-3" /> Effacer
                     </button>
                   )}
@@ -687,7 +712,7 @@ export default function DealerPage() {
                   {hasFilters && (
                     <button
                       type="button"
-                      onClick={() => { setVehMake(''); setVehFuel(''); setVehYear(''); setVehMaxPrice(''); }}
+                      onClick={clearAll}
                       className="mt-3 text-xs text-accent underline focus:outline-none"
                     >Effacer les filtres</button>
                   )}
