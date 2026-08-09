@@ -185,7 +185,9 @@ function CoverUploader({
   ctaColor,
   ctaShape,
   ctaSlideIndex,
+  coverDisplayMode,
   onActiveChange,
+  onSaveDisplayMode,
 }: {
   dealerId: number;
   coverPhotos?: string[];
@@ -196,7 +198,9 @@ function CoverUploader({
   ctaColor?: string | null;
   ctaShape?: string | null;
   ctaSlideIndex?: number;
+  coverDisplayMode?: 'slider' | 'random';
   onActiveChange?: (idx: number) => void;
+  onSaveDisplayMode?: (mode: 'slider' | 'random') => Promise<void>;
 }) {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -419,6 +423,31 @@ function CoverUploader({
       )}
 
       <input ref={inputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFile} />
+
+      {/* Display mode toggle — only shown when there are multiple photos */}
+      {photos.length > 1 && (
+        <div className="flex items-center gap-3 py-3 px-1">
+          <span className="text-xs text-muted-foreground font-medium shrink-0">Affichage :</span>
+          {([
+            { value: 'slider', label: 'Diaporama automatique', icon: '▶' },
+            { value: 'random', label: 'Photo aléatoire',       icon: '⟳' },
+          ] as const).map(opt => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={async () => { await onSaveDisplayMode?.(opt.value); }}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${
+                (coverDisplayMode ?? 'slider') === opt.value
+                  ? 'bg-accent text-accent-foreground border-accent'
+                  : 'border-border text-muted-foreground hover:bg-muted'
+              }`}
+            >
+              <span className="text-[11px]">{opt.icon}</span>
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Per-photo text editor — shown when at least one photo exists */}
       {photos.length > 0 && (
@@ -2776,7 +2805,13 @@ export default function DealerDashboardPage() {
                   ctaColor={(d as any)?.ctaColor ?? ''}
                   ctaShape={(d as any)?.ctaShape ?? ''}
                   ctaSlideIndex={(d as any)?.ctaSlideIndex ?? 0}
+                  coverDisplayMode={(() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).coverDisplayMode ?? 'slider' : 'slider'; } catch { return 'slider'; } })()}
                   onActiveChange={setActivePhotoIdx}
+                  onSaveDisplayMode={async (mode) => {
+                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, coverDisplayMode: mode }) }) });
+                    qc.invalidateQueries({ queryKey: ['getMyDealer'] });
+                  }}
                 />
               </div>
 

@@ -60,8 +60,9 @@ function ctaRadius(shape?: string | null) {
   return shape === 'pill' ? '999px' : shape === 'square' ? '0px' : '8px';
 }
 
-function CoverCarousel({ photos, heroText, cta }: { photos: string[]; heroText?: string | null; cta?: CtaProps }) {
-  const [idx, setIdx] = useState(0);
+function CoverCarousel({ photos, heroText, cta, coverDisplayMode }: { photos: string[]; heroText?: string | null; cta?: CtaProps; coverDisplayMode?: string }) {
+  const isRandom = coverDisplayMode === 'random';
+  const [idx, setIdx] = useState(() => isRandom && photos.length > 1 ? Math.floor(Math.random() * photos.length) : 0);
   const [paused, setPaused] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const heroTexts = parseHeroTexts(heroText);
@@ -75,10 +76,10 @@ function CoverCarousel({ photos, heroText, cta }: { photos: string[]; heroText?:
   }, [heroText]);
 
   useEffect(() => {
-    if (photos.length <= 1 || paused) return;
+    if (isRandom || photos.length <= 1 || paused) return;
     timerRef.current = setInterval(() => setIdx(i => (i + 1) % photos.length), 4000);
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
-  }, [photos.length, paused]);
+  }, [isRandom, photos.length, paused]);
 
   // cfg is per-slide — compute alignment for current idx
   const alignClass = cfg?.align === 'center' ? 'text-center' : cfg?.align === 'right' ? 'text-right' : 'text-left';
@@ -413,6 +414,7 @@ export default function DealerPage() {
         }
         heroText={(d as any).heroText}
         cta={{ enabled: (d as any).ctaEnabled, text: (d as any).ctaText, url: (d as any).ctaUrl, color: (d as any).ctaColor, shape: (d as any).ctaShape, slideIndex: (d as any).ctaSlideIndex ?? 0 }}
+        coverDisplayMode={disp.coverDisplayMode}
       />
 
       {/* ── Identity bar ── */}
