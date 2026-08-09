@@ -1700,6 +1700,9 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const updateWhyItem = (id: number, field: 'icon' | 'title' | 'text', value: string) =>
     setWhyItems(prev => prev.map(x => x._id === id ? { ...x, [field]: value } : x));
 
+  const removeWhyItem = (id: number) =>
+    setWhyItems(prev => prev.filter(x => x._id !== id));
+
 
   const { data: pages = [], isLoading } = useQuery<any[]>({
     queryKey: ['myDealerPages'],
@@ -1927,6 +1930,13 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                               className="text-sm h-8"
                             />
                           </div>
+                          <button
+                            type="button"
+                            onClick={() => removeWhyItem(item._id)}
+                            className="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
                         </div>
                       ))}
                     </div>
