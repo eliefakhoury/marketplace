@@ -35,10 +35,16 @@ function parseInfoBlocksForView(content: string | null): InfoBlock[] | null {
 function InfoPageBlocks({ content }: { content: string | null }) {
   const blocks = parseInfoBlocksForView(content);
 
-  // Plain text / legacy fallback
+  // Plain text / legacy / tag-page fallback
   if (!blocks) {
-    return content
-      ? <div className="whitespace-pre-wrap text-sm text-muted-foreground leading-relaxed">{content}</div>
+    let displayText = content;
+    try {
+      const p = JSON.parse(content ?? '');
+      // Tag pages: show their description, not raw JSON
+      if (p.__tagPage) displayText = p.description ?? null;
+    } catch {}
+    return displayText
+      ? <div className="whitespace-pre-wrap text-sm text-muted-foreground leading-relaxed">{displayText}</div>
       : <p className="text-sm text-muted-foreground italic">Aucun contenu pour le moment.</p>;
   }
   if (blocks.length === 0) return <p className="text-sm text-muted-foreground italic">Aucun contenu pour le moment.</p>;

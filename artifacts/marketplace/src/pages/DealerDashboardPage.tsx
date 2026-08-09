@@ -2908,8 +2908,15 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
         const desc = parsed.description ?? '';
         return `Page offre${labels ? ` · ${labels}` : ''}${desc ? ` · ${desc}` : ''}`;
       }
+      if (parsed.__infoPage && Array.isArray(parsed.blocks)) {
+        const count = parsed.blocks.length;
+        if (count === 0) return 'Page d\'info · vide';
+        const first = parsed.blocks[0];
+        const preview = first.title || first.text || '';
+        return `Page d'info · ${count} bloc${count > 1 ? 's' : ''}${preview ? ` · ${preview}` : ''}`;
+      }
     } catch {}
-    return p.content;
+    return p.content?.slice(0, 80) ?? null;
   };
 
   return (
