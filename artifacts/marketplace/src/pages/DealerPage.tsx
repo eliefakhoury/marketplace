@@ -60,7 +60,7 @@ function ctaRadius(shape?: string | null) {
   return shape === 'pill' ? '999px' : shape === 'square' ? '0px' : '8px';
 }
 
-function CoverCarousel({ photos, heroText, cta, coverDisplayMode }: { photos: string[]; heroText?: string | null; cta?: CtaProps; coverDisplayMode?: string }) {
+function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken }: { photos: string[]; heroText?: string | null; cta?: CtaProps; coverDisplayMode?: string; coverDarken?: number }) {
   const isRandom = coverDisplayMode === 'random';
   const [idx, setIdx] = useState(() => isRandom && photos.length > 1 ? Math.floor(Math.random() * photos.length) : 0);
   const [paused, setPaused] = useState(false);
@@ -136,6 +136,11 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode }: { photos: st
           className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${i === idx ? 'opacity-100' : 'opacity-0'}`}
         />
       ))}
+
+      {/* Darken overlay */}
+      {coverDarken != null && coverDarken > 0 && (
+        <div className="absolute inset-0 pointer-events-none z-[5]" style={{ background: `rgba(0,0,0,${coverDarken})` }} />
+      )}
 
       {/* Per-slide hero text + CTA overlay */}
       {(cfg?.text || (showCta && idx === (cta!.slideIndex ?? 0))) && (
@@ -447,6 +452,7 @@ export default function DealerPage() {
           heroText={(d as any).heroText}
           cta={{ enabled: (d as any).ctaEnabled, text: (d as any).ctaText, url: (d as any).ctaUrl, color: (d as any).ctaColor, shape: (d as any).ctaShape, slideIndex: (d as any).ctaSlideIndex ?? 0 }}
           coverDisplayMode={disp.coverDisplayMode}
+          coverDarken={typeof disp.coverDarken === 'number' ? disp.coverDarken : 0}
         />
       </div>
 

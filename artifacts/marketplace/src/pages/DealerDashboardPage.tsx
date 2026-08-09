@@ -187,8 +187,10 @@ function CoverUploader({
   ctaShape,
   ctaSlideIndex,
   coverDisplayMode,
+  coverDarken,
   onActiveChange,
   onSaveDisplayMode,
+  onSaveDarken,
 }: {
   dealerId: number;
   coverPhotos?: string[];
@@ -200,8 +202,10 @@ function CoverUploader({
   ctaShape?: string | null;
   ctaSlideIndex?: number;
   coverDisplayMode?: 'slider' | 'random';
+  coverDarken?: number;
   onActiveChange?: (idx: number) => void;
   onSaveDisplayMode?: (mode: 'slider' | 'random') => Promise<void>;
+  onSaveDarken?: (v: number) => Promise<void>;
 }) {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -212,10 +216,12 @@ function CoverUploader({
   const changeActive = (idx: number) => { setActiveIdx(idx); onActiveChange?.(idx); };
   const [heroTexts, setHeroTexts] = useState<(HeroTextConfig | null)[]>(() => parseHeroArr(heroText));
   const [localDisplayMode, setLocalDisplayMode] = useState<'slider' | 'random'>(coverDisplayMode ?? 'slider');
+  const [localDarken, setLocalDarken] = useState<number>(coverDarken ?? 0);
 
   // Sync heroTexts and localDisplayMode when props change (e.g. after a save invalidates the query)
   useEffect(() => { setHeroTexts(parseHeroArr(heroText)); }, [heroText]);
   useEffect(() => { setLocalDisplayMode(coverDisplayMode ?? 'slider'); }, [coverDisplayMode]);
+  useEffect(() => { setLocalDarken(coverDarken ?? 0); }, [coverDarken]);
 
   // Normalise: prefer coverPhotos array, fall back to legacy coverUrl
   const photos: string[] = (coverPhotos && coverPhotos.length > 0)
@@ -303,6 +309,10 @@ function CoverUploader({
             alt="Couverture"
             className="absolute inset-0 w-full h-full object-cover transition-opacity duration-300"
           />
+        )}
+        {/* Darken overlay preview */}
+        {localDarken > 0 && (
+          <div className="absolute inset-0 pointer-events-none z-[6]" style={{ background: `rgba(0,0,0,${localDarken})` }} />
         )}
 
         {/* Text + CTA overlay preview */}
@@ -446,6 +456,32 @@ function CoverUploader({
               }`}
             >
               <span className="text-[11px]">{opt.icon}</span>
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Darken filter — shown whenever there is at least one photo */}
+      {photos.length > 0 && (
+        <div className="flex items-center gap-3 py-2 px-1">
+          <span className="text-xs text-muted-foreground font-medium shrink-0">Filtre sombre :</span>
+          {([
+            { value: 0,    label: 'Aucun' },
+            { value: 0.2,  label: 'Léger' },
+            { value: 0.4,  label: 'Moyen' },
+            { value: 0.6,  label: 'Fort'  },
+          ] as const).map(opt => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={async () => { setLocalDarken(opt.value); await onSaveDarken?.(opt.value); }}
+              className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${
+                localDarken === opt.value
+                  ? 'bg-accent text-accent-foreground border-accent'
+                  : 'border-border text-muted-foreground hover:bg-muted'
+              }`}
+            >
               {opt.label}
             </button>
           ))}
@@ -3463,10 +3499,16 @@ export default function DealerDashboardPage() {
                   ctaShape={(d as any)?.ctaShape ?? ''}
                   ctaSlideIndex={(d as any)?.ctaSlideIndex ?? 0}
                   coverDisplayMode={(() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).coverDisplayMode ?? 'slider' : 'slider'; } catch { return 'slider'; } })()}
+                  coverDarken={(() => { try { return d?.displayOptions ? (JSON.parse(d.displayOptions).coverDarken ?? 0) : 0; } catch { return 0; } })()}
                   onActiveChange={setActivePhotoIdx}
                   onSaveDisplayMode={async (mode) => {
                     const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
                     await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, coverDisplayMode: mode }) }) });
+                    qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                  }}
+                  onSaveDarken={async (v) => {
+                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, coverDarken: v }) }) });
                     qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                   }}
                 />
