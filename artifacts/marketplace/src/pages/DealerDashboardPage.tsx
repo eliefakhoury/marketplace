@@ -942,7 +942,7 @@ function loadGoogleFont(family: string) {
   const link = document.createElement('link');
   link.id = id;
   link.rel = 'stylesheet';
-  link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:wght@400;700&display=swap`;
+  link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:ital,wght@0,400;0,700;1,400;1,700&display=swap`;
   document.head.appendChild(link);
 }
 
@@ -1028,6 +1028,7 @@ function HeroTextEditor({
           <div className="flex gap-1 flex-wrap">
             {HERO_SIZES.map(s => (
               <button
+                type="button"
                 key={s}
                 onClick={() => set('size', s)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors focus:outline-none ${
@@ -1060,6 +1061,7 @@ function HeroTextEditor({
           <div className="flex gap-1">
             {ALIGNS.map(({ id, Icon }) => (
               <button
+                type="button"
                 key={id}
                 onClick={() => set('align', id)}
                 className={`w-9 h-9 rounded-lg flex items-center justify-center border transition-colors focus:outline-none ${
@@ -1110,7 +1112,8 @@ function HeroTextEditor({
       <div className="relative rounded-xl overflow-hidden h-28 bg-slate-800 flex items-center justify-center">
         <div className="absolute inset-0 bg-black/30" />
         <div
-          className={`relative z-10 w-full px-4 ${cfg.align === 'center' ? 'text-center' : cfg.align === 'right' ? 'text-right' : 'text-left'}`}
+          className="relative z-10 w-full px-4"
+          style={{ textAlign: cfg.align ?? 'left' }}
         >
           {cfg.text
             ? <span style={{
