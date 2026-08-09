@@ -190,8 +190,8 @@ function CoverUploader({
     }
   }, [activeCfg?.font]);
 
-  const savePhotos = async (nextPhotos: string[], nextTexts?: (HeroTextConfig | null)[]) => {
-    const data: Record<string, unknown> = { coverPhotos: nextPhotos, coverUrl: nextPhotos[0] ?? null };
+  const savePhotos = async (nextPhotos: string[], nextTexts?: (HeroTextConfig | null)[], extras?: Record<string, unknown>) => {
+    const data: Record<string, unknown> = { coverPhotos: nextPhotos, coverUrl: nextPhotos[0] ?? null, ...extras };
     if (nextTexts !== undefined) data.heroText = JSON.stringify(nextTexts);
     await update.mutateAsync({ dealerId, data: data as any });
     await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
@@ -215,7 +215,7 @@ function CoverUploader({
       const token = localStorage.getItem('automoto_token');
       const urls = await Promise.all(toUpload.map(f => uploadImage(f, token)));
       const next = [...photos, ...urls];
-      await savePhotos(next);
+      await savePhotos(next, undefined, { ctaEnabled: false });
       setActiveIdx(next.length - 1);
       toast({ title: `${urls.length} photo${urls.length > 1 ? 's' : ''} ajoutée${urls.length > 1 ? 's' : ''} ✓` });
     } catch {
