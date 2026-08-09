@@ -24,6 +24,7 @@ import {
   Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
   AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe, Upload, Play, ChevronUp, ChevronDown,
   CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
+  Search, Link2, Server,
 } from 'lucide-react';
 
 // Icon picker options for "Pourquoi nous choisir ?"
@@ -1583,6 +1584,129 @@ function CustomDomainBgSection({ dealerId, displayOptions }: { dealerId: number;
   );
 }
 
+function SeoSection({ dealerId, displayOptions, dealerName }: { dealerId: number; displayOptions?: string | null; dealerName?: string | null }) {
+  const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+  const [title,    setTitle]    = useState<string>(parsed.seoTitle       ?? '');
+  const [desc,     setDesc]     = useState<string>(parsed.seoDescription ?? '');
+  const [keywords, setKeywords] = useState<string>(parsed.seoKeywords    ?? '');
+  const [saving,   setSaving]   = useState(false);
+  const { toast } = useToast();
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    const p = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+    setTitle(p.seoTitle ?? '');
+    setDesc(p.seoDescription ?? '');
+    setKeywords(p.seoKeywords ?? '');
+  }, [displayOptions]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const current = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+      const newOpts = JSON.stringify({ ...current, seoTitle: title.trim() || undefined, seoDescription: desc.trim() || undefined, seoKeywords: keywords.trim() || undefined });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      toast({ title: 'SEO enregistré ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    finally { setSaving(false); }
+  };
+
+  const charBadge = (len: number, max: number) => {
+    const pct = len / max;
+    return (
+      <span className={`text-[10px] tabular-nums ${pct >= 1 ? 'text-destructive' : pct >= 0.8 ? 'text-amber-500' : 'text-muted-foreground'}`}>
+        {len}/{max}
+      </span>
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-bold mb-1 flex items-center gap-2"><Search className="w-4 h-4 text-muted-foreground" />SEO — Référencement</h2>
+        <p className="text-sm text-muted-foreground">Ces informations apparaissent dans les résultats de recherche Google et sur les partages réseaux sociaux.</p>
+      </div>
+
+      <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
+        {/* Title */}
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="text-sm font-semibold">Titre de la page</label>
+            {charBadge(title.length, 60)}
+          </div>
+          <p className="text-xs text-muted-foreground mb-2">Apparaît dans l'onglet du navigateur et les résultats Google. Idéalement 50–60 caractères.</p>
+          <input
+            type="text"
+            value={title}
+            onChange={e => setTitle(e.target.value)}
+            maxLength={60}
+            placeholder={dealerName ? `${dealerName} — Concessionnaire automobile` : 'Titre de votre vitrine'}
+            className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </div>
+
+        {/* Description */}
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="text-sm font-semibold">Méta-description</label>
+            {charBadge(desc.length, 160)}
+          </div>
+          <p className="text-xs text-muted-foreground mb-2">Résumé affiché sous le titre dans Google. Idéalement 120–160 caractères.</p>
+          <textarea
+            value={desc}
+            onChange={e => setDesc(e.target.value)}
+            maxLength={160}
+            rows={3}
+            placeholder="Découvrez notre sélection de véhicules d'occasion et neufs. Service de qualité, prix compétitifs."
+            className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </div>
+
+        {/* Keywords */}
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="text-sm font-semibold">Mots-clés</label>
+            <span className="text-[10px] text-muted-foreground">séparés par des virgules</span>
+          </div>
+          <p className="text-xs text-muted-foreground mb-2">Peu d'impact direct sur Google, mais utiles pour d'autres moteurs de recherche.</p>
+          <input
+            type="text"
+            value={keywords}
+            onChange={e => setKeywords(e.target.value)}
+            placeholder="concessionnaire, voiture occasion, Abidjan, Toyota, Ford"
+            className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-accent text-accent-foreground rounded-xl hover:opacity-90 disabled:opacity-50 transition-opacity focus:outline-none"
+        >
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+          Enregistrer le SEO
+        </button>
+      </div>
+
+      {/* Preview card */}
+      <div className="bg-card border border-border rounded-2xl p-5">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-1.5"><Eye className="w-3.5 h-3.5" />Aperçu Google</p>
+        <div className="space-y-0.5">
+          <p className="text-[#1a0dab] text-base font-medium leading-tight truncate">
+            {title || (dealerName ? `${dealerName} — Concessionnaire automobile` : 'Titre de votre vitrine')}
+          </p>
+          <p className="text-[#006621] text-xs">automoto.ci › concessionnaires › votre-vitrine</p>
+          <p className="text-sm text-gray-600 leading-relaxed line-clamp-2">
+            {desc || 'Aucune méta-description définie. Ajoutez-en une pour améliorer votre référencement et le taux de clic.'}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ColorThemePicker({
   primaryColor, secondaryColor, onSave,
 }: {
@@ -2880,17 +3004,19 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'vitrine' | 'logo' | 'pages' | 'profil' | 'stats' | 'annonces' | 'rendez-vous' | 'admin';
+type Section = 'vitrine' | 'logo' | 'pages' | 'profil' | 'stats' | 'annonces' | 'rendez-vous' | 'domaine' | 'seo' | 'admin';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean }[] = [
-  { id: 'profil',    label: 'Profil',          icon: User },
-  { id: 'vitrine',   label: 'Vitrine hero',    icon: Image },
-  { id: 'logo',      label: 'Logo et thème',   icon: Palette },
-  { id: 'pages',     label: 'Pages',           icon: LayoutDashboard },
-  { id: 'stats',     label: 'Statistiques',    icon: BarChart2 },
-  { id: 'annonces',  label: 'Annonces',        icon: Car },
-  { id: 'rendez-vous', label: 'Rendez-vous',    icon: CalendarCheck },
-  { id: 'admin',     label: 'Administration',  icon: ShieldCheck, adminOnly: true },
+  { id: 'profil',    label: 'Profil',             icon: User },
+  { id: 'vitrine',   label: 'Vitrine hero',       icon: Image },
+  { id: 'logo',      label: 'Logo et thème',      icon: Palette },
+  { id: 'pages',     label: 'Pages',              icon: LayoutDashboard },
+  { id: 'stats',     label: 'Statistiques',       icon: BarChart2 },
+  { id: 'annonces',  label: 'Annonces',           icon: Car },
+  { id: 'rendez-vous', label: 'Rendez-vous',      icon: CalendarCheck },
+  { id: 'domaine',   label: 'Domaine',            icon: Globe },
+  { id: 'seo',       label: 'SEO',               icon: Search },
+  { id: 'admin',     label: 'Administration',     icon: ShieldCheck, adminOnly: true },
 ];
 
 // ── Tab: Rendez-vous (dealer admin) ──────────────────────────────────────────
@@ -3306,7 +3432,10 @@ export default function DealerDashboardPage() {
                     </div>
                   );
                 })()}
-                {dealerId && <CustomDomainBgSection dealerId={dealerId} displayOptions={d?.displayOptions} />}
+                <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+                  <Globe className="w-3.5 h-3.5 flex-shrink-0" />
+                  <span>Couleur sur domaine personnalisé → <button type="button" onClick={() => setSection('domaine')} className="underline text-accent hover:opacity-80 focus:outline-none">section Domaine</button></span>
+                </div>
               </div>
 
               <div>
@@ -3445,11 +3574,75 @@ export default function DealerDashboardPage() {
             </div>
           )}
 
-          {/* ── ADMIN ── */}
           {/* ── RENDEZ-VOUS ── */}
           {section === 'rendez-vous' && (
             <DealerRendezVous dealerId={dealerId!} sellerId={(dealer as any)?.userId} />
           )}
+
+          {/* ── DOMAINE PERSONNALISÉ ── */}
+          {section === 'domaine' && hasDealer && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2"><Globe className="w-4 h-4 text-muted-foreground" />Domaine personnalisé</h2>
+                <p className="text-sm text-muted-foreground">Connectez votre propre nom de domaine à votre vitrine AutoMoto.</p>
+              </div>
+
+              {/* Domain input */}
+              <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
+                <div>
+                  <p className="text-sm font-semibold mb-1">Nom de domaine</p>
+                  <p className="text-xs text-muted-foreground mb-3">Entrez le domaine ou sous-domaine que vous souhaitez utiliser (sans <code className="bg-muted px-1 rounded">https://</code>).</p>
+                  {(() => {
+                    const parsed = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    return <CustomDomainBgSection dealerId={dealerId!} displayOptions={d?.displayOptions} />;
+                  })()}
+                </div>
+              </div>
+
+              {/* DNS instructions */}
+              <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
+                <div className="flex items-center gap-2">
+                  <Server className="w-4 h-4 text-muted-foreground" />
+                  <p className="text-sm font-semibold">Configuration DNS</p>
+                </div>
+                <p className="text-xs text-muted-foreground">Ajoutez l'enregistrement suivant chez votre registraire de domaine :</p>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-muted/50">
+                        <th className="text-left px-3 py-2 rounded-tl-lg font-semibold text-muted-foreground">Type</th>
+                        <th className="text-left px-3 py-2 font-semibold text-muted-foreground">Nom / Hôte</th>
+                        <th className="text-left px-3 py-2 rounded-tr-lg font-semibold text-muted-foreground">Valeur (CNAME)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="border-t border-border">
+                        <td className="px-3 py-2 font-mono font-bold text-accent">CNAME</td>
+                        <td className="px-3 py-2 font-mono text-muted-foreground">@ ou votre sous-domaine</td>
+                        <td className="px-3 py-2 font-mono text-foreground select-all">dealers.automoto.ci</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p className="text-xs text-muted-foreground">La propagation DNS peut prendre jusqu'à 48 heures. Contactez le support une fois votre domaine pointé.</p>
+              </div>
+
+              {/* Custom background note */}
+              <div className="flex items-start gap-3 p-4 bg-accent/5 border border-accent/20 rounded-xl">
+                <Palette className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
+                <p className="text-xs text-muted-foreground">
+                  La <span className="font-semibold text-foreground">couleur de fond personnalisée</span> pour votre domaine propre se configure dans <button type="button" onClick={() => setSection('logo')} className="underline text-accent hover:opacity-80 focus:outline-none">Logo et thème → Fond des pages</button>.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* ── SEO ── */}
+          {section === 'seo' && hasDealer && (() => {
+            const parsed = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+            return <SeoSection dealerId={dealerId!} displayOptions={d?.displayOptions} dealerName={d?.name} />;
+          })()}
+
 
           {section === 'admin' && isAdmin && (
             <div className="space-y-6">
