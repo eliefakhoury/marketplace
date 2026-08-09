@@ -301,6 +301,7 @@ export default function DealerPage() {
   const WHY_SIZE_MAP: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
   const whyTitleStyle = disp.whyTitleStyle ?? { bold: true,  italic: false, size: 'sm', font: '' };
   const whyTextStyle  = disp.whyTextStyle  ?? { bold: false, italic: false, size: 'xs', font: '' };
+  const whyParaStyle  = disp.whyParaStyle  ?? { bold: false, italic: false, size: 'sm', font: '' };
   const isCarousel = listingsColumns === 'carousel';
   const listingsGridClass = (() => {
     switch (listingsColumns) {
@@ -493,7 +494,13 @@ export default function DealerPage() {
               Pourquoi nous choisir ?
             </h3>
             {whyDisplayMode === 'paragraph' ? (
-              <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl mx-auto text-center whitespace-pre-wrap">
+              <p className="max-w-2xl mx-auto text-center whitespace-pre-wrap leading-relaxed" style={{
+                fontWeight: whyParaStyle.bold ? '700' : '400',
+                fontStyle: whyParaStyle.italic ? 'italic' : 'normal',
+                fontFamily: whyParaStyle.font || undefined,
+                fontSize: WHY_SIZE_MAP[whyParaStyle.size] ?? '0.875rem',
+                color: 'var(--muted-foreground)',
+              }}>
                 {whyParagraph || DEFAULT_WHY_ITEMS.map(i => i.title).join(' · ')}
               </p>
             ) : (

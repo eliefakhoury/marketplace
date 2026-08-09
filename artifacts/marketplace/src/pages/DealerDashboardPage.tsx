@@ -1670,6 +1670,9 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [whyTextStyle, setWhyTextStyle] = useState<WhyStyle>(
     currentDispOpts.whyTextStyle ?? { bold: false, italic: false, size: 'xs', font: '' }
   );
+  const [whyParaStyle, setWhyParaStyle] = useState<WhyStyle>(
+    currentDispOpts.whyParaStyle ?? { bold: false, italic: false, size: 'sm', font: '' }
+  );
   const [savingWhy, setSavingWhy] = useState(false);
   const [openIconPicker, setOpenIconPicker] = useState<number | null>(null);
   const [uploadingIconId, setUploadingIconId] = useState<number | null>(null);
@@ -1701,6 +1704,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
         whyParagraph,
         whyTitleStyle,
         whyTextStyle,
+        whyParaStyle,
         whyChooseUs: clean,
       });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
@@ -1902,14 +1906,48 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
                     {/* Paragraph mode */}
                     {whyDisplayMode === 'paragraph' && (
-                      <Textarea
-                        value={whyParagraph}
-                        onChange={e => setWhyParagraph(e.target.value)}
-                        placeholder="Décrivez en quelques phrases pourquoi les acheteurs devraient vous choisir…"
-                        rows={5}
-                        autoCapitalize="sentences"
-                        className="text-sm resize-none"
-                      />
+                      <div className="space-y-2">
+                        <Textarea
+                          value={whyParagraph}
+                          onChange={e => setWhyParagraph(e.target.value)}
+                          placeholder="Décrivez en quelques phrases pourquoi les acheteurs devraient vous choisir…"
+                          rows={5}
+                          autoCapitalize="sentences"
+                          className="text-sm resize-none"
+                          style={{
+                            fontWeight: whyParaStyle.bold ? '700' : undefined,
+                            fontStyle: whyParaStyle.italic ? 'italic' : undefined,
+                            fontFamily: whyParaStyle.font || undefined,
+                            fontSize: ({ xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' } as Record<string,string>)[whyParaStyle.size],
+                          }}
+                        />
+                        <div className="flex items-center gap-2 p-2.5 rounded-xl bg-muted/50 border border-border/60">
+                          <span className="text-[11px] text-muted-foreground w-10 shrink-0">Texte</span>
+                          <div className="flex items-center gap-0.5 flex-wrap">
+                            <button type="button" title="Gras" onClick={() => setWhyParaStyle(s => ({ ...s, bold: !s.bold }))}
+                              className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors ${whyParaStyle.bold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+                            >B</button>
+                            <button type="button" title="Italique" onClick={() => setWhyParaStyle(s => ({ ...s, italic: !s.italic }))}
+                              className={`w-6 h-6 rounded text-xs italic flex items-center justify-center focus:outline-none transition-colors ${whyParaStyle.italic ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+                            >I</button>
+                            <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
+                            {(['xs','sm','base','lg'] as string[]).map((val, i) => (
+                              <button key={val} type="button" onClick={() => setWhyParaStyle(s => ({ ...s, size: val }))}
+                                className={`w-6 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors ${whyParaStyle.size === val ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+                              >{['XS','S','M','L'][i]}</button>
+                            ))}
+                            <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
+                            <select value={whyParaStyle.font} onChange={e => setWhyParaStyle(s => ({ ...s, font: e.target.value }))}
+                              className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                            >
+                              <option value="">Défaut</option>
+                              <option value="serif">Serif</option>
+                              <option value="monospace">Mono</option>
+                              <option value="cursive">Déco</option>
+                            </select>
+                          </div>
+                        </div>
+                      </div>
                     )}
 
                     {/* Hidden file input for custom icon upload */}
