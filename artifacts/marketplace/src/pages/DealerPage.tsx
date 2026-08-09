@@ -545,21 +545,46 @@ export default function DealerPage() {
 
       {/* ── Button theme ── */}
       {(disp.buttonColor || disp.buttonTextColor || disp.buttonShape) && (() => {
-        const bc   = disp.buttonColor     as string | undefined;
-        const btc  = disp.buttonTextColor as string | undefined;
-        const bsh  = disp.buttonShape     as string | undefined;
-        const radMap: Record<string,string> = { square: '0', rounded: '0.625rem', pill: '9999px' };
-        const radius = bsh ? (radMap[bsh] ?? '0.625rem') : undefined;
-        return (
-          <style dangerouslySetInnerHTML={{ __html: `
-            [data-dealer-content] button:not([data-no-theme]),
-            [data-dealer-content] a[role="button"]:not([data-no-theme]) {
-              ${bc     ? `background-color:${bc} !important;`   : ''}
-              ${btc    ? `color:${btc} !important;`             : ''}
-              ${radius ? `border-radius:${radius} !important;`  : ''}
+        const bc  = disp.buttonColor     as string | undefined;
+        const btc = disp.buttonTextColor as string | undefined;
+        const bsh = disp.buttonShape     as string | undefined;
+        const sel = `[data-dealer-content] button:not([data-no-theme]),\n[data-dealer-content] a[role="button"]:not([data-no-theme])`;
+        let css = '';
+        if (bsh === 'text-arrow') {
+          css = `
+            ${sel} {
+              background:transparent !important; border:none !important;
+              box-shadow:none !important; padding-left:0 !important; padding-right:0 !important;
+              ${bc ? `color:${bc} !important;` : ''}
             }
-          `}} />
-        );
+            ${sel}::after { content:" →"; display:inline-block; margin-left:0.25rem; transition:transform 0.2s ease; }
+            ${sel}:hover::after { transform:translateX(4px); }
+          `;
+        } else if (bsh === 'arrow-modern') {
+          css = `
+            ${sel} {
+              background:transparent !important; box-shadow:none !important;
+              border-radius:9999px !important;
+              ${bc ? `color:${bc} !important; border:2px solid ${bc} !important;` : ''}
+            }
+            ${sel}::after {
+              content:"↗"; display:inline-flex; align-items:center; justify-content:center;
+              margin-left:0.5rem; width:1.25em; height:1.25em;
+              border:1.5px solid currentColor; border-radius:50%; font-size:0.72em; line-height:1;
+            }
+          `;
+        } else {
+          const radMap: Record<string,string> = { square:'0', rounded:'0.625rem', pill:'9999px' };
+          const radius = bsh ? (radMap[bsh] ?? '0.625rem') : undefined;
+          css = `
+            ${sel} {
+              ${bc     ? `background-color:${bc} !important;`  : ''}
+              ${btc    ? `color:${btc} !important;`            : ''}
+              ${radius ? `border-radius:${radius} !important;` : ''}
+            }
+          `;
+        }
+        return <style dangerouslySetInnerHTML={{ __html: css }} />;
       })()}
 
       {/* ── Tab content ── */}

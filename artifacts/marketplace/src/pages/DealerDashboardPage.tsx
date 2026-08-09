@@ -1502,9 +1502,11 @@ const BUTTON_COLOR_PRESETS = [
   '#DB2777', '#0EA5E9', '#0F172A', '#065F46', '#92400E',
 ];
 const BUTTON_SHAPES = [
-  { value: 'rounded', label: 'Arrondi',  radius: '0.625rem' },
-  { value: 'pill',    label: 'Pilule',   radius: '9999px'   },
-  { value: 'square',  label: 'Carré',    radius: '0'        },
+  { value: 'rounded',      label: 'Arrondi',  kind: 'solid',  radius: '0.625rem' },
+  { value: 'pill',         label: 'Pilule',   kind: 'solid',  radius: '9999px'   },
+  { value: 'square',       label: 'Carré',    kind: 'solid',  radius: '0'        },
+  { value: 'text-arrow',   label: 'Texte →',  kind: 'ghost',  radius: '0'        },
+  { value: 'arrow-modern', label: '↗ Moderne',kind: 'modern', radius: '9999px'   },
 ] as const;
 
 function CustomDomainBgSection({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
@@ -1854,7 +1856,10 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
     finally { setSaving(false); }
   };
 
-  const shapeRadius = BUTTON_SHAPES.find(s => s.value === btnShape)?.radius ?? '0.625rem';
+  const shapeInfo = BUTTON_SHAPES.find(s => s.value === btnShape) ?? BUTTON_SHAPES[0];
+  const shapeRadius = shapeInfo.radius;
+  const isGhost  = shapeInfo.kind === 'ghost';
+  const isModern = shapeInfo.kind === 'modern';
 
   return (
     <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
@@ -1878,7 +1883,7 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
       {/* Color pickers */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <p className="text-sm font-semibold mb-2">Couleur du bouton</p>
+          <p className="text-sm font-semibold mb-2">Couleur du bouton CTA</p>
           <div className="flex items-center gap-2">
             <input type="color" value={btnColor} onChange={e => setBtnColor(e.target.value)}
               className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
@@ -1887,7 +1892,7 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
           </div>
         </div>
         <div>
-          <p className="text-sm font-semibold mb-2">Couleur du texte</p>
+          <p className="text-sm font-semibold mb-2">Texte du bouton CTA</p>
           <div className="flex items-center gap-2">
             <input type="color" value={btnText} onChange={e => setBtnText(e.target.value)}
               className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
@@ -1897,40 +1902,68 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
         </div>
       </div>
 
-      {/* Shape selector */}
+      {/* Shape / style selector */}
       <div>
-        <p className="text-sm font-semibold mb-2">Forme</p>
-        <div className="flex gap-2">
-          {BUTTON_SHAPES.map(s => (
-            <button
-              key={s.value}
-              type="button"
-              onClick={() => setBtnShape(s.value)}
-              className={`px-4 py-2 text-sm border transition-all focus:outline-none ${btnShape === s.value ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}
-              style={{ borderRadius: s.radius }}
-            >
-              {s.label}
-            </button>
-          ))}
+        <p className="text-sm font-semibold mb-2">Style</p>
+        <div className="flex flex-wrap gap-2">
+          {BUTTON_SHAPES.map(s => {
+            const active = btnShape === s.value;
+            const base = `text-sm transition-all focus:outline-none `;
+            if (s.kind === 'ghost') return (
+              <button key={s.value} type="button" onClick={() => setBtnShape(s.value)}
+                className={`${base} px-3 py-1.5 border-b-2 ${active ? 'border-accent text-accent font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
+                Texte <span className="ml-0.5">→</span>
+              </button>
+            );
+            if (s.kind === 'modern') return (
+              <button key={s.value} type="button" onClick={() => setBtnShape(s.value)}
+                className={`${base} px-3 py-1.5 border-2 rounded-full flex items-center gap-1.5 ${active ? 'border-accent text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+                Moderne <span className="w-4 h-4 rounded-full border border-current flex items-center justify-center text-[10px]">↗</span>
+              </button>
+            );
+            return (
+              <button key={s.value} type="button" onClick={() => setBtnShape(s.value)}
+                className={`${base} px-4 py-1.5 border ${active ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}
+                style={{ borderRadius: s.radius }}>
+                {s.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Live preview */}
-      <div className="p-4 rounded-xl border border-border/50 bg-muted/20 flex items-center gap-4">
-        <button
-          type="button"
-          style={{ backgroundColor: btnColor, color: btnText, borderRadius: shapeRadius }}
-          className="px-5 py-2.5 text-sm font-semibold shadow-sm transition-opacity hover:opacity-90"
-        >
-          Voir les annonces
-        </button>
-        <button
-          type="button"
-          style={{ backgroundColor: btnColor, color: btnText, borderRadius: shapeRadius, opacity: 0.75 }}
-          className="px-4 py-2 text-sm font-medium shadow-sm"
-        >
-          Prendre RDV
-        </button>
+      <div className="p-4 rounded-xl border border-border/50 bg-muted/20 flex items-center gap-5 flex-wrap">
+        {isGhost ? (
+          <>
+            <button type="button" style={{ color: btnColor }} className="text-sm font-semibold flex items-center gap-1.5 bg-transparent border-none p-0">
+              Voir les annonces <span className="text-base leading-none">→</span>
+            </button>
+            <button type="button" style={{ color: btnColor }} className="text-sm font-medium flex items-center gap-1.5 bg-transparent border-none p-0 opacity-75">
+              Prendre RDV <span className="text-base leading-none">→</span>
+            </button>
+          </>
+        ) : isModern ? (
+          <>
+            <button type="button" style={{ color: btnColor, borderColor: btnColor, borderRadius: '9999px' }} className="px-5 py-2.5 text-sm font-semibold border-2 bg-transparent flex items-center gap-2">
+              Voir les annonces
+              <span className="w-5 h-5 rounded-full border border-current flex items-center justify-center text-[11px]">↗</span>
+            </button>
+            <button type="button" style={{ color: btnColor, borderColor: btnColor, borderRadius: '9999px' }} className="px-4 py-2 text-sm font-medium border-2 bg-transparent flex items-center gap-1.5 opacity-75">
+              Prendre RDV
+              <span className="w-4 h-4 rounded-full border border-current flex items-center justify-center text-[10px]">↗</span>
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" style={{ backgroundColor: btnColor, color: btnText, borderRadius: shapeRadius }} className="px-5 py-2.5 text-sm font-semibold shadow-sm">
+              Voir les annonces
+            </button>
+            <button type="button" style={{ backgroundColor: btnColor, color: btnText, borderRadius: shapeRadius, opacity: 0.75 }} className="px-4 py-2 text-sm font-medium shadow-sm">
+              Prendre RDV
+            </button>
+          </>
+        )}
         <span className="text-xs text-muted-foreground ml-auto italic">Aperçu</span>
       </div>
 
