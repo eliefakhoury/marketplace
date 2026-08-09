@@ -1560,11 +1560,11 @@ function ColorThemePicker({
 
 // ── Pages editor ──────────────────────────────────────────────────────────────
 
-const SYSTEM_PAGES = [
-  { label: 'Annonces', tab: 'annonces', desc: 'Liste de vos véhicules en vente.' },
-  { label: 'À propos', tab: 'apropos',  desc: 'Présentation de votre concession.' },
-  { label: 'Contact',  tab: 'contact',  desc: 'Coordonnées et formulaire de contact.' },
-  { label: 'Avis',     tab: 'avis',     desc: 'Avis clients laissés sur votre vitrine.' },
+const SYSTEM_PAGES: { label: string; tab: string; desc: string; editSection: Section | null }[] = [
+  { label: 'Annonces', tab: 'annonces', desc: 'Liste de vos véhicules en vente.',         editSection: 'annonces' },
+  { label: 'À propos', tab: 'apropos',  desc: 'Présentation de votre concession.',         editSection: 'profil'   },
+  { label: 'Contact',  tab: 'contact',  desc: 'Coordonnées et formulaire de contact.',     editSection: 'profil'   },
+  { label: 'Avis',     tab: 'avis',     desc: 'Avis clients laissés sur votre vitrine.',   editSection: null       },
 ];
 
 function slugify(s: string) {
@@ -1573,7 +1573,7 @@ function slugify(s: string) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
-function PagesEditor({ dealerId }: { dealerId: number }) {
+function PagesEditor({ dealerId, onNavigate }: { dealerId: number; onNavigate: (s: Section) => void }) {
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -1636,14 +1636,28 @@ function PagesEditor({ dealerId }: { dealerId: number }) {
         <p className="text-sm text-muted-foreground mb-4">Ces pages font partie de votre vitrine. Cliquez pour les voir.</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {SYSTEM_PAGES.map(p => (
-            <a key={p.tab} href={`/dealers/${dealerId}?tab=${p.tab}`} target="_blank" rel="noopener noreferrer"
-              className="flex items-start justify-between gap-3 p-4 rounded-2xl border border-border bg-card hover:border-accent/50 hover:bg-accent/5 transition-colors group">
-              <div>
-                <p className="text-sm font-semibold group-hover:text-accent transition-colors">{p.label}</p>
+            <div key={p.tab} className="flex items-start justify-between gap-3 p-4 rounded-2xl border border-border bg-card">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">{p.label}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">{p.desc}</p>
               </div>
-              <ExternalLink className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-0.5 group-hover:text-accent transition-colors" />
-            </a>
+              <div className="flex items-center gap-1 flex-shrink-0">
+                {p.editSection && (
+                  <button
+                    onClick={() => onNavigate(p.editSection!)}
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none"
+                    title="Modifier"
+                  >
+                    <Edit2 className="w-4 h-4" />
+                  </button>
+                )}
+                <a href={`/dealers/${dealerId}?tab=${p.tab}`} target="_blank" rel="noopener noreferrer"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                  title="Voir sur la vitrine">
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              </div>
+            </div>
           ))}
         </div>
       </div>
@@ -2002,7 +2016,7 @@ export default function DealerDashboardPage() {
 
           {/* ── PAGES ── */}
           {section === 'pages' && hasDealer && (
-            <PagesEditor dealerId={dealerId!} />
+            <PagesEditor dealerId={dealerId!} onNavigate={setSection} />
           )}
 
           {/* ── PROFIL ── */}

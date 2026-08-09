@@ -299,17 +299,7 @@ router.delete("/dealers/:dealerId/staff/:staffId", requireAuth, async (req, res)
 
 // ── Custom pages ──────────────────────────────────────────────────────────────
 
-// GET /dealers/:dealerId/pages — public
-router.get("/dealers/:dealerId/pages", async (req, res): Promise<void> => {
-  const dealerId = parseInt(String(req.params.dealerId), 10);
-  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
-  const pages = await db.select().from(dealerCustomPagesTable)
-    .where(eq(dealerCustomPagesTable.dealerId, dealerId))
-    .orderBy(dealerCustomPagesTable.sortOrder, dealerCustomPagesTable.createdAt);
-  res.json(pages);
-});
-
-// GET /dealers/my/pages — authenticated dealer
+// GET /dealers/my/pages — authenticated dealer (MUST be before /:dealerId/pages)
 router.get("/dealers/my/pages", requireAuth, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
   const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.userId, user.id)).limit(1);
@@ -363,6 +353,16 @@ router.delete("/dealers/my/pages/:pageId", requireAuth, async (req, res): Promis
   await db.delete(dealerCustomPagesTable)
     .where(and(eq(dealerCustomPagesTable.id, pageId), eq(dealerCustomPagesTable.dealerId, dealer.id)));
   res.json({ success: true });
+});
+
+// GET /dealers/:dealerId/pages — public (MUST be after /my/pages)
+router.get("/dealers/:dealerId/pages", async (req, res): Promise<void> => {
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+  const pages = await db.select().from(dealerCustomPagesTable)
+    .where(eq(dealerCustomPagesTable.dealerId, dealerId))
+    .orderBy(dealerCustomPagesTable.sortOrder, dealerCustomPagesTable.createdAt);
+  res.json(pages);
 });
 
 export default router;
