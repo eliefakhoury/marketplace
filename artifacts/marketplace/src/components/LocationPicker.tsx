@@ -21,9 +21,12 @@ export default function LocationPicker({ initialLat, initialLng, address, city, 
   const [saved, setSaved] = useState<{ lat: number; lng: number } | null>(
     initialLat != null && initialLng != null ? { lat: initialLat, lng: initialLng } : null
   );
+  // Editable address fields shown inside the confirm bar
+  const [draftAddress, setDraftAddress] = useState<string>(address ?? '');
+  const [draftCity,    setDraftCity]    = useState<string>(city ?? '');
 
-  const mapRef   = useRef<HTMLDivElement>(null);
-  const mapInst  = useRef<any>(null);
+  const mapRef    = useRef<HTMLDivElement>(null);
+  const mapInst   = useRef<any>(null);
   const markerRef = useRef<any>(null);
 
   // Build a pin DivIcon (avoids bundler image-URL issues with L.Icon.Default)
@@ -44,7 +47,7 @@ export default function LocationPicker({ initialLat, initialLng, address, city, 
     });
   }
 
-  // Geocode the dealer's address via OpenCage
+  // Geocode the dealer's address via OpenCage to centre the map on open
   async function geocodeAddress(): Promise<{ lat: number; lng: number } | null> {
     const key   = import.meta.env.VITE_OPENCAGE_API_KEY as string | undefined;
     const query = [address, city].filter(Boolean).join(', ');
@@ -60,29 +63,13 @@ export default function LocationPicker({ initialLat, initialLng, address, city, 
     return null;
   }
 
-  // Reverse geocode coordinates → human-readable address + city
-  async function reverseGeocode(lat: number, lng: number): Promise<{ address?: string; city?: string }> {
-    const key = import.meta.env.VITE_OPENCAGE_API_KEY as string | undefined;
-    if (!key) return {};
-    try {
-      const r = await fetch(
-        `https://api.opencagedata.com/geocode/v1/json?q=${lat}+${lng}&key=${key}&limit=1`
-      );
-      const j = await r.json();
-      const result = j?.results?.[0];
-      if (!result) return {};
-      const comp = result.components ?? {};
-      const resolvedCity =
-        comp.city ?? comp.town ?? comp.village ?? comp.county ?? comp.state_district ?? undefined;
-      // Build a street-level address; fall back to OpenCage's formatted string minus the country
-      const street = [comp.road, comp.neighbourhood ?? comp.suburb ?? comp.quarter]
-        .filter(Boolean).join(', ');
-      const formatted: string = result.formatted ?? '';
-      const resolvedAddress = street || formatted.split(',').slice(0, 2).join(',').trim() || undefined;
-      return { address: resolvedAddress, city: resolvedCity };
-    } catch {}
-    return {};
-  }
+  // Sync draft fields whenever the picker opens so they reflect latest saved values
+  useEffect(() => {
+    if (open) {
+      setDraftAddress(address ?? '');
+      setDraftCity(city ?? '');
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -146,12 +133,16 @@ export default function LocationPicker({ initialLat, initialLng, address, city, 
     };
   }, [open]);
 
-  async function confirm() {
+  function confirm() {
     if (!pending) return;
     setSaved(pending);
     setOpen(false);
-    const { address: resolvedAddress, city: resolvedCity } = await reverseGeocode(pending.lat, pending.lng);
-    onConfirm(pending.lat, pending.lng, resolvedAddress, resolvedCity);
+    onConfirm(
+      pending.lat,
+      pending.lng,
+      draftAddress.trim() || undefined,
+      draftCity.trim()    || undefined,
+    );
   }
 
   return (
@@ -182,7 +173,7 @@ export default function LocationPicker({ initialLat, initialLng, address, city, 
 
       {/* Expandable map */}
       {open && (
-        <div className="rounded-2xl overflow-hidden border border-border relative" style={{ height: 340 }}>
+        <div className="rounded-2xl overflow-hidden border border-border relative" style={{ height: 380 }}>
           {geocoding && (
             <div className="absolute inset-0 z-[1000] flex items-center justify-center bg-background/70">
               <Loader2 className="w-6 h-6 animate-spin text-accent" />
@@ -190,26 +181,49 @@ export default function LocationPicker({ initialLat, initialLng, address, city, 
           )}
           <div ref={mapRef} className="w-full h-full" />
 
-          {/* Floating action bar */}
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[1000] flex items-center gap-2">
-            <div className="bg-white/90 backdrop-blur-sm rounded-xl px-3 py-1.5 text-xs text-muted-foreground shadow border border-border">
-              Cliquez sur la carte ou déplacez le marqueur
+          {/* Floating action bar — address inputs + confirm */}
+          <div className="absolute bottom-3 left-3 right-3 z-[1000]">
+            <div className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-lg border border-border px-4 py-3 flex flex-col gap-2">
+              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+                Adresse de ce lieu
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={draftAddress}
+                  onChange={e => setDraftAddress(e.target.value)}
+                  placeholder="Rue, quartier…"
+                  className="flex-1 min-w-0 text-sm border border-border rounded-lg px-2.5 py-1.5 bg-background focus:outline-none focus:ring-1 focus:ring-accent/50"
+                />
+                <input
+                  type="text"
+                  value={draftCity}
+                  onChange={e => setDraftCity(e.target.value)}
+                  placeholder="Ville"
+                  className="w-28 text-sm border border-border rounded-lg px-2.5 py-1.5 bg-background focus:outline-none focus:ring-1 focus:ring-accent/50"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <p className="text-[11px] text-muted-foreground flex-1">
+                  Cliquez sur la carte ou déplacez le marqueur
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center justify-center w-8 h-8 rounded-xl border border-border text-muted-foreground hover:bg-muted focus:outline-none"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={confirm}
+                  disabled={!pending}
+                  className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-xl text-sm font-medium shadow hover:bg-accent/90 disabled:opacity-40 focus:outline-none transition-colors"
+                >
+                  <Check className="w-3.5 h-3.5" />Confirmer
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={confirm}
-              disabled={!pending}
-              className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-xl text-sm font-medium shadow hover:bg-accent/90 disabled:opacity-40 focus:outline-none transition-colors"
-            >
-              <Check className="w-3.5 h-3.5" />Confirmer
-            </button>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="flex items-center justify-center w-8 h-8 rounded-xl bg-white/90 border border-border shadow text-muted-foreground hover:bg-muted focus:outline-none"
-            >
-              <X className="w-4 h-4" />
-            </button>
           </div>
         </div>
       )}
