@@ -818,7 +818,7 @@ export default function DealerPage() {
                         </div>
                       ))}
                       {bnrCards.map((card: any, i: number) => (
-                        <div key={i} className="border border-border rounded-xl overflow-hidden flex min-h-[340px]">
+                        <div key={i} className="border border-border rounded-xl overflow-hidden flex" style={{ minHeight: '520px' }}>
                           {card.image && (
                             <div className="relative w-1/2 flex-shrink-0">
                               <img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" />
