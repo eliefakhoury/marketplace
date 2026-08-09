@@ -2539,7 +2539,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                               <div className="relative w-full h-28 rounded-lg overflow-hidden border border-dashed border-border bg-muted/40 flex items-center justify-center cursor-pointer group"
                                 onClick={() => { setUploadingBannerImageId(card._id); bannerImageUploadRef.current?.click(); }}>
                                 {card.image
-                                  ? <img src={card.image} className="absolute inset-0 w-full h-full object-cover" alt="" />
+                                  ? <img src={card.image} className="absolute inset-0 w-full h-full object-cover rounded-lg" alt="" />
                                   : <div className="flex flex-col items-center gap-1 text-muted-foreground"><Upload className="w-5 h-5" /><span className="text-xs">Photo de la carte</span></div>}
                                 <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
                                   <span className="text-white text-xs font-medium flex items-center gap-1"><Upload className="w-3.5 h-3.5" />Changer</span>

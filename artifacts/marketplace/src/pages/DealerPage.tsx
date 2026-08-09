@@ -818,10 +818,10 @@ export default function DealerPage() {
                         </div>
                       ))}
                       {bnrCards.map((card: any, i: number) => (
-                        <div key={i} className="border border-border rounded-xl overflow-hidden flex min-h-[160px]">
+                        <div key={i} className="border border-border rounded-xl overflow-hidden flex min-h-[200px]">
                           {card.image && (
-                            <div className="w-1/2 flex-shrink-0">
-                              <img src={card.image} alt="" className="w-full h-full object-cover" />
+                            <div className="relative w-1/2 flex-shrink-0">
+                              <img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" />
                             </div>
                           )}
                           <div className={`flex flex-col justify-center p-5 ${card.image ? 'w-1/2' : 'w-full'}`}>
