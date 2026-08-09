@@ -47,9 +47,9 @@ function CoverCarousel({ photos, heroText }: { photos: string[]; heroText?: stri
 
   if (photos.length === 0) {
     return (
-      <div className="relative w-full h-80 sm:h-[28rem] bg-gradient-to-br from-slate-700 to-slate-900">
+      <div className="relative w-full h-80 sm:h-[28rem] bg-gradient-to-br from-slate-700 to-slate-900 flex items-center">
         {cfg && (
-          <div className={`absolute bottom-0 left-0 right-0 px-8 pb-10 ${alignClass}`} style={{ background: 'linear-gradient(to top, rgba(0,0,0,.65) 0%, transparent 100%)' }}>
+          <div className={`relative z-10 w-full px-8 ${alignClass}`}>
             <span style={{ fontFamily: cfg.font, fontSize: cfg.size, color: cfg.color, fontWeight: 700, textShadow: '0 2px 8px rgba(0,0,0,.7)', lineHeight: 1.2, display: 'block' }}>
               {cfg.text}
             </span>
@@ -78,12 +78,14 @@ function CoverCarousel({ photos, heroText }: { photos: string[]; heroText?: stri
       {/* Hero text overlay */}
       {cfg && (
         <div
-          className={`absolute bottom-0 left-0 right-0 px-8 pb-12 z-10 pointer-events-none ${alignClass}`}
-          style={{ background: 'linear-gradient(to top, rgba(0,0,0,.60) 0%, rgba(0,0,0,.15) 60%, transparent 100%)' }}
+          className={`absolute inset-0 flex items-center z-10 pointer-events-none ${alignClass}`}
+          style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,.35) 0%, rgba(0,0,0,.08) 70%, transparent 100%)' }}
         >
-          <span style={{ fontFamily: cfg.font, fontSize: cfg.size, color: cfg.color, fontWeight: 700, textShadow: '0 2px 8px rgba(0,0,0,.7)', lineHeight: 1.2, display: 'block' }}>
-            {cfg.text}
-          </span>
+          <div className={`w-full px-8 ${alignClass}`}>
+            <span style={{ fontFamily: cfg.font, fontSize: cfg.size, color: cfg.color, fontWeight: 700, textShadow: '0 2px 12px rgba(0,0,0,.8)', lineHeight: 1.2, display: 'block' }}>
+              {cfg.text}
+            </span>
+          </div>
         </div>
       )}
 

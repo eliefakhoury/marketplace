@@ -1014,10 +1014,10 @@ function HeroTextEditor({
       </div>
 
       {/* Live preview */}
-      <div className="relative rounded-xl overflow-hidden h-28 bg-slate-800">
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+      <div className="relative rounded-xl overflow-hidden h-28 bg-slate-800 flex items-center justify-center">
+        <div className="absolute inset-0 bg-black/30" />
         <div
-          className={`absolute bottom-0 left-0 right-0 px-4 pb-4 ${cfg.align === 'center' ? 'text-center' : cfg.align === 'right' ? 'text-right' : 'text-left'}`}
+          className={`relative z-10 w-full px-4 ${cfg.align === 'center' ? 'text-center' : cfg.align === 'right' ? 'text-right' : 'text-left'}`}
         >
           {cfg.text
             ? <span style={{ fontFamily: cfg.font, fontSize: Math.min(cfg.size, 36), color: cfg.color, fontWeight: 700, textShadow: '0 1px 4px rgba(0,0,0,.6)', lineHeight: 1.2 }}>
