@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, desc, count, avg, sum } from "drizzle-orm";
-import { db, dealersTable, listingsTable, dealerStaffTable, usersTable, dealerReviewsTable } from "@workspace/db";
+import { db, dealersTable, listingsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 
@@ -294,6 +294,74 @@ router.delete("/dealers/:dealerId/staff/:staffId", requireAuth, async (req, res)
   if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
 
   await db.delete(dealerStaffTable).where(and(eq(dealerStaffTable.id, staffId), eq(dealerStaffTable.dealerId, dealerId)));
+  res.json({ success: true });
+});
+
+// ── Custom pages ──────────────────────────────────────────────────────────────
+
+// GET /dealers/:dealerId/pages — public
+router.get("/dealers/:dealerId/pages", async (req, res): Promise<void> => {
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+  const pages = await db.select().from(dealerCustomPagesTable)
+    .where(eq(dealerCustomPagesTable.dealerId, dealerId))
+    .orderBy(dealerCustomPagesTable.sortOrder, dealerCustomPagesTable.createdAt);
+  res.json(pages);
+});
+
+// GET /dealers/my/pages — authenticated dealer
+router.get("/dealers/my/pages", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.userId, user.id)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "No dealership found" }); return; }
+  const pages = await db.select().from(dealerCustomPagesTable)
+    .where(eq(dealerCustomPagesTable.dealerId, dealer.id))
+    .orderBy(dealerCustomPagesTable.sortOrder, dealerCustomPagesTable.createdAt);
+  res.json(pages);
+});
+
+// POST /dealers/my/pages — create page
+router.post("/dealers/my/pages", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.userId, user.id)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "No dealership found" }); return; }
+  const { title, content, slug } = req.body;
+  if (!title || !slug) { res.status(400).json({ error: "title and slug required" }); return; }
+  const [page] = await db.insert(dealerCustomPagesTable)
+    .values({ dealerId: dealer.id, title: String(title), content: content ? String(content) : null, slug: String(slug) })
+    .returning();
+  res.status(201).json(page);
+});
+
+// PATCH /dealers/my/pages/:pageId — update
+router.patch("/dealers/my/pages/:pageId", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const pageId = parseInt(String(req.params.pageId), 10);
+  if (isNaN(pageId)) { res.status(400).json({ error: "Invalid pageId" }); return; }
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.userId, user.id)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "No dealership found" }); return; }
+  const [existing] = await db.select().from(dealerCustomPagesTable)
+    .where(and(eq(dealerCustomPagesTable.id, pageId), eq(dealerCustomPagesTable.dealerId, dealer.id))).limit(1);
+  if (!existing) { res.status(404).json({ error: "Page not found" }); return; }
+  const set: Partial<typeof existing> = {};
+  if (req.body.title !== undefined) set.title = String(req.body.title);
+  if (req.body.content !== undefined) set.content = req.body.content ? String(req.body.content) : null;
+  if (req.body.slug !== undefined) set.slug = String(req.body.slug);
+  if (req.body.sortOrder !== undefined) set.sortOrder = Number(req.body.sortOrder);
+  const [updated] = await db.update(dealerCustomPagesTable).set(set)
+    .where(eq(dealerCustomPagesTable.id, pageId)).returning();
+  res.json(updated);
+});
+
+// DELETE /dealers/my/pages/:pageId
+router.delete("/dealers/my/pages/:pageId", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const pageId = parseInt(String(req.params.pageId), 10);
+  if (isNaN(pageId)) { res.status(400).json({ error: "Invalid pageId" }); return; }
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.userId, user.id)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "No dealership found" }); return; }
+  await db.delete(dealerCustomPagesTable)
+    .where(and(eq(dealerCustomPagesTable.id, pageId), eq(dealerCustomPagesTable.dealerId, dealer.id)));
   res.json({ success: true });
 });
 

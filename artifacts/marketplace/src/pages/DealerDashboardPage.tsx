@@ -21,7 +21,7 @@ import {
   ExternalLink, Settings2, Zap, ZapOff, Tag, TrendingDown, RotateCcw,
   CheckCircle, Clock, Eye, BarChart2, Edit2, Check, X,
   Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
-  AlignLeft, AlignCenter, AlignRight,
+  AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe,
 } from 'lucide-react';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -1558,6 +1558,183 @@ function ColorThemePicker({
   );
 }
 
+// ── Pages editor ──────────────────────────────────────────────────────────────
+
+const SYSTEM_PAGES = [
+  { label: 'Annonces', tab: 'annonces', desc: 'Liste de vos véhicules en vente.' },
+  { label: 'À propos', tab: 'apropos',  desc: 'Présentation de votre concession.' },
+  { label: 'Contact',  tab: 'contact',  desc: 'Coordonnées et formulaire de contact.' },
+  { label: 'Avis',     tab: 'avis',     desc: 'Avis clients laissés sur votre vitrine.' },
+];
+
+function slugify(s: string) {
+  return s.toLowerCase().trim()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function PagesEditor({ dealerId }: { dealerId: number }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+
+  const { data: pages = [], isLoading } = useQuery<any[]>({
+    queryKey: ['myDealerPages'],
+    queryFn: () => customFetch<any[]>('/api/dealers/my/pages'),
+  });
+
+  const [creating, setCreating] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newContent, setNewContent] = useState('');
+  const [savingNew, setSavingNew] = useState(false);
+
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editContent, setEditContent] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const startEdit = (p: any) => { setEditingId(p.id); setEditTitle(p.title); setEditContent(p.content ?? ''); };
+
+  const createPage = async () => {
+    if (!newTitle.trim()) return;
+    setSavingNew(true);
+    try {
+      await customFetch('/api/dealers/my/pages', { method: 'POST', body: JSON.stringify({ title: newTitle.trim(), content: newContent.trim() || null, slug: slugify(newTitle) }) });
+      await qc.invalidateQueries({ queryKey: ['myDealerPages'] });
+      setCreating(false); setNewTitle(''); setNewContent('');
+      toast({ title: 'Page créée ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingNew(false);
+  };
+
+  const savePage = async () => {
+    if (!editingId || !editTitle.trim()) return;
+    setSavingEdit(true);
+    try {
+      await customFetch(`/api/dealers/my/pages/${editingId}`, { method: 'PATCH', body: JSON.stringify({ title: editTitle.trim(), content: editContent.trim() || null, slug: slugify(editTitle) }) });
+      await qc.invalidateQueries({ queryKey: ['myDealerPages'] });
+      setEditingId(null);
+      toast({ title: 'Page mise à jour ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingEdit(false);
+  };
+
+  const deletePage = async (id: number) => {
+    try {
+      await customFetch(`/api/dealers/my/pages/${id}`, { method: 'DELETE' });
+      await qc.invalidateQueries({ queryKey: ['myDealerPages'] });
+      toast({ title: 'Page supprimée ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+  };
+
+  return (
+    <div className="space-y-8">
+      {/* System pages */}
+      <div>
+        <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+          <Globe className="w-4 h-4 text-muted-foreground" />Pages intégrées
+        </h2>
+        <p className="text-sm text-muted-foreground mb-4">Ces pages font partie de votre vitrine. Cliquez pour les voir.</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {SYSTEM_PAGES.map(p => (
+            <a key={p.tab} href={`/dealers/${dealerId}?tab=${p.tab}`} target="_blank" rel="noopener noreferrer"
+              className="flex items-start justify-between gap-3 p-4 rounded-2xl border border-border bg-card hover:border-accent/50 hover:bg-accent/5 transition-colors group">
+              <div>
+                <p className="text-sm font-semibold group-hover:text-accent transition-colors">{p.label}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{p.desc}</p>
+              </div>
+              <ExternalLink className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-0.5 group-hover:text-accent transition-colors" />
+            </a>
+          ))}
+        </div>
+      </div>
+
+      {/* Custom pages */}
+      <div>
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h2 className="text-lg font-bold flex items-center gap-2">
+              <LayoutDashboard className="w-4 h-4 text-muted-foreground" />Pages personnalisées
+            </h2>
+            <p className="text-sm text-muted-foreground mt-0.5">Créez des pages supplémentaires visibles dans les onglets de votre vitrine.</p>
+          </div>
+          {!creating && (
+            <button onClick={() => { setCreating(true); setNewTitle(''); setNewContent(''); }}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-accent text-accent-foreground text-sm font-medium hover:bg-accent/90 transition-colors focus:outline-none flex-shrink-0">
+              <Plus className="w-4 h-4" />Ajouter
+            </button>
+          )}
+        </div>
+
+        {/* New page form */}
+        {creating && (
+          <div className="bg-card border border-accent/30 rounded-2xl p-4 mb-4 space-y-3">
+            <div>
+              <p className="text-xs text-muted-foreground font-medium mb-1.5">Titre de la page</p>
+              <Input value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="Ex : Nos services, Financement…" autoFocus autoCapitalize="sentences" className="text-sm" />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground font-medium mb-1.5">Contenu <span className="font-normal">(optionnel)</span></p>
+              <Textarea value={newContent} onChange={e => setNewContent(e.target.value)} placeholder="Décrivez le contenu de cette page…" rows={4} className="text-sm" autoCapitalize="sentences" />
+            </div>
+            <div className="flex gap-2">
+              <button onClick={createPage} disabled={savingNew || !newTitle.trim()}
+                className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                {savingNew ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Créer
+              </button>
+              <button onClick={() => setCreating(false)} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
+            </div>
+          </div>
+        )}
+
+        {/* Page list */}
+        {isLoading ? (
+          <div className="space-y-3">{[1,2].map(i => <div key={i} className="h-16 bg-muted animate-pulse rounded-2xl" />)}</div>
+        ) : (pages as any[]).length === 0 && !creating ? (
+          <div className="border border-dashed border-border rounded-2xl p-8 text-center text-muted-foreground">
+            <LayoutDashboard className="w-8 h-8 mx-auto mb-2 opacity-25" />
+            <p className="text-sm">Aucune page personnalisée. Cliquez sur « Ajouter » pour en créer une.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {(pages as any[]).map(p => editingId === p.id ? (
+              <div key={p.id} className="bg-card border border-accent/30 rounded-2xl p-4 space-y-3">
+                <Input value={editTitle} onChange={e => setEditTitle(e.target.value)} autoFocus autoCapitalize="sentences" className="text-sm font-medium" />
+                <Textarea value={editContent} onChange={e => setEditContent(e.target.value)} rows={5} placeholder="Contenu de la page…" className="text-sm" autoCapitalize="sentences" />
+                <div className="flex gap-2">
+                  <button onClick={savePage} disabled={savingEdit || !editTitle.trim()}
+                    className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                    {savingEdit ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Enregistrer
+                  </button>
+                  <button onClick={() => setEditingId(null)} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
+                </div>
+              </div>
+            ) : (
+              <div key={p.id} className="flex items-start justify-between gap-3 p-4 rounded-2xl border border-border bg-card">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold capitalize">{p.title}</p>
+                  {p.content && <p className="text-xs text-muted-foreground mt-0.5 truncate">{p.content}</p>}
+                  <a href={`/dealers/${dealerId}?tab=${p.slug}`} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs text-accent mt-1 hover:underline">
+                    <ExternalLink className="w-3 h-3" />Voir sur la vitrine
+                  </a>
+                </div>
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  <button onClick={() => startEdit(p)} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                    <Edit2 className="w-4 h-4" />
+                  </button>
+                  <button onClick={() => deletePage(p.id)} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
 type Section = 'vitrine' | 'logo' | 'pages' | 'profil' | 'stats' | 'annonces' | 'admin';
@@ -1825,36 +2002,7 @@ export default function DealerDashboardPage() {
 
           {/* ── PAGES ── */}
           {section === 'pages' && hasDealer && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <LayoutDashboard className="w-4 h-4 text-muted-foreground" />Pages de la vitrine
-                </h2>
-                <p className="text-sm text-muted-foreground">Gérez le contenu des pages visibles sur votre vitrine publique.</p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {[
-                  { label: 'Annonces', tab: 'annonces', desc: 'Liste de vos véhicules en vente.' },
-                  { label: 'À propos', tab: 'apropos', desc: 'Présentation de votre concession.' },
-                  { label: 'Contact', tab: 'contact', desc: 'Coordonnées et formulaire de contact.' },
-                  { label: 'Avis', tab: 'avis', desc: 'Avis clients laissés sur votre vitrine.' },
-                ].map(p => (
-                  <a
-                    key={p.tab}
-                    href={`/dealers/${dealerId}?tab=${p.tab}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-start justify-between gap-3 p-4 rounded-2xl border border-border bg-card hover:border-accent/50 hover:bg-accent/5 transition-colors group"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold group-hover:text-accent transition-colors">{p.label}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">{p.desc}</p>
-                    </div>
-                    <ExternalLink className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-0.5 group-hover:text-accent transition-colors" />
-                  </a>
-                ))}
-              </div>
-            </div>
+            <PagesEditor dealerId={dealerId!} />
           )}
 
           {/* ── PROFIL ── */}

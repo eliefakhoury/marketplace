@@ -19,3 +19,4 @@ export * from "./notifications";
 export * from "./inspectionBookings";
 export * from "./procurations";
 export * from "./dealerReviews";
+export * from "./dealerCustomPages";

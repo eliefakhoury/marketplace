@@ -187,20 +187,23 @@ function CoverCarousel({ photos, heroText, cta }: { photos: string[]; heroText?:
   );
 }
 
-type Tab = 'annonces' | 'apropos' | 'contact' | 'avis';
-
 export default function DealerPage() {
   const { id } = useParams<{ id: string }>();
   const dealerId = Number(id);
   const search = useSearch();
-  const initialTab = (['annonces','apropos','contact','avis'].includes(new URLSearchParams(search).get('tab') ?? '') ? new URLSearchParams(search).get('tab') : 'annonces') as Tab;
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const initialTab = new URLSearchParams(search).get('tab') ?? 'annonces';
+  const [tab, setTab] = useState<string>(initialTab);
   const { user } = useAuth();
   const qc = useQueryClient();
 
   const { data: dealer, isLoading: dealerLoading, isError: dealerError } = useGetDealer(dealerId);
   const { data: listings, isLoading: listingsLoading, isError: listingsError } = useGetDealerListings(dealerId, {});
   const { data: stats } = useGetDealerStats(dealerId, { query: { enabled: !!dealerId } });
+  const { data: customPages = [] } = useQuery<any[]>({
+    queryKey: ['dealerCustomPages', dealerId],
+    queryFn: () => customFetch<any[]>(`/api/dealers/${dealerId}/pages`),
+    enabled: !!dealerId,
+  });
 
   // Reviews
   const { data: reviewsData, isLoading: reviewsLoading } = useQuery({
@@ -256,11 +259,12 @@ export default function DealerPage() {
   const reviewCount = (d.reviewCount as number) ?? (reviewsData as any)?.reviewCount ?? 0;
   const avgRating   = d.avgRating != null ? Number(d.avgRating) : null;
 
-  const TABS: { id: Tab; label: string; icon: React.ElementType; count?: number }[] = [
+  const TABS: { id: string; label: string; icon: React.ElementType; count?: number }[] = [
     { id: 'annonces', label: 'Annonces', icon: Car, count: liveCount },
     { id: 'apropos',  label: 'À propos',  icon: Info },
     { id: 'contact',  label: 'Contact',   icon: Phone },
     { id: 'avis',     label: 'Avis',      icon: Star, count: reviewCount > 0 ? reviewCount : undefined },
+    ...(customPages as any[]).map(p => ({ id: p.slug, label: p.title, icon: FileText })),
   ];
 
   // Parse display options (default all visible)
@@ -638,6 +642,17 @@ export default function DealerPage() {
             )}
           </div>
         )}
+
+        {/* ── Custom pages ── */}
+        {(customPages as any[]).map(p => tab === p.slug && (
+          <div key={p.id} className="prose prose-sm max-w-none text-foreground">
+            <h2 className="text-xl font-bold mb-4">{p.title}</h2>
+            {p.content
+              ? <div className="whitespace-pre-wrap text-sm text-muted-foreground leading-relaxed">{p.content}</div>
+              : <p className="text-sm text-muted-foreground italic">Aucun contenu pour le moment.</p>
+            }
+          </div>
+        ))}
       </div>
     </div>
   );
