@@ -27,13 +27,13 @@ export default function DealerMap({ lat, lng, label }: DealerMapProps) {
       const map = L.map(containerRef.current, {
         center:             [lat, lng],
         zoom:               15,
-        zoomControl:        false,
-        scrollWheelZoom:    false,
-        dragging:           false,
-        touchZoom:          false,
-        doubleClickZoom:    false,
-        boxZoom:            false,
-        keyboard:           false,
+        zoomControl:        true,
+        scrollWheelZoom:    true,
+        dragging:           true,
+        touchZoom:          true,
+        doubleClickZoom:    true,
+        boxZoom:            true,
+        keyboard:           true,
         attributionControl: false,   // removes the © bar entirely
       });
 
