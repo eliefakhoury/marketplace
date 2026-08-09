@@ -1315,7 +1315,7 @@ export default function DealerPage() {
       )}
 
       {/* ── Horaires & Contact — split map / details card ── */}
-      {tab === 'annonces' && bottomSections.includes('horaires') && (d.phone || d.email || d.address || d.city || d.openingHours) && (
+      {tab === 'annonces' && bottomSections.includes('horaires') && ((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours)) && (
         <div className="w-full bg-background border-t border-border/40 py-12">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
             <h3 className="text-lg font-bold mb-6 text-center uppercase tracking-wide">
@@ -1344,7 +1344,7 @@ export default function DealerPage() {
 
                 {/* Contact rows */}
                 <div className="space-y-4 w-full">
-                  {d.phone && (
+                  {disp.showPhone && d.phone && (
                     <a href={`tel:${d.phone}`} className="flex flex-col items-center gap-1 group">
                       <div className="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center group-hover:bg-green-100 transition-colors">
                         <Phone className="w-4 h-4 text-green-600" />
@@ -1353,7 +1353,7 @@ export default function DealerPage() {
                       <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{d.phone}</p>
                     </a>
                   )}
-                  {d.email && (
+                  {disp.showEmail && d.email && (
                     <a href={`mailto:${d.email}`} className="flex flex-col items-center gap-1 group">
                       <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center group-hover:bg-blue-100 transition-colors">
                         <Mail className="w-4 h-4 text-blue-600" />
@@ -1375,7 +1375,7 @@ export default function DealerPage() {
                 </div>
 
                 {/* Opening hours */}
-                {d.openingHours && (() => {
+                {disp.showOpeningHours && d.openingHours && (() => {
                   let rows: { day: string; open: boolean; from: string; to: string }[] = [];
                   try { rows = JSON.parse(d.openingHours); } catch {}
                   if (!rows.length) return null;
