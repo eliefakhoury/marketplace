@@ -34,9 +34,11 @@ interface ListingCardProps {
   hideSave?: boolean;
   /** Optional brand accent color from a dealer vitrine — overrides the app's default accent on CTA buttons */
   accentColor?: string | null;
+  /** When set the card was rendered inside a dealer storefront; clicking navigates with ?from=dealer so the detail page can offer a back link */
+  fromDealerId?: number;
 }
 
-export default function ListingCard({ listing, hideSave = false, accentColor }: ListingCardProps) {
+export default function ListingCard({ listing, hideSave = false, accentColor, fromDealerId }: ListingCardProps) {
   const [, setLocation] = useLocation();
   const { isAuthenticated, user } = useAuth();
   const { toast } = useToast();
@@ -90,7 +92,7 @@ export default function ListingCard({ listing, hideSave = false, accentColor }: 
 
   return (
     <div
-      onClick={() => setLocation(`/listings/${listing.id}`)}
+      onClick={() => setLocation(`/listings/${listing.id}${fromDealerId ? '?from=dealer' : ''}`)}
       className="group bg-card rounded-xl border border-border overflow-hidden hover:shadow-lg transition-all duration-300 hover:border-accent/50 cursor-pointer flex flex-col h-full"
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-muted">

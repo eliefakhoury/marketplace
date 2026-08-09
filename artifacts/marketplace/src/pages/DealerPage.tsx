@@ -643,7 +643,7 @@ export default function DealerPage() {
                   >
                     {loopedListings.map((listing, idx) => (
                       <div key={`${listing.id}-${idx}`} className="flex-shrink-0 pb-3" style={{ width: carouselCardWidth }}>
-                        <ListingCard listing={listing} accentColor={brandSecondary} />
+                        <ListingCard listing={listing} accentColor={brandSecondary} fromDealerId={dealerId} />
                       </div>
                     ))}
                   </div>
@@ -659,7 +659,7 @@ export default function DealerPage() {
                     return (
                       <>
                         <div className={listingsGridClass}>
-                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} />)}
+                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} fromDealerId={dealerId} />)}
                         </div>
                         {totalPages > 1 && (
                           <div className="mt-6 flex items-center justify-center gap-3">
@@ -821,7 +821,7 @@ export default function DealerPage() {
                     <>
                       <div className={vehiculesGridClass}>
                         {pageItems.map((listing: any) => (
-                          <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} />
+                          <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} fromDealerId={dealerId} />
                         ))}
                       </div>
                       {totalPages > 1 && (

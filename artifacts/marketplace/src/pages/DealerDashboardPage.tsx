@@ -2111,21 +2111,19 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   // ── Promo video ──
-  const [promoVideoUrl, setPromoVideoUrl] = useState<string>(currentDispOpts.promoVideoUrl ?? '');
+  // Derive URL and thumbnail directly from currentDispOpts (updated every render from dealer prop).
+  // "fresh" state is a transient overlay set immediately on upload so the UI updates before the
+  // query invalidation/refetch completes; it never resets the server value.
+  const [freshVideoUrl, setFreshVideoUrl] = useState<string>('');
+  const [freshThumbnail, setFreshThumbnail] = useState<string>('');
+  const promoVideoUrl = freshVideoUrl || currentDispOpts.promoVideoUrl || '';
+  const promoVideoThumbnail = freshThumbnail || currentDispOpts.promoVideoThumbnail || '';
+  // showPromoVideo needs useState because the user can toggle it locally
   const [showPromoVideo, setShowPromoVideo] = useState<boolean>(currentDispOpts.showPromoVideo !== false);
-  const [promoVideoThumbnail, setPromoVideoThumbnail] = useState<string>(currentDispOpts.promoVideoThumbnail ?? '');
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [uploadingThumbnail, setUploadingThumbnail] = useState(false);
   const promoVideoRef = React.useRef<HTMLInputElement>(null);
   const promoThumbRef = React.useRef<HTMLInputElement>(null);
-  // Sync video states when dealer data loads asynchronously (useState ignores subsequent initial-value changes)
-  useEffect(() => {
-    if (!dealer) return;
-    const opts = (() => { try { return dealer.displayOptions ? JSON.parse(dealer.displayOptions) : {}; } catch { return {}; } })();
-    setPromoVideoUrl(prev => prev || (opts.promoVideoUrl ?? ''));
-    setShowPromoVideo(opts.showPromoVideo !== false);
-    setPromoVideoThumbnail(prev => prev || (opts.promoVideoThumbnail ?? ''));
-  }, [dealer]);
   const togglePromoVideoVisibility = async () => {
     const next = !showPromoVideo;
     setShowPromoVideo(next);
@@ -2145,7 +2143,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     try {
       const token = localStorage.getItem('automoto_token');
       const url = await uploadImage(file, token);
-      setPromoVideoUrl(url);
+      setFreshVideoUrl(url);
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), promoVideoUrl: url });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
@@ -2156,7 +2154,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   const removePromoVideo = async () => {
-    setPromoVideoUrl('');
+    setFreshVideoUrl('');
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), promoVideoUrl: null });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
@@ -2174,7 +2172,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     try {
       const token = localStorage.getItem('automoto_token');
       const url = await uploadImage(file, token);
-      setPromoVideoThumbnail(url);
+      setFreshThumbnail(url);
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), promoVideoThumbnail: url });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
@@ -2185,7 +2183,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   const removePromoVideoThumbnail = async () => {
-    setPromoVideoThumbnail('');
+    setFreshThumbnail('');
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), promoVideoThumbnail: null });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
