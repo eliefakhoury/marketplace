@@ -2219,9 +2219,9 @@ function InfoBlockPreview({ block }: { block: InfoBlock }) {
 }
 
 function InfoPageBlockEditor({
-  pageId, initialContent, pageTitle, onSaved, onCancel,
+  pageId, initialContent = '', pageTitle = '', onSaved, onCancel,
 }: {
-  pageId: number; initialContent: string; pageTitle: string;
+  pageId?: number; initialContent?: string; pageTitle?: string;
   onSaved: () => void; onCancel: () => void;
 }) {
   const { toast } = useToast();
@@ -2235,16 +2235,26 @@ function InfoPageBlockEditor({
   const uploadTarget = useRef<string | null>(null);
 
   const save = async () => {
+    if (!title.trim()) return;
     setSaving(true);
     try {
       const st = title.trim();
       const saveTitle = st.charAt(0).toUpperCase() + st.slice(1);
-      await customFetch(`/api/dealers/my/pages/${pageId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ title: saveTitle, content: JSON.stringify({ __infoPage: true, blocks }), slug: slugify(title) }),
-      });
+      const content = JSON.stringify({ __infoPage: true, blocks });
+      if (pageId) {
+        await customFetch(`/api/dealers/my/pages/${pageId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ title: saveTitle, content, slug: slugify(title) }),
+        });
+        toast({ title: 'Page enregistrée ✓' });
+      } else {
+        await customFetch('/api/dealers/my/pages', {
+          method: 'POST',
+          body: JSON.stringify({ title: saveTitle, content, slug: slugify(title) }),
+        });
+        toast({ title: 'Page créée ✓' });
+      }
       await qc.invalidateQueries({ queryKey: ['myDealerPages'] });
-      toast({ title: 'Page enregistrée ✓' });
       onSaved();
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSaving(false);
@@ -3671,23 +3681,11 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
         {/* New page form */}
         {creatingType === 'info' && (
-          <div className="bg-card border border-accent/30 rounded-2xl p-4 mb-4 space-y-3">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nouvelle page d'information</p>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium mb-1.5">Titre de la page</p>
-              <Input value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="Ex : Nos services, Financement, Garanties…" autoFocus autoCapitalize="sentences" className="text-sm" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium mb-1.5">Contenu <span className="font-normal">(optionnel)</span></p>
-              <Textarea value={newContent} onChange={e => setNewContent(e.target.value)} placeholder="Décrivez le contenu de cette page…" rows={4} className="text-sm" autoCapitalize="sentences" />
-            </div>
-            <div className="flex gap-2">
-              <button onClick={createPage} disabled={savingNew || !newTitle.trim()}
-                className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
-                {savingNew ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Créer
-              </button>
-              <button onClick={() => setCreatingType(null)} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
-            </div>
+          <div className="mb-4">
+            <InfoPageBlockEditor
+              onSaved={() => setCreatingType(null)}
+              onCancel={() => setCreatingType(null)}
+            />
           </div>
         )}
 
