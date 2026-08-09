@@ -789,11 +789,14 @@ export default function DealerPage() {
                   {smCards.length > 0 && (
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                       {smCards.map((card: any, i: number) => (
-                        <div key={i} className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center flex-shrink-0 text-gray-500">
+                        <div key={i} className="bg-card border border-border rounded-2xl p-4 flex items-start gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center flex-shrink-0 text-gray-500 mt-0.5">
                             {renderWhyIcon(card.icon, 'w-4 h-4')}
                           </div>
-                          <p className="text-sm font-semibold leading-snug">{card.title}</p>
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold leading-snug">{card.title}</p>
+                            {card.text && <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{card.text}</p>}
+                          </div>
                         </div>
                       ))}
                     </div>
