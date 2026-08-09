@@ -402,17 +402,33 @@ export default function DealerPage() {
 
   return (
     <div className="min-h-screen bg-background" style={(() => {
-      // Map each preset hex → HSL values for --background and --muted
-      // so ALL descendant Tailwind variables cascade (bg-muted, bg-muted/40, tabs, skeletons…)
-      const vars: Record<string, [string, string]> = {
+      // Preset map: neutral gray swatches → exact HSL pairs for --background / --muted
+      const presets: Record<string, [string, string]> = {
         '#ffffff': ['0 0% 100%',   '0 0% 95%'],
         '#f5f5f5': ['0 0% 96.1%', '0 0% 91%'],
         '#ebebeb': ['0 0% 92.2%', '0 0% 87%'],
         '#e0e0e0': ['0 0% 87.8%', '0 0% 83%'],
         '#d4d4d4': ['0 0% 83.1%', '0 0% 78%'],
       };
-      const v = disp.pageBackground ? vars[disp.pageBackground] : null;
-      return v ? { '--background': v[0], '--muted': v[1] } as React.CSSProperties : undefined;
+      // Convert any hex → "H S% L%" string pair, muted is 5% darker
+      const hexToHsl = (hex: string): [string, string] | null => {
+        const m = /^#([0-9a-f]{6})$/i.exec(hex);
+        if (!m) return null;
+        const r = parseInt(m[1].slice(0,2),16)/255, g = parseInt(m[1].slice(2,4),16)/255, b = parseInt(m[1].slice(4,6),16)/255;
+        const max = Math.max(r,g,b), min = Math.min(r,g,b);
+        let h = 0, s = 0; const l = (max+min)/2;
+        if (max !== min) { const d = max-min; s = l>0.5 ? d/(2-max-min) : d/(max+min); switch(max){case r:h=((g-b)/d+(g<b?6:0))/6;break;case g:h=((b-r)/d+2)/6;break;default:h=((r-g)/d+4)/6;} }
+        const lp = Math.round(l*100), sp = Math.round(s*100), hp = Math.round(h*360);
+        return [`${hp} ${sp}% ${lp}%`, `${hp} ${sp}% ${Math.max(0,lp-5)}%`];
+      };
+      // Custom domain colour: only apply when hostname matches dealer's registered domain
+      const customDomain = disp.customDomain as string | undefined;
+      const customBg = disp.customDomainBackground as string | undefined;
+      const onCustomDomain = !!(customDomain && typeof window !== 'undefined' && window.location.hostname === customDomain);
+      const activeBg = (onCustomDomain && customBg) ? customBg : (disp.pageBackground as string | undefined);
+      if (!activeBg) return undefined;
+      const pair = presets[activeBg] ?? hexToHsl(activeBg);
+      return pair ? { '--background': pair[0], '--muted': pair[1] } as React.CSSProperties : undefined;
     })()}>
 
       {/* ── Cover ── */}
