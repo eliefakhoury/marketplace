@@ -978,11 +978,17 @@ function CtaEditor({
         <button
           type="button"
           onClick={() => setEnabled(v => !v)}
-          className={`relative w-11 h-6 rounded-full transition-colors focus:outline-none ${enabled ? 'bg-accent' : 'bg-border'}`}
-          aria-checked={enabled}
           role="switch"
+          aria-checked={enabled}
+          className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
+            enabled ? 'bg-accent' : 'bg-muted-foreground/25'
+          }`}
         >
-          <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
+          <span
+            className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow ring-0 transition-transform duration-200 ease-in-out ${
+              enabled ? 'translate-x-5' : 'translate-x-0'
+            }`}
+          />
         </button>
         <span className="text-sm font-medium">{enabled ? 'Bouton activé' : 'Bouton désactivé'}</span>
       </label>
