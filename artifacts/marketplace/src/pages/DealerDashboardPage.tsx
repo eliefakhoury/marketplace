@@ -1540,11 +1540,12 @@ function ColorThemePicker({
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'vitrine' | 'profil' | 'stats' | 'annonces' | 'admin';
+type Section = 'vitrine' | 'logo' | 'profil' | 'stats' | 'annonces' | 'admin';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean }[] = [
   { id: 'profil',    label: 'Profil',          icon: User },
-  { id: 'vitrine',   label: 'Vitrine',         icon: Image },
+  { id: 'vitrine',   label: 'Vitrine hero',    icon: Image },
+  { id: 'logo',      label: 'Logo et thème',   icon: Palette },
   { id: 'stats',     label: 'Statistiques',    icon: BarChart2 },
   { id: 'annonces',  label: 'Annonces',        icon: Car },
   { id: 'admin',     label: 'Administration',  icon: ShieldCheck, adminOnly: true },
@@ -1727,7 +1728,12 @@ export default function DealerDashboardPage() {
                   coverPhotosCount={d?.coverPhotos?.length ?? (d?.coverUrl ? 1 : 0)}
                 />
               </div>
+            </div>
+          )}
 
+          {/* ── LOGO ET THÈME ── */}
+          {section === 'logo' && hasDealer && (
+            <div className="space-y-8">
               <div>
                 <h2 className="text-lg font-bold mb-1">Logo &amp; accroche</h2>
                 <p className="text-sm text-muted-foreground mb-4">Votre logo et une phrase d'accroche apparaissent sur votre vitrine publique.</p>
@@ -1745,7 +1751,6 @@ export default function DealerDashboardPage() {
                         <span className="inline-block text-xs font-semibold text-accent bg-accent/10 px-2 py-0.5 rounded-full">Premium</span>
                       )}
                     </div>
-                    {/* Star rating */}
                     <div className="flex items-center gap-1.5 mt-2">
                       <div className="flex items-center gap-0.5">
                         {[1,2,3,4,5].map(i => (
