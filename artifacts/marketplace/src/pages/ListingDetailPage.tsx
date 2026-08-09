@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useLocation, useSearch } from 'wouter';
-import { ArrowLeft } from 'lucide-react';
+import { useParams, useLocation } from 'wouter';
 import SeoHead from '@/components/SeoHead';
 import { useGetListing, useIncrementListingView, useStartConversation, useInitiateCall, useGetDealer } from '@workspace/api-client-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -15,8 +14,6 @@ import { useToast } from '@/hooks/use-toast';
 export default function ListingDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [, setLocation] = useLocation();
-  const search = useSearch();
-  const fromDealer = new URLSearchParams(search).get('from') === 'dealer';
   const { user, isAuthenticated } = useAuth();
   const { toast } = useToast();
   const { data: listing, isLoading } = useGetListing(Number(id));
@@ -109,18 +106,6 @@ export default function ListingDetailPage() {
         ogType="article"
         {...(ogImage ? { ogImage } : {})}
       />
-
-      {/* Back-to-storefront breadcrumb — shown when arriving from a dealer's page */}
-      {fromDealer && dealer && (
-        <button
-          type="button"
-          onClick={() => window.history.back()}
-          className="inline-flex items-center gap-1.5 mb-5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors focus:outline-none group"
-        >
-          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
-          Retour à {(dealer as any).name ?? 'la vitrine'}
-        </button>
-      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
