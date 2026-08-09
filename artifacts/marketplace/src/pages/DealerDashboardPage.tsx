@@ -19,7 +19,7 @@ import {
   ChevronLeft, Camera, Loader2, Building2, MapPin, Phone, Mail, FileText,
   ExternalLink, Settings2, Zap, ZapOff, Tag, TrendingDown, RotateCcw,
   CheckCircle, Clock, Eye, BarChart2, Edit2, Check, X,
-  Image, User, LayoutDashboard, Car, ShieldCheck,
+  Image, User, LayoutDashboard, Car, ShieldCheck, Star,
 } from 'lucide-react';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -872,14 +872,31 @@ export default function DealerDashboardPage() {
                   <LogoUploader dealerId={dealerId!} logoUrl={d?.logoUrl} name={d?.name ?? 'C'} />
                   <div>
                     <p className="text-sm font-medium">{d?.name}</p>
-                    {d?.status === 'approved' && (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700 bg-green-100 px-2 py-0.5 rounded-full mt-1">
-                        <CheckCircle className="w-3 h-3" />Approuvé
-                      </span>
-                    )}
-                    {d?.plan === 'premium' && (
-                      <span className="ml-1 inline-block text-xs font-semibold text-accent bg-accent/10 px-2 py-0.5 rounded-full">Premium</span>
-                    )}
+                    <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                      {d?.status === 'approved' && (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700 bg-green-100 px-2 py-0.5 rounded-full">
+                          <CheckCircle className="w-3 h-3" />Approuvé
+                        </span>
+                      )}
+                      {d?.plan === 'premium' && (
+                        <span className="inline-block text-xs font-semibold text-accent bg-accent/10 px-2 py-0.5 rounded-full">Premium</span>
+                      )}
+                    </div>
+                    {/* Star rating */}
+                    <div className="flex items-center gap-1.5 mt-2">
+                      <div className="flex items-center gap-0.5">
+                        {[1,2,3,4,5].map(i => (
+                          <Star key={i} className={`w-3.5 h-3.5 ${d?.avgRating != null && i <= Math.round(d.avgRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
+                        ))}
+                      </div>
+                      {d?.avgRating != null ? (
+                        <span className="text-sm text-muted-foreground">
+                          {Number(d.avgRating).toFixed(1)} <span className="text-xs">({d?.reviewCount ?? 0} avis)</span>
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground italic">Aucun avis pour l'instant</span>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>

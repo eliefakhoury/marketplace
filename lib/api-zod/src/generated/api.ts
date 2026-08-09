@@ -1004,12 +1004,16 @@ export const GetMyDealerResponse = zod.object({
   "phone": zod.string().nullish(),
   "email": zod.string().nullish(),
   "licenseNumber": zod.string().nullish(),
+  "openingHours": zod.string().nullish(),
+  "displayOptions": zod.string().nullish(),
   "status": zod.enum(['pending', 'approved', 'rejected']),
   "plan": zod.enum(['basic', 'premium']).optional(),
   "isFeatured": zod.boolean().optional(),
   "notifyNewListings": zod.boolean().optional(),
   "notifyRadiusKm": zod.number().nullish(),
   "totalListings": zod.number().optional(),
+  "avgRating": zod.number().nullish(),
+  "reviewCount": zod.number().optional(),
   "createdAt": zod.coerce.date()
 })
 
@@ -1033,12 +1037,16 @@ export const GetDealerResponse = zod.object({
   "phone": zod.string().nullish(),
   "email": zod.string().nullish(),
   "licenseNumber": zod.string().nullish(),
+  "openingHours": zod.string().nullish(),
+  "displayOptions": zod.string().nullish(),
   "status": zod.enum(['pending', 'approved', 'rejected']),
   "plan": zod.enum(['basic', 'premium']).optional(),
   "isFeatured": zod.boolean().optional(),
   "notifyNewListings": zod.boolean().optional(),
   "notifyRadiusKm": zod.number().nullish(),
   "totalListings": zod.number().optional(),
+  "avgRating": zod.number().nullish(),
+  "reviewCount": zod.number().optional(),
   "createdAt": zod.coerce.date()
 })
 

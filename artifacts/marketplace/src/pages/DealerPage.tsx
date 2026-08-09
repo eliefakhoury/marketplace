@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams } from 'wouter';
-import { useGetDealer, useGetDealerListings, useGetDealerStats } from '@workspace/api-client-react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useGetDealer, useGetDealerListings, useGetDealerStats, customFetch } from '@workspace/api-client-react';
 import ListingCard from '@/components/ListingCard';
+import { useAuth } from '@/hooks/useAuth';
 import {
   AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2,
-  FileText, Car, Info, Clock, ChevronLeft, ChevronRight,
+  FileText, Car, Info, Clock, ChevronLeft, ChevronRight, Star, Send, Loader2,
 } from 'lucide-react';
 
 // ── Cover carousel ─────────────────────────────────────────────────────────────
@@ -82,10 +84,32 @@ export default function DealerPage() {
   const { id } = useParams<{ id: string }>();
   const dealerId = Number(id);
   const [tab, setTab] = useState<Tab>('annonces');
+  const { user } = useAuth();
+  const qc = useQueryClient();
 
   const { data: dealer, isLoading: dealerLoading, isError: dealerError } = useGetDealer(dealerId);
   const { data: listings, isLoading: listingsLoading, isError: listingsError } = useGetDealerListings(dealerId, {});
   const { data: stats } = useGetDealerStats(dealerId, { query: { enabled: !!dealerId } });
+
+  // Reviews
+  const { data: reviewsData, isLoading: reviewsLoading } = useQuery({
+    queryKey: ['dealerReviews', dealerId],
+    queryFn: () => customFetch<any>(`/dealers/${dealerId}/reviews`),
+    enabled: !!dealerId,
+  });
+
+  const [myRating, setMyRating] = useState(0);
+  const [hoverRating, setHoverRating] = useState(0);
+  const [myComment, setMyComment] = useState('');
+  const submitReview = useMutation({
+    mutationFn: ({ rating, comment }: { rating: number; comment: string }) =>
+      customFetch(`/dealers/${dealerId}/reviews`, { method: 'POST', body: JSON.stringify({ rating, comment }) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['dealerReviews', dealerId] });
+      qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      setMyComment('');
+    },
+  });
 
   if (dealerLoading) {
     return (
@@ -118,10 +142,14 @@ export default function DealerPage() {
   const liveCount = (stats as any)?.liveListings ?? 0;
   const totalViews = (stats as any)?.totalViews ?? 0;
 
+  const reviewCount = (d.reviewCount as number) ?? (reviewsData as any)?.reviewCount ?? 0;
+  const avgRating   = d.avgRating != null ? Number(d.avgRating) : null;
+
   const TABS: { id: Tab; label: string; icon: React.ElementType; count?: number }[] = [
     { id: 'annonces', label: 'Annonces', icon: Car, count: liveCount },
     { id: 'apropos',  label: 'À propos',  icon: Info },
     { id: 'contact',  label: 'Contact',   icon: Phone },
+    { id: 'avis',     label: 'Avis',      icon: Star, count: reviewCount > 0 ? reviewCount : undefined },
   ];
 
   // Parse display options (default all visible)
@@ -170,6 +198,18 @@ export default function DealerPage() {
                 <MapPin className="w-3.5 h-3.5" />{d.city}
               </p>
             )}
+            {/* Stars */}
+            <div className="flex items-center gap-1.5 mt-1.5">
+              <div className="flex items-center gap-0.5">
+                {[1,2,3,4,5].map(i => (
+                  <Star key={i} className={`w-3.5 h-3.5 ${avgRating != null && i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
+                ))}
+              </div>
+              {avgRating != null
+                ? <span className="text-sm text-muted-foreground">{avgRating.toFixed(1)} <span className="text-xs">({reviewCount} avis)</span></span>
+                : <span className="text-xs text-muted-foreground italic">Aucun avis</span>
+              }
+            </div>
           </div>
 
           {/* Quick stats */}
@@ -375,6 +415,87 @@ export default function DealerPage() {
               <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-8 text-center text-muted-foreground">
                 <Phone className="w-8 h-8 mx-auto mb-2 opacity-30" />
                 <p className="text-sm">Aucune information de contact renseignée.</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── AVIS ── */}
+        {tab === 'avis' && (
+          <div className="space-y-6">
+            {/* Submit form */}
+            {user ? (
+              <div className="bg-card border border-border rounded-2xl p-5">
+                <h3 className="font-semibold text-sm mb-3">Laisser un avis</h3>
+                <div className="flex items-center gap-1 mb-3">
+                  {[1,2,3,4,5].map(i => (
+                    <button
+                      key={i}
+                      onClick={() => setMyRating(i)}
+                      onMouseEnter={() => setHoverRating(i)}
+                      onMouseLeave={() => setHoverRating(0)}
+                      className="focus:outline-none"
+                    >
+                      <Star className={`w-7 h-7 transition-colors ${i <= (hoverRating || myRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/30'}`} />
+                    </button>
+                  ))}
+                  {myRating > 0 && <span className="ml-2 text-sm text-muted-foreground">{['','Mauvais','Moyen','Bien','Très bien','Excellent'][myRating]}</span>}
+                </div>
+                <textarea
+                  value={myComment}
+                  onChange={e => setMyComment(e.target.value)}
+                  placeholder="Décrivez votre expérience avec ce concessionnaire (optionnel)…"
+                  rows={3}
+                  className="w-full text-sm border border-border rounded-xl px-3 py-2 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent mb-3"
+                />
+                <button
+                  onClick={() => myRating > 0 && submitReview.mutate({ rating: myRating, comment: myComment })}
+                  disabled={myRating === 0 || submitReview.isPending}
+                  className="flex items-center gap-2 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-40 transition-colors focus:outline-none"
+                >
+                  {submitReview.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                  Publier l'avis
+                </button>
+              </div>
+            ) : (
+              <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-6 text-center text-muted-foreground text-sm">
+                Connectez-vous pour laisser un avis sur ce concessionnaire.
+              </div>
+            )}
+
+            {/* Reviews list */}
+            {reviewsLoading ? (
+              <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="h-24 bg-muted animate-pulse rounded-2xl" />)}</div>
+            ) : (reviewsData as any)?.items?.length > 0 ? (
+              <div className="space-y-3">
+                {(reviewsData as any).items.map((r: any) => (
+                  <div key={r.id} className="bg-card border border-border rounded-2xl px-5 py-4">
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold flex-shrink-0">
+                          {(r.userName ?? 'U').charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium">{r.userName ?? 'Utilisateur'}</p>
+                          <div className="flex items-center gap-0.5">
+                            {[1,2,3,4,5].map(i => (
+                              <Star key={i} className={`w-3 h-3 ${i <= r.rating ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="text-xs text-muted-foreground flex-shrink-0">
+                        {new Date(r.createdAt).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' })}
+                      </span>
+                    </div>
+                    {r.comment && <p className="text-sm text-muted-foreground pl-10">{r.comment}</p>}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-8 text-center text-muted-foreground">
+                <Star className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                <p className="text-sm">Aucun avis pour le moment. Soyez le premier à en laisser un !</p>
               </div>
             )}
           </div>

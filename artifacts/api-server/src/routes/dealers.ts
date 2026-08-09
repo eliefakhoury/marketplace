@@ -1,19 +1,38 @@
 import { Router, type IRouter } from "express";
-import { eq, and, desc, count, sum } from "drizzle-orm";
-import { db, dealersTable, listingsTable, dealerStaffTable, usersTable } from "@workspace/db";
+import { eq, and, desc, count, avg, sum } from "drizzle-orm";
+import { db, dealersTable, listingsTable, dealerStaffTable, usersTable, dealerReviewsTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
-function formatDealer(dealer: typeof dealersTable.$inferSelect, totalListings?: number) {
-  return { ...dealer, totalListings: totalListings ?? 0 };
+async function getDealerRating(dealerId: number): Promise<{ avgRating: number | null; reviewCount: number }> {
+  const [row] = await db
+    .select({ avgRating: avg(dealerReviewsTable.rating), reviewCount: count() })
+    .from(dealerReviewsTable)
+    .where(eq(dealerReviewsTable.dealerId, dealerId));
+  return {
+    avgRating: row?.avgRating != null ? Math.round(Number(row.avgRating) * 10) / 10 : null,
+    reviewCount: Number(row?.reviewCount ?? 0),
+  };
+}
+
+function formatDealer(dealer: typeof dealersTable.$inferSelect, totalListings?: number, rating?: { avgRating: number | null; reviewCount: number }) {
+  return { ...dealer, totalListings: totalListings ?? 0, ...(rating ?? {}) };
 }
 
 async function getDealerListingCount(dealerId: number): Promise<number> {
   const [{ cnt }] = await db.select({ cnt: count() }).from(listingsTable)
     .where(eq(listingsTable.dealerId, dealerId));
   return Number(cnt);
+}
+
+async function formatDealerFull(dealer: typeof dealersTable.$inferSelect) {
+  const [total, rating] = await Promise.all([
+    getDealerListingCount(dealer.id),
+    getDealerRating(dealer.id),
+  ]);
+  return formatDealer(dealer, total, rating);
 }
 
 // GET /dealers/featured — MUST come before /:id
@@ -33,7 +52,7 @@ router.get("/dealers/my", requireAuth, async (req, res): Promise<void> => {
     .where(eq(dealersTable.userId, user.id)).limit(1);
 
   if (!dealer) { res.status(404).json({ error: "No dealership found for this account" }); return; }
-  res.json(formatDealer(dealer, await getDealerListingCount(dealer.id)));
+  res.json(await formatDealerFull(dealer));
 });
 
 // GET /dealers
@@ -53,7 +72,7 @@ router.get("/dealers", async (req, res): Promise<void> => {
     db.select({ cnt: count() }).from(dealersTable).where(where),
   ]);
 
-  const items = await Promise.all(dealers.map(async d => formatDealer(d, await getDealerListingCount(d.id))));
+  const items = await Promise.all(dealers.map(d => formatDealerFull(d)));
   res.json({ items, total: Number(cnt), page, limit });
 });
 
@@ -80,7 +99,7 @@ router.get("/dealers/:dealerId", async (req, res): Promise<void> => {
   const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
   if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
 
-  res.json(formatDealer(dealer, await getDealerListingCount(dealerId)));
+  res.json(await formatDealerFull(dealer));
 });
 
 // PATCH /dealers/:id
@@ -98,7 +117,57 @@ router.patch("/dealers/:dealerId", requireAuth, async (req, res): Promise<void> 
   if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
 
   const [updated] = await db.update(dealersTable).set(parsed.data).where(eq(dealersTable.id, dealerId)).returning();
-  res.json(formatDealer(updated, await getDealerListingCount(dealerId)));
+  res.json(await formatDealerFull(updated));
+});
+
+// GET /dealers/:id/reviews
+router.get("/dealers/:dealerId/reviews", async (req, res): Promise<void> => {
+  const dealerId = parseInt(String(Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+
+  const reviews = await db
+    .select({
+      id: dealerReviewsTable.id,
+      rating: dealerReviewsTable.rating,
+      comment: dealerReviewsTable.comment,
+      createdAt: dealerReviewsTable.createdAt,
+      userId: dealerReviewsTable.userId,
+      userName: usersTable.name,
+    })
+    .from(dealerReviewsTable)
+    .innerJoin(usersTable, eq(dealerReviewsTable.userId, usersTable.id))
+    .where(eq(dealerReviewsTable.dealerId, dealerId))
+    .orderBy(desc(dealerReviewsTable.createdAt));
+
+  const rating = await getDealerRating(dealerId);
+  res.json({ items: reviews, ...rating });
+});
+
+// POST /dealers/:id/reviews (upsert — one review per user)
+router.post("/dealers/:dealerId/reviews", requireAuth, async (req, res): Promise<void> => {
+  const dealerId = parseInt(String(Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+
+  const { rating, comment } = req.body;
+  if (typeof rating !== "number" || rating < 1 || rating > 5) {
+    res.status(400).json({ error: "rating must be an integer between 1 and 5" }); return;
+  }
+
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select({ id: dealersTable.id, userId: dealersTable.userId }).from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+  if (dealer.userId === user.id) { res.status(403).json({ error: "Dealers cannot review themselves" }); return; }
+
+  await db
+    .insert(dealerReviewsTable)
+    .values({ dealerId, userId: user.id, rating: Math.round(rating), comment: comment ?? null })
+    .onConflictDoUpdate({
+      target: [dealerReviewsTable.dealerId, dealerReviewsTable.userId],
+      set: { rating: Math.round(rating), comment: comment ?? null },
+    });
+
+  const updated = await getDealerRating(dealerId);
+  res.status(201).json(updated);
 });
 
 // GET /dealers/:id/listings
