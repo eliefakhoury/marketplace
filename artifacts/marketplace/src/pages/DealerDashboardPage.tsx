@@ -1617,8 +1617,17 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
   // ── "Pourquoi nous choisir ?" editor ──
   type WhyItem = { _id: number; icon: string; title: string; text: string };
+  const DEFAULT_WHY_ITEMS: Omit<WhyItem, '_id'>[] = [
+    { icon: '🛡️', title: 'Véhicules vérifiés', text: 'Tous nos véhicules sont inspectés avant mise en vente.' },
+    { icon: '💳', title: 'Financement disponible', text: 'Des solutions adaptées à chaque budget.' },
+    { icon: '🤝', title: 'Service client dédié', text: 'Notre équipe est à votre écoute avant et après l\'achat.' },
+  ];
   const [whyItems, setWhyItems] = useState<WhyItem[]>(
-    (currentDispOpts.whyChooseUs ?? []).map((x: any, i: number) => ({ _id: i, icon: x.icon ?? '⭐', title: x.title ?? '', text: x.text ?? '' }))
+    (() => {
+      const existing = currentDispOpts.whyChooseUs ?? [];
+      const source = existing.length > 0 ? existing : DEFAULT_WHY_ITEMS;
+      return source.map((x: any, i: number) => ({ _id: i, icon: x.icon ?? '⭐', title: x.title ?? '', text: x.text ?? '' }));
+    })()
   );
   const [savingWhy, setSavingWhy] = useState(false);
   const nextWhyId = React.useRef(whyItems.length);
@@ -1643,8 +1652,6 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const updateWhyItem = (id: number, field: 'icon' | 'title' | 'text', value: string) =>
     setWhyItems(prev => prev.map(x => x._id === id ? { ...x, [field]: value } : x));
 
-  const removeWhyItem = (id: number) =>
-    setWhyItems(prev => prev.filter(x => x._id !== id));
 
   const { data: pages = [], isLoading } = useQuery<any[]>({
     queryKey: ['myDealerPages'],
@@ -1804,12 +1811,6 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     </div>
                     <p className="text-xs text-muted-foreground -mt-1">Points forts affichés sur votre vitrine, sous les annonces.</p>
 
-                    {whyItems.length === 0 && (
-                      <div className="border border-dashed border-border rounded-xl p-4 text-center text-xs text-muted-foreground">
-                        Aucun point fort. Cliquez sur « Ajouter » pour en créer un.
-                      </div>
-                    )}
-
                     <div className="space-y-2">
                       {whyItems.map(item => (
                         <div key={item._id} className="flex gap-2 items-start bg-card border border-border rounded-xl p-3">
@@ -1836,12 +1837,6 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                               className="text-sm h-8"
                             />
                           </div>
-                          <button
-                            onClick={() => removeWhyItem(item._id)}
-                            className="w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
                         </div>
                       ))}
                     </div>
