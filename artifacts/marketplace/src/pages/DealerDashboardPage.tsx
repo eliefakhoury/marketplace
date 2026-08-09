@@ -110,7 +110,10 @@ function LogoUploader({
       const token = localStorage.getItem('automoto_token');
       const url = await uploadImage(file, token);
       await update.mutateAsync({ dealerId, data: { logoUrl: url } });
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }),
+        qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] }),
+      ]);
       toast({ title: 'Logo mis à jour ✓' });
     } catch {
       toast({ title: 'Erreur', description: 'Impossible de mettre à jour le logo.', variant: 'destructive' });
