@@ -1737,12 +1737,6 @@ export default function DealerDashboardPage() {
           {section === 'logo' && hasDealer && (
             <div className="space-y-8">
               <div>
-                <h2 className="text-lg font-bold mb-1">Nom de la concession</h2>
-                <p className="text-sm text-muted-foreground mb-4">Le nom affiché sur votre vitrine et vos annonces.</p>
-                <EditableField label="Nom de la concession" value={d?.name} placeholder="Nom de votre concession" icon={Building2} onSave={v => save('name', v)} />
-              </div>
-
-              <div>
                 <h2 className="text-lg font-bold mb-1">Logo &amp; accroche</h2>
                 <p className="text-sm text-muted-foreground mb-4">Votre logo et une phrase d'accroche apparaissent sur votre vitrine publique.</p>
                 <div className="flex items-start gap-4">
