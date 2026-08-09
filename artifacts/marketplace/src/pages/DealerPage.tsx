@@ -1,11 +1,80 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams } from 'wouter';
 import { useGetDealer, useGetDealerListings, useGetDealerStats } from '@workspace/api-client-react';
 import ListingCard from '@/components/ListingCard';
 import {
   AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2,
-  FileText, Car, Info, Clock,
+  FileText, Car, Info, Clock, ChevronLeft, ChevronRight,
 } from 'lucide-react';
+
+// ── Cover carousel ─────────────────────────────────────────────────────────────
+function CoverCarousel({ photos }: { photos: string[] }) {
+  const [idx, setIdx] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (photos.length <= 1 || paused) return;
+    timerRef.current = setInterval(() => setIdx(i => (i + 1) % photos.length), 4000);
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+  }, [photos.length, paused]);
+
+  if (photos.length === 0) {
+    return <div className="w-full h-64 sm:h-80 rounded-2xl bg-gradient-to-br from-slate-700 to-slate-900" />;
+  }
+
+  return (
+    <div
+      className="relative w-full h-64 sm:h-80 rounded-2xl overflow-hidden group"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
+      {/* Slides */}
+      {photos.map((url, i) => (
+        <img
+          key={url}
+          src={url}
+          alt="Couverture"
+          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${i === idx ? 'opacity-100' : 'opacity-0'}`}
+        />
+      ))}
+
+      {/* Arrows */}
+      {photos.length > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={() => setIdx((idx - 1 + photos.length) % photos.length)}
+            className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/75 transition-colors opacity-0 group-hover:opacity-100 z-10"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setIdx((idx + 1) % photos.length)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/75 transition-colors opacity-0 group-hover:opacity-100 z-10"
+          >
+            <ChevronRight className="w-5 h-5" />
+          </button>
+        </>
+      )}
+
+      {/* Dots */}
+      {photos.length > 1 && (
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
+          {photos.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => setIdx(i)}
+              className={`h-1.5 rounded-full transition-all duration-300 ${i === idx ? 'w-5 bg-white' : 'w-1.5 bg-white/50'}`}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 type Tab = 'annonces' | 'apropos' | 'contact';
 
@@ -60,13 +129,15 @@ export default function DealerPage() {
 
       {/* ── Cover ── */}
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-6">
-        {d.coverUrl ? (
-          <div className="w-full h-52 sm:h-64 rounded-2xl overflow-hidden">
-            <img src={d.coverUrl} alt="Couverture" className="w-full h-full object-cover" />
-          </div>
-        ) : (
-          <div className="w-full h-32 rounded-2xl bg-gradient-to-br from-slate-700 to-slate-900" />
-        )}
+        <CoverCarousel
+          photos={
+            d.coverPhotos?.length > 0
+              ? d.coverPhotos
+              : d.coverUrl
+              ? [d.coverUrl]
+              : []
+          }
+        />
       </div>
 
       {/* ── Identity bar ── */}

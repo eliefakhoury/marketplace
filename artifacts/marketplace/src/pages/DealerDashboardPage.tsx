@@ -108,13 +108,17 @@ function LogoUploader({
   );
 }
 
-// ── Cover uploader ────────────────────────────────────────────────────────────
+// ── Cover uploader (multi-photo carousel) ────────────────────────────────────
+
+const MAX_COVERS = 5;
 
 function CoverUploader({
   dealerId,
+  coverPhotos,
   coverUrl,
 }: {
   dealerId: number;
+  coverPhotos?: string[];
   coverUrl?: string | null;
 }) {
   const { toast } = useToast();
@@ -122,25 +126,42 @@ function CoverUploader({
   const update = useUpdateDealer();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(0);
+
+  // Normalise: prefer coverPhotos array, fall back to legacy coverUrl
+  const photos: string[] = (coverPhotos && coverPhotos.length > 0)
+    ? coverPhotos
+    : (coverUrl ? [coverUrl] : []);
+
+  // Keep activeIdx in bounds when photos change
+  const safeIdx = photos.length > 0 ? Math.min(activeIdx, photos.length - 1) : 0;
+
+  const savePhotos = async (next: string[]) => {
+    await update.mutateAsync({ dealerId, data: { coverPhotos: next, coverUrl: next[0] ?? null } as any });
+    await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
+  };
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      toast({ title: 'Fichier invalide', description: 'Sélectionnez une image.', variant: 'destructive' });
+    const files = Array.from(e.target.files ?? []);
+    if (!files.length) return;
+    const available = MAX_COVERS - photos.length;
+    const toUpload = files.slice(0, available);
+    if (!toUpload.every(f => f.type.startsWith('image/'))) {
+      toast({ title: 'Fichier invalide', description: 'Sélectionnez des images uniquement.', variant: 'destructive' });
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      toast({ title: 'Fichier trop grand', description: 'La photo doit faire moins de 10 Mo.', variant: 'destructive' });
+    if (toUpload.some(f => f.size > 10 * 1024 * 1024)) {
+      toast({ title: 'Fichier trop grand', description: 'Chaque photo doit faire moins de 10 Mo.', variant: 'destructive' });
       return;
     }
     setUploading(true);
     try {
       const token = localStorage.getItem('automoto_token');
-      const url = await uploadImage(file, token);
-      await update.mutateAsync({ dealerId, data: { coverUrl: url } });
-      await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
-      toast({ title: 'Photo de couverture mise à jour ✓' });
+      const urls = await Promise.all(toUpload.map(f => uploadImage(f, token)));
+      const next = [...photos, ...urls];
+      await savePhotos(next);
+      setActiveIdx(next.length - 1);
+      toast({ title: `${urls.length} photo${urls.length > 1 ? 's' : ''} ajoutée${urls.length > 1 ? 's' : ''} ✓` });
     } catch {
       toast({ title: 'Erreur', description: 'Impossible de mettre à jour la couverture.', variant: 'destructive' });
     } finally {
@@ -149,34 +170,128 @@ function CoverUploader({
     }
   };
 
+  const removePhoto = async (idx: number) => {
+    const next = photos.filter((_, i) => i !== idx);
+    try {
+      await savePhotos(next);
+      setActiveIdx(Math.min(safeIdx, Math.max(0, next.length - 1)));
+      toast({ title: 'Photo supprimée ✓' });
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible de supprimer la photo.', variant: 'destructive' });
+    }
+  };
+
   return (
-    <div className="relative group h-44 sm:h-56 bg-gradient-to-br from-slate-700 to-slate-900 overflow-hidden">
-      {coverUrl && (
-        <img src={coverUrl} alt="Couverture" className="w-full h-full object-cover" />
-      )}
-      {/* Overlay */}
-      <button
-        type="button"
-        onClick={() => inputRef.current?.click()}
-        disabled={uploading}
-        aria-label="Changer la photo de couverture"
-        className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity disabled:cursor-not-allowed focus:outline-none"
-      >
-        {uploading
-          ? <Loader2 className="w-7 h-7 text-white animate-spin" />
-          : <>
-              <Camera className="w-7 h-7 text-white" />
-              <span className="text-white text-sm font-medium">Changer la couverture</span>
-            </>}
-      </button>
-      {/* Always-visible camera badge */}
-      {!uploading && (
-        <div className="absolute bottom-3 right-3 flex items-center gap-1.5 bg-black/60 text-white text-xs px-3 py-1.5 rounded-full pointer-events-none opacity-70 group-hover:opacity-0 transition-opacity">
-          <Camera className="w-3.5 h-3.5" />
-          <span>Modifier</span>
+    <div className="space-y-2">
+      {/* Main preview */}
+      <div className="relative group h-56 sm:h-72 rounded-2xl bg-gradient-to-br from-slate-700 to-slate-900 overflow-hidden">
+        {photos.length > 0 && (
+          <img
+            src={photos[safeIdx]}
+            alt="Couverture"
+            className="w-full h-full object-cover transition-opacity duration-300"
+          />
+        )}
+
+        {/* Prev / Next arrows */}
+        {photos.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={() => setActiveIdx((safeIdx - 1 + photos.length) % photos.length)}
+              className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70 transition-colors z-10"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveIdx((safeIdx + 1) % photos.length)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70 transition-colors z-10"
+            >
+              ›
+            </button>
+          </>
+        )}
+
+        {/* Dot indicators */}
+        {photos.length > 1 && (
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
+            {photos.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setActiveIdx(i)}
+                className={`w-1.5 h-1.5 rounded-full transition-all ${i === safeIdx ? 'bg-white w-3' : 'bg-white/50'}`}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Add / upload overlay */}
+        {photos.length < MAX_COVERS && (
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            disabled={uploading}
+            aria-label="Ajouter une photo de couverture"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity disabled:cursor-not-allowed focus:outline-none z-10"
+          >
+            {uploading
+              ? <Loader2 className="w-7 h-7 text-white animate-spin" />
+              : <>
+                  <Camera className="w-7 h-7 text-white" />
+                  <span className="text-white text-sm font-medium">
+                    {photos.length === 0 ? 'Ajouter une couverture' : 'Ajouter une photo'}
+                  </span>
+                  <span className="text-white/60 text-xs">{photos.length}/{MAX_COVERS} photos</span>
+                </>
+            }
+          </button>
+        )}
+
+        {/* Badge when at max */}
+        {photos.length === MAX_COVERS && (
+          <div className="absolute top-3 right-3 bg-black/60 text-white text-xs px-2 py-1 rounded-full z-10">
+            {MAX_COVERS}/{MAX_COVERS} photos
+          </div>
+        )}
+      </div>
+
+      {/* Thumbnail strip */}
+      {photos.length > 0 && (
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {photos.map((url, i) => (
+            <div
+              key={url}
+              className={`relative flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden cursor-pointer border-2 transition-all ${
+                i === safeIdx ? 'border-accent' : 'border-transparent'
+              }`}
+              onClick={() => setActiveIdx(i)}
+            >
+              <img src={url} alt="" className="w-full h-full object-cover" />
+              <button
+                type="button"
+                onClick={e => { e.stopPropagation(); removePhoto(i); }}
+                className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white text-[10px] flex items-center justify-center hover:bg-red-600 transition-colors"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          {photos.length < MAX_COVERS && (
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              disabled={uploading}
+              className="flex-shrink-0 w-16 h-16 rounded-xl border-2 border-dashed border-border flex items-center justify-center text-muted-foreground hover:border-accent hover:text-accent transition-colors"
+            >
+              <Camera className="w-5 h-5" />
+            </button>
+          )}
         </div>
       )}
-      <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
+
+      <input ref={inputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFile} />
     </div>
   );
 }
@@ -508,7 +623,7 @@ export default function DealerDashboardPage() {
           <>
             {/* Cover photo */}
             <div className="px-4 sm:px-6 pt-6">
-              <CoverUploader dealerId={dealerId!} coverUrl={d?.coverUrl} />
+              <CoverUploader dealerId={dealerId!} coverPhotos={d?.coverPhotos} coverUrl={d?.coverUrl} />
             </div>
 
             {/* Logo + name row */}

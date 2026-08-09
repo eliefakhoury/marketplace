@@ -11,6 +11,7 @@ export const dealersTable = pgTable("dealers", {
   description:       text("description"),
   logoUrl:           text("logo_url"),
   coverUrl:          text("cover_url"),
+  coverPhotos:       text("cover_photos").array().notNull().default([]),
   address:           text("address"),
   city:              text("city"),
   phone:             text("phone"),

@@ -1055,6 +1055,7 @@ export const UpdateDealerBody = zod.object({
   "description": zod.string().optional(),
   "logoUrl": zod.string().optional(),
   "coverUrl": zod.string().optional(),
+  "coverPhotos": zod.array(zod.string()).optional(),
   "address": zod.string().optional(),
   "city": zod.string().optional(),
   "phone": zod.string().optional(),
