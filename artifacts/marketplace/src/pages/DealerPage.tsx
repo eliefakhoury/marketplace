@@ -401,7 +401,19 @@ export default function DealerPage() {
   const loopedListings = isCarousel && listings?.items ? [...listings.items, ...listings.items] : [];
 
   return (
-    <div className="min-h-screen bg-background" style={disp.pageBackground ? { backgroundColor: disp.pageBackground } : undefined}>
+    <div className="min-h-screen bg-background" style={(() => {
+      // Map each preset hex → HSL values for --background and --muted
+      // so ALL descendant Tailwind variables cascade (bg-muted, bg-muted/40, tabs, skeletons…)
+      const vars: Record<string, [string, string]> = {
+        '#ffffff': ['0 0% 100%',   '0 0% 95%'],
+        '#f5f5f5': ['0 0% 96.1%', '0 0% 91%'],
+        '#ebebeb': ['0 0% 92.2%', '0 0% 87%'],
+        '#e0e0e0': ['0 0% 87.8%', '0 0% 83%'],
+        '#d4d4d4': ['0 0% 83.1%', '0 0% 78%'],
+      };
+      const v = disp.pageBackground ? vars[disp.pageBackground] : null;
+      return v ? { '--background': v[0], '--muted': v[1] } as React.CSSProperties : undefined;
+    })()}>
 
       {/* ── Cover ── */}
       <CoverCarousel
