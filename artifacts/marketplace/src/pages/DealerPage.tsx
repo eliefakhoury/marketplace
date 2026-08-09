@@ -3,6 +3,7 @@ import { useParams, useSearch } from 'wouter';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useGetDealer, useGetDealerListings, useGetDealerStats, customFetch } from '@workspace/api-client-react';
 import ListingCard from '@/components/ListingCard';
+import DealerMap, { DealerMapGeocoded } from '@/components/DealerMap';
 import { useAuth } from '@/hooks/useAuth';
 import {
   AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2,
@@ -817,20 +818,16 @@ export default function DealerPage() {
               {/* Left — map */}
               <div className="relative min-h-[260px] lg:min-h-0 bg-muted">
                 {disp.mapLat != null && disp.mapLng != null ? (
-                  <iframe
-                    title="Localisation"
-                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${disp.mapLng - 0.008},${disp.mapLat - 0.006},${disp.mapLng + 0.008},${disp.mapLat + 0.006}&layer=mapnik&marker=${disp.mapLat},${disp.mapLng}`}
-                    className="absolute inset-0 w-full h-full border-0"
-                    loading="lazy"
-                  />
+                  <DealerMap lat={Number(disp.mapLat)} lng={Number(disp.mapLng)} />
+                ) : (d.address || d.city) ? (
+                  <DealerMapGeocoded address={[d.address, d.city].filter(Boolean).join(', ')} />
                 ) : (
-                  <iframe
-                    title="Localisation"
-                    src={`https://maps.google.com/maps?q=${encodeURIComponent([d.address, d.city].filter(Boolean).join(', ') || d.name)}&output=embed&hl=fr`}
-                    className="absolute inset-0 w-full h-full border-0"
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
-                  />
+                  <div className="absolute inset-0 flex items-center justify-center bg-muted/60">
+                    <div className="text-center text-muted-foreground">
+                      <MapPin className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                      <p className="text-sm">Adresse non renseignée</p>
+                    </div>
+                  </div>
                 )}
               </div>
 
