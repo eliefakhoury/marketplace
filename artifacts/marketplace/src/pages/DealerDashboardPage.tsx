@@ -1884,7 +1884,10 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
       const current = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
       await customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ displayOptions: JSON.stringify({ ...current, buttonColor: btnColor, buttonTextColor: btnText, buttonShape: btnShape }) }),
+        body: JSON.stringify({
+          primaryColor: btnColor,
+          displayOptions: JSON.stringify({ ...current, buttonColor: btnColor, buttonTextColor: btnText, buttonShape: btnShape }),
+        }),
       });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: 'Thème des boutons enregistré ✓' });
