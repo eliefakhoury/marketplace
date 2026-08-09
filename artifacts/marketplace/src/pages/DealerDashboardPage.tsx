@@ -1795,7 +1795,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; title: string; text: string; size: 'sm' | 'lg'; titleSize: string; textSize: string };
+  type InfoCard = { _id: number; icon: string; title: string; text: string; size: 'sm' | 'lg' | 'banner'; titleSize: string; textSize: string; image: string };
   const INFO_FONT_SIZES = [
     { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
@@ -1805,12 +1805,14 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [infoCards, setInfoCards] = useState<InfoCard[]>(
     (currentDispOpts.infoCards ?? []).map((x: any, i: number) => ({
       _id: i, icon: x.icon ?? 'Star', title: x.title ?? '', text: x.text ?? '', size: x.size ?? 'lg',
-      titleSize: x.titleSize ?? 'base', textSize: x.textSize ?? 'sm',
+      titleSize: x.titleSize ?? 'base', textSize: x.textSize ?? 'sm', image: x.image ?? '',
     }))
   );
   const [openInfoIconPicker, setOpenInfoIconPicker] = useState<number | null>(null);
   const [uploadingInfoIconId, setUploadingInfoIconId] = useState<number | null>(null);
+  const [uploadingBannerImageId, setUploadingBannerImageId] = useState<number | null>(null);
   const infoIconUploadRef = React.useRef<HTMLInputElement>(null);
+  const bannerImageUploadRef = React.useRef<HTMLInputElement>(null);
   const nextInfoId = React.useRef(infoCards.length);
   const [savingInfoCards, setSavingInfoCards] = useState(false);
   const handleInfoIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1827,8 +1829,22 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
       toast({ title: 'Erreur lors du téléchargement', variant: 'destructive' });
     }
   };
+  const handleBannerImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || uploadingBannerImageId === null) return;
+    const id = uploadingBannerImageId;
+    setUploadingBannerImageId(null);
+    try {
+      const token = localStorage.getItem('automoto_token');
+      const url = await uploadImage(file, token);
+      updateInfoCard(id, 'image', url);
+    } catch {
+      toast({ title: 'Erreur lors du téléchargement', variant: 'destructive' });
+    }
+  };
   const addInfoCard = () => {
-    setInfoCards(prev => [...prev, { _id: nextInfoId.current++, icon: 'Star', title: '', text: '', size: 'lg', titleSize: 'base', textSize: 'sm' }]);
+    setInfoCards(prev => [...prev, { _id: nextInfoId.current++, icon: 'Star', title: '', text: '', size: 'lg', titleSize: 'base', textSize: 'sm', image: '' }]);
   };
   const updateInfoCard = (id: number, field: keyof Omit<InfoCard, '_id'>, value: string) =>
     setInfoCards(prev => prev.map(x => x._id === id ? { ...x, [field]: value } : x));
@@ -2515,32 +2531,49 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     )}
                     <div className="space-y-2">
                       {infoCards.map(card => (
-                        <div key={card._id} className="flex gap-2 items-start bg-card border border-border rounded-xl p-3">
-                          <div className="flex-shrink-0 relative">
-                            <button type="button"
-                              onClick={() => setOpenInfoIconPicker(openInfoIconPicker === card._id ? null : card._id)}
-                              className="w-9 h-9 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
-                              <WhyIcon name={card.icon} className="w-4 h-4" />
-                            </button>
-                            {openInfoIconPicker === card._id && (
-                              <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[160px]">
-                                <div className="grid grid-cols-5 gap-1">
-                                  {WHY_ICON_OPTIONS.map(opt => (
-                                    <button key={opt.name} type="button"
-                                      onClick={() => { updateInfoCard(card._id, 'icon', opt.name); setOpenInfoIconPicker(null); }}
-                                      className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${card.icon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
-                                      <opt.Comp className="w-4 h-4" />
-                                    </button>
-                                  ))}
+                        <div key={card._id} className={`flex gap-2 items-start bg-card border border-border rounded-xl p-3 ${card.size === 'banner' ? 'flex-col' : ''}`}>
+                          {card.size === 'banner' ? (
+                            /* Banner layout: image upload + fields stacked */
+                            <div className="w-full space-y-1.5">
+                              {/* Banner image upload */}
+                              <div className="relative w-full h-28 rounded-lg overflow-hidden border border-dashed border-border bg-muted/40 flex items-center justify-center cursor-pointer group"
+                                onClick={() => { setUploadingBannerImageId(card._id); bannerImageUploadRef.current?.click(); }}>
+                                {card.image
+                                  ? <img src={card.image} className="absolute inset-0 w-full h-full object-cover" alt="" />
+                                  : <div className="flex flex-col items-center gap-1 text-muted-foreground"><Upload className="w-5 h-5" /><span className="text-xs">Photo de la carte</span></div>}
+                                <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                                  <span className="text-white text-xs font-medium flex items-center gap-1"><Upload className="w-3.5 h-3.5" />Changer</span>
                                 </div>
-                                <button type="button"
-                                  onClick={() => { setUploadingInfoIconId(card._id); setOpenInfoIconPicker(null); infoIconUploadRef.current?.click(); }}
-                                  className="mt-1.5 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
-                                  <Upload className="w-3 h-3" />Importer
-                                </button>
                               </div>
-                            )}
-                          </div>
+                            </div>
+                          ) : (
+                            /* Icon picker for sm/lg cards */
+                            <div className="flex-shrink-0 relative">
+                              <button type="button"
+                                onClick={() => setOpenInfoIconPicker(openInfoIconPicker === card._id ? null : card._id)}
+                                className="w-9 h-9 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                                <WhyIcon name={card.icon} className="w-4 h-4" />
+                              </button>
+                              {openInfoIconPicker === card._id && (
+                                <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[160px]">
+                                  <div className="grid grid-cols-5 gap-1">
+                                    {WHY_ICON_OPTIONS.map(opt => (
+                                      <button key={opt.name} type="button"
+                                        onClick={() => { updateInfoCard(card._id, 'icon', opt.name); setOpenInfoIconPicker(null); }}
+                                        className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${card.icon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                        <opt.Comp className="w-4 h-4" />
+                                      </button>
+                                    ))}
+                                  </div>
+                                  <button type="button"
+                                    onClick={() => { setUploadingInfoIconId(card._id); setOpenInfoIconPicker(null); infoIconUploadRef.current?.click(); }}
+                                    className="mt-1.5 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                                    <Upload className="w-3 h-3" />Importer
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
                           <div className="flex-1 min-w-0 space-y-1.5">
                             <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
                               placeholder="Titre (ex : 10 ans d'expérience)" className="text-sm h-8" />
@@ -2548,13 +2581,13 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                               placeholder="Description (optionnelle)" className="text-sm h-8" />
                             {/* Card display + font size controls */}
                             <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center">
-                              {/* Compacte / Grande */}
+                              {/* Compacte / Grande / Bannière */}
                               <div className="flex gap-1">
-                                {(['sm', 'lg'] as const).map(s => (
+                                {([['sm','Compacte'],['lg','Grande'],['banner','Bannière']] as const).map(([s, label]) => (
                                   <button key={s} type="button"
                                     onClick={() => updateInfoCard(card._id, 'size', s)}
                                     className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
-                                    {s === 'sm' ? 'Compacte' : 'Grande'}
+                                    {label}
                                   </button>
                                 ))}
                               </div>
@@ -2597,6 +2630,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       </button>
                     )}
                     <input ref={infoIconUploadRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={handleInfoIconUpload} />
+                    <input ref={bannerImageUploadRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleBannerImageUpload} />
                   </div>
 
                 </div>

@@ -782,8 +782,9 @@ export default function DealerPage() {
 
             {/* Info cards */}
             {disp.infoCards && disp.infoCards.length > 0 && (() => {
-              const smCards = (disp.infoCards as any[]).filter(c => c.size === 'sm');
-              const lgCards = (disp.infoCards as any[]).filter(c => c.size !== 'sm');
+              const smCards    = (disp.infoCards as any[]).filter(c => c.size === 'sm');
+              const lgCards    = (disp.infoCards as any[]).filter(c => c.size === 'lg');
+              const bnrCards   = (disp.infoCards as any[]).filter(c => c.size === 'banner');
               return (
                 <div className="space-y-3">
                   {smCards.length > 0 && (
@@ -809,6 +810,19 @@ export default function DealerPage() {
                       <div>
                         <p className={`text-${card.titleSize ?? 'base'} font-semibold`}>{card.title}</p>
                         {card.text && <p className={`text-${card.textSize ?? 'sm'} text-muted-foreground mt-1 leading-relaxed`}>{card.text}</p>}
+                      </div>
+                    </div>
+                  ))}
+                  {bnrCards.map((card: any, i: number) => (
+                    <div key={i} className="bg-card border border-border rounded-2xl overflow-hidden flex min-h-[160px]">
+                      {card.image && (
+                        <div className="w-1/2 flex-shrink-0">
+                          <img src={card.image} alt="" className="w-full h-full object-cover" />
+                        </div>
+                      )}
+                      <div className={`flex flex-col justify-center p-5 ${card.image ? 'w-1/2' : 'w-full'}`}>
+                        <p className={`text-${card.titleSize ?? 'lg'} font-semibold leading-snug`}>{card.title}</p>
+                        {card.text && <p className={`text-${card.textSize ?? 'sm'} text-muted-foreground mt-2 leading-relaxed`}>{card.text}</p>}
                       </div>
                     </div>
                   ))}
