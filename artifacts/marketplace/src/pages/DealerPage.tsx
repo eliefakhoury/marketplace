@@ -606,12 +606,17 @@ export default function DealerPage() {
               ${bc ? `color:${bc};` : ''}
               ${bs && textSizeMap[bs] ? `font-size:${textSizeMap[bs]};` : ''}
             }
-            /* specificity 0,1,2 — beats above rules; buttons keep their own colours */
+            /* specificity 0,1,2 — beats above rules; buttons and hero keep their own colours */
             [data-dealer-content] button h1,[data-dealer-content] button h2,
             [data-dealer-content] button h3,[data-dealer-content] button h4,
             [data-dealer-content] button p,[data-dealer-content] button span,
             [data-dealer-content] a[role="button"] h1,[data-dealer-content] a[role="button"] h2,
             [data-dealer-content] a[role="button"] p,[data-dealer-content] a[role="button"] span
+            { color: revert; font-size: revert; }
+            /* hero cover is excluded — it has its own inline colour from the hero text config */
+            [data-dealer-hero] h1,[data-dealer-hero] h2,
+            [data-dealer-hero] h3,[data-dealer-hero] h4,
+            [data-dealer-hero] p,[data-dealer-hero] span
             { color: revert; font-size: revert; }
           `}} />
         );
