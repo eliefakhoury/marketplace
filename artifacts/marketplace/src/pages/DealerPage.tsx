@@ -249,7 +249,7 @@ export default function DealerPage() {
       const gap = 16;
       const n = carouselItemCount.current;
       // Width of one full copy of the item list
-      const singleSetWidth = n > 0 ? n * cardWidth + (n - 1) * gap : el.scrollWidth / 2;
+      const singleSetWidth = n > 0 ? n * (cardWidth + gap) : el.scrollWidth / 2;
       // Silently reset to equivalent position in first copy when we've passed it
       if (el.scrollLeft >= singleSetWidth) {
         el.scrollLeft = el.scrollLeft - singleSetWidth;
