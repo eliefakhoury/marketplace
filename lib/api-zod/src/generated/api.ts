@@ -1015,6 +1015,7 @@ export const GetMyDealerResponse = zod.object({
   "ctaUrl": zod.string().nullish(),
   "ctaColor": zod.string().nullish(),
   "ctaShape": zod.string().nullish(),
+  "ctaSlideIndex": zod.number().int().optional(),
   "plan": zod.enum(['basic', 'premium']).optional(),
   "isFeatured": zod.boolean().optional(),
   "notifyNewListings": zod.boolean().optional(),
@@ -1056,6 +1057,7 @@ export const GetDealerResponse = zod.object({
   "ctaUrl": zod.string().nullish(),
   "ctaColor": zod.string().nullish(),
   "ctaShape": zod.string().nullish(),
+  "ctaSlideIndex": zod.number().int().optional(),
   "plan": zod.enum(['basic', 'premium']).optional(),
   "isFeatured": zod.boolean().optional(),
   "notifyNewListings": zod.boolean().optional(),
@@ -1096,6 +1098,7 @@ export const UpdateDealerBody = zod.object({
   "ctaUrl": zod.string().nullish(),
   "ctaColor": zod.string().nullish(),
   "ctaShape": zod.string().nullish(),
+  "ctaSlideIndex": zod.number().int().nullish(),
   "notifyRadiusKm": zod.number().nullish()
 })
 
@@ -1119,6 +1122,7 @@ export const UpdateDealerResponse = zod.object({
   "ctaUrl": zod.string().nullish(),
   "ctaColor": zod.string().nullish(),
   "ctaShape": zod.string().nullish(),
+  "ctaSlideIndex": zod.number().int().optional(),
   "status": zod.enum(['pending', 'approved', 'rejected']),
   "plan": zod.enum(['basic', 'premium']).optional(),
   "isFeatured": zod.boolean().optional(),

@@ -37,7 +37,7 @@ function loadGoogleFontOnce(family: string) {
 
 const SYSTEM_FONTS = new Set(['Inter', 'Georgia']);
 
-interface CtaProps { enabled?: boolean; text?: string | null; url?: string | null; color?: string | null; shape?: string | null }
+interface CtaProps { enabled?: boolean; text?: string | null; url?: string | null; color?: string | null; shape?: string | null; slideIndex?: number | null }
 
 function ctaRadius(shape?: string | null) {
   return shape === 'pill' ? '999px' : shape === 'square' ? '0px' : '8px';
@@ -120,7 +120,7 @@ function CoverCarousel({ photos, heroText, cta }: { photos: string[]; heroText?:
       ))}
 
       {/* Per-slide hero text + CTA overlay */}
-      {(cfg?.text || showCta) && (
+      {(cfg?.text || (showCta && idx === (cta!.slideIndex ?? 0))) && (
         <div
           className="absolute inset-0 flex items-center z-10 pointer-events-none"
           style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,.35) 0%, rgba(0,0,0,.08) 70%, transparent 100%)' }}
@@ -136,7 +136,7 @@ function CoverCarousel({ photos, heroText, cta }: { photos: string[]; heroText?:
                 {cfg.text2}
               </span>
             )}
-            {showCta && (
+            {showCta && idx === (cta!.slideIndex ?? 0) && (
               <a
                 href={cta!.url!}
                 className="pointer-events-auto inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
@@ -293,7 +293,7 @@ export default function DealerPage() {
             : []
         }
         heroText={(d as any).heroText}
-        cta={{ enabled: (d as any).ctaEnabled, text: (d as any).ctaText, url: (d as any).ctaUrl, color: (d as any).ctaColor, shape: (d as any).ctaShape }}
+        cta={{ enabled: (d as any).ctaEnabled, text: (d as any).ctaText, url: (d as any).ctaUrl, color: (d as any).ctaColor, shape: (d as any).ctaShape, slideIndex: (d as any).ctaSlideIndex ?? 0 }}
       />
 
       {/* ── Identity bar ── */}

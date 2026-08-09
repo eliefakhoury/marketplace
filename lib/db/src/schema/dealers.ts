@@ -27,6 +27,7 @@ export const dealersTable = pgTable("dealers", {
   ctaUrl:            text("cta_url"),
   ctaColor:          text("cta_color"),
   ctaShape:          text("cta_shape"),
+  ctaSlideIndex:     integer("cta_slide_index").notNull().default(0),
   status:            dealerStatusEnum("status").notNull().default("pending"),
   plan:              dealerPlanEnum("plan").notNull().default("basic"),
   isFeatured:        boolean("is_featured").notNull().default(false),

@@ -153,6 +153,7 @@ function CoverUploader({
   ctaText,
   ctaColor,
   ctaShape,
+  ctaSlideIndex,
 }: {
   dealerId: number;
   coverPhotos?: string[];
@@ -162,6 +163,7 @@ function CoverUploader({
   ctaText?: string | null;
   ctaColor?: string | null;
   ctaShape?: string | null;
+  ctaSlideIndex?: number;
 }) {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -263,7 +265,7 @@ function CoverUploader({
         )}
 
         {/* Text + CTA overlay preview */}
-        {(activeCfg && (activeCfg.text || activeCfg.text2)) || (ctaEnabled && ctaText) ? (
+        {(activeCfg && (activeCfg.text || activeCfg.text2)) || (ctaEnabled && ctaText && safeIdx === (ctaSlideIndex ?? 0)) ? (
           <div
             className="absolute inset-0 flex items-center pointer-events-none z-10"
             style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,.30) 0%, rgba(0,0,0,.06) 70%, transparent 100%)' }}
@@ -298,7 +300,7 @@ function CoverUploader({
                   {activeCfg.text2}
                 </span>
               )}
-              {ctaEnabled && ctaText && (
+              {ctaEnabled && ctaText && safeIdx === (ctaSlideIndex ?? 0) && (
                 <span style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -980,16 +982,18 @@ const CTA_SHAPES: { id: string; label: string; radius: string }[] = [
 
 function CtaEditor({
   dealerId, ctaEnabled: initEnabled, ctaText: initText, ctaUrl: initUrl,
-  ctaColor: initColor, ctaShape: initShape,
+  ctaColor: initColor, ctaShape: initShape, ctaSlideIndex: initSlideIndex,
+  coverPhotosCount,
 }: {
   dealerId: number; ctaEnabled: boolean; ctaText: string; ctaUrl: string;
-  ctaColor: string; ctaShape: string;
+  ctaColor: string; ctaShape: string; ctaSlideIndex: number; coverPhotosCount: number;
 }) {
   const [enabled, setEnabled] = useState(initEnabled);
   const [text, setText] = useState(initText);
   const [url, setUrl] = useState(initUrl);
   const [color, setColor] = useState(initColor || '#f59e0b');
   const [shape, setShape] = useState(initShape || 'rounded');
+  const [slideIndex, setSlideIndex] = useState(initSlideIndex);
   const [saving, setSaving] = useState(false);
   const update = useUpdateDealer();
   const { toast } = useToast();
@@ -999,7 +1003,7 @@ function CtaEditor({
     try {
       await update.mutateAsync({
         dealerId,
-        data: { ctaEnabled: enabled, ctaText: text || null, ctaUrl: url || null, ctaColor: color, ctaShape: shape } as any,
+        data: { ctaEnabled: enabled, ctaText: text || null, ctaUrl: url || null, ctaColor: color, ctaShape: shape, ctaSlideIndex: slideIndex } as any,
       });
       toast({ title: 'Bouton mis à jour ✓' });
     } catch {
@@ -1060,6 +1064,20 @@ function CtaEditor({
                 <option value={`/dealers/${dealerId}?tab=avis`}>Avis</option>
               </select>
             </div>
+            {coverPhotosCount > 1 && (
+              <div>
+                <p className="text-xs text-muted-foreground font-medium mb-1.5">Afficher sur la photo</p>
+                <select
+                  value={slideIndex}
+                  onChange={e => setSlideIndex(Number(e.target.value))}
+                  className="w-full max-w-sm text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  {Array.from({ length: coverPhotosCount }, (_, i) => (
+                    <option key={i} value={i}>Photo {i + 1}</option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           {/* Color + Shape row */}
@@ -1689,6 +1707,7 @@ export default function DealerDashboardPage() {
                   ctaText={(d as any)?.ctaText ?? ''}
                   ctaColor={(d as any)?.ctaColor ?? ''}
                   ctaShape={(d as any)?.ctaShape ?? ''}
+                  ctaSlideIndex={(d as any)?.ctaSlideIndex ?? 0}
                 />
               </div>
 
@@ -1704,6 +1723,8 @@ export default function DealerDashboardPage() {
                   ctaUrl={(d as any)?.ctaUrl ?? ''}
                   ctaColor={(d as any)?.ctaColor ?? ''}
                   ctaShape={(d as any)?.ctaShape ?? ''}
+                  ctaSlideIndex={(d as any)?.ctaSlideIndex ?? 0}
+                  coverPhotosCount={d?.coverPhotos?.length ?? (d?.coverUrl ? 1 : 0)}
                 />
               </div>
 
