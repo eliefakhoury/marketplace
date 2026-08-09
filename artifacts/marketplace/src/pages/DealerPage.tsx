@@ -9,7 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import {
   AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2,
   FileText, Car, Info, Clock, ChevronLeft, ChevronRight, Star, Send, Loader2, ExternalLink,
-  ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap, CalendarCheck, Play,
+  ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap, CalendarCheck, CalendarDays, Play,
 } from 'lucide-react';
 
 const WHY_ICON_MAP: Record<string, React.ElementType> = {
@@ -909,7 +909,8 @@ export default function DealerPage() {
                         <MapPin className="w-4 h-4 text-orange-500" />
                       </div>
                       <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Adresse</p>
-                      <p className="text-sm font-semibold text-foreground">{[d.address, d.city].filter(Boolean).join(', ')}</p>
+                      {d.address && <p className="text-sm font-semibold text-foreground leading-snug">{d.address}</p>}
+                      {d.city  && <p className="text-sm text-muted-foreground">{d.city}</p>}
                     </div>
                   )}
                 </div>
@@ -939,6 +940,17 @@ export default function DealerPage() {
                     </div>
                   );
                 })()}
+
+                {/* Book a meeting */}
+                <button
+                  onClick={() => user ? setShowBooking(true) : setLocation('/login')}
+                  className="mt-2 flex items-center gap-2 px-6 py-3 rounded-2xl font-semibold text-sm text-white shadow transition-opacity hover:opacity-90 focus:outline-none"
+                  style={{ backgroundColor: brandSecondary ?? 'var(--accent)' }}
+                >
+                  <CalendarDays className="w-4 h-4 flex-shrink-0" />
+                  Prendre un rendez-vous
+                </button>
+
               </div>
             </div>
           </div>
