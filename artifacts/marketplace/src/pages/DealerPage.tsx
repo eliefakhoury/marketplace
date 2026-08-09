@@ -1115,9 +1115,8 @@ export default function DealerPage() {
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Adresse</p>
-                      <p className="font-medium text-foreground">
-                        {[d.address, d.city].filter(Boolean).join(', ')}
-                      </p>
+                      {d.address && <p className="font-medium text-foreground leading-snug">{d.address}</p>}
+                      {d.city    && <p className="text-sm text-muted-foreground">{d.city}</p>}
                     </div>
                   </div>
                 )}
