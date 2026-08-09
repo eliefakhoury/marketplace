@@ -276,13 +276,16 @@ export default function DealerPage() {
   const listingsLayout: string = disp.listingsLayout ?? '4';
   const listingsGridClass = (() => {
     switch (listingsLayout) {
-      case '1': return 'grid grid-cols-1 gap-4';
-      case '2': return 'grid grid-cols-1 sm:grid-cols-2 gap-4';
-      case '3': return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4';
-      case '8': return 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3';
-      default:  return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4';
+      case '1':    return 'grid grid-cols-1 gap-4';
+      case '2':    return 'grid grid-cols-1 sm:grid-cols-2 gap-4';
+      case '3':    return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4';
+      case '8':    return 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3';
+      case 'row1': return 'grid grid-cols-2 sm:grid-cols-4 gap-4';
+      case 'row2': return 'grid grid-cols-2 sm:grid-cols-4 gap-4';
+      default:     return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4';
     }
   })();
+  const listingsLimit = listingsLayout === 'row1' ? 4 : listingsLayout === 'row2' ? 8 : null;
 
   // Brand colors — fall back to CSS accent var when not set
   const brandPrimary: string | null = (d as any).primaryColor || null;
@@ -426,11 +429,28 @@ export default function DealerPage() {
                     </div>
                   ))}
                 </div>
-              ) : (
-                <div className={listingsGridClass}>
-                  {listings.items.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} />)}
-                </div>
-              )
+              ) : (() => {
+                const visibleItems = listingsLimit ? listings.items.slice(0, listingsLimit) : listings.items;
+                const hasMore = listingsLimit != null && listings.items.length > listingsLimit;
+                return (
+                  <>
+                    <div className={listingsGridClass}>
+                      {visibleItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} />)}
+                    </div>
+                    {hasMore && (
+                      <div className="mt-5 text-center">
+                        <a
+                          href={`/dealers/${dealerId}?tab=annonces`}
+                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors"
+                          style={brandPrimary ? { borderColor: brandPrimary + '60', color: brandPrimary } : undefined}
+                        >
+                          Voir toutes les annonces ({listings.items.length})
+                        </a>
+                      </div>
+                    )}
+                  </>
+                );
+              })()
             ) : (
               <div className="text-center py-20 text-muted-foreground">
                 <Car className="w-10 h-10 mx-auto mb-3 opacity-30" />

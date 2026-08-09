@@ -1560,7 +1560,7 @@ function ColorThemePicker({
 
 // ── Pages editor ──────────────────────────────────────────────────────────────
 
-type ListingsLayout = '1' | '2' | '3' | '4' | 'carousel' | '8';
+type ListingsLayout = '1' | '2' | '3' | '4' | 'carousel' | '8' | 'row1' | 'row2';
 
 const LAYOUT_OPTIONS: { value: ListingsLayout; label: string; grid: React.ReactNode }[] = [
   { value: '1',        label: '1 colonne',  grid: <div className="grid grid-cols-1 gap-0.5">{[0].map(i => <div key={i} className="h-3 rounded-sm bg-current opacity-60" />)}</div> },
@@ -1569,6 +1569,8 @@ const LAYOUT_OPTIONS: { value: ListingsLayout; label: string; grid: React.ReactN
   { value: '4',        label: '4 colonnes', grid: <div className="grid grid-cols-4 gap-0.5">{[0,1,2,3].map(i => <div key={i} className="h-3 rounded-sm bg-current opacity-60" />)}</div> },
   { value: 'carousel', label: 'Carrousel',  grid: <div className="flex gap-0.5">{[0,1,2,3].map(i => <div key={i} className={`h-3 rounded-sm bg-current flex-shrink-0 ${i === 0 ? 'w-5 opacity-80' : 'w-3 opacity-30'}`} />)}<span className="text-[8px] ml-0.5 opacity-50">›</span></div> },
   { value: '8',        label: 'Dense (8)',  grid: <div className="grid grid-cols-4 gap-0.5">{[0,1,2,3,4,5,6,7].map(i => <div key={i} className="h-1.5 rounded-sm bg-current opacity-60" />)}</div> },
+  { value: 'row1',     label: '1 ligne',    grid: <div className="flex gap-0.5 items-center">{[0,1,2,3].map(i => <div key={i} className="flex-1 h-3 rounded-sm bg-current opacity-60" />)}</div> },
+  { value: 'row2',     label: '2 lignes',   grid: <div className="flex flex-col gap-0.5">{[0,1].map(r => <div key={r} className="flex gap-0.5">{[0,1,2,3].map(i => <div key={i} className="flex-1 h-1.5 rounded-sm bg-current opacity-60" />)}</div>)}</div> },
 ];
 
 const SYSTEM_PAGES: { label: string; tab: string; desc: string; editSection: Section | null; inlineEdit?: boolean }[] = [
