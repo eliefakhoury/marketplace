@@ -2097,26 +2097,27 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
                   {/* ── Section complémentaire (Avis / Carte) ── */}
                   <div className="border-t border-border/60 pt-4 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-base font-semibold shrink-0">Section complémentaire</p>
-                      <div className="flex rounded-lg border border-border overflow-hidden text-xs">
-                        {(['avis', 'carte'] as const).map(mode => (
-                          <button
-                            key={mode}
-                            type="button"
-                            onClick={() => setBottomSection(mode)}
-                            className={`px-3 py-1.5 transition-colors focus:outline-none ${bottomSection === mode ? 'bg-accent text-accent-foreground font-medium' : 'bg-background text-muted-foreground hover:bg-muted'}`}
-                          >
-                            {mode === 'avis' ? 'Avis clients' : 'Carte'}
-                          </button>
-                        ))}
-                      </div>
+                    <p className="text-base font-semibold">Section complémentaire</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setBottomSection('avis')}
+                        className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 text-center transition-colors focus:outline-none ${bottomSection === 'avis' ? 'border-accent bg-accent/8' : 'border-border bg-background hover:border-accent/40'}`}
+                      >
+                        <Star className={`w-5 h-5 ${bottomSection === 'avis' ? 'text-accent' : 'text-muted-foreground'}`} />
+                        <span className={`text-sm font-medium ${bottomSection === 'avis' ? 'text-accent' : ''}`}>Avis clients</span>
+                        <span className="text-[11px] text-muted-foreground leading-tight">Les derniers avis s'affichent sous les points forts</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBottomSection('carte')}
+                        className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 text-center transition-colors focus:outline-none ${bottomSection === 'carte' ? 'border-accent bg-accent/8' : 'border-border bg-background hover:border-accent/40'}`}
+                      >
+                        <MapPin className={`w-5 h-5 ${bottomSection === 'carte' ? 'text-accent' : 'text-muted-foreground'}`} />
+                        <span className={`text-sm font-medium ${bottomSection === 'carte' ? 'text-accent' : ''}`}>Carte</span>
+                        <span className="text-[11px] text-muted-foreground leading-tight">Votre localisation à partir de l'adresse renseignée</span>
+                      </button>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      {bottomSection === 'avis'
-                        ? "Les derniers avis clients s'afficheront sous « Pourquoi nous choisir »."
-                        : "Une carte de votre localisation s'affichera sous « Pourquoi nous choisir ». L'adresse renseignée dans vos informations sera utilisée."}
-                    </p>
                     <button
                       onClick={saveBottomSection}
                       disabled={savingBottom}
