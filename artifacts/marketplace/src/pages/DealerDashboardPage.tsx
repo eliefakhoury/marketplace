@@ -2231,6 +2231,22 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [uploadingThumbnail, setUploadingThumbnail] = useState(false);
   const promoVideoRef = React.useRef<HTMLInputElement>(null);
   const promoThumbRef = React.useRef<HTMLInputElement>(null);
+  const [ytInput, setYtInput] = useState('');
+  const [savingYt, setSavingYt] = useState(false);
+  const saveYtUrl = async () => {
+    const url = ytInput.trim();
+    if (!url) return;
+    setSavingYt(true);
+    try {
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), promoVideoUrl: url, showPromoVideo: true });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+      setYtInput('');
+      toast({ title: 'Lien YouTube enregistré ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingYt(false);
+  };
   const togglePromoVideoVisibility = async () => {
     const next = !showPromoVideo;
     setShowPromoVideo(next);
@@ -3043,7 +3059,26 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                         </button>
                       )}
                     </div>
-                    <p className="text-xs text-muted-foreground">Vidéo promo, présentation de votre équipe ou de votre showroom.</p>
+                    <p className="text-xs text-muted-foreground">Vidéo promo, présentation de votre équipe ou de votre showroom. Collez un lien YouTube ou téléversez un fichier.</p>
+                    {/* YouTube URL input */}
+                    <div className="flex gap-2">
+                      <input
+                        type="url"
+                        value={ytInput}
+                        onChange={e => setYtInput(e.target.value)}
+                        placeholder="https://www.youtube.com/watch?v=..."
+                        className="flex-1 text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent min-w-0"
+                      />
+                      <button
+                        type="button"
+                        onClick={saveYtUrl}
+                        disabled={savingYt || !ytInput.trim()}
+                        className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-accent text-accent-foreground text-sm font-medium hover:opacity-90 disabled:opacity-50 transition-opacity focus:outline-none flex-shrink-0"
+                      >
+                        {savingYt ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                        Enregistrer
+                      </button>
+                    </div>
                     {promoVideoUrl ? (
                       <div className="space-y-3">
                         <video

@@ -911,21 +911,55 @@ export default function DealerPage() {
                     </div>
                   )}
 
-                  {/* Promo video — standalone card */}
-                  {hasVideo && (
-                    <div className="bg-card border border-border rounded-2xl overflow-hidden">
-                      <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide px-6 pt-5 pb-3 flex items-center gap-2">
-                        <Play className="w-4 h-4" />Vidéo de présentation
-                      </h2>
-                      <video
-                        src={disp.promoVideoUrl}
-                        poster={disp.promoVideoThumbnail as string | undefined || undefined}
-                        controls
-                        className="w-full"
-                        style={{ maxHeight: '420px', background: '#000' }}
-                      />
-                    </div>
-                  )}
+                  {/* Promo video — half-width card, YouTube iframe or direct video */}
+                  {hasVideo && (() => {
+                    const rawUrl = disp.promoVideoUrl as string;
+                    const ytEmbed = (() => {
+                      try {
+                        const u = new URL(rawUrl);
+                        if ((u.hostname === 'www.youtube.com' || u.hostname === 'youtube.com') && u.pathname === '/watch') {
+                          const id = u.searchParams.get('v');
+                          if (id) return `https://www.youtube.com/embed/${id}`;
+                        }
+                        if (u.hostname === 'youtu.be') {
+                          const id = u.pathname.slice(1).split('?')[0];
+                          if (id) return `https://www.youtube.com/embed/${id}`;
+                        }
+                        if ((u.hostname === 'www.youtube.com' || u.hostname === 'youtube.com') && u.pathname.startsWith('/embed/')) {
+                          return rawUrl;
+                        }
+                      } catch {}
+                      return null;
+                    })();
+                    return (
+                      <div className="w-full sm:w-1/2">
+                        <div className="bg-card border border-border rounded-2xl overflow-hidden">
+                          <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide px-5 pt-4 pb-3 flex items-center gap-2">
+                            <Play className="w-4 h-4" />Vidéo de présentation
+                          </h2>
+                          {ytEmbed ? (
+                            <div className="relative w-full" style={{ paddingBottom: '56.25%' }}>
+                              <iframe
+                                src={ytEmbed}
+                                title="Vidéo de présentation"
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                allowFullScreen
+                                className="absolute inset-0 w-full h-full border-0"
+                              />
+                            </div>
+                          ) : (
+                            <video
+                              src={rawUrl}
+                              poster={disp.promoVideoThumbnail as string | undefined || undefined}
+                              controls
+                              className="w-full"
+                              style={{ maxHeight: '320px', background: '#000' }}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Info cards — each group is its own standalone card */}
                   {hasCards && cardGroups.map((grp, gi) => {
