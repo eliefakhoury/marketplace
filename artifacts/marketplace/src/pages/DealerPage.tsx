@@ -808,7 +808,7 @@ export default function DealerPage() {
                           return (
                             <div key={gi} className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                               {grp.cards.map((card: any, i: number) => (
-                                <div key={i} className="border border-border rounded-xl p-4 flex items-start gap-3">
+                                <div key={i} className="bg-muted/40 rounded-xl p-4 flex items-start gap-3">
                                   <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground mt-0.5">
                                     {renderWhyIcon(card.icon, 'w-4 h-4')}
                                   </div>
@@ -824,7 +824,7 @@ export default function DealerPage() {
                         const card = grp.card;
                         if (card.size === 'banner') {
                           return (
-                            <div key={gi} className="border border-border rounded-xl overflow-hidden flex" style={{ minHeight: '520px' }}>
+                            <div key={gi} className="bg-muted/40 rounded-xl overflow-hidden flex" style={{ minHeight: '520px' }}>
                               {card.image && (
                                 <div className="w-1/2 flex-shrink-0 relative">
                                   <img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" />
@@ -839,7 +839,7 @@ export default function DealerPage() {
                         }
                         // lg
                         return (
-                          <div key={gi} className="border border-border rounded-xl p-5 flex items-start gap-4">
+                          <div key={gi} className="bg-muted/40 rounded-xl p-5 flex items-start gap-4">
                             <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground">
                               {renderWhyIcon(card.icon, 'w-6 h-6')}
                             </div>
