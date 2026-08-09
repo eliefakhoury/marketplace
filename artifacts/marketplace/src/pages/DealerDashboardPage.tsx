@@ -1560,12 +1560,13 @@ function ColorThemePicker({
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'vitrine' | 'logo' | 'profil' | 'stats' | 'annonces' | 'admin';
+type Section = 'vitrine' | 'logo' | 'pages' | 'profil' | 'stats' | 'annonces' | 'admin';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean }[] = [
   { id: 'profil',    label: 'Profil',          icon: User },
   { id: 'vitrine',   label: 'Vitrine hero',    icon: Image },
   { id: 'logo',      label: 'Logo et thème',   icon: Palette },
+  { id: 'pages',     label: 'Pages',           icon: LayoutDashboard },
   { id: 'stats',     label: 'Statistiques',    icon: BarChart2 },
   { id: 'annonces',  label: 'Annonces',        icon: Car },
   { id: 'admin',     label: 'Administration',  icon: ShieldCheck, adminOnly: true },
@@ -1818,6 +1819,40 @@ export default function DealerDashboardPage() {
                 <h2 className="text-lg font-bold mb-1">Affichage sur la vitrine</h2>
                 <p className="text-sm text-muted-foreground mb-4">Choisissez quelles informations sont visibles par les acheteurs sur votre page publique.</p>
                 <DisplayOptionsEditor value={d?.displayOptions} onSave={v => save('displayOptions', v)} />
+              </div>
+            </div>
+          )}
+
+          {/* ── PAGES ── */}
+          {section === 'pages' && hasDealer && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <LayoutDashboard className="w-4 h-4 text-muted-foreground" />Pages de la vitrine
+                </h2>
+                <p className="text-sm text-muted-foreground">Gérez le contenu des pages visibles sur votre vitrine publique.</p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {[
+                  { label: 'Annonces', tab: 'annonces', desc: 'Liste de vos véhicules en vente.' },
+                  { label: 'À propos', tab: 'apropos', desc: 'Présentation de votre concession.' },
+                  { label: 'Contact', tab: 'contact', desc: 'Coordonnées et formulaire de contact.' },
+                  { label: 'Avis', tab: 'avis', desc: 'Avis clients laissés sur votre vitrine.' },
+                ].map(p => (
+                  <a
+                    key={p.tab}
+                    href={`/dealers/${dealerId}?tab=${p.tab}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-start justify-between gap-3 p-4 rounded-2xl border border-border bg-card hover:border-accent/50 hover:bg-accent/5 transition-colors group"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold group-hover:text-accent transition-colors">{p.label}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{p.desc}</p>
+                    </div>
+                    <ExternalLink className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-0.5 group-hover:text-accent transition-colors" />
+                  </a>
+                ))}
               </div>
             </div>
           )}
