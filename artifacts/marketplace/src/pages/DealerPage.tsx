@@ -168,7 +168,7 @@ export default function DealerPage() {
 
         {/* À propos */}
         {tab === 'apropos' && (
-          <div className="max-w-2xl space-y-6">
+          <div className="space-y-6">
             {d.description ? (
               <div className="bg-card border border-border rounded-2xl p-6">
                 <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
@@ -220,7 +220,7 @@ export default function DealerPage() {
 
         {/* Contact */}
         {tab === 'contact' && (
-          <div className="max-w-md space-y-4">
+          <div className="space-y-4">
             {(d.phone || d.email || d.address || d.city || d.licenseNumber) ? (
               <div className="bg-card border border-border rounded-2xl divide-y divide-border overflow-hidden">
                 {d.phone && (
