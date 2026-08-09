@@ -2599,7 +2599,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {SYSTEM_PAGES.map(p => (
             <React.Fragment key={p.tab}>
-              <div ref={el => { systemCardRefs.current[p.tab] = el; }} className={`flex items-start justify-between gap-3 p-4 rounded-2xl border bg-card transition-colors ${editingSystem === p.tab ? 'border-accent/40 sm:col-span-2' : 'border-border'}`}>
+              <div ref={el => { systemCardRefs.current[p.tab] = el; }} className={`flex items-start justify-between gap-3 p-4 rounded-2xl border bg-card transition-colors ${editingSystem === p.tab ? 'border-accent/40' : 'border-border'}`}>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold">{p.label}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">{p.desc}</p>
@@ -2630,7 +2630,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
               {/* Nos véhicules inline layout editor */}
               {p.tab === 'vehicules' && editingSystem === 'vehicules' && (
-                <div className="sm:col-span-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-5">
+                <div className="sm:col-span-2 order-last bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-5">
                   <p className="text-sm font-medium">Mise en page du catalogue</p>
                   <div>
                     <p className="text-xs text-muted-foreground mb-2">Colonnes</p>
@@ -2683,7 +2683,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
               {/* Annonces inline layout editor */}
               {p.tab === 'annonces' && editingSystem === 'annonces' && (
-                <div className="sm:col-span-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-5">
+                <div className="sm:col-span-2 order-last bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-5">
                   <p className="text-sm font-medium">Mise en page des annonces</p>
 
                   {/* Columns */}
@@ -3006,7 +3006,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
               {/* À propos inline editor */}
               {p.tab === 'apropos' && editingSystem === 'apropos' && (
-                <div className="sm:col-span-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-3">
+                <div className="sm:col-span-2 order-last bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-3">
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
@@ -3291,7 +3291,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
               {/* Contact inline editor */}
               {p.tab === 'contact' && editingSystem === 'contact' && (
-                <div className="sm:col-span-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-3">
+                <div className="sm:col-span-2 order-last bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-3">
                   <p className="text-sm font-medium">Coordonnées de contact</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
