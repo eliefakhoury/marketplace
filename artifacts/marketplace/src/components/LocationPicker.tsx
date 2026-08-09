@@ -69,13 +69,17 @@ export default function LocationPicker({ initialLat, initialLng, address, city, 
         `https://api.opencagedata.com/geocode/v1/json?q=${lat}+${lng}&key=${key}&limit=1`
       );
       const j = await r.json();
-      const comp = j?.results?.[0]?.components;
-      if (!comp) return {};
+      const result = j?.results?.[0];
+      if (!result) return {};
+      const comp = result.components ?? {};
       const resolvedCity =
         comp.city ?? comp.town ?? comp.village ?? comp.county ?? comp.state_district ?? undefined;
-      // Build a street-level address from available components
-      const street = [comp.road, comp.neighbourhood ?? comp.suburb ?? comp.quarter].filter(Boolean).join(', ');
-      return { address: street || undefined, city: resolvedCity };
+      // Build a street-level address; fall back to OpenCage's formatted string minus the country
+      const street = [comp.road, comp.neighbourhood ?? comp.suburb ?? comp.quarter]
+        .filter(Boolean).join(', ');
+      const formatted: string = result.formatted ?? '';
+      const resolvedAddress = street || formatted.split(',').slice(0, 2).join(',').trim() || undefined;
+      return { address: resolvedAddress, city: resolvedCity };
     } catch {}
     return {};
   }

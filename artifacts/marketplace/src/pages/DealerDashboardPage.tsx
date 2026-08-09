@@ -3906,9 +3906,8 @@ export default function DealerDashboardPage() {
                     const curOpts = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
                     const newOpts = JSON.stringify({ ...curOpts, mapLat: lat, mapLng: lng });
                     const body: Record<string, unknown> = { displayOptions: newOpts };
-                    // Only backfill address/city if the dealer hasn't set them yet
-                    if (resolvedAddress && !d?.address) body.address = resolvedAddress;
-                    if (resolvedCity   && !d?.city)    body.city    = resolvedCity;
+                    if (resolvedAddress) body.address = resolvedAddress;
+                    if (resolvedCity)    body.city    = resolvedCity;
                     await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify(body) });
                     await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
                     await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
