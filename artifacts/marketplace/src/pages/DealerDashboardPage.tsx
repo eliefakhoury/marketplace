@@ -1649,11 +1649,14 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [vehColumns, setVehColumns] = useState<ListingsColumns>(
     (currentDispOpts.vehiculesColumns ?? '3') as ListingsColumns
   );
+  const [vehRows, setVehRows] = useState<ListingsRows>(
+    (currentDispOpts.vehiculesRows ?? 'all') as ListingsRows
+  );
   const [savingVehLayout, setSavingVehLayout] = useState(false);
-  const saveVehiculesLayout = async (cols: ListingsColumns) => {
+  const saveVehiculesLayout = async (cols: ListingsColumns, rows: ListingsRows) => {
     setSavingVehLayout(true);
     try {
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), vehiculesColumns: cols });
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), vehiculesColumns: cols, vehiculesRows: rows });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
       await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
@@ -1943,7 +1946,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       {COLUMN_OPTIONS.map(opt => (
                         <button
                           key={opt.value}
-                          onClick={() => { setVehColumns(opt.value); saveVehiculesLayout(opt.value); }}
+                          onClick={() => { setVehColumns(opt.value); saveVehiculesLayout(opt.value, vehRows); }}
                           disabled={savingVehLayout}
                           className={`flex flex-col items-center gap-1.5 p-3 w-20 rounded-xl border-2 transition-all focus:outline-none disabled:opacity-50 ${
                             vehColumns === opt.value
@@ -1957,6 +1960,27 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       ))}
                     </div>
                   </div>
+
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-2">Lignes visibles</p>
+                    <div className="flex gap-2">
+                      {ROW_OPTIONS.map(opt => (
+                        <button
+                          key={opt.value}
+                          onClick={() => { setVehRows(opt.value); saveVehiculesLayout(vehColumns, opt.value); }}
+                          disabled={savingVehLayout}
+                          className={`px-4 py-2 rounded-xl border-2 text-sm font-medium transition-all focus:outline-none disabled:opacity-50 ${
+                            vehRows === opt.value
+                              ? 'border-accent bg-accent/10 text-accent'
+                              : 'border-border bg-card text-muted-foreground hover:border-accent/40 hover:text-foreground'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   {savingVehLayout && (
                     <p className="text-xs text-muted-foreground flex items-center gap-1.5">
                       <Loader2 className="w-3 h-3 animate-spin" />Enregistrement…

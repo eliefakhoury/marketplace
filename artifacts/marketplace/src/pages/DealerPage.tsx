@@ -338,6 +338,7 @@ export default function DealerPage() {
   const listingsColumns: string = (disp.listingsColumns && disp.listingsColumns !== 'carousel') ? disp.listingsColumns : '4';
   const listingsRows:    string = disp.listingsRows ?? 'all';
   const vehiculesColumns: string = disp.vehiculesColumns ?? '3';
+  const vehiculesRows:   string = disp.vehiculesRows ?? 'all';
   const vehiculesGridClass = (() => {
     switch (vehiculesColumns) {
       case '1': return 'grid grid-cols-1 gap-4';
@@ -346,6 +347,8 @@ export default function DealerPage() {
       default:  return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4';
     }
   })();
+  const vehiculesColCount = Number(vehiculesColumns) || 3;
+  const vehiculesLimit = vehiculesRows === '1' ? vehiculesColCount : vehiculesRows === '2' ? vehiculesColCount * 2 : null;
   const DEFAULT_WHY_ITEMS = [
     { icon: 'ShieldCheck', title: 'Véhicules vérifiés',    text: 'Tous nos véhicules sont inspectés avant mise en vente.' },
     { icon: 'CreditCard',  title: 'Financement disponible', text: 'Des solutions adaptées à chaque budget.' },
@@ -662,9 +665,19 @@ export default function DealerPage() {
               ) : listingsError ? (
                 <div className="text-center py-10 text-muted-foreground text-sm">Impossible de charger les annonces.</div>
               ) : filtered.length > 0 ? (
-                <div className={vehiculesGridClass}>
-                  {filtered.map((listing: any) => <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} />)}
-                </div>
+                <>
+                  <div className={vehiculesGridClass}>
+                    {(vehiculesLimit ? filtered.slice(0, vehiculesLimit) : filtered).map((listing: any) => (
+                      <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} />
+                    ))}
+                  </div>
+                  {vehiculesLimit != null && filtered.length > vehiculesLimit && (
+                    <p className="mt-3 text-center text-xs text-muted-foreground">
+                      {filtered.length - vehiculesLimit} véhicule{filtered.length - vehiculesLimit !== 1 ? 's' : ''} supplémentaire{filtered.length - vehiculesLimit !== 1 ? 's' : ''} masqué{filtered.length - vehiculesLimit !== 1 ? 's' : ''} — augmentez le nombre de lignes pour les afficher.
+                    </p>
+                  )}
+                </>
+              
               ) : (
                 <div className="text-center py-20 text-muted-foreground">
                   <Car className="w-10 h-10 mx-auto mb-3 opacity-30" />
