@@ -44,6 +44,8 @@ export default function BackBar() {
 
   // Never show on home
   if (location === '/') return null;
+  // Dealer listing detail has its own branded header with a back button
+  if (/^\/dealers\/[^/]+\/annonces\//.test(location)) return null;
   // Suppress where the page has its own header
   if (SELF_MANAGED.some(p => location.startsWith(p))) return null;
 
