@@ -230,24 +230,6 @@ export default function DealerPage() {
   const [hoverRating, setHoverRating] = useState(0);
   const [myComment, setMyComment] = useState('');
 
-  // ── Listings carousel autoscroll ──
-  const carouselRef = useRef<HTMLDivElement>(null);
-  const carouselPaused = useRef(false);
-  useEffect(() => {
-    if (!isCarousel) return;
-    const CARD_WIDTH = 296; // 280px card + 16px gap
-    const id = setInterval(() => {
-      const el = carouselRef.current;
-      if (!el || carouselPaused.current) return;
-      const maxScroll = el.scrollWidth - el.clientWidth;
-      if (el.scrollLeft >= maxScroll - 4) {
-        el.scrollTo({ left: 0, behavior: 'smooth' });
-      } else {
-        el.scrollBy({ left: CARD_WIDTH, behavior: 'smooth' });
-      }
-    }, 3500);
-    return () => clearInterval(id);
-  }, [isCarousel]);
   const submitReview = useMutation({
     mutationFn: ({ rating, comment }: { rating: number; comment: string }) =>
       customFetch(`/api/dealers/${dealerId}/reviews`, { method: 'POST', body: JSON.stringify({ rating, comment }) }),
@@ -332,6 +314,25 @@ export default function DealerPage() {
   })();
   const colCount = listingsColumns === 'carousel' ? 4 : Number(listingsColumns) || 4;
   const listingsLimit = listingsRows === '1' ? colCount : listingsRows === '2' ? colCount * 2 : null;
+
+  // ── Listings carousel autoscroll ──
+  const carouselRef = useRef<HTMLDivElement>(null);
+  const carouselPaused = useRef(false);
+  useEffect(() => {
+    if (!isCarousel) return;
+    const CARD_WIDTH = 296;
+    const id = setInterval(() => {
+      const el = carouselRef.current;
+      if (!el || carouselPaused.current) return;
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (el.scrollLeft >= maxScroll - 4) {
+        el.scrollTo({ left: 0, behavior: 'smooth' });
+      } else {
+        el.scrollBy({ left: CARD_WIDTH, behavior: 'smooth' });
+      }
+    }, 3500);
+    return () => clearInterval(id);
+  }, [isCarousel]);
 
   // Brand colors — fall back to CSS accent var when not set
   const brandPrimary: string | null = (d as any).primaryColor || null;
