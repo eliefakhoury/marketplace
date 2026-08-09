@@ -1646,7 +1646,10 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   // ── "Pourquoi nous choisir ?" editor ──
-  type WhyItem = { _id: number; icon: string; title: string; text: string };
+  type WhyItem = {
+    _id: number; icon: string; title: string; text: string;
+    titleFont?: string; titleBold?: boolean; titleItalic?: boolean; titleSize?: string;
+  };
   const DEFAULT_WHY_ITEMS: Omit<WhyItem, '_id'>[] = [
     { icon: 'ShieldCheck', title: 'Véhicules vérifiés',    text: 'Tous nos véhicules sont inspectés avant mise en vente.' },
     { icon: 'CreditCard',  title: 'Financement disponible', text: 'Des solutions adaptées à chaque budget.' },
@@ -1656,7 +1659,11 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     (() => {
       const existing = currentDispOpts.whyChooseUs ?? [];
       const source = existing.length > 0 ? existing : DEFAULT_WHY_ITEMS;
-      return source.map((x: any, i: number) => ({ _id: i, icon: x.icon ?? '⭐', title: x.title ?? '', text: x.text ?? '' }));
+      return source.map((x: any, i: number) => ({
+        _id: i, icon: x.icon ?? '⭐', title: x.title ?? '', text: x.text ?? '',
+        titleFont: x.titleFont ?? '', titleBold: x.titleBold ?? false,
+        titleItalic: x.titleItalic ?? false, titleSize: x.titleSize ?? 'sm',
+      }));
     })()
   );
   const [whyDisplayMode, setWhyDisplayMode] = useState<'cards' | 'paragraph'>(
@@ -1702,11 +1709,14 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   const addWhyItem = () => {
-    const item: WhyItem = { _id: nextWhyId.current++, icon: 'Star', title: '', text: '' };
+    const item: WhyItem = {
+      _id: nextWhyId.current++, icon: 'Star', title: '', text: '',
+      titleFont: '', titleBold: false, titleItalic: false, titleSize: 'sm',
+    };
     setWhyItems(prev => [...prev, item]);
   };
 
-  const updateWhyItem = (id: number, field: 'icon' | 'title' | 'text', value: string) =>
+  const updateWhyItem = (id: number, field: keyof Omit<WhyItem, '_id'>, value: string | boolean) =>
     setWhyItems(prev => prev.map(x => x._id === id ? { ...x, [field]: value } : x));
 
   const removeWhyItem = (id: number) =>
@@ -1963,7 +1973,53 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                               placeholder="Titre (ex : Service rapide)"
                               autoCapitalize="sentences"
                               className="text-sm h-8"
+                              style={{
+                                fontWeight: item.titleBold ? '700' : undefined,
+                                fontStyle: item.titleItalic ? 'italic' : undefined,
+                                fontFamily: item.titleFont || undefined,
+                                fontSize: ({ xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' } as Record<string,string>)[item.titleSize ?? 'sm'],
+                              }}
                             />
+                            {/* Title font controls */}
+                            <div className="flex items-center gap-0.5 flex-wrap">
+                              {/* Bold */}
+                              <button
+                                type="button"
+                                title="Gras"
+                                onClick={() => updateWhyItem(item._id, 'titleBold', !item.titleBold)}
+                                className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors ${item.titleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+                              >B</button>
+                              {/* Italic */}
+                              <button
+                                type="button"
+                                title="Italique"
+                                onClick={() => updateWhyItem(item._id, 'titleItalic', !item.titleItalic)}
+                                className={`w-6 h-6 rounded text-xs italic flex items-center justify-center focus:outline-none transition-colors ${item.titleItalic ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+                              >I</button>
+                              <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
+                              {/* Size */}
+                              {([['xs','XS'],['sm','S'],['base','M'],['lg','L']] as [string,string][]).map(([val, label]) => (
+                                <button
+                                  key={val}
+                                  type="button"
+                                  title={`Taille ${label}`}
+                                  onClick={() => updateWhyItem(item._id, 'titleSize', val)}
+                                  className={`w-6 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors ${(item.titleSize ?? 'sm') === val ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+                                >{label}</button>
+                              ))}
+                              <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
+                              {/* Font family */}
+                              <select
+                                value={item.titleFont ?? ''}
+                                onChange={e => updateWhyItem(item._id, 'titleFont', e.target.value)}
+                                className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                              >
+                                <option value="">Défaut</option>
+                                <option value="serif">Serif</option>
+                                <option value="monospace">Mono</option>
+                                <option value="cursive">Déco</option>
+                              </select>
+                            </div>
                             <Input
                               value={item.text}
                               onChange={e => updateWhyItem(item._id, 'text', e.target.value)}
@@ -1983,7 +2039,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       ))}
                     </div>
 
-                    {whyItems.length > 0 && (
+                    {(whyItems.length > 0 || whyDisplayMode === 'paragraph') && (
                       <button
                         onClick={saveWhySection}
                         disabled={savingWhy}

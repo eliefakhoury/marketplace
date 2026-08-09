@@ -501,7 +501,15 @@ export default function DealerPage() {
                       {renderWhyIcon(item.icon || 'Star', 'w-5 h-5')}
                     </div>
                     <div>
-                      <p className="text-sm font-semibold">{item.title}</p>
+                      <p
+                        className="font-semibold"
+                        style={{
+                          fontWeight: item.titleBold ? '700' : '600',
+                          fontStyle: item.titleItalic ? 'italic' : 'normal',
+                          fontFamily: (item as any).titleFont || undefined,
+                          fontSize: ({ xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' } as Record<string,string>)[(item as any).titleSize ?? 'sm'] ?? '0.875rem',
+                        }}
+                      >{item.title}</p>
                       {item.text && <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{item.text}</p>}
                     </div>
                   </div>
