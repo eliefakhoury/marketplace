@@ -18,7 +18,7 @@ import {
   useAdminEndPromo,
 } from '@workspace/api-client-react';
 import {
-  ChevronLeft, Camera, Loader2, Building2, MapPin, Phone, Mail, FileText,
+  ChevronLeft, ChevronRight, Camera, Loader2, Building2, MapPin, Phone, Mail, FileText,
   ExternalLink, Settings2, Zap, ZapOff, Tag, TrendingDown, RotateCcw,
   CheckCircle, XCircle, Clock, Eye, BarChart2, Edit2, Check, X,
   Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
@@ -1599,7 +1599,7 @@ const COLUMN_OPTIONS: { value: ListingsColumns; label: string; preview: React.Re
   { value: '2',        label: '2 col.',     preview: <div className="grid grid-cols-2 gap-0.5 w-full">{[0,1].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
   { value: '3',        label: '3 col.',     preview: <div className="grid grid-cols-3 gap-0.5 w-full">{[0,1,2].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
   { value: '4',        label: '4 col.',     preview: <div className="grid grid-cols-4 gap-0.5 w-full">{[0,1,2,3].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
-  { value: 'carousel', label: 'Carrousel',  preview: <div className="flex gap-0.5 w-full items-center">{[0,1,2].map(i => <div key={i} className={`h-4 rounded-sm bg-current flex-shrink-0 ${i === 0 ? 'flex-1 opacity-80' : 'w-2 opacity-25'}`} />)}<span className="text-[9px] ml-0.5 opacity-40 flex-shrink-0">›</span></div> },
+  { value: 'carousel', label: 'Carrousel',  preview: <div className="flex gap-0.5 w-full items-center"><div className="w-2 h-3 rounded-sm bg-current opacity-40 flex-shrink-0" /><div className="flex-1 h-4 rounded-sm bg-current opacity-80" /><div className="w-2 h-3 rounded-sm bg-current opacity-40 flex-shrink-0" /><ChevronRight className="w-2.5 h-2.5 flex-shrink-0 ml-0.5" style={{opacity:0.6}} /></div> },
 ];
 
 const ROW_OPTIONS: { value: ListingsRows; label: string }[] = [
