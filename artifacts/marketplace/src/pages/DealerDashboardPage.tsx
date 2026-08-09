@@ -65,23 +65,24 @@ function WhyIcon({ name, className }: { name: string; className?: string }) {
 }
 
 // ── Sortable info-card wrapper ────────────────────────────────────────────────
-function SortableInfoCardShell({ id, children }: { id: string; children: React.ReactNode }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+type SortableShellRenderProps = {
+  handleRef: (el: HTMLElement | null) => void;
+  handleAttrs: React.HTMLAttributes<HTMLElement>;
+  handleListeners: Record<string, React.EventHandler<React.SyntheticEvent>> | undefined;
+};
+function SortableInfoCardShell({ id, children }: {
+  id: string;
+  children: (p: SortableShellRenderProps) => React.ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
     opacity: isDragging ? 0.45 : 1,
-    position: 'relative',
   };
   return (
     <div ref={setNodeRef} style={style}>
-      <div
-        {...attributes} {...listeners}
-        className="absolute left-2 top-1/2 -translate-y-1/2 w-5 h-8 flex items-center justify-center cursor-grab active:cursor-grabbing text-muted-foreground/40 hover:text-muted-foreground transition-colors touch-none z-10"
-      >
-        <GripVertical className="w-4 h-4" />
-      </div>
-      {children}
+      {children({ handleRef: setActivatorNodeRef, handleAttrs: attributes as any, handleListeners: listeners })}
     </div>
   );
 }
@@ -2589,7 +2590,12 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     <div className="space-y-2">
                       {infoCards.map(card => (
                         <SortableInfoCardShell key={card._id} id={card._id.toString()}>
-                        <div className={`flex gap-2 items-start bg-card border border-border rounded-xl p-3 pl-8 ${card.size === 'banner' ? 'flex-col' : ''}`}>
+                        {({ handleRef, handleAttrs, handleListeners }) => (
+                        <div className={`flex gap-2 items-start bg-card border border-border rounded-xl p-3 ${card.size === 'banner' ? 'flex-col' : ''}`}>
+                          <button ref={handleRef} {...handleAttrs} {...handleListeners} type="button"
+                            className="flex-shrink-0 self-center p-1 rounded cursor-grab active:cursor-grabbing text-muted-foreground/40 hover:text-muted-foreground touch-none focus:outline-none">
+                            <GripVertical className="w-4 h-4" />
+                          </button>
                           {card.size === 'banner' ? (
                             /* Banner layout: image upload + fields stacked */
                             <div className="w-full space-y-1.5">
@@ -2678,6 +2684,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
+                        )}
                         </SortableInfoCardShell>
                       ))}
                     </div>
