@@ -240,6 +240,9 @@ export default function DealerPage() {
   const [vehEngine,   setVehEngine]   = useState(''); // fuelType or 'ev'
   const [vehYear,     setVehYear]     = useState('');
   const [vehMaxPrice, setVehMaxPrice] = useState('');
+  const [vehPage,     setVehPage]     = useState(0);
+  // Reset to page 0 whenever any filter changes
+  useEffect(() => { setVehPage(0); }, [vehMake, vehType, vehEngine, vehYear, vehMaxPrice]);
 
   // ── Listings carousel autoscroll (must be before early returns) ──
   const [showBooking, setShowBooking] = useState(false);
@@ -690,18 +693,44 @@ export default function DealerPage() {
               ) : listingsError ? (
                 <div className="text-center py-10 text-muted-foreground text-sm">Impossible de charger les annonces.</div>
               ) : filtered.length > 0 ? (
-                <>
-                  <div className={vehiculesGridClass}>
-                    {(vehiculesLimit ? filtered.slice(0, vehiculesLimit) : filtered).map((listing: any) => (
-                      <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} />
-                    ))}
-                  </div>
-                  {vehiculesLimit != null && filtered.length > vehiculesLimit && (
-                    <p className="mt-3 text-center text-xs text-muted-foreground">
-                      {filtered.length - vehiculesLimit} véhicule{filtered.length - vehiculesLimit !== 1 ? 's' : ''} supplémentaire{filtered.length - vehiculesLimit !== 1 ? 's' : ''} masqué{filtered.length - vehiculesLimit !== 1 ? 's' : ''} — augmentez le nombre de lignes pour les afficher.
-                    </p>
-                  )}
-                </>
+                (() => {
+                  const pageSize   = vehiculesLimit ?? filtered.length;
+                  const totalPages = Math.ceil(filtered.length / pageSize);
+                  const safePage   = Math.min(vehPage, totalPages - 1);
+                  const pageItems  = filtered.slice(safePage * pageSize, (safePage + 1) * pageSize);
+                  return (
+                    <>
+                      <div className={vehiculesGridClass}>
+                        {pageItems.map((listing: any) => (
+                          <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} />
+                        ))}
+                      </div>
+                      {totalPages > 1 && (
+                        <div className="flex items-center justify-center gap-3 mt-6">
+                          <button
+                            type="button"
+                            onClick={() => setVehPage(p => Math.max(0, p - 1))}
+                            disabled={safePage === 0}
+                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors focus:outline-none"
+                          >
+                            <ChevronLeft className="w-4 h-4" /> Précédent
+                          </button>
+                          <span className="text-xs text-muted-foreground tabular-nums">
+                            {safePage + 1} / {totalPages}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setVehPage(p => Math.min(totalPages - 1, p + 1))}
+                            disabled={safePage === totalPages - 1}
+                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors focus:outline-none"
+                          >
+                            Suivant <ChevronRight className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()
               
               ) : (
                 <div className="text-center py-20 text-muted-foreground">
