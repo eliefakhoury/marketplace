@@ -194,28 +194,7 @@ export default function ListingDetailPage() {
               </div>
             </div>
 
-            {/* ── Dealer listing: show dealership contact ── */}
-            {isDealer ? (
-              <div className="space-y-3">
-                {(dealer as any)?.phone && (
-                  <a
-                    href={`tel:${(dealer as any).phone}`}
-                    className="flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-primary text-primary-foreground font-semibold text-base hover:bg-primary/90 transition-colors"
-                  >
-                    <Phone className="w-4 h-4" />
-                    Appeler la concession
-                  </a>
-                )}
-                <Button
-                  variant="outline"
-                  className="w-full h-12 text-base"
-                  onClick={() => setLocation(`/dealers/${dealerId}`)}
-                >
-                  <Building2 className="w-4 h-4 mr-2" />
-                  Voir la vitrine
-                </Button>
-              </div>
-            ) : !isAuthenticated ? (
+            {!isAuthenticated ? (
               <div className="space-y-3">
                 <Button className="w-full h-12 text-base" onClick={() => setLocation('/login')}>
                   <Lock className="w-4 h-4 mr-2" />
