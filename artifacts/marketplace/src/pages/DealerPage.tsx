@@ -58,14 +58,16 @@ export default function DealerPage() {
   return (
     <div className="min-h-screen bg-background">
 
-      {/* ── Full-bleed cover ── */}
-      {d.coverUrl ? (
-        <div className="w-full h-52 sm:h-64 overflow-hidden">
-          <img src={d.coverUrl} alt="Couverture" className="w-full h-full object-cover" />
-        </div>
-      ) : (
-        <div className="w-full h-32 bg-gradient-to-br from-slate-700 to-slate-900" />
-      )}
+      {/* ── Cover ── */}
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-6">
+        {d.coverUrl ? (
+          <div className="w-full h-52 sm:h-64 rounded-2xl overflow-hidden">
+            <img src={d.coverUrl} alt="Couverture" className="w-full h-full object-cover" />
+          </div>
+        ) : (
+          <div className="w-full h-32 rounded-2xl bg-gradient-to-br from-slate-700 to-slate-900" />
+        )}
+      </div>
 
       {/* ── Identity bar ── */}
       <div className="border-b bg-card">

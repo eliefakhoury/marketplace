@@ -507,7 +507,9 @@ export default function DealerDashboardPage() {
         {hasDealer && (
           <>
             {/* Cover photo */}
-            <CoverUploader dealerId={dealerId!} coverUrl={d?.coverUrl} />
+            <div className="px-4 sm:px-6 pt-6">
+              <CoverUploader dealerId={dealerId!} coverUrl={d?.coverUrl} />
+            </div>
 
             {/* Logo + name row */}
             <div className="px-4 sm:px-6">
@@ -566,6 +568,15 @@ export default function DealerDashboardPage() {
                   </div>
                 </div>
                 <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="sm:col-span-2">
+                    <EditableField
+                      label="Nom de la concession"
+                      value={d?.name}
+                      placeholder="Nom de votre concession"
+                      icon={Building2}
+                      onSave={v => save('name', v)}
+                    />
+                  </div>
                   <div className="sm:col-span-2">
                     <EditableField
                       label="Description"
