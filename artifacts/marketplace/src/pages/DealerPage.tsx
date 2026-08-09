@@ -237,25 +237,31 @@ export default function DealerPage() {
   const [showBooking, setShowBooking] = useState(false);
   const carouselRef = useRef<HTMLDivElement>(null);
   const carouselPaused = useRef(false);
-  const carouselItemCount = useRef(0); // tracks original (non-duplicated) item count
+  const carouselItemCount = useRef(0); // original (non-duplicated) item count
+  const carouselCardIndex = useRef(0); // which card (0-based) we last scrolled to
   useEffect(() => {
     const _d = (() => { try { return (dealer as any)?.displayOptions ? JSON.parse((dealer as any).displayOptions) : {}; } catch { return {}; } })();
     const isCarouselMode = _d.listingsMode === 'carousel' || _d.listingsColumns === 'carousel';
     if (!isCarouselMode) return;
+    // Reset index whenever display options change (e.g. column count changed)
+    carouselCardIndex.current = 0;
     const id = setInterval(() => {
       const el = carouselRef.current;
       if (!el || carouselPaused.current) return;
-      const cardWidth = (el.firstElementChild as HTMLElement)?.offsetWidth || el.clientWidth;
-      const gap = 16;
       const n = carouselItemCount.current;
-      // Width of one full copy of the item list
-      const singleSetWidth = n > 0 ? n * (cardWidth + gap) : el.scrollWidth / 2;
-      // Silently reset to equivalent position in first copy when we've passed it
-      if (el.scrollLeft >= singleSetWidth) {
-        el.scrollLeft = el.scrollLeft - singleSetWidth;
-        return;
+      if (n === 0) return;
+      const step = ((el.firstElementChild as HTMLElement)?.offsetWidth ?? 0) + 16;
+      if (step <= 16) return; // card not yet rendered
+
+      // If we've shown all originals, silently reset to position 0 (A2→A1, same visual)
+      if (carouselCardIndex.current >= n) {
+        el.scrollLeft = 0;
+        carouselCardIndex.current = 0;
       }
-      el.scrollBy({ left: cardWidth + gap, behavior: 'smooth' });
+
+      // Advance one card using an exact absolute target — no drift
+      carouselCardIndex.current += 1;
+      el.scrollTo({ left: carouselCardIndex.current * step, behavior: 'smooth' });
     }, 3500);
     return () => clearInterval(id);
   }, [(dealer as any)?.displayOptions]);
