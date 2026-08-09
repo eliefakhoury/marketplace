@@ -862,10 +862,10 @@ export default function DealerPage() {
             <h3 className="text-lg font-bold mb-6 text-center uppercase tracking-wide" style={brandPrimary ? { color: brandPrimary } : undefined}>
               Horaires & Contact
             </h3>
-            <div className="rounded-3xl overflow-hidden shadow-lg border border-border bg-white grid grid-cols-1 lg:grid-cols-2 min-h-[420px]">
+            <div className="rounded-3xl overflow-hidden shadow-lg border border-border bg-white grid grid-cols-1 lg:grid-cols-2 min-h-[560px]">
 
               {/* Left — map */}
-              <div className="relative min-h-[260px] lg:min-h-0 bg-muted">
+              <div className="relative min-h-[320px] lg:min-h-0 bg-muted">
                 {disp.mapLat != null && disp.mapLng != null ? (
                   <DealerMap lat={Number(disp.mapLat)} lng={Number(disp.mapLng)} />
                 ) : (d.address || d.city) ? (
