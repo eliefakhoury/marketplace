@@ -2547,7 +2547,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [creatingType, setCreatingType] = useState<'info' | 'tag' | null>(null);
   const [newTitle, setNewTitle] = useState('');
   const [newContent, setNewContent] = useState('');
-  const [newTagLabel, setNewTagLabel] = useState('');
+  const [newTagLabels, setNewTagLabels] = useState<string[]>([]);
   const [savingNew, setSavingNew] = useState(false);
 
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -2563,13 +2563,13 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     try {
       let content: string | null = null;
       if (creatingType === 'tag') {
-        content = JSON.stringify({ __tagPage: true, tagLabel: newTagLabel.trim() || newTitle.trim(), description: newContent.trim() || null });
+        content = JSON.stringify({ __tagPage: true, tagLabels: newTagLabels.length > 0 ? newTagLabels : [newTitle.trim()], description: newContent.trim() || null });
       } else {
         content = newContent.trim() || null;
       }
       await customFetch('/api/dealers/my/pages', { method: 'POST', body: JSON.stringify({ title: newTitle.trim(), content, slug: slugify(newTitle) }) });
       await qc.invalidateQueries({ queryKey: ['myDealerPages'] });
-      setCreatingType(null); setNewTitle(''); setNewContent(''); setNewTagLabel('');
+      setCreatingType(null); setNewTitle(''); setNewContent(''); setNewTagLabels([]);
       toast({ title: 'Page créée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingNew(false);
@@ -2595,34 +2595,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
 
-  // ── Storefront labels ──────────────────────────────────────────────────────
-  const parseDispOpts = () => { try { return dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {}; } catch { return {}; } };
-  const storefrontLabels: string[] = parseDispOpts().storefrontLabels ?? [];
-  const [newLabelText, setNewLabelText] = useState('');
-  const [savingLabels, setSavingLabels] = useState(false);
-
-  const saveLabels = async (labels: string[]) => {
-    setSavingLabels(true);
-    try {
-      const current = parseDispOpts();
-      const newOpts = { ...current, storefrontLabels: labels };
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify(newOpts) }) });
-      qc.setQueryData(['dealer', dealerId], (old: any) => old ? { ...old, displayOptions: JSON.stringify(newOpts) } : old);
-      qc.setQueryData(['myDealer'], (old: any) => old ? { ...old, displayOptions: JSON.stringify(newOpts) } : old);
-    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
-    setSavingLabels(false);
-  };
-
-  const addLabel = async () => {
-    const t = newLabelText.trim();
-    if (!t || storefrontLabels.includes(t)) return;
-    setNewLabelText('');
-    await saveLabels([...storefrontLabels, t]);
-  };
-
-  const removeLabel = async (label: string) => {
-    await saveLabels(storefrontLabels.filter(l => l !== label));
-  };
+  // ── Storefront labels (read-only here; defined when editing a listing) ──────
+  const storefrontLabels: string[] = (() => { try { return dealer?.displayOptions ? (JSON.parse(dealer.displayOptions).storefrontLabels ?? []) : []; } catch { return []; } })();
 
   return (
     <div className="space-y-8">
@@ -3364,49 +3338,6 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
       </div>
 
-      {/* Storefront labels */}
-      <div>
-        <div className="mb-4">
-          <h2 className="text-lg font-bold flex items-center gap-2">
-            <Tag className="w-4 h-4 text-muted-foreground" />Labels de vitrine
-          </h2>
-          <p className="text-sm text-muted-foreground mt-0.5">Créez des étiquettes réutilisables pour vos pages offre (ex : Nouveau, Promo, En vedette).</p>
-        </div>
-
-        {/* Existing labels */}
-        {storefrontLabels.length > 0 && (
-          <div className="flex flex-wrap gap-2 mb-3">
-            {storefrontLabels.map(label => (
-              <span key={label} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-accent/10 border border-accent/25 text-sm font-medium text-accent">
-                {label}
-                <button onClick={() => removeLabel(label)} disabled={savingLabels}
-                  className="w-4 h-4 flex items-center justify-center rounded-full hover:bg-accent/20 transition-colors focus:outline-none disabled:opacity-40">
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-
-        {/* Add label */}
-        <div className="flex gap-2">
-          <Input
-            value={newLabelText}
-            onChange={e => setNewLabelText(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addLabel(); } }}
-            placeholder="Ex : Nouveau, Promo, -20%, En vedette…"
-            className="text-sm"
-            autoCapitalize="sentences"
-          />
-          <button
-            onClick={addLabel}
-            disabled={savingLabels || !newLabelText.trim() || storefrontLabels.includes(newLabelText.trim())}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent text-accent-foreground text-sm font-medium hover:bg-accent/90 disabled:opacity-40 transition-colors focus:outline-none flex-shrink-0">
-            {savingLabels ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}Ajouter
-          </button>
-        </div>
-      </div>
-
       {/* Custom pages */}
       <div>
         <div className="flex items-center justify-between mb-4">
@@ -3463,32 +3394,36 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
               <Input value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="Ex : Offre de la semaine, Nouveautés, Promo…" autoFocus autoCapitalize="sentences" className="text-sm" />
             </div>
             <div>
-              <p className="text-xs text-muted-foreground font-medium mb-1.5">Étiquette sur les annonces</p>
+              <p className="text-xs text-muted-foreground font-medium mb-1.5">Étiquettes associées <span className="font-normal">(sélectionnez une ou plusieurs)</span></p>
               {storefrontLabels.length > 0 ? (
                 <div className="flex flex-wrap gap-2">
-                  {storefrontLabels.map(label => (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={() => setNewTagLabel(newTagLabel === label ? '' : label)}
-                      className={`px-3 py-1.5 rounded-full border text-sm font-medium transition-all focus:outline-none ${
-                        newTagLabel === label
-                          ? 'bg-accent text-accent-foreground border-accent'
-                          : 'border-border text-muted-foreground hover:border-accent/50 hover:text-foreground'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
+                  {storefrontLabels.map(label => {
+                    const selected = newTagLabels.includes(label);
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => setNewTagLabels(selected ? newTagLabels.filter(l => l !== label) : [...newTagLabels, label])}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-sm font-medium transition-all focus:outline-none ${
+                          selected
+                            ? 'bg-accent text-accent-foreground border-accent'
+                            : 'border-border text-muted-foreground hover:border-accent/50 hover:text-foreground'
+                        }`}
+                      >
+                        {selected && <Check className="w-3 h-3" />}
+                        {label}
+                      </button>
+                    );
+                  })}
                 </div>
               ) : (
                 <p className="text-xs text-muted-foreground italic py-1">
-                  Aucun label défini. Ajoutez-en dans la section <span className="font-medium not-italic text-foreground">Labels de vitrine</span> ci-dessus.
+                  Aucun label défini. Les labels s'ajoutent lors de la création ou modification d'une annonce.
                 </p>
               )}
-              {newTagLabel && (
+              {newTagLabels.length > 0 && (
                 <p className="text-[11px] text-muted-foreground mt-1.5">
-                  Étiquette sélectionnée : <span className="font-medium text-accent">{newTagLabel}</span>
+                  {newTagLabels.length === 1 ? 'Étiquette sélectionnée' : 'Étiquettes sélectionnées'} : <span className="font-medium text-accent">{newTagLabels.join(', ')}</span>
                 </p>
               )}
             </div>
