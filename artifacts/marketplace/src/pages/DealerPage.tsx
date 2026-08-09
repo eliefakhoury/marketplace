@@ -1362,7 +1362,7 @@ export default function DealerPage() {
                       <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{d.email}</p>
                     </a>
                   )}
-                  {(d.address || d.city) && (
+                  {disp.showAddress && (d.address || d.city) && (
                     <div className="flex flex-col items-center gap-1">
                       <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center">
                         <MapPin className="w-4 h-4 text-orange-500" />
