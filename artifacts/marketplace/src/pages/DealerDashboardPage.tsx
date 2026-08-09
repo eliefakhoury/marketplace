@@ -1,4 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
+import {
+  DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy,
+  useSortable, arrayMove,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { useAuth } from '@/hooks/useAuth';
 import { useLocation } from 'wouter';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -22,7 +31,7 @@ import {
   ExternalLink, Settings2, Zap, ZapOff, Tag, TrendingDown, RotateCcw,
   CheckCircle, XCircle, Clock, Eye, EyeOff, BarChart2, Edit2, Check, X,
   Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
-  AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe, Upload, Play,
+  AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe, Upload, Play, GripVertical,
   CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
 } from 'lucide-react';
 
@@ -53,6 +62,26 @@ function WhyIcon({ name, className }: { name: string; className?: string }) {
   const opt = WHY_ICON_OPTIONS.find(o => o.name === name);
   if (opt) return <opt.Comp className={className} />;
   return <span className="text-lg leading-none">{name}</span>;
+}
+
+// ── Sortable info-card wrapper ────────────────────────────────────────────────
+function SortableInfoCardShell({ id, children }: { id: string; children: (handle: React.ReactNode) => React.ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.45 : 1,
+    zIndex: isDragging ? 10 : undefined,
+  };
+  const handle = (
+    <div
+      {...attributes} {...listeners}
+      className="flex-shrink-0 flex items-center justify-center w-5 cursor-grab active:cursor-grabbing text-muted-foreground/50 hover:text-muted-foreground transition-colors touch-none"
+    >
+      <GripVertical className="w-4 h-4" />
+    </div>
+  );
+  return <div ref={setNodeRef} style={style}>{children(handle)}</div>;
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -1815,6 +1844,20 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const bannerImageUploadRef = React.useRef<HTMLInputElement>(null);
   const nextInfoId = React.useRef(infoCards.length);
   const [savingInfoCards, setSavingInfoCards] = useState(false);
+  const infoCardSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const handleInfoCardDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      setInfoCards(prev => {
+        const oldIndex = prev.findIndex(c => c._id.toString() === active.id);
+        const newIndex = prev.findIndex(c => c._id.toString() === over.id);
+        return arrayMove(prev, oldIndex, newIndex);
+      });
+    }
+  };
   const handleInfoIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -2529,9 +2572,14 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     {infoCards.length === 0 && (
                       <p className="text-xs text-muted-foreground italic">Aucune fiche. Cliquez sur « Ajouter une fiche » pour en créer une.</p>
                     )}
+                    <DndContext sensors={infoCardSensors} collisionDetection={closestCenter} onDragEnd={handleInfoCardDragEnd}>
+                    <SortableContext items={infoCards.map(c => c._id.toString())} strategy={verticalListSortingStrategy}>
                     <div className="space-y-2">
                       {infoCards.map(card => (
-                        <div key={card._id} className={`flex gap-2 items-start bg-card border border-border rounded-xl p-3 ${card.size === 'banner' ? 'flex-col' : ''}`}>
+                        <SortableInfoCardShell key={card._id} id={card._id.toString()}>
+                        {(dragHandle) => (
+                        <div className={`flex gap-2 items-start bg-card border border-border rounded-xl p-3 ${card.size === 'banner' ? 'flex-col' : ''}`}>
+                          {card.size !== 'banner' && dragHandle}
                           {card.size === 'banner' ? (
                             /* Banner layout: image upload + fields stacked */
                             <div className="w-full space-y-1.5">
@@ -2620,9 +2668,12 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
+                        )}
+                        </SortableInfoCardShell>
                       ))}
                     </div>
-                    {infoCards.length > 0 && (
+                    </SortableContext>
+                    </DndContext>
                       <button onClick={saveInfoCards} disabled={savingInfoCards}
                         className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
                         {savingInfoCards ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
