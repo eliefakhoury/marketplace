@@ -3237,7 +3237,12 @@ export default function DealerDashboardPage() {
               <div>
                 <h2 className="text-lg font-bold mb-1">Affichage sur la vitrine</h2>
                 <p className="text-sm text-muted-foreground mb-4">Choisissez quelles informations sont visibles par les acheteurs sur votre page publique.</p>
-                <DisplayOptionsEditor value={d?.displayOptions} onSave={v => save('displayOptions', v)} />
+                <DisplayOptionsEditor value={d?.displayOptions} onSave={v => {
+                  // Merge editor output back with fields DisplayOptionsEditor doesn't manage (e.g. pageBackground)
+                  const preserved = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                  const incoming  = (() => { try { return v ? JSON.parse(v) : {}; } catch { return {}; } })();
+                  save('displayOptions', JSON.stringify({ ...preserved, ...incoming }));
+                }} />
               </div>
             </div>
           )}
