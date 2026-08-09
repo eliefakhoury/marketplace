@@ -1763,7 +1763,7 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
       <button
         type="button"
         onClick={() => onChange('')}
-        className={`px-2.5 py-1 text-xs rounded-lg border transition-all focus:outline-none ${!value ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}
+        className={`px-2.5 py-1 text-[11px] rounded-lg border transition-all focus:outline-none ${!value ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}
       >Défaut</button>
       {sizes.map(s => (
         <button
