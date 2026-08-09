@@ -1560,17 +1560,21 @@ function ColorThemePicker({
 
 // ── Pages editor ──────────────────────────────────────────────────────────────
 
-type ListingsLayout = '1' | '2' | '3' | '4' | 'carousel' | '8' | 'row1' | 'row2';
+type ListingsColumns = '1' | '2' | '3' | '4' | 'carousel';
+type ListingsRows    = 'all' | '1' | '2';
 
-const LAYOUT_OPTIONS: { value: ListingsLayout; label: string; grid: React.ReactNode }[] = [
-  { value: '1',        label: '1 colonne',  grid: <div className="grid grid-cols-1 gap-0.5">{[0].map(i => <div key={i} className="h-3 rounded-sm bg-current opacity-60" />)}</div> },
-  { value: '2',        label: '2 colonnes', grid: <div className="grid grid-cols-2 gap-0.5">{[0,1].map(i => <div key={i} className="h-3 rounded-sm bg-current opacity-60" />)}</div> },
-  { value: '3',        label: '3 colonnes', grid: <div className="grid grid-cols-3 gap-0.5">{[0,1,2].map(i => <div key={i} className="h-3 rounded-sm bg-current opacity-60" />)}</div> },
-  { value: '4',        label: '4 colonnes', grid: <div className="grid grid-cols-4 gap-0.5">{[0,1,2,3].map(i => <div key={i} className="h-3 rounded-sm bg-current opacity-60" />)}</div> },
-  { value: 'carousel', label: 'Carrousel',  grid: <div className="flex gap-0.5">{[0,1,2,3].map(i => <div key={i} className={`h-3 rounded-sm bg-current flex-shrink-0 ${i === 0 ? 'w-5 opacity-80' : 'w-3 opacity-30'}`} />)}<span className="text-[8px] ml-0.5 opacity-50">›</span></div> },
-  { value: '8',        label: 'Dense (8)',  grid: <div className="grid grid-cols-4 gap-0.5">{[0,1,2,3,4,5,6,7].map(i => <div key={i} className="h-1.5 rounded-sm bg-current opacity-60" />)}</div> },
-  { value: 'row1',     label: '1 ligne',    grid: <div className="flex gap-0.5 items-center">{[0,1,2,3].map(i => <div key={i} className="flex-1 h-3 rounded-sm bg-current opacity-60" />)}</div> },
-  { value: 'row2',     label: '2 lignes',   grid: <div className="flex flex-col gap-0.5">{[0,1].map(r => <div key={r} className="flex gap-0.5">{[0,1,2,3].map(i => <div key={i} className="flex-1 h-1.5 rounded-sm bg-current opacity-60" />)}</div>)}</div> },
+const COLUMN_OPTIONS: { value: ListingsColumns; label: string; preview: React.ReactNode }[] = [
+  { value: '1',        label: '1 col.',     preview: <div className="grid grid-cols-1 gap-0.5 w-full">{[0].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
+  { value: '2',        label: '2 col.',     preview: <div className="grid grid-cols-2 gap-0.5 w-full">{[0,1].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
+  { value: '3',        label: '3 col.',     preview: <div className="grid grid-cols-3 gap-0.5 w-full">{[0,1,2].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
+  { value: '4',        label: '4 col.',     preview: <div className="grid grid-cols-4 gap-0.5 w-full">{[0,1,2,3].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
+  { value: 'carousel', label: 'Carrousel',  preview: <div className="flex gap-0.5 w-full items-center">{[0,1,2].map(i => <div key={i} className={`h-4 rounded-sm bg-current flex-shrink-0 ${i === 0 ? 'flex-1 opacity-80' : 'w-2 opacity-25'}`} />)}<span className="text-[9px] ml-0.5 opacity-40 flex-shrink-0">›</span></div> },
+];
+
+const ROW_OPTIONS: { value: ListingsRows; label: string }[] = [
+  { value: 'all', label: 'Toutes' },
+  { value: '1',   label: '1 ligne' },
+  { value: '2',   label: '2 lignes' },
 ];
 
 const SYSTEM_PAGES: { label: string; tab: string; desc: string; editSection: Section | null; inlineEdit?: boolean }[] = [
@@ -1593,13 +1597,14 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   // ── Annonces layout editor ──
   const [editingSystem, setEditingSystem] = useState<string | null>(null);
   const currentDispOpts = (() => { try { return dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {}; } catch { return {}; } })();
-  const [selectedLayout, setSelectedLayout] = useState<ListingsLayout>((currentDispOpts.listingsLayout ?? '4') as ListingsLayout);
+  const [selectedColumns, setSelectedColumns] = useState<ListingsColumns>((currentDispOpts.listingsColumns ?? '4') as ListingsColumns);
+  const [selectedRows,    setSelectedRows]    = useState<ListingsRows>((currentDispOpts.listingsRows ?? 'all') as ListingsRows);
   const [savingLayout, setSavingLayout] = useState(false);
 
-  const saveLayout = async (layout: ListingsLayout) => {
+  const saveLayoutOptions = async (cols: ListingsColumns, rows: ListingsRows) => {
     setSavingLayout(true);
     try {
-      const newOpts = JSON.stringify({ ...currentDispOpts, listingsLayout: layout });
+      const newOpts = JSON.stringify({ ...currentDispOpts, listingsColumns: cols, listingsRows: rows });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
       await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
@@ -1699,25 +1704,54 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
               {/* Annonces inline layout editor */}
               {p.tab === 'annonces' && editingSystem === 'annonces' && (
-                <div className="sm:col-span-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-4">
+                <div className="sm:col-span-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-5">
                   <p className="text-sm font-medium">Mise en page des annonces</p>
-                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                    {LAYOUT_OPTIONS.map(opt => (
-                      <button
-                        key={opt.value}
-                        onClick={() => { setSelectedLayout(opt.value); saveLayout(opt.value); }}
-                        disabled={savingLayout}
-                        className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all focus:outline-none disabled:opacity-50 ${
-                          selectedLayout === opt.value
-                            ? 'border-accent bg-accent/10 text-accent'
-                            : 'border-border bg-card text-muted-foreground hover:border-accent/40 hover:text-foreground'
-                        }`}
-                      >
-                        <div className="w-full">{opt.grid}</div>
-                        <span className="text-[10px] font-medium leading-none text-center">{opt.label}</span>
-                      </button>
-                    ))}
+
+                  {/* Columns */}
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-2">Colonnes</p>
+                    <div className="flex gap-2 flex-wrap">
+                      {COLUMN_OPTIONS.map(opt => (
+                        <button
+                          key={opt.value}
+                          onClick={() => { setSelectedColumns(opt.value); saveLayoutOptions(opt.value, selectedRows); }}
+                          disabled={savingLayout}
+                          className={`flex flex-col items-center gap-1.5 p-3 w-20 rounded-xl border-2 transition-all focus:outline-none disabled:opacity-50 ${
+                            selectedColumns === opt.value
+                              ? 'border-accent bg-accent/10 text-accent'
+                              : 'border-border bg-card text-muted-foreground hover:border-accent/40 hover:text-foreground'
+                          }`}
+                        >
+                          <div className="w-full">{opt.preview}</div>
+                          <span className="text-[10px] font-medium leading-none">{opt.label}</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
+
+                  {/* Rows — hidden when carousel */}
+                  {selectedColumns !== 'carousel' && (
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-2">Lignes visibles</p>
+                      <div className="flex gap-2">
+                        {ROW_OPTIONS.map(opt => (
+                          <button
+                            key={opt.value}
+                            onClick={() => { setSelectedRows(opt.value); saveLayoutOptions(selectedColumns, opt.value); }}
+                            disabled={savingLayout}
+                            className={`px-4 py-2 rounded-xl border-2 text-sm font-medium transition-all focus:outline-none disabled:opacity-50 ${
+                              selectedRows === opt.value
+                                ? 'border-accent bg-accent/10 text-accent'
+                                : 'border-border bg-card text-muted-foreground hover:border-accent/40 hover:text-foreground'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {savingLayout && (
                     <p className="text-xs text-muted-foreground flex items-center gap-1.5">
                       <Loader2 className="w-3 h-3 animate-spin" />Enregistrement…

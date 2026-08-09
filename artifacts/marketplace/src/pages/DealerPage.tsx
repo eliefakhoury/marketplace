@@ -273,19 +273,19 @@ export default function DealerPage() {
     try { return (d as any).displayOptions ? { ...def, ...JSON.parse((d as any).displayOptions) } : def; } catch { return def; }
   })();
 
-  const listingsLayout: string = disp.listingsLayout ?? '4';
+  const listingsColumns: string = disp.listingsColumns ?? '4';
+  const listingsRows:    string = disp.listingsRows    ?? 'all';
+  const isCarousel = listingsColumns === 'carousel';
   const listingsGridClass = (() => {
-    switch (listingsLayout) {
-      case '1':    return 'grid grid-cols-1 gap-4';
-      case '2':    return 'grid grid-cols-1 sm:grid-cols-2 gap-4';
-      case '3':    return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4';
-      case '8':    return 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3';
-      case 'row1': return 'grid grid-cols-2 sm:grid-cols-4 gap-4';
-      case 'row2': return 'grid grid-cols-2 sm:grid-cols-4 gap-4';
-      default:     return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4';
+    switch (listingsColumns) {
+      case '1': return 'grid grid-cols-1 gap-4';
+      case '2': return 'grid grid-cols-1 sm:grid-cols-2 gap-4';
+      case '3': return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4';
+      default:  return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4';
     }
   })();
-  const listingsLimit = listingsLayout === 'row1' ? 4 : listingsLayout === 'row2' ? 8 : null;
+  const colCount = listingsColumns === 'carousel' ? 4 : Number(listingsColumns) || 4;
+  const listingsLimit = listingsRows === '1' ? colCount : listingsRows === '2' ? colCount * 2 : null;
 
   // Brand colors — fall back to CSS accent var when not set
   const brandPrimary: string | null = (d as any).primaryColor || null;
@@ -413,15 +413,15 @@ export default function DealerPage() {
         {tab === 'annonces' && (
           <>
             {listingsLoading ? (
-              <div className={listingsLayout === 'carousel' ? 'flex gap-4 overflow-x-hidden' : listingsGridClass}>
-                {[1,2,3,4].map(i => <div key={i} className={`rounded-xl bg-muted animate-pulse ${listingsLayout === 'carousel' ? 'w-[280px] flex-shrink-0 h-72' : listingsLayout === '8' ? 'h-52' : 'h-72'}`} />)}
+              <div className={isCarousel ? 'flex gap-4 overflow-x-hidden' : listingsGridClass}>
+                {[1,2,3,4].map(i => <div key={i} className={`rounded-xl bg-muted animate-pulse ${isCarousel ? 'w-[280px] flex-shrink-0 h-72' : 'h-72'}`} />)}
               </div>
             ) : listingsError ? (
               <div className="text-center py-10 text-muted-foreground">
                 <p className="text-sm">Impossible de charger les annonces.</p>
               </div>
             ) : listings && listings.items.length > 0 ? (
-              listingsLayout === 'carousel' ? (
+              isCarousel ? (
                 <div className="flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory scrollbar-hide -mx-4 px-4 sm:-mx-6 sm:px-6">
                   {listings.items.map(listing => (
                     <div key={listing.id} className="w-[280px] flex-shrink-0 snap-start">
