@@ -22,7 +22,34 @@ import {
   CheckCircle, Clock, Eye, BarChart2, Edit2, Check, X,
   Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
   AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe,
+  CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart,
 } from 'lucide-react';
+
+// Icon picker options for "Pourquoi nous choisir ?"
+const WHY_ICON_OPTIONS = [
+  { name: 'ShieldCheck', Comp: ShieldCheck },
+  { name: 'CreditCard',  Comp: CreditCard  },
+  { name: 'Headphones',  Comp: Headphones  },
+  { name: 'Star',        Comp: Star        },
+  { name: 'Clock',       Comp: Clock       },
+  { name: 'Truck',       Comp: Truck       },
+  { name: 'Wrench',      Comp: Wrench      },
+  { name: 'Award',       Comp: Award       },
+  { name: 'ThumbsUp',    Comp: ThumbsUp    },
+  { name: 'MapPin',      Comp: MapPin      },
+  { name: 'Phone',       Comp: Phone       },
+  { name: 'Zap',         Comp: Zap         },
+  { name: 'Users',       Comp: Users       },
+  { name: 'Heart',       Comp: Heart       },
+  { name: 'CheckCircle', Comp: CheckCircle },
+] as const;
+
+type WhyIconName = typeof WHY_ICON_OPTIONS[number]['name'];
+function WhyIcon({ name, className }: { name: string; className?: string }) {
+  const opt = WHY_ICON_OPTIONS.find(o => o.name === name);
+  if (opt) return <opt.Comp className={className} />;
+  return <span className="text-lg leading-none">{name}</span>;
+}
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -1618,9 +1645,9 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   // ── "Pourquoi nous choisir ?" editor ──
   type WhyItem = { _id: number; icon: string; title: string; text: string };
   const DEFAULT_WHY_ITEMS: Omit<WhyItem, '_id'>[] = [
-    { icon: '🛡️', title: 'Véhicules vérifiés', text: 'Tous nos véhicules sont inspectés avant mise en vente.' },
-    { icon: '💳', title: 'Financement disponible', text: 'Des solutions adaptées à chaque budget.' },
-    { icon: '🤝', title: 'Service client dédié', text: 'Notre équipe est à votre écoute avant et après l\'achat.' },
+    { icon: 'ShieldCheck', title: 'Véhicules vérifiés',    text: 'Tous nos véhicules sont inspectés avant mise en vente.' },
+    { icon: 'CreditCard',  title: 'Financement disponible', text: 'Des solutions adaptées à chaque budget.' },
+    { icon: 'Headphones',  title: 'Service client dédié',  text: "Notre équipe est à votre écoute avant et après l'achat." },
   ];
   const [whyItems, setWhyItems] = useState<WhyItem[]>(
     (() => {
@@ -1630,6 +1657,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     })()
   );
   const [savingWhy, setSavingWhy] = useState(false);
+  const [openIconPicker, setOpenIconPicker] = useState<number | null>(null);
   const nextWhyId = React.useRef(whyItems.length);
 
   const saveWhyChooseUs = async (items: WhyItem[]) => {
@@ -1645,7 +1673,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   const addWhyItem = () => {
-    const item: WhyItem = { _id: nextWhyId.current++, icon: '⭐', title: '', text: '' };
+    const item: WhyItem = { _id: nextWhyId.current++, icon: 'Star', title: '', text: '' };
     setWhyItems(prev => [...prev, item]);
   };
 
@@ -1814,13 +1842,34 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     <div className="space-y-2">
                       {whyItems.map(item => (
                         <div key={item._id} className="flex gap-2 items-start bg-card border border-border rounded-xl p-3">
-                          <input
-                            value={item.icon}
-                            onChange={e => updateWhyItem(item._id, 'icon', e.target.value)}
-                            maxLength={2}
-                            className="w-9 h-9 text-center text-lg border border-border rounded-lg bg-background focus:outline-none flex-shrink-0"
-                            placeholder="⭐"
-                          />
+                          {/* Icon picker */}
+                          <div className="flex-shrink-0 relative">
+                            <button
+                              type="button"
+                              onClick={() => setOpenIconPicker(openIconPicker === item._id ? null : item._id)}
+                              className="w-9 h-9 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent"
+                            >
+                              <WhyIcon name={item.icon} className="w-4 h-4" />
+                            </button>
+                            {openIconPicker === item._id && (
+                              <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg grid grid-cols-5 gap-1 w-[160px]">
+                                {WHY_ICON_OPTIONS.map(opt => (
+                                  <button
+                                    key={opt.name}
+                                    type="button"
+                                    onClick={() => { updateWhyItem(item._id, 'icon', opt.name); setOpenIconPicker(null); }}
+                                    className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${
+                                      item.icon === opt.name
+                                        ? 'bg-accent text-accent-foreground'
+                                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                                    }`}
+                                  >
+                                    <opt.Comp className="w-4 h-4" />
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
                           <div className="flex-1 min-w-0 space-y-1.5">
                             <Input
                               value={item.title}

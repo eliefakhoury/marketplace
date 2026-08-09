@@ -7,7 +7,18 @@ import { useAuth } from '@/hooks/useAuth';
 import {
   AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2,
   FileText, Car, Info, Clock, ChevronLeft, ChevronRight, Star, Send, Loader2, ExternalLink,
+  ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap,
 } from 'lucide-react';
+
+const WHY_ICON_MAP: Record<string, React.ElementType> = {
+  ShieldCheck, CreditCard, Headphones, Star, Clock, Truck, Wrench,
+  Award, ThumbsUp, MapPin, Phone, Zap, Users, Heart, CheckCircle,
+};
+function renderWhyIcon(icon: string, className: string) {
+  const Comp = WHY_ICON_MAP[icon];
+  if (Comp) return <Comp className={className} />;
+  return <span className="text-xl leading-none">{icon}</span>;
+}
 
 // ── Cover carousel ─────────────────────────────────────────────────────────────
 interface HeroTextCfg {
@@ -276,9 +287,9 @@ export default function DealerPage() {
   const listingsColumns: string  = disp.listingsColumns ?? '4';
   const listingsRows:    string  = disp.listingsRows    ?? 'all';
   const DEFAULT_WHY_ITEMS = [
-    { icon: '🛡️', title: 'Véhicules vérifiés', text: 'Tous nos véhicules sont inspectés avant mise en vente.' },
-    { icon: '💳', title: 'Financement disponible', text: 'Des solutions adaptées à chaque budget.' },
-    { icon: '🤝', title: 'Service client dédié', text: "Notre équipe est à votre écoute avant et après l'achat." },
+    { icon: 'ShieldCheck', title: 'Véhicules vérifiés',    text: 'Tous nos véhicules sont inspectés avant mise en vente.' },
+    { icon: 'CreditCard',  title: 'Financement disponible', text: 'Des solutions adaptées à chaque budget.' },
+    { icon: 'Headphones',  title: 'Service client dédié',  text: "Notre équipe est à votre écoute avant et après l'achat." },
   ];
   const whyChooseUs: { icon: string; title: string; text: string }[] =
     (disp.whyChooseUs && disp.whyChooseUs.length > 0) ? disp.whyChooseUs : DEFAULT_WHY_ITEMS;
@@ -476,7 +487,9 @@ export default function DealerPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               {whyChooseUs.map((item, i) => (
                 <div key={i} className="flex gap-4 p-4 rounded-2xl border border-border bg-white dark:bg-card">
-                  <div className="text-2xl flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-xl bg-muted">{item.icon || '⭐'}</div>
+                  <div className="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-xl bg-muted text-accent">
+                    {renderWhyIcon(item.icon || 'Star', 'w-5 h-5')}
+                  </div>
                   <div>
                     <p className="text-sm font-semibold">{item.title}</p>
                     {item.text && <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{item.text}</p>}
