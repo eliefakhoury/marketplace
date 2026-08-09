@@ -431,19 +431,21 @@ export default function DealerPage() {
       return pair ? { '--background': pair[0], '--muted': pair[1] } as React.CSSProperties : undefined;
     })()}>
 
-      {/* ── Cover ── */}
-      <CoverCarousel
-        photos={
-          d.coverPhotos?.length > 0
-            ? d.coverPhotos
-            : d.coverUrl
-            ? [d.coverUrl]
-            : []
-        }
-        heroText={(d as any).heroText}
-        cta={{ enabled: (d as any).ctaEnabled, text: (d as any).ctaText, url: (d as any).ctaUrl, color: (d as any).ctaColor, shape: (d as any).ctaShape, slideIndex: (d as any).ctaSlideIndex ?? 0 }}
-        coverDisplayMode={disp.coverDisplayMode}
-      />
+      {/* ── Cover — excluded from global typography via data-dealer-hero ── */}
+      <div data-dealer-hero>
+        <CoverCarousel
+          photos={
+            d.coverPhotos?.length > 0
+              ? d.coverPhotos
+              : d.coverUrl
+              ? [d.coverUrl]
+              : []
+          }
+          heroText={(d as any).heroText}
+          cta={{ enabled: (d as any).ctaEnabled, text: (d as any).ctaText, url: (d as any).ctaUrl, color: (d as any).ctaColor, shape: (d as any).ctaShape, slideIndex: (d as any).ctaSlideIndex ?? 0 }}
+          coverDisplayMode={disp.coverDisplayMode}
+        />
+      </div>
 
       {/* ── Identity bar ── */}
       <div className="border-b bg-card">
@@ -551,14 +553,24 @@ export default function DealerPage() {
         const bs = disp.globalTextSize   as string|undefined;
         return (
           <style dangerouslySetInnerHTML={{ __html: `
-            [data-dealer-content] h1,[data-dealer-content] h2,[data-dealer-content] h3,[data-dealer-content] h4 {
+            [data-dealer-content]:not([data-dealer-hero]) h1,
+            [data-dealer-content] :not([data-dealer-hero]) h1,
+            [data-dealer-content] :not([data-dealer-hero]) h2,
+            [data-dealer-content] :not([data-dealer-hero]) h3,
+            [data-dealer-content] :not([data-dealer-hero]) h4 {
               ${tc ? `color:${tc} !important;` : ''}
               ${ts && titleSizeMap[ts] ? `font-size:${titleSizeMap[ts]} !important;` : ''}
             }
-            [data-dealer-content] p,[data-dealer-content] span:not([class*="badge"]):not([class*="pill"]):not([class*="tag"]) {
+            [data-dealer-content] :not([data-dealer-hero]) p,
+            [data-dealer-content] :not([data-dealer-hero]) span:not([class*="badge"]):not([class*="pill"]):not([class*="tag"]) {
               ${bc ? `color:${bc} !important;` : ''}
               ${bs && textSizeMap[bs] ? `font-size:${textSizeMap[bs]} !important;` : ''}
             }
+            /* Never touch buttons or links styled as buttons */
+            [data-dealer-content] button *,
+            [data-dealer-content] a[role="button"] * { color: unset !important; font-size: unset !important; }
+            /* Never touch anything inside the hero cover */
+            [data-dealer-hero], [data-dealer-hero] * { color: unset !important; font-size: unset !important; }
           `}} />
         );
       })()}
