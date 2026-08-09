@@ -459,7 +459,7 @@ export default function DealerPage() {
       {/* ── Identity bar ── */}
       <div className="border-b bg-card">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-5 flex items-center gap-5">
-          <div className="w-20 h-20 rounded-2xl border border-border shadow-sm bg-primary overflow-hidden flex-shrink-0 flex items-center justify-center text-primary-foreground font-bold text-xl">
+          <div className="w-24 h-24 rounded-2xl border border-border shadow-sm bg-primary overflow-hidden flex-shrink-0 flex items-center justify-center text-primary-foreground font-bold text-2xl">
             {d.logoUrl
               ? <img src={d.logoUrl} alt={d.name} className="w-full h-full object-cover" />
               : d.name?.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2)
