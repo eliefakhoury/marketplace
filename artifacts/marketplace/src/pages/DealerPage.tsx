@@ -816,13 +816,22 @@ export default function DealerPage() {
 
               {/* Left — map */}
               <div className="relative min-h-[260px] lg:min-h-0 bg-muted">
-                <iframe
-                  title="Localisation"
-                  src={`https://maps.google.com/maps?q=${encodeURIComponent([d.address, d.city].filter(Boolean).join(', ') || d.name)}&output=embed&hl=fr`}
-                  className="absolute inset-0 w-full h-full border-0"
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                />
+                {disp.mapLat != null && disp.mapLng != null ? (
+                  <iframe
+                    title="Localisation"
+                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${disp.mapLng - 0.008},${disp.mapLat - 0.006},${disp.mapLng + 0.008},${disp.mapLat + 0.006}&layer=mapnik&marker=${disp.mapLat},${disp.mapLng}`}
+                    className="absolute inset-0 w-full h-full border-0"
+                    loading="lazy"
+                  />
+                ) : (
+                  <iframe
+                    title="Localisation"
+                    src={`https://maps.google.com/maps?q=${encodeURIComponent([d.address, d.city].filter(Boolean).join(', ') || d.name)}&output=embed&hl=fr`}
+                    className="absolute inset-0 w-full h-full border-0"
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                  />
+                )}
               </div>
 
               {/* Right — details */}

@@ -3,6 +3,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useLocation } from 'wouter';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { customFetch } from '@workspace/api-client-react';
+import LocationPicker from '@/components/LocationPicker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -2518,6 +2519,18 @@ export default function DealerDashboardPage() {
                 <EditableField label="Téléphone" value={d?.phone} placeholder="Ex : +225 07 00 00 00 00" icon={Phone} onSave={v => save('phone', v)} />
                 <EditableField label="Email" value={d?.email} placeholder="Ex : contact@maconcession.ci" icon={Mail} onSave={v => save('email', v)} />
                 <EditableField label="Numéro de licence" value={d?.licenseNumber} placeholder="Numéro de licence professionnelle" icon={FileText} onSave={v => save('licenseNumber', v)} />
+                <LocationPicker
+                  initialLat={currentDispOpts.mapLat ?? null}
+                  initialLng={currentDispOpts.mapLng ?? null}
+                  address={d?.address}
+                  city={d?.city}
+                  onConfirm={async (lat, lng) => {
+                    const newOpts = JSON.stringify({ ...getLatestDispOpts(), mapLat: lat, mapLng: lng });
+                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                    await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+                    toast({ title: 'Position enregistrée ✓' });
+                  }}
+                />
                 <div className="sm:col-span-2">
                   <p className="text-xs text-muted-foreground font-medium mb-2 flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" />Horaires d'ouverture</p>
                   <OpeningHoursEditor value={d?.openingHours} onSave={v => save('openingHours', v)} />

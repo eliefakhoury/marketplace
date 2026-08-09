@@ -1,231 +1,193 @@
-import React, { useState, useEffect } from 'react';
-import { Locate, Loader2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { CI_CITIES, communesForCity, nearestCity } from '@/data/ivoryCoastLocations';
+import React, { useEffect, useRef, useState } from 'react';
+import 'leaflet/dist/leaflet.css';
+import { MapPin, Loader2, Check, X } from 'lucide-react';
 
 interface LocationPickerProps {
-  value: string;           // stored as "Ville, Commune" or just "Ville"
-  onChange: (value: string) => void;
-  required?: boolean;
+  initialLat?: number | null;
+  initialLng?: number | null;
+  address?: string | null;
+  city?: string | null;
+  onConfirm: (lat: number, lng: number) => void;
 }
 
-function parseLocation(value: string): { ville: string; commune: string } {
-  const parts = value.split(', ');
-  return { ville: parts[0]?.trim() ?? '', commune: parts[1]?.trim() ?? '' };
-}
+// Default centre: Abidjan
+const DEFAULT_LAT = 5.3599517;
+const DEFAULT_LNG = -4.0082563;
 
-/** Try to match a raw place name against a list of known names (case/accent-insensitive) */
-function fuzzyMatch(raw: string, candidates: string[]): string {
-  const norm = (s: string) =>
-    s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const n = norm(raw);
-  return candidates.find((c) => norm(c) === n || n.includes(norm(c)) || norm(c).includes(n)) ?? '';
-}
+export default function LocationPicker({ initialLat, initialLng, address, city, onConfirm }: LocationPickerProps) {
+  const [open, setOpen] = useState(false);
+  const [geocoding, setGeocoding] = useState(false);
+  const [pending, setPending] = useState<{ lat: number; lng: number } | null>(null);
+  const [saved, setSaved] = useState<{ lat: number; lng: number } | null>(
+    initialLat != null && initialLng != null ? { lat: initialLat, lng: initialLng } : null
+  );
 
-export default function LocationPicker({ value, onChange, required }: LocationPickerProps) {
-  const parsed = parseLocation(value);
-  const [ville, setVille] = useState(parsed.ville);
-  const [commune, setCommune] = useState(parsed.commune);
-  const [locating, setLocating] = useState(false);
-  const [gpsError, setGpsError] = useState('');
+  const mapRef   = useRef<HTMLDivElement>(null);
+  const mapInst  = useRef<any>(null);
+  const markerRef = useRef<any>(null);
 
-  // Sync internal state when parent resets value (e.g. form reset)
+  // Build a pin DivIcon (avoids bundler image-URL issues with L.Icon.Default)
+  function pinIcon(L: any) {
+    return L.divIcon({
+      html: `<div style="
+        width:22px;height:22px;
+        background:#f59e0b;
+        border-radius:50% 50% 50% 0;
+        transform:rotate(-45deg);
+        border:3px solid #fff;
+        box-shadow:0 2px 8px rgba(0,0,0,.35);
+      "></div>`,
+      className: '',
+      iconSize:   [22, 22],
+      iconAnchor: [11, 22],
+      popupAnchor:[0, -24],
+    });
+  }
+
+  // Geocode the dealer's address via OpenCage
+  async function geocodeAddress(): Promise<{ lat: number; lng: number } | null> {
+    const key   = import.meta.env.VITE_OPENCAGE_API_KEY as string | undefined;
+    const query = [address, city].filter(Boolean).join(', ');
+    if (!key || !query) return null;
+    try {
+      const r = await fetch(
+        `https://api.opencagedata.com/geocode/v1/json?q=${encodeURIComponent(query)}&key=${key}&limit=1`
+      );
+      const j = await r.json();
+      const g = j?.results?.[0]?.geometry;
+      if (g?.lat != null) return { lat: g.lat, lng: g.lng };
+    } catch {}
+    return null;
+  }
+
   useEffect(() => {
-    const p = parseLocation(value);
-    setVille(p.ville);
-    setCommune(p.commune);
-  }, [value]);
+    if (!open) return;
 
-  function compose(v: string, c: string) {
-    return [v, c].filter(Boolean).join(', ');
-  }
+    let L: any;
+    (async () => {
+      L = await import('leaflet');
 
-  function handleVilleChange(v: string) {
-    setVille(v);
-    setCommune('');
-    onChange(compose(v, ''));
-  }
+      if (mapInst.current) return; // already initialised
+      if (!mapRef.current) return;
 
-  function handleCommuneChange(c: string) {
-    setCommune(c);
-    onChange(compose(ville, c));
-  }
-
-  function applyResult(detectedCity: string, detectedSuburb: string) {
-    const matchedVille = fuzzyMatch(detectedCity, CI_CITIES);
-    if (!matchedVille) return false;
-    const communes = communesForCity(matchedVille);
-    const matchedCommune = detectedSuburb ? fuzzyMatch(detectedSuburb, communes) : '';
-    setVille(matchedVille);
-    setCommune(matchedCommune);
-    onChange(compose(matchedVille, matchedCommune));
-    return true;
-  }
-
-  async function reverseGeocode(lat: number, lng: number): Promise<boolean> {
-    // BigDataCloud: adminLevel 8 = exact CI commune name (most reliable)
-    const bdcRes = await fetch(
-      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=fr`,
-    );
-    if (bdcRes.ok) {
-      const bdc = await bdcRes.json();
-      const adminEntries: { name: string; adminLevel: number; description?: string }[] =
-        bdc.localityInfo?.administrative ?? [];
-      const communeEntry = adminEntries.find(
-        (e) => e.adminLevel === 8 ||
-          (e.description ?? '').toLowerCase().includes('commune'),
-      );
-      const city: string = bdc.city || bdc.principalSubdivision || '';
-      const suburb: string = communeEntry?.name || '';
-      if (city && applyResult(city, suburb)) return true;
-    }
-
-    // Fallback: OpenCage (uses state field for CI city)
-    const key = import.meta.env.VITE_OPENCAGE_API_KEY;
-    if (key) {
-      const res = await fetch(
-        `https://api.opencagedata.com/geocode/v1/json?q=${lat}+${lng}&key=${key}&language=fr&limit=1&no_annotations=1`,
-      );
-      if (res.ok) {
-        const data = await res.json();
-        const comp = data.results?.[0]?.components ?? {};
-        const city: string = comp.city || comp.town || comp.state || '';
-        if (city && applyResult(city, '')) return true;
+      // Determine starting centre
+      setGeocoding(true);
+      let centre = saved ?? { lat: DEFAULT_LAT, lng: DEFAULT_LNG };
+      if (!saved) {
+        const geo = await geocodeAddress();
+        if (geo) centre = geo;
       }
-    }
+      setGeocoding(false);
 
-    return false;
+      const map = L.map(mapRef.current, {
+        center: [centre.lat, centre.lng],
+        zoom: 15,
+        zoomControl: true,
+      });
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors',
+        maxZoom: 19,
+      }).addTo(map);
+
+      // Place initial marker
+      const icon = pinIcon(L);
+      const marker = L.marker([centre.lat, centre.lng], { icon, draggable: true }).addTo(map);
+      marker.bindPopup('Faites glisser pour ajuster').openPopup();
+      markerRef.current = marker;
+      setPending(centre);
+
+      // Click on map moves marker
+      map.on('click', (e: any) => {
+        const { lat, lng } = e.latlng;
+        marker.setLatLng([lat, lng]);
+        setPending({ lat, lng });
+      });
+
+      // Drag end updates pending
+      marker.on('dragend', () => {
+        const { lat, lng } = marker.getLatLng();
+        setPending({ lat, lng });
+      });
+
+      mapInst.current = map;
+    })();
+
+    return () => {
+      if (mapInst.current) {
+        mapInst.current.remove();
+        mapInst.current = null;
+        markerRef.current = null;
+      }
+    };
+  }, [open]);
+
+  function confirm() {
+    if (!pending) return;
+    setSaved(pending);
+    onConfirm(pending.lat, pending.lng);
+    setOpen(false);
   }
-
-  function handleGPS() {
-    if (!navigator.geolocation) {
-      setGpsError('Géolocalisation non supportée par votre navigateur.');
-      return;
-    }
-    setLocating(true);
-    setGpsError('');
-
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const { latitude, longitude } = pos.coords;
-        try {
-          // 1️⃣ Try accurate reverse geocoding
-          const ok = await reverseGeocode(latitude, longitude);
-          if (!ok) {
-            // 2️⃣ Fall back to offline nearest-city
-            const city = nearestCity(latitude, longitude);
-            if (city) {
-              setVille(city);
-              setCommune('');
-              onChange(compose(city, ''));
-            } else {
-              setGpsError(
-                "Position détectée mais hors de Côte d'Ivoire. Sélectionnez votre ville manuellement.",
-              );
-            }
-          }
-        } catch {
-          // Network failure → offline fallback
-          const city = nearestCity(latitude, longitude);
-          if (city) {
-            setVille(city);
-            setCommune('');
-            onChange(compose(city, ''));
-          } else {
-            setGpsError(
-              "Position détectée mais hors de Côte d'Ivoire. Sélectionnez votre ville manuellement.",
-            );
-          }
-        }
-        setLocating(false);
-      },
-      (err) => {
-        if (err.code === err.PERMISSION_DENIED) {
-          setGpsError(
-            'Accès à la position refusé. Autorisez la localisation dans votre navigateur ou sélectionnez manuellement.',
-          );
-        } else if (err.code === err.TIMEOUT) {
-          setGpsError('Délai dépassé. Vérifiez votre signal GPS et réessayez.');
-        } else {
-          setGpsError('Position indisponible. Sélectionnez votre ville manuellement.');
-        }
-        setLocating(false);
-      },
-      { timeout: 10000, maximumAge: 60000, enableHighAccuracy: true },
-    );
-  }
-
-  const communes = communesForCity(ville);
 
   return (
-    <div className="space-y-2">
-      {/* GPS button */}
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="w-full gap-2 text-muted-foreground hover:text-primary"
-        onClick={handleGPS}
-        disabled={locating}
-      >
-        {locating
-          ? <Loader2 className="w-4 h-4 animate-spin" />
-          : <Locate className="w-4 h-4" />}
-        {locating ? 'Localisation en cours…' : 'Utiliser ma position actuelle'}
-      </Button>
+    <div className="sm:col-span-2">
+      <p className="text-xs text-muted-foreground font-medium mb-2 flex items-center gap-1.5">
+        <MapPin className="w-3.5 h-3.5" />Localisation sur la carte
+      </p>
 
-      {gpsError && (
-        <p className="text-xs text-destructive leading-snug">{gpsError}</p>
-      )}
-
-      <div className="grid grid-cols-2 gap-2">
-        {/* Ville */}
-        <div className="space-y-1">
-          <label className="text-xs text-muted-foreground">Ville *</label>
-          <Select value={ville} onValueChange={handleVilleChange}>
-            <SelectTrigger>
-              <SelectValue placeholder="Sélectionner" />
-            </SelectTrigger>
-            <SelectContent className="max-h-64">
-              {CI_CITIES.map((city) => (
-                <SelectItem key={city} value={city}>{city}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* Commune — only shown when city has sub-areas */}
-        <div className="space-y-1">
-          <label className="text-xs text-muted-foreground">Commune / Quartier</label>
-          <Select
-            key={ville}
-            value={commune}
-            onValueChange={handleCommuneChange}
-            disabled={communes.length === 0}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder={communes.length === 0 ? '—' : 'Sélectionner'} />
-            </SelectTrigger>
-            <SelectContent className="max-h-64">
-              {communes.map((c) => (
-                <SelectItem key={c} value={c}>{c}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+      {/* Saved badge + open button */}
+      <div className="flex items-center gap-3 mb-2">
+        {saved ? (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-50 text-green-700 text-xs font-medium border border-green-200">
+            <Check className="w-3 h-3" />
+            Position enregistrée ({saved.lat.toFixed(5)}, {saved.lng.toFixed(5)})
+          </span>
+        ) : (
+          <span className="text-xs text-muted-foreground italic">Aucune position enregistrée — l'adresse sera utilisée</span>
+        )}
+        <button
+          type="button"
+          onClick={() => setOpen(v => !v)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-background text-xs font-medium text-foreground hover:bg-muted transition-colors focus:outline-none"
+        >
+          <MapPin className="w-3.5 h-3.5" />
+          {open ? 'Fermer la carte' : saved ? 'Modifier la position' : 'Sélectionner sur la carte'}
+        </button>
       </div>
 
-      {/* Hidden input satisfies HTML5 required validation on the form */}
-      <input
-        type="text"
-        required={required}
-        value={value}
-        readOnly
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden
-      />
+      {/* Expandable map */}
+      {open && (
+        <div className="rounded-2xl overflow-hidden border border-border relative" style={{ height: 340 }}>
+          {geocoding && (
+            <div className="absolute inset-0 z-[1000] flex items-center justify-center bg-background/70">
+              <Loader2 className="w-6 h-6 animate-spin text-accent" />
+            </div>
+          )}
+          <div ref={mapRef} className="w-full h-full" />
+
+          {/* Floating action bar */}
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[1000] flex items-center gap-2">
+            <div className="bg-white/90 backdrop-blur-sm rounded-xl px-3 py-1.5 text-xs text-muted-foreground shadow border border-border">
+              Cliquez sur la carte ou déplacez le marqueur
+            </div>
+            <button
+              type="button"
+              onClick={confirm}
+              disabled={!pending}
+              className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-xl text-sm font-medium shadow hover:bg-accent/90 disabled:opacity-40 focus:outline-none transition-colors"
+            >
+              <Check className="w-3.5 h-3.5" />Confirmer
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="flex items-center justify-center w-8 h-8 rounded-xl bg-white/90 border border-border shadow text-muted-foreground hover:bg-muted focus:outline-none"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
