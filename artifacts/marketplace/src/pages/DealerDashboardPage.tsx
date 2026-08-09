@@ -3353,7 +3353,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                 className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-card text-sm font-medium hover:bg-muted transition-colors focus:outline-none">
                 <Plus className="w-3.5 h-3.5" />Page d'info
               </button>
-              <button onClick={() => { setCreatingType('tag'); setNewTitle(''); setNewContent(''); setNewTagLabel(''); }}
+              <button onClick={() => { setCreatingType('tag'); setNewTitle(''); setNewContent(''); setNewTagLabels([]); }}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-accent text-accent-foreground text-sm font-medium hover:bg-accent/90 transition-colors focus:outline-none">
                 <Plus className="w-3.5 h-3.5" />Page offre
               </button>
