@@ -470,7 +470,7 @@ export default function DealerPage() {
         {/* ── Pourquoi nous choisir ? (below annonces) ── */}
         {tab === 'annonces' && (
           <div className="mt-10">
-            <h3 className="text-lg font-bold mb-5" style={brandPrimary ? { color: brandPrimary } : undefined}>
+            <h3 className="text-lg font-bold mb-5 text-center" style={brandPrimary ? { color: brandPrimary } : undefined}>
               Pourquoi nous choisir ?
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
