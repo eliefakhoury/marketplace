@@ -542,7 +542,27 @@ export default function DealerPage() {
       </div>
 
       {/* ── Tab content ── */}
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8">
+      {(disp.globalTitleColor || disp.globalTextColor || disp.globalTitleSize || disp.globalTextSize) && (() => {
+        const titleSizeMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
+        const textSizeMap:  Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
+        const tc = disp.globalTitleColor as string|undefined;
+        const bc = disp.globalTextColor  as string|undefined;
+        const ts = disp.globalTitleSize  as string|undefined;
+        const bs = disp.globalTextSize   as string|undefined;
+        return (
+          <style dangerouslySetInnerHTML={{ __html: `
+            [data-dealer-content] h1,[data-dealer-content] h2,[data-dealer-content] h3,[data-dealer-content] h4 {
+              ${tc ? `color:${tc} !important;` : ''}
+              ${ts && titleSizeMap[ts] ? `font-size:${titleSizeMap[ts]} !important;` : ''}
+            }
+            [data-dealer-content] p,[data-dealer-content] span:not([class*="badge"]):not([class*="pill"]):not([class*="tag"]) {
+              ${bc ? `color:${bc} !important;` : ''}
+              ${bs && textSizeMap[bs] ? `font-size:${textSizeMap[bs]} !important;` : ''}
+            }
+          `}} />
+        );
+      })()}
+      <div data-dealer-content className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8">
 
         {/* Annonces */}
         {tab === 'annonces' && (
