@@ -901,20 +901,11 @@ export default function DealerPage() {
               }
               return (
                 <>
-                  {/* Description — standalone card */}
-                  {hasDesc && (
-                    <div className="bg-card border border-border rounded-2xl p-6">
-                      <h2 className={`text-${disp.descriptionTitleSize ?? 'sm'} font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2`}>
-                        <FileText className="w-4 h-4" />{disp.descriptionTitle ?? 'À propos'}
-                      </h2>
-                      <p className={`text-${disp.descriptionSize ?? 'base'} text-gray-700 leading-relaxed`}>{d.description}</p>
-                    </div>
-                  )}
-
-                  {/* Promo video — half-width card, YouTube iframe or direct video */}
-                  {hasVideo && (() => {
-                    const rawUrl = disp.promoVideoUrl as string;
+                  {/* À propos + promo video — integrated when both exist, solo otherwise */}
+                  {(hasDesc || hasVideo) && (() => {
+                    const rawUrl = hasVideo ? disp.promoVideoUrl as string : '';
                     const ytEmbed = (() => {
+                      if (!rawUrl) return null;
                       try {
                         const u = new URL(rawUrl);
                         if ((u.hostname === 'www.youtube.com' || u.hostname === 'youtube.com') && u.pathname === '/watch') {
@@ -931,31 +922,71 @@ export default function DealerPage() {
                       } catch {}
                       return null;
                     })();
+
+                    const videoBlock = hasVideo ? (
+                      <div className={hasDesc ? 'w-full sm:w-1/2 flex-shrink-0' : 'w-full sm:w-1/2'}>
+                        {hasDesc && (
+                          <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
+                            <Play className="w-4 h-4" />Vidéo de présentation
+                          </h2>
+                        )}
+                        {ytEmbed ? (
+                          <div className="relative w-full rounded-xl overflow-hidden" style={{ paddingBottom: '56.25%' }}>
+                            <iframe
+                              src={ytEmbed}
+                              title="Vidéo de présentation"
+                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                              allowFullScreen
+                              className="absolute inset-0 w-full h-full border-0"
+                            />
+                          </div>
+                        ) : (
+                          <video
+                            src={rawUrl}
+                            poster={disp.promoVideoThumbnail as string | undefined || undefined}
+                            controls
+                            className="w-full rounded-xl"
+                            style={{ maxHeight: '320px', background: '#000' }}
+                          />
+                        )}
+                      </div>
+                    ) : null;
+
+                    // Both present → side-by-side in one card
+                    if (hasDesc && hasVideo) {
+                      return (
+                        <div className="bg-card border border-border rounded-2xl p-6">
+                          <h2 className={`text-${disp.descriptionTitleSize ?? 'sm'} font-semibold text-muted-foreground uppercase tracking-wide mb-4 flex items-center gap-2`}>
+                            <FileText className="w-4 h-4" />{disp.descriptionTitle ?? 'À propos'}
+                          </h2>
+                          <div className="flex flex-col sm:flex-row gap-6 items-start">
+                            <p className={`text-${disp.descriptionSize ?? 'base'} text-gray-700 leading-relaxed flex-1`}>{d.description}</p>
+                            {videoBlock}
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    // Only description
+                    if (hasDesc) {
+                      return (
+                        <div className="bg-card border border-border rounded-2xl p-6">
+                          <h2 className={`text-${disp.descriptionTitleSize ?? 'sm'} font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2`}>
+                            <FileText className="w-4 h-4" />{disp.descriptionTitle ?? 'À propos'}
+                          </h2>
+                          <p className={`text-${disp.descriptionSize ?? 'base'} text-gray-700 leading-relaxed`}>{d.description}</p>
+                        </div>
+                      );
+                    }
+
+                    // Only video
                     return (
                       <div className="w-full sm:w-1/2">
                         <div className="bg-card border border-border rounded-2xl overflow-hidden">
                           <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide px-5 pt-4 pb-3 flex items-center gap-2">
                             <Play className="w-4 h-4" />Vidéo de présentation
                           </h2>
-                          {ytEmbed ? (
-                            <div className="relative w-full" style={{ paddingBottom: '56.25%' }}>
-                              <iframe
-                                src={ytEmbed}
-                                title="Vidéo de présentation"
-                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                allowFullScreen
-                                className="absolute inset-0 w-full h-full border-0"
-                              />
-                            </div>
-                          ) : (
-                            <video
-                              src={rawUrl}
-                              poster={disp.promoVideoThumbnail as string | undefined || undefined}
-                              controls
-                              className="w-full"
-                              style={{ maxHeight: '320px', background: '#000' }}
-                            />
-                          )}
+                          {videoBlock}
                         </div>
                       </div>
                     );
