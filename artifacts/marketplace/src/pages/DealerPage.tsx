@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useSearch } from 'wouter';
+import { useParams, useSearch, useLocation } from 'wouter';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useGetDealer, useGetDealerListings, useGetDealerStats, customFetch } from '@workspace/api-client-react';
 import ListingCard from '@/components/ListingCard';
@@ -205,6 +205,7 @@ function CoverCarousel({ photos, heroText, cta }: { photos: string[]; heroText?:
 
 export default function DealerPage() {
   const { id } = useParams<{ id: string }>();
+  const [, setLocation] = useLocation();
   const dealerId = Number(id);
   const search = useSearch();
   const initialTab = new URLSearchParams(search).get('tab') ?? 'annonces';
