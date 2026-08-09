@@ -401,7 +401,7 @@ export default function DealerPage() {
   const loopedListings = isCarousel && listings?.items ? [...listings.items, ...listings.items] : [];
 
   return (
-    <div className="min-h-screen bg-background" style={(() => {
+    <div data-dealer-content className="min-h-screen bg-background" style={(() => {
       // Preset map: neutral gray swatches → exact HSL pairs for --background / --muted
       const presets: Record<string, [string, string]> = {
         '#ffffff': ['0 0% 100%',   '0 0% 95%'],
@@ -562,7 +562,7 @@ export default function DealerPage() {
           `}} />
         );
       })()}
-      <div data-dealer-content className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8">
 
         {/* Annonces */}
         {tab === 'annonces' && (
