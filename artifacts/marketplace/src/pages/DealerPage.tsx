@@ -44,7 +44,7 @@ function InfoPageBlocks({ content }: { content: string | null }) {
       if (p.__tagPage) displayText = p.description ?? null;
     } catch {}
     return displayText
-      ? <div className="whitespace-pre-wrap text-sm text-muted-foreground leading-relaxed">{displayText}</div>
+      ? <div className="rounded-2xl border border-border bg-card p-5 whitespace-pre-wrap text-sm text-muted-foreground leading-relaxed">{displayText}</div>
       : <p className="text-sm text-muted-foreground italic">Aucun contenu pour le moment.</p>;
   }
   if (blocks.length === 0) return <p className="text-sm text-muted-foreground italic">Aucun contenu pour le moment.</p>;
@@ -85,8 +85,8 @@ function InfoPageBlocks({ content }: { content: string | null }) {
         const { block } = group;
         if (block.type === 'text') {
           return (
-            <div key={block.id}>
-              {block.title && <h3 className="font-bold text-base mb-2">{block.title}</h3>}
+            <div key={block.id} className="rounded-2xl border border-border bg-card p-5">
+              {block.title && <h3 className="font-bold text-base mb-3">{block.title}</h3>}
               <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap"
                 style={{ fontSize: INFO_TEXT_SIZE_MAP[block.size ?? 'sm'] ?? '0.875rem' }}>
                 {block.text}
