@@ -115,12 +115,23 @@ function LogoUploader({
 
 const MAX_COVERS = 5;
 
+function normalizeHeroCfg(p: Partial<HeroTextConfig>): HeroTextConfig {
+  return {
+    ...HERO_TEXT_DEFAULTS,
+    ...p,
+    // Ensure booleans are never undefined (old saved data may omit them)
+    bold:   p.bold   !== undefined ? Boolean(p.bold)   : HERO_TEXT_DEFAULTS.bold,
+    italic: p.italic !== undefined ? Boolean(p.italic) : HERO_TEXT_DEFAULTS.italic,
+    shadow: p.shadow !== undefined ? Boolean(p.shadow) : HERO_TEXT_DEFAULTS.shadow,
+  };
+}
+
 function parseHeroArr(raw?: string | null): (HeroTextConfig | null)[] {
   try {
     if (!raw) return [];
     const p = JSON.parse(raw);
-    if (Array.isArray(p)) return p;
-    if (p && p.text) return [p]; // backward compat: single object → first slot
+    if (Array.isArray(p)) return p.map((c: unknown) => c && typeof c === 'object' ? normalizeHeroCfg(c as Partial<HeroTextConfig>) : null);
+    if (p && p.text) return [normalizeHeroCfg(p)]; // backward compat: single object → first slot
     return [];
   } catch { return []; }
 }
@@ -1066,28 +1077,30 @@ function HeroTextEditor({
           <p className="text-xs text-muted-foreground font-medium mb-1.5">Style</p>
           <div className="flex gap-1">
             <button
+              type="button"
               onClick={() => set('bold', !cfg.bold)}
               title="Gras"
-              className={`w-9 h-9 rounded-lg flex items-center justify-center border text-sm font-bold transition-colors focus:outline-none ${
-                cfg.bold ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40'
+              className={`w-9 h-9 rounded-lg flex items-center justify-center border text-sm transition-colors focus:outline-none ${
+                cfg.bold ? 'bg-foreground text-background border-foreground font-bold' : 'border-border text-muted-foreground hover:border-foreground/40 font-normal'
               }`}
             >B</button>
             <button
+              type="button"
               onClick={() => set('italic', !cfg.italic)}
               title="Italique"
-              className={`w-9 h-9 rounded-lg flex items-center justify-center border text-sm italic font-semibold transition-colors focus:outline-none ${
-                cfg.italic ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40'
+              className={`w-9 h-9 rounded-lg flex items-center justify-center border text-sm transition-colors focus:outline-none ${
+                cfg.italic ? 'bg-foreground text-background border-foreground italic' : 'border-border text-muted-foreground hover:border-foreground/40 not-italic'
               }`}
             >I</button>
             <button
+              type="button"
               onClick={() => set('shadow', !cfg.shadow)}
               title="Ombre portée"
-              className={`w-9 h-9 rounded-lg flex items-center justify-center border text-xs font-bold transition-colors focus:outline-none ${
+              className={`w-9 h-9 rounded-lg flex items-center justify-center border text-sm transition-colors focus:outline-none ${
                 cfg.shadow ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40'
               }`}
-              style={cfg.shadow ? {} : { textShadow: 'none' }}
             >
-              <span style={{ textShadow: '2px 2px 3px rgba(0,0,0,0.5)' }}>S</span>
+              <span style={{ textShadow: cfg.shadow ? '2px 2px 4px rgba(0,0,0,0.6)' : 'none' }}>S</span>
             </button>
           </div>
         </div>
