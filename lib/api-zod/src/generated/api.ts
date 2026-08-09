@@ -1092,10 +1092,10 @@ export const UpdateDealerBody = zod.object({
   "notifyNewListings": zod.boolean().optional(),
   "heroText": zod.string().optional(),
   "ctaEnabled": zod.boolean().optional(),
-  "ctaText": zod.string().optional(),
-  "ctaUrl": zod.string().optional(),
-  "ctaColor": zod.string().optional(),
-  "ctaShape": zod.string().optional(),
+  "ctaText": zod.string().nullish(),
+  "ctaUrl": zod.string().nullish(),
+  "ctaColor": zod.string().nullish(),
+  "ctaShape": zod.string().nullish(),
   "notifyRadiusKm": zod.number().nullish()
 })
 
