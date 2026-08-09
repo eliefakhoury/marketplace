@@ -946,7 +946,7 @@ export default function DealerPage() {
       )}
 
       {tab === 'annonces' && bottomSections.includes('avis') && (reviewsData as any)?.items?.length > 0 && (
-        <div className="w-full bg-background border-t border-border/40 py-12">
+        <div className="w-full bg-white dark:bg-card border-t border-border/40 py-12">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
             <h3 className="text-lg font-bold mb-2 text-center uppercase tracking-wide" style={brandPrimary ? { color: brandPrimary } : undefined}>
               Avis clients
