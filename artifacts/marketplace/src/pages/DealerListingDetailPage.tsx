@@ -50,6 +50,11 @@ export default function DealerListingDetailPage() {
   const brandBtn = brandPrimary  ? { backgroundColor: brandPrimary,   color: '#fff' } : undefined;
   const brandIcon = brandPrimary ? { color: brandPrimary }                            : undefined;
 
+  const customDomain  = disp.customDomain           as string | undefined;
+  const customBg      = disp.customDomainBackground as string | undefined;
+  const onCustomDomain = !!(customDomain && window.location.hostname === customDomain);
+  const pageBg        = (onCustomDomain && customBg) ? customBg : (disp.pageBackground as string | undefined);
+
   const logoUrl: string | undefined = d?.logoUrl;
   const dealerName: string = d?.name ?? 'Concessionnaire';
 
@@ -98,7 +103,7 @@ export default function DealerListingDetailPage() {
 
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
-    <div>
+    <div style={pageBg ? { backgroundColor: pageBg } : undefined}>
       <SeoHead
         title={`${listing.title} — ${dealerName}`}
         description={metaDesc}
