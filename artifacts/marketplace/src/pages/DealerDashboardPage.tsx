@@ -2163,6 +2163,13 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
   // ── Annonces layout editor ──
   const [editingSystem, setEditingSystem] = useState<string | null>(null);
+  const systemCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  useEffect(() => {
+    if (editingSystem) {
+      const el = systemCardRefs.current[editingSystem];
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [editingSystem]);
   const currentDispOpts = (() => { try { return dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {}; } catch { return {}; } })();
   // backward-compat: old data stored 'carousel' in listingsColumns
   const _rawCols = currentDispOpts.listingsColumns;
@@ -2592,7 +2599,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {SYSTEM_PAGES.map(p => (
             <React.Fragment key={p.tab}>
-              <div className={`flex items-start justify-between gap-3 p-4 rounded-2xl border bg-card transition-colors ${editingSystem === p.tab ? 'border-accent/40 sm:col-span-2' : 'border-border'}`}>
+              <div ref={el => { systemCardRefs.current[p.tab] = el; }} className={`flex items-start justify-between gap-3 p-4 rounded-2xl border bg-card transition-colors ${editingSystem === p.tab ? 'border-accent/40 sm:col-span-2' : 'border-border'}`}>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold">{p.label}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">{p.desc}</p>
