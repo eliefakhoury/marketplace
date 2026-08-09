@@ -868,8 +868,8 @@ function AdminReviewsManager({ dealerId }: { dealerId: number }) {
 type Section = 'vitrine' | 'profil' | 'stats' | 'annonces' | 'admin';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean }[] = [
-  { id: 'vitrine',   label: 'Vitrine',        icon: Image },
   { id: 'profil',    label: 'Profil',          icon: User },
+  { id: 'vitrine',   label: 'Vitrine',         icon: Image },
   { id: 'stats',     label: 'Statistiques',    icon: BarChart2 },
   { id: 'annonces',  label: 'Annonces',        icon: Car },
   { id: 'admin',     label: 'Administration',  icon: ShieldCheck, adminOnly: true },
