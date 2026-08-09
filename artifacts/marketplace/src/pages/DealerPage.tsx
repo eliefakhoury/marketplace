@@ -363,7 +363,7 @@ export default function DealerPage() {
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Téléphone</p>
-                      <p className="font-medium text-foreground">{d.phone}</p>
+                      <p className="font-medium" style={brandLinkStyle ?? { color: 'inherit' }}>{d.phone}</p>
                     </div>
                   </a>
                 )}
@@ -374,7 +374,7 @@ export default function DealerPage() {
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Email</p>
-                      <p className="font-medium text-foreground">{d.email}</p>
+                      <p className="font-medium" style={brandLinkStyle ?? { color: 'inherit' }}>{d.email}</p>
                     </div>
                   </a>
                 )}
@@ -477,8 +477,11 @@ export default function DealerPage() {
                 </button>
               </div>
             ) : (
-              <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-6 text-center text-muted-foreground text-sm">
-                Connectez-vous pour laisser un avis sur ce concessionnaire.
+              <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-6 text-center text-sm text-muted-foreground">
+                Connectez-vous pour laisser un avis sur ce concessionnaire.{' '}
+                <a href="/auth" className="font-medium underline underline-offset-2" style={brandLinkStyle ?? { color: 'hsl(var(--accent))' }}>
+                  Créer un compte
+                </a>
               </div>
             )}
 
