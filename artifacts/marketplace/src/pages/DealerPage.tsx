@@ -124,6 +124,12 @@ export default function DealerPage() {
     { id: 'contact',  label: 'Contact',   icon: Phone },
   ];
 
+  // Parse display options (default all visible)
+  const disp = (() => {
+    const def = { showDescription: true, showPhone: true, showEmail: true, showAddress: true, showOpeningHours: true, showLicense: false };
+    try { return (d as any).displayOptions ? { ...def, ...JSON.parse((d as any).displayOptions) } : def; } catch { return def; }
+  })();
+
   return (
     <div className="min-h-screen bg-background">
 
@@ -238,14 +244,14 @@ export default function DealerPage() {
         {/* À propos */}
         {tab === 'apropos' && (
           <div className="space-y-6">
-            {d.description ? (
+            {disp.showDescription && d.description ? (
               <div className="bg-card border border-border rounded-2xl p-6">
                 <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
                   <FileText className="w-4 h-4" />Présentation
                 </h2>
                 <p className="text-gray-700 leading-relaxed">{d.description}</p>
               </div>
-            ) : (
+            ) : !disp.showDescription ? null : (
               <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-8 text-center text-muted-foreground">
                 <Info className="w-8 h-8 mx-auto mb-2 opacity-30" />
                 <p className="text-sm">Ce concessionnaire n'a pas encore renseigné sa présentation.</p>
@@ -290,9 +296,9 @@ export default function DealerPage() {
         {/* Contact */}
         {tab === 'contact' && (
           <div className="space-y-4">
-            {(d.phone || d.email || d.address || d.city || d.licenseNumber || d.openingHours) ? (
+            {((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours) || (disp.showLicense && d.licenseNumber)) ? (
               <div className="bg-card border border-border rounded-2xl divide-y divide-border overflow-hidden">
-                {d.phone && (
+                {disp.showPhone && d.phone && (
                   <a href={`tel:${d.phone}`} className="flex items-center gap-4 px-6 py-4 hover:bg-muted/40 transition-colors">
                     <div className="w-9 h-9 rounded-full bg-green-50 flex items-center justify-center flex-shrink-0">
                       <Phone className="w-4 h-4 text-green-600" />
@@ -303,7 +309,7 @@ export default function DealerPage() {
                     </div>
                   </a>
                 )}
-                {d.email && (
+                {disp.showEmail && d.email && (
                   <a href={`mailto:${d.email}`} className="flex items-center gap-4 px-6 py-4 hover:bg-muted/40 transition-colors">
                     <div className="w-9 h-9 rounded-full bg-blue-50 flex items-center justify-center flex-shrink-0">
                       <Mail className="w-4 h-4 text-blue-600" />
@@ -314,7 +320,7 @@ export default function DealerPage() {
                     </div>
                   </a>
                 )}
-                {(d.address || d.city) && (
+                {disp.showAddress && (d.address || d.city) && (
                   <div className="flex items-center gap-4 px-6 py-4">
                     <div className="w-9 h-9 rounded-full bg-orange-50 flex items-center justify-center flex-shrink-0">
                       <MapPin className="w-4 h-4 text-orange-500" />
@@ -327,7 +333,7 @@ export default function DealerPage() {
                     </div>
                   </div>
                 )}
-                {d.openingHours && (() => {
+                {disp.showOpeningHours && d.openingHours && (() => {
                   let rows: { day: string; open: boolean; from: string; to: string }[] = [];
                   try { rows = JSON.parse(d.openingHours); } catch {}
                   if (!rows.length) return null;
@@ -353,7 +359,7 @@ export default function DealerPage() {
                     </div>
                   );
                 })()}
-                {d.licenseNumber && (
+                {disp.showLicense && d.licenseNumber && (
                   <div className="flex items-center gap-4 px-6 py-4">
                     <div className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
                       <FileText className="w-4 h-4 text-gray-500" />

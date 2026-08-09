@@ -623,6 +623,85 @@ function OpeningHoursEditor({ value, onSave }: { value?: string | null; onSave: 
   );
 }
 
+// ── Display options editor ────────────────────────────────────────────────────
+
+type DisplayOptions = {
+  showDescription: boolean;
+  showPhone: boolean;
+  showEmail: boolean;
+  showAddress: boolean;
+  showOpeningHours: boolean;
+  showLicense: boolean;
+};
+
+const DISPLAY_DEFAULTS: DisplayOptions = {
+  showDescription: true,
+  showPhone: true,
+  showEmail: true,
+  showAddress: true,
+  showOpeningHours: true,
+  showLicense: false,
+};
+
+const DISPLAY_LABELS: { key: keyof DisplayOptions; label: string; desc: string }[] = [
+  { key: 'showDescription',  label: 'À propos',          desc: 'Description de la concession' },
+  { key: 'showPhone',        label: 'Téléphone',          desc: 'Numéro de téléphone cliquable' },
+  { key: 'showEmail',        label: 'Email',              desc: 'Adresse email cliquable' },
+  { key: 'showAddress',      label: 'Adresse',            desc: 'Ville et adresse physique' },
+  { key: 'showOpeningHours', label: "Horaires d'ouverture", desc: 'Grille des jours et heures' },
+  { key: 'showLicense',      label: 'Numéro de licence',  desc: 'Numéro de licence professionnelle' },
+];
+
+function parseDisplayOptions(raw: string | null | undefined): DisplayOptions {
+  try { if (raw) return { ...DISPLAY_DEFAULTS, ...JSON.parse(raw) }; } catch {}
+  return { ...DISPLAY_DEFAULTS };
+}
+
+function DisplayOptionsEditor({ value, onSave }: { value?: string | null; onSave: (v: string) => Promise<void> }) {
+  const [opts, setOpts] = useState<DisplayOptions>(() => parseDisplayOptions(value));
+  const [saving, setSaving] = useState(false);
+  const { toast } = useToast();
+
+  const toggle = (key: keyof DisplayOptions) =>
+    setOpts(o => ({ ...o, [key]: !o[key] }));
+
+  const handleSave = async () => {
+    setSaving(true);
+    await onSave(JSON.stringify(opts));
+    setSaving(false);
+    toast({ title: 'Affichage mis à jour ✓' });
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="bg-card border border-border rounded-xl divide-y divide-border overflow-hidden">
+        {DISPLAY_LABELS.map(({ key, label, desc }) => (
+          <div key={key} className="flex items-center justify-between gap-4 px-4 py-3">
+            <div>
+              <p className="text-sm font-medium text-foreground">{label}</p>
+              <p className="text-xs text-muted-foreground">{desc}</p>
+            </div>
+            <button
+              onClick={() => toggle(key)}
+              className={`flex-shrink-0 w-11 h-6 rounded-full transition-colors focus:outline-none relative ${opts[key] ? 'bg-accent' : 'bg-muted-foreground/30'}`}
+            >
+              <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${opts[key] ? 'left-5' : 'left-0.5'}`} />
+            </button>
+          </div>
+        ))}
+      </div>
+      <button
+        onClick={handleSave}
+        disabled={saving}
+        className="flex items-center gap-2 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 transition-colors disabled:opacity-50 focus:outline-none"
+      >
+        {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+        Enregistrer l'affichage
+      </button>
+    </div>
+  );
+}
+
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
 type Section = 'vitrine' | 'profil' | 'stats' | 'annonces' | 'admin';
@@ -803,6 +882,12 @@ export default function DealerDashboardPage() {
                     )}
                   </div>
                 </div>
+              </div>
+
+              <div>
+                <h2 className="text-lg font-bold mb-1">Affichage sur la vitrine</h2>
+                <p className="text-sm text-muted-foreground mb-4">Choisissez quelles informations sont visibles par les acheteurs sur votre page publique.</p>
+                <DisplayOptionsEditor value={d?.displayOptions} onSave={v => save('displayOptions', v)} />
               </div>
             </div>
           )}
