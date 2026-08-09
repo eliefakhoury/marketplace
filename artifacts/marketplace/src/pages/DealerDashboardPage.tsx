@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useLocation } from 'wouter';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { customFetch } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -702,6 +703,166 @@ function DisplayOptionsEditor({ value, onSave }: { value?: string | null; onSave
   );
 }
 
+// ── Admin Reviews Manager ─────────────────────────────────────────────────────
+
+function AdminReviewsManager({ dealerId }: { dealerId: number }) {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState<{ id: number; rating: number; comment: string } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['adminDealerReviews', dealerId],
+    queryFn: () => customFetch<any>(`/dealers/${dealerId}/reviews`),
+    enabled: !!dealerId,
+  });
+
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['adminDealerReviews', dealerId] });
+    qc.invalidateQueries({ queryKey: ['dealerReviews', dealerId] });
+    qc.invalidateQueries({ queryKey: ['getMyDealer'] });
+  };
+
+  const patch = useMutation({
+    mutationFn: ({ id, rating, comment }: { id: number; rating: number; comment: string }) =>
+      customFetch(`/dealers/${dealerId}/reviews/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ rating, comment: comment || null }),
+      }),
+    onSuccess: () => { invalidate(); setEditing(null); },
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: number) =>
+      customFetch(`/dealers/${dealerId}/reviews/${id}`, { method: 'DELETE' }),
+    onSuccess: () => { invalidate(); setConfirmDelete(null); },
+  });
+
+  const reviews: any[] = (data as any)?.items ?? [];
+
+  return (
+    <section className="bg-card border border-border rounded-2xl overflow-hidden">
+      <div className="px-6 py-4 border-b flex items-center gap-3">
+        <Star className="w-5 h-5 text-amber-400" />
+        <div>
+          <h3 className="font-semibold text-foreground">Gestion des avis</h3>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Modifier ou supprimer les avis laissés sur cette concession.
+            {data?.avgRating != null && (
+              <span className="ml-2 font-medium text-foreground">
+                Moyenne : {Number(data.avgRating).toFixed(1)}/5 ({data.reviewCount} avis)
+              </span>
+            )}
+          </p>
+        </div>
+      </div>
+
+      <div className="divide-y divide-border">
+        {isLoading && (
+          <div className="p-6 space-y-3">
+            {[1,2,3].map(i => <div key={i} className="h-16 bg-muted animate-pulse rounded-xl" />)}
+          </div>
+        )}
+
+        {!isLoading && reviews.length === 0 && (
+          <div className="p-8 text-center text-muted-foreground text-sm">
+            Aucun avis pour cette concession.
+          </div>
+        )}
+
+        {reviews.map(r => (
+          <div key={r.id} className="px-6 py-4">
+            {editing?.id === r.id ? (
+              /* ── Edit form ── */
+              <div className="space-y-3">
+                <div className="flex items-center gap-1">
+                  {[1,2,3,4,5].map(i => (
+                    <button key={i} onClick={() => setEditing(e => e ? { ...e, rating: i } : e)} className="focus:outline-none">
+                      <Star className={`w-6 h-6 transition-colors ${i <= editing.rating ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/30'}`} />
+                    </button>
+                  ))}
+                  <span className="ml-2 text-sm text-muted-foreground">{editing.rating}/5</span>
+                </div>
+                <textarea
+                  value={editing.comment}
+                  onChange={e => setEditing(ev => ev ? { ...ev, comment: e.target.value } : ev)}
+                  rows={3}
+                  className="w-full text-sm border border-border rounded-xl px-3 py-2 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent"
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => patch.mutate({ id: r.id, rating: editing.rating, comment: editing.comment })}
+                    disabled={patch.isPending}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 transition-colors focus:outline-none"
+                  >
+                    {patch.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                    Enregistrer
+                  </button>
+                  <button onClick={() => setEditing(null)} className="px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground focus:outline-none">
+                    Annuler
+                  </button>
+                </div>
+              </div>
+            ) : confirmDelete === r.id ? (
+              /* ── Delete confirm ── */
+              <div className="flex items-center gap-3">
+                <p className="text-sm text-destructive font-medium flex-1">Supprimer cet avis définitivement ?</p>
+                <button
+                  onClick={() => remove.mutate(r.id)}
+                  disabled={remove.isPending}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-destructive text-destructive-foreground rounded-lg text-sm font-medium hover:bg-destructive/90 disabled:opacity-50 transition-colors focus:outline-none"
+                >
+                  {remove.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <X className="w-3.5 h-3.5" />}
+                  Supprimer
+                </button>
+                <button onClick={() => setConfirmDelete(null)} className="px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground focus:outline-none">
+                  Annuler
+                </button>
+              </div>
+            ) : (
+              /* ── Read row ── */
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold flex-shrink-0">
+                  {(r.userName ?? 'U').charAt(0).toUpperCase()}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-medium">{r.userName ?? 'Utilisateur'}</span>
+                    <div className="flex items-center gap-0.5">
+                      {[1,2,3,4,5].map(i => (
+                        <Star key={i} className={`w-3 h-3 ${i <= r.rating ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
+                      ))}
+                    </div>
+                    <span className="text-xs text-muted-foreground ml-auto">
+                      {new Date(r.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </span>
+                  </div>
+                  {r.comment && <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">{r.comment}</p>}
+                </div>
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  <button
+                    onClick={() => setEditing({ id: r.id, rating: r.rating, comment: r.comment ?? '' })}
+                    title="Modifier"
+                    className="p-1.5 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground focus:outline-none"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => setConfirmDelete(r.id)}
+                    title="Supprimer"
+                    className="p-1.5 rounded-lg hover:bg-destructive/10 transition-colors text-muted-foreground hover:text-destructive focus:outline-none"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
 type Section = 'vitrine' | 'profil' | 'stats' | 'annonces' | 'admin';
@@ -1021,6 +1182,10 @@ export default function DealerDashboardPage() {
                 <h2 className="text-lg font-bold mb-1">Administration</h2>
                 <p className="text-sm text-muted-foreground">Outils réservés aux administrateurs de la plateforme.</p>
               </div>
+
+              {/* Reviews manager */}
+              <AdminReviewsManager dealerId={dealerId!} />
+
               <section className="bg-card border border-border rounded-2xl overflow-hidden">
                 <div className="px-6 py-4 border-b flex items-center gap-3">
                   <Settings2 className="w-5 h-5 text-muted-foreground" />

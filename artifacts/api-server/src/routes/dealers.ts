@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq, and, desc, count, avg, sum } from "drizzle-orm";
 import { db, dealersTable, listingsTable, dealerStaffTable, usersTable, dealerReviewsTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
-import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
+import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
@@ -168,6 +168,45 @@ router.post("/dealers/:dealerId/reviews", requireAuth, async (req, res): Promise
 
   const updated = await getDealerRating(dealerId);
   res.status(201).json(updated);
+});
+
+// PATCH /dealers/:id/reviews/:reviewId  (admin only)
+router.patch("/dealers/:dealerId/reviews/:reviewId", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  const reviewId = parseInt(String(req.params.reviewId), 10);
+  if (isNaN(dealerId) || isNaN(reviewId)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const { rating, comment } = req.body;
+  if (rating !== undefined && (typeof rating !== "number" || rating < 1 || rating > 5)) {
+    res.status(400).json({ error: "rating must be an integer between 1 and 5" }); return;
+  }
+
+  const [existing] = await db.select({ id: dealerReviewsTable.id }).from(dealerReviewsTable)
+    .where(and(eq(dealerReviewsTable.id, reviewId), eq(dealerReviewsTable.dealerId, dealerId))).limit(1);
+  if (!existing) { res.status(404).json({ error: "Review not found" }); return; }
+
+  const updates: Record<string, unknown> = {};
+  if (rating !== undefined) updates.rating = Math.round(rating);
+  if (comment !== undefined) updates.comment = comment;
+
+  await db.update(dealerReviewsTable).set(updates).where(eq(dealerReviewsTable.id, reviewId));
+  const updated = await getDealerRating(dealerId);
+  res.json(updated);
+});
+
+// DELETE /dealers/:id/reviews/:reviewId  (admin only)
+router.delete("/dealers/:dealerId/reviews/:reviewId", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  const reviewId = parseInt(String(req.params.reviewId), 10);
+  if (isNaN(dealerId) || isNaN(reviewId)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const [existing] = await db.select({ id: dealerReviewsTable.id }).from(dealerReviewsTable)
+    .where(and(eq(dealerReviewsTable.id, reviewId), eq(dealerReviewsTable.dealerId, dealerId))).limit(1);
+  if (!existing) { res.status(404).json({ error: "Review not found" }); return; }
+
+  await db.delete(dealerReviewsTable).where(eq(dealerReviewsTable.id, reviewId));
+  const updated = await getDealerRating(dealerId);
+  res.json(updated);
 });
 
 // GET /dealers/:id/listings
