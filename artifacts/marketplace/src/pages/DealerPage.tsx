@@ -317,8 +317,11 @@ export default function DealerPage() {
                 <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={premiumBadgeStyle ?? { color: 'hsl(var(--accent))', backgroundColor: 'hsl(var(--accent) / 0.1)' }}>Premium</span>
               )}
             </div>
+            {(d as any).tagline && (
+              <p className="text-sm text-muted-foreground mt-1 italic">{(d as any).tagline}</p>
+            )}
             {d.city && (
-              <p className="text-sm text-muted-foreground flex items-center gap-1.5 mt-1">
+              <p className="text-sm text-muted-foreground flex items-center gap-1.5 mt-0.5">
                 <MapPin className="w-3.5 h-3.5" />{d.city}
               </p>
             )}

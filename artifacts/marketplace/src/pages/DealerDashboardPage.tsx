@@ -1729,9 +1729,9 @@ export default function DealerDashboardPage() {
               </div>
 
               <div>
-                <h2 className="text-lg font-bold mb-1">Logo</h2>
-                <p className="text-sm text-muted-foreground mb-4">Votre logo apparaît sur votre vitrine et sur chacune de vos annonces.</p>
-                <div className="flex items-center gap-4">
+                <h2 className="text-lg font-bold mb-1">Logo &amp; accroche</h2>
+                <p className="text-sm text-muted-foreground mb-4">Votre logo et une phrase d'accroche apparaissent sur votre vitrine publique.</p>
+                <div className="flex items-start gap-4">
                   <LogoUploader dealerId={dealerId!} logoUrl={d?.logoUrl} name={d?.name ?? 'C'} />
                   <div>
                     <p className="text-sm font-medium">{d?.name}</p>
@@ -1761,6 +1761,15 @@ export default function DealerDashboardPage() {
                       )}
                     </div>
                   </div>
+                </div>
+                <div className="mt-4">
+                  <p className="text-xs text-muted-foreground font-medium mb-1.5">Phrase d'accroche <span className="font-normal">(visible sur votre vitrine, utile pour le référencement)</span></p>
+                  <EditableField
+                    label="Phrase d'accroche"
+                    value={(d as any)?.tagline}
+                    placeholder="Ex : Spécialiste des véhicules japonais depuis 2010"
+                    onSave={v => save('tagline', v)}
+                  />
                 </div>
               </div>
 

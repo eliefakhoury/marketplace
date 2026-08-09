@@ -22,6 +22,7 @@ export const dealersTable = pgTable("dealers", {
   primaryColor:      text("primary_color"),
   secondaryColor:    text("secondary_color"),
   heroText:          text("hero_text"),
+  tagline:           text("tagline"),
   ctaEnabled:        boolean("cta_enabled").notNull().default(false),
   ctaText:           text("cta_text"),
   ctaUrl:            text("cta_url"),
