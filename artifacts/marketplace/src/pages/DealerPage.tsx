@@ -253,13 +253,14 @@ export default function DealerPage() {
   // Reset annonces page when switching tabs
   useEffect(() => { setAnnoncesPage(0); }, [tab]);
 
-  // Auto-open booking modal when contact tab is selected
-  useEffect(() => {
-    if (tab === 'contact') setShowBooking(true);
-  }, [tab]);
 
   // ── Listings carousel autoscroll (must be before early returns) ──
   const [showBooking, setShowBooking] = useState(false);
+  const [inlineBookingDate, setInlineBookingDate] = useState('');
+  const [inlineBookingTime, setInlineBookingTime] = useState('09:00');
+  const [inlineBookingNote, setInlineBookingNote] = useState('');
+  const [inlineBookingSaving, setInlineBookingSaving] = useState(false);
+  const [inlineBookingDone, setInlineBookingDone] = useState(false);
   const carouselRef = useRef<HTMLDivElement>(null);
   const carouselPaused = useRef(false);
   const carouselItemCount = useRef(0); // original (non-duplicated) item count
@@ -1171,16 +1172,80 @@ export default function DealerPage() {
               </div>
             )}
 
-            {/* Book a meeting */}
-            <button
-              data-dealer-cta
-              onClick={() => user ? setShowBooking(true) : setLocation('/login')}
-              className="w-full flex items-center justify-center gap-2 px-6 py-4 rounded-2xl font-semibold text-sm text-white shadow transition-opacity hover:opacity-90 focus:outline-none"
-              style={{ backgroundColor: brandSecondary ?? 'var(--accent)' }}
-            >
-              <CalendarDays className="w-5 h-5 flex-shrink-0" />
-              Prendre un rendez-vous
-            </button>
+            {/* ── Inline booking form ── */}
+            <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
+              <div className="flex items-center gap-2 pb-1 border-b border-border">
+                <CalendarDays className="w-5 h-5 text-primary" />
+                <h3 className="font-bold text-base">Prendre un rendez-vous</h3>
+              </div>
+
+              {inlineBookingDone ? (
+                <div className="py-6 text-center space-y-2">
+                  <CalendarCheck className="w-10 h-10 mx-auto text-green-500" />
+                  <p className="font-semibold text-sm">Demande envoyée ✓</p>
+                  <p className="text-xs text-muted-foreground">Le concessionnaire sera informé de votre demande.</p>
+                  <button
+                    className="mt-2 text-xs underline text-muted-foreground"
+                    onClick={() => { setInlineBookingDone(false); setInlineBookingDate(''); setInlineBookingNote(''); }}
+                  >Faire une autre demande</button>
+                </div>
+              ) : !user ? (
+                <div className="py-4 text-center space-y-3">
+                  <p className="text-sm text-muted-foreground">Connectez-vous pour prendre un rendez-vous.</p>
+                  <button
+                    onClick={() => setLocation('/login')}
+                    className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white"
+                    style={{ backgroundColor: brandSecondary ?? 'var(--accent)' }}
+                  >Se connecter</button>
+                </div>
+              ) : (
+                <form
+                  onSubmit={async e => {
+                    e.preventDefault();
+                    if (!inlineBookingDate || !inlineBookingTime) return;
+                    setInlineBookingSaving(true);
+                    try {
+                      const scheduledAt = new Date(`${inlineBookingDate}T${inlineBookingTime}:00`).toISOString();
+                      await customFetch('/api/bookings', { method: 'POST', body: JSON.stringify({ scheduledAt, dealerId: d.id, note: inlineBookingNote.trim() || undefined }) });
+                      setInlineBookingDone(true);
+                    } catch {
+                      toast({ title: 'Erreur', description: "Impossible d'envoyer la demande.", variant: 'destructive' });
+                    } finally {
+                      setInlineBookingSaving(false);
+                    }
+                  }}
+                  className="space-y-4"
+                >
+                  <div>
+                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Date</label>
+                    <input type="date" value={inlineBookingDate} min={new Date().toISOString().slice(0,10)}
+                      onChange={e => setInlineBookingDate(e.target.value)} required
+                      className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Heure</label>
+                    <input type="time" value={inlineBookingTime}
+                      onChange={e => setInlineBookingTime(e.target.value)} required
+                      className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Message (optionnel)</label>
+                    <textarea value={inlineBookingNote} onChange={e => setInlineBookingNote(e.target.value)}
+                      placeholder="Ex : Je souhaite venir avec un mécanicien…"
+                      rows={3} maxLength={400}
+                      className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40" />
+                  </div>
+                  <button type="submit" disabled={!inlineBookingDate || !inlineBookingTime || inlineBookingSaving}
+                    className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-semibold text-sm text-white disabled:opacity-50 transition-opacity hover:opacity-90"
+                    style={{ backgroundColor: brandSecondary ?? 'var(--accent)' }}
+                  >
+                    {inlineBookingSaving
+                      ? <><Loader2 className="w-4 h-4 animate-spin" />Envoi…</>
+                      : <><CalendarCheck className="w-4 h-4" />Envoyer la demande</>}
+                  </button>
+                </form>
+              )}
+            </div>
           </div>
         )}
 
