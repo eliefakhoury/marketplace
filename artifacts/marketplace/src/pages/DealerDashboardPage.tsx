@@ -465,6 +465,7 @@ function EditableField({
               rows={3}
               className="text-sm flex-1"
               autoFocus
+              autoCapitalize="sentences"
             />
           ) : (
             <Input
@@ -473,6 +474,7 @@ function EditableField({
               placeholder={placeholder}
               className="text-sm h-9 flex-1"
               autoFocus
+              autoCapitalize="sentences"
               onKeyDown={e => { if (e.key === 'Enter') handleSave(); if (e.key === 'Escape') handleCancel(); }}
             />
           )}
