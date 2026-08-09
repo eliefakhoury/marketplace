@@ -1545,6 +1545,91 @@ const BUTTON_SHAPES = [
   { value: 'arrow-modern', label: '↗ Moderne',kind: 'modern', radius: '9999px'   },
 ] as const;
 
+function AccentColorPicker({ dealerId, primaryColor }: { dealerId: number; primaryColor?: string | null }) {
+  const [color,   setColor]   = useState<string>(primaryColor ?? '#2563EB');
+  const [saving,  setSaving]  = useState(false);
+  const { toast } = useToast();
+  const qc = useQueryClient();
+
+  useEffect(() => { setColor(primaryColor ?? '#2563EB'); }, [primaryColor]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await customFetch(`/api/dealers/${dealerId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ primaryColor: color }),
+      });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      toast({ title: 'Couleur d\'accent enregistrée ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
+      {/* Presets */}
+      <div>
+        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Couleur rapide</p>
+        <div className="flex flex-wrap gap-2">
+          {BUTTON_COLOR_PRESETS.map(c => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setColor(c)}
+              title={c}
+              className={`w-8 h-8 rounded-lg border-2 transition-all focus:outline-none ${color === c ? 'border-foreground scale-110 shadow-md' : 'border-transparent hover:scale-105 hover:border-border'}`}
+              style={{ backgroundColor: c }}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Custom picker */}
+      <div>
+        <p className="text-sm font-semibold mb-2">Couleur personnalisée</p>
+        <div className="flex items-center gap-2">
+          <input type="color" value={color} onChange={e => setColor(e.target.value)}
+            className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
+          <input type="text" value={color} onChange={e => setColor(e.target.value)}
+            className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
+        </div>
+      </div>
+
+      {/* Preview */}
+      <div className="p-4 rounded-xl border border-border/50 bg-muted/20">
+        <p className="text-xs text-muted-foreground mb-3">Aperçu — onglets &amp; badges</p>
+        <div className="flex items-center gap-1">
+          {['Accueil', 'Annonces', 'Contact'].map((tab, i) => (
+            <button
+              key={tab}
+              type="button"
+              className="px-3 py-1.5 text-sm font-medium rounded-lg border-b-2 transition-none focus:outline-none"
+              style={i === 0
+                ? { borderColor: color, color }
+                : { borderColor: 'transparent', color: '#9ca3af' }}
+            >
+              {tab}
+            </button>
+          ))}
+          <span
+            className="ml-auto text-xs font-semibold px-2 py-0.5 rounded-full"
+            style={{ color, backgroundColor: color + '18' }}
+          >
+            Premium
+          </span>
+        </div>
+      </div>
+
+      <button type="button" onClick={handleSave} disabled={saving}
+        className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-accent text-accent-foreground rounded-xl hover:opacity-90 disabled:opacity-50 transition-opacity focus:outline-none">
+        {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+        Enregistrer l'accent
+      </button>
+    </div>
+  );
+}
+
 function CustomDomainBgSection({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
   const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
   const [color,  setColor]  = useState<string>(parsed.customDomainBackground ?? '#f0f0f0');
@@ -3652,6 +3737,14 @@ export default function DealerDashboardPage() {
                     onSave={v => save('tagline', v)}
                   />
                 </div>
+              </div>
+
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-muted-foreground" />Couleur d'accent
+                </h2>
+                <p className="text-sm text-muted-foreground mb-3">Couleur utilisée pour les onglets actifs, badges et éléments de navigation de votre vitrine.</p>
+                {dealerId && <AccentColorPicker dealerId={dealerId} primaryColor={(d as any)?.primaryColor} />}
               </div>
 
               <div>
