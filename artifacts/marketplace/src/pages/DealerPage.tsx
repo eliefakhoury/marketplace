@@ -835,41 +835,35 @@ export default function DealerPage() {
               </div>
 
               {/* Right — details */}
-              <div className="flex flex-col justify-center gap-6 p-8 lg:p-10">
+              <div className="flex flex-col items-center justify-center gap-6 p-8 lg:p-10 text-center">
 
                 {/* Contact rows */}
-                <div className="space-y-3">
+                <div className="space-y-4 w-full">
                   {d.phone && (
-                    <a href={`tel:${d.phone}`} className="flex items-center gap-3 group">
-                      <div className="w-9 h-9 rounded-xl bg-green-50 flex items-center justify-center flex-shrink-0 group-hover:bg-green-100 transition-colors">
+                    <a href={`tel:${d.phone}`} className="flex flex-col items-center gap-1 group">
+                      <div className="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center group-hover:bg-green-100 transition-colors">
                         <Phone className="w-4 h-4 text-green-600" />
                       </div>
-                      <div>
-                        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Téléphone</p>
-                        <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{d.phone}</p>
-                      </div>
+                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Téléphone</p>
+                      <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{d.phone}</p>
                     </a>
                   )}
                   {d.email && (
-                    <a href={`mailto:${d.email}`} className="flex items-center gap-3 group">
-                      <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-100 transition-colors">
+                    <a href={`mailto:${d.email}`} className="flex flex-col items-center gap-1 group">
+                      <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center group-hover:bg-blue-100 transition-colors">
                         <Mail className="w-4 h-4 text-blue-600" />
                       </div>
-                      <div>
-                        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Email</p>
-                        <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{d.email}</p>
-                      </div>
+                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Email</p>
+                      <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{d.email}</p>
                     </a>
                   )}
                   {(d.address || d.city) && (
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-orange-50 flex items-center justify-center flex-shrink-0">
+                    <div className="flex flex-col items-center gap-1">
+                      <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center">
                         <MapPin className="w-4 h-4 text-orange-500" />
                       </div>
-                      <div>
-                        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Adresse</p>
-                        <p className="text-sm font-semibold text-foreground">{[d.address, d.city].filter(Boolean).join(', ')}</p>
-                      </div>
+                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Adresse</p>
+                      <p className="text-sm font-semibold text-foreground">{[d.address, d.city].filter(Boolean).join(', ')}</p>
                     </div>
                   )}
                 </div>
@@ -880,8 +874,8 @@ export default function DealerPage() {
                   try { rows = JSON.parse(d.openingHours); } catch {}
                   if (!rows.length) return null;
                   return (
-                    <div>
-                      <div className="flex items-center gap-2 mb-3">
+                    <div className="w-full">
+                      <div className="flex items-center justify-center gap-2 mb-3">
                         <Clock className="w-4 h-4 text-muted-foreground" />
                         <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">Horaires d'ouverture</p>
                       </div>
