@@ -1875,7 +1875,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                   <div className="border-t border-border/60 pt-4">
                   <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-medium shrink-0">Pourquoi nous choisir ?</p>
+                      <p className="text-base font-semibold shrink-0">Pourquoi nous choisir ?</p>
                       {/* Mode toggle */}
                       <div className="flex rounded-lg border border-border overflow-hidden text-xs">
                         {(['cards', 'paragraph'] as const).map((mode, i) => (
