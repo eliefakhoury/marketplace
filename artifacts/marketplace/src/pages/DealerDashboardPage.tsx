@@ -1615,7 +1615,7 @@ const ROW_OPTIONS: { value: ListingsRows; label: string }[] = [
 
 const SYSTEM_PAGES: { label: string; tab: string; desc: string; editSection: Section | null; inlineEdit?: boolean }[] = [
   { label: 'Home',          tab: 'annonces',  desc: 'Page d\'accueil de votre vitrine.',                  editSection: null, inlineEdit: true },
-  { label: 'Nos véhicules', tab: 'vehicules', desc: 'Catalogue complet avec filtres par marque et budget.', editSection: null },
+  { label: 'Nos véhicules', tab: 'vehicules', desc: 'Catalogue complet avec filtres par marque et budget.', editSection: null, inlineEdit: true },
   { label: 'À propos',      tab: 'apropos',   desc: 'Présentation de votre concession.',                  editSection: null, inlineEdit: true },
   { label: 'Contact',  tab: 'contact',  desc: 'Coordonnées et formulaire de contact.',     editSection: null, inlineEdit: true },
   { label: 'Avis',     tab: 'avis',     desc: 'Avis clients laissés sur votre vitrine.',   editSection: null                  },
@@ -1644,6 +1644,23 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   );
   const [selectedRows, setSelectedRows] = useState<ListingsRows>((currentDispOpts.listingsRows ?? 'all') as ListingsRows);
   const [savingLayout, setSavingLayout] = useState(false);
+
+  // ── Nos véhicules layout editor ──
+  const [vehColumns, setVehColumns] = useState<ListingsColumns>(
+    (currentDispOpts.vehiculesColumns ?? '3') as ListingsColumns
+  );
+  const [savingVehLayout, setSavingVehLayout] = useState(false);
+  const saveVehiculesLayout = async (cols: ListingsColumns) => {
+    setSavingVehLayout(true);
+    try {
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), vehiculesColumns: cols });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
+      await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      toast({ title: 'Mise en page enregistrée ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingVehLayout(false);
+  };
 
   // ── À propos inline editor ──
   const [aboutText, setAboutText] = useState<string>(dealer?.description ?? '');
@@ -1915,6 +1932,38 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                   </a>
                 </div>
               </div>
+
+              {/* Nos véhicules inline layout editor */}
+              {p.tab === 'vehicules' && editingSystem === 'vehicules' && (
+                <div className="sm:col-span-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-5">
+                  <p className="text-sm font-medium">Mise en page du catalogue</p>
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-2">Colonnes</p>
+                    <div className="flex gap-2 flex-wrap">
+                      {COLUMN_OPTIONS.map(opt => (
+                        <button
+                          key={opt.value}
+                          onClick={() => { setVehColumns(opt.value); saveVehiculesLayout(opt.value); }}
+                          disabled={savingVehLayout}
+                          className={`flex flex-col items-center gap-1.5 p-3 w-20 rounded-xl border-2 transition-all focus:outline-none disabled:opacity-50 ${
+                            vehColumns === opt.value
+                              ? 'border-accent bg-accent/10 text-accent'
+                              : 'border-border bg-card text-muted-foreground hover:border-accent/40 hover:text-foreground'
+                          }`}
+                        >
+                          <div className="w-full">{opt.preview}</div>
+                          <span className="text-[10px] font-medium leading-none">{opt.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {savingVehLayout && (
+                    <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                      <Loader2 className="w-3 h-3 animate-spin" />Enregistrement…
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Annonces inline layout editor */}
               {p.tab === 'annonces' && editingSystem === 'annonces' && (

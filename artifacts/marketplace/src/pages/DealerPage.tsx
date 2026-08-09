@@ -337,6 +337,15 @@ export default function DealerPage() {
   // backward-compat: old data stored 'carousel' in listingsColumns
   const listingsColumns: string = (disp.listingsColumns && disp.listingsColumns !== 'carousel') ? disp.listingsColumns : '4';
   const listingsRows:    string = disp.listingsRows ?? 'all';
+  const vehiculesColumns: string = disp.vehiculesColumns ?? '3';
+  const vehiculesGridClass = (() => {
+    switch (vehiculesColumns) {
+      case '1': return 'grid grid-cols-1 gap-4';
+      case '2': return 'grid grid-cols-1 sm:grid-cols-2 gap-4';
+      case '3': return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4';
+      default:  return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4';
+    }
+  })();
   const DEFAULT_WHY_ITEMS = [
     { icon: 'ShieldCheck', title: 'Véhicules vérifiés',    text: 'Tous nos véhicules sont inspectés avant mise en vente.' },
     { icon: 'CreditCard',  title: 'Financement disponible', text: 'Des solutions adaptées à chaque budget.' },
@@ -647,13 +656,13 @@ export default function DealerPage() {
 
               {/* Grid */}
               {listingsLoading ? (
-                <div className={listingsGridClass}>
+                <div className={vehiculesGridClass}>
                   {[1,2,3,4,5,6].map(i => <div key={i} className="h-72 rounded-xl bg-muted animate-pulse" />)}
                 </div>
               ) : listingsError ? (
                 <div className="text-center py-10 text-muted-foreground text-sm">Impossible de charger les annonces.</div>
               ) : filtered.length > 0 ? (
-                <div className={listingsGridClass}>
+                <div className={vehiculesGridClass}>
                   {filtered.map((listing: any) => <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} />)}
                 </div>
               ) : (
