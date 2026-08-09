@@ -1466,8 +1466,7 @@ export default function DealerPage() {
 
         {/* ── Custom pages ── */}
         {(customPages as any[]).map(p => tab === p.slug && (
-          <div key={p.id} className="max-w-none text-foreground">
-            <h2 className="text-xl font-bold mb-6 uppercase tracking-wide">{p.title}</h2>
+          <div key={p.id} className="max-w-none">
             <InfoPageBlocks content={p.content ?? null} />
           </div>
         ))}
