@@ -328,7 +328,7 @@ export default function DealerPage() {
   const whyTitleStyle = disp.whyTitleStyle ?? { bold: true,  italic: false, size: 'sm', font: '' };
   const whyTextStyle  = disp.whyTextStyle  ?? { bold: false, italic: false, size: 'xs', font: '' };
   const whyParaStyle  = disp.whyParaStyle  ?? { bold: false, italic: false, size: 'sm', font: '' };
-  const bottomSection: 'avis' | 'carte' = disp.bottomSection ?? 'avis';
+  const bottomSection: 'avis' | 'horaires' = disp.bottomSection ?? 'avis';
   const isCarousel = listingsColumns === 'carousel';
   const listingsGridClass = (() => {
     switch (listingsColumns) {
@@ -807,20 +807,72 @@ export default function DealerPage() {
       )}
 
       {/* ── Section complémentaire : Avis clients ou Carte ── */}
-      {tab === 'annonces' && bottomSection === 'carte' && (
+      {tab === 'annonces' && bottomSection === 'horaires' && (d.phone || d.email || d.address || d.city || d.openingHours) && (
         <div className="w-full bg-background border-t border-border/40 py-12">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
             <h3 className="text-lg font-bold mb-6 text-center" style={brandPrimary ? { color: brandPrimary } : undefined}>
-              Où nous trouver
+              Horaires & Contact
             </h3>
-            <div className="rounded-2xl overflow-hidden border border-border" style={{ height: '320px' }}>
-              <iframe
-                title="Localisation"
-                src={`https://maps.google.com/maps?q=${encodeURIComponent([d.address, d.city].filter(Boolean).join(', ') || d.name)}&output=embed&hl=fr`}
-                className="w-full h-full"
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-              />
+            <div className="max-w-xl mx-auto bg-card border border-border rounded-2xl divide-y divide-border overflow-hidden">
+              {d.phone && (
+                <a href={`tel:${d.phone}`} className="flex items-center gap-4 px-6 py-4 hover:bg-muted/40 transition-colors">
+                  <div className="w-9 h-9 rounded-full bg-green-50 flex items-center justify-center flex-shrink-0">
+                    <Phone className="w-4 h-4 text-green-600" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Téléphone</p>
+                    <p className="font-medium" style={brandLinkStyle ?? undefined}>{d.phone}</p>
+                  </div>
+                </a>
+              )}
+              {d.email && (
+                <a href={`mailto:${d.email}`} className="flex items-center gap-4 px-6 py-4 hover:bg-muted/40 transition-colors">
+                  <div className="w-9 h-9 rounded-full bg-blue-50 flex items-center justify-center flex-shrink-0">
+                    <Mail className="w-4 h-4 text-blue-600" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Email</p>
+                    <p className="font-medium" style={brandLinkStyle ?? undefined}>{d.email}</p>
+                  </div>
+                </a>
+              )}
+              {(d.address || d.city) && (
+                <div className="flex items-center gap-4 px-6 py-4">
+                  <div className="w-9 h-9 rounded-full bg-orange-50 flex items-center justify-center flex-shrink-0">
+                    <MapPin className="w-4 h-4 text-orange-500" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Adresse</p>
+                    <p className="font-medium text-foreground">{[d.address, d.city].filter(Boolean).join(', ')}</p>
+                  </div>
+                </div>
+              )}
+              {d.openingHours && (() => {
+                let rows: { day: string; open: boolean; from: string; to: string }[] = [];
+                try { rows = JSON.parse(d.openingHours); } catch {}
+                if (!rows.length) return null;
+                return (
+                  <div className="px-6 py-4">
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="w-9 h-9 rounded-full bg-purple-50 flex items-center justify-center flex-shrink-0">
+                        <Clock className="w-4 h-4 text-purple-600" />
+                      </div>
+                      <p className="text-xs text-muted-foreground">Horaires d'ouverture</p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-1.5 gap-x-6 pl-12">
+                      {rows.map(r => (
+                        <div key={r.day} className="flex items-center justify-between gap-2 text-sm">
+                          <span className="font-medium text-foreground w-8">{r.day}</span>
+                          {r.open
+                            ? <span className="text-muted-foreground">{r.from} – {r.to}</span>
+                            : <span className="text-muted-foreground italic">Fermé</span>
+                          }
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </div>

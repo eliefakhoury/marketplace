@@ -1695,7 +1695,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   // ── Bottom section (Avis / Carte) ──
-  const [bottomSection, setBottomSection] = useState<'avis' | 'carte'>(
+  const [bottomSection, setBottomSection] = useState<'avis' | 'horaires'>(
     currentDispOpts.bottomSection ?? 'avis'
   );
   const [savingBottom, setSavingBottom] = useState(false);
@@ -2110,12 +2110,12 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       </button>
                       <button
                         type="button"
-                        onClick={() => setBottomSection('carte')}
-                        className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 text-center transition-colors focus:outline-none ${bottomSection === 'carte' ? 'border-accent bg-accent/8' : 'border-border bg-background hover:border-accent/40'}`}
+                        onClick={() => setBottomSection('horaires')}
+                        className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 text-center transition-colors focus:outline-none ${bottomSection === 'horaires' ? 'border-accent bg-accent/8' : 'border-border bg-background hover:border-accent/40'}`}
                       >
-                        <MapPin className={`w-5 h-5 ${bottomSection === 'carte' ? 'text-accent' : 'text-muted-foreground'}`} />
-                        <span className={`text-sm font-medium ${bottomSection === 'carte' ? 'text-accent' : ''}`}>Carte</span>
-                        <span className="text-[11px] text-muted-foreground leading-tight">Votre localisation à partir de l'adresse renseignée</span>
+                        <Clock className={`w-5 h-5 ${bottomSection === 'horaires' ? 'text-accent' : 'text-muted-foreground'}`} />
+                        <span className={`text-sm font-medium ${bottomSection === 'horaires' ? 'text-accent' : ''}`}>Horaires & Contact</span>
+                        <span className="text-[11px] text-muted-foreground leading-tight">Coordonnées et heures d'ouverture du concessionnaire</span>
                       </button>
                     </div>
                     <button
