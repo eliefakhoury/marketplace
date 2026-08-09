@@ -795,7 +795,7 @@ export default function DealerPage() {
                           </div>
                           <div className="min-w-0">
                             <p className="text-sm font-semibold leading-snug">{card.title}</p>
-                            {card.text && <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{card.text}</p>}
+                            {card.text && <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed line-clamp-2">{card.text}</p>}
                           </div>
                         </div>
                       ))}
