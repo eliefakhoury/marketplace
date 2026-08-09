@@ -1695,14 +1695,20 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   // ── Bottom section (Avis / Carte) ──
-  const [bottomSection, setBottomSection] = useState<'avis' | 'horaires'>(
-    currentDispOpts.bottomSection ?? 'avis'
-  );
+  const [bottomSections, setBottomSections] = useState<('avis' | 'horaires')[]>(() => {
+    const saved = currentDispOpts.bottomSections;
+    if (Array.isArray(saved)) return saved;
+    // backward-compat: old single value
+    const old = currentDispOpts.bottomSection as string | undefined;
+    return old ? [old as 'avis' | 'horaires'] : ['avis'];
+  });
+  const toggleBottomSection = (key: 'avis' | 'horaires') =>
+    setBottomSections(prev => prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]);
   const [savingBottom, setSavingBottom] = useState(false);
   const saveBottomSection = async () => {
     setSavingBottom(true);
     try {
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), bottomSection });
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), bottomSections });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
       toast({ title: 'Section mise à jour ✓' });
@@ -2099,24 +2105,25 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                   <div className="border-t border-border/60 pt-4 space-y-3">
                     <p className="text-base font-semibold">Section complémentaire</p>
                     <div className="grid grid-cols-2 gap-3">
-                      <button
-                        type="button"
-                        onClick={() => setBottomSection('avis')}
-                        className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 text-center transition-colors focus:outline-none ${bottomSection === 'avis' ? 'border-accent bg-accent/8' : 'border-border bg-background hover:border-accent/40'}`}
-                      >
-                        <Star className={`w-5 h-5 ${bottomSection === 'avis' ? 'text-accent' : 'text-muted-foreground'}`} />
-                        <span className={`text-sm font-medium ${bottomSection === 'avis' ? 'text-accent' : ''}`}>Avis clients</span>
-                        <span className="text-[11px] text-muted-foreground leading-tight">Les derniers avis s'affichent sous les points forts</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setBottomSection('horaires')}
-                        className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 text-center transition-colors focus:outline-none ${bottomSection === 'horaires' ? 'border-accent bg-accent/8' : 'border-border bg-background hover:border-accent/40'}`}
-                      >
-                        <Clock className={`w-5 h-5 ${bottomSection === 'horaires' ? 'text-accent' : 'text-muted-foreground'}`} />
-                        <span className={`text-sm font-medium ${bottomSection === 'horaires' ? 'text-accent' : ''}`}>Horaires & Contact</span>
-                        <span className="text-[11px] text-muted-foreground leading-tight">Coordonnées et heures d'ouverture du concessionnaire</span>
-                      </button>
+                      {([
+                        { key: 'avis',     Icon: Star,  label: 'Avis clients',       desc: "Les derniers avis s'affichent sous les points forts" },
+                        { key: 'horaires', Icon: Clock, label: 'Horaires & Contact', desc: "Coordonnées et heures d'ouverture du concessionnaire" },
+                      ] as const).map(({ key, Icon, label, desc }) => {
+                        const on = bottomSections.includes(key);
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => toggleBottomSection(key)}
+                            className={`relative flex flex-col items-center gap-2 p-4 rounded-xl border-2 text-center transition-colors focus:outline-none ${on ? 'border-accent bg-accent/8' : 'border-border bg-background hover:border-accent/40'}`}
+                          >
+                            {on && <Check className="absolute top-2 right-2 w-3.5 h-3.5 text-accent" />}
+                            <Icon className={`w-5 h-5 ${on ? 'text-accent' : 'text-muted-foreground'}`} />
+                            <span className={`text-sm font-medium ${on ? 'text-accent' : ''}`}>{label}</span>
+                            <span className="text-[11px] text-muted-foreground leading-tight">{desc}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                     <button
                       onClick={saveBottomSection}

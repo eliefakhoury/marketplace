@@ -328,7 +328,9 @@ export default function DealerPage() {
   const whyTitleStyle = disp.whyTitleStyle ?? { bold: true,  italic: false, size: 'sm', font: '' };
   const whyTextStyle  = disp.whyTextStyle  ?? { bold: false, italic: false, size: 'xs', font: '' };
   const whyParaStyle  = disp.whyParaStyle  ?? { bold: false, italic: false, size: 'sm', font: '' };
-  const bottomSection: 'avis' | 'horaires' = disp.bottomSection ?? 'avis';
+  const bottomSections: ('avis' | 'horaires')[] = Array.isArray(disp.bottomSections)
+    ? disp.bottomSections
+    : disp.bottomSection ? [disp.bottomSection] : ['avis'];
   const isCarousel = listingsColumns === 'carousel';
   const listingsGridClass = (() => {
     switch (listingsColumns) {
@@ -807,7 +809,7 @@ export default function DealerPage() {
       )}
 
       {/* ── Section complémentaire : Avis clients ou Carte ── */}
-      {tab === 'annonces' && bottomSection === 'horaires' && (d.phone || d.email || d.address || d.city || d.openingHours) && (
+      {tab === 'annonces' && bottomSections.includes('horaires') && (d.phone || d.email || d.address || d.city || d.openingHours) && (
         <div className="w-full bg-background border-t border-border/40 py-12">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
             <h3 className="text-lg font-bold mb-6 text-center" style={brandPrimary ? { color: brandPrimary } : undefined}>
@@ -878,7 +880,7 @@ export default function DealerPage() {
         </div>
       )}
 
-      {tab === 'annonces' && bottomSection === 'avis' && (reviewsData as any)?.items?.length > 0 && (
+      {tab === 'annonces' && bottomSections.includes('avis') && (reviewsData as any)?.items?.length > 0 && (
         <div className="w-full bg-background border-t border-border/40 py-12">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
             <h3 className="text-lg font-bold mb-2 text-center" style={brandPrimary ? { color: brandPrimary } : undefined}>
