@@ -925,7 +925,7 @@ export default function DealerPage() {
 
                     const videoBlock = hasVideo ? (
                       <div className={hasDesc ? 'w-full sm:w-1/2 flex-shrink-0' : 'w-full sm:w-1/2'}>
-                        {hasDesc && (
+                        {!hasDesc && (
                           <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
                             <Play className="w-4 h-4" />Vidéo de présentation
                           </h2>
