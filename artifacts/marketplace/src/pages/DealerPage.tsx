@@ -269,8 +269,19 @@ export default function DealerPage() {
 
   // Parse display options (default all visible)
   const disp = (() => {
-    const def = { showDescription: true, showPhone: true, showEmail: true, showAddress: true, showOpeningHours: true, showLicense: false };
+    const def = { showDescription: true, showPhone: true, showEmail: true, showAddress: true, showOpeningHours: true, showLicense: false, listingsLayout: '4' as string };
     try { return (d as any).displayOptions ? { ...def, ...JSON.parse((d as any).displayOptions) } : def; } catch { return def; }
+  })();
+
+  const listingsLayout: string = disp.listingsLayout ?? '4';
+  const listingsGridClass = (() => {
+    switch (listingsLayout) {
+      case '1': return 'grid grid-cols-1 gap-4';
+      case '2': return 'grid grid-cols-1 sm:grid-cols-2 gap-4';
+      case '3': return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4';
+      case '8': return 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3';
+      default:  return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4';
+    }
   })();
 
   // Brand colors — fall back to CSS accent var when not set
@@ -399,17 +410,27 @@ export default function DealerPage() {
         {tab === 'annonces' && (
           <>
             {listingsLoading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {[1,2,3,4].map(i => <div key={i} className="h-72 rounded-xl bg-muted animate-pulse" />)}
+              <div className={listingsLayout === 'carousel' ? 'flex gap-4 overflow-x-hidden' : listingsGridClass}>
+                {[1,2,3,4].map(i => <div key={i} className={`rounded-xl bg-muted animate-pulse ${listingsLayout === 'carousel' ? 'w-[280px] flex-shrink-0 h-72' : listingsLayout === '8' ? 'h-52' : 'h-72'}`} />)}
               </div>
             ) : listingsError ? (
               <div className="text-center py-10 text-muted-foreground">
                 <p className="text-sm">Impossible de charger les annonces.</p>
               </div>
             ) : listings && listings.items.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {listings.items.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} />)}
-              </div>
+              listingsLayout === 'carousel' ? (
+                <div className="flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory scrollbar-hide -mx-4 px-4 sm:-mx-6 sm:px-6">
+                  {listings.items.map(listing => (
+                    <div key={listing.id} className="w-[280px] flex-shrink-0 snap-start">
+                      <ListingCard listing={listing} accentColor={brandSecondary} />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className={listingsGridClass}>
+                  {listings.items.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} />)}
+                </div>
+              )
             ) : (
               <div className="text-center py-20 text-muted-foreground">
                 <Car className="w-10 h-10 mx-auto mb-3 opacity-30" />

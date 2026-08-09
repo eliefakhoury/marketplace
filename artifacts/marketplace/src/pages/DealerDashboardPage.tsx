@@ -1560,11 +1560,22 @@ function ColorThemePicker({
 
 // ── Pages editor ──────────────────────────────────────────────────────────────
 
-const SYSTEM_PAGES: { label: string; tab: string; desc: string; editSection: Section | null }[] = [
-  { label: 'Annonces', tab: 'annonces', desc: 'Liste de vos véhicules en vente.',         editSection: 'annonces' },
-  { label: 'À propos', tab: 'apropos',  desc: 'Présentation de votre concession.',         editSection: 'profil'   },
-  { label: 'Contact',  tab: 'contact',  desc: 'Coordonnées et formulaire de contact.',     editSection: 'profil'   },
-  { label: 'Avis',     tab: 'avis',     desc: 'Avis clients laissés sur votre vitrine.',   editSection: null       },
+type ListingsLayout = '1' | '2' | '3' | '4' | 'carousel' | '8';
+
+const LAYOUT_OPTIONS: { value: ListingsLayout; label: string; grid: React.ReactNode }[] = [
+  { value: '1',        label: '1 colonne',  grid: <div className="grid grid-cols-1 gap-0.5">{[0].map(i => <div key={i} className="h-3 rounded-sm bg-current opacity-60" />)}</div> },
+  { value: '2',        label: '2 colonnes', grid: <div className="grid grid-cols-2 gap-0.5">{[0,1].map(i => <div key={i} className="h-3 rounded-sm bg-current opacity-60" />)}</div> },
+  { value: '3',        label: '3 colonnes', grid: <div className="grid grid-cols-3 gap-0.5">{[0,1,2].map(i => <div key={i} className="h-3 rounded-sm bg-current opacity-60" />)}</div> },
+  { value: '4',        label: '4 colonnes', grid: <div className="grid grid-cols-4 gap-0.5">{[0,1,2,3].map(i => <div key={i} className="h-3 rounded-sm bg-current opacity-60" />)}</div> },
+  { value: 'carousel', label: 'Carrousel',  grid: <div className="flex gap-0.5">{[0,1,2,3].map(i => <div key={i} className={`h-3 rounded-sm bg-current flex-shrink-0 ${i === 0 ? 'w-5 opacity-80' : 'w-3 opacity-30'}`} />)}<span className="text-[8px] ml-0.5 opacity-50">›</span></div> },
+  { value: '8',        label: 'Dense (8)',  grid: <div className="grid grid-cols-4 gap-0.5">{[0,1,2,3,4,5,6,7].map(i => <div key={i} className="h-1.5 rounded-sm bg-current opacity-60" />)}</div> },
+];
+
+const SYSTEM_PAGES: { label: string; tab: string; desc: string; editSection: Section | null; inlineEdit?: boolean }[] = [
+  { label: 'Annonces', tab: 'annonces', desc: 'Liste de vos véhicules en vente.',         editSection: null,      inlineEdit: true },
+  { label: 'À propos', tab: 'apropos',  desc: 'Présentation de votre concession.',         editSection: 'profil'              },
+  { label: 'Contact',  tab: 'contact',  desc: 'Coordonnées et formulaire de contact.',     editSection: 'profil'              },
+  { label: 'Avis',     tab: 'avis',     desc: 'Avis clients laissés sur votre vitrine.',   editSection: null                  },
 ];
 
 function slugify(s: string) {
@@ -1573,9 +1584,27 @@ function slugify(s: string) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
-function PagesEditor({ dealerId, onNavigate }: { dealerId: number; onNavigate: (s: Section) => void }) {
+function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; dealer: any; onNavigate: (s: Section) => void }) {
   const { toast } = useToast();
   const qc = useQueryClient();
+
+  // ── Annonces layout editor ──
+  const [editingSystem, setEditingSystem] = useState<string | null>(null);
+  const currentDispOpts = (() => { try { return dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {}; } catch { return {}; } })();
+  const [selectedLayout, setSelectedLayout] = useState<ListingsLayout>((currentDispOpts.listingsLayout ?? '4') as ListingsLayout);
+  const [savingLayout, setSavingLayout] = useState(false);
+
+  const saveLayout = async (layout: ListingsLayout) => {
+    setSavingLayout(true);
+    try {
+      const newOpts = JSON.stringify({ ...currentDispOpts, listingsLayout: layout });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
+      await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      toast({ title: 'Mise en page enregistrée ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingLayout(false);
+  };
 
   const { data: pages = [], isLoading } = useQuery<any[]>({
     queryKey: ['myDealerPages'],
@@ -1636,28 +1665,65 @@ function PagesEditor({ dealerId, onNavigate }: { dealerId: number; onNavigate: (
         <p className="text-sm text-muted-foreground mb-4">Ces pages font partie de votre vitrine. Cliquez pour les voir.</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {SYSTEM_PAGES.map(p => (
-            <div key={p.tab} className="flex items-start justify-between gap-3 p-4 rounded-2xl border border-border bg-card">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold">{p.label}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">{p.desc}</p>
+            <React.Fragment key={p.tab}>
+              <div className={`flex items-start justify-between gap-3 p-4 rounded-2xl border bg-card transition-colors ${editingSystem === p.tab ? 'border-accent/40 sm:col-span-2' : 'border-border'}`}>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold">{p.label}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{p.desc}</p>
+                </div>
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  {(p.editSection || p.inlineEdit) && (
+                    <button
+                      onClick={() => {
+                        if (p.inlineEdit) {
+                          setEditingSystem(editingSystem === p.tab ? null : p.tab);
+                        } else {
+                          onNavigate(p.editSection!);
+                        }
+                      }}
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors focus:outline-none ${editingSystem === p.tab ? 'bg-accent/10 text-accent' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
+                      title="Modifier"
+                    >
+                      <Edit2 className="w-4 h-4" />
+                    </button>
+                  )}
+                  <a href={`/dealers/${dealerId}?tab=${p.tab}`} target="_blank" rel="noopener noreferrer"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                    title="Voir sur la vitrine">
+                    <ExternalLink className="w-4 h-4" />
+                  </a>
+                </div>
               </div>
-              <div className="flex items-center gap-1 flex-shrink-0">
-                {p.editSection && (
-                  <button
-                    onClick={() => onNavigate(p.editSection!)}
-                    className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none"
-                    title="Modifier"
-                  >
-                    <Edit2 className="w-4 h-4" />
-                  </button>
-                )}
-                <a href={`/dealers/${dealerId}?tab=${p.tab}`} target="_blank" rel="noopener noreferrer"
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                  title="Voir sur la vitrine">
-                  <ExternalLink className="w-4 h-4" />
-                </a>
-              </div>
-            </div>
+
+              {/* Annonces inline layout editor */}
+              {p.tab === 'annonces' && editingSystem === 'annonces' && (
+                <div className="sm:col-span-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-4">
+                  <p className="text-sm font-medium">Mise en page des annonces</p>
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                    {LAYOUT_OPTIONS.map(opt => (
+                      <button
+                        key={opt.value}
+                        onClick={() => { setSelectedLayout(opt.value); saveLayout(opt.value); }}
+                        disabled={savingLayout}
+                        className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all focus:outline-none disabled:opacity-50 ${
+                          selectedLayout === opt.value
+                            ? 'border-accent bg-accent/10 text-accent'
+                            : 'border-border bg-card text-muted-foreground hover:border-accent/40 hover:text-foreground'
+                        }`}
+                      >
+                        <div className="w-full">{opt.grid}</div>
+                        <span className="text-[10px] font-medium leading-none text-center">{opt.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {savingLayout && (
+                    <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                      <Loader2 className="w-3 h-3 animate-spin" />Enregistrement…
+                    </p>
+                  )}
+                </div>
+              )}
+            </React.Fragment>
           ))}
         </div>
       </div>
@@ -2016,7 +2082,7 @@ export default function DealerDashboardPage() {
 
           {/* ── PAGES ── */}
           {section === 'pages' && hasDealer && (
-            <PagesEditor dealerId={dealerId!} onNavigate={setSection} />
+            <PagesEditor dealerId={dealerId!} dealer={d} onNavigate={setSection} />
           )}
 
           {/* ── PROFIL ── */}
