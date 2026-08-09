@@ -37,9 +37,9 @@ export default function DealerMap({ lat, lng, label }: DealerMapProps) {
         attributionControl: false,   // removes the © bar entirely
       });
 
-      // CartoDB Positron – clean, no labels, no clutter
+      // Standard OSM tiles – full street detail, attribution control already off
       L.tileLayer(
-        'https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png',
+        'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
         { maxZoom: 19 }
       ).addTo(map);
 
