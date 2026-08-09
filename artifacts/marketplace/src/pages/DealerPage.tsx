@@ -824,27 +824,27 @@ export default function DealerPage() {
                 {whyParagraph || DEFAULT_WHY_ITEMS.map(i => i.title).join(' · ')}
               </p>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
                 {whyChooseUs.map((item, i) => (
-                  <div key={i} className="flex gap-4 p-4 rounded-2xl border border-border bg-background">
-                    <div className="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-xl bg-muted text-accent">
-                      {renderWhyIcon(item.icon || 'Star', 'w-5 h-5')}
+                  <div key={i} className="flex gap-5 p-6 rounded-2xl border border-border bg-background">
+                    <div className="flex-shrink-0 w-14 h-14 flex items-center justify-center rounded-2xl bg-muted text-accent">
+                      {renderWhyIcon(item.icon || 'Star', 'w-7 h-7')}
                     </div>
-                    <div>
+                    <div className="pt-1">
                       <p style={{
-                        fontWeight: whyTitleStyle.bold ? '700' : '400',
+                        fontWeight: whyTitleStyle.bold ? '700' : '600',
                         fontStyle: whyTitleStyle.italic ? 'italic' : 'normal',
                         fontFamily: whyTitleStyle.font || undefined,
-                        fontSize: WHY_SIZE_MAP[whyTitleStyle.size] ?? '0.875rem',
+                        fontSize: WHY_SIZE_MAP[whyTitleStyle.size] ?? '0.9375rem',
                       }}>{item.title}</p>
                       {item.text && <p style={{
                         fontWeight: whyTextStyle.bold ? '700' : '400',
                         fontStyle: whyTextStyle.italic ? 'italic' : 'normal',
                         fontFamily: whyTextStyle.font || undefined,
-                        fontSize: WHY_SIZE_MAP[whyTextStyle.size] ?? '0.75rem',
+                        fontSize: WHY_SIZE_MAP[whyTextStyle.size] ?? '0.8125rem',
                         color: 'var(--muted-foreground)',
-                        marginTop: '0.125rem',
-                        lineHeight: '1.625',
+                        marginTop: '0.3rem',
+                        lineHeight: '1.65',
                       }}>{item.text}</p>}
                     </div>
                   </div>
