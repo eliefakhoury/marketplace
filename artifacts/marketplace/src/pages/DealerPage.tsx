@@ -342,7 +342,7 @@ export default function DealerPage() {
   // backward-compat: old data stored 'carousel' in listingsColumns
   const listingsColumns: string = (disp.listingsColumns && disp.listingsColumns !== 'carousel') ? disp.listingsColumns : '4';
   const listingsRows:    string = disp.listingsRows ?? 'all';
-  const vehiculesColumns: string = disp.vehiculesColumns ?? '3';
+  const vehiculesColumns: string = disp.vehiculesColumns ?? '4';
   const vehiculesRows:   string = disp.vehiculesRows ?? 'all';
   const vehiculesGridClass = (() => {
     switch (vehiculesColumns) {

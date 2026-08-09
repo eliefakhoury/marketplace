@@ -1678,7 +1678,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
   // ── Nos véhicules layout editor ──
   const [vehColumns, setVehColumns] = useState<ListingsColumns>(
-    (currentDispOpts.vehiculesColumns ?? '3') as ListingsColumns
+    (currentDispOpts.vehiculesColumns ?? '4') as ListingsColumns
   );
   const [vehRows, setVehRows] = useState<ListingsRows>(
     (currentDispOpts.vehiculesRows ?? 'all') as ListingsRows
