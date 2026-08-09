@@ -238,13 +238,9 @@ export default function DealerPage() {
   const carouselRef = useRef<HTMLDivElement>(null);
   const carouselPaused = useRef(false);
   useEffect(() => {
-    const listingsColumns: string = (() => {
-      try {
-        const disp = (dealer as any)?.displayOptions ? JSON.parse((dealer as any).displayOptions) : {};
-        return disp.listingsColumns ?? '4';
-      } catch { return '4'; }
-    })();
-    if (listingsColumns !== 'carousel') return;
+    const _d = (() => { try { return (dealer as any)?.displayOptions ? JSON.parse((dealer as any).displayOptions) : {}; } catch { return {}; } })();
+    const isCarouselMode = _d.listingsMode === 'carousel' || _d.listingsColumns === 'carousel';
+    if (!isCarouselMode) return;
     const CARD_WIDTH = 296;
     const id = setInterval(() => {
       const el = carouselRef.current;
@@ -319,8 +315,9 @@ export default function DealerPage() {
     try { return (d as any).displayOptions ? { ...def, ...JSON.parse((d as any).displayOptions) } : def; } catch { return def; }
   })();
 
-  const listingsColumns: string  = disp.listingsColumns ?? '4';
-  const listingsRows:    string  = disp.listingsRows    ?? 'all';
+  // backward-compat: old data stored 'carousel' in listingsColumns
+  const listingsColumns: string = (disp.listingsColumns && disp.listingsColumns !== 'carousel') ? disp.listingsColumns : '4';
+  const listingsRows:    string = disp.listingsRows ?? 'all';
   const DEFAULT_WHY_ITEMS = [
     { icon: 'ShieldCheck', title: 'Véhicules vérifiés',    text: 'Tous nos véhicules sont inspectés avant mise en vente.' },
     { icon: 'CreditCard',  title: 'Financement disponible', text: 'Des solutions adaptées à chaque budget.' },
@@ -337,7 +334,7 @@ export default function DealerPage() {
   const bottomSections: ('avis' | 'horaires')[] = Array.isArray(disp.bottomSections)
     ? disp.bottomSections
     : disp.bottomSection ? [disp.bottomSection] : ['avis'];
-  const isCarousel = listingsColumns === 'carousel';
+  const isCarousel = disp.listingsMode === 'carousel' || disp.listingsColumns === 'carousel';
   const listingsGridClass = (() => {
     switch (listingsColumns) {
       case '1': return 'grid grid-cols-1 gap-4';
@@ -346,7 +343,7 @@ export default function DealerPage() {
       default:  return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4';
     }
   })();
-  const colCount = listingsColumns === 'carousel' ? 4 : Number(listingsColumns) || 4;
+  const colCount = Number(listingsColumns) || 4;
   const listingsLimit = listingsRows === '1' ? colCount : listingsRows === '2' ? colCount * 2 : null;
 
   // Brand colors — fall back to CSS accent var when not set

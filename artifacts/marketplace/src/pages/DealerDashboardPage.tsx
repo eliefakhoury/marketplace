@@ -1591,15 +1591,20 @@ function ColorThemePicker({
 
 // ── Pages editor ──────────────────────────────────────────────────────────────
 
-type ListingsColumns = '1' | '2' | '3' | '4' | 'carousel';
+type ListingsColumns = '1' | '2' | '3' | '4';
+type ListingsMode    = 'grid' | 'carousel';
 type ListingsRows    = 'all' | '1' | '2';
 
 const COLUMN_OPTIONS: { value: ListingsColumns; label: string; preview: React.ReactNode }[] = [
-  { value: '1',        label: '1 col.',     preview: <div className="grid grid-cols-1 gap-0.5 w-full">{[0].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
-  { value: '2',        label: '2 col.',     preview: <div className="grid grid-cols-2 gap-0.5 w-full">{[0,1].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
-  { value: '3',        label: '3 col.',     preview: <div className="grid grid-cols-3 gap-0.5 w-full">{[0,1,2].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
-  { value: '4',        label: '4 col.',     preview: <div className="grid grid-cols-4 gap-0.5 w-full">{[0,1,2,3].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
-  { value: 'carousel', label: 'Carrousel',  preview: <div className="flex gap-0.5 w-full items-center"><div className="w-2 h-3 rounded-sm bg-current opacity-40 flex-shrink-0" /><div className="flex-1 h-4 rounded-sm bg-current opacity-80" /><div className="w-2 h-3 rounded-sm bg-current opacity-40 flex-shrink-0" /><ChevronRight className="w-2.5 h-2.5 flex-shrink-0 ml-0.5" style={{opacity:0.6}} /></div> },
+  { value: '1', label: '1 col.', preview: <div className="grid grid-cols-1 gap-0.5 w-full">{[0].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
+  { value: '2', label: '2 col.', preview: <div className="grid grid-cols-2 gap-0.5 w-full">{[0,1].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
+  { value: '3', label: '3 col.', preview: <div className="grid grid-cols-3 gap-0.5 w-full">{[0,1,2].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
+  { value: '4', label: '4 col.', preview: <div className="grid grid-cols-4 gap-0.5 w-full">{[0,1,2,3].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
+];
+
+const MODE_OPTIONS: { value: ListingsMode; label: string; preview: React.ReactNode }[] = [
+  { value: 'grid',     label: 'Grille',    preview: <div className="grid grid-cols-3 gap-0.5 w-full">{[0,1,2].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
+  { value: 'carousel', label: 'Carrousel', preview: <div className="flex gap-0.5 w-full items-center"><div className="w-2 h-3 rounded-sm bg-current opacity-40 flex-shrink-0" /><div className="flex-1 h-4 rounded-sm bg-current opacity-80" /><div className="w-2 h-3 rounded-sm bg-current opacity-40 flex-shrink-0" /><ChevronRight className="w-2.5 h-2.5 flex-shrink-0 ml-0.5" style={{opacity:0.6}} /></div> },
 ];
 
 const ROW_OPTIONS: { value: ListingsRows; label: string }[] = [
@@ -1628,8 +1633,15 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   // ── Annonces layout editor ──
   const [editingSystem, setEditingSystem] = useState<string | null>(null);
   const currentDispOpts = (() => { try { return dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {}; } catch { return {}; } })();
-  const [selectedColumns, setSelectedColumns] = useState<ListingsColumns>((currentDispOpts.listingsColumns ?? '4') as ListingsColumns);
-  const [selectedRows,    setSelectedRows]    = useState<ListingsRows>((currentDispOpts.listingsRows ?? 'all') as ListingsRows);
+  // backward-compat: old data stored 'carousel' in listingsColumns
+  const _rawCols = currentDispOpts.listingsColumns;
+  const [selectedColumns, setSelectedColumns] = useState<ListingsColumns>(
+    (_rawCols && _rawCols !== 'carousel' ? _rawCols : '4') as ListingsColumns
+  );
+  const [selectedMode, setSelectedMode] = useState<ListingsMode>(
+    currentDispOpts.listingsMode ?? (_rawCols === 'carousel' ? 'carousel' : 'grid')
+  );
+  const [selectedRows, setSelectedRows] = useState<ListingsRows>((currentDispOpts.listingsRows ?? 'all') as ListingsRows);
   const [savingLayout, setSavingLayout] = useState(false);
 
   // ── À propos inline editor ──
@@ -1699,10 +1711,10 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
   const getLatestDispOpts = () => { try { return dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {}; } catch { return {}; } };
 
-  const saveLayoutOptions = async (cols: ListingsColumns, rows: ListingsRows) => {
+  const saveLayoutOptions = async (cols: ListingsColumns, mode: ListingsMode, rows: ListingsRows) => {
     setSavingLayout(true);
     try {
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), listingsColumns: cols, listingsRows: rows });
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), listingsColumns: cols, listingsMode: mode, listingsRows: rows });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
       await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
@@ -1915,7 +1927,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       {COLUMN_OPTIONS.map(opt => (
                         <button
                           key={opt.value}
-                          onClick={() => { setSelectedColumns(opt.value); saveLayoutOptions(opt.value, selectedRows); }}
+                          onClick={() => { setSelectedColumns(opt.value); saveLayoutOptions(opt.value, selectedMode, selectedRows); }}
                           disabled={savingLayout}
                           className={`flex flex-col items-center gap-1.5 p-3 w-20 rounded-xl border-2 transition-all focus:outline-none disabled:opacity-50 ${
                             selectedColumns === opt.value
@@ -1930,15 +1942,37 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     </div>
                   </div>
 
+                  {/* Mode — Grille vs Carrousel */}
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-2">Affichage</p>
+                    <div className="flex gap-2">
+                      {MODE_OPTIONS.map(opt => (
+                        <button
+                          key={opt.value}
+                          onClick={() => { setSelectedMode(opt.value); saveLayoutOptions(selectedColumns, opt.value, selectedRows); }}
+                          disabled={savingLayout}
+                          className={`flex flex-col items-center gap-1.5 p-3 w-24 rounded-xl border-2 transition-all focus:outline-none disabled:opacity-50 ${
+                            selectedMode === opt.value
+                              ? 'border-accent bg-accent/10 text-accent'
+                              : 'border-border bg-card text-muted-foreground hover:border-accent/40 hover:text-foreground'
+                          }`}
+                        >
+                          <div className="w-full">{opt.preview}</div>
+                          <span className="text-[10px] font-medium leading-none">{opt.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   {/* Rows — hidden when carousel */}
-                  {selectedColumns !== 'carousel' && (
+                  {selectedMode !== 'carousel' && (
                     <div>
                       <p className="text-xs text-muted-foreground mb-2">Lignes visibles</p>
                       <div className="flex gap-2">
                         {ROW_OPTIONS.map(opt => (
                           <button
                             key={opt.value}
-                            onClick={() => { setSelectedRows(opt.value); saveLayoutOptions(selectedColumns, opt.value); }}
+                            onClick={() => { setSelectedRows(opt.value); saveLayoutOptions(selectedColumns, selectedMode, opt.value); }}
                             disabled={savingLayout}
                             className={`px-4 py-2 rounded-xl border-2 text-sm font-medium transition-all focus:outline-none disabled:opacity-50 ${
                               selectedRows === opt.value
