@@ -17,6 +17,7 @@ export const dealersTable = pgTable("dealers", {
   phone:             text("phone"),
   email:             text("email"),
   licenseNumber:     text("license_number"),
+  openingHours:      text("opening_hours"),
   status:            dealerStatusEnum("status").notNull().default("pending"),
   plan:              dealerPlanEnum("plan").notNull().default("basic"),
   isFeatured:        boolean("is_featured").notNull().default(false),

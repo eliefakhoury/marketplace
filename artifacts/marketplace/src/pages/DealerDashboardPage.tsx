@@ -739,6 +739,9 @@ export default function DealerDashboardPage() {
                 <EditableField label="Téléphone" value={d?.phone} placeholder="Ex : +225 07 00 00 00 00" icon={Phone} onSave={v => save('phone', v)} />
                 <EditableField label="Email" value={d?.email} placeholder="Ex : contact@maconcession.ci" icon={Mail} onSave={v => save('email', v)} />
                 <EditableField label="Numéro de licence" value={d?.licenseNumber} placeholder="Numéro de licence professionnelle" icon={FileText} onSave={v => save('licenseNumber', v)} />
+                <div className="sm:col-span-2">
+                  <EditableField label="Horaires d'ouverture" value={d?.openingHours} placeholder="Ex : Lun–Sam 8h–18h, Dim fermé" icon={Clock} onSave={v => save('openingHours', v)} />
+                </div>
               </div>
             </div>
           )}

@@ -1061,6 +1061,7 @@ export const UpdateDealerBody = zod.object({
   "phone": zod.string().optional(),
   "email": zod.string().optional(),
   "licenseNumber": zod.string().optional(),
+  "openingHours": zod.string().optional(),
   "notifyNewListings": zod.boolean().optional(),
   "notifyRadiusKm": zod.number().nullish()
 })

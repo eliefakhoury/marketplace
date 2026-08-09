@@ -290,7 +290,7 @@ export default function DealerPage() {
         {/* Contact */}
         {tab === 'contact' && (
           <div className="space-y-4">
-            {(d.phone || d.email || d.address || d.city || d.licenseNumber) ? (
+            {(d.phone || d.email || d.address || d.city || d.licenseNumber || d.openingHours) ? (
               <div className="bg-card border border-border rounded-2xl divide-y divide-border overflow-hidden">
                 {d.phone && (
                   <a href={`tel:${d.phone}`} className="flex items-center gap-4 px-6 py-4 hover:bg-muted/40 transition-colors">
@@ -324,6 +324,17 @@ export default function DealerPage() {
                       <p className="font-medium text-foreground">
                         {[d.address, d.city].filter(Boolean).join(', ')}
                       </p>
+                    </div>
+                  </div>
+                )}
+                {d.openingHours && (
+                  <div className="flex items-center gap-4 px-6 py-4">
+                    <div className="w-9 h-9 rounded-full bg-purple-50 flex items-center justify-center flex-shrink-0">
+                      <Clock className="w-4 h-4 text-purple-600" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Horaires d'ouverture</p>
+                      <p className="font-medium text-foreground">{d.openingHours}</p>
                     </div>
                   </div>
                 )}
