@@ -2520,12 +2520,13 @@ export default function DealerDashboardPage() {
                 <EditableField label="Email" value={d?.email} placeholder="Ex : contact@maconcession.ci" icon={Mail} onSave={v => save('email', v)} />
                 <EditableField label="Numéro de licence" value={d?.licenseNumber} placeholder="Numéro de licence professionnelle" icon={FileText} onSave={v => save('licenseNumber', v)} />
                 <LocationPicker
-                  initialLat={currentDispOpts.mapLat ?? null}
-                  initialLng={currentDispOpts.mapLng ?? null}
+                  initialLat={(() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).mapLat ?? null : null; } catch { return null; } })()}
+                  initialLng={(() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).mapLng ?? null : null; } catch { return null; } })()}
                   address={d?.address}
                   city={d?.city}
                   onConfirm={async (lat, lng) => {
-                    const newOpts = JSON.stringify({ ...getLatestDispOpts(), mapLat: lat, mapLng: lng });
+                    const curOpts = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    const newOpts = JSON.stringify({ ...curOpts, mapLat: lat, mapLng: lng });
                     await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
                     await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
                     toast({ title: 'Position enregistrée ✓' });
