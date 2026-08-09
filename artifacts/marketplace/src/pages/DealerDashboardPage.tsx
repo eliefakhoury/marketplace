@@ -210,9 +210,11 @@ function CoverUploader({
   const [activeIdx, setActiveIdx] = useState(0);
   const changeActive = (idx: number) => { setActiveIdx(idx); onActiveChange?.(idx); };
   const [heroTexts, setHeroTexts] = useState<(HeroTextConfig | null)[]>(() => parseHeroArr(heroText));
+  const [localDisplayMode, setLocalDisplayMode] = useState<'slider' | 'random'>(coverDisplayMode ?? 'slider');
 
-  // Sync heroTexts when prop changes (e.g. after a save invalidates the query)
+  // Sync heroTexts and localDisplayMode when props change (e.g. after a save invalidates the query)
   useEffect(() => { setHeroTexts(parseHeroArr(heroText)); }, [heroText]);
+  useEffect(() => { setLocalDisplayMode(coverDisplayMode ?? 'slider'); }, [coverDisplayMode]);
 
   // Normalise: prefer coverPhotos array, fall back to legacy coverUrl
   const photos: string[] = (coverPhotos && coverPhotos.length > 0)
@@ -435,9 +437,9 @@ function CoverUploader({
             <button
               key={opt.value}
               type="button"
-              onClick={async () => { await onSaveDisplayMode?.(opt.value); }}
+              onClick={async () => { setLocalDisplayMode(opt.value); await onSaveDisplayMode?.(opt.value); }}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${
-                (coverDisplayMode ?? 'slider') === opt.value
+                localDisplayMode === opt.value
                   ? 'bg-accent text-accent-foreground border-accent'
                   : 'border-border text-muted-foreground hover:bg-muted'
               }`}
