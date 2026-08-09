@@ -183,7 +183,7 @@ export default function ListingCard({ listing, hideSave = false }: ListingCardPr
                 ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 : <MessageCircle className="w-3.5 h-3.5" />
               }
-              Contacter le vendeur
+              {(listing as any).dealerId ? 'Nous écrire' : 'Contacter le vendeur'}
             </Button>
           ) : (
             <Button
