@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams } from 'wouter';
+import { useParams, useSearch } from 'wouter';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useGetDealer, useGetDealerListings, useGetDealerStats, customFetch } from '@workspace/api-client-react';
 import ListingCard from '@/components/ListingCard';
@@ -160,7 +160,9 @@ type Tab = 'annonces' | 'apropos' | 'contact' | 'avis';
 export default function DealerPage() {
   const { id } = useParams<{ id: string }>();
   const dealerId = Number(id);
-  const [tab, setTab] = useState<Tab>('annonces');
+  const search = useSearch();
+  const initialTab = (['annonces','apropos','contact','avis'].includes(new URLSearchParams(search).get('tab') ?? '') ? new URLSearchParams(search).get('tab') : 'annonces') as Tab;
+  const [tab, setTab] = useState<Tab>(initialTab);
   const { user } = useAuth();
   const qc = useQueryClient();
 

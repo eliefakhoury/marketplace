@@ -1022,16 +1022,19 @@ function CtaEditor({
               />
             </div>
             <div>
-              <p className="text-xs text-muted-foreground font-medium mb-1.5">Lien de destination</p>
-              <Input
+              <p className="text-xs text-muted-foreground font-medium mb-1.5">Page de destination</p>
+              <select
                 value={url}
                 onChange={e => setUrl(e.target.value)}
-                placeholder="Ex : /nos-vehicules ou https://..."
-                className="max-w-sm"
-              />
-              <p className="text-xs text-muted-foreground mt-1 opacity-70">
-                Chemin relatif (ex : <code>/dealers/2</code>) ou URL complète.
-              </p>
+                className="w-full max-w-sm text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="">— Choisir une page —</option>
+                <option value={`/dealers/${dealerId}`}>Vitrine principale</option>
+                <option value={`/dealers/${dealerId}?tab=annonces`}>Annonces</option>
+                <option value={`/dealers/${dealerId}?tab=apropos`}>À propos</option>
+                <option value={`/dealers/${dealerId}?tab=contact`}>Contact</option>
+                <option value={`/dealers/${dealerId}?tab=avis`}>Avis</option>
+              </select>
             </div>
           </div>
 
