@@ -3561,8 +3561,9 @@ export default function DealerDashboardPage() {
 
   const save = async (field: string, value: string) => {
     if (!dealerId) return;
-    await update.mutateAsync({ dealerId, data: { [field]: value || null } });
-    await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+    const updated = await update.mutateAsync({ dealerId, data: { [field]: value || null } });
+    qc.setQueryData(['/api/dealers/my'], updated);
+    qc.setQueryData([`/api/dealers/${dealerId}`], updated);
     toast({ title: 'Profil mis à jour ✓' });
   };
 
@@ -3908,9 +3909,9 @@ export default function DealerDashboardPage() {
                     const body: Record<string, unknown> = { displayOptions: newOpts };
                     if (resolvedAddress) body.address = resolvedAddress;
                     if (resolvedCity)    body.city    = resolvedCity;
-                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify(body) });
-                    await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
-                    await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                    const updated = await update.mutateAsync({ dealerId: dealerId!, data: body as any });
+                    qc.setQueryData(['/api/dealers/my'], updated);
+                    qc.setQueryData([`/api/dealers/${dealerId}`], updated);
                     toast({ title: 'Position enregistrée ✓' });
                   }}
                 />
