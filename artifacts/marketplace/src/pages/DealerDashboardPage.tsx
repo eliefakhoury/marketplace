@@ -19,6 +19,7 @@ import {
   ChevronLeft, Camera, Loader2, Building2, MapPin, Phone, Mail, FileText,
   ExternalLink, Settings2, Zap, ZapOff, Tag, TrendingDown, RotateCcw,
   CheckCircle, Clock, Eye, BarChart2, Edit2, Check, X,
+  Image, User, LayoutDashboard, Car, ShieldCheck,
 } from 'lucide-react';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -535,6 +536,18 @@ function ListingFeesEditor() {
   );
 }
 
+// ── Sidebar nav items ─────────────────────────────────────────────────────────
+
+type Section = 'vitrine' | 'profil' | 'stats' | 'annonces' | 'admin';
+
+const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean }[] = [
+  { id: 'vitrine',   label: 'Vitrine',        icon: Image },
+  { id: 'profil',    label: 'Profil',          icon: User },
+  { id: 'stats',     label: 'Statistiques',    icon: BarChart2 },
+  { id: 'annonces',  label: 'Annonces',        icon: Car },
+  { id: 'admin',     label: 'Administration',  icon: ShieldCheck, adminOnly: true },
+];
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function DealerDashboardPage() {
@@ -543,26 +556,22 @@ export default function DealerDashboardPage() {
   const { toast } = useToast();
   const update = useUpdateDealer();
   const qc = useQueryClient();
+  const [section, setSection] = useState<Section>('vitrine');
 
   const { data: dealer, isLoading } = useGetMyDealer();
   const dealerId = (dealer as any)?.id as number | undefined;
-  const { data: stats } = useGetDealerStats(dealerId!, {
-    query: { enabled: !!dealerId },
-  });
+  const { data: stats } = useGetDealerStats(dealerId!, { query: { enabled: !!dealerId } });
 
   const isAdmin  = user?.role === 'admin';
   const hasDealer = !!dealer;
 
   const save = async (field: string, value: string) => {
     if (!dealerId) return;
-    await update.mutateAsync(
-      { dealerId, data: { [field]: value || null } },
-    );
+    await update.mutateAsync({ dealerId, data: { [field]: value || null } });
     await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
     toast({ title: 'Profil mis à jour ✓' });
   };
 
-  // Loading state
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
@@ -571,7 +580,6 @@ export default function DealerDashboardPage() {
     );
   }
 
-  // Access denied — not a dealer and not admin
   if (!hasDealer && !isAdmin) {
     return (
       <div className="container mx-auto px-4 py-16 text-center">
@@ -584,13 +592,14 @@ export default function DealerDashboardPage() {
   }
 
   const d = dealer as any;
+  const visibleNav = NAV_ITEMS.filter(n => !n.adminOnly || isAdmin);
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background flex flex-col">
 
       {/* ── Top bar ── */}
-      <div className="bg-[#040e24] text-white">
-        <div className="max-w-[1200px] mx-auto px-4 py-3 flex items-center gap-3">
+      <div className="bg-[#040e24] text-white flex-shrink-0">
+        <div className="max-w-[1400px] mx-auto px-4 py-3 flex items-center gap-3">
           <button
             onClick={() => window.history.back()}
             className="p-1.5 rounded-lg hover:bg-white/10 transition-colors focus:outline-none"
@@ -598,6 +607,12 @@ export default function DealerDashboardPage() {
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
+          <div className="w-8 h-8 rounded-lg bg-white/10 overflow-hidden flex-shrink-0 flex items-center justify-center text-white font-bold text-xs">
+            {d?.logoUrl
+              ? <img src={d.logoUrl} alt="" className="w-full h-full object-cover" />
+              : d?.name?.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2) ?? 'C'
+            }
+          </div>
           <div className="flex-1 min-w-0">
             <h1 className="font-semibold text-sm leading-tight">Espace concessionnaire</h1>
             {d?.name && <p className="text-xs text-white/60 truncate">{d.name}</p>}
@@ -607,191 +622,228 @@ export default function DealerDashboardPage() {
               href={`/dealers/${dealerId}`}
               target="_blank"
               rel="noreferrer"
-              className="flex items-center gap-1.5 text-xs text-white/70 hover:text-white transition-colors"
+              className="flex items-center gap-1.5 text-xs text-white/70 hover:text-white transition-colors flex-shrink-0"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              Voir ma vitrine
+              <span className="hidden sm:inline">Voir ma vitrine</span>
             </a>
           )}
         </div>
       </div>
 
-      <div className="max-w-[1200px] mx-auto pb-16">
+      {/* ── Body: sidebar + content ── */}
+      <div className="flex flex-1 max-w-[1400px] mx-auto w-full">
 
-        {/* ── Dealer storefront section ── */}
-        {hasDealer && (
-          <>
-            {/* Cover photo */}
-            <div className="px-4 sm:px-6 pt-6">
-              <CoverUploader dealerId={dealerId!} coverPhotos={d?.coverPhotos} coverUrl={d?.coverUrl} />
+        {/* ── Sidebar ── */}
+        <aside className="hidden md:flex flex-col w-56 flex-shrink-0 bg-[#040e24] min-h-full">
+          <nav className="flex flex-col gap-0.5 p-3 pt-6">
+            {visibleNav.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                onClick={() => setSection(id)}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
+                  section === id
+                    ? 'bg-white/15 text-white'
+                    : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                }`}
+              >
+                <Icon className="w-4 h-4 flex-shrink-0" />
+                {label}
+              </button>
+            ))}
+          </nav>
+
+          {/* Bottom: vitrine link */}
+          {d && (
+            <div className="mt-auto p-3 pb-6">
+              <a
+                href={`/dealers/${dealerId}`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs text-white/40 hover:text-white/70 hover:bg-white/5 transition-colors"
+              >
+                <ExternalLink className="w-3.5 h-3.5 flex-shrink-0" />
+                Voir la vitrine publique
+              </a>
             </div>
+          )}
+        </aside>
 
-            {/* Logo + name row */}
-            <div className="px-4 sm:px-6">
-              <div className="flex items-end gap-4 -mt-10 mb-6">
-                <LogoUploader dealerId={dealerId!} logoUrl={d?.logoUrl} name={d?.name ?? 'C'} />
-                <div className="flex-1 min-w-0 pb-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-xl font-bold text-foreground truncate">{d?.name}</h2>
+        {/* ── Mobile tab bar ── */}
+        <div className="md:hidden flex overflow-x-auto bg-[#040e24] border-b border-white/10 flex-shrink-0 w-full">
+          {visibleNav.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              onClick={() => setSection(id)}
+              className={`flex flex-col items-center gap-1 px-4 py-2.5 text-[10px] font-medium flex-shrink-0 transition-colors focus:outline-none border-b-2 ${
+                section === id
+                  ? 'text-white border-accent'
+                  : 'text-white/45 border-transparent hover:text-white/70'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {/* ── Content panel ── */}
+        <main className="flex-1 min-w-0 p-6 md:p-8 space-y-6">
+
+          {/* ── VITRINE ── */}
+          {section === 'vitrine' && hasDealer && (
+            <div className="space-y-8">
+              <div>
+                <h2 className="text-lg font-bold mb-1">Photos de couverture</h2>
+                <p className="text-sm text-muted-foreground mb-4">Ajoutez jusqu'à 5 photos. Elles s'affichent en carousel sur votre vitrine publique.</p>
+                <CoverUploader dealerId={dealerId!} coverPhotos={d?.coverPhotos} coverUrl={d?.coverUrl} />
+              </div>
+
+              <div>
+                <h2 className="text-lg font-bold mb-1">Logo</h2>
+                <p className="text-sm text-muted-foreground mb-4">Votre logo apparaît sur votre vitrine et sur chacune de vos annonces.</p>
+                <div className="flex items-center gap-4">
+                  <LogoUploader dealerId={dealerId!} logoUrl={d?.logoUrl} name={d?.name ?? 'C'} />
+                  <div>
+                    <p className="text-sm font-medium">{d?.name}</p>
                     {d?.status === 'approved' && (
-                      <span className="flex items-center gap-1 text-xs font-medium text-green-700 bg-green-100 px-2 py-0.5 rounded-full">
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700 bg-green-100 px-2 py-0.5 rounded-full mt-1">
                         <CheckCircle className="w-3 h-3" />Approuvé
                       </span>
                     )}
-                    {d?.status === 'pending' && (
-                      <span className="flex items-center gap-1 text-xs font-medium text-yellow-700 bg-yellow-100 px-2 py-0.5 rounded-full">
-                        <Clock className="w-3 h-3" />En attente
-                      </span>
-                    )}
                     {d?.plan === 'premium' && (
-                      <span className="text-xs font-semibold text-accent bg-accent/10 px-2 py-0.5 rounded-full">Premium</span>
+                      <span className="ml-1 inline-block text-xs font-semibold text-accent bg-accent/10 px-2 py-0.5 rounded-full">Premium</span>
                     )}
                   </div>
-                  {d?.city && (
-                    <p className="text-sm text-muted-foreground flex items-center gap-1 mt-0.5">
-                      <MapPin className="w-3 h-3" />{d.city}
-                    </p>
-                  )}
                 </div>
               </div>
+            </div>
+          )}
 
-              {/* ── Stats bar ── */}
-              {stats && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+          {/* ── PROFIL ── */}
+          {section === 'profil' && hasDealer && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-bold mb-1">Informations de la concession</h2>
+                <p className="text-sm text-muted-foreground">Cliquez sur un champ pour le modifier. Les acheteurs voient ces informations sur votre vitrine.</p>
+              </div>
+              <div className="bg-card border border-border rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="sm:col-span-2">
+                  <EditableField label="Nom de la concession" value={d?.name} placeholder="Nom de votre concession" icon={Building2} onSave={v => save('name', v)} />
+                </div>
+                <div className="sm:col-span-2">
+                  <EditableField label="Description" value={d?.description} placeholder="Décrivez votre concession (spécialités, années d'expérience, services…)" multiline icon={FileText} onSave={v => save('description', v)} />
+                </div>
+                <EditableField label="Ville" value={d?.city} placeholder="Ex : Abidjan" icon={MapPin} onSave={v => save('city', v)} />
+                <EditableField label="Adresse" value={d?.address} placeholder="Ex : Rue des Jardins, Zone 4" icon={MapPin} onSave={v => save('address', v)} />
+                <EditableField label="Téléphone" value={d?.phone} placeholder="Ex : +225 07 00 00 00 00" icon={Phone} onSave={v => save('phone', v)} />
+                <EditableField label="Email" value={d?.email} placeholder="Ex : contact@maconcession.ci" icon={Mail} onSave={v => save('email', v)} />
+                <EditableField label="Numéro de licence" value={d?.licenseNumber} placeholder="Numéro de licence professionnelle" icon={FileText} onSave={v => save('licenseNumber', v)} />
+              </div>
+            </div>
+          )}
+
+          {/* ── STATS ── */}
+          {section === 'stats' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-bold mb-1">Statistiques</h2>
+                <p className="text-sm text-muted-foreground">Performance de votre vitrine en temps réel.</p>
+              </div>
+              {stats ? (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   {[
                     { label: 'Annonces actives', value: (stats as any).liveListings ?? 0, color: 'text-green-600', bg: 'bg-green-50', icon: CheckCircle },
                     { label: 'En attente', value: (stats as any).pendingListings ?? 0, color: 'text-yellow-600', bg: 'bg-yellow-50', icon: Clock },
                     { label: 'Total annonces', value: (stats as any).totalListings ?? 0, color: 'text-blue-600', bg: 'bg-blue-50', icon: BarChart2 },
                     { label: 'Vues totales', value: (stats as any).totalViews ?? 0, color: 'text-purple-600', bg: 'bg-purple-50', icon: Eye },
                   ].map(({ label, value, color, bg, icon: Icon }) => (
-                    <div key={label} className={`${bg} rounded-xl p-3.5`}>
-                      <Icon className={`w-4 h-4 ${color} mb-1.5`} />
-                      <p className={`text-2xl font-bold ${color}`}>{value.toLocaleString('fr-FR')}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
+                    <div key={label} className={`${bg} rounded-2xl p-5`}>
+                      <Icon className={`w-5 h-5 ${color} mb-3`} />
+                      <p className={`text-3xl font-bold ${color}`}>{value.toLocaleString('fr-FR')}</p>
+                      <p className="text-xs text-muted-foreground mt-1">{label}</p>
                     </div>
                   ))}
                 </div>
+              ) : (
+                <div className="text-sm text-muted-foreground">Chargement…</div>
               )}
+            </div>
+          )}
 
-              {/* ── Profile editor ── */}
-              <div className="bg-card border border-border rounded-2xl overflow-hidden mb-4">
-                <div className="px-5 py-4 border-b flex items-center gap-2.5">
-                  <Edit2 className="w-4 h-4 text-muted-foreground" />
-                  <div>
-                    <h3 className="font-semibold text-sm">Informations de la concession</h3>
-                    <p className="text-xs text-muted-foreground">Cliquez sur un champ pour le modifier. Les acheteurs voient ces informations sur votre vitrine.</p>
-                  </div>
-                </div>
-                <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="sm:col-span-2">
-                    <EditableField
-                      label="Nom de la concession"
-                      value={d?.name}
-                      placeholder="Nom de votre concession"
-                      icon={Building2}
-                      onSave={v => save('name', v)}
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <EditableField
-                      label="Description"
-                      value={d?.description}
-                      placeholder="Décrivez votre concession (spécialités, années d'expérience, services…)"
-                      multiline
-                      icon={FileText}
-                      onSave={v => save('description', v)}
-                    />
-                  </div>
-                  <EditableField
-                    label="Ville"
-                    value={d?.city}
-                    placeholder="Ex : Abidjan"
-                    icon={MapPin}
-                    onSave={v => save('city', v)}
-                  />
-                  <EditableField
-                    label="Adresse"
-                    value={d?.address}
-                    placeholder="Ex : Rue des Jardins, Zone 4"
-                    icon={MapPin}
-                    onSave={v => save('address', v)}
-                  />
-                  <EditableField
-                    label="Téléphone"
-                    value={d?.phone}
-                    placeholder="Ex : +225 07 00 00 00 00"
-                    icon={Phone}
-                    onSave={v => save('phone', v)}
-                  />
-                  <EditableField
-                    label="Email"
-                    value={d?.email}
-                    placeholder="Ex : contact@maconcession.ci"
-                    icon={Mail}
-                    onSave={v => save('email', v)}
-                  />
-                  <EditableField
-                    label="Numéro de licence"
-                    value={d?.licenseNumber}
-                    placeholder="Numéro de licence professionnelle"
-                    icon={FileText}
-                    onSave={v => save('licenseNumber', v)}
-                  />
-                </div>
+          {/* ── ANNONCES ── */}
+          {section === 'annonces' && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-bold mb-1">Annonces</h2>
+                <p className="text-sm text-muted-foreground">Gérez vos véhicules en vente et consultez les offres de la place de marché.</p>
               </div>
-
-              {/* ── Quick actions ── */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <button
+                  onClick={() => setLocation('/sell')}
+                  className="flex items-center gap-4 bg-accent/5 border border-accent/30 rounded-2xl px-5 py-4 hover:bg-accent/10 transition-colors text-left focus:outline-none"
+                >
+                  <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center flex-shrink-0">
+                    <Car className="w-5 h-5 text-accent" />
+                  </div>
+                  <div>
+                    <p className="font-semibold text-sm">Déposer une annonce</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Mettre un véhicule en vente</p>
+                  </div>
+                </button>
                 <button
                   onClick={() => setLocation('/dealer/marketplace')}
-                  className="flex items-center gap-3 bg-accent/5 border border-accent/30 rounded-xl px-4 py-3.5 hover:bg-accent/10 transition-colors text-left focus:outline-none"
+                  className="flex items-center gap-4 bg-muted/40 border border-border rounded-2xl px-5 py-4 hover:bg-muted/60 transition-colors text-left focus:outline-none"
                 >
-                  <div className="w-9 h-9 rounded-full bg-accent/10 flex items-center justify-center flex-shrink-0">
-                    <Building2 className="w-5 h-5 text-accent" />
+                  <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                    <Building2 className="w-5 h-5 text-muted-foreground" />
                   </div>
                   <div>
                     <p className="font-semibold text-sm">Place de marché</p>
-                    <p className="text-xs text-muted-foreground">Parcourez les véhicules diffusés</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Véhicules diffusés aux concessionnaires</p>
                   </div>
                 </button>
                 <a
                   href={`/dealers/${dealerId}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center gap-3 bg-muted/40 border border-border rounded-xl px-4 py-3.5 hover:bg-muted/60 transition-colors focus:outline-none"
+                  className="flex items-center gap-4 bg-muted/40 border border-border rounded-2xl px-5 py-4 hover:bg-muted/60 transition-colors focus:outline-none"
                 >
-                  <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                  <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
                     <ExternalLink className="w-5 h-5 text-muted-foreground" />
                   </div>
                   <div>
                     <p className="font-semibold text-sm">Voir ma vitrine publique</p>
-                    <p className="text-xs text-muted-foreground">Ce que les acheteurs voient</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Ce que les acheteurs voient</p>
                   </div>
                 </a>
               </div>
             </div>
-          </>
-        )}
+          )}
 
-        {/* ── Admin: listing fees section ── */}
-        {isAdmin && (
-          <div className={`${hasDealer ? 'px-4 sm:px-6' : 'px-4 sm:px-6 pt-8'}`}>
-            <section className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
-              <div className="px-6 py-4 border-b flex items-center gap-3">
-                <Settings2 className="w-5 h-5 text-muted-foreground" />
-                <div>
-                  <h2 className="font-semibold text-foreground">Tarifs de publication</h2>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Gérez les frais par durée et lancez des offres promotionnelles.
-                  </p>
+          {/* ── ADMIN ── */}
+          {section === 'admin' && isAdmin && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-bold mb-1">Administration</h2>
+                <p className="text-sm text-muted-foreground">Outils réservés aux administrateurs de la plateforme.</p>
+              </div>
+              <section className="bg-card border border-border rounded-2xl overflow-hidden">
+                <div className="px-6 py-4 border-b flex items-center gap-3">
+                  <Settings2 className="w-5 h-5 text-muted-foreground" />
+                  <div>
+                    <h3 className="font-semibold text-foreground">Tarifs de publication</h3>
+                    <p className="text-xs text-muted-foreground mt-0.5">Gérez les frais par durée et lancez des offres promotionnelles.</p>
+                  </div>
                 </div>
-              </div>
-              <div className="p-6">
-                <ListingFeesEditor />
-              </div>
-            </section>
-          </div>
-        )}
+                <div className="p-6">
+                  <ListingFeesEditor />
+                </div>
+              </section>
+            </div>
+          )}
+
+        </main>
       </div>
     </div>
   );
