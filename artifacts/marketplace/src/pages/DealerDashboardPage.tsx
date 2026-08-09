@@ -2595,6 +2595,35 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
 
+  // ── Storefront labels ──────────────────────────────────────────────────────
+  const parseDispOpts = () => { try { return dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {}; } catch { return {}; } };
+  const storefrontLabels: string[] = parseDispOpts().storefrontLabels ?? [];
+  const [newLabelText, setNewLabelText] = useState('');
+  const [savingLabels, setSavingLabels] = useState(false);
+
+  const saveLabels = async (labels: string[]) => {
+    setSavingLabels(true);
+    try {
+      const current = parseDispOpts();
+      const newOpts = { ...current, storefrontLabels: labels };
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify(newOpts) }) });
+      qc.setQueryData(['dealer', dealerId], (old: any) => old ? { ...old, displayOptions: JSON.stringify(newOpts) } : old);
+      qc.setQueryData(['myDealer'], (old: any) => old ? { ...old, displayOptions: JSON.stringify(newOpts) } : old);
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingLabels(false);
+  };
+
+  const addLabel = async () => {
+    const t = newLabelText.trim();
+    if (!t || storefrontLabels.includes(t)) return;
+    setNewLabelText('');
+    await saveLabels([...storefrontLabels, t]);
+  };
+
+  const removeLabel = async (label: string) => {
+    await saveLabels(storefrontLabels.filter(l => l !== label));
+  };
+
   return (
     <div className="space-y-8">
       {/* System pages */}
@@ -3335,6 +3364,49 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
       </div>
 
+      {/* Storefront labels */}
+      <div>
+        <div className="mb-4">
+          <h2 className="text-lg font-bold flex items-center gap-2">
+            <Tag className="w-4 h-4 text-muted-foreground" />Labels de vitrine
+          </h2>
+          <p className="text-sm text-muted-foreground mt-0.5">Créez des étiquettes réutilisables pour vos pages offre (ex : Nouveau, Promo, En vedette).</p>
+        </div>
+
+        {/* Existing labels */}
+        {storefrontLabels.length > 0 && (
+          <div className="flex flex-wrap gap-2 mb-3">
+            {storefrontLabels.map(label => (
+              <span key={label} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-accent/10 border border-accent/25 text-sm font-medium text-accent">
+                {label}
+                <button onClick={() => removeLabel(label)} disabled={savingLabels}
+                  className="w-4 h-4 flex items-center justify-center rounded-full hover:bg-accent/20 transition-colors focus:outline-none disabled:opacity-40">
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Add label */}
+        <div className="flex gap-2">
+          <Input
+            value={newLabelText}
+            onChange={e => setNewLabelText(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addLabel(); } }}
+            placeholder="Ex : Nouveau, Promo, -20%, En vedette…"
+            className="text-sm"
+            autoCapitalize="sentences"
+          />
+          <button
+            onClick={addLabel}
+            disabled={savingLabels || !newLabelText.trim() || storefrontLabels.includes(newLabelText.trim())}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent text-accent-foreground text-sm font-medium hover:bg-accent/90 disabled:opacity-40 transition-colors focus:outline-none flex-shrink-0">
+            {savingLabels ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}Ajouter
+          </button>
+        </div>
+      </div>
+
       {/* Custom pages */}
       <div>
         <div className="flex items-center justify-between mb-4">
@@ -3392,8 +3464,33 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
             </div>
             <div>
               <p className="text-xs text-muted-foreground font-medium mb-1.5">Étiquette sur les annonces</p>
-              <Input value={newTagLabel} onChange={e => setNewTagLabel(e.target.value)} placeholder="Ex : Nouveau, Promo, -20%, En vedette…" autoCapitalize="sentences" className="text-sm" />
-              <p className="text-[11px] text-muted-foreground mt-1">Ce texte apparaît en badge sur les véhicules rattachés à cette page.</p>
+              {storefrontLabels.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {storefrontLabels.map(label => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => setNewTagLabel(newTagLabel === label ? '' : label)}
+                      className={`px-3 py-1.5 rounded-full border text-sm font-medium transition-all focus:outline-none ${
+                        newTagLabel === label
+                          ? 'bg-accent text-accent-foreground border-accent'
+                          : 'border-border text-muted-foreground hover:border-accent/50 hover:text-foreground'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground italic py-1">
+                  Aucun label défini. Ajoutez-en dans la section <span className="font-medium not-italic text-foreground">Labels de vitrine</span> ci-dessus.
+                </p>
+              )}
+              {newTagLabel && (
+                <p className="text-[11px] text-muted-foreground mt-1.5">
+                  Étiquette sélectionnée : <span className="font-medium text-accent">{newTagLabel}</span>
+                </p>
+              )}
             </div>
             <div>
               <p className="text-xs text-muted-foreground font-medium mb-1.5">Description <span className="font-normal">(optionnel)</span></p>
