@@ -1816,6 +1816,9 @@ export default function DealerDashboardPage() {
               </div>
               <div className="bg-card border border-border rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div className="sm:col-span-2">
+                  <EditableField label="Nom de la concession" value={d?.name} placeholder="Nom de votre concession" icon={Building2} onSave={v => save('name', v)} />
+                </div>
+                <div className="sm:col-span-2">
                   <EditableField label="À propos de nous" value={d?.description} placeholder="Décrivez votre concession (spécialités, années d'expérience, services…)" multiline icon={FileText} onSave={v => save('description', v)} />
                 </div>
                 <EditableField label="Ville" value={d?.city} placeholder="Ex : Abidjan" icon={MapPin} onSave={v => save('city', v)} />
