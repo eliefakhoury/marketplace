@@ -1117,7 +1117,7 @@ export default function DealerPage() {
                         }
                       }}
                       disabled={startConversation.isPending}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-border bg-muted/50 hover:bg-muted transition-colors disabled:opacity-50 flex-shrink-0"
+                      className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-border bg-muted/50 hover:bg-muted transition-colors disabled:opacity-50 flex-shrink-0"
                     >
                       {startConversation.isPending
                         ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
