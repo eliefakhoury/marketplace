@@ -759,7 +759,7 @@ export default function DealerPage() {
             {disp.showDescription && d.description ? (
               <div className="bg-card border border-border rounded-2xl p-6">
                 <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
-                  <FileText className="w-4 h-4" />Présentation
+                  <FileText className="w-4 h-4" />{disp.descriptionTitle ?? 'À propos'}
                 </h2>
                 <p className={`text-${disp.descriptionSize ?? 'base'} text-gray-700 leading-relaxed`}>{d.description}</p>
               </div>
