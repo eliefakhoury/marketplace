@@ -2544,9 +2544,10 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     queryFn: () => customFetch<any[]>('/api/dealers/my/pages'),
   });
 
-  const [creating, setCreating] = useState(false);
+  const [creatingType, setCreatingType] = useState<'info' | 'tag' | null>(null);
   const [newTitle, setNewTitle] = useState('');
   const [newContent, setNewContent] = useState('');
+  const [newTagLabel, setNewTagLabel] = useState('');
   const [savingNew, setSavingNew] = useState(false);
 
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -2560,9 +2561,15 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     if (!newTitle.trim()) return;
     setSavingNew(true);
     try {
-      await customFetch('/api/dealers/my/pages', { method: 'POST', body: JSON.stringify({ title: newTitle.trim(), content: newContent.trim() || null, slug: slugify(newTitle) }) });
+      let content: string | null = null;
+      if (creatingType === 'tag') {
+        content = JSON.stringify({ __tagPage: true, tagLabel: newTagLabel.trim() || newTitle.trim(), description: newContent.trim() || null });
+      } else {
+        content = newContent.trim() || null;
+      }
+      await customFetch('/api/dealers/my/pages', { method: 'POST', body: JSON.stringify({ title: newTitle.trim(), content, slug: slugify(newTitle) }) });
       await qc.invalidateQueries({ queryKey: ['myDealerPages'] });
-      setCreating(false); setNewTitle(''); setNewContent('');
+      setCreatingType(null); setNewTitle(''); setNewContent(''); setNewTagLabel('');
       toast({ title: 'Page créée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingNew(false);
@@ -3337,20 +3344,27 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
             </h2>
             <p className="text-sm text-muted-foreground mt-0.5">Créez des pages supplémentaires visibles dans les onglets de votre vitrine.</p>
           </div>
-          {!creating && (
-            <button onClick={() => { setCreating(true); setNewTitle(''); setNewContent(''); }}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-accent text-accent-foreground text-sm font-medium hover:bg-accent/90 transition-colors focus:outline-none flex-shrink-0">
-              <Plus className="w-4 h-4" />Ajouter
-            </button>
+          {!creatingType && (
+            <div className="flex gap-2 flex-shrink-0">
+              <button onClick={() => { setCreatingType('info'); setNewTitle(''); setNewContent(''); }}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-card text-sm font-medium hover:bg-muted transition-colors focus:outline-none">
+                <Plus className="w-3.5 h-3.5" />Page d'info
+              </button>
+              <button onClick={() => { setCreatingType('tag'); setNewTitle(''); setNewContent(''); setNewTagLabel(''); }}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-accent text-accent-foreground text-sm font-medium hover:bg-accent/90 transition-colors focus:outline-none">
+                <Plus className="w-3.5 h-3.5" />Page offre
+              </button>
+            </div>
           )}
         </div>
 
         {/* New page form */}
-        {creating && (
+        {creatingType === 'info' && (
           <div className="bg-card border border-accent/30 rounded-2xl p-4 mb-4 space-y-3">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nouvelle page d'information</p>
             <div>
               <p className="text-xs text-muted-foreground font-medium mb-1.5">Titre de la page</p>
-              <Input value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="Ex : Nos services, Financement…" autoFocus autoCapitalize="sentences" className="text-sm" />
+              <Input value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="Ex : Nos services, Financement, Garanties…" autoFocus autoCapitalize="sentences" className="text-sm" />
             </div>
             <div>
               <p className="text-xs text-muted-foreground font-medium mb-1.5">Contenu <span className="font-normal">(optionnel)</span></p>
@@ -3361,7 +3375,36 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                 className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
                 {savingNew ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Créer
               </button>
-              <button onClick={() => setCreating(false)} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
+              <button onClick={() => setCreatingType(null)} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
+            </div>
+          </div>
+        )}
+
+        {creatingType === 'tag' && (
+          <div className="bg-card border border-accent/30 rounded-2xl p-4 mb-4 space-y-3">
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-0.5">Nouvelle page offre</p>
+              <p className="text-xs text-muted-foreground">Crée un onglet spécial sur votre vitrine où les acheteurs voient les annonces marquées avec cette étiquette.</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground font-medium mb-1.5">Nom de la page <span className="font-normal">(onglet affiché)</span></p>
+              <Input value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="Ex : Offre de la semaine, Nouveautés, Promo…" autoFocus autoCapitalize="sentences" className="text-sm" />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground font-medium mb-1.5">Étiquette sur les annonces</p>
+              <Input value={newTagLabel} onChange={e => setNewTagLabel(e.target.value)} placeholder="Ex : Nouveau, Promo, -20%, En vedette…" autoCapitalize="sentences" className="text-sm" />
+              <p className="text-[11px] text-muted-foreground mt-1">Ce texte apparaît en badge sur les véhicules rattachés à cette page.</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground font-medium mb-1.5">Description <span className="font-normal">(optionnel)</span></p>
+              <Textarea value={newContent} onChange={e => setNewContent(e.target.value)} placeholder="Ex : Découvrez nos meilleures offres du moment…" rows={3} className="text-sm" autoCapitalize="sentences" />
+            </div>
+            <div className="flex gap-2">
+              <button onClick={createPage} disabled={savingNew || !newTitle.trim()}
+                className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                {savingNew ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Créer la page offre
+              </button>
+              <button onClick={() => setCreatingType(null)} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
             </div>
           </div>
         )}
@@ -3369,7 +3412,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
         {/* Page list */}
         {isLoading ? (
           <div className="space-y-3">{[1,2].map(i => <div key={i} className="h-16 bg-muted animate-pulse rounded-2xl" />)}</div>
-        ) : (pages as any[]).length === 0 && !creating ? (
+        ) : (pages as any[]).length === 0 && !creatingType ? (
           <div className="border border-dashed border-border rounded-2xl p-8 text-center text-muted-foreground">
             <LayoutDashboard className="w-8 h-8 mx-auto mb-2 opacity-25" />
             <p className="text-sm">Aucune page personnalisée. Cliquez sur « Ajouter » pour en créer une.</p>
