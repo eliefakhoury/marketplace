@@ -115,14 +115,26 @@ function LogoUploader({
 
 const MAX_COVERS = 5;
 
+function parseHeroArr(raw?: string | null): (HeroTextConfig | null)[] {
+  try {
+    if (!raw) return [];
+    const p = JSON.parse(raw);
+    if (Array.isArray(p)) return p;
+    if (p && p.text) return [p]; // backward compat: single object → first slot
+    return [];
+  } catch { return []; }
+}
+
 function CoverUploader({
   dealerId,
   coverPhotos,
   coverUrl,
+  heroText,
 }: {
   dealerId: number;
   coverPhotos?: string[];
   coverUrl?: string | null;
+  heroText?: string | null;
 }) {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -130,17 +142,29 @@ function CoverUploader({
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
+  const [heroTexts, setHeroTexts] = useState<(HeroTextConfig | null)[]>(() => parseHeroArr(heroText));
+
+  // Sync heroTexts when prop changes (e.g. after a save invalidates the query)
+  useEffect(() => { setHeroTexts(parseHeroArr(heroText)); }, [heroText]);
 
   // Normalise: prefer coverPhotos array, fall back to legacy coverUrl
   const photos: string[] = (coverPhotos && coverPhotos.length > 0)
-    ? coverPhotos
-    : (coverUrl ? [coverUrl] : []);
-
-  // Keep activeIdx in bounds when photos change
+    ? coverPhotos : (coverUrl ? [coverUrl] : []);
   const safeIdx = photos.length > 0 ? Math.min(activeIdx, photos.length - 1) : 0;
 
-  const savePhotos = async (next: string[]) => {
-    await update.mutateAsync({ dealerId, data: { coverPhotos: next, coverUrl: next[0] ?? null } as any });
+  const activeCfg = heroTexts[safeIdx] ?? null;
+
+  // Load Google Font for the active photo's config
+  useEffect(() => {
+    if (activeCfg?.font && !['Inter', 'Georgia'].includes(activeCfg.font)) {
+      loadGoogleFont(activeCfg.font);
+    }
+  }, [activeCfg?.font]);
+
+  const savePhotos = async (nextPhotos: string[], nextTexts?: (HeroTextConfig | null)[]) => {
+    const data: Record<string, unknown> = { coverPhotos: nextPhotos, coverUrl: nextPhotos[0] ?? null };
+    if (nextTexts !== undefined) data.heroText = JSON.stringify(nextTexts);
+    await update.mutateAsync({ dealerId, data: data as any });
     await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
   };
 
@@ -174,89 +198,100 @@ function CoverUploader({
   };
 
   const removePhoto = async (idx: number) => {
-    const next = photos.filter((_, i) => i !== idx);
+    const nextPhotos = photos.filter((_, i) => i !== idx);
+    const nextTexts = heroTexts.filter((_, i) => i !== idx);
     try {
-      await savePhotos(next);
-      setActiveIdx(Math.min(safeIdx, Math.max(0, next.length - 1)));
+      await savePhotos(nextPhotos, nextTexts);
+      setHeroTexts(nextTexts);
+      setActiveIdx(Math.min(safeIdx, Math.max(0, nextPhotos.length - 1)));
       toast({ title: 'Photo supprimée ✓' });
     } catch {
       toast({ title: 'Erreur', description: 'Impossible de supprimer la photo.', variant: 'destructive' });
     }
   };
 
+  const handleTextSave = async (v: string) => {
+    const parsed: HeroTextConfig = JSON.parse(v);
+    const next = [...heroTexts];
+    while (next.length <= safeIdx) next.push(null);
+    next[safeIdx] = parsed;
+    setHeroTexts(next);
+    await update.mutateAsync({ dealerId, data: { heroText: JSON.stringify(next) } as any });
+    await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
+    toast({ title: 'Texte mis à jour ✓' });
+  };
+
+  const alignClass = activeCfg?.align === 'center' ? 'text-center' : activeCfg?.align === 'right' ? 'text-right' : 'text-left';
+
   return (
     <div className="space-y-2">
       {/* Main preview */}
-      <div className="relative group h-52 sm:h-64 rounded-2xl bg-gradient-to-br from-slate-700 to-slate-900 overflow-hidden">
+      <div className="relative group h-52 sm:h-64 rounded-2xl bg-gradient-to-br from-slate-700 to-slate-900 overflow-hidden flex items-center">
         {photos.length > 0 && (
           <img
             src={photos[safeIdx]}
             alt="Couverture"
-            className="w-full h-full object-cover transition-opacity duration-300"
+            className="absolute inset-0 w-full h-full object-cover transition-opacity duration-300"
           />
+        )}
+
+        {/* Text overlay preview */}
+        {activeCfg && (
+          <div
+            className={`absolute inset-0 flex items-center pointer-events-none z-10 ${alignClass}`}
+            style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,.30) 0%, rgba(0,0,0,.06) 70%, transparent 100%)' }}
+          >
+            <div className={`w-full px-6 ${alignClass}`}>
+              <span style={{
+                fontFamily: activeCfg.font,
+                fontSize: Math.min(activeCfg.size, 48),
+                color: activeCfg.color,
+                fontWeight: activeCfg.bold !== false ? 700 : 400,
+                fontStyle: activeCfg.italic ? 'italic' : 'normal',
+                textShadow: activeCfg.shadow !== false ? '0 2px 8px rgba(0,0,0,.7)' : 'none',
+                lineHeight: 1.2,
+                display: 'block',
+              }}>
+                {activeCfg.text}
+              </span>
+            </div>
+          </div>
         )}
 
         {/* Prev / Next arrows */}
         {photos.length > 1 && (
           <>
-            <button
-              type="button"
-              onClick={() => setActiveIdx((safeIdx - 1 + photos.length) % photos.length)}
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70 transition-colors z-10"
-            >
-              ‹
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveIdx((safeIdx + 1) % photos.length)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70 transition-colors z-10"
-            >
-              ›
-            </button>
+            <button type="button" onClick={() => setActiveIdx((safeIdx - 1 + photos.length) % photos.length)}
+              className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70 transition-colors z-20">‹</button>
+            <button type="button" onClick={() => setActiveIdx((safeIdx + 1) % photos.length)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70 transition-colors z-20">›</button>
           </>
         )}
 
         {/* Dot indicators */}
         {photos.length > 1 && (
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-20">
             {photos.map((_, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => setActiveIdx(i)}
-                className={`w-1.5 h-1.5 rounded-full transition-all ${i === safeIdx ? 'bg-white w-3' : 'bg-white/50'}`}
-              />
+              <button key={i} type="button" onClick={() => setActiveIdx(i)}
+                className={`w-1.5 h-1.5 rounded-full transition-all ${i === safeIdx ? 'bg-white w-3' : 'bg-white/50'}`} />
             ))}
           </div>
         )}
 
         {/* Add / upload overlay */}
         {photos.length < MAX_COVERS && (
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            disabled={uploading}
+          <button type="button" onClick={() => inputRef.current?.click()} disabled={uploading}
             aria-label="Ajouter une photo de couverture"
-            className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity disabled:cursor-not-allowed focus:outline-none z-10"
-          >
+            className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/40 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity disabled:cursor-not-allowed focus:outline-none z-20">
             {uploading
               ? <Loader2 className="w-7 h-7 text-white animate-spin" />
-              : <>
-                  <Camera className="w-7 h-7 text-white" />
-                  <span className="text-white text-sm font-medium">
-                    {photos.length === 0 ? 'Ajouter une couverture' : 'Ajouter une photo'}
-                  </span>
-                  <span className="text-white/60 text-xs">{photos.length}/{MAX_COVERS} photos</span>
-                </>
+              : <><Camera className="w-7 h-7 text-white" /><span className="text-white text-sm font-medium">{photos.length === 0 ? 'Ajouter une couverture' : 'Ajouter une photo'}</span><span className="text-white/60 text-xs">{photos.length}/{MAX_COVERS} photos</span></>
             }
           </button>
         )}
 
-        {/* Badge when at max */}
         {photos.length === MAX_COVERS && (
-          <div className="absolute top-3 right-3 bg-black/60 text-white text-xs px-2 py-1 rounded-full z-10">
-            {MAX_COVERS}/{MAX_COVERS} photos
-          </div>
+          <div className="absolute top-3 right-3 bg-black/60 text-white text-xs px-2 py-1 rounded-full z-20">{MAX_COVERS}/{MAX_COVERS} photos</div>
         )}
       </div>
 
@@ -264,30 +299,23 @@ function CoverUploader({
       {photos.length > 0 && (
         <div className="flex gap-2 overflow-x-auto pb-1">
           {photos.map((url, i) => (
-            <div
-              key={url}
-              className={`relative flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden cursor-pointer border-2 transition-all ${
-                i === safeIdx ? 'border-accent' : 'border-transparent'
-              }`}
-              onClick={() => setActiveIdx(i)}
-            >
+            <div key={url}
+              className={`relative flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden cursor-pointer border-2 transition-all ${i === safeIdx ? 'border-accent' : 'border-transparent'}`}
+              onClick={() => setActiveIdx(i)}>
               <img src={url} alt="" className="w-full h-full object-cover" />
-              <button
-                type="button"
-                onClick={e => { e.stopPropagation(); removePhoto(i); }}
-                className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white text-[10px] flex items-center justify-center hover:bg-red-600 transition-colors"
-              >
-                ×
-              </button>
+              {/* Text indicator badge */}
+              {heroTexts[i]?.text && (
+                <div className="absolute bottom-0.5 left-0.5 bg-black/70 rounded px-1 py-px">
+                  <Type className="w-2.5 h-2.5 text-white" />
+                </div>
+              )}
+              <button type="button" onClick={e => { e.stopPropagation(); removePhoto(i); }}
+                className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white text-[10px] flex items-center justify-center hover:bg-red-600 transition-colors">×</button>
             </div>
           ))}
           {photos.length < MAX_COVERS && (
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              disabled={uploading}
-              className="flex-shrink-0 w-16 h-16 rounded-xl border-2 border-dashed border-border flex items-center justify-center text-muted-foreground hover:border-accent hover:text-accent transition-colors"
-            >
+            <button type="button" onClick={() => inputRef.current?.click()} disabled={uploading}
+              className="flex-shrink-0 w-16 h-16 rounded-xl border-2 border-dashed border-border flex items-center justify-center text-muted-foreground hover:border-accent hover:text-accent transition-colors">
               <Camera className="w-5 h-5" />
             </button>
           )}
@@ -295,6 +323,24 @@ function CoverUploader({
       )}
 
       <input ref={inputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFile} />
+
+      {/* Per-photo text editor — shown when at least one photo exists */}
+      {photos.length > 0 && (
+        <div className="pt-4 border-t border-border mt-2">
+          <div className="flex items-center gap-2 mb-3">
+            <Type className="w-4 h-4 text-muted-foreground" />
+            <span className="text-sm font-semibold">Texte sur cette photo</span>
+            {photos.length > 1 && (
+              <span className="text-xs text-muted-foreground ml-auto">Photo {safeIdx + 1} / {photos.length}</span>
+            )}
+          </div>
+          <HeroTextEditor
+            key={safeIdx}
+            value={activeCfg ? JSON.stringify(activeCfg) : null}
+            onSave={handleTextSave}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -1368,18 +1414,7 @@ export default function DealerDashboardPage() {
               <div>
                 <h2 className="text-lg font-bold mb-1">Photos de couverture</h2>
                 <p className="text-sm text-muted-foreground mb-4">Ajoutez jusqu'à 5 photos. Elles s'affichent en carousel sur votre vitrine publique.</p>
-                <CoverUploader dealerId={dealerId!} coverPhotos={d?.coverPhotos} coverUrl={d?.coverUrl} />
-              </div>
-
-              <div>
-                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <Type className="w-4 h-4 text-muted-foreground" />Texte de présentation
-                </h2>
-                <p className="text-sm text-muted-foreground mb-4">Ce texte s'affiche en superposition sur vos photos de couverture.</p>
-                <HeroTextEditor
-                  value={(d as any)?.heroText}
-                  onSave={v => save('heroText', v)}
-                />
+                <CoverUploader dealerId={dealerId!} coverPhotos={d?.coverPhotos} coverUrl={d?.coverUrl} heroText={(d as any)?.heroText} />
               </div>
 
               <div>

@@ -12,8 +12,14 @@ import {
 // ── Cover carousel ─────────────────────────────────────────────────────────────
 interface HeroTextCfg { text: string; font: string; size: number; color: string; align: 'left'|'center'|'right'; bold?: boolean; italic?: boolean; shadow?: boolean; }
 
-function parseHeroText(raw?: string | null): HeroTextCfg | null {
-  try { const c = raw ? JSON.parse(raw) : null; return c?.text ? c : null; } catch { return null; }
+function parseHeroTexts(raw?: string | null): (HeroTextCfg | null)[] {
+  try {
+    if (!raw) return [];
+    const p = JSON.parse(raw);
+    if (Array.isArray(p)) return p;
+    if (p?.text) return [p]; // backward compat: single object
+    return [];
+  } catch { return []; }
 }
 
 function loadGoogleFontOnce(family: string) {
@@ -31,11 +37,15 @@ function CoverCarousel({ photos, heroText }: { photos: string[]; heroText?: stri
   const [idx, setIdx] = useState(0);
   const [paused, setPaused] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const cfg = parseHeroText(heroText);
+  const heroTexts = parseHeroTexts(heroText);
+  const cfg: HeroTextCfg | null = heroTexts[idx] ?? null;
 
+  // Load Google Fonts for every configured slide upfront
   useEffect(() => {
-    if (cfg && !SYSTEM_FONTS.has(cfg.font)) loadGoogleFontOnce(cfg.font);
-  }, [cfg?.font]);
+    heroTexts.forEach(c => {
+      if (c?.font && !SYSTEM_FONTS.has(c.font)) loadGoogleFontOnce(c.font);
+    });
+  }, [heroText]);
 
   useEffect(() => {
     if (photos.length <= 1 || paused) return;
@@ -43,15 +53,20 @@ function CoverCarousel({ photos, heroText }: { photos: string[]; heroText?: stri
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [photos.length, paused]);
 
+  // cfg is per-slide — compute alignment for current idx
   const alignClass = cfg?.align === 'center' ? 'text-center' : cfg?.align === 'right' ? 'text-right' : 'text-left';
+
+  // For the empty-state we show the first configured slot (if any)
+  const firstCfg = heroTexts.find(c => c?.text) ?? null;
+  const firstAlign = firstCfg?.align === 'center' ? 'text-center' : firstCfg?.align === 'right' ? 'text-right' : 'text-left';
 
   if (photos.length === 0) {
     return (
       <div className="relative w-full h-80 sm:h-[28rem] bg-gradient-to-br from-slate-700 to-slate-900 flex items-center">
-        {cfg && (
-          <div className={`relative z-10 w-full px-8 ${alignClass}`}>
-            <span style={{ fontFamily: cfg.font, fontSize: cfg.size, color: cfg.color, fontWeight: cfg.bold !== false ? 700 : 400, fontStyle: cfg.italic ? 'italic' : 'normal', textShadow: cfg.shadow !== false ? '0 2px 8px rgba(0,0,0,.7)' : 'none', lineHeight: 1.2, display: 'block' }}>
-              {cfg.text}
+        {firstCfg && (
+          <div className={`relative z-10 w-full px-8 ${firstAlign}`}>
+            <span style={{ fontFamily: firstCfg.font, fontSize: firstCfg.size, color: firstCfg.color, fontWeight: firstCfg.bold !== false ? 700 : 400, fontStyle: firstCfg.italic ? 'italic' : 'normal', textShadow: firstCfg.shadow !== false ? '0 2px 8px rgba(0,0,0,.7)' : 'none', lineHeight: 1.2, display: 'block' }}>
+              {firstCfg.text}
             </span>
           </div>
         )}
@@ -75,10 +90,10 @@ function CoverCarousel({ photos, heroText }: { photos: string[]; heroText?: stri
         />
       ))}
 
-      {/* Hero text overlay */}
-      {cfg && (
+      {/* Per-slide hero text overlay — re-evaluated on every idx change */}
+      {cfg?.text && (
         <div
-          className={`absolute inset-0 flex items-center z-10 pointer-events-none ${alignClass}`}
+          className={`absolute inset-0 flex items-center z-10 pointer-events-none`}
           style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,.35) 0%, rgba(0,0,0,.08) 70%, transparent 100%)' }}
         >
           <div className={`w-full px-8 ${alignClass}`}>
