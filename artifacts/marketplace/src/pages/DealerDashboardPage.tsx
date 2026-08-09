@@ -1814,7 +1814,7 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
       {/* Live preview */}
       <div className="p-4 rounded-xl border border-border/50 bg-muted/20 space-y-1">
         <p style={{ color: titleColor, fontSize: TITLE_SIZES.find(s => s.value === titleSize)?.css }} className="font-semibold leading-snug">Titre de section</p>
-        <p style={{ color: textColor, fontSize: TEXT_SIZES.find(s => s.value === textSize)?.css }} className="leading-relaxed">
+        <p style={{ color: textColor, fontSize: TEXT_SIZES.find(s => s.value === textSize)?.css }} className="text-sm leading-relaxed">
           Voici un exemple de texte de paragraphe pour prévisualiser votre typographie globale.
         </p>
       </div>
