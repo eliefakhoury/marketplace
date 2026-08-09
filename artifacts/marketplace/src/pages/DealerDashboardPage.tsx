@@ -1859,7 +1859,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                   )}
 
                   {/* Pourquoi nous choisir ? */}
-                  <div className="border-t border-border/60 pt-4 space-y-3">
+                  <div className="border-t border-border/60 pt-4">
+                  <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-medium shrink-0">Pourquoi nous choisir ?</p>
                       {/* Mode toggle */}
@@ -1992,6 +1993,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                         Enregistrer
                       </button>
                     )}
+                  </div>
                   </div>
                 </div>
               )}
