@@ -1165,6 +1165,17 @@ export default function DealerPage() {
                 <p className="text-sm">Aucune information de contact renseignée.</p>
               </div>
             )}
+
+            {/* Book a meeting */}
+            <button
+              data-dealer-cta
+              onClick={() => user ? setShowBooking(true) : setLocation('/login')}
+              className="w-full flex items-center justify-center gap-2 px-6 py-4 rounded-2xl font-semibold text-sm text-white shadow transition-opacity hover:opacity-90 focus:outline-none"
+              style={{ backgroundColor: brandSecondary ?? 'var(--accent)' }}
+            >
+              <CalendarDays className="w-5 h-5 flex-shrink-0" />
+              Prendre un rendez-vous
+            </button>
           </div>
         )}
 
