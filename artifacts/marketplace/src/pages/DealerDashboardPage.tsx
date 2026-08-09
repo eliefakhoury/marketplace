@@ -22,7 +22,7 @@ import {
   ExternalLink, Settings2, Zap, ZapOff, Tag, TrendingDown, RotateCcw,
   CheckCircle, XCircle, Clock, Eye, BarChart2, Edit2, Check, X,
   Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
-  AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe,
+  AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe, Upload, Play,
   CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
 } from 'lucide-react';
 
@@ -1646,6 +1646,40 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     setSavingAbout(false);
   };
 
+  // ── Promo video ──
+  const [promoVideoUrl, setPromoVideoUrl] = useState<string>(currentDispOpts.promoVideoUrl ?? '');
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const promoVideoRef = React.useRef<HTMLInputElement>(null);
+
+  const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingVideo(true);
+    try {
+      const token = localStorage.getItem('automoto_token');
+      const url = await uploadImage(file, token);
+      setPromoVideoUrl(url);
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), promoVideoUrl: url });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
+      await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      toast({ title: 'Vidéo enregistrée ✓' });
+    } catch { toast({ title: 'Erreur lors du téléchargement', variant: 'destructive' }); }
+    setUploadingVideo(false);
+  };
+
+  const removePromoVideo = async () => {
+    setPromoVideoUrl('');
+    try {
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), promoVideoUrl: null });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
+      await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      toast({ title: 'Vidéo supprimée ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+  };
+
   // ── Contact inline editor ──
   const [contactCity,    setContactCity]    = useState<string>(dealer?.city    ?? '');
   const [contactAddress, setContactAddress] = useState<string>(dealer?.address ?? '');
@@ -2189,6 +2223,33 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     {savingAbout ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                     Enregistrer
                   </button>
+
+                  {/* Promo video */}
+                  <div className="border-t border-border/60 pt-4 space-y-2">
+                    <p className="text-sm font-medium flex items-center gap-2"><Play className="w-4 h-4 text-muted-foreground" />Vidéo de présentation</p>
+                    <p className="text-xs text-muted-foreground">Vidéo promo, présentation de votre équipe ou de votre showroom.</p>
+                    {promoVideoUrl ? (
+                      <div className="space-y-2">
+                        <video src={promoVideoUrl} controls className="w-full rounded-xl bg-black" style={{ maxHeight: '240px' }} />
+                        <button
+                          onClick={removePromoVideo}
+                          className="flex items-center gap-1.5 text-xs text-red-500 hover:text-red-700 transition-colors focus:outline-none"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />Supprimer la vidéo
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => promoVideoRef.current?.click()}
+                        disabled={uploadingVideo}
+                        className="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-xl border-2 border-dashed border-border text-sm text-muted-foreground hover:border-accent/50 hover:text-foreground transition-colors focus:outline-none disabled:opacity-50"
+                      >
+                        {uploadingVideo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                        {uploadingVideo ? 'Téléchargement en cours…' : 'Choisir une vidéo'}
+                      </button>
+                    )}
+                    <input ref={promoVideoRef} type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
+                  </div>
                 </div>
               )}
 

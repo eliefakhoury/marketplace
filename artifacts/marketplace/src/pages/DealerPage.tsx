@@ -9,7 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import {
   AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2,
   FileText, Car, Info, Clock, ChevronLeft, ChevronRight, Star, Send, Loader2, ExternalLink,
-  ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap, CalendarCheck,
+  ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap, CalendarCheck, Play,
 } from 'lucide-react';
 
 const WHY_ICON_MAP: Record<string, React.ElementType> = {
@@ -550,6 +550,21 @@ export default function DealerPage() {
               <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-8 text-center text-muted-foreground">
                 <Info className="w-8 h-8 mx-auto mb-2 opacity-30" />
                 <p className="text-sm">Ce concessionnaire n'a pas encore renseigné sa présentation.</p>
+              </div>
+            )}
+
+            {/* Promo video */}
+            {disp.promoVideoUrl && (
+              <div className="bg-card border border-border rounded-2xl overflow-hidden">
+                <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide px-6 pt-5 pb-3 flex items-center gap-2">
+                  <Play className="w-4 h-4" />Vidéo de présentation
+                </h2>
+                <video
+                  src={disp.promoVideoUrl}
+                  controls
+                  className="w-full"
+                  style={{ maxHeight: '420px', background: '#000' }}
+                />
               </div>
             )}
 
