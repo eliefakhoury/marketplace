@@ -487,53 +487,6 @@ export default function DealerPage() {
           </>
         )}
 
-        {/* ── Pourquoi nous choisir ? (below annonces) ── */}
-        {tab === 'annonces' && (
-          <div className="mt-10">
-            <h3 className="text-lg font-bold mb-5 text-center" style={brandPrimary ? { color: brandPrimary } : undefined}>
-              Pourquoi nous choisir ?
-            </h3>
-            {whyDisplayMode === 'paragraph' ? (
-              <p className="max-w-2xl mx-auto text-center whitespace-pre-wrap leading-relaxed" style={{
-                fontWeight: whyParaStyle.bold ? '700' : '400',
-                fontStyle: whyParaStyle.italic ? 'italic' : 'normal',
-                fontFamily: whyParaStyle.font || undefined,
-                fontSize: WHY_SIZE_MAP[whyParaStyle.size] ?? '0.875rem',
-                color: 'var(--muted-foreground)',
-              }}>
-                {whyParagraph || DEFAULT_WHY_ITEMS.map(i => i.title).join(' · ')}
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                {whyChooseUs.map((item, i) => (
-                  <div key={i} className="flex gap-4 p-4 rounded-2xl border border-border bg-white dark:bg-card">
-                    <div className="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-xl bg-muted text-accent">
-                      {renderWhyIcon(item.icon || 'Star', 'w-5 h-5')}
-                    </div>
-                    <div>
-                      <p style={{
-                        fontWeight: whyTitleStyle.bold ? '700' : '400',
-                        fontStyle: whyTitleStyle.italic ? 'italic' : 'normal',
-                        fontFamily: whyTitleStyle.font || undefined,
-                        fontSize: WHY_SIZE_MAP[whyTitleStyle.size] ?? '0.875rem',
-                      }}>{item.title}</p>
-                      {item.text && <p style={{
-                        fontWeight: whyTextStyle.bold ? '700' : '400',
-                        fontStyle: whyTextStyle.italic ? 'italic' : 'normal',
-                        fontFamily: whyTextStyle.font || undefined,
-                        fontSize: WHY_SIZE_MAP[whyTextStyle.size] ?? '0.75rem',
-                        color: 'var(--muted-foreground)',
-                        marginTop: '0.125rem',
-                        lineHeight: '1.625',
-                      }}>{item.text}</p>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
         {/* À propos */}
         {tab === 'apropos' && (
           <div className="space-y-6">
@@ -769,6 +722,55 @@ export default function DealerPage() {
           </div>
         ))}
       </div>
+
+      {/* ── Pourquoi nous choisir ? — full-width white band ── */}
+      {tab === 'annonces' && (
+        <div className="w-full bg-white dark:bg-card border-t border-border/40 py-12">
+          <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+            <h3 className="text-lg font-bold mb-6 text-center" style={brandPrimary ? { color: brandPrimary } : undefined}>
+              Pourquoi nous choisir ?
+            </h3>
+            {whyDisplayMode === 'paragraph' ? (
+              <p className="max-w-2xl mx-auto text-center whitespace-pre-wrap leading-relaxed" style={{
+                fontWeight: whyParaStyle.bold ? '700' : '400',
+                fontStyle: whyParaStyle.italic ? 'italic' : 'normal',
+                fontFamily: whyParaStyle.font || undefined,
+                fontSize: WHY_SIZE_MAP[whyParaStyle.size] ?? '0.875rem',
+                color: 'var(--muted-foreground)',
+              }}>
+                {whyParagraph || DEFAULT_WHY_ITEMS.map(i => i.title).join(' · ')}
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                {whyChooseUs.map((item, i) => (
+                  <div key={i} className="flex gap-4 p-4 rounded-2xl border border-border bg-background">
+                    <div className="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-xl bg-muted text-accent">
+                      {renderWhyIcon(item.icon || 'Star', 'w-5 h-5')}
+                    </div>
+                    <div>
+                      <p style={{
+                        fontWeight: whyTitleStyle.bold ? '700' : '400',
+                        fontStyle: whyTitleStyle.italic ? 'italic' : 'normal',
+                        fontFamily: whyTitleStyle.font || undefined,
+                        fontSize: WHY_SIZE_MAP[whyTitleStyle.size] ?? '0.875rem',
+                      }}>{item.title}</p>
+                      {item.text && <p style={{
+                        fontWeight: whyTextStyle.bold ? '700' : '400',
+                        fontStyle: whyTextStyle.italic ? 'italic' : 'normal',
+                        fontFamily: whyTextStyle.font || undefined,
+                        fontSize: WHY_SIZE_MAP[whyTextStyle.size] ?? '0.75rem',
+                        color: 'var(--muted-foreground)',
+                        marginTop: '0.125rem',
+                        lineHeight: '1.625',
+                      }}>{item.text}</p>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
