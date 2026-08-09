@@ -241,15 +241,15 @@ export default function DealerPage() {
     const _d = (() => { try { return (dealer as any)?.displayOptions ? JSON.parse((dealer as any).displayOptions) : {}; } catch { return {}; } })();
     const isCarouselMode = _d.listingsMode === 'carousel' || _d.listingsColumns === 'carousel';
     if (!isCarouselMode) return;
-    const CARD_WIDTH = 296;
     const id = setInterval(() => {
       const el = carouselRef.current;
       if (!el || carouselPaused.current) return;
+      const cardWidth = (el.firstElementChild as HTMLElement)?.offsetWidth || el.clientWidth;
       const maxScroll = el.scrollWidth - el.clientWidth;
       if (el.scrollLeft >= maxScroll - 4) {
         el.scrollTo({ left: 0, behavior: 'smooth' });
       } else {
-        el.scrollBy({ left: CARD_WIDTH, behavior: 'smooth' });
+        el.scrollBy({ left: cardWidth + 16, behavior: 'smooth' });
       }
     }, 3500);
     return () => clearInterval(id);
@@ -344,6 +344,7 @@ export default function DealerPage() {
     }
   })();
   const colCount = Number(listingsColumns) || 4;
+  const carouselCardWidth = `calc(${(100 / colCount).toFixed(4)}% - ${(16 * (colCount - 1) / colCount).toFixed(4)}px)`;
   const listingsLimit = listingsRows === '1' ? colCount : listingsRows === '2' ? colCount * 2 : null;
 
   // Brand colors — fall back to CSS accent var when not set
@@ -477,7 +478,7 @@ export default function DealerPage() {
           <>
             {listingsLoading ? (
               <div className={isCarousel ? 'flex gap-4 overflow-x-hidden' : listingsGridClass}>
-                {[1,2,3,4].map(i => <div key={i} className={`rounded-xl bg-muted animate-pulse ${isCarousel ? 'w-[280px] flex-shrink-0 h-72' : 'h-72'}`} />)}
+                {[1,2,3,4].map(i => <div key={i} className={`rounded-xl bg-muted animate-pulse ${isCarousel ? 'flex-shrink-0 h-72' : 'h-72'}`} style={isCarousel ? { width: carouselCardWidth } : undefined} />)}
               </div>
             ) : listingsError ? (
               <div className="text-center py-10 text-muted-foreground">
@@ -496,7 +497,7 @@ export default function DealerPage() {
                     onTouchEnd={() => { setTimeout(() => { carouselPaused.current = false; }, 2000); }}
                   >
                     {listings.items.map(listing => (
-                      <div key={listing.id} className="w-[280px] flex-shrink-0 snap-start pb-3">
+                      <div key={listing.id} className="flex-shrink-0 snap-start pb-3" style={{ width: carouselCardWidth }}>
                         <ListingCard listing={listing} accentColor={brandSecondary} />
                       </div>
                     ))}
