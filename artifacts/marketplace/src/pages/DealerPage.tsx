@@ -553,25 +553,26 @@ export default function DealerPage() {
         const bs = disp.globalTextSize   as string|undefined;
         return (
           <style dangerouslySetInnerHTML={{ __html: `
-            /* :where() contributes zero specificity so exclusions below always win */
-            :where([data-dealer-content]) h1,
-            :where([data-dealer-content]) h2,
-            :where([data-dealer-content]) h3,
-            :where([data-dealer-content]) h4 {
-              ${tc ? `color:${tc} !important;` : ''}
-              ${ts && titleSizeMap[ts] ? `font-size:${titleSizeMap[ts]} !important;` : ''}
+            /* specificity 0,1,1 — beats Tailwind classes (0,1,0) but loses to inline styles (hero text safe) */
+            [data-dealer-content] h1,
+            [data-dealer-content] h2,
+            [data-dealer-content] h3,
+            [data-dealer-content] h4 {
+              ${tc ? `color:${tc};` : ''}
+              ${ts && titleSizeMap[ts] ? `font-size:${titleSizeMap[ts]};` : ''}
             }
-            :where([data-dealer-content]) p,
-            :where([data-dealer-content]) span:not([class*="badge"]):not([class*="pill"]):not([class*="tag"]) {
-              ${bc ? `color:${bc} !important;` : ''}
-              ${bs && textSizeMap[bs] ? `font-size:${textSizeMap[bs]} !important;` : ''}
+            [data-dealer-content] p,
+            [data-dealer-content] span:not([class*="badge"]):not([class*="pill"]):not([class*="tag"]) {
+              ${bc ? `color:${bc};` : ''}
+              ${bs && textSizeMap[bs] ? `font-size:${textSizeMap[bs]};` : ''}
             }
-            /* Higher-specificity exclusions — hero cover and buttons are never touched */
-            [data-dealer-hero], [data-dealer-hero] * { color: revert !important; font-size: revert !important; }
-            [data-dealer-content] button,
-            [data-dealer-content] button *,
-            [data-dealer-content] a[role="button"],
-            [data-dealer-content] a[role="button"] * { color: revert !important; font-size: revert !important; }
+            /* specificity 0,1,2 — beats above rules; buttons keep their own colours */
+            [data-dealer-content] button h1,[data-dealer-content] button h2,
+            [data-dealer-content] button h3,[data-dealer-content] button h4,
+            [data-dealer-content] button p,[data-dealer-content] button span,
+            [data-dealer-content] a[role="button"] h1,[data-dealer-content] a[role="button"] h2,
+            [data-dealer-content] a[role="button"] p,[data-dealer-content] a[role="button"] span
+            { color: revert; font-size: revert; }
           `}} />
         );
       })()}
