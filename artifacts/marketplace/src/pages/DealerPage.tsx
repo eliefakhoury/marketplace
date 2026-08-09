@@ -10,10 +10,32 @@ import {
 } from 'lucide-react';
 
 // ── Cover carousel ─────────────────────────────────────────────────────────────
-function CoverCarousel({ photos }: { photos: string[] }) {
+interface HeroTextCfg { text: string; font: string; size: number; color: string; align: 'left'|'center'|'right'; }
+
+function parseHeroText(raw?: string | null): HeroTextCfg | null {
+  try { const c = raw ? JSON.parse(raw) : null; return c?.text ? c : null; } catch { return null; }
+}
+
+function loadGoogleFontOnce(family: string) {
+  const id = `gfont-${family.replace(/\s/g, '-')}`;
+  if (typeof document !== 'undefined' && !document.getElementById(id)) {
+    const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet';
+    l.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:wght@400;700&display=swap`;
+    document.head.appendChild(l);
+  }
+}
+
+const SYSTEM_FONTS = new Set(['Inter', 'Georgia']);
+
+function CoverCarousel({ photos, heroText }: { photos: string[]; heroText?: string | null }) {
   const [idx, setIdx] = useState(0);
   const [paused, setPaused] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const cfg = parseHeroText(heroText);
+
+  useEffect(() => {
+    if (cfg && !SYSTEM_FONTS.has(cfg.font)) loadGoogleFontOnce(cfg.font);
+  }, [cfg?.font]);
 
   useEffect(() => {
     if (photos.length <= 1 || paused) return;
@@ -21,8 +43,20 @@ function CoverCarousel({ photos }: { photos: string[] }) {
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [photos.length, paused]);
 
+  const alignClass = cfg?.align === 'center' ? 'text-center' : cfg?.align === 'right' ? 'text-right' : 'text-left';
+
   if (photos.length === 0) {
-    return <div className="w-full h-80 sm:h-[28rem] bg-gradient-to-br from-slate-700 to-slate-900" />;
+    return (
+      <div className="relative w-full h-80 sm:h-[28rem] bg-gradient-to-br from-slate-700 to-slate-900">
+        {cfg && (
+          <div className={`absolute bottom-0 left-0 right-0 px-8 pb-10 ${alignClass}`} style={{ background: 'linear-gradient(to top, rgba(0,0,0,.65) 0%, transparent 100%)' }}>
+            <span style={{ fontFamily: cfg.font, fontSize: cfg.size, color: cfg.color, fontWeight: 700, textShadow: '0 2px 8px rgba(0,0,0,.7)', lineHeight: 1.2, display: 'block' }}>
+              {cfg.text}
+            </span>
+          </div>
+        )}
+      </div>
+    );
   }
 
   return (
@@ -41,20 +75,32 @@ function CoverCarousel({ photos }: { photos: string[] }) {
         />
       ))}
 
+      {/* Hero text overlay */}
+      {cfg && (
+        <div
+          className={`absolute bottom-0 left-0 right-0 px-8 pb-12 z-10 pointer-events-none ${alignClass}`}
+          style={{ background: 'linear-gradient(to top, rgba(0,0,0,.60) 0%, rgba(0,0,0,.15) 60%, transparent 100%)' }}
+        >
+          <span style={{ fontFamily: cfg.font, fontSize: cfg.size, color: cfg.color, fontWeight: 700, textShadow: '0 2px 8px rgba(0,0,0,.7)', lineHeight: 1.2, display: 'block' }}>
+            {cfg.text}
+          </span>
+        </div>
+      )}
+
       {/* Arrows */}
       {photos.length > 1 && (
         <>
           <button
             type="button"
             onClick={() => setIdx((idx - 1 + photos.length) % photos.length)}
-            className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/75 transition-colors opacity-0 group-hover:opacity-100 z-10"
+            className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/75 transition-colors opacity-0 group-hover:opacity-100 z-20"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
           <button
             type="button"
             onClick={() => setIdx((idx + 1) % photos.length)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/75 transition-colors opacity-0 group-hover:opacity-100 z-10"
+            className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/75 transition-colors opacity-0 group-hover:opacity-100 z-20"
           >
             <ChevronRight className="w-5 h-5" />
           </button>
@@ -63,7 +109,7 @@ function CoverCarousel({ photos }: { photos: string[] }) {
 
       {/* Dots */}
       {photos.length > 1 && (
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-20">
           {photos.map((_, i) => (
             <button
               key={i}
@@ -181,6 +227,7 @@ export default function DealerPage() {
             ? [d.coverUrl]
             : []
         }
+        heroText={(d as any).heroText}
       />
 
       {/* ── Identity bar ── */}

@@ -20,7 +20,8 @@ import {
   ChevronLeft, Camera, Loader2, Building2, MapPin, Phone, Mail, FileText,
   ExternalLink, Settings2, Zap, ZapOff, Tag, TrendingDown, RotateCcw,
   CheckCircle, Clock, Eye, BarChart2, Edit2, Check, X,
-  Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette,
+  Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
+  AlignLeft, AlignCenter, AlignRight,
 } from 'lucide-react';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -863,6 +864,182 @@ function AdminReviewsManager({ dealerId }: { dealerId: number }) {
   );
 }
 
+// ── Hero Text Editor ──────────────────────────────────────────────────────────
+
+const HERO_FONTS = [
+  { label: 'Inter',            value: 'Inter',            google: false },
+  { label: 'Georgia',          value: 'Georgia',          google: false },
+  { label: 'Playfair Display', value: 'Playfair Display', google: true  },
+  { label: 'Montserrat',       value: 'Montserrat',       google: true  },
+  { label: 'Raleway',          value: 'Raleway',          google: true  },
+  { label: 'Oswald',           value: 'Oswald',           google: true  },
+  { label: 'Bebas Neue',       value: 'Bebas Neue',       google: true  },
+  { label: 'Dancing Script',   value: 'Dancing Script',   google: true  },
+];
+
+const HERO_SIZES = [20, 28, 36, 48, 60, 72, 96];
+
+function loadGoogleFont(family: string) {
+  const id = `gfont-${family.replace(/\s/g, '-')}`;
+  if (document.getElementById(id)) return;
+  const link = document.createElement('link');
+  link.id = id;
+  link.rel = 'stylesheet';
+  link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:wght@400;700&display=swap`;
+  document.head.appendChild(link);
+}
+
+interface HeroTextConfig {
+  text: string;
+  font: string;
+  size: number;
+  color: string;
+  align: 'left' | 'center' | 'right';
+}
+
+function HeroTextEditor({
+  value, onSave,
+}: {
+  value?: string | null;
+  onSave: (v: string) => Promise<void>;
+}) {
+  const parse = (v?: string | null): HeroTextConfig => {
+    try { return v ? { text: '', font: 'Inter', size: 36, color: '#ffffff', align: 'left', ...JSON.parse(v) } : { text: '', font: 'Inter', size: 36, color: '#ffffff', align: 'left' }; }
+    catch { return { text: '', font: 'Inter', size: 36, color: '#ffffff', align: 'left' }; }
+  };
+
+  const [cfg, setCfg] = useState<HeroTextConfig>(() => parse(value));
+  const [saving, setSaving] = useState(false);
+
+  // Load font when it changes
+  useEffect(() => {
+    const f = HERO_FONTS.find(f => f.value === cfg.font);
+    if (f?.google) loadGoogleFont(f.value);
+  }, [cfg.font]);
+
+  const set = <K extends keyof HeroTextConfig>(k: K, v: HeroTextConfig[K]) =>
+    setCfg(prev => ({ ...prev, [k]: v }));
+
+  const handleSave = async () => {
+    setSaving(true);
+    await onSave(JSON.stringify(cfg));
+    setSaving(false);
+  };
+
+  const ALIGNS: { id: HeroTextConfig['align']; Icon: React.FC<{ className?: string }> }[] = [
+    { id: 'left',   Icon: AlignLeft   },
+    { id: 'center', Icon: AlignCenter },
+    { id: 'right',  Icon: AlignRight  },
+  ];
+
+  return (
+    <div className="space-y-5">
+      {/* Text input */}
+      <div>
+        <p className="text-xs text-muted-foreground font-medium mb-1.5">Texte à afficher</p>
+        <textarea
+          value={cfg.text}
+          onChange={e => set('text', e.target.value)}
+          placeholder="Ex : Votre concessionnaire de confiance à Abidjan"
+          rows={2}
+          className="w-full text-sm rounded-lg border border-border bg-background px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-ring"
+        />
+      </div>
+
+      {/* Font + size row */}
+      <div className="flex flex-wrap items-end gap-4">
+        <div className="flex-1 min-w-[180px]">
+          <p className="text-xs text-muted-foreground font-medium mb-1.5">Police</p>
+          <select
+            value={cfg.font}
+            onChange={e => set('font', e.target.value)}
+            className="w-full text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring"
+            style={{ fontFamily: cfg.font }}
+          >
+            {HERO_FONTS.map(f => (
+              <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>{f.label}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground font-medium mb-1.5">Taille</p>
+          <div className="flex gap-1 flex-wrap">
+            {HERO_SIZES.map(s => (
+              <button
+                key={s}
+                onClick={() => set('size', s)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors focus:outline-none ${
+                  cfg.size === s
+                    ? 'bg-foreground text-background border-foreground'
+                    : 'border-border text-muted-foreground hover:border-foreground/40'
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Color + align row */}
+      <div className="flex flex-wrap items-end gap-6">
+        <div>
+          <p className="text-xs text-muted-foreground font-medium mb-1.5">Couleur du texte</p>
+          <div className="flex items-center gap-2">
+            <label className="relative cursor-pointer">
+              <span className="block w-10 h-10 rounded-xl border-2 border-border shadow-sm" style={{ backgroundColor: cfg.color }} />
+              <input type="color" value={cfg.color} onChange={e => set('color', e.target.value)} className="absolute inset-0 opacity-0 cursor-pointer w-full h-full" />
+            </label>
+            <span className="text-sm font-mono text-muted-foreground">{cfg.color}</span>
+          </div>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground font-medium mb-1.5">Position</p>
+          <div className="flex gap-1">
+            {ALIGNS.map(({ id, Icon }) => (
+              <button
+                key={id}
+                onClick={() => set('align', id)}
+                className={`w-9 h-9 rounded-lg flex items-center justify-center border transition-colors focus:outline-none ${
+                  cfg.align === id
+                    ? 'bg-foreground text-background border-foreground'
+                    : 'border-border text-muted-foreground hover:border-foreground/40'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Live preview */}
+      <div className="relative rounded-xl overflow-hidden h-28 bg-slate-800">
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+        <div
+          className={`absolute bottom-0 left-0 right-0 px-4 pb-4 ${cfg.align === 'center' ? 'text-center' : cfg.align === 'right' ? 'text-right' : 'text-left'}`}
+        >
+          {cfg.text
+            ? <span style={{ fontFamily: cfg.font, fontSize: Math.min(cfg.size, 36), color: cfg.color, fontWeight: 700, textShadow: '0 1px 4px rgba(0,0,0,.6)', lineHeight: 1.2 }}>
+                {cfg.text}
+              </span>
+            : <span className="text-white/30 text-sm italic">Aperçu — saisissez un texte ci-dessus</span>
+          }
+        </div>
+      </div>
+
+      <button
+        onClick={handleSave}
+        disabled={saving}
+        className="flex items-center gap-2 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 transition-colors disabled:opacity-50 focus:outline-none"
+      >
+        {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+        Enregistrer le texte
+      </button>
+    </div>
+  );
+}
+
 // ── Color Theme Picker ────────────────────────────────────────────────────────
 
 const COLOR_PRESETS = [
@@ -1150,6 +1327,17 @@ export default function DealerDashboardPage() {
                 <h2 className="text-lg font-bold mb-1">Photos de couverture</h2>
                 <p className="text-sm text-muted-foreground mb-4">Ajoutez jusqu'à 5 photos. Elles s'affichent en carousel sur votre vitrine publique.</p>
                 <CoverUploader dealerId={dealerId!} coverPhotos={d?.coverPhotos} coverUrl={d?.coverUrl} />
+              </div>
+
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <Type className="w-4 h-4 text-muted-foreground" />Texte de présentation
+                </h2>
+                <p className="text-sm text-muted-foreground mb-4">Ce texte s'affiche en superposition sur vos photos de couverture.</p>
+                <HeroTextEditor
+                  value={(d as any)?.heroText}
+                  onSave={v => save('heroText', v)}
+                />
               </div>
 
               <div>

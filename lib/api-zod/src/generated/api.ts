@@ -1009,6 +1009,7 @@ export const GetMyDealerResponse = zod.object({
   "primaryColor": zod.string().nullish(),
   "secondaryColor": zod.string().nullish(),
   "status": zod.enum(['pending', 'approved', 'rejected']),
+  "heroText": zod.string().nullish(),
   "plan": zod.enum(['basic', 'premium']).optional(),
   "isFeatured": zod.boolean().optional(),
   "notifyNewListings": zod.boolean().optional(),
@@ -1044,6 +1045,7 @@ export const GetDealerResponse = zod.object({
   "primaryColor": zod.string().nullish(),
   "secondaryColor": zod.string().nullish(),
   "status": zod.enum(['pending', 'approved', 'rejected']),
+  "heroText": zod.string().nullish(),
   "plan": zod.enum(['basic', 'premium']).optional(),
   "isFeatured": zod.boolean().optional(),
   "notifyNewListings": zod.boolean().optional(),
@@ -1078,6 +1080,7 @@ export const UpdateDealerBody = zod.object({
   "primaryColor": zod.string().optional(),
   "secondaryColor": zod.string().optional(),
   "notifyNewListings": zod.boolean().optional(),
+  "heroText": zod.string().optional(),
   "notifyRadiusKm": zod.number().nullish()
 })
 
@@ -1095,6 +1098,7 @@ export const UpdateDealerResponse = zod.object({
   "licenseNumber": zod.string().nullish(),
   "primaryColor": zod.string().nullish(),
   "secondaryColor": zod.string().nullish(),
+  "heroText": zod.string().nullish(),
   "status": zod.enum(['pending', 'approved', 'rejected']),
   "plan": zod.enum(['basic', 'premium']).optional(),
   "isFeatured": zod.boolean().optional(),
