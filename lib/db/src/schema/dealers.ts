@@ -19,6 +19,8 @@ export const dealersTable = pgTable("dealers", {
   licenseNumber:     text("license_number"),
   openingHours:      text("opening_hours"),
   displayOptions:    text("display_options"),
+  primaryColor:      text("primary_color"),
+  secondaryColor:    text("secondary_color"),
   status:            dealerStatusEnum("status").notNull().default("pending"),
   plan:              dealerPlanEnum("plan").notNull().default("basic"),
   isFeatured:        boolean("is_featured").notNull().default(false),

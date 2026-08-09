@@ -20,7 +20,7 @@ import {
   ChevronLeft, Camera, Loader2, Building2, MapPin, Phone, Mail, FileText,
   ExternalLink, Settings2, Zap, ZapOff, Tag, TrendingDown, RotateCcw,
   CheckCircle, Clock, Eye, BarChart2, Edit2, Check, X,
-  Image, User, LayoutDashboard, Car, ShieldCheck, Star,
+  Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette,
 } from 'lucide-react';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -863,6 +863,132 @@ function AdminReviewsManager({ dealerId }: { dealerId: number }) {
   );
 }
 
+// ── Color Theme Picker ────────────────────────────────────────────────────────
+
+const COLOR_PRESETS = [
+  { primary: '#E53E3E', secondary: '#FC8181', label: 'Rouge' },
+  { primary: '#D97706', secondary: '#FBBF24', label: 'Ambre' },
+  { primary: '#16A34A', secondary: '#4ADE80', label: 'Vert' },
+  { primary: '#0EA5E9', secondary: '#38BDF8', label: 'Bleu ciel' },
+  { primary: '#2563EB', secondary: '#818CF8', label: 'Bleu royal' },
+  { primary: '#7C3AED', secondary: '#A78BFA', label: 'Violet' },
+  { primary: '#DB2777', secondary: '#F472B6', label: 'Rose' },
+  { primary: '#0F172A', secondary: '#475569', label: 'Ardoise' },
+  { primary: '#92400E', secondary: '#D97706', label: 'Café' },
+  { primary: '#065F46', secondary: '#10B981', label: 'Émeraude' },
+];
+
+function ColorThemePicker({
+  primaryColor, secondaryColor, onSave,
+}: {
+  primaryColor?: string | null;
+  secondaryColor?: string | null;
+  onSave: (primary: string, secondary: string) => void;
+}) {
+  const [primary, setPrimary] = useState(primaryColor || '#2563EB');
+  const [secondary, setSecondary] = useState(secondaryColor || '#818CF8');
+  const [saving, setSaving] = useState(false);
+
+  const apply = async (p: string, s: string) => {
+    setPrimary(p); setSecondary(s);
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    await onSave(primary, secondary);
+    setSaving(false);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Preset swatches */}
+      <div>
+        <p className="text-xs text-muted-foreground font-medium mb-2">Palettes prédéfinies</p>
+        <div className="flex flex-wrap gap-2">
+          {COLOR_PRESETS.map(p => (
+            <button
+              key={p.primary}
+              title={p.label}
+              onClick={() => apply(p.primary, p.secondary)}
+              className={`flex items-center rounded-lg overflow-hidden border-2 transition-all focus:outline-none ${
+                primary === p.primary && secondary === p.secondary
+                  ? 'border-foreground shadow-md scale-105'
+                  : 'border-transparent hover:border-border hover:scale-105'
+              }`}
+            >
+              <span className="w-6 h-6 block" style={{ backgroundColor: p.primary }} />
+              <span className="w-6 h-6 block" style={{ backgroundColor: p.secondary }} />
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Custom pickers */}
+      <div className="flex items-start gap-6 flex-wrap">
+        <div>
+          <p className="text-xs text-muted-foreground font-medium mb-1.5">Couleur principale</p>
+          <div className="flex items-center gap-2">
+            <label className="relative cursor-pointer">
+              <span
+                className="block w-10 h-10 rounded-xl border-2 border-border shadow-sm"
+                style={{ backgroundColor: primary }}
+              />
+              <input
+                type="color"
+                value={primary}
+                onChange={e => setPrimary(e.target.value)}
+                className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+              />
+            </label>
+            <span className="text-sm font-mono text-muted-foreground">{primary}</span>
+          </div>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground font-medium mb-1.5">Couleur secondaire</p>
+          <div className="flex items-center gap-2">
+            <label className="relative cursor-pointer">
+              <span
+                className="block w-10 h-10 rounded-xl border-2 border-border shadow-sm"
+                style={{ backgroundColor: secondary }}
+              />
+              <input
+                type="color"
+                value={secondary}
+                onChange={e => setSecondary(e.target.value)}
+                className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+              />
+            </label>
+            <span className="text-sm font-mono text-muted-foreground">{secondary}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Preview */}
+      <div className="flex items-center gap-3">
+        <button
+          style={{ backgroundColor: primary, color: '#fff' }}
+          className="px-4 py-2 rounded-lg text-sm font-medium shadow-sm"
+        >
+          Voir les annonces
+        </button>
+        <span style={{ color: secondary }} className="text-sm font-medium underline cursor-pointer">
+          En savoir plus
+        </span>
+        <span className="text-xs text-muted-foreground ml-auto italic">Aperçu</span>
+      </div>
+
+      <button
+        onClick={handleSave}
+        disabled={saving}
+        className="flex items-center gap-2 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 transition-colors disabled:opacity-50 focus:outline-none"
+      >
+        {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+        Enregistrer le thème
+      </button>
+    </div>
+  );
+}
+
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
 type Section = 'vitrine' | 'profil' | 'stats' | 'annonces' | 'admin';
@@ -1060,6 +1186,18 @@ export default function DealerDashboardPage() {
                     </div>
                   </div>
                 </div>
+              </div>
+
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-muted-foreground" />Thème de couleurs
+                </h2>
+                <p className="text-sm text-muted-foreground mb-4">Ces couleurs s'appliquent aux boutons et liens sur votre vitrine publique.</p>
+                <ColorThemePicker
+                  primaryColor={d?.primaryColor}
+                  secondaryColor={d?.secondaryColor}
+                  onSave={(primary, secondary) => Promise.all([save('primaryColor', primary), save('secondaryColor', secondary)])}
+                />
               </div>
 
               <div>

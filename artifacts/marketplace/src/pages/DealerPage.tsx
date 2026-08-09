@@ -158,6 +158,17 @@ export default function DealerPage() {
     try { return (d as any).displayOptions ? { ...def, ...JSON.parse((d as any).displayOptions) } : def; } catch { return def; }
   })();
 
+  // Brand colors — fall back to CSS accent var when not set
+  const brandPrimary: string | null = (d as any).primaryColor || null;
+  const brandSecondary: string | null = (d as any).secondaryColor || null;
+
+  // Helpers for inline brand styling
+  const activeTabStyle = brandPrimary ? { borderColor: brandPrimary, color: brandPrimary } : undefined;
+  const activeTabBadgeStyle = brandPrimary ? { backgroundColor: brandPrimary + '22', color: brandPrimary } : undefined;
+  const brandBtnStyle = brandPrimary ? { backgroundColor: brandPrimary, color: '#fff' } : undefined;
+  const brandLinkStyle = brandSecondary ? { color: brandSecondary } : undefined;
+  const premiumBadgeStyle = brandPrimary ? { color: brandPrimary, backgroundColor: brandPrimary + '18' } : undefined;
+
   return (
     <div className="min-h-screen bg-background">
 
@@ -190,7 +201,7 @@ export default function DealerPage() {
                 </span>
               )}
               {d.plan === 'premium' && (
-                <span className="text-xs font-semibold text-accent bg-accent/10 px-2 py-0.5 rounded-full">Premium</span>
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={premiumBadgeStyle ?? { color: 'hsl(var(--accent))', backgroundColor: 'hsl(var(--accent) / 0.1)' }}>Premium</span>
               )}
             </div>
             {d.city && (
@@ -229,27 +240,34 @@ export default function DealerPage() {
         {/* ── Tab bar ── */}
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
           <div className="flex gap-0 border-b-0">
-            {TABS.map(({ id, label, icon: Icon, count }) => (
-              <button
-                key={id}
-                onClick={() => setTab(id)}
-                className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors focus:outline-none ${
-                  tab === id
-                    ? 'border-accent text-accent'
-                    : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                {label}
-                {count !== undefined && count > 0 && (
-                  <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${
-                    tab === id ? 'bg-accent/10 text-accent' : 'bg-muted text-muted-foreground'
-                  }`}>
-                    {count}
-                  </span>
-                )}
-              </button>
-            ))}
+            {TABS.map(({ id, label, icon: Icon, count }) => {
+              const isActive = tab === id;
+              return (
+                <button
+                  key={id}
+                  onClick={() => setTab(id)}
+                  className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors focus:outline-none ${
+                    isActive
+                      ? brandPrimary ? 'border-transparent' : 'border-accent text-accent'
+                      : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
+                  }`}
+                  style={isActive ? activeTabStyle : undefined}
+                >
+                  <Icon className="w-4 h-4" />
+                  {label}
+                  {count !== undefined && count > 0 && (
+                    <span
+                      className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${
+                        isActive && !brandPrimary ? 'bg-accent/10 text-accent' : isActive ? '' : 'bg-muted text-muted-foreground'
+                      }`}
+                      style={isActive ? activeTabBadgeStyle : undefined}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -451,7 +469,8 @@ export default function DealerPage() {
                 <button
                   onClick={() => myRating > 0 && submitReview.mutate({ rating: myRating, comment: myComment })}
                   disabled={myRating === 0 || submitReview.isPending}
-                  className="flex items-center gap-2 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-40 transition-colors focus:outline-none"
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-40 transition-colors focus:outline-none ${brandPrimary ? '' : 'bg-accent text-accent-foreground hover:bg-accent/90'}`}
+                  style={brandBtnStyle}
                 >
                   {submitReview.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
                   Publier l'avis
