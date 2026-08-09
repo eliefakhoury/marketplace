@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useLocation } from 'wouter';
 import SeoHead from '@/components/SeoHead';
-import { useGetListing, useIncrementListingView, useStartConversation, useInitiateCall } from '@workspace/api-client-react';
+import { useGetListing, useIncrementListingView, useStartConversation, useInitiateCall, useGetDealer } from '@workspace/api-client-react';
 import { useAuth } from '@/hooks/useAuth';
 import PriceDisplay from '@/components/PriceDisplay';
 import VerificationRequiredGate from '@/components/VerificationRequiredGate';
-import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel } from 'lucide-react';
+import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Building2, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -22,6 +22,9 @@ export default function ListingDetailPage() {
   const [callingConvId, setCallingConvId] = useState<number | null>(null);
   const [activeIdx, setActiveIdx] = useState(0);
   const [showVerifGate, setShowVerifGate] = useState(false);
+  const dealerId = (listing as any)?.dealerId as number | undefined;
+  const { data: dealer } = useGetDealer(dealerId!, { query: { enabled: !!dealerId } } as any);
+  const isDealer = !!dealerId;
 
   useEffect(() => {
     if (id) incrementView.mutate({ listingId: Number(id) });
@@ -191,7 +194,28 @@ export default function ListingDetailPage() {
               </div>
             </div>
 
-            {!isAuthenticated ? (
+            {/* ── Dealer listing: show dealership contact ── */}
+            {isDealer ? (
+              <div className="space-y-3">
+                {(dealer as any)?.phone && (
+                  <a
+                    href={`tel:${(dealer as any).phone}`}
+                    className="flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-primary text-primary-foreground font-semibold text-base hover:bg-primary/90 transition-colors"
+                  >
+                    <Phone className="w-4 h-4" />
+                    Appeler la concession
+                  </a>
+                )}
+                <Button
+                  variant="outline"
+                  className="w-full h-12 text-base"
+                  onClick={() => setLocation(`/dealers/${dealerId}`)}
+                >
+                  <Building2 className="w-4 h-4 mr-2" />
+                  Voir la vitrine
+                </Button>
+              </div>
+            ) : !isAuthenticated ? (
               <div className="space-y-3">
                 <Button className="w-full h-12 text-base" onClick={() => setLocation('/login')}>
                   <Lock className="w-4 h-4 mr-2" />
@@ -204,7 +228,6 @@ export default function ListingDetailPage() {
             ) : isOwner ? (
               <p className="text-sm text-center text-muted-foreground py-2">C'est votre annonce</p>
             ) : (!user?.identityVerifiedAt || showVerifGate) ? (
-              /* ── Verification gate (inline) ─────────────────────────── */
               <div className="bg-white rounded-2xl border border-border p-6 text-center space-y-4">
                 <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mx-auto">
                   <svg className="w-7 h-7 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -248,7 +271,6 @@ export default function ListingDetailPage() {
                   }
                   Envoyer un message
                 </Button>
-
                 <Button
                   variant="outline"
                   className="w-full h-12 text-base"
@@ -264,8 +286,30 @@ export default function ListingDetailPage() {
               </div>
             )}
 
-            {/* Seller card — only visible to authenticated users */}
-            {isAuthenticated && listing.seller && (
+            {/* Dealer card */}
+            {isDealer && dealer && (
+              <div
+                className="mt-4 pt-4 border-t flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity"
+                onClick={() => setLocation(`/dealers/${dealerId}`)}
+              >
+                <div className="w-10 h-10 rounded-xl bg-primary overflow-hidden flex-shrink-0 flex items-center justify-center text-primary-foreground font-bold text-sm">
+                  {(dealer as any).logoUrl
+                    ? <img src={(dealer as any).logoUrl} alt="" className="w-full h-full object-cover" />
+                    : (dealer as any).name?.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2)
+                  }
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold truncate flex items-center gap-1">
+                    {(dealer as any).name}
+                    <ExternalLink className="w-3 h-3 text-muted-foreground inline flex-shrink-0" />
+                  </p>
+                  <p className="text-xs text-muted-foreground">Concessionnaire professionnel</p>
+                </div>
+              </div>
+            )}
+
+            {/* Private seller card */}
+            {!isDealer && isAuthenticated && listing.seller && (
               <div className="mt-4 pt-4 border-t flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 overflow-hidden">
                   {listing.seller.avatarUrl
@@ -278,9 +322,7 @@ export default function ListingDetailPage() {
                   }
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold truncate">
-                    {listing.seller.name ?? 'Vendeur particulier'}
-                  </p>
+                  <p className="text-sm font-semibold truncate">{listing.seller.name ?? 'Vendeur particulier'}</p>
                   <p className="text-xs text-muted-foreground">
                     Membre depuis {new Date(listing.seller.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
                   </p>
@@ -288,10 +330,12 @@ export default function ListingDetailPage() {
               </div>
             )}
 
-            <div className="mt-4 flex items-center justify-center gap-2 text-sm text-muted-foreground">
-              <ShieldCheck className="w-4 h-4 text-primary" />
-              Numéros masqués — votre vie privée est protégée
-            </div>
+            {!isDealer && (
+              <div className="mt-4 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                <ShieldCheck className="w-4 h-4 text-primary" />
+                Numéros masqués — votre vie privée est protégée
+              </div>
+            )}
           </div>
         </div>
 
