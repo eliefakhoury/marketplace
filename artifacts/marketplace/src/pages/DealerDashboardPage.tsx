@@ -18,7 +18,7 @@ import {
   useAdminEndPromo,
 } from '@workspace/api-client-react';
 import {
-  ChevronLeft, ChevronRight, Camera, Loader2, Building2, MapPin, Phone, Mail, FileText,
+  ChevronLeft, ChevronRight, Camera, Loader2, Building2, MapPin, Phone, Mail, FileText, GripVertical,
   ExternalLink, Settings2, Zap, ZapOff, Tag, TrendingDown, RotateCcw,
   CheckCircle, XCircle, Clock, Eye, EyeOff, BarChart2, Edit2, Check, X,
   Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
@@ -26,6 +26,9 @@ import {
   CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
   Search, Link2, Server,
 } from 'lucide-react';
+import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 // Icon picker options for "Pourquoi nous choisir ?"
 const WHY_ICON_OPTIONS = [
@@ -2157,6 +2160,25 @@ function slugify(s: string) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
+function SortablePageWrapper({ id, children }: { id: string | number; children: React.ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const style = { transform: CSS.Transform.toString(transform), transition };
+  return (
+    <div ref={setNodeRef} style={style} className={isDragging ? 'opacity-50 z-10 relative' : ''}>
+      <div className="flex items-start gap-1.5">
+        <button
+          {...attributes} {...listeners}
+          className="mt-3.5 p-1 text-muted-foreground/30 hover:text-muted-foreground/60 cursor-grab active:cursor-grabbing focus:outline-none flex-shrink-0 transition-colors rounded"
+          tabIndex={-1}
+        >
+          <GripVertical className="w-4 h-4" />
+        </button>
+        <div className="flex-1 min-w-0">{children}</div>
+      </div>
+    </div>
+  );
+}
+
 function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; dealer: any; onNavigate: (s: Section) => void }) {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -2598,6 +2620,70 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   // ── Storefront labels (read-only here; defined when editing a listing) ──────
   const storefrontLabels: string[] = (() => { try { return dealer?.displayOptions ? (JSON.parse(dealer.displayOptions).storefrontLabels ?? []) : []; } catch { return []; } })();
 
+  // ── Page ordering ──────────────────────────────────────────────────────────
+  const getDispOpts = () => { try { return dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {}; } catch { return {}; } };
+  const savedSysOrder: string[] = (() => {
+    try {
+      const s = getDispOpts().systemPageOrder;
+      return Array.isArray(s) && s.length === SYSTEM_PAGES.length ? s : SYSTEM_PAGES.map(p => p.tab);
+    } catch { return SYSTEM_PAGES.map(p => p.tab); }
+  })();
+  const [sysOrder, setSysOrder] = useState<string[]>(savedSysOrder);
+  const orderedSystemPages = sysOrder.map(tab => SYSTEM_PAGES.find(p => p.tab === tab)!).filter(Boolean);
+
+  const [customOrder, setCustomOrder] = useState<number[]>([]);
+  useEffect(() => {
+    if (Array.isArray(pages) && (pages as any[]).length > 0 && customOrder.length === 0) {
+      setCustomOrder((pages as any[]).map((p: any) => p.id));
+    }
+  }, [pages]);
+  const pagesData: any[] = Array.isArray(pages) ? pages as any[] : [];
+  const orderedCustomPages = customOrder.length > 0
+    ? customOrder.map(id => pagesData.find((p: any) => p.id === id)).filter(Boolean)
+    : pagesData;
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } })
+  );
+
+  const handleSysDragEnd = async (event: any) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const newOrder = arrayMove(sysOrder, sysOrder.indexOf(active.id as string), sysOrder.indexOf(over.id as string));
+    setSysOrder(newOrder);
+    try {
+      const newOpts = JSON.stringify({ ...getDispOpts(), systemPageOrder: newOrder });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      qc.setQueryData(['myDealer'], (old: any) => old ? { ...old, displayOptions: newOpts } : old);
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+  };
+
+  const handleCustomDragEnd = async (event: any) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const newOrder = arrayMove(customOrder, customOrder.indexOf(active.id as number), customOrder.indexOf(over.id as number));
+    setCustomOrder(newOrder);
+    try {
+      await Promise.all(newOrder.map((id, i) =>
+        customFetch(`/api/dealers/my/pages/${id}`, { method: 'PATCH', body: JSON.stringify({ sortOrder: i }) })
+      ));
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+  };
+
+  const getPagePreview = (p: any): string | null => {
+    if (!p.content) return null;
+    try {
+      const parsed = JSON.parse(p.content);
+      if (parsed.__tagPage) {
+        const labels = (parsed.tagLabels as string[] | undefined)?.join(', ') ?? '';
+        const desc = parsed.description ?? '';
+        return `Page offre${labels ? ` · ${labels}` : ''}${desc ? ` · ${desc}` : ''}`;
+      }
+    } catch {}
+    return p.content;
+  };
+
   return (
     <div className="space-y-8">
       {/* System pages */}
@@ -2606,9 +2692,11 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
           <Globe className="w-4 h-4 text-muted-foreground" />Pages intégrées
         </h2>
         <p className="text-sm text-muted-foreground mb-4">Ces pages font partie de votre vitrine. Cliquez pour les voir.</p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {SYSTEM_PAGES.map(p => (
-            <React.Fragment key={p.tab}>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleSysDragEnd}>
+          <SortableContext items={sysOrder} strategy={verticalListSortingStrategy}>
+            <div className="space-y-2">
+          {orderedSystemPages.map(p => (
+            <SortablePageWrapper id={p.tab} key={p.tab}>
               <div ref={el => { systemCardRefs.current[p.tab] = el; }} className={`flex items-start justify-between gap-3 p-4 rounded-2xl border bg-card transition-colors ${editingSystem === p.tab ? 'border-accent/40' : 'border-border'}`}>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold">{p.label}</p>
@@ -2640,7 +2728,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
               {/* Nos véhicules inline layout editor */}
               {p.tab === 'vehicules' && editingSystem === 'vehicules' && (
-                <div className="sm:col-span-2 order-last bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-5">
+                <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-5">
                   <p className="text-sm font-medium">Mise en page du catalogue</p>
                   <div>
                     <p className="text-xs text-muted-foreground mb-2">Colonnes</p>
@@ -2693,7 +2781,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
               {/* Annonces inline layout editor */}
               {p.tab === 'annonces' && editingSystem === 'annonces' && (
-                <div className="sm:col-span-2 order-last bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-5">
+                <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-5">
                   <p className="text-sm font-medium">Mise en page des annonces</p>
 
                   {/* Columns */}
@@ -3016,7 +3104,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
               {/* À propos inline editor */}
               {p.tab === 'apropos' && editingSystem === 'apropos' && (
-                <div className="sm:col-span-2 order-last bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-3">
+                <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-3">
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
@@ -3301,7 +3389,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
               {/* Contact inline editor */}
               {p.tab === 'contact' && editingSystem === 'contact' && (
-                <div className="sm:col-span-2 order-last bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-3">
+                <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-3">
                   <p className="text-sm font-medium">Coordonnées de contact</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -3332,9 +3420,11 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                 </div>
               )}
 
-            </React.Fragment>
+            </SortablePageWrapper>
           ))}
-        </div>
+            </div>
+          </SortableContext>
+        </DndContext>
 
       </div>
 
@@ -3444,46 +3534,52 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
         {/* Page list */}
         {isLoading ? (
           <div className="space-y-3">{[1,2].map(i => <div key={i} className="h-16 bg-muted animate-pulse rounded-2xl" />)}</div>
-        ) : (pages as any[]).length === 0 && !creatingType ? (
+        ) : pagesData.length === 0 && !creatingType ? (
           <div className="border border-dashed border-border rounded-2xl p-8 text-center text-muted-foreground">
             <LayoutDashboard className="w-8 h-8 mx-auto mb-2 opacity-25" />
             <p className="text-sm">Aucune page personnalisée. Cliquez sur « Ajouter » pour en créer une.</p>
           </div>
         ) : (
-          <div className="space-y-3">
-            {(pages as any[]).map(p => editingId === p.id ? (
-              <div key={p.id} className="bg-card border border-accent/30 rounded-2xl p-4 space-y-3">
-                <Input value={editTitle} onChange={e => setEditTitle(e.target.value)} autoFocus autoCapitalize="sentences" className="text-sm font-medium" />
-                <Textarea value={editContent} onChange={e => setEditContent(e.target.value)} rows={5} placeholder="Contenu de la page…" className="text-sm" autoCapitalize="sentences" />
-                <div className="flex gap-2">
-                  <button onClick={savePage} disabled={savingEdit || !editTitle.trim()}
-                    className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
-                    {savingEdit ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Enregistrer
-                  </button>
-                  <button onClick={() => setEditingId(null)} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
-                </div>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleCustomDragEnd}>
+            <SortableContext items={customOrder} strategy={verticalListSortingStrategy}>
+              <div className="space-y-3">
+                {orderedCustomPages.map((p: any) => editingId === p.id ? (
+                  <div key={p.id} className="bg-card border border-accent/30 rounded-2xl p-4 space-y-3">
+                    <Input value={editTitle} onChange={e => setEditTitle(e.target.value)} autoFocus autoCapitalize="sentences" className="text-sm font-medium" />
+                    <Textarea value={editContent} onChange={e => setEditContent(e.target.value)} rows={5} placeholder="Contenu de la page…" className="text-sm" autoCapitalize="sentences" />
+                    <div className="flex gap-2">
+                      <button onClick={savePage} disabled={savingEdit || !editTitle.trim()}
+                        className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                        {savingEdit ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Enregistrer
+                      </button>
+                      <button onClick={() => setEditingId(null)} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
+                    </div>
+                  </div>
+                ) : (
+                  <SortablePageWrapper id={p.id} key={p.id}>
+                    <div className="flex items-start justify-between gap-3 p-4 rounded-2xl border border-border bg-card">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold capitalize">{p.title}</p>
+                        {getPagePreview(p) && <p className="text-xs text-muted-foreground mt-0.5 truncate">{getPagePreview(p)}</p>}
+                        <a href={`/dealers/${dealerId}?tab=${p.slug}`} target="_blank" rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs text-accent mt-1 hover:underline">
+                          <ExternalLink className="w-3 h-3" />Voir sur la vitrine
+                        </a>
+                      </div>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <button onClick={() => startEdit(p)} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button onClick={() => deletePage(p.id)} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none">
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </SortablePageWrapper>
+                ))}
               </div>
-            ) : (
-              <div key={p.id} className="flex items-start justify-between gap-3 p-4 rounded-2xl border border-border bg-card">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold capitalize">{p.title}</p>
-                  {p.content && <p className="text-xs text-muted-foreground mt-0.5 truncate">{p.content}</p>}
-                  <a href={`/dealers/${dealerId}?tab=${p.slug}`} target="_blank" rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-accent mt-1 hover:underline">
-                    <ExternalLink className="w-3 h-3" />Voir sur la vitrine
-                  </a>
-                </div>
-                <div className="flex items-center gap-1 flex-shrink-0">
-                  <button onClick={() => startEdit(p)} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
-                    <Edit2 className="w-4 h-4" />
-                  </button>
-                  <button onClick={() => deletePage(p.id)} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+            </SortableContext>
+          </DndContext>
         )}
       </div>
     </div>
