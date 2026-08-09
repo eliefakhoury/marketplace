@@ -2603,8 +2603,24 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                           <div className="flex-1 min-w-0 space-y-1.5">
                             <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
                               placeholder="Titre (ex : 10 ans d'expérience)" className="text-sm h-8" />
-                            <Input value={card.text} onChange={e => updateInfoCard(card._id, 'text', e.target.value)}
-                              placeholder="Description (optionnelle)" className="text-sm h-8" />
+                            {(() => {
+                              const maxLen = card.size === 'sm' ? 80 : card.size === 'lg' ? 200 : 400;
+                              const len = card.text?.length ?? 0;
+                              const nearLimit = len >= maxLen * 0.75;
+                              return (
+                                <div className="space-y-0.5">
+                                  <Input value={card.text}
+                                    onChange={e => updateInfoCard(card._id, 'text', e.target.value.slice(0, maxLen))}
+                                    placeholder="Description (optionnelle)" className="text-sm h-8"
+                                    maxLength={maxLen} />
+                                  {nearLimit && (
+                                    <p className={`text-[10px] text-right pr-1 ${len >= maxLen ? 'text-destructive font-medium' : 'text-muted-foreground'}`}>
+                                      {len}/{maxLen}
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            })()}
                             {/* Card display + font size controls */}
                             <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center">
                               {/* Compacte / Grande / Bannière */}
