@@ -20,12 +20,12 @@ function CoverCarousel({ photos }: { photos: string[] }) {
   }, [photos.length, paused]);
 
   if (photos.length === 0) {
-    return <div className="w-full h-64 sm:h-80 rounded-2xl bg-gradient-to-br from-slate-700 to-slate-900" />;
+    return <div className="w-full h-80 sm:h-[28rem] rounded-2xl bg-gradient-to-br from-slate-700 to-slate-900" />;
   }
 
   return (
     <div
-      className="relative w-full h-64 sm:h-80 rounded-2xl overflow-hidden group"
+      className="relative w-full h-80 sm:h-[28rem] rounded-2xl overflow-hidden group"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
