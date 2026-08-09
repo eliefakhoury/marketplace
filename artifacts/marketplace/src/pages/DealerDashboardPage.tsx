@@ -1659,6 +1659,10 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
       return source.map((x: any, i: number) => ({ _id: i, icon: x.icon ?? '⭐', title: x.title ?? '', text: x.text ?? '' }));
     })()
   );
+  const [whyDisplayMode, setWhyDisplayMode] = useState<'cards' | 'paragraph'>(
+    (currentDispOpts.whyDisplayMode ?? 'cards') as 'cards' | 'paragraph'
+  );
+  const [whyParagraph, setWhyParagraph] = useState<string>(currentDispOpts.whyParagraph ?? '');
   const [savingWhy, setSavingWhy] = useState(false);
   const [openIconPicker, setOpenIconPicker] = useState<number | null>(null);
   const [uploadingIconId, setUploadingIconId] = useState<number | null>(null);
@@ -1680,11 +1684,16 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     }
   };
 
-  const saveWhyChooseUs = async (items: WhyItem[]) => {
+  const saveWhySection = async () => {
     setSavingWhy(true);
     try {
-      const clean = items.map(({ _id, ...rest }) => rest);
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), whyChooseUs: clean });
+      const clean = whyItems.map(({ _id, ...rest }) => rest);
+      const newOpts = JSON.stringify({
+        ...getLatestDispOpts(),
+        whyDisplayMode,
+        whyParagraph,
+        whyChooseUs: clean,
+      });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
       toast({ title: 'Section mise à jour ✓' });
@@ -1851,16 +1860,47 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
                   {/* Pourquoi nous choisir ? */}
                   <div className="border-t border-border/60 pt-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-medium">Pourquoi nous choisir ?</p>
-                      <button
-                        onClick={addWhyItem}
-                        className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-accent text-accent-foreground hover:bg-accent/90 focus:outline-none"
-                      >
-                        <Plus className="w-3.5 h-3.5" />Ajouter
-                      </button>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-medium shrink-0">Pourquoi nous choisir ?</p>
+                      {/* Mode toggle */}
+                      <div className="flex rounded-lg border border-border overflow-hidden text-xs">
+                        {(['cards', 'paragraph'] as const).map((mode, i) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            onClick={() => setWhyDisplayMode(mode)}
+                            className={`px-2.5 py-1.5 transition-colors focus:outline-none ${i > 0 ? 'border-l border-border' : ''} ${
+                              whyDisplayMode === mode
+                                ? 'bg-accent text-accent-foreground font-medium'
+                                : 'text-muted-foreground hover:bg-muted'
+                            }`}
+                          >
+                            {mode === 'cards' ? 'Cartes' : 'Paragraphe'}
+                          </button>
+                        ))}
+                      </div>
+                      {whyDisplayMode === 'cards' && (
+                        <button
+                          onClick={addWhyItem}
+                          className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-accent text-accent-foreground hover:bg-accent/90 focus:outline-none shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" />Ajouter
+                        </button>
+                      )}
                     </div>
-                    <p className="text-xs text-muted-foreground -mt-1">Points forts affichés sur votre vitrine, sous les annonces.</p>
+                    <p className="text-xs text-muted-foreground -mt-1">Affiché sur votre vitrine, sous les annonces.</p>
+
+                    {/* Paragraph mode */}
+                    {whyDisplayMode === 'paragraph' && (
+                      <Textarea
+                        value={whyParagraph}
+                        onChange={e => setWhyParagraph(e.target.value)}
+                        placeholder="Décrivez en quelques phrases pourquoi les acheteurs devraient vous choisir…"
+                        rows={5}
+                        autoCapitalize="sentences"
+                        className="text-sm resize-none"
+                      />
+                    )}
 
                     {/* Hidden file input for custom icon upload */}
                     <input
@@ -1871,7 +1911,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       onChange={handleWhyIconUpload}
                     />
 
-                    <div className="space-y-2">
+                    {/* Cards mode */}
+                    <div className={`space-y-2 ${whyDisplayMode !== 'cards' ? 'hidden' : ''}`}>
                       {whyItems.map(item => (
                         <div key={item._id} className="flex gap-2 items-start bg-card border border-border rounded-xl p-3">
                           {/* Icon picker */}
@@ -1943,7 +1984,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
                     {whyItems.length > 0 && (
                       <button
-                        onClick={() => saveWhyChooseUs(whyItems)}
+                        onClick={saveWhySection}
                         disabled={savingWhy}
                         className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none"
                       >

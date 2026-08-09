@@ -294,6 +294,8 @@ export default function DealerPage() {
     { icon: 'CreditCard',  title: 'Financement disponible', text: 'Des solutions adaptées à chaque budget.' },
     { icon: 'Headphones',  title: 'Service client dédié',  text: "Notre équipe est à votre écoute avant et après l'achat." },
   ];
+  const whyDisplayMode: 'cards' | 'paragraph' = disp.whyDisplayMode ?? 'cards';
+  const whyParagraph: string = disp.whyParagraph ?? '';
   const whyChooseUs: { icon: string; title: string; text: string }[] =
     (disp.whyChooseUs && disp.whyChooseUs.length > 0) ? disp.whyChooseUs : DEFAULT_WHY_ITEMS;
   const isCarousel = listingsColumns === 'carousel';
@@ -487,19 +489,25 @@ export default function DealerPage() {
             <h3 className="text-lg font-bold mb-5 text-center" style={brandPrimary ? { color: brandPrimary } : undefined}>
               Pourquoi nous choisir ?
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {whyChooseUs.map((item, i) => (
-                <div key={i} className="flex gap-4 p-4 rounded-2xl border border-border bg-white dark:bg-card">
-                  <div className="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-xl bg-muted text-accent">
-                    {renderWhyIcon(item.icon || 'Star', 'w-5 h-5')}
+            {whyDisplayMode === 'paragraph' ? (
+              <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl mx-auto text-center whitespace-pre-wrap">
+                {whyParagraph || DEFAULT_WHY_ITEMS.map(i => i.title).join(' · ')}
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                {whyChooseUs.map((item, i) => (
+                  <div key={i} className="flex gap-4 p-4 rounded-2xl border border-border bg-white dark:bg-card">
+                    <div className="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-xl bg-muted text-accent">
+                      {renderWhyIcon(item.icon || 'Star', 'w-5 h-5')}
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold">{item.title}</p>
+                      {item.text && <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{item.text}</p>}
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm font-semibold">{item.title}</p>
-                    {item.text && <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{item.text}</p>}
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
