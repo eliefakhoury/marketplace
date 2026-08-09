@@ -295,6 +295,8 @@ export default function DealerPage() {
   }
 
   const d = dealer as any;
+  const isAuthenticated = !!user;
+  const isOwnDealer = !!user && user.id === d.userId;
   const liveCount = (stats as any)?.liveListings ?? 0;
   const totalViews = (stats as any)?.totalViews ?? 0;
 
