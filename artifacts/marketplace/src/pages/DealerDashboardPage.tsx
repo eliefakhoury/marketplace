@@ -1108,6 +1108,10 @@ function CtaEditor({
   const [saving, setSaving] = useState(false);
   const update = useUpdateDealer();
   const { toast } = useToast();
+  const { data: customPages } = useQuery<any[]>({
+    queryKey: ['myDealerPages'],
+    queryFn: () => customFetch('/api/dealers/my/pages'),
+  });
 
   const handleSave = async () => {
     setSaving(true);
@@ -1187,6 +1191,13 @@ function CtaEditor({
                 <option value={`/dealers/${dealerId}?tab=apropos`}>À propos</option>
                 <option value={`/dealers/${dealerId}?tab=contact`}>Contact</option>
                 <option value={`/dealers/${dealerId}?tab=avis`}>Avis</option>
+                {customPages && customPages.length > 0 && (
+                  <optgroup label="Pages personnalisées">
+                    {customPages.map((p: any) => (
+                      <option key={p.id} value={`/dealers/${dealerId}?tab=${p.slug}`}>{p.title}</option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             </div>
             {coverPhotosCount > 1 && (
