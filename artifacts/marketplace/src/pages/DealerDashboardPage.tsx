@@ -2171,6 +2171,211 @@ function slugify(s: string) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
+// ── Info Page Block Editor ────────────────────────────────────────────────────
+
+type InfoBlock =
+  | { id: string; type: 'text';    title?: string; text: string; size?: string }
+  | { id: string; type: 'card-sm'; icon?: string; title: string; text?: string }
+  | { id: string; type: 'card-lg'; image?: string; title: string; text?: string; cta?: string; ctaUrl?: string };
+
+function parseInfoBlocks(content: string | null): InfoBlock[] {
+  if (!content) return [];
+  try {
+    const p = JSON.parse(content);
+    if (p.__infoPage && Array.isArray(p.blocks)) return p.blocks;
+    if (!p.__tagPage && typeof content === 'string') return [{ id: 'leg0', type: 'text', text: content }];
+  } catch { if (content.trim()) return [{ id: 'leg0', type: 'text', text: content }]; }
+  return [];
+}
+
+const INFO_TEXT_SIZES = [
+  { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
+  { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
+];
+
+function mkId() { return Math.random().toString(36).slice(2, 9); }
+
+function InfoBlockPreview({ block }: { block: InfoBlock }) {
+  if (block.type === 'text') return (
+    <div className="flex items-center gap-2 min-w-0">
+      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/60 flex-shrink-0 w-[4.5rem]">Texte</span>
+      <span className="text-xs text-muted-foreground truncate">{block.title || block.text || <em className="opacity-50">Vide</em>}</span>
+    </div>
+  );
+  if (block.type === 'card-sm') return (
+    <div className="flex items-center gap-2 min-w-0">
+      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/60 flex-shrink-0 w-[4.5rem]">Petite carte</span>
+      <span className="text-base leading-none flex-shrink-0">{block.icon || '⭐'}</span>
+      <span className="text-xs text-muted-foreground truncate">{block.title || <em className="opacity-50">Sans titre</em>}</span>
+    </div>
+  );
+  return (
+    <div className="flex items-center gap-2 min-w-0">
+      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/60 flex-shrink-0 w-[4.5rem]">Grande carte</span>
+      {(block as any).image && <div className="w-8 h-6 rounded overflow-hidden flex-shrink-0"><img src={(block as any).image} alt="" className="w-full h-full object-cover" /></div>}
+      <span className="text-xs text-muted-foreground truncate">{block.title || <em className="opacity-50">Sans titre</em>}</span>
+    </div>
+  );
+}
+
+function InfoPageBlockEditor({
+  pageId, initialContent, pageTitle, onSaved, onCancel,
+}: {
+  pageId: number; initialContent: string; pageTitle: string;
+  onSaved: () => void; onCancel: () => void;
+}) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [title, setTitle] = useState(pageTitle);
+  const [blocks, setBlocks] = useState<InfoBlock[]>(() => parseInfoBlocks(initialContent));
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const imgRef = useRef<HTMLInputElement>(null);
+  const uploadTarget = useRef<string | null>(null);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const st = title.trim();
+      const saveTitle = st.charAt(0).toUpperCase() + st.slice(1);
+      await customFetch(`/api/dealers/my/pages/${pageId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ title: saveTitle, content: JSON.stringify({ __infoPage: true, blocks }), slug: slugify(title) }),
+      });
+      await qc.invalidateQueries({ queryKey: ['myDealerPages'] });
+      toast({ title: 'Page enregistrée ✓' });
+      onSaved();
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSaving(false);
+  };
+
+  const addBlock = (type: InfoBlock['type']) => {
+    const id = mkId();
+    const b: InfoBlock = type === 'text' ? { id, type: 'text', text: '' }
+      : type === 'card-sm' ? { id, type: 'card-sm', title: '', icon: '⭐' }
+      : { id, type: 'card-lg', title: '', text: '' };
+    setBlocks(prev => [...prev, b]);
+    setExpandedId(id);
+  };
+
+  const removeBlock = (id: string) => { setBlocks(b => b.filter(bl => bl.id !== id)); if (expandedId === id) setExpandedId(null); };
+  const updateBlock = (id: string, patch: object) => setBlocks(b => b.map(bl => bl.id === id ? { ...bl, ...patch } as InfoBlock : bl));
+  const move = (id: string, dir: -1 | 1) => setBlocks(b => {
+    const i = b.findIndex(bl => bl.id === id);
+    if (i + dir < 0 || i + dir >= b.length) return b;
+    const n = [...b]; [n[i], n[i + dir]] = [n[i + dir], n[i]]; return n;
+  });
+
+  const handleImg = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = '';
+    if (!file || !uploadTarget.current) return;
+    const id = uploadTarget.current; setUploadingId(id);
+    try {
+      const url = await uploadImage(file, localStorage.getItem('automoto_token'));
+      updateBlock(id, { image: url });
+    } catch { toast({ title: 'Erreur upload', variant: 'destructive' }); }
+    setUploadingId(null); uploadTarget.current = null;
+  };
+
+  return (
+    <div className="bg-card border border-accent/30 rounded-2xl p-4 space-y-3">
+      <input type="file" accept="image/*" ref={imgRef} className="hidden" onChange={handleImg} />
+      <Input value={title} onChange={e => setTitle(e.target.value)} autoFocus autoCapitalize="sentences" className="text-sm font-medium" placeholder="Titre de la page" />
+
+      {blocks.length === 0 && (
+        <p className="text-xs text-muted-foreground italic text-center py-3">Ajoutez des blocs pour construire le contenu de cette page.</p>
+      )}
+
+      <div className="space-y-2">
+        {blocks.map((block, idx) => {
+          const open = expandedId === block.id;
+          return (
+            <div key={block.id} className="border border-border rounded-xl overflow-hidden bg-background">
+              <div className="flex items-center gap-1.5 px-3 py-2">
+                <button onClick={() => setExpandedId(open ? null : block.id)} className="flex-1 text-left focus:outline-none min-w-0">
+                  <InfoBlockPreview block={block} />
+                </button>
+                <div className="flex items-center gap-0.5 flex-shrink-0">
+                  <button onClick={() => move(block.id, -1)} disabled={idx === 0} className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:bg-muted disabled:opacity-25 focus:outline-none"><ChevronUp className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => move(block.id,  1)} disabled={idx === blocks.length - 1} className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:bg-muted disabled:opacity-25 focus:outline-none"><ChevronDown className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => removeBlock(block.id)} className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus:outline-none ml-1"><Trash2 className="w-3.5 h-3.5" /></button>
+                </div>
+              </div>
+
+              {open && (
+                <div className="border-t border-border px-3 py-3 space-y-2.5 bg-muted/30">
+                  {block.type === 'text' && (<>
+                    <Input value={block.title || ''} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre (optionnel)" className="text-sm" autoCapitalize="sentences" />
+                    <Textarea value={block.text} onChange={e => updateBlock(block.id, { text: e.target.value })} placeholder="Contenu du paragraphe…" rows={4} className="text-sm" autoCapitalize="sentences" />
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground w-10">Taille</span>
+                      {INFO_TEXT_SIZES.map(s => (
+                        <button key={s.value} type="button" onClick={() => updateBlock(block.id, { size: s.value })}
+                          className={`w-7 h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(block.size ?? 'base') === s.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                          {s.label}
+                        </button>
+                      ))}
+                    </div>
+                  </>)}
+
+                  {block.type === 'card-sm' && (<>
+                    <div className="flex items-center gap-2">
+                      <Input value={block.icon || ''} onChange={e => updateBlock(block.id, { icon: e.target.value })} placeholder="Emoji (ex : ⭐ 🚗 ✅)" className="text-sm w-48" />
+                      <span className="text-2xl leading-none">{block.icon || '⭐'}</span>
+                    </div>
+                    <Input value={block.title} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre de la carte" className="text-sm font-medium" autoCapitalize="sentences" />
+                    <Textarea value={block.text || ''} onChange={e => updateBlock(block.id, { text: e.target.value })} placeholder="Description (optionnel)" rows={2} className="text-sm" autoCapitalize="sentences" />
+                  </>)}
+
+                  {block.type === 'card-lg' && (<>
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-1.5">Image <span className="font-normal">(optionnel)</span></p>
+                      {(block as any).image ? (
+                        <div className="relative w-full h-32 rounded-xl overflow-hidden border border-border">
+                          <img src={(block as any).image} alt="" className="w-full h-full object-cover" />
+                          <button onClick={() => updateBlock(block.id, { image: undefined })} className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-red-600 transition-colors focus:outline-none"><X className="w-3.5 h-3.5" /></button>
+                        </div>
+                      ) : (
+                        <button onClick={() => { uploadTarget.current = block.id; imgRef.current?.click(); }} disabled={uploadingId === block.id}
+                          className="flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-border text-sm text-muted-foreground hover:border-accent/50 hover:text-foreground transition-colors focus:outline-none disabled:opacity-50">
+                          {uploadingId === block.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                          {uploadingId === block.id ? 'Envoi…' : 'Téléverser une image'}
+                        </button>
+                      )}
+                    </div>
+                    <Input value={block.title} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre de la carte" className="text-sm font-medium" autoCapitalize="sentences" />
+                    <Textarea value={block.text || ''} onChange={e => updateBlock(block.id, { text: e.target.value })} placeholder="Texte de description…" rows={3} className="text-sm" autoCapitalize="sentences" />
+                    <div className="grid grid-cols-2 gap-2">
+                      <Input value={(block as any).cta || ''} onChange={e => updateBlock(block.id, { cta: e.target.value })} placeholder="Texte du bouton (optionnel)" className="text-sm" autoCapitalize="sentences" />
+                      <Input value={(block as any).ctaUrl || ''} onChange={e => updateBlock(block.id, { ctaUrl: e.target.value })} placeholder="URL du bouton" className="text-sm" type="url" />
+                    </div>
+                  </>)}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Add block buttons */}
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <span className="text-xs text-muted-foreground flex-shrink-0">Ajouter :</span>
+        <button onClick={() => addBlock('text')} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs font-medium hover:bg-muted transition-colors focus:outline-none"><AlignLeft className="w-3 h-3" />Texte</button>
+        <button onClick={() => addBlock('card-sm')} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs font-medium hover:bg-muted transition-colors focus:outline-none"><LayoutDashboard className="w-3 h-3" />Petite carte</button>
+        <button onClick={() => addBlock('card-lg')} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs font-medium hover:bg-muted transition-colors focus:outline-none"><Image className="w-3 h-3" />Grande carte</button>
+      </div>
+
+      <div className="flex gap-2 pt-1 border-t border-border/60">
+        <button onClick={save} disabled={saving || !title.trim()} className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+          {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Enregistrer
+        </button>
+        <button onClick={onCancel} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
+      </div>
+    </div>
+  );
+}
+
 function SortablePageWrapper({ id, children }: { id: string | number; children: React.ReactNode }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   const style = { transform: CSS.Transform.toString(transform), transition };
@@ -3556,40 +3761,52 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleCustomDragEnd}>
             <SortableContext items={customOrder} strategy={verticalListSortingStrategy}>
               <div className="space-y-3">
-                {orderedCustomPages.map((p: any) => editingId === p.id ? (
-                  <div key={p.id} className="bg-card border border-accent/30 rounded-2xl p-4 space-y-3">
-                    <Input value={editTitle} onChange={e => setEditTitle(e.target.value)} autoFocus autoCapitalize="sentences" className="text-sm font-medium" />
-                    <Textarea value={editContent} onChange={e => setEditContent(e.target.value)} rows={5} placeholder="Contenu de la page…" className="text-sm" autoCapitalize="sentences" />
-                    <div className="flex gap-2">
-                      <button onClick={savePage} disabled={savingEdit || !editTitle.trim()}
-                        className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
-                        {savingEdit ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Enregistrer
-                      </button>
-                      <button onClick={() => setEditingId(null)} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
-                    </div>
-                  </div>
-                ) : (
-                  <SortablePageWrapper id={p.id} key={p.id}>
-                    <div className="flex items-start justify-between gap-3 p-4 rounded-2xl border border-border bg-card">
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold capitalize">{p.title}</p>
-                        {getPagePreview(p) && <p className="text-xs text-muted-foreground mt-0.5 truncate">{getPagePreview(p)}</p>}
-                        <a href={`/dealers/${dealerId}?tab=${p.slug}`} target="_blank" rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs text-accent mt-1 hover:underline">
-                          <ExternalLink className="w-3 h-3" />Voir sur la vitrine
-                        </a>
+                {orderedCustomPages.map((p: any) => {
+                  if (editingId === p.id) {
+                    const isTagPage = (() => { try { return JSON.parse(p.content || '{}')['__tagPage'] === true; } catch { return false; } })();
+                    if (!isTagPage) {
+                      return (
+                        <InfoPageBlockEditor key={p.id} pageId={p.id} pageTitle={editTitle} initialContent={p.content ?? ''}
+                          onSaved={() => setEditingId(null)} onCancel={() => setEditingId(null)} />
+                      );
+                    }
+                    return (
+                      <div key={p.id} className="bg-card border border-accent/30 rounded-2xl p-4 space-y-3">
+                        <Input value={editTitle} onChange={e => setEditTitle(e.target.value)} autoFocus autoCapitalize="sentences" className="text-sm font-medium" />
+                        <Textarea value={editContent} onChange={e => setEditContent(e.target.value)} rows={5} placeholder="Contenu de la page…" className="text-sm" autoCapitalize="sentences" />
+                        <div className="flex gap-2">
+                          <button onClick={savePage} disabled={savingEdit || !editTitle.trim()}
+                            className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                            {savingEdit ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Enregistrer
+                          </button>
+                          <button onClick={() => setEditingId(null)} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        <button onClick={() => startEdit(p)} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button onClick={() => deletePage(p.id)} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none">
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                    );
+                  }
+                  return (
+                    <SortablePageWrapper id={p.id} key={p.id}>
+                      <div className="flex items-start justify-between gap-3 p-4 rounded-2xl border border-border bg-card">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold capitalize">{p.title}</p>
+                          {getPagePreview(p) && <p className="text-xs text-muted-foreground mt-0.5 truncate">{getPagePreview(p)}</p>}
+                          <a href={`/dealers/${dealerId}?tab=${p.slug}`} target="_blank" rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs text-accent mt-1 hover:underline">
+                            <ExternalLink className="w-3 h-3" />Voir sur la vitrine
+                          </a>
+                        </div>
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          <button onClick={() => startEdit(p)} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                          <button onClick={() => deletePage(p.id)} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none">
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  </SortablePageWrapper>
-                ))}
+                    </SortablePageWrapper>
+                  );
+                })}
               </div>
             </SortableContext>
           </DndContext>

@@ -13,6 +13,108 @@ import {
   LayoutGrid, SlidersHorizontal, X, MessageCircle,
 } from 'lucide-react';
 
+// ── Info page block renderer ──────────────────────────────────────────────────
+type InfoBlock =
+  | { id: string; type: 'text';    title?: string; text: string; size?: string }
+  | { id: string; type: 'card-sm'; icon?: string;  title: string; text?: string }
+  | { id: string; type: 'card-lg'; image?: string; title: string; text?: string; cta?: string; ctaUrl?: string };
+
+const INFO_TEXT_SIZE_MAP: Record<string, string> = {
+  xs: '0.75rem', sm: '0.875rem', base: '1rem', lg: '1.125rem', xl: '1.25rem',
+};
+
+function parseInfoBlocksForView(content: string | null): InfoBlock[] | null {
+  if (!content) return null;
+  try {
+    const p = JSON.parse(content);
+    if (p.__infoPage && Array.isArray(p.blocks)) return p.blocks;
+  } catch {}
+  return null;
+}
+
+function InfoPageBlocks({ content }: { content: string | null }) {
+  const blocks = parseInfoBlocksForView(content);
+
+  // Plain text / legacy fallback
+  if (!blocks) {
+    return content
+      ? <div className="whitespace-pre-wrap text-sm text-muted-foreground leading-relaxed">{content}</div>
+      : <p className="text-sm text-muted-foreground italic">Aucun contenu pour le moment.</p>;
+  }
+  if (blocks.length === 0) return <p className="text-sm text-muted-foreground italic">Aucun contenu pour le moment.</p>;
+
+  // Group consecutive card-sm blocks so they render as a grid
+  type Group = { kind: 'single'; block: InfoBlock } | { kind: 'grid'; blocks: InfoBlock[] };
+  const groups: Group[] = [];
+  for (const block of blocks) {
+    if (block.type === 'card-sm') {
+      const last = groups[groups.length - 1];
+      if (last?.kind === 'grid') { last.blocks.push(block); }
+      else groups.push({ kind: 'grid', blocks: [block] });
+    } else {
+      groups.push({ kind: 'single', block });
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {groups.map((group, gi) => {
+        if (group.kind === 'grid') {
+          return (
+            <div key={gi} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              {group.blocks.map((b: any) => (
+                <div key={b.id} className="flex gap-4 p-4 rounded-2xl border border-border bg-background">
+                  <div className="flex-shrink-0 w-11 h-11 flex items-center justify-center rounded-xl bg-muted text-xl leading-none">
+                    {b.icon || '⭐'}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-semibold text-sm">{b.title}</p>
+                    {b.text && <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{b.text}</p>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          );
+        }
+        const { block } = group;
+        if (block.type === 'text') {
+          return (
+            <div key={block.id}>
+              {block.title && <h3 className="font-bold text-base mb-2">{block.title}</h3>}
+              <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap"
+                style={{ fontSize: INFO_TEXT_SIZE_MAP[block.size ?? 'sm'] ?? '0.875rem' }}>
+                {block.text}
+              </p>
+            </div>
+          );
+        }
+        if (block.type === 'card-lg') {
+          return (
+            <div key={block.id} className={`rounded-2xl border border-border bg-card overflow-hidden${(block as any).image ? ' sm:flex' : ''}`}>
+              {(block as any).image && (
+                <div className="sm:w-64 flex-shrink-0 h-48 sm:h-auto">
+                  <img src={(block as any).image} alt="" className="w-full h-full object-cover" />
+                </div>
+              )}
+              <div className="p-5 flex flex-col justify-center gap-2">
+                {block.title && <h3 className="font-bold text-base">{block.title}</h3>}
+                {block.text && <p className="text-sm text-muted-foreground leading-relaxed">{block.text}</p>}
+                {(block as any).cta && (block as any).ctaUrl && (
+                  <a href={(block as any).ctaUrl} target="_blank" rel="noopener noreferrer"
+                    className="mt-2 self-start inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-accent text-accent-foreground text-sm font-medium hover:bg-accent/90 transition-colors">
+                    {(block as any).cta}
+                  </a>
+                )}
+              </div>
+            </div>
+          );
+        }
+        return null;
+      })}
+    </div>
+  );
+}
+
 const WHY_ICON_MAP: Record<string, React.ElementType> = {
   ShieldCheck, CreditCard, Headphones, Star, Clock, Truck, Wrench,
   Award, ThumbsUp, MapPin, Phone, Zap, Users, Heart, CheckCircle,
@@ -1358,12 +1460,9 @@ export default function DealerPage() {
 
         {/* ── Custom pages ── */}
         {(customPages as any[]).map(p => tab === p.slug && (
-          <div key={p.id} className="prose prose-sm max-w-none text-foreground">
-            <h2 className="text-xl font-bold mb-4 uppercase tracking-wide">{p.title}</h2>
-            {p.content
-              ? <div className="whitespace-pre-wrap text-sm text-muted-foreground leading-relaxed">{p.content}</div>
-              : <p className="text-sm text-muted-foreground italic">Aucun contenu pour le moment.</p>
-            }
+          <div key={p.id} className="max-w-none text-foreground">
+            <h2 className="text-xl font-bold mb-6 uppercase tracking-wide">{p.title}</h2>
+            <InfoPageBlocks content={p.content ?? null} />
           </div>
         ))}
       </div>
