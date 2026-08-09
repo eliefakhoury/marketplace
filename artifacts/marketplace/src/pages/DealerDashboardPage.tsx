@@ -501,7 +501,7 @@ function EditableField({
           onClick={() => setEditing(true)}
           className="w-full text-left flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-dashed border-border hover:border-accent/50 hover:bg-accent/5 transition-colors group/field focus:outline-none"
         >
-          <span className={`text-sm flex-1 truncate ${value ? 'text-foreground' : 'text-muted-foreground italic'}`}>
+          <span className={`text-sm flex-1 truncate ${value ? 'text-foreground capitalize' : 'text-muted-foreground italic'}`}>
             {value || placeholder}
           </span>
           <Edit2 className="w-3.5 h-3.5 text-muted-foreground/0 group-hover/field:text-muted-foreground transition-colors flex-shrink-0" />
