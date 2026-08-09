@@ -1796,8 +1796,24 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     }))
   );
   const [openInfoIconPicker, setOpenInfoIconPicker] = useState<number | null>(null);
+  const [uploadingInfoIconId, setUploadingInfoIconId] = useState<number | null>(null);
+  const infoIconUploadRef = React.useRef<HTMLInputElement>(null);
   const nextInfoId = React.useRef(infoCards.length);
   const [savingInfoCards, setSavingInfoCards] = useState(false);
+  const handleInfoIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || uploadingInfoIconId === null) return;
+    const id = uploadingInfoIconId;
+    setUploadingInfoIconId(null);
+    try {
+      const token = localStorage.getItem('automoto_token');
+      const url = await uploadImage(file, token);
+      updateInfoCard(id, 'icon', url);
+    } catch {
+      toast({ title: 'Erreur lors du téléchargement', variant: 'destructive' });
+    }
+  };
   const addInfoCard = () => {
     setInfoCards(prev => [...prev, { _id: nextInfoId.current++, icon: 'Star', title: '', text: '', size: 'lg', titleSize: 'base', textSize: 'sm' }]);
   };
@@ -2475,6 +2491,11 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                     </button>
                                   ))}
                                 </div>
+                                <button type="button"
+                                  onClick={() => { setUploadingInfoIconId(card._id); setOpenInfoIconPicker(null); infoIconUploadRef.current?.click(); }}
+                                  className="mt-1.5 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                                  <Upload className="w-3 h-3" />Importer
+                                </button>
                               </div>
                             )}
                           </div>
@@ -2533,6 +2554,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                         Enregistrer les fiches
                       </button>
                     )}
+                    <input ref={infoIconUploadRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={handleInfoIconUpload} />
                   </div>
 
                 </div>
