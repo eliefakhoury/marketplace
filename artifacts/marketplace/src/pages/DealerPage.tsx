@@ -273,8 +273,9 @@ export default function DealerPage() {
     try { return (d as any).displayOptions ? { ...def, ...JSON.parse((d as any).displayOptions) } : def; } catch { return def; }
   })();
 
-  const listingsColumns: string = disp.listingsColumns ?? '4';
-  const listingsRows:    string = disp.listingsRows    ?? 'all';
+  const listingsColumns: string  = disp.listingsColumns ?? '4';
+  const listingsRows:    string  = disp.listingsRows    ?? 'all';
+  const whyChooseUs: { icon: string; title: string; text: string }[] = disp.whyChooseUs ?? [];
   const isCarousel = listingsColumns === 'carousel';
   const listingsGridClass = (() => {
     switch (listingsColumns) {
@@ -458,6 +459,26 @@ export default function DealerPage() {
               </div>
             )}
           </>
+        )}
+
+        {/* ── Pourquoi nous choisir ? (below annonces) ── */}
+        {tab === 'annonces' && whyChooseUs.length > 0 && (
+          <div className="mt-10">
+            <h3 className="text-lg font-bold mb-5" style={brandPrimary ? { color: brandPrimary } : undefined}>
+              Pourquoi nous choisir ?
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              {whyChooseUs.map((item, i) => (
+                <div key={i} className="flex gap-4 p-4 rounded-2xl border border-border bg-card">
+                  <div className="text-2xl flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-xl bg-muted">{item.icon || '⭐'}</div>
+                  <div>
+                    <p className="text-sm font-semibold">{item.title}</p>
+                    {item.text && <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{item.text}</p>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
 
         {/* À propos */}
