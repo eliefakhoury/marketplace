@@ -1843,8 +1843,9 @@ const TEXT_SIZES = [
 
 function TypographySection({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
   const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
-  const [titleColor, setTitleColor] = useState<string>(parsed.globalTitleColor ?? '#111827');
-  const [textColor,  setTextColor]  = useState<string>(parsed.globalTextColor  ?? '#374151');
+  // Empty string = "site default" (Tailwind foreground) — not explicitly set
+  const [titleColor, setTitleColor] = useState<string>(parsed.globalTitleColor ?? '');
+  const [textColor,  setTextColor]  = useState<string>(parsed.globalTextColor  ?? '');
   const [titleSize,  setTitleSize]  = useState<string>(parsed.globalTitleSize  ?? '');
   const [textSize,   setTextSize]   = useState<string>(parsed.globalTextSize   ?? '');
   const [saving,     setSaving]     = useState(false);
@@ -1853,8 +1854,8 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
 
   useEffect(() => {
     const p = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
-    setTitleColor(p.globalTitleColor ?? '#111827');
-    setTextColor(p.globalTextColor   ?? '#374151');
+    setTitleColor(p.globalTitleColor ?? '');
+    setTextColor(p.globalTextColor   ?? '');
     setTitleSize(p.globalTitleSize   ?? '');
     setTextSize(p.globalTextSize     ?? '');
   }, [displayOptions]);
@@ -1904,10 +1905,17 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         <div>
           <p className="text-sm font-semibold mb-2">Couleur des titres</p>
           <div className="flex items-center gap-2">
-            <input type="color" value={titleColor} onChange={e => setTitleColor(e.target.value)}
-              className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
+            <input type="color" value={titleColor || '#111827'} onChange={e => setTitleColor(e.target.value)}
+              className={`w-10 h-10 rounded-xl border cursor-pointer p-0.5 bg-transparent flex-shrink-0 ${titleColor ? 'border-border' : 'border-dashed border-muted-foreground/40 opacity-50'}`} />
             <input type="text" value={titleColor} onChange={e => setTitleColor(e.target.value)}
-              className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
+              placeholder="Site par défaut"
+              className="w-28 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
+            {titleColor && (
+              <button type="button" onClick={() => setTitleColor('')}
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors focus:outline-none">
+                Défaut
+              </button>
+            )}
           </div>
         </div>
         <div>
@@ -1920,10 +1928,17 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         <div>
           <p className="text-sm font-semibold mb-2">Couleur du texte</p>
           <div className="flex items-center gap-2">
-            <input type="color" value={textColor} onChange={e => setTextColor(e.target.value)}
-              className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
+            <input type="color" value={textColor || '#374151'} onChange={e => setTextColor(e.target.value)}
+              className={`w-10 h-10 rounded-xl border cursor-pointer p-0.5 bg-transparent flex-shrink-0 ${textColor ? 'border-border' : 'border-dashed border-muted-foreground/40 opacity-50'}`} />
             <input type="text" value={textColor} onChange={e => setTextColor(e.target.value)}
-              className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
+              placeholder="Site par défaut"
+              className="w-28 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
+            {textColor && (
+              <button type="button" onClick={() => setTextColor('')}
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors focus:outline-none">
+                Défaut
+              </button>
+            )}
           </div>
         </div>
         <div>
@@ -1933,8 +1948,10 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
       </div>
       {/* Live preview */}
       <div className="p-4 rounded-xl border border-border/50 bg-muted/20 space-y-1">
-        <p style={{ color: titleColor, fontSize: TITLE_SIZES.find(s => s.value === titleSize)?.css }} className="font-semibold leading-snug">Titre de section</p>
-        <p style={{ color: textColor, fontSize: TEXT_SIZES.find(s => s.value === textSize)?.css }} className="text-sm leading-relaxed">
+        <p style={{ color: titleColor || '#111827', fontSize: TITLE_SIZES.find(s => s.value === titleSize)?.css }} className="font-semibold leading-snug">
+          Titre de section {!titleColor && <span className="text-[10px] font-normal text-muted-foreground ml-1">(couleur du site)</span>}
+        </p>
+        <p style={{ color: textColor || '#374151', fontSize: TEXT_SIZES.find(s => s.value === textSize)?.css }} className="text-sm leading-relaxed">
           Voici un exemple de texte de paragraphe pour prévisualiser votre typographie globale.
         </p>
       </div>
