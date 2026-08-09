@@ -1848,13 +1848,23 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
+  const saveInfoCardsOrder = async (ordered: InfoCard[]) => {
+    try {
+      const clean = ordered.map(({ _id, ...rest }) => rest);
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), infoCards: clean });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+    } catch { toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' }); }
+  };
   const handleInfoCardDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (over && active.id !== over.id) {
       setInfoCards(prev => {
         const oldIndex = prev.findIndex(c => c._id.toString() === active.id);
         const newIndex = prev.findIndex(c => c._id.toString() === over.id);
-        return arrayMove(prev, oldIndex, newIndex);
+        const next = arrayMove(prev, oldIndex, newIndex);
+        saveInfoCardsOrder(next);
+        return next;
       });
     }
   };
