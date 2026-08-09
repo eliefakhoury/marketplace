@@ -1783,12 +1783,12 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
   // ── Info cards ──
   type InfoCard = { _id: number; icon: string; title: string; text: string; size: 'sm' | 'lg'; titleSize: string; textSize: string };
-  const INFO_TITLE_SIZES = [
-    { label: 'S', value: 'sm' }, { label: 'M', value: 'base' }, { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
+  const INFO_FONT_SIZES = [
+    { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
+    { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
   ];
-  const INFO_TEXT_SIZES = [
-    { label: 'S', value: 'xs' }, { label: 'M', value: 'sm' }, { label: 'L', value: 'base' },
-  ];
+  const INFO_TITLE_SIZES = INFO_FONT_SIZES;
+  const INFO_TEXT_SIZES  = INFO_FONT_SIZES;
   const [infoCards, setInfoCards] = useState<InfoCard[]>(
     (currentDispOpts.infoCards ?? []).map((x: any, i: number) => ({
       _id: i, icon: x.icon ?? 'Star', title: x.title ?? '', text: x.text ?? '', size: x.size ?? 'lg',
