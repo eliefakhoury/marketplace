@@ -2254,7 +2254,10 @@ function InfoPageBlockEditor({
         });
         toast({ title: 'Page créée ✓' });
       }
-      await qc.invalidateQueries({ queryKey: ['myDealerPages'] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['myDealerPages'] }),
+        qc.invalidateQueries({ queryKey: ['dealerCustomPages'] }),
+      ]);
       onSaved();
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSaving(false);
@@ -2817,7 +2820,10 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
       }
       const saveTitle = newTitle.trim().charAt(0).toUpperCase() + newTitle.trim().slice(1);
       await customFetch('/api/dealers/my/pages', { method: 'POST', body: JSON.stringify({ title: saveTitle, content, slug: slugify(newTitle) }) });
-      await qc.invalidateQueries({ queryKey: ['myDealerPages'] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['myDealerPages'] }),
+        qc.invalidateQueries({ queryKey: ['dealerCustomPages'] }),
+      ]);
       setCreatingType(null); setNewTitle(''); setNewContent(''); setNewTagLabels([]);
       toast({ title: 'Page créée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
@@ -2830,7 +2836,10 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     try {
       const saveEditTitle = editTitle.trim().charAt(0).toUpperCase() + editTitle.trim().slice(1);
       await customFetch(`/api/dealers/my/pages/${editingId}`, { method: 'PATCH', body: JSON.stringify({ title: saveEditTitle, content: editContent.trim() || null, slug: slugify(editTitle) }) });
-      await qc.invalidateQueries({ queryKey: ['myDealerPages'] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['myDealerPages'] }),
+        qc.invalidateQueries({ queryKey: ['dealerCustomPages'] }),
+      ]);
       setEditingId(null);
       toast({ title: 'Page mise à jour ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
@@ -2840,7 +2849,10 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const deletePage = async (id: number) => {
     try {
       await customFetch(`/api/dealers/my/pages/${id}`, { method: 'DELETE' });
-      await qc.invalidateQueries({ queryKey: ['myDealerPages'] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['myDealerPages'] }),
+        qc.invalidateQueries({ queryKey: ['dealerCustomPages'] }),
+      ]);
       toast({ title: 'Page supprimée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
