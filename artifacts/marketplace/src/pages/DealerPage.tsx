@@ -427,8 +427,8 @@ export default function DealerPage() {
                 if (!isAuthenticated) { setLocation('/login'); return; }
                 setShowBooking(true);
               }}
-              className={`flex-shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors focus:outline-none ${brandPrimary ? '' : 'bg-accent text-accent-foreground hover:bg-accent/90'}`}
-              style={brandBtnStyle}
+              className={`flex-shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors focus:outline-none ${brandSecondary ? '' : 'bg-accent text-accent-foreground hover:bg-accent/90'}`}
+              style={brandSecondary ? { backgroundColor: brandSecondary, color: '#fff' } : undefined}
             >
               <CalendarCheck className="w-4 h-4" />
               <span className="hidden sm:inline">Prendre un rendez-vous</span>
