@@ -1775,6 +1775,34 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     setSavingLayout(false);
   };
 
+  // ── Info cards ──
+  type InfoCard = { _id: number; icon: string; title: string; text: string; size: 'sm' | 'lg' };
+  const [infoCards, setInfoCards] = useState<InfoCard[]>(
+    (currentDispOpts.infoCards ?? []).map((x: any, i: number) => ({
+      _id: i, icon: x.icon ?? 'Star', title: x.title ?? '', text: x.text ?? '', size: x.size ?? 'lg',
+    }))
+  );
+  const [openInfoIconPicker, setOpenInfoIconPicker] = useState<number | null>(null);
+  const nextInfoId = React.useRef(infoCards.length);
+  const [savingInfoCards, setSavingInfoCards] = useState(false);
+  const addInfoCard = () => {
+    setInfoCards(prev => [...prev, { _id: nextInfoId.current++, icon: 'Star', title: '', text: '', size: 'lg' }]);
+  };
+  const updateInfoCard = (id: number, field: 'icon' | 'title' | 'text' | 'size', value: string) =>
+    setInfoCards(prev => prev.map(x => x._id === id ? { ...x, [field]: value } : x));
+  const removeInfoCard = (id: number) => setInfoCards(prev => prev.filter(x => x._id !== id));
+  const saveInfoCards = async () => {
+    setSavingInfoCards(true);
+    try {
+      const clean = infoCards.map(({ _id, ...rest }) => rest);
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), infoCards: clean });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      toast({ title: 'Fiches enregistrées ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingInfoCards(false);
+  };
+
   // ── "Pourquoi nous choisir ?" editor ──
   type WhyStyle = { bold: boolean; italic: boolean; size: string; font: string };
   type WhyItem = { _id: number; icon: string; title: string; text: string };
@@ -2388,6 +2416,85 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       </button>
                     )}
                     <input ref={promoVideoRef} type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
+                  </div>
+
+                  {/* Info cards editor */}
+                  <div className="border-t border-border/60 pt-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium flex items-center gap-2">
+                        <LayoutDashboard className="w-4 h-4 text-muted-foreground" />Fiches informatives
+                      </p>
+                      <button type="button" onClick={addInfoCard}
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                        <Plus className="w-3.5 h-3.5" />Ajouter
+                      </button>
+                    </div>
+                    <p className="text-xs text-muted-foreground -mt-1">Cartes d'information affichées sur votre page À propos — compacte (icône + titre) ou grande (icône + titre + texte).</p>
+
+                    {infoCards.length === 0 && (
+                      <p className="text-xs text-muted-foreground italic py-2">Aucune fiche pour l'instant. Cliquez sur « Ajouter » pour en créer une.</p>
+                    )}
+
+                    <div className="space-y-2">
+                      {infoCards.map(card => (
+                        <div key={card._id} className="flex gap-2 items-start bg-card border border-border rounded-xl p-3">
+                          {/* Icon picker */}
+                          <div className="flex-shrink-0 relative">
+                            <button type="button"
+                              onClick={() => setOpenInfoIconPicker(openInfoIconPicker === card._id ? null : card._id)}
+                              className="w-9 h-9 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                              <WhyIcon name={card.icon} className="w-4 h-4" />
+                            </button>
+                            {openInfoIconPicker === card._id && (
+                              <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[160px]">
+                                <div className="grid grid-cols-5 gap-1">
+                                  {WHY_ICON_OPTIONS.map(opt => (
+                                    <button key={opt.name} type="button"
+                                      onClick={() => { updateInfoCard(card._id, 'icon', opt.name); setOpenInfoIconPicker(null); }}
+                                      className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${card.icon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                      <opt.Comp className="w-4 h-4" />
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Fields */}
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
+                              placeholder="Titre (ex : 10 ans d'expérience)" className="text-sm h-8" />
+                            {card.size === 'lg' && (
+                              <Input value={card.text} onChange={e => updateInfoCard(card._id, 'text', e.target.value)}
+                                placeholder="Description (optionnelle)" className="text-sm h-8" />
+                            )}
+                            {/* Size toggle */}
+                            <div className="flex gap-1.5">
+                              {(['sm', 'lg'] as const).map(s => (
+                                <button key={s} type="button"
+                                  onClick={() => updateInfoCard(card._id, 'size', s)}
+                                  className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                                  {s === 'sm' ? 'Compacte' : 'Grande'}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <button type="button" onClick={() => removeInfoCard(card._id)}
+                            className="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none">
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    {infoCards.length > 0 && (
+                      <button onClick={saveInfoCards} disabled={savingInfoCards}
+                        className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                        {savingInfoCards ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                        Enregistrer les fiches
+                      </button>
+                    )}
                   </div>
                 </div>
               )}

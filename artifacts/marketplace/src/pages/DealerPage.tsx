@@ -763,12 +763,7 @@ export default function DealerPage() {
                 </h2>
                 <p className="text-gray-700 leading-relaxed">{d.description}</p>
               </div>
-            ) : !disp.showDescription ? null : (
-              <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-8 text-center text-muted-foreground">
-                <Info className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                <p className="text-sm">Ce concessionnaire n'a pas encore renseigné sa présentation.</p>
-              </div>
-            )}
+            ) : null}
 
             {/* Promo video */}
             {disp.promoVideoUrl && (
@@ -784,6 +779,39 @@ export default function DealerPage() {
                 />
               </div>
             )}
+
+            {/* Info cards */}
+            {disp.infoCards && disp.infoCards.length > 0 && (() => {
+              const smCards = (disp.infoCards as any[]).filter(c => c.size === 'sm');
+              const lgCards = (disp.infoCards as any[]).filter(c => c.size !== 'sm');
+              return (
+                <div className="space-y-3">
+                  {smCards.length > 0 && (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      {smCards.map((card: any, i: number) => (
+                        <div key={i} className="bg-card border border-border rounded-2xl p-4 flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center flex-shrink-0 text-gray-500">
+                            {renderWhyIcon(card.icon, 'w-4 h-4')}
+                          </div>
+                          <p className="text-sm font-semibold leading-snug">{card.title}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {lgCards.map((card: any, i: number) => (
+                    <div key={i} className="bg-card border border-border rounded-2xl p-5 flex items-start gap-4">
+                      <div className="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center flex-shrink-0 text-gray-500">
+                        {renderWhyIcon(card.icon, 'w-6 h-6')}
+                      </div>
+                      <div>
+                        <p className="font-semibold">{card.title}</p>
+                        {card.text && <p className="text-sm text-muted-foreground mt-1 leading-relaxed">{card.text}</p>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
 
             {/* Stats */}
             {stats && (
