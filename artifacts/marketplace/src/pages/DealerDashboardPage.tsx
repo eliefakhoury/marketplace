@@ -2118,6 +2118,14 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [uploadingThumbnail, setUploadingThumbnail] = useState(false);
   const promoVideoRef = React.useRef<HTMLInputElement>(null);
   const promoThumbRef = React.useRef<HTMLInputElement>(null);
+  // Sync video states when dealer data loads asynchronously (useState ignores subsequent initial-value changes)
+  useEffect(() => {
+    if (!dealer) return;
+    const opts = (() => { try { return dealer.displayOptions ? JSON.parse(dealer.displayOptions) : {}; } catch { return {}; } })();
+    setPromoVideoUrl(prev => prev || (opts.promoVideoUrl ?? ''));
+    setShowPromoVideo(opts.showPromoVideo !== false);
+    setPromoVideoThumbnail(prev => prev || (opts.promoVideoThumbnail ?? ''));
+  }, [dealer]);
   const togglePromoVideoVisibility = async () => {
     const next = !showPromoVideo;
     setShowPromoVideo(next);
