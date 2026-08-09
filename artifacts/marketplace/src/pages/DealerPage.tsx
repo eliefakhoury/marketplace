@@ -298,6 +298,9 @@ export default function DealerPage() {
   const whyParagraph: string = disp.whyParagraph ?? '';
   const whyChooseUs: { icon: string; title: string; text: string }[] =
     (disp.whyChooseUs && disp.whyChooseUs.length > 0) ? disp.whyChooseUs : DEFAULT_WHY_ITEMS;
+  const WHY_SIZE_MAP: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
+  const whyTitleStyle = disp.whyTitleStyle ?? { bold: true,  italic: false, size: 'sm', font: '' };
+  const whyTextStyle  = disp.whyTextStyle  ?? { bold: false, italic: false, size: 'xs', font: '' };
   const isCarousel = listingsColumns === 'carousel';
   const listingsGridClass = (() => {
     switch (listingsColumns) {
@@ -501,16 +504,21 @@ export default function DealerPage() {
                       {renderWhyIcon(item.icon || 'Star', 'w-5 h-5')}
                     </div>
                     <div>
-                      <p
-                        className="font-semibold"
-                        style={{
-                          fontWeight: item.titleBold ? '700' : '600',
-                          fontStyle: item.titleItalic ? 'italic' : 'normal',
-                          fontFamily: (item as any).titleFont || undefined,
-                          fontSize: ({ xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' } as Record<string,string>)[(item as any).titleSize ?? 'sm'] ?? '0.875rem',
-                        }}
-                      >{item.title}</p>
-                      {item.text && <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{item.text}</p>}
+                      <p style={{
+                        fontWeight: whyTitleStyle.bold ? '700' : '400',
+                        fontStyle: whyTitleStyle.italic ? 'italic' : 'normal',
+                        fontFamily: whyTitleStyle.font || undefined,
+                        fontSize: WHY_SIZE_MAP[whyTitleStyle.size] ?? '0.875rem',
+                      }}>{item.title}</p>
+                      {item.text && <p style={{
+                        fontWeight: whyTextStyle.bold ? '700' : '400',
+                        fontStyle: whyTextStyle.italic ? 'italic' : 'normal',
+                        fontFamily: whyTextStyle.font || undefined,
+                        fontSize: WHY_SIZE_MAP[whyTextStyle.size] ?? '0.75rem',
+                        color: 'var(--muted-foreground)',
+                        marginTop: '0.125rem',
+                        lineHeight: '1.625',
+                      }}>{item.text}</p>}
                     </div>
                   </div>
                 ))}
