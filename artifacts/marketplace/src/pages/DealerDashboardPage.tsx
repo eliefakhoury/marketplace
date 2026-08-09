@@ -2861,9 +2861,13 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
   const [customOrder, setCustomOrder] = useState<number[]>([]);
   useEffect(() => {
-    if (Array.isArray(pages) && (pages as any[]).length > 0 && customOrder.length === 0) {
-      setCustomOrder((pages as any[]).map((p: any) => p.id));
-    }
+    if (!Array.isArray(pages)) return;
+    const ids = (pages as any[]).map((p: any) => p.id);
+    setCustomOrder(prev => {
+      const kept = prev.filter(id => ids.includes(id));   // preserve drag order, drop deleted
+      const added = ids.filter(id => !prev.includes(id)); // append new entries at the end
+      return [...kept, ...added];
+    });
   }, [pages]);
   const pagesData: any[] = Array.isArray(pages) ? pages as any[] : [];
   const orderedCustomPages = customOrder.length > 0
