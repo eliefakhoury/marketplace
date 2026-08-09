@@ -78,7 +78,7 @@ function CoverCarousel({ photos }: { photos: string[] }) {
   );
 }
 
-type Tab = 'annonces' | 'apropos' | 'contact';
+type Tab = 'annonces' | 'apropos' | 'contact' | 'avis';
 
 export default function DealerPage() {
   const { id } = useParams<{ id: string }>();
