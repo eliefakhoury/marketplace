@@ -14,6 +14,7 @@ import notificationsRouter from "./notifications";
 import verificationRouter from "./verification";
 import vinRouter from "./vin";
 import procurationsRouter from "./procurations";
+import bookingsRouter from "./bookings";
 
 const router: IRouter = Router();
 
@@ -32,5 +33,6 @@ router.use(notificationsRouter);
 router.use(verificationRouter);
 router.use(vinRouter);
 router.use(procurationsRouter);
+router.use(bookingsRouter);
 
 export default router;

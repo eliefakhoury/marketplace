@@ -5,7 +5,8 @@ import { useGetListing, useIncrementListingView, useStartConversation, useInitia
 import { useAuth } from '@/hooks/useAuth';
 import PriceDisplay from '@/components/PriceDisplay';
 import VerificationRequiredGate from '@/components/VerificationRequiredGate';
-import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Building2, ExternalLink } from 'lucide-react';
+import BookingModal from '@/components/BookingModal';
+import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Building2, ExternalLink, CalendarCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -22,6 +23,7 @@ export default function ListingDetailPage() {
   const [callingConvId, setCallingConvId] = useState<number | null>(null);
   const [activeIdx, setActiveIdx] = useState(0);
   const [showVerifGate, setShowVerifGate] = useState(false);
+  const [showBooking, setShowBooking] = useState(false);
   const dealerId = (listing as any)?.dealerId as number | undefined;
   const { data: dealer } = useGetDealer(dealerId!, { query: { enabled: !!dealerId } } as any);
   const isDealer = !!dealerId;
@@ -253,6 +255,14 @@ export default function ListingDetailPage() {
                 <Button
                   variant="outline"
                   className="w-full h-12 text-base"
+                  onClick={() => setShowBooking(true)}
+                >
+                  <CalendarCheck className="w-4 h-4 mr-2" />
+                  Prendre un rendez-vous
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="w-full h-10 text-sm text-muted-foreground"
                   onClick={handleCall}
                   disabled={callingConvId !== null}
                 >
@@ -319,6 +329,14 @@ export default function ListingDetailPage() {
         </div>
 
       </div>
+
+      {showBooking && (
+        <BookingModal
+          listingId={listing.id}
+          listingTitle={listing.title}
+          onClose={() => setShowBooking(false)}
+        />
+      )}
     </div>
 
   );

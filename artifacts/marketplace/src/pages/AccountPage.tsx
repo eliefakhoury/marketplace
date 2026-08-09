@@ -6,7 +6,7 @@ import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import React, { useState, useRef, useCallback, useEffect, useImperativeHandle } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, useGetConversations, RenewListingBodyDurationDays } from '@workspace/api-client-react';
+import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, useGetConversations, RenewListingBodyDurationDays, customFetch } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -20,13 +20,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  User, Heart, Settings, Plus, Trash2, Edit3, Eye,
+  User, Heart, Settings, Plus, Trash2, Edit3, Eye, CalendarCheck,
   Clock, CheckCircle, XCircle, Building2, ChevronLeft, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle,
   Zap, Star, TrendingUp, Tag, Pencil, Info, Loader2, ImagePlus, X, AlertCircle, GripVertical, Camera,
   ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare, FileText, Shield, ShieldCheck, ScanFace, CreditCard, Upload,
 } from 'lucide-react';
 
-type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres' | 'documentation';
+type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous';
 
 // ── DealerOffersPanel — shown under listings with dealer broadcast ────────────
 function DealerOffersPanel({ listingId }: { listingId: number }) {
@@ -2148,6 +2148,117 @@ function Parametres() {
 }
 
 // ── Main AccountPage ──────────────────────────────────────────────────────────
+// ── Tab: Rendez-vous ──────────────────────────────────────────────────────────
+function MesRendezVous() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [bookings, setBookings] = React.useState<any[]>([]);
+  const [loading, setLoading]   = React.useState(true);
+  const [updating, setUpdating] = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    customFetch('/api/bookings/my')
+      .then((data: any) => setBookings(data))
+      .catch(() => toast({ title: 'Erreur', description: 'Impossible de charger les rendez-vous.', variant: 'destructive' }))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const updateStatus = async (id: number, status: 'confirmed' | 'cancelled') => {
+    setUpdating(id);
+    try {
+      const updated: any = await customFetch(`/api/bookings/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      setBookings(prev => prev.map(b => b.id === id ? { ...b, status: updated.status } : b));
+      toast({ title: status === 'confirmed' ? 'Rendez-vous confirmé ✓' : 'Rendez-vous annulé' });
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    } finally {
+      setUpdating(null);
+    }
+  };
+
+  if (loading) return (
+    <div className="flex justify-center py-12">
+      <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+
+  if (!bookings.length) return (
+    <div className="py-16 text-center space-y-3">
+      <CalendarCheck className="w-10 h-10 mx-auto text-muted-foreground/40" />
+      <p className="font-semibold text-foreground">Aucun rendez-vous</p>
+      <p className="text-sm text-muted-foreground">Les demandes de visite apparaîtront ici.</p>
+    </div>
+  );
+
+  const statusBadge = (status: string) => {
+    if (status === 'confirmed') return <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-medium">Confirmé</span>;
+    if (status === 'cancelled') return <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-600 font-medium">Annulé</span>;
+    return <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">En attente</span>;
+  };
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground mb-2">{bookings.length} rendez-vous</p>
+      {bookings.map((b: any) => {
+        const isSeller = b.role === 'seller';
+        const dt = new Date(b.scheduledAt);
+        const dateStr = dt.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        const timeStr = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        return (
+          <div key={b.id} className="rounded-2xl border border-border p-4 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="font-semibold text-sm leading-snug">{b.listing?.title ?? `Annonce #${b.listingId}`}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {isSeller ? `Acheteur : ${b.buyer?.name ?? '—'}` : `Vendeur : ${b.seller?.name ?? '—'}`}
+                </p>
+              </div>
+              {statusBadge(b.status)}
+            </div>
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <CalendarCheck className="w-4 h-4 text-primary flex-shrink-0" />
+              <span className="capitalize">{dateStr} à {timeStr}</span>
+            </div>
+            {b.note && (
+              <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg px-3 py-2 italic">"{b.note}"</p>
+            )}
+            {b.status === 'pending' && (
+              <div className="flex gap-2 pt-1">
+                {isSeller && (
+                  <Button
+                    size="sm"
+                    className="flex-1 h-8 text-xs"
+                    disabled={updating === b.id}
+                    onClick={() => updateStatus(b.id, 'confirmed')}
+                  >
+                    {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
+                    Confirmer
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="flex-1 h-8 text-xs text-destructive border-destructive/30 hover:bg-destructive/5"
+                  disabled={updating === b.id}
+                  onClick={() => updateStatus(b.id, 'cancelled')}
+                >
+                  {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3 mr-1" />}
+                  Annuler
+                </Button>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+
 export default function AccountPage() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
@@ -2155,7 +2266,7 @@ export default function AccountPage() {
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     const p = new URLSearchParams(window.location.search);
     const t = p.get('tab');
-    return (['annonces','offres','favoris','parametres','documentation'].includes(t ?? '') ? t : 'annonces') as Tab;
+    return (['annonces','offres','favoris','parametres','documentation','rendez-vous'].includes(t ?? '') ? t : 'annonces') as Tab;
   });
 
   // Sync tab when query string changes (e.g. already on /account and user clicks
@@ -2163,7 +2274,7 @@ export default function AccountPage() {
   useEffect(() => {
     const p = new URLSearchParams(search);
     const t = p.get('tab');
-    if (t && (['annonces','offres','favoris','parametres','documentation'] as string[]).includes(t)) {
+    if (t && (['annonces','offres','favoris','parametres','documentation','rendez-vous'] as string[]).includes(t)) {
       setActiveTab(t as Tab);
     } else {
       setActiveTab('annonces' as Tab);
@@ -2201,6 +2312,7 @@ export default function AccountPage() {
     { key: 'offres',        label: 'Offres concessionnaires', icon: Building2, count: pendingOfferCount || undefined },
     { key: 'favoris',       label: 'Mes favoris',             icon: Heart,     count: saved?.length },
     { key: 'documentation', label: 'Documentation',           icon: FileText },
+    { key: 'rendez-vous',   label: 'Rendez-vous',             icon: CalendarCheck },
   ];
 
   return (
@@ -2272,6 +2384,7 @@ export default function AccountPage() {
           {activeTab === 'favoris'       && <MesFavoris />}
           {activeTab === 'parametres'    && <Parametres />}
           {activeTab === 'documentation' && <Documentation />}
+          {activeTab === 'rendez-vous'   && <MesRendezVous />}
         </div>
       </div>
     </div>
