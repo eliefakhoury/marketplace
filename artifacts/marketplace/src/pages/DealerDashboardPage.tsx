@@ -109,7 +109,7 @@ function LogoUploader({
       const token = localStorage.getItem('automoto_token');
       const url = await uploadImage(file, token);
       await update.mutateAsync({ dealerId, data: { logoUrl: url } });
-      await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: 'Logo mis à jour ✓' });
     } catch {
       toast({ title: 'Erreur', description: 'Impossible de mettre à jour le logo.', variant: 'destructive' });
@@ -234,7 +234,7 @@ function CoverUploader({
     const data: Record<string, unknown> = { coverPhotos: nextPhotos, coverUrl: nextPhotos[0] ?? null, ...extras };
     if (nextTexts !== undefined) data.heroText = JSON.stringify(nextTexts);
     await update.mutateAsync({ dealerId, data: data as any });
-    await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
+    await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
   };
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -286,7 +286,7 @@ function CoverUploader({
     next[safeIdx] = parsed;
     setHeroTexts(next);
     await update.mutateAsync({ dealerId, data: { heroText: JSON.stringify(next) } as any });
-    await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
+    await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
     toast({ title: 'Texte mis à jour ✓' });
   };
 
@@ -895,7 +895,7 @@ function AdminReviewsManager({ dealerId }: { dealerId: number }) {
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['adminDealerReviews', dealerId] });
     qc.invalidateQueries({ queryKey: ['dealerReviews', dealerId] });
-    qc.invalidateQueries({ queryKey: ['getMyDealer'] });
+    qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
   };
 
   const patch = useMutation({
@@ -1689,8 +1689,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), vehiculesColumns: cols, vehiculesRows: rows });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
-      await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
-      await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Mise en page enregistrée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingVehLayout(false);
@@ -1703,8 +1703,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     setSavingAbout(true);
     try {
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ description: aboutText.trim() || null }) });
-      await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
-      await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'À propos enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingAbout(false);
@@ -1726,8 +1726,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
       setPromoVideoUrl(url);
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), promoVideoUrl: url });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
-      await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
-      await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Vidéo enregistrée ✓' });
     } catch { toast({ title: 'Erreur lors du téléchargement', variant: 'destructive' }); }
     setUploadingVideo(false);
@@ -1738,8 +1738,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), promoVideoUrl: null });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
-      await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
-      await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Vidéo supprimée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
@@ -1754,8 +1754,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     setSavingContact(true);
     try {
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ city: contactCity.trim() || null, address: contactAddress.trim() || null, phone: contactPhone.trim() || null, email: contactEmail.trim() || null }) });
-      await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
-      await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Contact enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingContact(false);
@@ -1768,8 +1768,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), listingsColumns: cols, listingsMode: mode, listingsRows: rows });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
-      await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
-      await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Mise en page enregistrée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingLayout(false);
@@ -1797,7 +1797,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
       const clean = infoCards.map(({ _id, ...rest }) => rest);
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), infoCards: clean });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
-      await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Fiches enregistrées ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingInfoCards(false);
@@ -1868,7 +1868,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), bottomSections });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
-      await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Section mise à jour ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingBottom(false);
@@ -1888,7 +1888,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
         whyChooseUs: clean,
       });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
-      await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Section mise à jour ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingWhy(false);
@@ -2767,7 +2767,7 @@ export default function DealerDashboardPage() {
   const save = async (field: string, value: string) => {
     if (!dealerId) return;
     await update.mutateAsync({ dealerId, data: { [field]: value || null } });
-    await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
+    await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
     toast({ title: 'Profil mis à jour ✓' });
   };
 
@@ -2910,7 +2910,7 @@ export default function DealerDashboardPage() {
                   onSaveDisplayMode={async (mode) => {
                     const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
                     await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, coverDisplayMode: mode }) }) });
-                    qc.invalidateQueries({ queryKey: ['getMyDealer'] });
+                    qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                   }}
                 />
               </div>
@@ -3036,7 +3036,7 @@ export default function DealerDashboardPage() {
                     const curOpts = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
                     const newOpts = JSON.stringify({ ...curOpts, mapLat: lat, mapLng: lng });
                     await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
-                    await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+                    await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
                     toast({ title: 'Position enregistrée ✓' });
                   }}
                 />

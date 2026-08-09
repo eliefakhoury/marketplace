@@ -283,7 +283,7 @@ export default function DealerPage() {
       customFetch(`/api/dealers/${dealerId}/reviews`, { method: 'POST', body: JSON.stringify({ rating, comment }) }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['dealerReviews', dealerId] });
-      qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       setMyComment('');
     },
   });
