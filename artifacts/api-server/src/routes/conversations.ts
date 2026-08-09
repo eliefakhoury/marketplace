@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, or, desc, isNull, ne, sql } from "drizzle-orm";
-import { db, conversationsTable, messagesTable, listingsTable, usersTable, blocksTable } from "@workspace/db";
+import { db, conversationsTable, messagesTable, listingsTable, usersTable, blocksTable, dealersTable } from "@workspace/db";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 import { createNotification } from "../lib/notifications";
 import { createCallSession } from "../lib/voipProxy";
@@ -25,11 +25,22 @@ router.post("/conversations", requireAuth, async (req, res): Promise<void> => {
   const [listing] = await db.select().from(listingsTable).where(eq(listingsTable.id, listingId)).limit(1);
   if (!listing) { res.status(404).json({ error: "Listing not found" }); return; }
 
-  // For managed listings, route to the assigned admin; otherwise route to the seller.
-  // Use != null rather than truthiness so a hypothetical id of 0 would still be valid.
-  const conversationPartnerId = (listing.wantsManagedService && listing.managedByAdminId != null)
-    ? listing.managedByAdminId
-    : listing.userId;
+  // For managed listings, route to the assigned admin.
+  // For dealer listings, always route to the dealer's primary account (not a staff member's userId).
+  // Otherwise route to whoever posted the listing.
+  let conversationPartnerId: number;
+  if (listing.wantsManagedService && listing.managedByAdminId != null) {
+    conversationPartnerId = listing.managedByAdminId;
+  } else if (listing.dealerId != null) {
+    const [dealer] = await db
+      .select({ userId: dealersTable.userId })
+      .from(dealersTable)
+      .where(eq(dealersTable.id, listing.dealerId))
+      .limit(1);
+    conversationPartnerId = dealer?.userId ?? listing.userId;
+  } else {
+    conversationPartnerId = listing.userId;
+  }
 
   if (conversationPartnerId === user.id) {
     res.status(400).json({ error: "Cannot start a conversation with yourself" });
