@@ -3203,10 +3203,10 @@ export default function DealerDashboardPage() {
                   const BG_OPTIONS: { value: string; label: string; color: string }[] = [
                     { value: '',        label: 'Défaut', color: '#f7f6f4' },
                     { value: '#ffffff', label: 'Blanc',  color: '#ffffff' },
-                    { value: '#f8f9fa', label: 'Gris 1', color: '#f8f9fa' },
-                    { value: '#f1f3f5', label: 'Gris 2', color: '#f1f3f5' },
-                    { value: '#e9ecef', label: 'Gris 3', color: '#e9ecef' },
-                    { value: '#dee2e6', label: 'Gris 4', color: '#dee2e6' },
+                    { value: '#f5f5f5', label: 'Gris 1', color: '#f5f5f5' },
+                    { value: '#ebebeb', label: 'Gris 2', color: '#ebebeb' },
+                    { value: '#e0e0e0', label: 'Gris 3', color: '#e0e0e0' },
+                    { value: '#d4d4d4', label: 'Gris 4', color: '#d4d4d4' },
                   ];
                   return (
                     <div className="flex gap-2 flex-wrap items-center">
