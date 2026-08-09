@@ -1699,6 +1699,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   // ── À propos inline editor ──
   const [aboutText, setAboutText] = useState<string>(dealer?.description ?? '');
   const [descriptionTitle, setDescriptionTitle] = useState<string>(currentDispOpts.descriptionTitle ?? 'À propos');
+  const [descriptionTitleSize, setDescriptionTitleSize] = useState<string>(currentDispOpts.descriptionTitleSize ?? 'sm');
   const [descriptionSize, setDescriptionSize] = useState<string>(currentDispOpts.descriptionSize ?? 'base');
   const [savingAbout, setSavingAbout] = useState(false);
   const DESCRIPTION_SIZES = [
@@ -1708,7 +1709,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const saveAbout = async () => {
     setSavingAbout(true);
     try {
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), descriptionSize, descriptionTitle: descriptionTitle.trim() || 'À propos' });
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), descriptionSize, descriptionTitleSize, descriptionTitle: descriptionTitle.trim() || 'À propos' });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ description: aboutText.trim() || null, displayOptions: newOpts }) });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
@@ -2420,15 +2421,27 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     value={aboutText}
                     onChange={e => setAboutText(e.target.value)}
                   />
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">Taille du texte</span>
-                    {DESCRIPTION_SIZES.map(opt => (
-                      <button key={opt.value} type="button"
-                        onClick={() => setDescriptionSize(opt.value)}
-                        className={`w-7 h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${descriptionSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
-                        {opt.label}
-                      </button>
-                    ))}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground w-16">Titre</span>
+                      {DESCRIPTION_SIZES.map(opt => (
+                        <button key={opt.value} type="button"
+                          onClick={() => setDescriptionTitleSize(opt.value)}
+                          className={`w-7 h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${descriptionTitleSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground w-16">Texte</span>
+                      {DESCRIPTION_SIZES.map(opt => (
+                        <button key={opt.value} type="button"
+                          onClick={() => setDescriptionSize(opt.value)}
+                          className={`w-7 h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${descriptionSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                   <button
                     onClick={saveAbout}
