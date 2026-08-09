@@ -895,7 +895,12 @@ interface HeroTextConfig {
   size: number;
   color: string;
   align: 'left' | 'center' | 'right';
+  bold: boolean;
+  italic: boolean;
+  shadow: boolean;
 }
+
+const HERO_TEXT_DEFAULTS: HeroTextConfig = { text: '', font: 'Inter', size: 36, color: '#ffffff', align: 'left', bold: true, italic: false, shadow: true };
 
 function HeroTextEditor({
   value, onSave,
@@ -904,8 +909,8 @@ function HeroTextEditor({
   onSave: (v: string) => Promise<void>;
 }) {
   const parse = (v?: string | null): HeroTextConfig => {
-    try { return v ? { text: '', font: 'Inter', size: 36, color: '#ffffff', align: 'left', ...JSON.parse(v) } : { text: '', font: 'Inter', size: 36, color: '#ffffff', align: 'left' }; }
-    catch { return { text: '', font: 'Inter', size: 36, color: '#ffffff', align: 'left' }; }
+    try { return v ? { ...HERO_TEXT_DEFAULTS, ...JSON.parse(v) } : { ...HERO_TEXT_DEFAULTS }; }
+    catch { return { ...HERO_TEXT_DEFAULTS }; }
   };
 
   const [cfg, setCfg] = useState<HeroTextConfig>(() => parse(value));
@@ -981,7 +986,7 @@ function HeroTextEditor({
         </div>
       </div>
 
-      {/* Color + align row */}
+      {/* Color + align + style row */}
       <div className="flex flex-wrap items-end gap-6">
         <div>
           <p className="text-xs text-muted-foreground font-medium mb-1.5">Couleur du texte</p>
@@ -994,7 +999,7 @@ function HeroTextEditor({
           </div>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground font-medium mb-1.5">Position</p>
+          <p className="text-xs text-muted-foreground font-medium mb-1.5">Alignement</p>
           <div className="flex gap-1">
             {ALIGNS.map(({ id, Icon }) => (
               <button
@@ -1011,6 +1016,35 @@ function HeroTextEditor({
             ))}
           </div>
         </div>
+        <div>
+          <p className="text-xs text-muted-foreground font-medium mb-1.5">Style</p>
+          <div className="flex gap-1">
+            <button
+              onClick={() => set('bold', !cfg.bold)}
+              title="Gras"
+              className={`w-9 h-9 rounded-lg flex items-center justify-center border text-sm font-bold transition-colors focus:outline-none ${
+                cfg.bold ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40'
+              }`}
+            >B</button>
+            <button
+              onClick={() => set('italic', !cfg.italic)}
+              title="Italique"
+              className={`w-9 h-9 rounded-lg flex items-center justify-center border text-sm italic font-semibold transition-colors focus:outline-none ${
+                cfg.italic ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40'
+              }`}
+            >I</button>
+            <button
+              onClick={() => set('shadow', !cfg.shadow)}
+              title="Ombre portée"
+              className={`w-9 h-9 rounded-lg flex items-center justify-center border text-xs font-bold transition-colors focus:outline-none ${
+                cfg.shadow ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40'
+              }`}
+              style={cfg.shadow ? {} : { textShadow: 'none' }}
+            >
+              <span style={{ textShadow: '2px 2px 3px rgba(0,0,0,0.5)' }}>S</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Live preview */}
@@ -1020,7 +1054,15 @@ function HeroTextEditor({
           className={`relative z-10 w-full px-4 ${cfg.align === 'center' ? 'text-center' : cfg.align === 'right' ? 'text-right' : 'text-left'}`}
         >
           {cfg.text
-            ? <span style={{ fontFamily: cfg.font, fontSize: Math.min(cfg.size, 36), color: cfg.color, fontWeight: 700, textShadow: '0 1px 4px rgba(0,0,0,.6)', lineHeight: 1.2 }}>
+            ? <span style={{
+                fontFamily: cfg.font,
+                fontSize: Math.min(cfg.size, 36),
+                color: cfg.color,
+                fontWeight: cfg.bold ? 700 : 400,
+                fontStyle: cfg.italic ? 'italic' : 'normal',
+                textShadow: cfg.shadow ? '0 1px 4px rgba(0,0,0,.7)' : 'none',
+                lineHeight: 1.2,
+              }}>
                 {cfg.text}
               </span>
             : <span className="text-white/30 text-sm italic">Aperçu — saisissez un texte ci-dessus</span>

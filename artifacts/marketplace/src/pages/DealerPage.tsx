@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 
 // ── Cover carousel ─────────────────────────────────────────────────────────────
-interface HeroTextCfg { text: string; font: string; size: number; color: string; align: 'left'|'center'|'right'; }
+interface HeroTextCfg { text: string; font: string; size: number; color: string; align: 'left'|'center'|'right'; bold?: boolean; italic?: boolean; shadow?: boolean; }
 
 function parseHeroText(raw?: string | null): HeroTextCfg | null {
   try { const c = raw ? JSON.parse(raw) : null; return c?.text ? c : null; } catch { return null; }
@@ -50,7 +50,7 @@ function CoverCarousel({ photos, heroText }: { photos: string[]; heroText?: stri
       <div className="relative w-full h-80 sm:h-[28rem] bg-gradient-to-br from-slate-700 to-slate-900 flex items-center">
         {cfg && (
           <div className={`relative z-10 w-full px-8 ${alignClass}`}>
-            <span style={{ fontFamily: cfg.font, fontSize: cfg.size, color: cfg.color, fontWeight: 700, textShadow: '0 2px 8px rgba(0,0,0,.7)', lineHeight: 1.2, display: 'block' }}>
+            <span style={{ fontFamily: cfg.font, fontSize: cfg.size, color: cfg.color, fontWeight: cfg.bold !== false ? 700 : 400, fontStyle: cfg.italic ? 'italic' : 'normal', textShadow: cfg.shadow !== false ? '0 2px 8px rgba(0,0,0,.7)' : 'none', lineHeight: 1.2, display: 'block' }}>
               {cfg.text}
             </span>
           </div>
@@ -82,7 +82,7 @@ function CoverCarousel({ photos, heroText }: { photos: string[]; heroText?: stri
           style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,.35) 0%, rgba(0,0,0,.08) 70%, transparent 100%)' }}
         >
           <div className={`w-full px-8 ${alignClass}`}>
-            <span style={{ fontFamily: cfg.font, fontSize: cfg.size, color: cfg.color, fontWeight: 700, textShadow: '0 2px 12px rgba(0,0,0,.8)', lineHeight: 1.2, display: 'block' }}>
+            <span style={{ fontFamily: cfg.font, fontSize: cfg.size, color: cfg.color, fontWeight: cfg.bold !== false ? 700 : 400, fontStyle: cfg.italic ? 'italic' : 'normal', textShadow: cfg.shadow !== false ? '0 2px 12px rgba(0,0,0,.8)' : 'none', lineHeight: 1.2, display: 'block' }}>
               {cfg.text}
             </span>
           </div>
