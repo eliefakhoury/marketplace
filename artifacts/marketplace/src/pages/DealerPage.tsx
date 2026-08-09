@@ -229,6 +229,25 @@ export default function DealerPage() {
   const [myRating, setMyRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [myComment, setMyComment] = useState('');
+
+  // ── Listings carousel autoscroll ──
+  const carouselRef = useRef<HTMLDivElement>(null);
+  const carouselPaused = useRef(false);
+  useEffect(() => {
+    if (!isCarousel) return;
+    const CARD_WIDTH = 296; // 280px card + 16px gap
+    const id = setInterval(() => {
+      const el = carouselRef.current;
+      if (!el || carouselPaused.current) return;
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (el.scrollLeft >= maxScroll - 4) {
+        el.scrollTo({ left: 0, behavior: 'smooth' });
+      } else {
+        el.scrollBy({ left: CARD_WIDTH, behavior: 'smooth' });
+      }
+    }, 3500);
+    return () => clearInterval(id);
+  }, [isCarousel]);
   const submitReview = useMutation({
     mutationFn: ({ rating, comment }: { rating: number; comment: string }) =>
       customFetch(`/api/dealers/${dealerId}/reviews`, { method: 'POST', body: JSON.stringify({ rating, comment }) }),
@@ -449,7 +468,14 @@ export default function DealerPage() {
               </div>
             ) : listings && listings.items.length > 0 ? (
               isCarousel ? (
-                <div className="flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory scrollbar-hide -mx-4 px-4 sm:-mx-6 sm:px-6">
+                <div
+                  ref={carouselRef}
+                  className="flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory scrollbar-hide -mx-4 px-4 sm:-mx-6 sm:px-6"
+                  onMouseEnter={() => { carouselPaused.current = true; }}
+                  onMouseLeave={() => { carouselPaused.current = false; }}
+                  onTouchStart={() => { carouselPaused.current = true; }}
+                  onTouchEnd={() => { setTimeout(() => { carouselPaused.current = false; }, 2000); }}
+                >
                   {listings.items.map(listing => (
                     <div key={listing.id} className="w-[280px] flex-shrink-0 snap-start">
                       <ListingCard listing={listing} accentColor={brandSecondary} />
