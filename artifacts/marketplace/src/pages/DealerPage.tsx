@@ -253,6 +253,11 @@ export default function DealerPage() {
   // Reset annonces page when switching tabs
   useEffect(() => { setAnnoncesPage(0); }, [tab]);
 
+  // Auto-open booking modal when contact tab is selected
+  useEffect(() => {
+    if (tab === 'contact') setShowBooking(true);
+  }, [tab]);
+
   // ── Listings carousel autoscroll (must be before early returns) ──
   const [showBooking, setShowBooking] = useState(false);
   const carouselRef = useRef<HTMLDivElement>(null);
