@@ -2960,6 +2960,16 @@ export default function DealerDashboardPage() {
     toast({ title: 'Profil mis à jour ✓' });
   };
 
+  const savePageBackground = async (color: string) => {
+    if (!dealerId) return;
+    try {
+      const current = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+      const newOpts = JSON.stringify({ ...current, pageBackground: color || undefined });
+      await update.mutateAsync({ dealerId, data: { displayOptions: newOpts } });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
@@ -3182,6 +3192,46 @@ export default function DealerDashboardPage() {
                   secondaryColor={d?.secondaryColor}
                   onSave={(primary, secondary) => Promise.all([save('primaryColor', primary), save('secondaryColor', secondary)])}
                 />
+              </div>
+
+              {/* ── Page background selector ── */}
+              <div>
+                <h2 className="text-lg font-bold mb-1">Fond des pages</h2>
+                <p className="text-sm text-muted-foreground mb-3">Couleur de fond affichée sur toutes les pages de votre vitrine.</p>
+                {(() => {
+                  const currentPageBg: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).pageBackground ?? '' : ''; } catch { return ''; } })();
+                  const BG_OPTIONS: { value: string; label: string; color: string }[] = [
+                    { value: '',        label: 'Défaut', color: '#f7f6f4' },
+                    { value: '#ffffff', label: 'Blanc',  color: '#ffffff' },
+                    { value: '#f8f9fa', label: 'Gris 1', color: '#f8f9fa' },
+                    { value: '#f1f3f5', label: 'Gris 2', color: '#f1f3f5' },
+                    { value: '#e9ecef', label: 'Gris 3', color: '#e9ecef' },
+                    { value: '#dee2e6', label: 'Gris 4', color: '#dee2e6' },
+                  ];
+                  return (
+                    <div className="flex gap-2 flex-wrap items-center">
+                      {BG_OPTIONS.map(opt => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => savePageBackground(opt.value)}
+                          title={opt.label}
+                          className={`relative w-10 h-10 rounded-xl border-2 transition-all focus:outline-none flex-shrink-0 ${currentPageBg === opt.value ? 'border-accent ring-2 ring-accent/25 scale-105' : 'border-border hover:border-accent/50'}`}
+                          style={{ backgroundColor: opt.color }}
+                        >
+                          {currentPageBg === opt.value && (
+                            <span className="absolute inset-0 flex items-center justify-center">
+                              <Check className="w-3.5 h-3.5 text-accent drop-shadow-sm" />
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                      <span className="text-xs text-muted-foreground ml-1">
+                        {BG_OPTIONS.find(o => o.value === currentPageBg)?.label ?? 'Défaut'}
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div>

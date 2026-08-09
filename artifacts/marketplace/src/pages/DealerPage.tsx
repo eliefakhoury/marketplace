@@ -401,7 +401,7 @@ export default function DealerPage() {
   const loopedListings = isCarousel && listings?.items ? [...listings.items, ...listings.items] : [];
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background" style={disp.pageBackground ? { backgroundColor: disp.pageBackground } : undefined}>
 
       {/* ── Cover ── */}
       <CoverCarousel
