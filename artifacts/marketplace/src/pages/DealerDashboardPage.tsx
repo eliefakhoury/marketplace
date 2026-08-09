@@ -946,6 +946,95 @@ function AdminReviewsManager({ dealerId }: { dealerId: number }) {
   );
 }
 
+// ── CTA Button Editor ─────────────────────────────────────────────────────────
+
+function CtaEditor({
+  dealerId, ctaEnabled: initEnabled, ctaText: initText, ctaUrl: initUrl,
+}: {
+  dealerId: number; ctaEnabled: boolean; ctaText: string; ctaUrl: string;
+}) {
+  const [enabled, setEnabled] = useState(initEnabled);
+  const [text, setText] = useState(initText);
+  const [url, setUrl] = useState(initUrl);
+  const [saving, setSaving] = useState(false);
+  const update = useUpdateDealer();
+  const { toast } = useToast();
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await update.mutateAsync({ dealerId, data: { ctaEnabled: enabled, ctaText: text || null, ctaUrl: url || null } as any });
+      toast({ title: 'Bouton mis à jour ✓' });
+    } catch {
+      toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' });
+    }
+    setSaving(false);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Enabled toggle */}
+      <label className="flex items-center gap-3 cursor-pointer select-none w-fit">
+        <button
+          type="button"
+          onClick={() => setEnabled(v => !v)}
+          className={`relative w-11 h-6 rounded-full transition-colors focus:outline-none ${enabled ? 'bg-accent' : 'bg-border'}`}
+          aria-checked={enabled}
+          role="switch"
+        >
+          <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
+        </button>
+        <span className="text-sm font-medium">{enabled ? 'Bouton activé' : 'Bouton désactivé'}</span>
+      </label>
+
+      {enabled && (
+        <div className="space-y-3 pl-0">
+          <div>
+            <p className="text-xs text-muted-foreground font-medium mb-1.5">Texte du bouton</p>
+            <Input
+              value={text}
+              onChange={e => setText(e.target.value)}
+              placeholder="Ex : Voir nos offres en cours"
+              className="max-w-sm"
+            />
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground font-medium mb-1.5">Lien de destination</p>
+            <Input
+              value={url}
+              onChange={e => setUrl(e.target.value)}
+              placeholder="Ex : /nos-vehicules ou https://..."
+              className="max-w-sm"
+            />
+            <p className="text-xs text-muted-foreground mt-1 opacity-70">
+              Chemin relatif (ex : <code>/dealers/2</code>) ou URL complète.
+            </p>
+          </div>
+          {/* Mini preview */}
+          {text && (
+            <div className="flex items-center gap-2 pt-1">
+              <span className="text-xs text-muted-foreground">Aperçu :</span>
+              <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-semibold bg-accent text-accent-foreground">
+                {text}
+                <ExternalLink className="w-3.5 h-3.5" />
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      <button
+        onClick={handleSave}
+        disabled={saving}
+        className="flex items-center gap-2 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 transition-colors disabled:opacity-50 focus:outline-none"
+      >
+        {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+        Enregistrer
+      </button>
+    </div>
+  );
+}
+
 // ── Hero Text Editor ──────────────────────────────────────────────────────────
 
 const HERO_FONTS = [
@@ -1495,6 +1584,19 @@ export default function DealerDashboardPage() {
                 <h2 className="text-lg font-bold mb-1">Photos de couverture</h2>
                 <p className="text-sm text-muted-foreground mb-4">Ajoutez jusqu'à 5 photos. Elles s'affichent en carousel sur votre vitrine publique.</p>
                 <CoverUploader dealerId={dealerId!} coverPhotos={d?.coverPhotos} coverUrl={d?.coverUrl} heroText={(d as any)?.heroText} />
+              </div>
+
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <ExternalLink className="w-4 h-4 text-muted-foreground" />Bouton d'appel à l'action
+                </h2>
+                <p className="text-sm text-muted-foreground mb-4">Ajoutez un bouton visible sur votre vitrine qui renvoie les acheteurs vers une page ou une offre.</p>
+                <CtaEditor
+                  dealerId={dealerId!}
+                  ctaEnabled={(d as any)?.ctaEnabled ?? false}
+                  ctaText={(d as any)?.ctaText ?? ''}
+                  ctaUrl={(d as any)?.ctaUrl ?? ''}
+                />
               </div>
 
               <div>
