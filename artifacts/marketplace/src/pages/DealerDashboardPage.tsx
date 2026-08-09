@@ -2674,6 +2674,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     </div>
                     </SortableContext>
                     </DndContext>
+                    {infoCards.length > 0 && (
                       <button onClick={saveInfoCards} disabled={savingInfoCards}
                         className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
                         {savingInfoCards ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
