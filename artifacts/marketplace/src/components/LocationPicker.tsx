@@ -7,7 +7,7 @@ interface LocationPickerProps {
   initialLng?: number | null;
   address?: string | null;
   city?: string | null;
-  onConfirm: (lat: number, lng: number) => void;
+  onConfirm: (lat: number, lng: number, resolvedAddress?: string, resolvedCity?: string) => void;
 }
 
 // Default centre: Abidjan
@@ -58,6 +58,26 @@ export default function LocationPicker({ initialLat, initialLng, address, city, 
       if (g?.lat != null) return { lat: g.lat, lng: g.lng };
     } catch {}
     return null;
+  }
+
+  // Reverse geocode coordinates → human-readable address + city
+  async function reverseGeocode(lat: number, lng: number): Promise<{ address?: string; city?: string }> {
+    const key = import.meta.env.VITE_OPENCAGE_API_KEY as string | undefined;
+    if (!key) return {};
+    try {
+      const r = await fetch(
+        `https://api.opencagedata.com/geocode/v1/json?q=${lat}+${lng}&key=${key}&limit=1`
+      );
+      const j = await r.json();
+      const comp = j?.results?.[0]?.components;
+      if (!comp) return {};
+      const resolvedCity =
+        comp.city ?? comp.town ?? comp.village ?? comp.county ?? comp.state_district ?? undefined;
+      // Build a street-level address from available components
+      const street = [comp.road, comp.neighbourhood ?? comp.suburb ?? comp.quarter].filter(Boolean).join(', ');
+      return { address: street || undefined, city: resolvedCity };
+    } catch {}
+    return {};
   }
 
   useEffect(() => {
@@ -122,11 +142,12 @@ export default function LocationPicker({ initialLat, initialLng, address, city, 
     };
   }, [open]);
 
-  function confirm() {
+  async function confirm() {
     if (!pending) return;
     setSaved(pending);
-    onConfirm(pending.lat, pending.lng);
     setOpen(false);
+    const { address: resolvedAddress, city: resolvedCity } = await reverseGeocode(pending.lat, pending.lng);
+    onConfirm(pending.lat, pending.lng, resolvedAddress, resolvedCity);
   }
 
   return (
