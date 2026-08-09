@@ -313,7 +313,7 @@ export default function DealerPage() {
   const avgRating   = d.avgRating != null ? Number(d.avgRating) : null;
 
   const TABS: { id: string; label: string; icon: React.ElementType; count?: number }[] = [
-    { id: 'annonces', label: 'Annonces', icon: Car, count: liveCount },
+    { id: 'annonces', label: 'Home', icon: Car, count: liveCount },
     { id: 'apropos',  label: 'À propos',  icon: Info },
     { id: 'contact',  label: 'Contact',   icon: Phone },
     { id: 'avis',     label: 'Avis',      icon: Star, count: reviewCount > 0 ? reviewCount : undefined },
