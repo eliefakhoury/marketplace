@@ -64,7 +64,7 @@ function CoverCarousel({ photos, heroText }: { photos: string[]; heroText?: stri
     return (
       <div className="relative w-full h-80 sm:h-[28rem] bg-gradient-to-br from-slate-700 to-slate-900 flex items-center">
         {firstCfg && (
-          <div className={`relative z-10 w-full px-8 ${firstAlign}`}>
+          <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6" style={{ textAlign: firstCfg.align ?? 'left' }}>
             <span style={{ fontFamily: firstCfg.font, fontSize: firstCfg.size, color: firstCfg.color, fontWeight: firstCfg.bold !== false ? 700 : 400, fontStyle: firstCfg.italic ? 'italic' : 'normal', textShadow: firstCfg.shadow !== false ? '0 2px 8px rgba(0,0,0,.7)' : 'none', lineHeight: 1.2, display: 'block' }}>
               {firstCfg.text}
             </span>
@@ -93,10 +93,10 @@ function CoverCarousel({ photos, heroText }: { photos: string[]; heroText?: stri
       {/* Per-slide hero text overlay — re-evaluated on every idx change */}
       {cfg?.text && (
         <div
-          className={`absolute inset-0 flex items-center z-10 pointer-events-none`}
+          className="absolute inset-0 flex items-center z-10 pointer-events-none"
           style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,.35) 0%, rgba(0,0,0,.08) 70%, transparent 100%)' }}
         >
-          <div className={`w-full px-8 ${alignClass}`}>
+          <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6" style={{ textAlign: cfg.align ?? 'left' }}>
             <span style={{ fontFamily: cfg.font, fontSize: cfg.size, color: cfg.color, fontWeight: cfg.bold !== false ? 700 : 400, fontStyle: cfg.italic ? 'italic' : 'normal', textShadow: cfg.shadow !== false ? '0 2px 12px rgba(0,0,0,.8)' : 'none', lineHeight: 1.2, display: 'block' }}>
               {cfg.text}
             </span>
