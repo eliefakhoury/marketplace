@@ -1497,18 +1497,15 @@ function HeroTextEditor({
 
 // ── Color Theme Picker ────────────────────────────────────────────────────────
 
-const COLOR_PRESETS = [
-  { primary: '#E53E3E', secondary: '#FC8181', label: 'Rouge' },
-  { primary: '#D97706', secondary: '#FBBF24', label: 'Ambre' },
-  { primary: '#16A34A', secondary: '#4ADE80', label: 'Vert' },
-  { primary: '#0EA5E9', secondary: '#38BDF8', label: 'Bleu ciel' },
-  { primary: '#2563EB', secondary: '#818CF8', label: 'Bleu royal' },
-  { primary: '#7C3AED', secondary: '#A78BFA', label: 'Violet' },
-  { primary: '#DB2777', secondary: '#F472B6', label: 'Rose' },
-  { primary: '#0F172A', secondary: '#475569', label: 'Ardoise' },
-  { primary: '#92400E', secondary: '#D97706', label: 'Café' },
-  { primary: '#065F46', secondary: '#10B981', label: 'Émeraude' },
+const BUTTON_COLOR_PRESETS = [
+  '#2563EB', '#E53E3E', '#16A34A', '#D97706', '#7C3AED',
+  '#DB2777', '#0EA5E9', '#0F172A', '#065F46', '#92400E',
 ];
+const BUTTON_SHAPES = [
+  { value: 'rounded', label: 'Arrondi',  radius: '0.625rem' },
+  { value: 'pill',    label: 'Pilule',   radius: '9999px'   },
+  { value: 'square',  label: 'Carré',    radius: '0'        },
+] as const;
 
 function CustomDomainBgSection({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
   const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
@@ -1827,111 +1824,119 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
   );
 }
 
-function ColorThemePicker({
-  primaryColor, secondaryColor, onSave,
-}: {
-  primaryColor?: string | null;
-  secondaryColor?: string | null;
-  onSave: (primary: string, secondary: string) => void;
-}) {
-  const [primary, setPrimary] = useState(primaryColor || '#2563EB');
-  const [secondary, setSecondary] = useState(secondaryColor || '#818CF8');
-  const [saving, setSaving] = useState(false);
+function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
+  const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+  const [btnColor,    setBtnColor]    = useState<string>(parsed.buttonColor     ?? '#2563EB');
+  const [btnText,     setBtnText]     = useState<string>(parsed.buttonTextColor ?? '#ffffff');
+  const [btnShape,    setBtnShape]    = useState<string>(parsed.buttonShape     ?? 'rounded');
+  const [saving,      setSaving]      = useState(false);
+  const { toast } = useToast();
+  const qc = useQueryClient();
 
-  const apply = async (p: string, s: string) => {
-    setPrimary(p); setSecondary(s);
-  };
+  useEffect(() => {
+    const p = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+    setBtnColor(p.buttonColor     ?? '#2563EB');
+    setBtnText(p.buttonTextColor  ?? '#ffffff');
+    setBtnShape(p.buttonShape     ?? 'rounded');
+  }, [displayOptions]);
 
   const handleSave = async () => {
     setSaving(true);
-    await onSave(primary, secondary);
-    setSaving(false);
+    try {
+      const current = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+      await customFetch(`/api/dealers/${dealerId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ displayOptions: JSON.stringify({ ...current, buttonColor: btnColor, buttonTextColor: btnText, buttonShape: btnShape }) }),
+      });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      toast({ title: 'Thème des boutons enregistré ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    finally { setSaving(false); }
   };
 
+  const shapeRadius = BUTTON_SHAPES.find(s => s.value === btnShape)?.radius ?? '0.625rem';
+
   return (
-    <div className="space-y-4">
-      {/* Preset swatches */}
+    <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
+      {/* Color presets */}
       <div>
-        <p className="text-xs text-muted-foreground font-medium mb-2">Palettes prédéfinies</p>
+        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Couleur rapide</p>
         <div className="flex flex-wrap gap-2">
-          {COLOR_PRESETS.map(p => (
+          {BUTTON_COLOR_PRESETS.map(c => (
             <button
-              key={p.primary}
-              title={p.label}
-              onClick={() => apply(p.primary, p.secondary)}
-              className={`flex items-center rounded-lg overflow-hidden border-2 transition-all focus:outline-none ${
-                primary === p.primary && secondary === p.secondary
-                  ? 'border-foreground shadow-md scale-105'
-                  : 'border-transparent hover:border-border hover:scale-105'
-              }`}
+              key={c}
+              type="button"
+              onClick={() => setBtnColor(c)}
+              title={c}
+              className={`w-8 h-8 rounded-lg border-2 transition-all focus:outline-none ${btnColor === c ? 'border-foreground scale-110 shadow-md' : 'border-transparent hover:scale-105 hover:border-border'}`}
+              style={{ backgroundColor: c }}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Color pickers */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <p className="text-sm font-semibold mb-2">Couleur du bouton</p>
+          <div className="flex items-center gap-2">
+            <input type="color" value={btnColor} onChange={e => setBtnColor(e.target.value)}
+              className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
+            <input type="text" value={btnColor} onChange={e => setBtnColor(e.target.value)}
+              className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
+          </div>
+        </div>
+        <div>
+          <p className="text-sm font-semibold mb-2">Couleur du texte</p>
+          <div className="flex items-center gap-2">
+            <input type="color" value={btnText} onChange={e => setBtnText(e.target.value)}
+              className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
+            <input type="text" value={btnText} onChange={e => setBtnText(e.target.value)}
+              className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
+          </div>
+        </div>
+      </div>
+
+      {/* Shape selector */}
+      <div>
+        <p className="text-sm font-semibold mb-2">Forme</p>
+        <div className="flex gap-2">
+          {BUTTON_SHAPES.map(s => (
+            <button
+              key={s.value}
+              type="button"
+              onClick={() => setBtnShape(s.value)}
+              className={`px-4 py-2 text-sm border transition-all focus:outline-none ${btnShape === s.value ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}
+              style={{ borderRadius: s.radius }}
             >
-              <span className="w-6 h-6 block" style={{ backgroundColor: p.primary }} />
-              <span className="w-6 h-6 block" style={{ backgroundColor: p.secondary }} />
+              {s.label}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Custom pickers */}
-      <div className="flex items-start gap-6 flex-wrap">
-        <div>
-          <p className="text-xs text-muted-foreground font-medium mb-1.5">Couleur principale</p>
-          <div className="flex items-center gap-2">
-            <label className="relative cursor-pointer">
-              <span
-                className="block w-10 h-10 rounded-xl border-2 border-border shadow-sm"
-                style={{ backgroundColor: primary }}
-              />
-              <input
-                type="color"
-                value={primary}
-                onChange={e => setPrimary(e.target.value)}
-                className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-              />
-            </label>
-            <span className="text-sm font-mono text-muted-foreground">{primary}</span>
-          </div>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground font-medium mb-1.5">Couleur secondaire</p>
-          <div className="flex items-center gap-2">
-            <label className="relative cursor-pointer">
-              <span
-                className="block w-10 h-10 rounded-xl border-2 border-border shadow-sm"
-                style={{ backgroundColor: secondary }}
-              />
-              <input
-                type="color"
-                value={secondary}
-                onChange={e => setSecondary(e.target.value)}
-                className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-              />
-            </label>
-            <span className="text-sm font-mono text-muted-foreground">{secondary}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Preview */}
-      <div className="flex items-center gap-3">
+      {/* Live preview */}
+      <div className="p-4 rounded-xl border border-border/50 bg-muted/20 flex items-center gap-4">
         <button
-          style={{ backgroundColor: primary, color: '#fff' }}
-          className="px-4 py-2 rounded-lg text-sm font-medium shadow-sm"
+          type="button"
+          style={{ backgroundColor: btnColor, color: btnText, borderRadius: shapeRadius }}
+          className="px-5 py-2.5 text-sm font-semibold shadow-sm transition-opacity hover:opacity-90"
         >
           Voir les annonces
         </button>
-        <span style={{ color: secondary }} className="text-sm font-medium underline cursor-pointer">
-          En savoir plus
-        </span>
+        <button
+          type="button"
+          style={{ backgroundColor: btnColor, color: btnText, borderRadius: shapeRadius, opacity: 0.75 }}
+          className="px-4 py-2 text-sm font-medium shadow-sm"
+        >
+          Prendre RDV
+        </button>
         <span className="text-xs text-muted-foreground ml-auto italic">Aperçu</span>
       </div>
 
-      <button
-        onClick={handleSave}
-        disabled={saving}
-        className="flex items-center gap-2 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 transition-colors disabled:opacity-50 focus:outline-none"
-      >
-        {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+      <button type="button" onClick={handleSave} disabled={saving}
+        className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-accent text-accent-foreground rounded-xl hover:opacity-90 disabled:opacity-50 transition-opacity focus:outline-none">
+        {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
         Enregistrer le thème
       </button>
     </div>
@@ -3504,14 +3509,10 @@ export default function DealerDashboardPage() {
 
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <Palette className="w-4 h-4 text-muted-foreground" />Thème de couleurs
+                  <Palette className="w-4 h-4 text-muted-foreground" />Thème des boutons
                 </h2>
-                <p className="text-sm text-muted-foreground mb-4">Ces couleurs s'appliquent aux boutons et liens sur votre vitrine publique.</p>
-                <ColorThemePicker
-                  primaryColor={d?.primaryColor}
-                  secondaryColor={d?.secondaryColor}
-                  onSave={(primary, secondary) => Promise.all([save('primaryColor', primary), save('secondaryColor', secondary)])}
-                />
+                <p className="text-sm text-muted-foreground mb-3">Couleur, texte et forme appliqués à tous les boutons de votre vitrine.</p>
+                {dealerId && <ButtonThemePicker dealerId={dealerId} displayOptions={d?.displayOptions} />}
               </div>
 
               {/* ── Page background selector ── */}

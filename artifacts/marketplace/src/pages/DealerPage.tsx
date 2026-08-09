@@ -543,6 +543,25 @@ export default function DealerPage() {
         </div>
       </div>
 
+      {/* ── Button theme ── */}
+      {(disp.buttonColor || disp.buttonTextColor || disp.buttonShape) && (() => {
+        const bc   = disp.buttonColor     as string | undefined;
+        const btc  = disp.buttonTextColor as string | undefined;
+        const bsh  = disp.buttonShape     as string | undefined;
+        const radMap: Record<string,string> = { square: '0', rounded: '0.625rem', pill: '9999px' };
+        const radius = bsh ? (radMap[bsh] ?? '0.625rem') : undefined;
+        return (
+          <style dangerouslySetInnerHTML={{ __html: `
+            [data-dealer-content] button:not([data-no-theme]),
+            [data-dealer-content] a[role="button"]:not([data-no-theme]) {
+              ${bc     ? `background-color:${bc} !important;`   : ''}
+              ${btc    ? `color:${btc} !important;`             : ''}
+              ${radius ? `border-radius:${radius} !important;`  : ''}
+            }
+          `}} />
+        );
+      })()}
+
       {/* ── Tab content ── */}
       {(disp.globalTitleColor || disp.globalTextColor || disp.globalTitleSize || disp.globalTextSize) && (() => {
         const titleSizeMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
