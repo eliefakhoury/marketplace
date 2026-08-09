@@ -94,7 +94,7 @@ export default function DealerPage() {
   // Reviews
   const { data: reviewsData, isLoading: reviewsLoading } = useQuery({
     queryKey: ['dealerReviews', dealerId],
-    queryFn: () => customFetch<any>(`/dealers/${dealerId}/reviews`),
+    queryFn: () => customFetch<any>(`/api/dealers/${dealerId}/reviews`),
     enabled: !!dealerId,
   });
 
@@ -103,7 +103,7 @@ export default function DealerPage() {
   const [myComment, setMyComment] = useState('');
   const submitReview = useMutation({
     mutationFn: ({ rating, comment }: { rating: number; comment: string }) =>
-      customFetch(`/dealers/${dealerId}/reviews`, { method: 'POST', body: JSON.stringify({ rating, comment }) }),
+      customFetch(`/api/dealers/${dealerId}/reviews`, { method: 'POST', body: JSON.stringify({ rating, comment }) }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['dealerReviews', dealerId] });
       qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });

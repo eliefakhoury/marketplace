@@ -712,7 +712,7 @@ function AdminReviewsManager({ dealerId }: { dealerId: number }) {
 
   const { data, isLoading } = useQuery({
     queryKey: ['adminDealerReviews', dealerId],
-    queryFn: () => customFetch<any>(`/dealers/${dealerId}/reviews`),
+    queryFn: () => customFetch<any>(`/api/dealers/${dealerId}/reviews`),
     enabled: !!dealerId,
   });
 
@@ -724,7 +724,7 @@ function AdminReviewsManager({ dealerId }: { dealerId: number }) {
 
   const patch = useMutation({
     mutationFn: ({ id, rating, comment }: { id: number; rating: number; comment: string }) =>
-      customFetch(`/dealers/${dealerId}/reviews/${id}`, {
+      customFetch(`/api/dealers/${dealerId}/reviews/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({ rating, comment: comment || null }),
       }),
@@ -733,7 +733,7 @@ function AdminReviewsManager({ dealerId }: { dealerId: number }) {
 
   const remove = useMutation({
     mutationFn: (id: number) =>
-      customFetch(`/dealers/${dealerId}/reviews/${id}`, { method: 'DELETE' }),
+      customFetch(`/api/dealers/${dealerId}/reviews/${id}`, { method: 'DELETE' }),
     onSuccess: () => { invalidate(); setConfirmDelete(null); },
   });
 
