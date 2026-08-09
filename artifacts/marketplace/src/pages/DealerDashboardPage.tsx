@@ -1768,6 +1768,7 @@ export default function DealerDashboardPage() {
                     label="Phrase d'accroche"
                     value={(d as any)?.tagline}
                     placeholder="Ex : Spécialiste des véhicules japonais depuis 2010"
+                    icon={Type}
                     onSave={v => save('tagline', v)}
                   />
                 </div>
