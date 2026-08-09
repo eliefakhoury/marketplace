@@ -1,10 +1,12 @@
 import { pgTable, serial, integer, text, timestamp, index } from "drizzle-orm/pg-core";
 import { listingsTable } from "./listings";
 import { usersTable } from "./users";
+import { dealersTable } from "./dealers";
 
 export const bookingsTable = pgTable("bookings", {
   id:          serial("id").primaryKey(),
-  listingId:   integer("listing_id").notNull().references(() => listingsTable.id, { onDelete: "cascade" }),
+  listingId:   integer("listing_id").references(() => listingsTable.id, { onDelete: "cascade" }),
+  dealerId:    integer("dealer_id").references(() => dealersTable.id, { onDelete: "cascade" }),
   buyerId:     integer("buyer_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
   sellerId:    integer("seller_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
   scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),

@@ -20,10 +20,10 @@ import {
 import {
   ChevronLeft, Camera, Loader2, Building2, MapPin, Phone, Mail, FileText,
   ExternalLink, Settings2, Zap, ZapOff, Tag, TrendingDown, RotateCcw,
-  CheckCircle, Clock, Eye, BarChart2, Edit2, Check, X,
+  CheckCircle, XCircle, Clock, Eye, BarChart2, Edit2, Check, X,
   Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
   AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe,
-  CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart,
+  CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
 } from 'lucide-react';
 
 // Icon picker options for "Pourquoi nous choisir ?"
@@ -2232,7 +2232,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'vitrine' | 'logo' | 'pages' | 'profil' | 'stats' | 'annonces' | 'admin';
+type Section = 'vitrine' | 'logo' | 'pages' | 'profil' | 'stats' | 'annonces' | 'rendez-vous' | 'admin';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean }[] = [
   { id: 'profil',    label: 'Profil',          icon: User },
@@ -2241,8 +2241,125 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
   { id: 'pages',     label: 'Pages',           icon: LayoutDashboard },
   { id: 'stats',     label: 'Statistiques',    icon: BarChart2 },
   { id: 'annonces',  label: 'Annonces',        icon: Car },
+  { id: 'rendez-vous', label: 'Rendez-vous',    icon: CalendarCheck },
   { id: 'admin',     label: 'Administration',  icon: ShieldCheck, adminOnly: true },
 ];
+
+// ── Tab: Rendez-vous (dealer admin) ──────────────────────────────────────────
+function DealerRendezVous({ dealerId, sellerId }: { dealerId: number; sellerId?: number }) {
+  const { toast } = useToast();
+  const [bookings, setBookings] = React.useState<any[]>([]);
+  const [loading, setLoading]   = React.useState(true);
+  const [updating, setUpdating] = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    customFetch('/api/bookings/my')
+      .then((data: any) => {
+        // Show only bookings for this dealer (dealerId match or sellerId match)
+        const filtered = data.filter((b: any) =>
+          (b.dealerId === dealerId) || (b.listingId === null && b.role === 'seller')
+        );
+        setBookings(data); // show all seller-side bookings
+      })
+      .catch(() => toast({ title: 'Erreur', description: 'Impossible de charger les rendez-vous.', variant: 'destructive' }))
+      .finally(() => setLoading(false));
+  }, [dealerId]);
+
+  const updateStatus = async (id: number, status: 'confirmed' | 'cancelled') => {
+    setUpdating(id);
+    try {
+      const updated: any = await customFetch(`/api/bookings/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      setBookings(prev => prev.map(b => b.id === id ? { ...b, status: updated.status } : b));
+      toast({ title: status === 'confirmed' ? 'Rendez-vous confirmé ✓' : 'Rendez-vous annulé' });
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    } finally {
+      setUpdating(null);
+    }
+  };
+
+  const sellerBookings = bookings.filter((b: any) => b.role === 'seller');
+
+  if (loading) return (
+    <div className="flex justify-center py-16">
+      <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+
+  if (!sellerBookings.length) return (
+    <div className="py-20 text-center space-y-3">
+      <CalendarCheck className="w-12 h-12 mx-auto text-muted-foreground/30" />
+      <p className="font-semibold">Aucune demande de rendez-vous</p>
+      <p className="text-sm text-muted-foreground">Les demandes de vos clients apparaîtront ici.</p>
+    </div>
+  );
+
+  const statusBadge = (status: string) => {
+    if (status === 'confirmed') return <span className="text-xs px-2.5 py-0.5 rounded-full bg-green-100 text-green-700 font-medium">Confirmé</span>;
+    if (status === 'cancelled') return <span className="text-xs px-2.5 py-0.5 rounded-full bg-red-100 text-red-600 font-medium">Annulé</span>;
+    return <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">En attente</span>;
+  };
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-lg font-bold mb-1">Rendez-vous</h2>
+        <p className="text-sm text-muted-foreground">{sellerBookings.length} demande{sellerBookings.length > 1 ? 's' : ''} reçue{sellerBookings.length > 1 ? 's' : ''}</p>
+      </div>
+      {sellerBookings.map((b: any) => {
+        const dt = new Date(b.scheduledAt);
+        const dateStr = dt.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        const timeStr = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        const subject = b.dealer ? `Visite concessionnaire` : (b.listing?.title ?? `Annonce #${b.listingId}`);
+        return (
+          <div key={b.id} className="bg-card border border-border rounded-2xl p-5 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="font-semibold text-sm leading-snug">{subject}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Client : {b.buyer?.name ?? '—'}</p>
+              </div>
+              {statusBadge(b.status)}
+            </div>
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <CalendarCheck className="w-4 h-4 text-primary flex-shrink-0" />
+              <span className="capitalize">{dateStr} à {timeStr}</span>
+            </div>
+            {b.note && (
+              <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg px-3 py-2 italic">"{b.note}"</p>
+            )}
+            {b.status === 'pending' && (
+              <div className="flex gap-2 pt-1">
+                <Button
+                  size="sm"
+                  className="flex-1 h-8 text-xs"
+                  disabled={updating === b.id}
+                  onClick={() => updateStatus(b.id, 'confirmed')}
+                >
+                  {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
+                  Confirmer
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="flex-1 h-8 text-xs text-destructive border-destructive/30 hover:bg-destructive/5"
+                  disabled={updating === b.id}
+                  onClick={() => updateStatus(b.id, 'cancelled')}
+                >
+                  {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3 mr-1" />}
+                  Annuler
+                </Button>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
@@ -2619,6 +2736,11 @@ export default function DealerDashboardPage() {
           )}
 
           {/* ── ADMIN ── */}
+          {/* ── RENDEZ-VOUS ── */}
+          {section === 'rendez-vous' && (
+            <DealerRendezVous dealerId={dealerId!} sellerId={(dealer as any)?.userId} />
+          )}
+
           {section === 'admin' && isAdmin && (
             <div className="space-y-6">
               <div>

@@ -4,11 +4,12 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useGetDealer, useGetDealerListings, useGetDealerStats, customFetch } from '@workspace/api-client-react';
 import ListingCard from '@/components/ListingCard';
 import DealerMap, { DealerMapGeocoded } from '@/components/DealerMap';
+import BookingModal from '@/components/BookingModal';
 import { useAuth } from '@/hooks/useAuth';
 import {
   AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2,
   FileText, Car, Info, Clock, ChevronLeft, ChevronRight, Star, Send, Loader2, ExternalLink,
-  ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap,
+  ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap, CalendarCheck,
 } from 'lucide-react';
 
 const WHY_ICON_MAP: Record<string, React.ElementType> = {
@@ -414,17 +415,18 @@ export default function DealerPage() {
             </div>
           </div>
 
-          {/* Quick stats */}
-          <div className="hidden sm:flex items-center gap-6 flex-shrink-0">
-            <div className="text-center">
-              <p className="text-xl font-bold text-green-600">{liveCount}</p>
-              <p className="text-xs text-muted-foreground">Annonces</p>
-            </div>
-            <div className="w-px h-8 bg-border" />
-            <div className="text-center">
-              <p className="text-xl font-bold text-purple-600">{totalViews.toLocaleString('fr-FR')}</p>
-              <p className="text-xs text-muted-foreground">Vues</p>
-            </div>
+          {/* Book a meeting CTA */}
+          <div className="hidden sm:flex items-center flex-shrink-0">
+            {!isOwnDealer && isAuthenticated && (
+              <button
+                type="button"
+                onClick={() => setShowBooking(true)}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-accent text-accent-foreground text-sm font-semibold hover:bg-accent/90 transition-colors focus:outline-none"
+              >
+                <CalendarCheck className="w-4 h-4" />
+                Prendre un rendez-vous
+              </button>
+            )}
           </div>
         </div>
 
@@ -941,6 +943,14 @@ export default function DealerPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {showBooking && d && (
+        <BookingModal
+          dealerId={dealerId}
+          title={d.name}
+          onClose={() => setShowBooking(false)}
+        />
       )}
     </div>
   );

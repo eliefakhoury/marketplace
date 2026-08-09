@@ -333,7 +333,7 @@ export default function ListingDetailPage() {
       {showBooking && (
         <BookingModal
           listingId={listing.id}
-          listingTitle={listing.title}
+          title={listing.title}
           onClose={() => setShowBooking(false)}
         />
       )}
