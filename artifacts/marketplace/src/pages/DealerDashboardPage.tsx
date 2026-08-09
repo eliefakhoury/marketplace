@@ -948,14 +948,24 @@ function AdminReviewsManager({ dealerId }: { dealerId: number }) {
 
 // ── CTA Button Editor ─────────────────────────────────────────────────────────
 
+const CTA_SHAPES: { id: string; label: string; radius: string }[] = [
+  { id: 'rounded', label: 'Arrondi',  radius: '8px'   },
+  { id: 'pill',    label: 'Pilule',   radius: '999px'  },
+  { id: 'square',  label: 'Carré',    radius: '0px'    },
+];
+
 function CtaEditor({
   dealerId, ctaEnabled: initEnabled, ctaText: initText, ctaUrl: initUrl,
+  ctaColor: initColor, ctaShape: initShape,
 }: {
   dealerId: number; ctaEnabled: boolean; ctaText: string; ctaUrl: string;
+  ctaColor: string; ctaShape: string;
 }) {
   const [enabled, setEnabled] = useState(initEnabled);
   const [text, setText] = useState(initText);
   const [url, setUrl] = useState(initUrl);
+  const [color, setColor] = useState(initColor || '#f59e0b');
+  const [shape, setShape] = useState(initShape || 'rounded');
   const [saving, setSaving] = useState(false);
   const update = useUpdateDealer();
   const { toast } = useToast();
@@ -963,13 +973,18 @@ function CtaEditor({
   const handleSave = async () => {
     setSaving(true);
     try {
-      await update.mutateAsync({ dealerId, data: { ctaEnabled: enabled, ctaText: text || null, ctaUrl: url || null } as any });
+      await update.mutateAsync({
+        dealerId,
+        data: { ctaEnabled: enabled, ctaText: text || null, ctaUrl: url || null, ctaColor: color, ctaShape: shape } as any,
+      });
       toast({ title: 'Bouton mis à jour ✓' });
     } catch {
       toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' });
     }
     setSaving(false);
   };
+
+  const previewRadius = CTA_SHAPES.find(s => s.id === shape)?.radius ?? '8px';
 
   return (
     <div className="space-y-4">
@@ -994,33 +1009,82 @@ function CtaEditor({
       </label>
 
       {enabled && (
-        <div className="space-y-3 pl-0">
-          <div>
-            <p className="text-xs text-muted-foreground font-medium mb-1.5">Texte du bouton</p>
-            <Input
-              value={text}
-              onChange={e => setText(e.target.value)}
-              placeholder="Ex : Voir nos offres en cours"
-              className="max-w-sm"
-            />
+        <div className="space-y-4">
+          {/* Text + URL */}
+          <div className="space-y-3">
+            <div>
+              <p className="text-xs text-muted-foreground font-medium mb-1.5">Texte du bouton</p>
+              <Input
+                value={text}
+                onChange={e => setText(e.target.value)}
+                placeholder="Ex : Voir nos offres en cours"
+                className="max-w-sm"
+              />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground font-medium mb-1.5">Lien de destination</p>
+              <Input
+                value={url}
+                onChange={e => setUrl(e.target.value)}
+                placeholder="Ex : /nos-vehicules ou https://..."
+                className="max-w-sm"
+              />
+              <p className="text-xs text-muted-foreground mt-1 opacity-70">
+                Chemin relatif (ex : <code>/dealers/2</code>) ou URL complète.
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="text-xs text-muted-foreground font-medium mb-1.5">Lien de destination</p>
-            <Input
-              value={url}
-              onChange={e => setUrl(e.target.value)}
-              placeholder="Ex : /nos-vehicules ou https://..."
-              className="max-w-sm"
-            />
-            <p className="text-xs text-muted-foreground mt-1 opacity-70">
-              Chemin relatif (ex : <code>/dealers/2</code>) ou URL complète.
-            </p>
+
+          {/* Color + Shape row */}
+          <div className="flex flex-wrap items-end gap-6">
+            <div>
+              <p className="text-xs text-muted-foreground font-medium mb-1.5">Couleur</p>
+              <div className="flex items-center gap-2">
+                <label className="relative cursor-pointer">
+                  <span
+                    className="block w-10 h-10 rounded-xl border-2 border-border shadow-sm"
+                    style={{ backgroundColor: color }}
+                  />
+                  <input
+                    type="color"
+                    value={color}
+                    onChange={e => setColor(e.target.value)}
+                    className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                  />
+                </label>
+                <span className="text-sm font-mono text-muted-foreground">{color}</span>
+              </div>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground font-medium mb-1.5">Forme</p>
+              <div className="flex gap-2">
+                {CTA_SHAPES.map(s => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setShape(s.id)}
+                    className={`px-3 py-1.5 text-xs font-medium border transition-colors focus:outline-none ${
+                      shape === s.id
+                        ? 'bg-foreground text-background border-foreground'
+                        : 'border-border text-muted-foreground hover:border-foreground/40'
+                    }`}
+                    style={{ borderRadius: s.radius }}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
-          {/* Mini preview */}
+
+          {/* Live preview */}
           {text && (
-            <div className="flex items-center gap-2 pt-1">
+            <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground">Aperçu :</span>
-              <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-semibold bg-accent text-accent-foreground">
+              <span
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-sm font-semibold text-white"
+                style={{ backgroundColor: color, borderRadius: previewRadius }}
+              >
                 {text}
                 <ExternalLink className="w-3.5 h-3.5" />
               </span>
@@ -1602,6 +1666,8 @@ export default function DealerDashboardPage() {
                   ctaEnabled={(d as any)?.ctaEnabled ?? false}
                   ctaText={(d as any)?.ctaText ?? ''}
                   ctaUrl={(d as any)?.ctaUrl ?? ''}
+                  ctaColor={(d as any)?.ctaColor ?? ''}
+                  ctaShape={(d as any)?.ctaShape ?? ''}
                 />
               </div>
 

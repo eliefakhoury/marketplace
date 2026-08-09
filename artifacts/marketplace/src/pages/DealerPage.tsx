@@ -300,18 +300,26 @@ export default function DealerPage() {
               }
             </div>
             {/* CTA button */}
-            {(d as any).ctaEnabled && (d as any).ctaText && (d as any).ctaUrl && (
-              <div className="mt-3">
-                <a
-                  href={(d as any).ctaUrl}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition-opacity hover:opacity-90"
-                  style={brandBtnStyle ?? { backgroundColor: 'hsl(var(--accent))', color: '#fff' }}
-                >
-                  {(d as any).ctaText}
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              </div>
-            )}
+            {(d as any).ctaEnabled && (d as any).ctaText && (d as any).ctaUrl && (() => {
+              const ctaColor = (d as any).ctaColor;
+              const ctaShape = (d as any).ctaShape;
+              const radius = ctaShape === 'pill' ? '999px' : ctaShape === 'square' ? '0px' : '8px';
+              return (
+                <div className="mt-3">
+                  <a
+                    href={(d as any).ctaUrl}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                    style={{
+                      backgroundColor: ctaColor || (brandPrimary ?? 'hsl(var(--accent))'),
+                      borderRadius: radius,
+                    }}
+                  >
+                    {(d as any).ctaText}
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              );
+            })()}
           </div>
 
           {/* Quick stats */}
