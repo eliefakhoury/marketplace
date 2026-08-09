@@ -237,6 +237,7 @@ export default function DealerPage() {
   const [showBooking, setShowBooking] = useState(false);
   const carouselRef = useRef<HTMLDivElement>(null);
   const carouselPaused = useRef(false);
+  const carouselItemCount = useRef(0); // tracks original (non-duplicated) item count
   useEffect(() => {
     const _d = (() => { try { return (dealer as any)?.displayOptions ? JSON.parse((dealer as any).displayOptions) : {}; } catch { return {}; } })();
     const isCarouselMode = _d.listingsMode === 'carousel' || _d.listingsColumns === 'carousel';
@@ -245,12 +246,16 @@ export default function DealerPage() {
       const el = carouselRef.current;
       if (!el || carouselPaused.current) return;
       const cardWidth = (el.firstElementChild as HTMLElement)?.offsetWidth || el.clientWidth;
-      const maxScroll = el.scrollWidth - el.clientWidth;
-      if (el.scrollLeft >= maxScroll - 4) {
-        el.scrollTo({ left: 0, behavior: 'smooth' });
-      } else {
-        el.scrollBy({ left: cardWidth + 16, behavior: 'smooth' });
+      const gap = 16;
+      const n = carouselItemCount.current;
+      // Width of one full copy of the item list
+      const singleSetWidth = n > 0 ? n * cardWidth + (n - 1) * gap : el.scrollWidth / 2;
+      // Silently reset to equivalent position in first copy when we've passed it
+      if (el.scrollLeft >= singleSetWidth) {
+        el.scrollLeft = el.scrollLeft - singleSetWidth;
+        return;
       }
+      el.scrollBy({ left: cardWidth + gap, behavior: 'smooth' });
     }, 3500);
     return () => clearInterval(id);
   }, [(dealer as any)?.displayOptions]);
@@ -357,6 +362,12 @@ export default function DealerPage() {
   const brandBtnStyle = brandPrimary ? { backgroundColor: brandPrimary, color: '#fff' } : undefined;
   const brandLinkStyle = brandSecondary ? { color: brandSecondary } : undefined;
   const premiumBadgeStyle = brandPrimary ? { color: brandPrimary, backgroundColor: brandPrimary + '18' } : undefined;
+
+  // Carousel: sync item count ref and build looped array before render
+  if (isCarousel && listings?.items) {
+    carouselItemCount.current = listings.items.length;
+  }
+  const loopedListings = isCarousel && listings?.items ? [...listings.items, ...listings.items] : [];
 
   return (
     <div className="min-h-screen bg-background">
@@ -486,45 +497,49 @@ export default function DealerPage() {
               </div>
             ) : listings && listings.items.length > 0 ? (
               isCarousel ? (
-                <div className="overflow-hidden -mx-4 sm:-mx-6">
+                <div className="overflow-hidden">
                   <div
                     ref={carouselRef}
-                    className="flex gap-4 overflow-x-auto snap-x snap-mandatory px-4 sm:px-6"
+                    className="flex gap-4 overflow-x-auto"
                     style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' } as React.CSSProperties}
                     onMouseEnter={() => { carouselPaused.current = true; }}
                     onMouseLeave={() => { carouselPaused.current = false; }}
                     onTouchStart={() => { carouselPaused.current = true; }}
                     onTouchEnd={() => { setTimeout(() => { carouselPaused.current = false; }, 2000); }}
                   >
-                    {listings.items.map(listing => (
-                      <div key={listing.id} className="flex-shrink-0 snap-start pb-3" style={{ width: carouselCardWidth }}>
+                    {loopedListings.map((listing, idx) => (
+                      <div key={`${listing.id}-${idx}`} className="flex-shrink-0 pb-3" style={{ width: carouselCardWidth }}>
                         <ListingCard listing={listing} accentColor={brandSecondary} />
                       </div>
                     ))}
                   </div>
                 </div>
-              ) : (() => {
-                const visibleItems = listingsLimit ? listings.items.slice(0, listingsLimit) : listings.items;
-                const hasMore = listingsLimit != null && listings.items.length > listingsLimit;
-                return (
-                  <>
-                    <div className={listingsGridClass}>
-                      {visibleItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} />)}
-                    </div>
-                    {hasMore && (
-                      <div className="mt-5 text-center">
-                        <a
-                          href={`/dealers/${dealerId}?tab=annonces`}
-                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors"
-                          style={brandPrimary ? { borderColor: brandPrimary + '60', color: brandPrimary } : undefined}
-                        >
-                          Voir toutes les annonces ({listings.items.length})
-                        </a>
-                      </div>
-                    )}
-                  </>
-                );
-              })()
+              ) : (
+                <>
+                  {(() => {
+                    const visibleItems = listingsLimit ? listings.items.slice(0, listingsLimit) : listings.items;
+                    const hasMore = listingsLimit != null && listings.items.length > listingsLimit;
+                    return (
+                      <>
+                        <div className={listingsGridClass}>
+                          {visibleItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} />)}
+                        </div>
+                        {hasMore && (
+                          <div className="mt-5 text-center">
+                            <a
+                              href={`/dealers/${dealerId}?tab=annonces`}
+                              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors"
+                              style={brandPrimary ? { borderColor: brandPrimary + '60', color: brandPrimary } : undefined}
+                            >
+                              Voir toutes les annonces ({listings.items.length})
+                            </a>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </>
+              )
             ) : (
               <div className="text-center py-20 text-muted-foreground">
                 <Car className="w-10 h-10 mx-auto mb-3 opacity-30" />
