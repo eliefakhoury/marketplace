@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useSearch, useLocation } from 'wouter';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useGetDealer, useGetDealerListings, useGetDealerStats, customFetch } from '@workspace/api-client-react';
+import { useGetDealer, useGetDealerListings, useGetDealerStats, customFetch, useStartConversation } from '@workspace/api-client-react';
 import ListingCard from '@/components/ListingCard';
 import DealerMap, { DealerMapGeocoded } from '@/components/DealerMap';
 import BookingModal from '@/components/BookingModal';
@@ -10,7 +10,7 @@ import {
   AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2,
   FileText, Car, Info, Clock, ChevronLeft, ChevronRight, Star, Send, Loader2, ExternalLink,
   ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap, CalendarCheck, CalendarDays, Play,
-  LayoutGrid, SlidersHorizontal, X,
+  LayoutGrid, SlidersHorizontal, X, MessageCircle,
 } from 'lucide-react';
 
 const WHY_ICON_MAP: Record<string, React.ElementType> = {
@@ -291,6 +291,8 @@ export default function DealerPage() {
     }, 3500);
     return () => clearInterval(id);
   }, [(dealer as any)?.displayOptions]);
+
+  const startConversation = useStartConversation();
 
   const submitReview = useMutation({
     mutationFn: ({ rating, comment }: { rating: number; comment: string }) =>
@@ -1094,15 +1096,35 @@ export default function DealerPage() {
             {((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours) || (disp.showLicense && d.licenseNumber)) ? (
               <div className="bg-card border border-border rounded-2xl divide-y divide-border overflow-hidden">
                 {disp.showPhone && d.phone && (
-                  <a href={`tel:${d.phone}`} className="flex items-center gap-4 px-6 py-4 hover:bg-muted/40 transition-colors">
-                    <div className="w-9 h-9 rounded-full bg-green-50 flex items-center justify-center flex-shrink-0">
-                      <Phone className="w-4 h-4 text-green-600" />
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">Téléphone</p>
-                      <p className="font-medium" style={brandLinkStyle ?? { color: 'inherit' }}>{d.phone}</p>
-                    </div>
-                  </a>
+                  <div className="flex items-center gap-2 px-6 py-4">
+                    <a href={`tel:${d.phone}`} className="flex items-center gap-4 flex-1 hover:bg-muted/40 rounded-xl transition-colors -mx-2 px-2">
+                      <div className="w-9 h-9 rounded-full bg-green-50 flex items-center justify-center flex-shrink-0">
+                        <Phone className="w-4 h-4 text-green-600" />
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Téléphone</p>
+                        <p className="font-medium" style={brandLinkStyle ?? { color: 'inherit' }}>{d.phone}</p>
+                      </div>
+                    </a>
+                    <button
+                      onClick={async () => {
+                        if (!user) { setLocation('/login'); return; }
+                        try {
+                          const conv = await startConversation.mutateAsync({ data: { dealerId: d.id } });
+                          setLocation(`/messages/${conv.id}`);
+                        } catch {
+                          toast({ title: 'Erreur', description: "Impossible d'ouvrir la conversation.", variant: 'destructive' });
+                        }
+                      }}
+                      disabled={startConversation.isPending}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-border bg-muted/50 hover:bg-muted transition-colors disabled:opacity-50 flex-shrink-0"
+                    >
+                      {startConversation.isPending
+                        ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        : <MessageCircle className="w-3.5 h-3.5" />}
+                      Nous écrire
+                    </button>
+                  </div>
                 )}
                 {disp.showEmail && d.email && (
                   <a href={`mailto:${d.email}`} className="flex items-center gap-4 px-6 py-4 hover:bg-muted/40 transition-colors">
