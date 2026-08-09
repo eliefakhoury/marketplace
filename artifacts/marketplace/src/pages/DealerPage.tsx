@@ -233,6 +233,7 @@ export default function DealerPage() {
   const [myComment, setMyComment] = useState('');
 
   // ── Listings carousel autoscroll (must be before early returns) ──
+  const [showBooking, setShowBooking] = useState(false);
   const carouselRef = useRef<HTMLDivElement>(null);
   const carouselPaused = useRef(false);
   useEffect(() => {
