@@ -109,11 +109,11 @@ function LogoUploader({
     try {
       const token = localStorage.getItem('automoto_token');
       const url = await uploadImage(file, token);
-      await update.mutateAsync({ dealerId, data: { logoUrl: url } });
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }),
-        qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] }),
-      ]);
+      const updated = await update.mutateAsync({ dealerId, data: { logoUrl: url } });
+      // Write the fresh dealer directly into both caches — avoids a re-fetch
+      // that the HTTP 304 layer would serve stale anyway.
+      qc.setQueryData(['/api/dealers/my'], updated);
+      qc.setQueryData([`/api/dealers/${dealerId}`], updated);
       toast({ title: 'Logo mis à jour ✓' });
     } catch {
       toast({ title: 'Erreur', description: 'Impossible de mettre à jour le logo.', variant: 'destructive' });
