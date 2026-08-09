@@ -288,7 +288,7 @@ export default function DealerPage() {
               </div>
             ) : listings && listings.items.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {listings.items.map(listing => <ListingCard key={listing.id} listing={listing} />)}
+                {listings.items.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} />)}
               </div>
             ) : (
               <div className="text-center py-20 text-muted-foreground">

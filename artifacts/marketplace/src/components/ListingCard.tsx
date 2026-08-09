@@ -32,9 +32,11 @@ interface ListingCardProps {
   };
   /** When true the save/heart button is hidden (e.g. inside the saved list itself) */
   hideSave?: boolean;
+  /** Optional brand accent color from a dealer vitrine — overrides the app's default accent on CTA buttons */
+  accentColor?: string | null;
 }
 
-export default function ListingCard({ listing, hideSave = false }: ListingCardProps) {
+export default function ListingCard({ listing, hideSave = false, accentColor }: ListingCardProps) {
   const [, setLocation] = useLocation();
   const { isAuthenticated, user } = useAuth();
   const { toast } = useToast();
@@ -101,7 +103,13 @@ export default function ListingCard({ listing, hideSave = false }: ListingCardPr
         {/* Badges — top left */}
         <div className="absolute top-2 left-2 flex flex-col gap-1">
           {listing.isFeatured && (
-            <Badge className="bg-accent text-accent-foreground border-none font-semibold">
+            <Badge
+              className="border-none font-semibold"
+              style={accentColor
+                ? { backgroundColor: accentColor, color: '#fff' }
+                : { backgroundColor: 'hsl(var(--accent))', color: 'hsl(var(--accent-foreground))' }
+              }
+            >
               À la Une
             </Badge>
           )}
@@ -176,6 +184,7 @@ export default function ListingCard({ listing, hideSave = false }: ListingCardPr
               variant="outline"
               size="sm"
               className="mt-3 w-full gap-2 min-h-[44px]"
+              style={accentColor ? { borderColor: accentColor, color: accentColor } : undefined}
               onClick={handleContact}
               disabled={contacting}
             >
@@ -190,6 +199,7 @@ export default function ListingCard({ listing, hideSave = false }: ListingCardPr
               variant="default"
               size="sm"
               className="mt-3 w-full gap-2 min-h-[44px]"
+              style={accentColor ? { backgroundColor: accentColor, color: '#fff', borderColor: accentColor } : undefined}
               onClick={e => { e.stopPropagation(); setLocation('/login'); }}
             >
               <Lock className="w-3.5 h-3.5" />
