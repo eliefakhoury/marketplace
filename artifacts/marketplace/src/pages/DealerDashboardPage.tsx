@@ -149,11 +149,19 @@ function CoverUploader({
   coverPhotos,
   coverUrl,
   heroText,
+  ctaEnabled,
+  ctaText,
+  ctaColor,
+  ctaShape,
 }: {
   dealerId: number;
   coverPhotos?: string[];
   coverUrl?: string | null;
   heroText?: string | null;
+  ctaEnabled?: boolean;
+  ctaText?: string | null;
+  ctaColor?: string | null;
+  ctaShape?: string | null;
 }) {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -254,14 +262,14 @@ function CoverUploader({
           />
         )}
 
-        {/* Text overlay preview */}
-        {activeCfg && (activeCfg.text || activeCfg.text2) && (
+        {/* Text + CTA overlay preview */}
+        {(activeCfg && (activeCfg.text || activeCfg.text2)) || (ctaEnabled && ctaText) ? (
           <div
             className="absolute inset-0 flex items-center pointer-events-none z-10"
             style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,.30) 0%, rgba(0,0,0,.06) 70%, transparent 100%)' }}
           >
-            <div className="w-full px-6" style={{ textAlign: activeCfg.align ?? 'left' }}>
-              {activeCfg.text && (
+            <div className="w-full px-6" style={{ textAlign: activeCfg?.align ?? 'left' }}>
+              {activeCfg?.text && (
                 <span style={{
                   fontFamily: activeCfg.font,
                   fontSize: Math.min(activeCfg.size, 48),
@@ -275,7 +283,7 @@ function CoverUploader({
                   {activeCfg.text}
                 </span>
               )}
-              {activeCfg.text2 && (
+              {activeCfg?.text2 && (
                 <span style={{
                   fontFamily: (activeCfg as any).font2 ?? activeCfg.font,
                   fontSize: Math.min((activeCfg as any).size2 ?? Math.round(activeCfg.size * 0.62), 30),
@@ -290,9 +298,25 @@ function CoverUploader({
                   {activeCfg.text2}
                 </span>
               )}
+              {ctaEnabled && ctaText && (
+                <span style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  marginTop: activeCfg?.text ? '1em' : undefined,
+                  padding: '6px 16px',
+                  backgroundColor: ctaColor || '#f59e0b',
+                  color: '#fff',
+                  borderRadius: ctaShape === 'pill' ? '999px' : ctaShape === 'square' ? '0px' : '8px',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                }}>
+                  {ctaText}
+                </span>
+              )}
             </div>
           </div>
-        )}
+        ) : null}
 
         {/* Prev / Next arrows */}
         {photos.length > 1 && (
@@ -1656,7 +1680,16 @@ export default function DealerDashboardPage() {
               <div>
                 <h2 className="text-lg font-bold mb-1">Photos de couverture</h2>
                 <p className="text-sm text-muted-foreground mb-4">Ajoutez jusqu'à 5 photos. Elles s'affichent en carousel sur votre vitrine publique.</p>
-                <CoverUploader dealerId={dealerId!} coverPhotos={d?.coverPhotos} coverUrl={d?.coverUrl} heroText={(d as any)?.heroText} />
+                <CoverUploader
+                  dealerId={dealerId!}
+                  coverPhotos={d?.coverPhotos}
+                  coverUrl={d?.coverUrl}
+                  heroText={(d as any)?.heroText}
+                  ctaEnabled={(d as any)?.ctaEnabled ?? false}
+                  ctaText={(d as any)?.ctaText ?? ''}
+                  ctaColor={(d as any)?.ctaColor ?? ''}
+                  ctaShape={(d as any)?.ctaShape ?? ''}
+                />
               </div>
 
               <div>

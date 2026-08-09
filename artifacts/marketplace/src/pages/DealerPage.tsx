@@ -37,7 +37,13 @@ function loadGoogleFontOnce(family: string) {
 
 const SYSTEM_FONTS = new Set(['Inter', 'Georgia']);
 
-function CoverCarousel({ photos, heroText }: { photos: string[]; heroText?: string | null }) {
+interface CtaProps { enabled?: boolean; text?: string | null; url?: string | null; color?: string | null; shape?: string | null }
+
+function ctaRadius(shape?: string | null) {
+  return shape === 'pill' ? '999px' : shape === 'square' ? '0px' : '8px';
+}
+
+function CoverCarousel({ photos, heroText, cta }: { photos: string[]; heroText?: string | null; cta?: CtaProps }) {
   const [idx, setIdx] = useState(0);
   const [paused, setPaused] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -64,18 +70,32 @@ function CoverCarousel({ photos, heroText }: { photos: string[]; heroText?: stri
   const firstCfg = heroTexts.find(c => c?.text) ?? null;
   const firstAlign = firstCfg?.align === 'center' ? 'text-center' : firstCfg?.align === 'right' ? 'text-right' : 'text-left';
 
+  const showCta = cta?.enabled && cta.text && cta.url;
+
   if (photos.length === 0) {
     return (
       <div className="relative w-full h-80 sm:h-[28rem] bg-gradient-to-br from-slate-700 to-slate-900 flex items-center">
-        {firstCfg && (
-          <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6" style={{ textAlign: firstCfg.align ?? 'left' }}>
-            <span style={{ fontFamily: firstCfg.font, fontSize: firstCfg.size, color: firstCfg.color, fontWeight: firstCfg.bold !== false ? 700 : 400, fontStyle: firstCfg.italic ? 'italic' : 'normal', textShadow: firstCfg.shadow !== false ? '0 2px 8px rgba(0,0,0,.7)' : 'none', lineHeight: 1.2, display: 'block' }}>
-              {firstCfg.text}
-            </span>
-            {firstCfg.text2 && (
+        {(firstCfg || showCta) && (
+          <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6" style={{ textAlign: firstCfg?.align ?? 'left' }}>
+            {firstCfg && (
+              <span style={{ fontFamily: firstCfg.font, fontSize: firstCfg.size, color: firstCfg.color, fontWeight: firstCfg.bold !== false ? 700 : 400, fontStyle: firstCfg.italic ? 'italic' : 'normal', textShadow: firstCfg.shadow !== false ? '0 2px 8px rgba(0,0,0,.7)' : 'none', lineHeight: 1.2, display: 'block' }}>
+                {firstCfg.text}
+              </span>
+            )}
+            {firstCfg?.text2 && (
               <span style={{ fontFamily: firstCfg.font2 ?? firstCfg.font, fontSize: firstCfg.size2 ?? Math.round(firstCfg.size * 0.62), color: firstCfg.color2 ?? firstCfg.color, fontWeight: firstCfg.bold2 ? 700 : 400, fontStyle: firstCfg.italic2 ? 'italic' : 'normal', textShadow: firstCfg.shadow2 !== false ? '0 1px 6px rgba(0,0,0,.7)' : 'none', lineHeight: 1.3, display: 'block', marginTop: '0.3em' }}>
                 {firstCfg.text2}
               </span>
+            )}
+            {showCta && (
+              <a
+                href={cta!.url!}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                style={{ backgroundColor: cta!.color || '#f59e0b', borderRadius: ctaRadius(cta!.shape), marginTop: firstCfg ? '1em' : undefined, display: 'inline-flex' }}
+              >
+                {cta!.text}
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
             )}
           </div>
         )}
@@ -99,20 +119,32 @@ function CoverCarousel({ photos, heroText }: { photos: string[]; heroText?: stri
         />
       ))}
 
-      {/* Per-slide hero text overlay — re-evaluated on every idx change */}
-      {cfg?.text && (
+      {/* Per-slide hero text + CTA overlay */}
+      {(cfg?.text || showCta) && (
         <div
           className="absolute inset-0 flex items-center z-10 pointer-events-none"
           style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,.35) 0%, rgba(0,0,0,.08) 70%, transparent 100%)' }}
         >
-          <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6" style={{ textAlign: cfg.align ?? 'left' }}>
-            <span style={{ fontFamily: cfg.font, fontSize: cfg.size, color: cfg.color, fontWeight: cfg.bold !== false ? 700 : 400, fontStyle: cfg.italic ? 'italic' : 'normal', textShadow: cfg.shadow !== false ? '0 2px 12px rgba(0,0,0,.8)' : 'none', lineHeight: 1.2, display: 'block' }}>
-              {cfg.text}
-            </span>
-            {cfg.text2 && (
+          <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6" style={{ textAlign: cfg?.align ?? 'left' }}>
+            {cfg?.text && (
+              <span style={{ fontFamily: cfg.font, fontSize: cfg.size, color: cfg.color, fontWeight: cfg.bold !== false ? 700 : 400, fontStyle: cfg.italic ? 'italic' : 'normal', textShadow: cfg.shadow !== false ? '0 2px 12px rgba(0,0,0,.8)' : 'none', lineHeight: 1.2, display: 'block' }}>
+                {cfg.text}
+              </span>
+            )}
+            {cfg?.text2 && (
               <span style={{ fontFamily: cfg.font2 ?? cfg.font, fontSize: cfg.size2 ?? Math.round(cfg.size * 0.62), color: cfg.color2 ?? cfg.color, fontWeight: cfg.bold2 ? 700 : 400, fontStyle: cfg.italic2 ? 'italic' : 'normal', textShadow: cfg.shadow2 !== false ? '0 1px 8px rgba(0,0,0,.8)' : 'none', lineHeight: 1.3, display: 'block', marginTop: '0.3em' }}>
                 {cfg.text2}
               </span>
+            )}
+            {showCta && (
+              <a
+                href={cta!.url!}
+                className="pointer-events-auto inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                style={{ backgroundColor: cta!.color || '#f59e0b', borderRadius: ctaRadius(cta!.shape), marginTop: cfg?.text ? '1em' : undefined, display: 'inline-flex' }}
+              >
+                {cta!.text}
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
             )}
           </div>
         </div>
@@ -261,6 +293,7 @@ export default function DealerPage() {
             : []
         }
         heroText={(d as any).heroText}
+        cta={{ enabled: (d as any).ctaEnabled, text: (d as any).ctaText, url: (d as any).ctaUrl, color: (d as any).ctaColor, shape: (d as any).ctaShape }}
       />
 
       {/* ── Identity bar ── */}
