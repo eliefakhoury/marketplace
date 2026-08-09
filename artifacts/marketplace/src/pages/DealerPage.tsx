@@ -10,6 +10,7 @@ import {
   AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2,
   FileText, Car, Info, Clock, ChevronLeft, ChevronRight, Star, Send, Loader2, ExternalLink,
   ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap, CalendarCheck, CalendarDays, Play,
+  LayoutGrid, SlidersHorizontal, X,
 } from 'lucide-react';
 
 const WHY_ICON_MAP: Record<string, React.ElementType> = {
@@ -233,6 +234,12 @@ export default function DealerPage() {
   const [hoverRating, setHoverRating] = useState(0);
   const [myComment, setMyComment] = useState('');
 
+  // ── Véhicules catalogue filters (must be before early returns) ──
+  const [vehMake, setVehMake] = useState('');
+  const [vehFuel, setVehFuel] = useState('');
+  const [vehYear, setVehYear] = useState('');
+  const [vehMaxPrice, setVehMaxPrice] = useState('');
+
   // ── Listings carousel autoscroll (must be before early returns) ──
   const [showBooking, setShowBooking] = useState(false);
   const carouselRef = useRef<HTMLDivElement>(null);
@@ -313,10 +320,11 @@ export default function DealerPage() {
   const avgRating   = d.avgRating != null ? Number(d.avgRating) : null;
 
   const TABS: { id: string; label: string; icon: React.ElementType; count?: number }[] = [
-    { id: 'annonces', label: 'Home', icon: Car, count: liveCount },
-    { id: 'apropos',  label: 'À propos',  icon: Info },
-    { id: 'contact',  label: 'Contact',   icon: Phone },
-    { id: 'avis',     label: 'Avis',      icon: Star, count: reviewCount > 0 ? reviewCount : undefined },
+    { id: 'annonces',  label: 'Home',          icon: Car,        count: liveCount },
+    { id: 'vehicules', label: 'Nos véhicules', icon: LayoutGrid, count: liveCount > 0 ? liveCount : undefined },
+    { id: 'apropos',   label: 'À propos',      icon: Info },
+    { id: 'contact',   label: 'Contact',       icon: Phone },
+    { id: 'avis',      label: 'Avis',          icon: Star,       count: reviewCount > 0 ? reviewCount : undefined },
     ...(customPages as any[]).map(p => ({ id: p.slug, label: p.title, icon: FileText })),
   ];
 
@@ -554,6 +562,118 @@ export default function DealerPage() {
             )}
           </>
         )}
+
+        {/* Nos véhicules — full catalogue with filters */}
+        {tab === 'vehicules' && (() => {
+          const allItems = (listings?.items ?? []) as any[];
+          const makes    = [...new Set(allItems.map(l => l.make).filter(Boolean))].sort() as string[];
+          const fuels    = [...new Set(allItems.map(l => l.fuelType).filter(Boolean))].sort() as string[];
+          const years    = [...new Set(allItems.map(l => l.year).filter(Boolean))].sort((a: any, b: any) => b - a) as number[];
+          const maxStock = allItems.reduce((m: number, l: any) => Math.max(m, l.price ?? 0), 0);
+          const budgetBuckets: { label: string; value: string }[] = [];
+          if (maxStock > 0) {
+            const thresholds = [500000, 1000000, 2000000, 5000000, 10000000, 20000000, 50000000, 100000000];
+            thresholds.filter(t => t <= maxStock * 1.1).forEach(t => {
+              budgetBuckets.push({ label: `< ${(t/1000000).toLocaleString('fr-FR')} M`, value: String(t) });
+            });
+          }
+          const fuelLabel: Record<string, string> = { essence: 'Essence', diesel: 'Diesel', hybride: 'Hybride', electrique: 'Électrique', gpl: 'GPL' };
+          const filtered = allItems.filter((l: any) => {
+            if (vehMake && l.make !== vehMake) return false;
+            if (vehFuel && l.fuelType !== vehFuel) return false;
+            if (vehYear && String(l.year) !== vehYear) return false;
+            if (vehMaxPrice && l.price > Number(vehMaxPrice)) return false;
+            return true;
+          });
+          const hasFilters = !!(vehMake || vehFuel || vehYear || vehMaxPrice);
+          return (
+            <div className="space-y-6">
+              {/* Filter bar */}
+              {allItems.length > 0 && (
+                <div className="flex flex-wrap gap-2 items-center">
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium shrink-0">
+                    <SlidersHorizontal className="w-3.5 h-3.5" /> Filtrer
+                  </span>
+                  {makes.length > 1 && (
+                    <select
+                      value={vehMake} onChange={e => setVehMake(e.target.value)}
+                      className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    >
+                      <option value="">Toutes marques</option>
+                      {makes.map(m => <option key={m} value={m}>{m}</option>)}
+                    </select>
+                  )}
+                  {fuels.length > 1 && fuels.map(f => (
+                    <button
+                      key={f} type="button"
+                      onClick={() => setVehFuel(vehFuel === f ? '' : f)}
+                      className={`h-8 px-3 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${
+                        vehFuel === f
+                          ? 'bg-accent text-accent-foreground border-accent'
+                          : 'border-border text-muted-foreground hover:bg-muted'
+                      }`}
+                    >{fuelLabel[f] ?? f}</button>
+                  ))}
+                  {years.length > 1 && (
+                    <select
+                      value={vehYear} onChange={e => setVehYear(e.target.value)}
+                      className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    >
+                      <option value="">Toutes années</option>
+                      {years.map(y => <option key={y} value={String(y)}>{y}</option>)}
+                    </select>
+                  )}
+                  {budgetBuckets.length > 0 && (
+                    <select
+                      value={vehMaxPrice} onChange={e => setVehMaxPrice(e.target.value)}
+                      className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    >
+                      <option value="">Tout budget</option>
+                      {budgetBuckets.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}
+                    </select>
+                  )}
+                  {hasFilters && (
+                    <button
+                      type="button"
+                      onClick={() => { setVehMake(''); setVehFuel(''); setVehYear(''); setVehMaxPrice(''); }}
+                      className="h-8 px-2.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted flex items-center gap-1 transition-colors focus:outline-none"
+                    >
+                      <X className="w-3 h-3" /> Effacer
+                    </button>
+                  )}
+                  <span className="ml-auto text-xs text-muted-foreground">{filtered.length} véhicule{filtered.length !== 1 ? 's' : ''}</span>
+                </div>
+              )}
+
+              {/* Grid */}
+              {listingsLoading ? (
+                <div className={listingsGridClass}>
+                  {[1,2,3,4,5,6].map(i => <div key={i} className="h-72 rounded-xl bg-muted animate-pulse" />)}
+                </div>
+              ) : listingsError ? (
+                <div className="text-center py-10 text-muted-foreground text-sm">Impossible de charger les annonces.</div>
+              ) : filtered.length > 0 ? (
+                <div className={listingsGridClass}>
+                  {filtered.map((listing: any) => <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} />)}
+                </div>
+              ) : (
+                <div className="text-center py-20 text-muted-foreground">
+                  <Car className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                  <p className="text-sm italic">
+                    {hasFilters ? 'Aucun véhicule ne correspond à ces critères.' : 'Aucune annonce active pour le moment.'}
+                  </p>
+                  {hasFilters && (
+                    <button
+                      type="button"
+                      onClick={() => { setVehMake(''); setVehFuel(''); setVehYear(''); setVehMaxPrice(''); }}
+                      className="mt-3 text-xs text-accent underline focus:outline-none"
+                    >Effacer les filtres</button>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* À propos */}
         {tab === 'apropos' && (

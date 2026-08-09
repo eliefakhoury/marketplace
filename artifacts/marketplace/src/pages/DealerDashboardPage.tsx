@@ -1614,8 +1614,9 @@ const ROW_OPTIONS: { value: ListingsRows; label: string }[] = [
 ];
 
 const SYSTEM_PAGES: { label: string; tab: string; desc: string; editSection: Section | null; inlineEdit?: boolean }[] = [
-  { label: 'Home',     tab: 'annonces', desc: 'Page d\'accueil de votre vitrine.',          editSection: null,      inlineEdit: true },
-  { label: 'À propos', tab: 'apropos',  desc: 'Présentation de votre concession.',         editSection: null, inlineEdit: true },
+  { label: 'Home',          tab: 'annonces',  desc: 'Page d\'accueil de votre vitrine.',                  editSection: null, inlineEdit: true },
+  { label: 'Nos véhicules', tab: 'vehicules', desc: 'Catalogue complet avec filtres par marque et budget.', editSection: null },
+  { label: 'À propos',      tab: 'apropos',   desc: 'Présentation de votre concession.',                  editSection: null, inlineEdit: true },
   { label: 'Contact',  tab: 'contact',  desc: 'Coordonnées et formulaire de contact.',     editSection: null, inlineEdit: true },
   { label: 'Avis',     tab: 'avis',     desc: 'Avis clients laissés sur votre vitrine.',   editSection: null                  },
 ];
