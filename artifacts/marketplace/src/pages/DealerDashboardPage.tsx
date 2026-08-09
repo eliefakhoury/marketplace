@@ -20,7 +20,7 @@ import {
 import {
   ChevronLeft, ChevronRight, Camera, Loader2, Building2, MapPin, Phone, Mail, FileText,
   ExternalLink, Settings2, Zap, ZapOff, Tag, TrendingDown, RotateCcw,
-  CheckCircle, XCircle, Clock, Eye, BarChart2, Edit2, Check, X,
+  CheckCircle, XCircle, Clock, Eye, EyeOff, BarChart2, Edit2, Check, X,
   Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
   AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe, Upload, Play,
   CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
@@ -1720,8 +1720,19 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
   // ── Promo video ──
   const [promoVideoUrl, setPromoVideoUrl] = useState<string>(currentDispOpts.promoVideoUrl ?? '');
+  const [showPromoVideo, setShowPromoVideo] = useState<boolean>(currentDispOpts.showPromoVideo !== false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const promoVideoRef = React.useRef<HTMLInputElement>(null);
+  const togglePromoVideoVisibility = async () => {
+    const next = !showPromoVideo;
+    setShowPromoVideo(next);
+    try {
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), showPromoVideo: next });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); setShowPromoVideo(!next); }
+  };
 
   const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -2454,7 +2465,16 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
                   {/* Promo video */}
                   <div className="border-t border-border/60 pt-4 space-y-2">
-                    <p className="text-sm font-medium flex items-center gap-2"><Play className="w-4 h-4 text-muted-foreground" />Vidéo de présentation</p>
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium flex items-center gap-2"><Play className="w-4 h-4 text-muted-foreground" />Vidéo de présentation</p>
+                      {promoVideoUrl && (
+                        <button type="button" onClick={togglePromoVideoVisibility}
+                          className={`flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${showPromoVideo ? 'border-border text-muted-foreground hover:bg-muted' : 'border-accent/40 bg-accent/10 text-accent'}`}>
+                          {showPromoVideo ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          {showPromoVideo ? 'Masquer' : 'Afficher'}
+                        </button>
+                      )}
+                    </div>
                     <p className="text-xs text-muted-foreground">Vidéo promo, présentation de votre équipe ou de votre showroom.</p>
                     {promoVideoUrl ? (
                       <div className="space-y-2">

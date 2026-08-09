@@ -766,7 +766,7 @@ export default function DealerPage() {
             ) : null}
 
             {/* Promo video */}
-            {disp.promoVideoUrl && (
+            {disp.promoVideoUrl && disp.showPromoVideo !== false && (
               <div className="bg-card border border-border rounded-2xl overflow-hidden">
                 <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide px-6 pt-5 pb-3 flex items-center gap-2">
                   <Play className="w-4 h-4" />Vidéo de présentation
