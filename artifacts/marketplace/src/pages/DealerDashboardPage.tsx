@@ -1061,6 +1061,7 @@ function HeroTextEditor({
               <button
                 type="button"
                 key={s}
+                onMouseDown={e => e.preventDefault()}
                 onClick={() => set('size', s)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors focus:outline-none ${
                   cfg.size === s
@@ -1094,6 +1095,7 @@ function HeroTextEditor({
               <button
                 type="button"
                 key={id}
+                onMouseDown={e => e.preventDefault()}
                 onClick={() => set('align', id)}
                 className={`w-9 h-9 rounded-lg flex items-center justify-center border transition-colors focus:outline-none ${
                   cfg.align === id
@@ -1111,6 +1113,7 @@ function HeroTextEditor({
           <div className="flex gap-1">
             <button
               type="button"
+              onMouseDown={e => e.preventDefault()}
               onClick={() => set('bold', !cfg.bold)}
               title="Gras"
               className={`w-9 h-9 rounded-lg flex items-center justify-center border text-sm transition-colors focus:outline-none ${
@@ -1119,6 +1122,7 @@ function HeroTextEditor({
             >B</button>
             <button
               type="button"
+              onMouseDown={e => e.preventDefault()}
               onClick={() => set('italic', !cfg.italic)}
               title="Italique"
               className={`w-9 h-9 rounded-lg flex items-center justify-center border text-sm transition-colors focus:outline-none ${
@@ -1127,6 +1131,7 @@ function HeroTextEditor({
             >I</button>
             <button
               type="button"
+              onMouseDown={e => e.preventDefault()}
               onClick={() => set('shadow', !cfg.shadow)}
               title="Ombre portée"
               className={`w-9 h-9 rounded-lg flex items-center justify-center border text-sm transition-colors focus:outline-none ${
