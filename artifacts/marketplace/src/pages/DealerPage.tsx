@@ -761,7 +761,7 @@ export default function DealerPage() {
                 <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
                   <FileText className="w-4 h-4" />Présentation
                 </h2>
-                <p className="text-gray-700 leading-relaxed">{d.description}</p>
+                <p className={`text-${disp.descriptionSize ?? 'base'} text-gray-700 leading-relaxed`}>{d.description}</p>
               </div>
             ) : null}
 
