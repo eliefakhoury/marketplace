@@ -480,9 +480,10 @@ export default function DealerPage() {
             {(d as any).tagline && (
               <p className="text-sm text-muted-foreground mt-1 italic">{(d as any).tagline}</p>
             )}
-            {d.city && (
+            {disp.showAddress && (d.address || d.city) && (
               <p className="text-sm text-muted-foreground flex items-center gap-1.5 mt-0.5">
-                <MapPin className="w-3.5 h-3.5" />{d.city}
+                <MapPin className="w-3.5 h-3.5" />
+                {[d.address, d.city].filter(Boolean).join(', ')}
               </p>
             )}
             {/* Stars */}
