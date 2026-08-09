@@ -45,7 +45,7 @@ export default function DealerListingDetailPage() {
   const disp = (() => {
     try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; }
   })();
-  const brandPrimary: string | null  = d?.primaryColor  || disp.buttonColor     || null;
+  const brandPrimary: string | null  = disp.buttonColor || d?.primaryColor || null;
   const brandSecondary: string | null = d?.secondaryColor || null;
   const brandBtn = brandPrimary  ? { backgroundColor: brandPrimary,   color: '#fff' } : undefined;
   const brandIcon = brandPrimary ? { color: brandPrimary }                            : undefined;

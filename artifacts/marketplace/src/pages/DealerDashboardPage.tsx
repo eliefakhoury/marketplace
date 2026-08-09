@@ -1885,7 +1885,6 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
       await customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
         body: JSON.stringify({
-          primaryColor: btnColor,
           displayOptions: JSON.stringify({ ...current, buttonColor: btnColor, buttonTextColor: btnText, buttonShape: btnShape }),
         }),
       });
