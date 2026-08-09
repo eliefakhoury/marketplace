@@ -827,7 +827,7 @@ export default function DealerPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
                 {whyChooseUs.map((item, i) => (
                   <div key={i} className="flex gap-5 px-6 py-8 rounded-2xl border border-border bg-background">
-                    <div className="flex-shrink-0 w-14 h-14 flex items-center justify-center rounded-2xl bg-muted text-accent">
+                    <div className="flex-shrink-0 w-14 h-14 flex items-center justify-center rounded-2xl bg-gray-100 text-gray-400">
                       {renderWhyIcon(item.icon || 'Star', 'w-7 h-7')}
                     </div>
                     <div className="pt-1">
