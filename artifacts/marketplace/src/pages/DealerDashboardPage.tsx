@@ -154,6 +154,7 @@ function CoverUploader({
   ctaColor,
   ctaShape,
   ctaSlideIndex,
+  onActiveChange,
 }: {
   dealerId: number;
   coverPhotos?: string[];
@@ -164,6 +165,7 @@ function CoverUploader({
   ctaColor?: string | null;
   ctaShape?: string | null;
   ctaSlideIndex?: number;
+  onActiveChange?: (idx: number) => void;
 }) {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -171,6 +173,7 @@ function CoverUploader({
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
+  const changeActive = (idx: number) => { setActiveIdx(idx); onActiveChange?.(idx); };
   const [heroTexts, setHeroTexts] = useState<(HeroTextConfig | null)[]>(() => parseHeroArr(heroText));
 
   // Sync heroTexts when prop changes (e.g. after a save invalidates the query)
@@ -216,7 +219,7 @@ function CoverUploader({
       const urls = await Promise.all(toUpload.map(f => uploadImage(f, token)));
       const next = [...photos, ...urls];
       await savePhotos(next, undefined, { ctaEnabled: false });
-      setActiveIdx(next.length - 1);
+      changeActive(next.length - 1);
       toast({ title: `${urls.length} photo${urls.length > 1 ? 's' : ''} ajoutée${urls.length > 1 ? 's' : ''} ✓` });
     } catch {
       toast({ title: 'Erreur', description: 'Impossible de mettre à jour la couverture.', variant: 'destructive' });
@@ -232,7 +235,7 @@ function CoverUploader({
     try {
       await savePhotos(nextPhotos, nextTexts);
       setHeroTexts(nextTexts);
-      setActiveIdx(Math.min(safeIdx, Math.max(0, nextPhotos.length - 1)));
+      changeActive(Math.min(safeIdx, Math.max(0, nextPhotos.length - 1)));
       toast({ title: 'Photo supprimée ✓' });
     } catch {
       toast({ title: 'Erreur', description: 'Impossible de supprimer la photo.', variant: 'destructive' });
@@ -323,9 +326,9 @@ function CoverUploader({
         {/* Prev / Next arrows */}
         {photos.length > 1 && (
           <>
-            <button type="button" onClick={() => setActiveIdx((safeIdx - 1 + photos.length) % photos.length)}
+            <button type="button" onClick={() => changeActive((safeIdx - 1 + photos.length) % photos.length)}
               className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70 transition-colors z-20">‹</button>
-            <button type="button" onClick={() => setActiveIdx((safeIdx + 1) % photos.length)}
+            <button type="button" onClick={() => changeActive((safeIdx + 1) % photos.length)}
               className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70 transition-colors z-20">›</button>
           </>
         )}
@@ -334,7 +337,7 @@ function CoverUploader({
         {photos.length > 1 && (
           <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-20">
             {photos.map((_, i) => (
-              <button key={i} type="button" onClick={() => setActiveIdx(i)}
+              <button key={i} type="button" onClick={() => changeActive(i)}
                 className={`w-1.5 h-1.5 rounded-full transition-all ${i === safeIdx ? 'bg-white w-3' : 'bg-white/50'}`} />
             ))}
           </div>
@@ -363,7 +366,7 @@ function CoverUploader({
           {photos.map((url, i) => (
             <div key={url}
               className={`relative flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden cursor-pointer border-2 transition-all ${i === safeIdx ? 'border-accent' : 'border-transparent'}`}
-              onClick={() => setActiveIdx(i)}>
+              onClick={() => changeActive(i)}>
               <img src={url} alt="" className="w-full h-full object-cover" />
               {/* Text indicator badge */}
               {heroTexts[i]?.text && (
@@ -985,10 +988,11 @@ const CTA_SHAPES: { id: string; label: string; radius: string }[] = [
 function CtaEditor({
   dealerId, ctaEnabled: initEnabled, ctaText: initText, ctaUrl: initUrl,
   ctaColor: initColor, ctaShape: initShape, ctaSlideIndex: initSlideIndex,
-  coverPhotosCount,
+  coverPhotosCount, activePhotoIdx,
 }: {
   dealerId: number; ctaEnabled: boolean; ctaText: string; ctaUrl: string;
   ctaColor: string; ctaShape: string; ctaSlideIndex: number; coverPhotosCount: number;
+  activePhotoIdx: number;
 }) {
   const [enabled, setEnabled] = useState(initEnabled);
   const [text, setText] = useState(initText);
@@ -1019,24 +1023,38 @@ function CtaEditor({
   return (
     <div className="space-y-4">
       {/* Enabled toggle */}
-      <label className="flex items-center gap-3 cursor-pointer select-none w-fit">
-        <button
-          type="button"
-          onClick={() => setEnabled(v => !v)}
-          role="switch"
-          aria-checked={enabled}
-          className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
-            enabled ? 'bg-accent' : 'bg-muted-foreground/25'
-          }`}
-        >
-          <span
-            className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow ring-0 transition-transform duration-200 ease-in-out ${
-              enabled ? 'translate-x-5' : 'translate-x-0'
-            }`}
-          />
-        </button>
-        <span className="text-sm font-medium">{enabled ? 'Bouton activé' : 'Bouton désactivé'}</span>
-      </label>
+      {/* Toggle is "on" only when enabled AND the CTA is assigned to the currently viewed photo */}
+      {(() => {
+        const onForThisSlide = enabled && slideIndex === activePhotoIdx;
+        const toggle = () => {
+          if (onForThisSlide) {
+            setEnabled(false);
+          } else {
+            setEnabled(true);
+            setSlideIndex(activePhotoIdx);
+          }
+        };
+        return (
+          <label className="flex items-center gap-3 cursor-pointer select-none w-fit">
+            <button
+              type="button"
+              onClick={toggle}
+              role="switch"
+              aria-checked={onForThisSlide}
+              className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${
+                onForThisSlide ? 'bg-accent' : 'bg-muted-foreground/25'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow ring-0 transition-transform duration-200 ease-in-out ${
+                  onForThisSlide ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+            <span className="text-sm font-medium">{onForThisSlide ? 'Bouton activé' : 'Bouton désactivé'}</span>
+          </label>
+        );
+      })()}
 
       {enabled && (
         <div className="space-y-4">
@@ -1562,6 +1580,7 @@ export default function DealerDashboardPage() {
   const update = useUpdateDealer();
   const qc = useQueryClient();
   const [section, setSection] = useState<Section>('vitrine');
+  const [activePhotoIdx, setActivePhotoIdx] = useState(0);
 
   const { data: dealer, isLoading } = useGetMyDealer();
   const dealerId = (dealer as any)?.id as number | undefined;
@@ -1711,6 +1730,7 @@ export default function DealerDashboardPage() {
                   ctaColor={(d as any)?.ctaColor ?? ''}
                   ctaShape={(d as any)?.ctaShape ?? ''}
                   ctaSlideIndex={(d as any)?.ctaSlideIndex ?? 0}
+                  onActiveChange={setActivePhotoIdx}
                 />
               </div>
 
@@ -1728,6 +1748,7 @@ export default function DealerDashboardPage() {
                   ctaShape={(d as any)?.ctaShape ?? ''}
                   ctaSlideIndex={(d as any)?.ctaSlideIndex ?? 0}
                   coverPhotosCount={d?.coverPhotos?.length ?? (d?.coverUrl ? 1 : 0)}
+                  activePhotoIdx={activePhotoIdx}
                 />
               </div>
             </div>
