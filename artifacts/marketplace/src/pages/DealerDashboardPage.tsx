@@ -122,7 +122,7 @@ function LogoUploader({
 
   return (
     <div className="relative group flex-shrink-0">
-      <div className="w-24 h-24 rounded-2xl border-4 border-white shadow-lg bg-primary overflow-hidden flex items-center justify-center text-primary-foreground font-bold text-2xl">
+      <div className="w-28 h-28 rounded-2xl border-4 border-white shadow-lg bg-primary overflow-hidden flex items-center justify-center text-primary-foreground font-bold text-3xl">
         {logoUrl
           ? <img src={logoUrl} alt="Logo" className="w-full h-full object-cover" />
           : initials}
@@ -135,8 +135,8 @@ function LogoUploader({
         className="absolute inset-0 rounded-2xl flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity disabled:cursor-not-allowed focus:outline-none"
       >
         {uploading
-          ? <Loader2 className="w-6 h-6 text-white animate-spin" />
-          : <Camera className="w-6 h-6 text-white" />}
+          ? <Loader2 className="w-7 h-7 text-white animate-spin" />
+          : <Camera className="w-7 h-7 text-white" />}
       </button>
       <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
     </div>
