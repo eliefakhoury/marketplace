@@ -553,26 +553,25 @@ export default function DealerPage() {
         const bs = disp.globalTextSize   as string|undefined;
         return (
           <style dangerouslySetInnerHTML={{ __html: `
-            [data-dealer-content]:not([data-dealer-hero]) h1,
-            [data-dealer-content] :not([data-dealer-hero]) h1,
-            [data-dealer-content] :not([data-dealer-hero]) h2,
-            [data-dealer-content] :not([data-dealer-hero]) h3,
-            [data-dealer-content] :not([data-dealer-hero]) h4 {
+            /* :where() contributes zero specificity so exclusions below always win */
+            :where([data-dealer-content]) h1,
+            :where([data-dealer-content]) h2,
+            :where([data-dealer-content]) h3,
+            :where([data-dealer-content]) h4 {
               ${tc ? `color:${tc} !important;` : ''}
               ${ts && titleSizeMap[ts] ? `font-size:${titleSizeMap[ts]} !important;` : ''}
             }
-            [data-dealer-content] :not([data-dealer-hero]) p,
-            [data-dealer-content] :not([data-dealer-hero]) span:not([class*="badge"]):not([class*="pill"]):not([class*="tag"]) {
+            :where([data-dealer-content]) p,
+            :where([data-dealer-content]) span:not([class*="badge"]):not([class*="pill"]):not([class*="tag"]) {
               ${bc ? `color:${bc} !important;` : ''}
               ${bs && textSizeMap[bs] ? `font-size:${textSizeMap[bs]} !important;` : ''}
             }
-            /* Never touch buttons or links styled as buttons */
+            /* Higher-specificity exclusions — hero cover and buttons are never touched */
+            [data-dealer-hero], [data-dealer-hero] * { color: revert !important; font-size: revert !important; }
             [data-dealer-content] button,
             [data-dealer-content] button *,
             [data-dealer-content] a[role="button"],
             [data-dealer-content] a[role="button"] * { color: revert !important; font-size: revert !important; }
-            /* Never touch anything inside the hero cover */
-            [data-dealer-hero], [data-dealer-hero] * { color: revert !important; font-size: revert !important; }
           `}} />
         );
       })()}
