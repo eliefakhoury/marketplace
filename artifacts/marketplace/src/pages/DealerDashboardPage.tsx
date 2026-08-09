@@ -1694,6 +1694,22 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     }
   };
 
+  // ── Bottom section (Avis / Carte) ──
+  const [bottomSection, setBottomSection] = useState<'avis' | 'carte'>(
+    currentDispOpts.bottomSection ?? 'avis'
+  );
+  const [savingBottom, setSavingBottom] = useState(false);
+  const saveBottomSection = async () => {
+    setSavingBottom(true);
+    try {
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), bottomSection });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      toast({ title: 'Section mise à jour ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingBottom(false);
+  };
+
   const saveWhySection = async () => {
     setSavingWhy(true);
     try {
@@ -2077,6 +2093,38 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                         Enregistrer
                       </button>
                     )}
+                  </div>
+
+                  {/* ── Section complémentaire (Avis / Carte) ── */}
+                  <div className="border-t border-border/60 pt-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-base font-semibold shrink-0">Section complémentaire</p>
+                      <div className="flex rounded-lg border border-border overflow-hidden text-xs">
+                        {(['avis', 'carte'] as const).map(mode => (
+                          <button
+                            key={mode}
+                            type="button"
+                            onClick={() => setBottomSection(mode)}
+                            className={`px-3 py-1.5 transition-colors focus:outline-none ${bottomSection === mode ? 'bg-accent text-accent-foreground font-medium' : 'bg-background text-muted-foreground hover:bg-muted'}`}
+                          >
+                            {mode === 'avis' ? 'Avis clients' : 'Carte'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {bottomSection === 'avis'
+                        ? "Les derniers avis clients s'afficheront sous « Pourquoi nous choisir »."
+                        : "Une carte de votre localisation s'affichera sous « Pourquoi nous choisir ». L'adresse renseignée dans vos informations sera utilisée."}
+                    </p>
+                    <button
+                      onClick={saveBottomSection}
+                      disabled={savingBottom}
+                      className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none"
+                    >
+                      {savingBottom ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                      Enregistrer
+                    </button>
                   </div>
                   </div>
                 </div>

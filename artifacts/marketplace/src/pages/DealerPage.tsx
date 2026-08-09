@@ -328,6 +328,7 @@ export default function DealerPage() {
   const whyTitleStyle = disp.whyTitleStyle ?? { bold: true,  italic: false, size: 'sm', font: '' };
   const whyTextStyle  = disp.whyTextStyle  ?? { bold: false, italic: false, size: 'xs', font: '' };
   const whyParaStyle  = disp.whyParaStyle  ?? { bold: false, italic: false, size: 'sm', font: '' };
+  const bottomSection: 'avis' | 'carte' = disp.bottomSection ?? 'avis';
   const isCarousel = listingsColumns === 'carousel';
   const listingsGridClass = (() => {
     switch (listingsColumns) {
@@ -801,6 +802,70 @@ export default function DealerPage() {
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ── Section complémentaire : Avis clients ou Carte ── */}
+      {tab === 'annonces' && bottomSection === 'carte' && (
+        <div className="w-full bg-background border-t border-border/40 py-12">
+          <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+            <h3 className="text-lg font-bold mb-6 text-center" style={brandPrimary ? { color: brandPrimary } : undefined}>
+              Où nous trouver
+            </h3>
+            <div className="rounded-2xl overflow-hidden border border-border" style={{ height: '320px' }}>
+              <iframe
+                title="Localisation"
+                src={`https://maps.google.com/maps?q=${encodeURIComponent([d.address, d.city].filter(Boolean).join(', ') || d.name)}&output=embed&hl=fr`}
+                className="w-full h-full"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'annonces' && bottomSection === 'avis' && (reviewsData as any)?.items?.length > 0 && (
+        <div className="w-full bg-background border-t border-border/40 py-12">
+          <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+            <h3 className="text-lg font-bold mb-2 text-center" style={brandPrimary ? { color: brandPrimary } : undefined}>
+              Avis clients
+            </h3>
+            {avgRating != null && (
+              <div className="flex items-center justify-center gap-2 mb-6">
+                <div className="flex items-center gap-0.5">
+                  {[1,2,3,4,5].map(i => (
+                    <Star key={i} className={`w-5 h-5 ${i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
+                  ))}
+                </div>
+                <span className="text-sm font-semibold">{avgRating.toFixed(1)}</span>
+                <span className="text-sm text-muted-foreground">({reviewCount} avis)</span>
+              </div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {(reviewsData as any).items.slice(0, 6).map((r: any) => (
+                <div key={r.id} className="bg-card border border-border rounded-2xl px-5 py-4">
+                  <div className="flex items-center gap-3 mb-2">
+                    <div className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold flex-shrink-0">
+                      {(r.userName ?? 'U').charAt(0).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium truncate">{r.userName ?? 'Utilisateur'}</p>
+                      <div className="flex items-center gap-0.5">
+                        {[1,2,3,4,5].map(i => (
+                          <Star key={i} className={`w-3 h-3 ${i <= r.rating ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
+                        ))}
+                      </div>
+                    </div>
+                    <span className="ml-auto text-xs text-muted-foreground flex-shrink-0">
+                      {new Date(r.createdAt).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' })}
+                    </span>
+                  </div>
+                  {r.comment && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">{r.comment}</p>}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
