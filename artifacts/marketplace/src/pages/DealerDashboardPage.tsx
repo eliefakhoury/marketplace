@@ -2589,7 +2589,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
       } else {
         content = newContent.trim() || null;
       }
-      await customFetch('/api/dealers/my/pages', { method: 'POST', body: JSON.stringify({ title: newTitle.trim(), content, slug: slugify(newTitle) }) });
+      const saveTitle = newTitle.trim().charAt(0).toUpperCase() + newTitle.trim().slice(1);
+      await customFetch('/api/dealers/my/pages', { method: 'POST', body: JSON.stringify({ title: saveTitle, content, slug: slugify(newTitle) }) });
       await qc.invalidateQueries({ queryKey: ['myDealerPages'] });
       setCreatingType(null); setNewTitle(''); setNewContent(''); setNewTagLabels([]);
       toast({ title: 'Page créée ✓' });
@@ -2601,7 +2602,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     if (!editingId || !editTitle.trim()) return;
     setSavingEdit(true);
     try {
-      await customFetch(`/api/dealers/my/pages/${editingId}`, { method: 'PATCH', body: JSON.stringify({ title: editTitle.trim(), content: editContent.trim() || null, slug: slugify(editTitle) }) });
+      const saveEditTitle = editTitle.trim().charAt(0).toUpperCase() + editTitle.trim().slice(1);
+      await customFetch(`/api/dealers/my/pages/${editingId}`, { method: 'PATCH', body: JSON.stringify({ title: saveEditTitle, content: editContent.trim() || null, slug: slugify(editTitle) }) });
       await qc.invalidateQueries({ queryKey: ['myDealerPages'] });
       setEditingId(null);
       toast({ title: 'Page mise à jour ✓' });
