@@ -2113,8 +2113,11 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   // ── Promo video ──
   const [promoVideoUrl, setPromoVideoUrl] = useState<string>(currentDispOpts.promoVideoUrl ?? '');
   const [showPromoVideo, setShowPromoVideo] = useState<boolean>(currentDispOpts.showPromoVideo !== false);
+  const [promoVideoThumbnail, setPromoVideoThumbnail] = useState<string>(currentDispOpts.promoVideoThumbnail ?? '');
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [uploadingThumbnail, setUploadingThumbnail] = useState(false);
   const promoVideoRef = React.useRef<HTMLInputElement>(null);
+  const promoThumbRef = React.useRef<HTMLInputElement>(null);
   const togglePromoVideoVisibility = async () => {
     const next = !showPromoVideo;
     setShowPromoVideo(next);
@@ -2152,6 +2155,34 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Vidéo supprimée ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+  };
+
+  const handleThumbnailUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingThumbnail(true);
+    try {
+      const token = localStorage.getItem('automoto_token');
+      const url = await uploadImage(file, token);
+      setPromoVideoThumbnail(url);
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), promoVideoThumbnail: url });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+      toast({ title: 'Miniature enregistrée ✓' });
+    } catch { toast({ title: 'Erreur lors du téléchargement', variant: 'destructive' }); }
+    setUploadingThumbnail(false);
+  };
+
+  const removePromoVideoThumbnail = async () => {
+    setPromoVideoThumbnail('');
+    try {
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), promoVideoThumbnail: null });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
 
@@ -2901,8 +2932,40 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     </div>
                     <p className="text-xs text-muted-foreground">Vidéo promo, présentation de votre équipe ou de votre showroom.</p>
                     {promoVideoUrl ? (
-                      <div className="space-y-2">
-                        <video src={promoVideoUrl} controls className="w-full rounded-xl bg-black" style={{ maxHeight: '240px' }} />
+                      <div className="space-y-3">
+                        <video
+                          src={promoVideoUrl}
+                          poster={promoVideoThumbnail || undefined}
+                          controls
+                          className="w-full rounded-xl bg-black"
+                          style={{ maxHeight: '240px' }}
+                        />
+
+                        {/* Thumbnail picker */}
+                        <div className="flex items-center gap-3">
+                          {promoVideoThumbnail ? (
+                            <div className="relative flex-shrink-0 w-20 h-12 rounded-lg overflow-hidden border border-border">
+                              <img src={promoVideoThumbnail} alt="Miniature" className="w-full h-full object-cover" />
+                              <button
+                                type="button"
+                                onClick={removePromoVideoThumbnail}
+                                className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white text-[10px] flex items-center justify-center hover:bg-red-600 transition-colors"
+                              >×</button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => promoThumbRef.current?.click()}
+                              disabled={uploadingThumbnail}
+                              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-border text-xs text-muted-foreground hover:border-accent/50 hover:text-foreground transition-colors focus:outline-none disabled:opacity-50"
+                            >
+                              {uploadingThumbnail ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+                              {uploadingThumbnail ? 'Envoi…' : 'Miniature de couverture'}
+                            </button>
+                          )}
+                          <span className="text-xs text-muted-foreground">Image affichée avant lecture</span>
+                        </div>
+
                         <button
                           onClick={removePromoVideo}
                           className="flex items-center gap-1.5 text-xs text-red-500 hover:text-red-700 transition-colors focus:outline-none"
@@ -2921,6 +2984,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       </button>
                     )}
                     <input ref={promoVideoRef} type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
+                    <input ref={promoThumbRef} type="file" accept="image/*" className="hidden" onChange={handleThumbnailUpload} />
                   </div>
 
                   {/* ── Fiches informatives ── */}

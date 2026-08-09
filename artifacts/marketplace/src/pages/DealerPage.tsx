@@ -912,7 +912,13 @@ export default function DealerPage() {
                       <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide px-6 pt-5 pb-3 flex items-center gap-2">
                         <Play className="w-4 h-4" />Vidéo de présentation
                       </h2>
-                      <video src={disp.promoVideoUrl} controls className="w-full" style={{ maxHeight: '420px', background: '#000' }} />
+                      <video
+                        src={disp.promoVideoUrl}
+                        poster={disp.promoVideoThumbnail as string | undefined || undefined}
+                        controls
+                        className="w-full"
+                        style={{ maxHeight: '420px', background: '#000' }}
+                      />
                     </div>
                   )}
 
