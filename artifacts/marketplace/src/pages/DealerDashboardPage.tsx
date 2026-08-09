@@ -1610,8 +1610,8 @@ const ROW_OPTIONS: { value: ListingsRows; label: string }[] = [
 
 const SYSTEM_PAGES: { label: string; tab: string; desc: string; editSection: Section | null; inlineEdit?: boolean }[] = [
   { label: 'Annonces', tab: 'annonces', desc: 'Liste de vos véhicules en vente.',         editSection: null,      inlineEdit: true },
-  { label: 'À propos', tab: 'apropos',  desc: 'Présentation de votre concession.',         editSection: 'profil'              },
-  { label: 'Contact',  tab: 'contact',  desc: 'Coordonnées et formulaire de contact.',     editSection: 'profil'              },
+  { label: 'À propos', tab: 'apropos',  desc: 'Présentation de votre concession.',         editSection: null, inlineEdit: true },
+  { label: 'Contact',  tab: 'contact',  desc: 'Coordonnées et formulaire de contact.',     editSection: null, inlineEdit: true },
   { label: 'Avis',     tab: 'avis',     desc: 'Avis clients laissés sur votre vitrine.',   editSection: null                  },
 ];
 
@@ -1631,6 +1631,37 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [selectedColumns, setSelectedColumns] = useState<ListingsColumns>((currentDispOpts.listingsColumns ?? '4') as ListingsColumns);
   const [selectedRows,    setSelectedRows]    = useState<ListingsRows>((currentDispOpts.listingsRows ?? 'all') as ListingsRows);
   const [savingLayout, setSavingLayout] = useState(false);
+
+  // ── À propos inline editor ──
+  const [aboutText, setAboutText] = useState<string>(dealer?.description ?? '');
+  const [savingAbout, setSavingAbout] = useState(false);
+  const saveAbout = async () => {
+    setSavingAbout(true);
+    try {
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ description: aboutText.trim() || null }) });
+      await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
+      await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      toast({ title: 'À propos enregistré ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingAbout(false);
+  };
+
+  // ── Contact inline editor ──
+  const [contactCity,    setContactCity]    = useState<string>(dealer?.city    ?? '');
+  const [contactAddress, setContactAddress] = useState<string>(dealer?.address ?? '');
+  const [contactPhone,   setContactPhone]   = useState<string>(dealer?.phone   ?? '');
+  const [contactEmail,   setContactEmail]   = useState<string>(dealer?.email   ?? '');
+  const [savingContact, setSavingContact] = useState(false);
+  const saveContact = async () => {
+    setSavingContact(true);
+    try {
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ city: contactCity.trim() || null, address: contactAddress.trim() || null, phone: contactPhone.trim() || null, email: contactEmail.trim() || null }) });
+      await qc.invalidateQueries({ queryKey: ['getMyDealer'] });
+      await qc.invalidateQueries({ queryKey: ['getDealer', dealerId] });
+      toast({ title: 'Contact enregistré ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingContact(false);
+  };
 
   const getLatestDispOpts = () => { try { return dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {}; } catch { return {}; } };
 
@@ -2138,6 +2169,62 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                   </div>
                 </div>
               )}
+
+              {/* À propos inline editor */}
+              {p.tab === 'apropos' && editingSystem === 'apropos' && (
+                <div className="sm:col-span-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-3">
+                  <p className="text-sm font-medium">Texte de présentation</p>
+                  <textarea
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-accent/40"
+                    rows={5}
+                    placeholder="Décrivez votre concession (spécialités, années d'expérience, services…)"
+                    value={aboutText}
+                    onChange={e => setAboutText(e.target.value)}
+                  />
+                  <button
+                    onClick={saveAbout}
+                    disabled={savingAbout}
+                    className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none"
+                  >
+                    {savingAbout ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                    Enregistrer
+                  </button>
+                </div>
+              )}
+
+              {/* Contact inline editor */}
+              {p.tab === 'contact' && editingSystem === 'contact' && (
+                <div className="sm:col-span-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-3">
+                  <p className="text-sm font-medium">Coordonnées de contact</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs text-muted-foreground mb-1 block">Ville</label>
+                      <input type="text" className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" value={contactCity} onChange={e => setContactCity(e.target.value)} placeholder="Ex : Abidjan" />
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground mb-1 block">Adresse</label>
+                      <input type="text" className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" value={contactAddress} onChange={e => setContactAddress(e.target.value)} placeholder="Ex : Rue des Jardins, Zone 4" />
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground mb-1 block">Téléphone</label>
+                      <input type="tel" className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" value={contactPhone} onChange={e => setContactPhone(e.target.value)} placeholder="+225 07 00 00 00 00" />
+                    </div>
+                    <div>
+                      <label className="text-xs text-muted-foreground mb-1 block">Email</label>
+                      <input type="email" className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" value={contactEmail} onChange={e => setContactEmail(e.target.value)} placeholder="Ex : contact@maconcession.ci" />
+                    </div>
+                  </div>
+                  <button
+                    onClick={saveContact}
+                    disabled={savingContact}
+                    className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none"
+                  >
+                    {savingContact ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                    Enregistrer
+                  </button>
+                </div>
+              )}
+
             </React.Fragment>
           ))}
         </div>
