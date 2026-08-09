@@ -762,9 +762,21 @@ export default function DealerPage() {
               const hasVideo   = !!(disp.promoVideoUrl && disp.showPromoVideo !== false);
               const hasCards   = !!(disp.infoCards && (disp.infoCards as any[]).length > 0);
               if (!hasDesc && !hasVideo && !hasCards) return null;
-              const smCards  = hasCards ? (disp.infoCards as any[]).filter((c: any) => c.size === 'sm')  : [];
-              const lgCards  = hasCards ? (disp.infoCards as any[]).filter((c: any) => c.size === 'lg')  : [];
-              const bnrCards = hasCards ? (disp.infoCards as any[]).filter((c: any) => c.size === 'banner') : [];
+              // Build ordered groups: consecutive sm cards collapse into a grid; lg/banner render individually
+              const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'single'; card: any }> = [];
+              if (hasCards) {
+                let ci = 0;
+                const allCards: any[] = disp.infoCards as any[];
+                while (ci < allCards.length) {
+                  if (allCards[ci].size === 'sm') {
+                    const grp: any[] = [];
+                    while (ci < allCards.length && allCards[ci].size === 'sm') { grp.push(allCards[ci]); ci++; }
+                    cardGroups.push({ kind: 'sm-grid', cards: grp });
+                  } else {
+                    cardGroups.push({ kind: 'single', card: allCards[ci] }); ci++;
+                  }
+                }
+              }
               return (
                 <div className="bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border">
 
@@ -788,47 +800,52 @@ export default function DealerPage() {
                     </div>
                   )}
 
-                  {/* Info cards */}
+                  {/* Info cards — rendered in saved order */}
                   {hasCards && (
                     <div className="p-6 space-y-3">
-                      {smCards.length > 0 && (
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                          {smCards.map((card: any, i: number) => (
-                            <div key={i} className="border border-border rounded-xl p-4 flex items-start gap-3">
-                              <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground mt-0.5">
-                                {renderWhyIcon(card.icon, 'w-4 h-4')}
-                              </div>
-                              <div className="min-w-0">
-                                <p className={`text-${card.titleSize ?? 'sm'} font-semibold leading-snug`}>{card.title}</p>
-                                {card.text && <p className={`text-${card.textSize ?? 'xs'} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`}>{card.text}</p>}
+                      {cardGroups.map((grp, gi) => {
+                        if (grp.kind === 'sm-grid') {
+                          return (
+                            <div key={gi} className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                              {grp.cards.map((card: any, i: number) => (
+                                <div key={i} className="border border-border rounded-xl p-4 flex items-start gap-3">
+                                  <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground mt-0.5">
+                                    {renderWhyIcon(card.icon, 'w-4 h-4')}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className={`text-${card.titleSize ?? 'sm'} font-semibold leading-snug`}>{card.title}</p>
+                                    {card.text && <p className={`text-${card.textSize ?? 'xs'} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`}>{card.text}</p>}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        }
+                        const card = grp.card;
+                        if (card.size === 'banner') {
+                          return (
+                            <div key={gi} className="border border-border rounded-xl overflow-hidden flex" style={{ minHeight: '520px' }}>
+                              {card.image && <img src={card.image} alt="" className="w-1/2 flex-shrink-0 object-cover self-stretch" />}
+                              <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
+                                <p className={`text-${card.titleSize ?? 'lg'} font-semibold leading-snug`}>{card.title}</p>
+                                {card.text && <p className={`text-${card.textSize ?? 'sm'} text-muted-foreground mt-2 leading-relaxed`}>{card.text}</p>}
                               </div>
                             </div>
-                          ))}
-                        </div>
-                      )}
-                      {lgCards.map((card: any, i: number) => (
-                        <div key={i} className="border border-border rounded-xl p-5 flex items-start gap-4">
-                          <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground">
-                            {renderWhyIcon(card.icon, 'w-6 h-6')}
+                          );
+                        }
+                        // lg
+                        return (
+                          <div key={gi} className="border border-border rounded-xl p-5 flex items-start gap-4">
+                            <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground">
+                              {renderWhyIcon(card.icon, 'w-6 h-6')}
+                            </div>
+                            <div>
+                              <p className={`text-${card.titleSize ?? 'base'} font-semibold`}>{card.title}</p>
+                              {card.text && <p className={`text-${card.textSize ?? 'sm'} text-muted-foreground mt-1 leading-relaxed`}>{card.text}</p>}
+                            </div>
                           </div>
-                          <div>
-                            <p className={`text-${card.titleSize ?? 'base'} font-semibold`}>{card.title}</p>
-                            {card.text && <p className={`text-${card.textSize ?? 'sm'} text-muted-foreground mt-1 leading-relaxed`}>{card.text}</p>}
-                          </div>
-                        </div>
-                      ))}
-                      {bnrCards.map((card: any, i: number) => (
-                        <div key={i} className="border border-border rounded-xl overflow-hidden flex" style={{ minHeight: '520px' }}>
-                          {card.image && (
-                            <img src={card.image} alt=""
-                              className="w-1/2 flex-shrink-0 object-cover self-stretch" />
-                          )}
-                          <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
-                            <p className={`text-${card.titleSize ?? 'lg'} font-semibold leading-snug`}>{card.title}</p>
-                            {card.text && <p className={`text-${card.textSize ?? 'sm'} text-muted-foreground mt-2 leading-relaxed`}>{card.text}</p>}
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
 

@@ -1826,7 +1826,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
       const clean = next.map(({ _id, ...rest }) => rest);
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), infoCards: clean });
       customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) })
-        .then(() => qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] }))
+        .then(() => qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }))
         .catch(() => toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' }));
       return next;
     });
@@ -1871,7 +1871,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
       const clean = infoCards.map(({ _id, ...rest }) => rest);
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), infoCards: clean });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: 'Fiches enregistrées ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingInfoCards(false);
