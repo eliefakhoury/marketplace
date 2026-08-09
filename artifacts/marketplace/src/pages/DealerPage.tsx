@@ -10,7 +10,11 @@ import {
 } from 'lucide-react';
 
 // ── Cover carousel ─────────────────────────────────────────────────────────────
-interface HeroTextCfg { text: string; text2?: string; font: string; size: number; color: string; align: 'left'|'center'|'right'; bold?: boolean; italic?: boolean; shadow?: boolean; }
+interface HeroTextCfg {
+  text: string;  font: string;  size: number;  color: string;  bold?: boolean;  italic?: boolean;  shadow?: boolean;
+  text2?: string; font2?: string; size2?: number; color2?: string; bold2?: boolean; italic2?: boolean; shadow2?: boolean;
+  align: 'left'|'center'|'right';
+}
 
 function parseHeroTexts(raw?: string | null): (HeroTextCfg | null)[] {
   try {
@@ -69,7 +73,7 @@ function CoverCarousel({ photos, heroText }: { photos: string[]; heroText?: stri
               {firstCfg.text}
             </span>
             {firstCfg.text2 && (
-              <span style={{ fontFamily: firstCfg.font, fontSize: Math.round(firstCfg.size * 0.62), color: firstCfg.color, fontWeight: firstCfg.bold !== false ? 600 : 400, fontStyle: firstCfg.italic ? 'italic' : 'normal', textShadow: firstCfg.shadow !== false ? '0 1px 6px rgba(0,0,0,.7)' : 'none', lineHeight: 1.3, display: 'block', marginTop: '0.3em', opacity: 0.88 }}>
+              <span style={{ fontFamily: firstCfg.font2 ?? firstCfg.font, fontSize: firstCfg.size2 ?? Math.round(firstCfg.size * 0.62), color: firstCfg.color2 ?? firstCfg.color, fontWeight: firstCfg.bold2 ? 700 : 400, fontStyle: firstCfg.italic2 ? 'italic' : 'normal', textShadow: firstCfg.shadow2 !== false ? '0 1px 6px rgba(0,0,0,.7)' : 'none', lineHeight: 1.3, display: 'block', marginTop: '0.3em' }}>
                 {firstCfg.text2}
               </span>
             )}
@@ -106,7 +110,7 @@ function CoverCarousel({ photos, heroText }: { photos: string[]; heroText?: stri
               {cfg.text}
             </span>
             {cfg.text2 && (
-              <span style={{ fontFamily: cfg.font, fontSize: Math.round(cfg.size * 0.62), color: cfg.color, fontWeight: cfg.bold !== false ? 600 : 400, fontStyle: cfg.italic ? 'italic' : 'normal', textShadow: cfg.shadow !== false ? '0 1px 8px rgba(0,0,0,.8)' : 'none', lineHeight: 1.3, display: 'block', marginTop: '0.3em', opacity: 0.88 }}>
+              <span style={{ fontFamily: cfg.font2 ?? cfg.font, fontSize: cfg.size2 ?? Math.round(cfg.size * 0.62), color: cfg.color2 ?? cfg.color, fontWeight: cfg.bold2 ? 700 : 400, fontStyle: cfg.italic2 ? 'italic' : 'normal', textShadow: cfg.shadow2 !== false ? '0 1px 8px rgba(0,0,0,.8)' : 'none', lineHeight: 1.3, display: 'block', marginTop: '0.3em' }}>
                 {cfg.text2}
               </span>
             )}

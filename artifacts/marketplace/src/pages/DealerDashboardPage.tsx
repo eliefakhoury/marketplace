@@ -116,13 +116,21 @@ function LogoUploader({
 const MAX_COVERS = 5;
 
 function normalizeHeroCfg(p: Partial<HeroTextConfig>): HeroTextConfig {
+  const baseSize = p.size !== undefined ? Number(p.size) : HERO_TEXT_DEFAULTS.size;
   return {
     ...HERO_TEXT_DEFAULTS,
     ...p,
-    text2:  p.text2  !== undefined ? String(p.text2)    : HERO_TEXT_DEFAULTS.text2,
-    bold:   p.bold   !== undefined ? Boolean(p.bold)   : HERO_TEXT_DEFAULTS.bold,
-    italic: p.italic !== undefined ? Boolean(p.italic) : HERO_TEXT_DEFAULTS.italic,
-    shadow: p.shadow !== undefined ? Boolean(p.shadow) : HERO_TEXT_DEFAULTS.shadow,
+    text2:   p.text2   !== undefined ? String(p.text2)    : HERO_TEXT_DEFAULTS.text2,
+    bold:    p.bold    !== undefined ? Boolean(p.bold)    : HERO_TEXT_DEFAULTS.bold,
+    italic:  p.italic  !== undefined ? Boolean(p.italic)  : HERO_TEXT_DEFAULTS.italic,
+    shadow:  p.shadow  !== undefined ? Boolean(p.shadow)  : HERO_TEXT_DEFAULTS.shadow,
+    // Line-2 style fields — fall back to line-1 values when loading old saved data
+    font2:   p.font2   !== undefined ? String(p.font2)    : (p.font   ?? HERO_TEXT_DEFAULTS.font),
+    size2:   p.size2   !== undefined ? Number(p.size2)    : Math.max(16, Math.round(baseSize * 0.62)),
+    color2:  p.color2  !== undefined ? String(p.color2)   : (p.color  ?? HERO_TEXT_DEFAULTS.color),
+    bold2:   p.bold2   !== undefined ? Boolean(p.bold2)   : HERO_TEXT_DEFAULTS.bold2,
+    italic2: p.italic2 !== undefined ? Boolean(p.italic2) : HERO_TEXT_DEFAULTS.italic2,
+    shadow2: p.shadow2 !== undefined ? Boolean(p.shadow2) : HERO_TEXT_DEFAULTS.shadow2,
   };
 }
 
@@ -269,16 +277,15 @@ function CoverUploader({
               )}
               {activeCfg.text2 && (
                 <span style={{
-                  fontFamily: activeCfg.font,
-                  fontSize: Math.min(Math.round(activeCfg.size * 0.62), 30),
-                  color: activeCfg.color,
-                  fontWeight: activeCfg.bold !== false ? 600 : 400,
-                  fontStyle: activeCfg.italic ? 'italic' : 'normal',
-                  textShadow: activeCfg.shadow !== false ? '0 1px 6px rgba(0,0,0,.7)' : 'none',
+                  fontFamily: (activeCfg as any).font2 ?? activeCfg.font,
+                  fontSize: Math.min((activeCfg as any).size2 ?? Math.round(activeCfg.size * 0.62), 30),
+                  color: (activeCfg as any).color2 ?? activeCfg.color,
+                  fontWeight: ((activeCfg as any).bold2 !== undefined ? (activeCfg as any).bold2 : false) ? 700 : 400,
+                  fontStyle: ((activeCfg as any).italic2 ?? false) ? 'italic' : 'normal',
+                  textShadow: ((activeCfg as any).shadow2 !== false) ? '0 1px 6px rgba(0,0,0,.7)' : 'none',
                   lineHeight: 1.3,
                   display: 'block',
                   marginTop: '0.3em',
-                  opacity: 0.88,
                 }}>
                   {activeCfg.text2}
                 </span>
@@ -965,18 +972,16 @@ function loadGoogleFont(family: string) {
 }
 
 interface HeroTextConfig {
-  text: string;
-  text2: string;
-  font: string;
-  size: number;
-  color: string;
+  text: string;   font: string;  size: number;  color: string;  bold: boolean;  italic: boolean;  shadow: boolean;
+  text2: string;  font2: string; size2: number; color2: string; bold2: boolean; italic2: boolean; shadow2: boolean;
   align: 'left' | 'center' | 'right';
-  bold: boolean;
-  italic: boolean;
-  shadow: boolean;
 }
 
-const HERO_TEXT_DEFAULTS: HeroTextConfig = { text: '', text2: '', font: 'Inter', size: 36, color: '#ffffff', align: 'left', bold: true, italic: false, shadow: true };
+const HERO_TEXT_DEFAULTS: HeroTextConfig = {
+  text: '',  font: 'Inter',  size: 36, color: '#ffffff', bold: true,  italic: false, shadow: true,
+  text2: '', font2: 'Inter', size2: 22, color2: '#ffffff', bold2: false, italic2: false, shadow2: true,
+  align: 'left',
+};
 
 function HeroTextEditor({
   value, onSave,
@@ -985,21 +990,40 @@ function HeroTextEditor({
   onSave: (v: string) => Promise<void>;
 }) {
   const parse = (v?: string | null): HeroTextConfig => {
-    try { return v ? { ...HERO_TEXT_DEFAULTS, ...JSON.parse(v) } : { ...HERO_TEXT_DEFAULTS }; }
+    try { return normalizeHeroCfg(v ? JSON.parse(v) : {}); }
     catch { return { ...HERO_TEXT_DEFAULTS }; }
   };
 
   const [cfg, setCfg] = useState<HeroTextConfig>(() => parse(value));
   const [saving, setSaving] = useState(false);
+  const [activeLine, setActiveLine] = useState<1 | 2>(1);
 
-  // Load font when it changes
+  // Load fonts when they change
   useEffect(() => {
     const f = HERO_FONTS.find(f => f.value === cfg.font);
     if (f?.google) loadGoogleFont(f.value);
   }, [cfg.font]);
+  useEffect(() => {
+    const f = HERO_FONTS.find(f => f.value === cfg.font2);
+    if (f?.google) loadGoogleFont(f.value);
+  }, [cfg.font2]);
 
   const set = <K extends keyof HeroTextConfig>(k: K, v: HeroTextConfig[K]) =>
     setCfg(prev => ({ ...prev, [k]: v }));
+
+  // Route a control change to the active line's field
+  const al = activeLine === 1;
+  const lFont   = al ? cfg.font   : cfg.font2;
+  const lSize   = al ? cfg.size   : cfg.size2;
+  const lColor  = al ? cfg.color  : cfg.color2;
+  const lBold   = al ? cfg.bold   : cfg.bold2;
+  const lItalic = al ? cfg.italic : cfg.italic2;
+  const lShadow = al ? cfg.shadow : cfg.shadow2;
+  const setL = (
+    k1: keyof HeroTextConfig,
+    k2: keyof HeroTextConfig,
+    v: HeroTextConfig[keyof HeroTextConfig],
+  ) => setCfg(prev => ({ ...prev, [al ? k1 : k2]: v }));
 
   const handleSave = async () => {
     setSaving(true);
@@ -1013,18 +1037,21 @@ function HeroTextEditor({
     { id: 'right',  Icon: AlignRight  },
   ];
 
+  const taBase = 'w-full text-sm rounded-lg border bg-background px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-ring transition-colors';
+
   return (
     <div className="space-y-5">
-      {/* Text inputs — line 1 + line 2 */}
+      {/* Text inputs — clicking sets the active line */}
       <div className="space-y-2">
         <div>
           <p className="text-xs text-muted-foreground font-medium mb-1">Ligne 1 <span className="font-normal opacity-60">(titre principal)</span></p>
           <textarea
             value={cfg.text}
             onChange={e => set('text', e.target.value)}
+            onFocus={() => setActiveLine(1)}
             placeholder="Ex : Votre concessionnaire de confiance"
             rows={2}
-            className="w-full text-sm rounded-lg border border-border bg-background px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-ring"
+            className={`${taBase} ${activeLine === 1 ? 'border-foreground/60 ring-1 ring-foreground/20' : 'border-border'}`}
           />
         </div>
         <div>
@@ -1032,114 +1059,114 @@ function HeroTextEditor({
           <textarea
             value={cfg.text2}
             onChange={e => set('text2', e.target.value)}
+            onFocus={() => setActiveLine(2)}
             placeholder="Ex : À Abidjan depuis 2010"
             rows={2}
-            className="w-full text-sm rounded-lg border border-border bg-background px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-ring"
+            className={`${taBase} ${activeLine === 2 ? 'border-foreground/60 ring-1 ring-foreground/20' : 'border-border'}`}
           />
         </div>
       </div>
 
-      {/* Font + size row */}
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="flex-1 min-w-[180px]">
-          <p className="text-xs text-muted-foreground font-medium mb-1.5">Police</p>
-          <select
-            value={cfg.font}
-            onChange={e => set('font', e.target.value)}
-            className="w-full text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring"
-            style={{ fontFamily: cfg.font }}
-          >
-            {HERO_FONTS.map(f => (
-              <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>{f.label}</option>
-            ))}
-          </select>
+      {/* Line selector + controls */}
+      <div className="space-y-4">
+        {/* Active-line pill */}
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span>Style de</span>
+          <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => setActiveLine(1)}
+            className={`px-2 py-0.5 rounded font-semibold transition-colors ${activeLine === 1 ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground hover:bg-muted/60'}`}>
+            Ligne 1
+          </button>
+          <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => setActiveLine(2)}
+            className={`px-2 py-0.5 rounded font-semibold transition-colors ${activeLine === 2 ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground hover:bg-muted/60'}`}>
+            Ligne 2
+          </button>
         </div>
-        <div>
-          <p className="text-xs text-muted-foreground font-medium mb-1.5">Taille</p>
-          <div className="flex gap-1 flex-wrap">
-            {HERO_SIZES.map(s => (
-              <button
-                type="button"
-                key={s}
-                onMouseDown={e => e.preventDefault()}
-                onClick={() => set('size', s)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors focus:outline-none ${
-                  cfg.size === s
-                    ? 'bg-foreground text-background border-foreground'
-                    : 'border-border text-muted-foreground hover:border-foreground/40'
-                }`}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
 
-      {/* Color + align + style row */}
-      <div className="flex flex-wrap items-end gap-6">
-        <div>
-          <p className="text-xs text-muted-foreground font-medium mb-1.5">Couleur du texte</p>
-          <div className="flex items-center gap-2">
-            <label className="relative cursor-pointer">
-              <span className="block w-10 h-10 rounded-xl border-2 border-border shadow-sm" style={{ backgroundColor: cfg.color }} />
-              <input type="color" value={cfg.color} onChange={e => set('color', e.target.value)} className="absolute inset-0 opacity-0 cursor-pointer w-full h-full" />
-            </label>
-            <span className="text-sm font-mono text-muted-foreground">{cfg.color}</span>
-          </div>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground font-medium mb-1.5">Alignement</p>
-          <div className="flex gap-1">
-            {ALIGNS.map(({ id, Icon }) => (
-              <button
-                type="button"
-                key={id}
-                onMouseDown={e => e.preventDefault()}
-                onClick={() => set('align', id)}
-                className={`w-9 h-9 rounded-lg flex items-center justify-center border transition-colors focus:outline-none ${
-                  cfg.align === id
-                    ? 'bg-foreground text-background border-foreground'
-                    : 'border-border text-muted-foreground hover:border-foreground/40'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-              </button>
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground font-medium mb-1.5">Style</p>
-          <div className="flex gap-1">
-            <button
-              type="button"
-              onMouseDown={e => e.preventDefault()}
-              onClick={() => set('bold', !cfg.bold)}
-              title="Gras"
-              className={`w-9 h-9 rounded-lg flex items-center justify-center border text-sm transition-colors focus:outline-none ${
-                cfg.bold ? 'bg-foreground text-background border-foreground font-bold' : 'border-border text-muted-foreground hover:border-foreground/40 font-normal'
-              }`}
-            >B</button>
-            <button
-              type="button"
-              onMouseDown={e => e.preventDefault()}
-              onClick={() => set('italic', !cfg.italic)}
-              title="Italique"
-              className={`w-9 h-9 rounded-lg flex items-center justify-center border text-sm transition-colors focus:outline-none ${
-                cfg.italic ? 'bg-foreground text-background border-foreground italic' : 'border-border text-muted-foreground hover:border-foreground/40 not-italic'
-              }`}
-            >I</button>
-            <button
-              type="button"
-              onMouseDown={e => e.preventDefault()}
-              onClick={() => set('shadow', !cfg.shadow)}
-              title="Ombre portée"
-              className={`w-9 h-9 rounded-lg flex items-center justify-center border text-sm transition-colors focus:outline-none ${
-                cfg.shadow ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40'
-              }`}
+        {/* Font + size */}
+        <div className="flex flex-wrap items-end gap-4">
+          <div className="flex-1 min-w-[180px]">
+            <p className="text-xs text-muted-foreground font-medium mb-1.5">Police</p>
+            <select
+              value={lFont}
+              onChange={e => setL('font', 'font2', e.target.value)}
+              className="w-full text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring"
+              style={{ fontFamily: lFont }}
             >
-              <span style={{ textShadow: cfg.shadow ? '2px 2px 4px rgba(0,0,0,0.6)' : 'none' }}>S</span>
-            </button>
+              {HERO_FONTS.map(f => (
+                <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>{f.label}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground font-medium mb-1.5">Taille</p>
+            <div className="flex gap-1 flex-wrap">
+              {HERO_SIZES.map(s => (
+                <button
+                  type="button"
+                  key={s}
+                  onMouseDown={e => e.preventDefault()}
+                  onClick={() => setL('size', 'size2', s)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors focus:outline-none ${
+                    lSize === s
+                      ? 'bg-foreground text-background border-foreground'
+                      : 'border-border text-muted-foreground hover:border-foreground/40'
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Color + align + style */}
+        <div className="flex flex-wrap items-end gap-6">
+          <div>
+            <p className="text-xs text-muted-foreground font-medium mb-1.5">Couleur du texte</p>
+            <div className="flex items-center gap-2">
+              <label className="relative cursor-pointer">
+                <span className="block w-10 h-10 rounded-xl border-2 border-border shadow-sm" style={{ backgroundColor: lColor }} />
+                <input type="color" value={lColor} onChange={e => setL('color', 'color2', e.target.value)} className="absolute inset-0 opacity-0 cursor-pointer w-full h-full" />
+              </label>
+              <span className="text-sm font-mono text-muted-foreground">{lColor}</span>
+            </div>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground font-medium mb-1.5">Alignement <span className="font-normal opacity-60">(les deux lignes)</span></p>
+            <div className="flex gap-1">
+              {ALIGNS.map(({ id, Icon }) => (
+                <button
+                  type="button"
+                  key={id}
+                  onMouseDown={e => e.preventDefault()}
+                  onClick={() => set('align', id)}
+                  className={`w-9 h-9 rounded-lg flex items-center justify-center border transition-colors focus:outline-none ${
+                    cfg.align === id
+                      ? 'bg-foreground text-background border-foreground'
+                      : 'border-border text-muted-foreground hover:border-foreground/40'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground font-medium mb-1.5">Style</p>
+            <div className="flex gap-1">
+              <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => setL('bold', 'bold2', !lBold)} title="Gras"
+                className={`w-9 h-9 rounded-lg flex items-center justify-center border text-sm transition-colors focus:outline-none ${lBold ? 'bg-foreground text-background border-foreground font-bold' : 'border-border text-muted-foreground hover:border-foreground/40 font-normal'}`}>
+                B
+              </button>
+              <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => setL('italic', 'italic2', !lItalic)} title="Italique"
+                className={`w-9 h-9 rounded-lg flex items-center justify-center border text-sm transition-colors focus:outline-none ${lItalic ? 'bg-foreground text-background border-foreground italic' : 'border-border text-muted-foreground hover:border-foreground/40 not-italic'}`}>
+                I
+              </button>
+              <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => setL('shadow', 'shadow2', !lShadow)} title="Ombre portée"
+                className={`w-9 h-9 rounded-lg flex items-center justify-center border text-sm transition-colors focus:outline-none ${lShadow ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40'}`}>
+                <span style={{ textShadow: lShadow ? '2px 2px 4px rgba(0,0,0,0.6)' : 'none' }}>S</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1147,41 +1174,24 @@ function HeroTextEditor({
       {/* Live preview */}
       <div className="relative rounded-xl overflow-hidden h-28 bg-slate-800 flex items-center justify-center">
         <div className="absolute inset-0 bg-black/30" />
-        <div
-          className="relative z-10 w-full px-4"
-          style={{ textAlign: cfg.align ?? 'left' }}
-        >
+        <div className="relative z-10 w-full px-4" style={{ textAlign: cfg.align ?? 'left' }}>
           {(cfg.text || cfg.text2)
             ? <>
                 {cfg.text && (
                   <span style={{
-                    fontFamily: cfg.font,
-                    fontSize: Math.min(cfg.size, 36),
-                    color: cfg.color,
-                    fontWeight: cfg.bold ? 700 : 400,
-                    fontStyle: cfg.italic ? 'italic' : 'normal',
+                    fontFamily: cfg.font, fontSize: Math.min(cfg.size, 36), color: cfg.color,
+                    fontWeight: cfg.bold ? 700 : 400, fontStyle: cfg.italic ? 'italic' : 'normal',
                     textShadow: cfg.shadow ? '0 1px 4px rgba(0,0,0,.7)' : 'none',
-                    lineHeight: 1.2,
-                    display: 'block',
-                  }}>
-                    {cfg.text}
-                  </span>
+                    lineHeight: 1.2, display: 'block',
+                  }}>{cfg.text}</span>
                 )}
                 {cfg.text2 && (
                   <span style={{
-                    fontFamily: cfg.font,
-                    fontSize: Math.min(Math.round(cfg.size * 0.62), 22),
-                    color: cfg.color,
-                    fontWeight: cfg.bold ? 600 : 400,
-                    fontStyle: cfg.italic ? 'italic' : 'normal',
-                    textShadow: cfg.shadow ? '0 1px 3px rgba(0,0,0,.7)' : 'none',
-                    lineHeight: 1.3,
-                    display: 'block',
-                    marginTop: '0.3em',
-                    opacity: 0.88,
-                  }}>
-                    {cfg.text2}
-                  </span>
+                    fontFamily: cfg.font2, fontSize: Math.min(cfg.size2, 22), color: cfg.color2,
+                    fontWeight: cfg.bold2 ? 700 : 400, fontStyle: cfg.italic2 ? 'italic' : 'normal',
+                    textShadow: cfg.shadow2 ? '0 1px 3px rgba(0,0,0,.7)' : 'none',
+                    lineHeight: 1.3, display: 'block', marginTop: '0.3em',
+                  }}>{cfg.text2}</span>
                 )}
               </>
             : <span className="text-white/30 text-sm italic">Aperçu — saisissez un texte ci-dessus</span>
@@ -1189,11 +1199,8 @@ function HeroTextEditor({
         </div>
       </div>
 
-      <button
-        onClick={handleSave}
-        disabled={saving}
-        className="flex items-center gap-2 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 transition-colors disabled:opacity-50 focus:outline-none"
-      >
+      <button onClick={handleSave} disabled={saving}
+        className="flex items-center gap-2 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 transition-colors disabled:opacity-50 focus:outline-none">
         {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
         Enregistrer le texte
       </button>
