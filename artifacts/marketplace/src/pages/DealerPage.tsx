@@ -567,10 +567,12 @@ export default function DealerPage() {
               ${bs && textSizeMap[bs] ? `font-size:${textSizeMap[bs]} !important;` : ''}
             }
             /* Never touch buttons or links styled as buttons */
+            [data-dealer-content] button,
             [data-dealer-content] button *,
-            [data-dealer-content] a[role="button"] * { color: unset !important; font-size: unset !important; }
+            [data-dealer-content] a[role="button"],
+            [data-dealer-content] a[role="button"] * { color: revert !important; font-size: revert !important; }
             /* Never touch anything inside the hero cover */
-            [data-dealer-hero], [data-dealer-hero] * { color: unset !important; font-size: unset !important; }
+            [data-dealer-hero], [data-dealer-hero] * { color: revert !important; font-size: revert !important; }
           `}} />
         );
       })()}
