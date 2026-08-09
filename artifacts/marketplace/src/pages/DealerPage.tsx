@@ -327,17 +327,32 @@ export default function DealerPage() {
                     </div>
                   </div>
                 )}
-                {d.openingHours && (
-                  <div className="flex items-center gap-4 px-6 py-4">
-                    <div className="w-9 h-9 rounded-full bg-purple-50 flex items-center justify-center flex-shrink-0">
-                      <Clock className="w-4 h-4 text-purple-600" />
+                {d.openingHours && (() => {
+                  let rows: { day: string; open: boolean; from: string; to: string }[] = [];
+                  try { rows = JSON.parse(d.openingHours); } catch {}
+                  if (!rows.length) return null;
+                  return (
+                    <div className="px-6 py-4">
+                      <div className="flex items-center gap-3 mb-3">
+                        <div className="w-9 h-9 rounded-full bg-purple-50 flex items-center justify-center flex-shrink-0">
+                          <Clock className="w-4 h-4 text-purple-600" />
+                        </div>
+                        <p className="text-xs text-muted-foreground">Horaires d'ouverture</p>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-1.5 gap-x-6 pl-12">
+                        {rows.map(r => (
+                          <div key={r.day} className="flex items-center justify-between gap-2 text-sm">
+                            <span className="font-medium text-foreground w-8">{r.day}</span>
+                            {r.open
+                              ? <span className="text-muted-foreground">{r.from} – {r.to}</span>
+                              : <span className="text-muted-foreground italic">Fermé</span>
+                            }
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">Horaires d'ouverture</p>
-                      <p className="font-medium text-foreground">{d.openingHours}</p>
-                    </div>
-                  </div>
-                )}
+                  );
+                })()}
                 {d.licenseNumber && (
                   <div className="flex items-center gap-4 px-6 py-4">
                     <div className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">

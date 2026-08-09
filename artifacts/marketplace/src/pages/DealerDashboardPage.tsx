@@ -536,6 +536,93 @@ function ListingFeesEditor() {
   );
 }
 
+// ── Opening hours editor ──────────────────────────────────────────────────────
+
+const DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+
+type DayHours = { day: string; open: boolean; from: string; to: string };
+
+const TIME_SLOTS: string[] = [];
+for (let h = 6; h <= 22; h++) {
+  TIME_SLOTS.push(`${String(h).padStart(2, '0')}:00`);
+  if (h < 22) TIME_SLOTS.push(`${String(h).padStart(2, '0')}:30`);
+}
+
+function parseHours(raw: string | null | undefined): DayHours[] {
+  try { if (raw) return JSON.parse(raw); } catch {}
+  return DAYS.map(day => ({ day, open: day !== 'Dim', from: '08:00', to: '18:00' }));
+}
+
+function OpeningHoursEditor({ value, onSave }: { value?: string | null; onSave: (v: string) => Promise<void> }) {
+  const [rows, setRows] = useState<DayHours[]>(() => parseHours(value));
+  const [saving, setSaving] = useState(false);
+  const { toast } = useToast();
+
+  const toggle = (i: number) =>
+    setRows(r => r.map((d, idx) => idx === i ? { ...d, open: !d.open } : d));
+
+  const setTime = (i: number, field: 'from' | 'to', val: string) =>
+    setRows(r => r.map((d, idx) => idx === i ? { ...d, [field]: val } : d));
+
+  const handleSave = async () => {
+    setSaving(true);
+    await onSave(JSON.stringify(rows));
+    setSaving(false);
+    toast({ title: 'Horaires enregistrés ✓' });
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="bg-card border border-border rounded-xl overflow-hidden divide-y divide-border">
+        {rows.map((row, i) => (
+          <div key={row.day} className="flex items-center gap-3 px-4 py-2.5">
+            {/* Day label */}
+            <span className="w-8 text-sm font-semibold text-foreground flex-shrink-0">{row.day}</span>
+
+            {/* Toggle */}
+            <button
+              onClick={() => toggle(i)}
+              className={`flex-shrink-0 w-12 h-6 rounded-full transition-colors focus:outline-none relative ${row.open ? 'bg-accent' : 'bg-muted-foreground/30'}`}
+            >
+              <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${row.open ? 'left-6' : 'left-0.5'}`} />
+            </button>
+
+            {row.open ? (
+              <div className="flex items-center gap-2 flex-1">
+                <select
+                  value={row.from}
+                  onChange={e => setTime(i, 'from', e.target.value)}
+                  className="flex-1 text-sm border border-border rounded-lg px-2 py-1 bg-background focus:outline-none focus:ring-1 focus:ring-accent"
+                >
+                  {TIME_SLOTS.map(t => <option key={t} value={t}>{t}</option>)}
+                </select>
+                <span className="text-muted-foreground text-xs flex-shrink-0">→</span>
+                <select
+                  value={row.to}
+                  onChange={e => setTime(i, 'to', e.target.value)}
+                  className="flex-1 text-sm border border-border rounded-lg px-2 py-1 bg-background focus:outline-none focus:ring-1 focus:ring-accent"
+                >
+                  {TIME_SLOTS.map(t => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+            ) : (
+              <span className="text-sm text-muted-foreground italic">Fermé</span>
+            )}
+          </div>
+        ))}
+      </div>
+      <button
+        onClick={handleSave}
+        disabled={saving}
+        className="flex items-center gap-2 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 transition-colors disabled:opacity-50 focus:outline-none"
+      >
+        {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+        Enregistrer les horaires
+      </button>
+    </div>
+  );
+}
+
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
 type Section = 'vitrine' | 'profil' | 'stats' | 'annonces' | 'admin';
@@ -740,7 +827,8 @@ export default function DealerDashboardPage() {
                 <EditableField label="Email" value={d?.email} placeholder="Ex : contact@maconcession.ci" icon={Mail} onSave={v => save('email', v)} />
                 <EditableField label="Numéro de licence" value={d?.licenseNumber} placeholder="Numéro de licence professionnelle" icon={FileText} onSave={v => save('licenseNumber', v)} />
                 <div className="sm:col-span-2">
-                  <EditableField label="Horaires d'ouverture" value={d?.openingHours} placeholder="Ex : Lun–Sam 8h–18h, Dim fermé" icon={Clock} onSave={v => save('openingHours', v)} />
+                  <p className="text-xs text-muted-foreground font-medium mb-2 flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" />Horaires d'ouverture</p>
+                  <OpeningHoursEditor value={d?.openingHours} onSave={v => save('openingHours', v)} />
                 </div>
               </div>
             </div>
