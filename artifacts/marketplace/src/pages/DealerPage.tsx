@@ -275,7 +275,13 @@ export default function DealerPage() {
 
   const listingsColumns: string  = disp.listingsColumns ?? '4';
   const listingsRows:    string  = disp.listingsRows    ?? 'all';
-  const whyChooseUs: { icon: string; title: string; text: string }[] = disp.whyChooseUs ?? [];
+  const DEFAULT_WHY_ITEMS = [
+    { icon: '🛡️', title: 'Véhicules vérifiés', text: 'Tous nos véhicules sont inspectés avant mise en vente.' },
+    { icon: '💳', title: 'Financement disponible', text: 'Des solutions adaptées à chaque budget.' },
+    { icon: '🤝', title: 'Service client dédié', text: "Notre équipe est à votre écoute avant et après l'achat." },
+  ];
+  const whyChooseUs: { icon: string; title: string; text: string }[] =
+    (disp.whyChooseUs && disp.whyChooseUs.length > 0) ? disp.whyChooseUs : DEFAULT_WHY_ITEMS;
   const isCarousel = listingsColumns === 'carousel';
   const listingsGridClass = (() => {
     switch (listingsColumns) {
@@ -462,7 +468,7 @@ export default function DealerPage() {
         )}
 
         {/* ── Pourquoi nous choisir ? (below annonces) ── */}
-        {tab === 'annonces' && whyChooseUs.length > 0 && (
+        {tab === 'annonces' && (
           <div className="mt-10">
             <h3 className="text-lg font-bold mb-5" style={brandPrimary ? { color: brandPrimary } : undefined}>
               Pourquoi nous choisir ?
