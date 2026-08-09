@@ -813,7 +813,7 @@ export default function DealerPage() {
       {tab === 'annonces' && bottomSections.includes('horaires') && (d.phone || d.email || d.address || d.city || d.openingHours) && (
         <div className="w-full bg-background border-t border-border/40 py-12">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-            <h3 className="text-lg font-bold mb-6" style={brandPrimary ? { color: brandPrimary } : undefined}>
+            <h3 className="text-lg font-bold mb-6 text-center" style={brandPrimary ? { color: brandPrimary } : undefined}>
               Horaires & Contact
             </h3>
             <div className="rounded-3xl overflow-hidden shadow-lg border border-border bg-white grid grid-cols-1 lg:grid-cols-2 min-h-[420px]">
