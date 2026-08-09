@@ -488,19 +488,22 @@ export default function DealerPage() {
               </div>
             ) : listings && listings.items.length > 0 ? (
               isCarousel ? (
-                <div
-                  ref={carouselRef}
-                  className="flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory scrollbar-hide -mx-4 px-4 sm:-mx-6 sm:px-6"
-                  onMouseEnter={() => { carouselPaused.current = true; }}
-                  onMouseLeave={() => { carouselPaused.current = false; }}
-                  onTouchStart={() => { carouselPaused.current = true; }}
-                  onTouchEnd={() => { setTimeout(() => { carouselPaused.current = false; }, 2000); }}
-                >
-                  {listings.items.map(listing => (
-                    <div key={listing.id} className="w-[280px] flex-shrink-0 snap-start">
-                      <ListingCard listing={listing} accentColor={brandSecondary} />
-                    </div>
-                  ))}
+                <div className="overflow-hidden -mx-4 sm:-mx-6">
+                  <div
+                    ref={carouselRef}
+                    className="flex gap-4 overflow-x-auto snap-x snap-mandatory px-4 sm:px-6"
+                    style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' } as React.CSSProperties}
+                    onMouseEnter={() => { carouselPaused.current = true; }}
+                    onMouseLeave={() => { carouselPaused.current = false; }}
+                    onTouchStart={() => { carouselPaused.current = true; }}
+                    onTouchEnd={() => { setTimeout(() => { carouselPaused.current = false; }, 2000); }}
+                  >
+                    {listings.items.map(listing => (
+                      <div key={listing.id} className="w-[280px] flex-shrink-0 snap-start pb-3">
+                        <ListingCard listing={listing} accentColor={brandSecondary} />
+                      </div>
+                    ))}
+                  </div>
                 </div>
               ) : (() => {
                 const visibleItems = listingsLimit ? listings.items.slice(0, listingsLimit) : listings.items;
