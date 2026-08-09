@@ -813,6 +813,9 @@ export default function DealerPage() {
       {tab === 'annonces' && bottomSections.includes('horaires') && (d.phone || d.email || d.address || d.city || d.openingHours) && (
         <div className="w-full bg-background border-t border-border/40 py-12">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+            <h3 className="text-lg font-bold mb-6" style={brandPrimary ? { color: brandPrimary } : undefined}>
+              Horaires & Contact
+            </h3>
             <div className="rounded-3xl overflow-hidden shadow-lg border border-border bg-white grid grid-cols-1 lg:grid-cols-2 min-h-[420px]">
 
               {/* Left — map */}
@@ -833,12 +836,6 @@ export default function DealerPage() {
 
               {/* Right — details */}
               <div className="flex flex-col justify-center gap-6 p-8 lg:p-10">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-1">Nous trouver</p>
-                  <h3 className="text-xl font-bold" style={brandPrimary ? { color: brandPrimary } : undefined}>
-                    Horaires & Contact
-                  </h3>
-                </div>
 
                 {/* Contact rows */}
                 <div className="space-y-3">
