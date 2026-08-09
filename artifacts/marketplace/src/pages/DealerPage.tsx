@@ -20,12 +20,12 @@ function CoverCarousel({ photos }: { photos: string[] }) {
   }, [photos.length, paused]);
 
   if (photos.length === 0) {
-    return <div className="w-full h-80 sm:h-[28rem] rounded-2xl bg-gradient-to-br from-slate-700 to-slate-900" />;
+    return <div className="w-full h-80 sm:h-[28rem] bg-gradient-to-br from-slate-700 to-slate-900" />;
   }
 
   return (
     <div
-      className="relative w-full h-80 sm:h-[28rem] rounded-2xl overflow-hidden group"
+      className="relative w-full h-80 sm:h-[28rem] overflow-hidden group"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
@@ -128,17 +128,15 @@ export default function DealerPage() {
     <div className="min-h-screen bg-background">
 
       {/* ── Cover ── */}
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-6">
-        <CoverCarousel
-          photos={
-            d.coverPhotos?.length > 0
-              ? d.coverPhotos
-              : d.coverUrl
-              ? [d.coverUrl]
-              : []
-          }
-        />
-      </div>
+      <CoverCarousel
+        photos={
+          d.coverPhotos?.length > 0
+            ? d.coverPhotos
+            : d.coverUrl
+            ? [d.coverUrl]
+            : []
+        }
+      />
 
       {/* ── Identity bar ── */}
       <div className="border-b bg-card">
