@@ -2346,9 +2346,12 @@ const INFO_TEXT_SIZES = [
 
 function InfoPageBlockEditor({
   pageId, initialContent = '', pageTitle = '', onSaved, onCancel,
+  displayOptions, primaryColor,
 }: {
   pageId?: number; initialContent?: string; pageTitle?: string;
   onSaved: () => void; onCancel: () => void;
+  displayOptions?: string | null;
+  primaryColor?: string | null;
 }) {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -2390,6 +2393,23 @@ function InfoPageBlockEditor({
   const subtitleIconUploadRef = useRef<HTMLInputElement>(null);
   const uploadingSubtitleIconTarget = useRef<number | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Compute global icon preview style so the editor matches the storefront appearance
+  const icoPreview = React.useMemo(() => {
+    const _H2D: Record<string, [number, string, number]> = { sm: [36, 'w-4 h-4', 8], md: [48, 'w-6 h-6', 10], lg: [56, 'w-7 h-7', 12] };
+    try {
+      const p = displayOptions ? JSON.parse(displayOptions) : {};
+      const bg: string = String(p.iconBgColor ?? '');
+      const fg: string = String(p.iconFgColor ?? '');
+      const sz: string = String(p.iconSizeH2 ?? 'md');
+      const resolvedBg = bg === 'accent' ? (primaryColor || '#2563eb') : bg;
+      const d = _H2D[sz] ?? _H2D.md;
+      const boxStyle: React.CSSProperties = { width: d[0], height: d[0], borderRadius: d[2], display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, ...(resolvedBg ? { backgroundColor: resolvedBg } : {}), ...(fg ? { color: fg } : {}) };
+      return { boxStyle, cls: (!resolvedBg && !fg) ? 'bg-muted text-muted-foreground' : '', icnCls: d[1] };
+    } catch {
+      return { boxStyle: { width: 48, height: 48, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 } as React.CSSProperties, cls: 'bg-muted text-muted-foreground', icnCls: 'w-6 h-6' };
+    }
+  }, [displayOptions, primaryColor]);
 
   const addCard = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', size: 'lg', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
   const updateCard = (id: number, field: string, value: string | boolean) => setCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
@@ -2519,8 +2539,10 @@ function InfoPageBlockEditor({
                       <div className="relative shrink-0">
                       <button type="button"
                         onClick={() => setOpenIconPicker(openIconPicker === card._id ? null : card._id)}
-                        className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
-                        {card.icon ? <WhyIcon name={card.icon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                        title="Cliquer pour changer — couleur et taille définies dans Logo et thème → Icônes"
+                        className={`rounded-xl ${icoPreview.cls} hover:ring-2 hover:ring-accent/40 focus:outline-none focus:ring-2 focus:ring-accent/40 shrink-0 transition-all`}
+                        style={icoPreview.boxStyle}>
+                        {card.icon ? <WhyIcon name={card.icon} className={icoPreview.icnCls} /> : <Search className="w-4 h-4 opacity-40" />}
                       </button>
                       {openIconPicker === card._id && (
                         <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
@@ -2636,8 +2658,10 @@ function InfoPageBlockEditor({
                       <div className="relative shrink-0">
                       <button type="button"
                         onClick={() => setOpenIconPicker(openIconPicker === card._id ? null : card._id)}
-                        className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
-                        {card.icon ? <WhyIcon name={card.icon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                        title="Cliquer pour changer — couleur et taille définies dans Logo et thème → Icônes"
+                        className={`rounded-xl ${icoPreview.cls} hover:ring-2 hover:ring-accent/40 focus:outline-none focus:ring-2 focus:ring-accent/40 shrink-0 transition-all`}
+                        style={icoPreview.boxStyle}>
+                        {card.icon ? <WhyIcon name={card.icon} className={icoPreview.icnCls} /> : <Search className="w-4 h-4 opacity-40" />}
                       </button>
                       {openIconPicker === card._id && (
                         <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
@@ -4383,6 +4407,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
             <InfoPageBlockEditor
               onSaved={() => setCreatingType(null)}
               onCancel={() => setCreatingType(null)}
+              displayOptions={d?.displayOptions}
+              primaryColor={(d as any)?.primaryColor}
             />
           </div>
         )}
@@ -4463,7 +4489,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     if (!isTagPage) {
                       return (
                         <InfoPageBlockEditor key={p.id} pageId={p.id} pageTitle={editTitle} initialContent={p.content ?? ''}
-                          onSaved={() => setEditingId(null)} onCancel={() => setEditingId(null)} />
+                          onSaved={() => setEditingId(null)} onCancel={() => setEditingId(null)}
+                          displayOptions={d?.displayOptions} primaryColor={(d as any)?.primaryColor} />
                       );
                     }
                     return (
