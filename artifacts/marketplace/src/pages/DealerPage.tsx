@@ -383,6 +383,8 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken }:
             {showCta && (
               <a
                 href={cta!.url!}
+                target={/^https?:\/\//.test(cta!.url!) ? '_blank' : undefined}
+                rel={/^https?:\/\//.test(cta!.url!) ? 'noopener noreferrer' : undefined}
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                 style={{ backgroundColor: cta!.color || '#f59e0b', borderRadius: ctaRadius(cta!.shape), marginTop: firstCfg ? '1em' : undefined, display: 'inline-flex' }}
               >
@@ -437,6 +439,8 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken }:
             {showCta && idx === (cta!.slideIndex ?? 0) && (
               <a
                 href={cta!.url!}
+                target={/^https?:\/\//.test(cta!.url!) ? '_blank' : undefined}
+                rel={/^https?:\/\//.test(cta!.url!) ? 'noopener noreferrer' : undefined}
                 className="pointer-events-auto inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                 style={{ backgroundColor: cta!.color || '#f59e0b', borderRadius: ctaRadius(cta!.shape), marginTop: cfg?.text ? '1em' : undefined, display: 'inline-flex' }}
               >

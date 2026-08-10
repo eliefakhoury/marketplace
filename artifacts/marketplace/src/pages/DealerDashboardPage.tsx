@@ -1109,6 +1109,9 @@ function CtaEditor({
   const [shape, setShape] = useState(initShape || 'rounded');
   const [slideIndex, setSlideIndex] = useState(initSlideIndex);
   const [saving, setSaving] = useState(false);
+  const [linkMode, setLinkMode] = useState<'page' | 'external'>(() =>
+    /^https?:\/\//.test(initUrl) ? 'external' : 'page'
+  );
   const update = useUpdateDealer();
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -1186,26 +1189,58 @@ function CtaEditor({
               />
             </div>
             <div>
-              <p className="text-xs text-muted-foreground font-medium mb-1.5">Page de destination</p>
-              <select
-                value={url}
-                onChange={e => setUrl(e.target.value)}
-                className="w-full max-w-sm text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                <option value="">— Choisir une page —</option>
-                <option value={`/dealers/${dealerId}`}>Vitrine principale</option>
-                <option value={`/dealers/${dealerId}?tab=annonces`}>Annonces</option>
-                <option value={`/dealers/${dealerId}?tab=apropos`}>À propos</option>
-                <option value={`/dealers/${dealerId}?tab=contact`}>Contact</option>
-                <option value={`/dealers/${dealerId}?tab=avis`}>Avis</option>
-                {customPages && customPages.length > 0 && (
-                  <optgroup label="Pages personnalisées">
-                    {customPages.map((p: any) => (
-                      <option key={p.id} value={`/dealers/${dealerId}?tab=${p.slug}`}>{p.title}</option>
-                    ))}
-                  </optgroup>
-                )}
-              </select>
+              <p className="text-xs text-muted-foreground font-medium mb-1.5">Destination</p>
+              {/* Mode toggle */}
+              <div className="inline-flex rounded-lg border border-border bg-muted p-0.5 gap-0.5 mb-2">
+                {(['page', 'external'] as const).map(mode => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => {
+                      setLinkMode(mode);
+                      setUrl(''); // reset url when switching modes
+                    }}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors focus:outline-none ${
+                      linkMode === mode ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {mode === 'page' ? 'Page interne' : 'Lien externe'}
+                  </button>
+                ))}
+              </div>
+
+              {linkMode === 'page' ? (
+                <select
+                  value={url}
+                  onChange={e => setUrl(e.target.value)}
+                  className="w-full max-w-sm text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring block"
+                >
+                  <option value="">— Choisir une page —</option>
+                  <option value={`/dealers/${dealerId}`}>Vitrine principale</option>
+                  <option value={`/dealers/${dealerId}?tab=annonces`}>Annonces</option>
+                  <option value={`/dealers/${dealerId}?tab=apropos`}>À propos</option>
+                  <option value={`/dealers/${dealerId}?tab=contact`}>Contact</option>
+                  <option value={`/dealers/${dealerId}?tab=avis`}>Avis</option>
+                  {customPages && customPages.length > 0 && (
+                    <optgroup label="Pages personnalisées">
+                      {customPages.map((p: any) => (
+                        <option key={p.id} value={`/dealers/${dealerId}?tab=${p.slug}`}>{p.title}</option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+              ) : (
+                <div className="max-w-sm">
+                  <Input
+                    value={url}
+                    onChange={e => setUrl(e.target.value)}
+                    placeholder="https://example.com"
+                    type="url"
+                    className="w-full"
+                  />
+                  <p className="text-[11px] text-muted-foreground mt-1">Le lien s'ouvrira dans un nouvel onglet.</p>
+                </div>
+              )}
             </div>
             {coverPhotosCount > 1 && (
               <div>
