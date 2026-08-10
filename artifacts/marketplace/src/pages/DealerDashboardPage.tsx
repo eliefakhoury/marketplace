@@ -2296,7 +2296,7 @@ function InfoPageBlockEditor({
         <div>
           <p className="text-xs text-muted-foreground mb-1">Description <span className="opacity-60">(meta description · 120–160 caractères recommandés)</span></p>
           <textarea className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-accent/40"
-            rows={3} placeholder="Décrivez le contenu de cette page en 1–2 phrases…"
+            rows={3} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Décrivez le contenu de cette page en 1–2 phrases…"
             value={aboutText} onChange={e => setAboutText(e.target.value)} />
         </div>
       </div>
@@ -2373,7 +2373,7 @@ function InfoPageBlockEditor({
                         className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
                       <button type="button" title="Majuscules" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, titleCaps: !card.titleCaps } : c))}
                         className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleCaps !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
-                      <Input value={card.title} onChange={e => updateCard(card._id, 'title', e.target.value)} placeholder="Titre principal" className="text-sm h-8 flex-1" />
+                      <Input value={card.title} onChange={e => updateCard(card._id, 'title', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Titre principal" className="text-sm h-8 flex-1" />
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
@@ -2381,7 +2381,7 @@ function InfoPageBlockEditor({
                         className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
                       <button type="button" title="Majuscules" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: !card.subtitleCaps } : c))}
                         className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
-                      <Input value={card.subtitle} onChange={e => updateCard(card._id, 'subtitle', e.target.value)} placeholder="Sous-titre (optionnel)" className="text-sm h-8 flex-1" />
+                      <Input value={card.subtitle} onChange={e => updateCard(card._id, 'subtitle', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8 flex-1" />
                     </div>
                   </div>
                 ) : (
@@ -2392,7 +2392,7 @@ function InfoPageBlockEditor({
                         className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
                       <button type="button" title="Majuscules" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: !card.subtitleCaps } : c))}
                         className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
-                      <Input value={card.subtitle} onChange={e => updateCard(card._id, 'subtitle', e.target.value)} placeholder="En-tête de sous-section (optionnel)" className="text-sm h-8 flex-1" />
+                      <Input value={card.subtitle} onChange={e => updateCard(card._id, 'subtitle', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="En-tête de sous-section (optionnel)" className="text-sm h-8 flex-1" />
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
@@ -2400,7 +2400,7 @@ function InfoPageBlockEditor({
                         className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
                       <button type="button" title="Majuscules" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, titleCaps: !card.titleCaps } : c))}
                         className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
-                      <Input value={card.title} onChange={e => updateCard(card._id, 'title', e.target.value)} placeholder="Titre de la fiche" className="text-sm h-8 flex-1" />
+                      <Input value={card.title} onChange={e => updateCard(card._id, 'title', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Titre de la fiche" className="text-sm h-8 flex-1" />
                     </div>
                   </div>
                 )}
@@ -2411,7 +2411,7 @@ function InfoPageBlockEditor({
                   return (
                     <div className="space-y-0.5">
                       <Input value={card.text} onChange={e => updateCard(card._id, 'text', e.target.value.slice(0, maxLen))}
-                        placeholder="Description (optionnelle)" className="text-sm h-8" maxLength={maxLen} />
+                        autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Description (optionnelle)" className="text-sm h-8" maxLength={maxLen} />
                       {nearLimit && <p className={`text-[10px] text-right pr-1 ${len >= maxLen ? 'text-destructive font-medium' : 'text-muted-foreground'}`}>{len}/{maxLen}</p>}
                     </div>
                   );
@@ -3492,7 +3492,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                         type="text"
                         value={descriptionTitle}
                         onChange={e => setDescriptionTitle(e.target.value)}
-                        placeholder="Titre principal (ex : À propos, Notre histoire…)"
+                        autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Titre principal (ex : À propos, Notre histoire…)"
                         className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-accent/40"
                       />
                     </div>
@@ -3506,7 +3506,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                         type="text"
                         value={descriptionSubtitle}
                         onChange={e => setDescriptionSubtitle(e.target.value)}
-                        placeholder="Sous-titre (optionnel)"
+                        autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)"
                         className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40"
                       />
                     </div>
@@ -3514,7 +3514,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                   <textarea
                     className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-accent/40"
                     rows={5}
-                    placeholder="Décrivez votre concession (spécialités, années d'expérience, services…)"
+                    autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Décrivez votre concession (spécialités, années d'expérience, services…)"
                     value={aboutText}
                     onChange={e => setAboutText(e.target.value)}
                   />
@@ -3732,7 +3732,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                    <button type="button" title="Majuscules" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, titleCaps: !card.titleCaps } : c))}
                                      className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleCaps !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
                                   <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
-                                    placeholder="Titre principal" className="text-sm h-8 flex-1" />
+                                    autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Titre principal" className="text-sm h-8 flex-1" />
                                 </div>
                                 <div className="flex items-center gap-2">
                                   <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
@@ -3741,7 +3741,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                    <button type="button" title="Majuscules" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: !card.subtitleCaps } : c))}
                                      className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
                                   <Input value={card.subtitle} onChange={e => updateInfoCard(card._id, 'subtitle', e.target.value)}
-                                    placeholder="Sous-titre (optionnel)" className="text-sm h-8 flex-1" />
+                                    autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8 flex-1" />
                                 </div>
                               </div>
                             ) : (
@@ -3753,7 +3753,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                    <button type="button" title="Majuscules" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: !card.subtitleCaps } : c))}
                                      className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
                                   <Input value={card.subtitle} onChange={e => updateInfoCard(card._id, 'subtitle', e.target.value)}
-                                    placeholder="En-tête de sous-section (optionnel)" className="text-sm h-8 flex-1" />
+                                    autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="En-tête de sous-section (optionnel)" className="text-sm h-8 flex-1" />
                                 </div>
                                 <div className="flex items-center gap-2">
                                   <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
@@ -3762,7 +3762,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                   <button type="button" title="Majuscules" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, titleCaps: !card.titleCaps } : c))}
                                     className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
                                   <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
-                                    placeholder="Titre de la fiche" className="text-sm h-8 flex-1" />
+                                    autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Titre de la fiche" className="text-sm h-8 flex-1" />
                                 </div>
                               </div>
                             )}
@@ -3774,7 +3774,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                 <div className="space-y-0.5">
                                   <Input value={card.text}
                                     onChange={e => updateInfoCard(card._id, 'text', e.target.value.slice(0, maxLen))}
-                                    placeholder="Description (optionnelle)" className="text-sm h-8"
+                                    autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Description (optionnelle)" className="text-sm h-8"
                                     maxLength={maxLen} />
                                   {nearLimit && (
                                     <p className={`text-[10px] text-right pr-1 ${len >= maxLen ? 'text-destructive font-medium' : 'text-muted-foreground'}`}>
