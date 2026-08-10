@@ -2741,7 +2741,7 @@ function InfoPageBlockEditor({
                   </div>
                   <div className="flex-1 flex items-center gap-3 mx-1">
                     <div className="flex-1 h-px bg-border/50" />
-                    <span className="text-xs text-muted-foreground shrink-0 select-none">Séparateur de section</span>
+                    <span className="text-xs text-destructive shrink-0 select-none">Séparateur de section</span>
                     <div className="flex-1 h-px bg-border/50" />
                   </div>
                   <button type="button" onClick={() => removeCard(card._id)}
