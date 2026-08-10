@@ -5484,12 +5484,15 @@ export default function DealerDashboardPage() {
                     };
                     return (
                       <div className="mt-3 bg-muted/40 border border-border rounded-xl p-4 space-y-3">
-                        {/* Live preview */}
+                        {/* Live preview — split light/dark so any colour is visible */}
                         <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-1">Style de l'accroche</p>
-                        <div className="bg-card border border-border rounded-lg px-3 py-2 min-h-[2rem]">
-                          <span style={preview} className="text-sm">
-                            {(d as any)?.tagline || 'Aperçu de votre phrase d\'accroche'}
-                          </span>
+                        <div className="rounded-lg overflow-hidden border border-border flex">
+                          <div className="flex-1 bg-white px-3 py-2">
+                            <span style={preview} className="text-sm">{(d as any)?.tagline || 'Aperçu'}</span>
+                          </div>
+                          <div className="flex-1 bg-slate-900 px-3 py-2">
+                            <span style={preview} className="text-sm">{(d as any)?.tagline || 'Aperçu'}</span>
+                          </div>
                         </div>
 
                         {/* Toggles row */}
