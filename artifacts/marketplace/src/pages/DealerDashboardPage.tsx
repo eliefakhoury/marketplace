@@ -5242,17 +5242,19 @@ export default function DealerDashboardPage() {
                 <p className="text-sm text-muted-foreground mb-3">Apparence de la barre de navigation sur votre vitrine.</p>
                 {(() => {
                   const currentMenuStyle: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuStyle ?? 'underline' : 'underline'; } catch { return 'underline'; } })();
+                  const accentColor: string = (d as any)?.primaryColor || 'hsl(var(--accent))';
                   const MENU_STYLES = [
-                    { value: 'underline', label: 'Onglets' },
-                    { value: 'pills',     label: 'Pilules' },
-                    { value: 'boxed',     label: 'Boutons' },
+                    { value: 'underline', label: 'Onglets',  desc: 'Soulignement' },
+                    { value: 'pills',     label: 'Pilules',  desc: 'Fond arrondi'  },
+                    { value: 'boxed',     label: 'Boutons',  desc: 'Fond carré'    },
                   ] as const;
                   const saveMenuStyle = (v: string) => {
                     const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
                     save('displayOptions', JSON.stringify({ ...cur, menuStyle: v }));
                   };
+                  const TAB_LABELS = ['Home', 'Véhicules', 'À propos'];
                   return (
-                    <div className="flex gap-3 flex-wrap">
+                    <div className="grid grid-cols-3 gap-3 max-w-lg">
                       {MENU_STYLES.map(ms => {
                         const isActive = currentMenuStyle === ms.value;
                         return (
@@ -5260,37 +5262,74 @@ export default function DealerDashboardPage() {
                             key={ms.value}
                             type="button"
                             onClick={() => saveMenuStyle(ms.value)}
-                            className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all focus:outline-none w-28 ${isActive ? 'border-accent ring-2 ring-accent/20 bg-accent/5' : 'border-border hover:border-accent/40'}`}
+                            className={`group flex flex-col rounded-xl border-2 transition-all focus:outline-none overflow-hidden text-left ${
+                              isActive
+                                ? 'border-accent shadow-sm shadow-accent/20'
+                                : 'border-border hover:border-accent/50 hover:shadow-sm'
+                            }`}
                           >
-                            {/* Mini preview */}
-                            <div className="w-full bg-background border border-border rounded-lg px-2 pt-2 pb-1.5">
-                              <div className="h-1.5 w-2/3 rounded bg-muted mb-2" />
-                              <div className="flex gap-1">
-                                {ms.value === 'underline' && (
-                                  <>
-                                    <span className="h-5 px-1.5 border-b-2 border-accent text-[7px] leading-5 font-bold text-accent whitespace-nowrap">●●</span>
-                                    <span className="h-5 px-1 border-b-2 border-transparent text-[7px] leading-5 text-muted-foreground">●</span>
-                                    <span className="h-5 px-1 border-b-2 border-transparent text-[7px] leading-5 text-muted-foreground">●</span>
-                                  </>
-                                )}
-                                {ms.value === 'pills' && (
-                                  <>
-                                    <span className="h-5 px-1.5 rounded-full bg-accent text-[7px] leading-5 font-bold text-white whitespace-nowrap">●●</span>
-                                    <span className="h-5 px-1 rounded-full bg-muted text-[7px] leading-5 text-muted-foreground">●</span>
-                                    <span className="h-5 px-1 rounded-full bg-muted text-[7px] leading-5 text-muted-foreground">●</span>
-                                  </>
-                                )}
-                                {ms.value === 'boxed' && (
-                                  <>
-                                    <span className="h-5 px-1.5 rounded-md bg-accent text-[7px] leading-5 font-bold text-white whitespace-nowrap">●●</span>
-                                    <span className="h-5 px-1 rounded-md bg-muted text-[7px] leading-5 text-muted-foreground">●</span>
-                                    <span className="h-5 px-1 rounded-md bg-muted text-[7px] leading-5 text-muted-foreground">●</span>
-                                  </>
-                                )}
+                            {/* Page mock */}
+                            <div className="bg-muted/40 p-2.5 flex flex-col gap-2">
+                              {/* Identity strip */}
+                              <div className="flex items-center gap-1.5 px-0.5">
+                                <div className="w-5 h-5 rounded-md bg-accent/25 flex-shrink-0" />
+                                <div className="flex flex-col gap-0.5 flex-1 min-w-0">
+                                  <div className="h-1.5 rounded-sm bg-foreground/20 w-full" />
+                                  <div className="h-1 rounded-sm bg-foreground/10 w-2/3" />
+                                </div>
+                              </div>
+                              {/* Tab bar mock — white card with border */}
+                              <div className="bg-card border border-border/80 rounded-lg px-2 py-1.5 flex gap-1 items-end shadow-sm">
+                                {TAB_LABELS.map((t, i) => {
+                                  const tabActive = i === 0;
+                                  if (ms.value === 'underline') return (
+                                    <span
+                                      key={t}
+                                      className={`text-[5px] leading-none px-1 py-1 whitespace-nowrap font-semibold flex-shrink-0 border-b-[1.5px] ${
+                                        tabActive ? 'border-accent text-accent' : 'border-transparent text-muted-foreground/50'
+                                      }`}
+                                    >{t}</span>
+                                  );
+                                  if (ms.value === 'pills') return (
+                                    <span
+                                      key={t}
+                                      className={`text-[5px] leading-none px-1.5 py-1 rounded-full whitespace-nowrap font-semibold flex-shrink-0 ${
+                                        tabActive ? 'text-white' : 'text-muted-foreground/50'
+                                      }`}
+                                      style={tabActive ? { backgroundColor: accentColor } : undefined}
+                                    >{t}</span>
+                                  );
+                                  return (
+                                    <span
+                                      key={t}
+                                      className={`text-[5px] leading-none px-1.5 py-1 rounded-md whitespace-nowrap font-semibold flex-shrink-0 ${
+                                        tabActive ? 'text-white' : 'text-muted-foreground/50'
+                                      }`}
+                                      style={tabActive ? { backgroundColor: accentColor } : undefined}
+                                    >{t}</span>
+                                  );
+                                })}
+                              </div>
+                              {/* Content skeleton */}
+                              <div className="flex flex-col gap-1 px-0.5 pb-0.5">
+                                <div className="h-1 rounded-sm bg-foreground/10 w-4/5" />
+                                <div className="h-1 rounded-sm bg-foreground/10 w-full" />
+                                <div className="h-1 rounded-sm bg-foreground/10 w-3/5" />
                               </div>
                             </div>
-                            <span className={`text-xs font-medium ${isActive ? 'text-accent' : 'text-muted-foreground'}`}>{ms.label}</span>
-                            {isActive && <Check className="w-3 h-3 text-accent -mt-1" />}
+                            {/* Label row */}
+                            <div className={`flex items-center justify-between px-3 py-2 border-t ${
+                              isActive ? 'border-accent/20 bg-accent/5' : 'border-border/60 bg-card'
+                            }`}>
+                              <div>
+                                <p className={`text-xs font-semibold leading-none ${isActive ? 'text-accent' : 'text-foreground'}`}>{ms.label}</p>
+                                <p className="text-[10px] text-muted-foreground mt-0.5 leading-none">{ms.desc}</p>
+                              </div>
+                              {isActive
+                                ? <span className="w-4 h-4 rounded-full bg-accent flex items-center justify-center flex-shrink-0"><Check className="w-2.5 h-2.5 text-white" /></span>
+                                : <span className="w-4 h-4 rounded-full border-2 border-border/60 flex-shrink-0" />
+                              }
+                            </div>
                           </button>
                         );
                       })}
