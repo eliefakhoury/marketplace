@@ -248,6 +248,7 @@ function CoverUploader({
     if (nextTexts !== undefined) data.heroText = JSON.stringify(nextTexts);
     await update.mutateAsync({ dealerId, data: data as any });
     await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+    await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
   };
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -300,6 +301,7 @@ function CoverUploader({
     setHeroTexts(next);
     await update.mutateAsync({ dealerId, data: { heroText: JSON.stringify(next) } as any });
     await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+    await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
     toast({ title: 'Texte mis à jour ✓' });
   };
 
@@ -939,6 +941,7 @@ function AdminReviewsManager({ dealerId }: { dealerId: number }) {
     qc.invalidateQueries({ queryKey: ['adminDealerReviews', dealerId] });
     qc.invalidateQueries({ queryKey: ['dealerReviews', dealerId] });
     qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+    qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
   };
 
   const patch = useMutation({
@@ -1731,6 +1734,7 @@ function AccentColorPicker({ dealerId, primaryColor }: { dealerId: number; prima
         body: JSON.stringify({ primaryColor: color }),
       });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Couleur d\'accent enregistrée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     finally { setSaving(false); }
@@ -1822,6 +1826,7 @@ function CustomDomainBgSection({ dealerId, displayOptions }: { dealerId: number;
       const newOpts = JSON.stringify({ ...current, customDomainBackground: color, customDomain: domain.trim() || undefined });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Fond personnalisé enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     finally { setSaving(false); }
@@ -1897,6 +1902,7 @@ function SeoSection({ dealerId, displayOptions, dealerName }: { dealerId: number
       const newOpts = JSON.stringify({ ...current, seoTitle: title.trim() || undefined, seoDescription: desc.trim() || undefined, seoKeywords: keywords.trim() || undefined });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'SEO enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     finally { setSaving(false); }
@@ -2043,6 +2049,7 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
       });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Typographie enregistrée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     finally { setSaving(false); }
@@ -2161,6 +2168,7 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
         }),
       });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Thème des boutons enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     finally { setSaving(false); }
