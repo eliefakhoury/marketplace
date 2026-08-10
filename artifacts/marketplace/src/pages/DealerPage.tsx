@@ -668,6 +668,14 @@ export default function DealerPage() {
   // Button colour for listing cards: global buttonColor (display options) → hero ctaColor → secondaryColor
   const brandCta: string | null = (disp as any).buttonColor || (d as any).ctaColor || brandSecondary;
 
+  // ── Global heading alignment helpers (default: h2 = center, h3/h4 = left) ──
+  const _h2a: string = (disp as any).h2Align ?? 'center';
+  const _h3a: string = (disp as any).h3Align ?? 'left';
+  const h2AlignCls  = _h2a === 'right' ? 'text-right'   : _h2a === 'left' ? 'text-left'    : 'text-center';
+  const h3AlignCls  = _h3a === 'center' ? 'text-center' : _h3a === 'right' ? 'text-right'   : '';
+  const h2JustifyCls = _h2a === 'right' ? 'justify-end' : _h2a === 'left' ? 'justify-start' : 'justify-center';
+  const h3JustifyCls = _h3a === 'center' ? 'justify-center' : _h3a === 'right' ? 'justify-end' : 'justify-start';
+
   // ── Global icon style (from displayOptions) ──
   const _icoBgRaw: string = String((disp as any).iconBgColor ?? '');
   const _icoFgRaw: string = String((disp as any).iconFgColor ?? '');
@@ -1270,7 +1278,7 @@ export default function DealerPage() {
                       {smGroups.map((group, gIdx) => (
                         <div key={gIdx} className="space-y-3">
                           {group.h2 && (
-                            <h2 className={`text-lg tracking-wide text-center ${group.cards[0]?.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${group.cards[0]?.subtitleCaps !== false ? 'uppercase' : ''}`}>{group.h2}</h2>
+                            <h2 className={`text-lg tracking-wide ${h2AlignCls} ${group.cards[0]?.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${group.cards[0]?.subtitleCaps !== false ? 'uppercase' : ''}`}>{group.h2}</h2>
                           )}
                           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                             {group.cards.map((card: any, i: number) => (
@@ -1279,7 +1287,7 @@ export default function DealerPage() {
                                   {renderWhyIcon(card.icon, icoH2IcnCls)}
                                 </div>
                                 <div className="min-w-0">
-                                  {card.title && <h3 className={`${card.titleSize ? `text-${card.titleSize}` : ''} leading-snug text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h3>}
+                                  {card.title && <h3 className={`${card.titleSize ? `text-${card.titleSize}` : ''} leading-snug ${h3AlignCls} ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h3>}
                                   {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                                 </div>
                               </div>
@@ -1294,11 +1302,11 @@ export default function DealerPage() {
                 if (card.size === 'banner-md') {
                   return (
                     <div key={gi}>
-                      {card.title && <h2 className={`text-xl mb-4 tracking-wide text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
+                      {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
                       <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '280px' }}>
                         {card.image && (<div className="w-2/5 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>)}
                         <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-3/5' : 'w-full'}`}>
-                          {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
+                          {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
                           {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                         </div>
                       </div>
@@ -1308,11 +1316,11 @@ export default function DealerPage() {
                 if (card.size === 'banner') {
                   return (
                     <div key={gi}>
-                      {card.title && <h2 className={`text-xl mb-4 tracking-wide text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
+                      {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
                       <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '520px' }}>
                         {card.image && (<div className="w-1/2 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>)}
                         <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
-                          {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
+                          {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
                           {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                         </div>
                       </div>
@@ -1322,11 +1330,11 @@ export default function DealerPage() {
                 // lg
                 return (
                   <div key={gi}>
-                    {card.title && <h2 className={`text-xl mb-4 tracking-wide text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
+                    {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
                     <div className="bg-card border border-border rounded-2xl p-5 flex items-start gap-4">
                       <div className={`rounded-xl ${icoH2Cls}`} style={icoH2BoxStyle}>{renderWhyIcon(card.icon, icoH2IcnCls)}</div>
                       <div>
-                        {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
+                        {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${h3AlignCls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
                         {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                       </div>
                     </div>
@@ -1351,12 +1359,12 @@ export default function DealerPage() {
                     ) : null;
                     return (
                       <div>
-                        <h2 className={`text-xl mb-4 tracking-wide flex items-center justify-center gap-2 ${disp.descriptionTitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionTitleCaps !== false ? 'uppercase' : ''}`}
+                        <h2 className={`text-xl mb-4 tracking-wide flex items-center ${h2JustifyCls} gap-2 ${disp.descriptionTitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionTitleCaps !== false ? 'uppercase' : ''}`}
                           style={{ fontFamily: (disp.descriptionTitleFont as string) || undefined }}>
                           {disp.descriptionTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(disp.descriptionTitleIcon as string, icoH2IcnCls)}</span> : <FileText className="w-5 h-5" />}{disp.descriptionTitle ?? 'À propos'}
                         </h2>
                         {disp.descriptionSubtitle && (
-                          <h3 className={`text-lg mb-4 tracking-wide text-center flex items-center justify-center gap-1.5 ${disp.descriptionSubtitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionSubtitleCaps ? 'uppercase' : ''}`}>{disp.descriptionSubtitleIcon && <span className={`${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(disp.descriptionSubtitleIcon as string, icoH3IcnCls)}</span>}{disp.descriptionSubtitle as string}</h3>
+                          <h3 className={`text-lg mb-4 tracking-wide ${h3AlignCls} flex items-center ${h3JustifyCls} gap-1.5 ${disp.descriptionSubtitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionSubtitleCaps ? 'uppercase' : ''}`}>{disp.descriptionSubtitleIcon && <span className={`${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(disp.descriptionSubtitleIcon as string, icoH3IcnCls)}</span>}{disp.descriptionSubtitle as string}</h3>
                         )}
                         <div className="bg-card border border-border rounded-2xl p-6">
                           {hasVideo
@@ -1377,7 +1385,7 @@ export default function DealerPage() {
                     const ytEmbed = getYtEmbed(rawUrl);
                     return (
                       <div>
-                        <h2 className="text-xl font-bold mb-6 uppercase tracking-wide flex items-center justify-center gap-2">
+                        <h2 className={`text-xl font-bold mb-6 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
                           <Play className="w-5 h-5" />Vidéo de présentation
                         </h2>
                         <div className="bg-card border border-border rounded-2xl overflow-hidden sm:w-1/2">
@@ -1414,7 +1422,7 @@ export default function DealerPage() {
             {/* Stats */}
             {stats && (
               <div>
-                <h2 className="text-xl font-bold mb-6 uppercase tracking-wide flex items-center justify-center gap-2">
+                <h2 className={`text-xl font-bold mb-6 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
                   <BarChart2 className="w-5 h-5" />Statistiques
                 </h2>
                 <div className="bg-card border border-border rounded-2xl p-6">
@@ -1717,7 +1725,7 @@ export default function DealerPage() {
         {/* ── Custom pages ── */}
         {(customPages as any[]).map(p => tab === p.slug && (
           <div key={p.id} className="max-w-none text-foreground">
-            {(() => { let tb = true, tc = false, isInfo = false; try { const c = JSON.parse(p.content || '{}'); tb = c.titleBold ?? true; tc = c.titleCaps ?? false; isInfo = c.__infoPage === true; } catch {} return isInfo ? null : <h2 className={`text-xl mb-6 tracking-wide text-center ${tb ? 'font-bold' : 'font-normal'} ${tc ? 'uppercase' : ''}`}>{p.title}</h2>; })()}
+            {(() => { let tb = true, tc = false, isInfo = false; try { const c = JSON.parse(p.content || '{}'); tb = c.titleBold ?? true; tc = c.titleCaps ?? false; isInfo = c.__infoPage === true; } catch {} return isInfo ? null : <h2 className={`text-xl mb-6 tracking-wide ${h2AlignCls} ${tb ? 'font-bold' : 'font-normal'} ${tc ? 'uppercase' : ''}`}>{p.title}</h2>; })()}
             <InfoPageBlocks content={p.content ?? null} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} />
           </div>
         ))}
@@ -1727,7 +1735,7 @@ export default function DealerPage() {
       {tab === 'annonces' && (
         <div className="w-full bg-white dark:bg-card border-t border-border/40 py-12">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-            <h2 className={`text-lg mb-6 text-center tracking-wide ${disp.whySectionBold != null ? (disp.whySectionBold !== false ? 'font-bold' : 'font-normal') : ''} ${disp.whySectionCaps ? 'uppercase' : ''}`}>
+            <h2 className={`text-lg mb-6 ${h2AlignCls} tracking-wide ${disp.whySectionBold != null ? (disp.whySectionBold !== false ? 'font-bold' : 'font-normal') : ''} ${disp.whySectionCaps ? 'uppercase' : ''}`}>
               Pourquoi nous choisir ?
             </h2>
             {whyDisplayMode === 'paragraph' ? (
@@ -1778,7 +1786,7 @@ export default function DealerPage() {
       {tab === 'annonces' && bottomSections.includes('horaires') && ((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours)) && (
         <div className="w-full bg-background border-t border-border/40 py-12">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-            <h2 className="text-lg font-bold mb-6 text-center uppercase tracking-wide">
+            <h2 className={`text-lg font-bold mb-6 ${h2AlignCls} uppercase tracking-wide`}>
               Horaires & Contact
             </h2>
             <div className="rounded-3xl overflow-hidden shadow-lg border border-border bg-white grid grid-cols-1 lg:grid-cols-2 min-h-[560px]">
@@ -1880,7 +1888,7 @@ export default function DealerPage() {
       {tab === 'annonces' && bottomSections.includes('avis') && (reviewsData as any)?.items?.length > 0 && (
         <div className="w-full bg-white dark:bg-card border-t border-border/40 py-12">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-            <h2 className="text-lg mb-2 text-center tracking-wide">
+            <h2 className={`text-lg mb-2 ${h2AlignCls} tracking-wide`}>
               Avis clients
             </h2>
             {avgRating != null && (
