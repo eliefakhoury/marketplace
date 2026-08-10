@@ -1749,8 +1749,11 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
         <button type="button" disabled={savingSize}
           onClick={async () => {
             setSavingSize(true);
-            await save({ iconBgColor, iconFgColor, iconSizeH2: localH2Size, iconSizeH3: localH3Size }, true);
-            setSavingSize(false);
+            try {
+              await save({ iconBgColor, iconFgColor, iconSizeH2: localH2Size, iconSizeH3: localH3Size }, true);
+            } finally {
+              setSavingSize(false);
+            }
           }}
           className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-accent text-accent-foreground rounded-xl hover:opacity-90 disabled:opacity-50 transition-opacity focus:outline-none">
           {savingSize ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
