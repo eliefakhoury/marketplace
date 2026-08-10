@@ -641,7 +641,7 @@ export default function DealerPage() {
   const _resolvedFg = _icoFgRaw;
   const _icoColorSt: React.CSSProperties = { ...(_resolvedBg ? { backgroundColor: _resolvedBg } : {}), ...(_resolvedFg ? { color: _resolvedFg } : {}) };
   const _H2D: Record<string,[number,string,number]> = { sm:[36,'w-4 h-4',8], md:[48,'w-6 h-6',10], lg:[56,'w-7 h-7',12] };
-  const _H3D: Record<string,[number,string,number]> = { sm:[18,'w-2.5 h-2.5',4], md:[22,'w-3 h-3',5], lg:[30,'w-4 h-4',7] };
+  const _H3D: Record<string,[number,string,number]> = { sm:[20,'w-3 h-3',4], md:[30,'w-4 h-4',6], lg:[42,'w-5 h-5',9] };
   const _h2d = _H2D[_icoSzH2] ?? _H2D.md;
   const _h3d = _H3D[_icoSzH3] ?? _H3D.md;
   const icoH2Cls = !_resolvedBg && !_resolvedFg ? 'bg-muted text-muted-foreground' : '';
