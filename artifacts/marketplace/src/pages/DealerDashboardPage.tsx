@@ -2587,7 +2587,7 @@ function InfoPageBlockEditor({
   const [descFont, setDescFont] = useState<string>(parsed.descFont ?? '');
 
   // Info cards
-  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'divider'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
+  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
   const [cards, setCards] = useState<PageInfoCard[]>(() =>
     (parsed.infoCards ?? []).map((x: any, i: number) => ({ ...x, _id: i }))
   );
@@ -2752,7 +2752,7 @@ function InfoPageBlockEditor({
               );
             }
             return (
-            <div key={card._id} className={`flex gap-2 items-start bg-card border border-border rounded-xl p-3 ${card.size === 'banner' || card.size === 'banner-md' ? 'flex-col' : ''}`}>
+            <div key={card._id} className={`flex gap-2 items-start bg-card border border-border rounded-xl p-3 ${card.size === 'banner' || card.size === 'banner-md' || card.size === 'vertical-lg' || card.size === 'vertical-md' ? 'flex-col' : ''}`}>
               <div className="flex flex-col gap-0.5 flex-shrink-0 self-center">
                 <button type="button" onClick={() => moveCard(card._id, 'up')} disabled={cardIdx === 0}
                   className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
@@ -2763,7 +2763,7 @@ function InfoPageBlockEditor({
                   <ChevronDown className="w-4 h-4" />
                 </button>
               </div>
-              {(card.size === 'banner' || card.size === 'banner-md') && (
+              {(card.size === 'banner' || card.size === 'banner-md' || card.size === 'vertical-lg' || card.size === 'vertical-md') && (
                 <div className="w-full">
                   <div className="relative w-full h-28 rounded-lg overflow-hidden border border-dashed border-border bg-muted/40 flex items-center justify-center cursor-pointer group"
                     onClick={() => { uploadingBannerTarget.current = card._id; bannerUploadRef.current?.click(); }}>
@@ -2960,7 +2960,7 @@ function InfoPageBlockEditor({
                 })()}
                 <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center">
                   <div className="flex gap-1">
-                    {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière']] as const).map(([s, label]) => (
+                    {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière'],['vertical-lg','Verticale G'],['vertical-md','Verticale M']] as const).map(([s, label]) => (
                       <button key={s} type="button" onClick={() => updateCard(card._id, 'size', s)}
                         className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                         {label}
@@ -3296,7 +3296,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner-md' | 'banner'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
+  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
   const INFO_FONT_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
@@ -4350,7 +4350,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     )}
                     <div className="space-y-2">
                       {infoCards.map((card, cardIdx) => (
-                        <div key={card._id} className={`flex gap-2 items-start bg-card border border-border rounded-xl p-3 ${card.size === 'banner' || card.size === 'banner-md' ? 'flex-col' : ''}`}>
+                        <div key={card._id} className={`flex gap-2 items-start bg-card border border-border rounded-xl p-3 ${card.size === 'banner' || card.size === 'banner-md' || card.size === 'vertical-lg' || card.size === 'vertical-md' ? 'flex-col' : ''}`}>
                           <div className="flex flex-col gap-0.5 flex-shrink-0 self-center">
                             <button type="button" onClick={() => moveInfoCard(card._id, 'up')} disabled={cardIdx === 0}
                               className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
@@ -4361,7 +4361,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                               <ChevronDown className="w-4 h-4" />
                             </button>
                           </div>
-                          {card.size === 'banner' && (
+                          {(card.size === 'banner' || card.size === 'banner-md' || card.size === 'vertical-lg' || card.size === 'vertical-md') && (
                             <div className="w-full">
                               <div className="relative w-full h-28 rounded-lg overflow-hidden border border-dashed border-border bg-muted/40 flex items-center justify-center cursor-pointer group"
                                 onClick={() => { setUploadingBannerImageId(card._id); bannerImageUploadRef.current?.click(); }}>
@@ -4372,6 +4372,12 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                   <span className="text-white text-xs font-medium flex items-center gap-1"><Upload className="w-3.5 h-3.5" />Changer</span>
                                 </div>
                               </div>
+                              {card.image && (
+                                <button type="button" onClick={() => updateInfoCard(card._id, 'image', '')}
+                                  className="mt-1 text-xs text-muted-foreground hover:text-destructive transition-colors focus:outline-none">
+                                  Supprimer la photo
+                                </button>
+                              )}
                             </div>
                           )}
                           <div className="flex-1 min-w-0 space-y-1.5">
@@ -4539,7 +4545,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                               </div>
                             )}
                             {(() => {
-                              const maxLen = card.size === 'sm' ? 80 : card.size === 'lg' ? 200 : 400;
+                              const maxLen = card.size === 'sm' ? 80 : card.size === 'lg' ? 200 : 400; // banner/banner-md/vertical-lg/vertical-md all get 400
                               const len = card.text?.length ?? 0;
                               const nearLimit = len >= maxLen * 0.75;
                               return (
@@ -4560,7 +4566,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                             <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center">
                               {/* Compacte / Grande / Bannière */}
                               <div className="flex gap-1">
-                                {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière']] as const).map(([s, label]) => (
+                                {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière'],['vertical-lg','Verticale G'],['vertical-md','Verticale M']] as const).map(([s, label]) => (
                                   <button key={s} type="button"
                                     onClick={() => updateInfoCard(card._id, 'size', s)}
                                     className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>

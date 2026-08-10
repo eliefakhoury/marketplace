@@ -118,6 +118,26 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
             );
           }
           const card = grp.card;
+          if (card.size === 'vertical-lg' || card.size === 'vertical-md') {
+            const imgH = card.size === 'vertical-lg' ? 320 : 200;
+            return (
+              <div key={gi}>
+                {(card.title || card.icon) && (
+                  <div className={`flex items-center ${_h2JustCls} gap-3 mb-4`}>
+                    {card.icon && <div className={`rounded-xl ${_H2C} flex-shrink-0`} style={_H2S}>{renderWhyIcon(card.icon, _H2I)}</div>}
+                    {card.title && <h2 className={`text-xl tracking-wide ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
+                  </div>
+                )}
+                <div className="bg-card border border-border rounded-2xl overflow-hidden">
+                  {card.image && <div className="relative w-full" style={{ height: imgH }}><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
+                  <div className="flex flex-col justify-center p-6">
+                    {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
+                    {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                  </div>
+                </div>
+              </div>
+            );
+          }
           if (card.size === 'banner-md') {
             return (
               <div key={gi}>
@@ -1306,6 +1326,21 @@ export default function DealerPage() {
                   );
                 }
                 const card = grp.card;
+                if (card.size === 'vertical-lg' || card.size === 'vertical-md') {
+                  const imgH = card.size === 'vertical-lg' ? 320 : 200;
+                  return (
+                    <div key={gi}>
+                      {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
+                      <div className="bg-card border border-border rounded-2xl overflow-hidden">
+                        {card.image && <div className="relative w-full" style={{ height: imgH }}><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
+                        <div className="flex flex-col justify-center p-6">
+                          {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
+                          {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
                 if (card.size === 'banner-md') {
                   return (
                     <div key={gi}>
