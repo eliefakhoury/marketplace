@@ -1589,7 +1589,7 @@ export default function DealerPage() {
         {/* ── Custom pages ── */}
         {(customPages as any[]).map(p => tab === p.slug && (
           <div key={p.id} className="max-w-none text-foreground">
-            {(() => { let tb = true, tc = false; try { const c = JSON.parse(p.content || '{}'); tb = c.titleBold ?? true; tc = c.titleCaps ?? false; } catch {} return <h2 className={`text-xl mb-6 tracking-wide text-center ${tb ? 'font-bold' : 'font-normal'} ${tc ? 'uppercase' : ''}`}>{p.title}</h2>; })()}
+            {(() => { let tb = true, tc = false, isInfo = false; try { const c = JSON.parse(p.content || '{}'); tb = c.titleBold ?? true; tc = c.titleCaps ?? false; isInfo = c.__infoPage === true; } catch {} return isInfo ? null : <h2 className={`text-xl mb-6 tracking-wide text-center ${tb ? 'font-bold' : 'font-normal'} ${tc ? 'uppercase' : ''}`}>{p.title}</h2>; })()}
             <InfoPageBlocks content={p.content ?? null} />
           </div>
         ))}
