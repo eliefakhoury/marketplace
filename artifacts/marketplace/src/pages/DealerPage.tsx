@@ -1109,9 +1109,6 @@ export default function DealerPage() {
                       }
                       return (
                         <div key={gi} className="space-y-4">
-                          <h2 className="text-2xl font-bold pb-3 border-b-2 border-foreground/20 uppercase tracking-widest text-center">
-                            {(disp.infoCardsTitle as string | undefined) || 'Nos avantages'}
-                          </h2>
                           {smGroups.map((group, gIdx) => (
                             <div key={gIdx} className="space-y-3">
                               {group.h2 && (

@@ -3517,15 +3517,6 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                         <Plus className="w-3.5 h-3.5" />Ajouter une fiche
                       </button>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
-                      <Input
-                        value={infoCardsTitle}
-                        onChange={e => setInfoCardsTitle(e.target.value)}
-                        placeholder="Titre de la section (ex : Nos avantages)"
-                        className="text-sm h-8 flex-1"
-                      />
-                    </div>
                     {infoCards.length === 0 && (
                       <p className="text-xs text-muted-foreground italic">Aucune fiche. Cliquez sur « Ajouter une fiche » pour en créer une.</p>
                     )}
