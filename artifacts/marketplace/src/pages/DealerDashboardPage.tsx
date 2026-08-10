@@ -2084,12 +2084,36 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         descriptionSize:      '',
         descriptionTitleSize: '',
       });
+      // Save dealer displayOptions
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
       qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+
+      // Reset per-card typography on every custom page
+      try {
+        const pages = await customFetch<any[]>('/api/dealers/my/pages');
+        await Promise.all(
+          (pages || []).map(async (page: any) => {
+            let parsed: any = null;
+            try { parsed = JSON.parse(page.content || '{}'); } catch {}
+            if (!parsed?.__infoPage || !Array.isArray(parsed.infoCards)) return;
+            const updatedContent = JSON.stringify({
+              ...parsed,
+              infoCards: resetCards(parsed.infoCards),
+            });
+            await customFetch(`/api/dealers/my/pages/${page.id}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ content: updatedContent }),
+            });
+          })
+        );
+        qc.invalidateQueries({ queryKey: ['myDealerPages'] });
+        qc.invalidateQueries({ queryKey: ['dealerCustomPages', dealerId] });
+      } catch { /* non-fatal — CSS injection already overrides per-card sizes */ }
+
       toast({ title: 'Typographie enregistrée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     finally { setSaving(false); }
