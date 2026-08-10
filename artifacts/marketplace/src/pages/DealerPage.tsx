@@ -1022,19 +1022,21 @@ export default function DealerPage() {
           <div className="bg-card border-b border-border overflow-hidden py-6">
             <style>{`
               @keyframes dealer-marquee {
-                0%   { transform: translateX(0); }
-                100% { transform: translateX(-50%); }
+                from { transform: translateX(0); }
+                to   { transform: translateX(-50%); }
               }
-              .dealer-marquee-track {
+              .dealer-marquee-inner {
+                display: flex;
+                width: max-content;
                 animation: dealer-marquee ${speed}s linear infinite;
               }
-              .dealer-marquee-track:hover { animation-play-state: paused; }
+              .dealer-marquee-inner:hover { animation-play-state: paused; }
             `}</style>
-            <div className="flex">
-              <div className="dealer-marquee-track flex items-center gap-10 whitespace-nowrap">
+            <div className="overflow-hidden">
+              <div className="dealer-marquee-inner items-center">
                 {doubled.map((url, i) => (
-                  <div key={i} className={`inline-flex items-center justify-center flex-shrink-0 ${sizeLg ? 'h-20 w-36' : 'h-12 w-24'}`}>
-                    <img src={url} alt="" className="max-h-full max-w-full object-contain opacity-70 hover:opacity-100 transition-opacity" />
+                  <div key={i} className={`flex-shrink-0 flex items-center justify-center px-6 ${sizeLg ? 'h-20 w-36' : 'h-12 w-24'}`}>
+                    <img src={url} alt="" className="max-h-full max-w-full object-contain opacity-70 hover:opacity-100 transition-opacity" draggable={false} />
                   </div>
                 ))}
               </div>
