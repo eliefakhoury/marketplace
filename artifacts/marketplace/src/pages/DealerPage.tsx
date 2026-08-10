@@ -72,10 +72,13 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
       }
     }
 
-    return (
-      <div className="space-y-8">
-        {hasCards && cardGroups.map((grp, gi) => {
-          if (grp.kind === 'divider') return <hr key={gi} className="border-t border-border" />;
+    // Split card groups into sections at dividers for alternating backgrounds
+    const _sections: any[][] = [[]];
+    for (const _g of cardGroups) {
+      if (_g.kind === 'divider') _sections.push([]);
+      else _sections[_sections.length - 1].push(_g);
+    }
+    const _renderGrp = (grp: any, gi: number): React.ReactNode => {
           if (grp.kind === 'sm-grid') {
             type SmGroup = { h2: string | null; cards: any[] };
             const smGroups: SmGroup[] = [];
@@ -161,7 +164,16 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
               </div>
             </div>
           );
-        })}
+    };
+    return (
+      <div>
+        {hasCards && _sections.map((sec, si) =>
+          sec.length === 0 ? null : (
+            <div key={si} className={si % 2 === 1 ? '-mx-4 sm:-mx-6 px-4 sm:px-6 py-10 bg-muted/50' : si > 0 ? 'pt-10' : ''}>
+              <div className="space-y-8">{sec.map(_renderGrp)}</div>
+            </div>
+          )
+        )}
         {!parsed.descTitle && !hasDesc && !hasCards && (
           <p className="text-sm text-muted-foreground italic">Aucun contenu pour le moment.</p>
         )}
@@ -1213,6 +1225,13 @@ export default function DealerPage() {
                 }
               }
 
+              // Split into sections at dividers for alternating section backgrounds
+              const _aprSec: any[][] = [[]];
+              for (const _g of cardGroups) {
+                if (_g.kind === 'divider') _aprSec.push([]);
+                else _aprSec[_aprSec.length - 1].push(_g);
+              }
+
               // Shared YouTube embed helper
               const getYtEmbed = (rawUrl: string) => {
                 try {
@@ -1228,6 +1247,83 @@ export default function DealerPage() {
                 return null;
               };
 
+              const _renderAprGrp = (grp: any, gi: number): React.ReactNode => {
+                if (grp.kind === 'sm-grid') {
+                  type SmGroup = { h2: string | null; cards: any[] };
+                  const smGroups: SmGroup[] = [];
+                  for (const c of grp.cards as any[]) {
+                    const h2 = (c.subtitle as string) || null;
+                    if (h2 || smGroups.length === 0) smGroups.push({ h2, cards: [c] });
+                    else smGroups[smGroups.length - 1].cards.push(c);
+                  }
+                  return (
+                    <div key={gi} className="space-y-4">
+                      {smGroups.map((group, gIdx) => (
+                        <div key={gIdx} className="space-y-3">
+                          {group.h2 && (
+                            <h2 className={`text-lg tracking-wide text-center ${group.cards[0]?.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${group.cards[0]?.subtitleCaps !== false ? 'uppercase' : ''}`}>{group.h2}</h2>
+                          )}
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                            {group.cards.map((card: any, i: number) => (
+                              <div key={i} className="bg-card border border-border rounded-2xl p-4 flex items-start gap-3">
+                                <div className={`rounded-xl ${icoH2Cls}`} style={{ ...icoH2BoxStyle, marginTop: '0.125rem' }}>
+                                  {renderWhyIcon(card.icon, icoH2IcnCls)}
+                                </div>
+                                <div className="min-w-0">
+                                  {card.title && <h3 className={`${card.titleSize ? `text-${card.titleSize}` : ''} leading-snug text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h3>}
+                                  {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                }
+                const card = grp.card;
+                if (card.size === 'banner-md') {
+                  return (
+                    <div key={gi}>
+                      {card.title && <h2 className={`text-xl mb-4 tracking-wide text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
+                      <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '280px' }}>
+                        {card.image && (<div className="w-2/5 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>)}
+                        <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-3/5' : 'w-full'}`}>
+                          {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
+                          {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+                if (card.size === 'banner') {
+                  return (
+                    <div key={gi}>
+                      {card.title && <h2 className={`text-xl mb-4 tracking-wide text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
+                      <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '520px' }}>
+                        {card.image && (<div className="w-1/2 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>)}
+                        <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
+                          {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
+                          {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+                // lg
+                return (
+                  <div key={gi}>
+                    {card.title && <h2 className={`text-xl mb-4 tracking-wide text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
+                    <div className="bg-card border border-border rounded-2xl p-5 flex items-start gap-4">
+                      <div className={`rounded-xl ${icoH2Cls}`} style={icoH2BoxStyle}>{renderWhyIcon(card.icon, icoH2IcnCls)}</div>
+                      <div>
+                        {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
+                        {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                      </div>
+                    </div>
+                  </div>
+                );
+              };
               return (
                 <>
                   {/* ── Description ── */}
@@ -1291,95 +1387,13 @@ export default function DealerPage() {
                   })()}
 
                   {/* ── Info cards ── */}
-                  {hasCards && cardGroups.map((grp, gi) => {
-                    if (grp.kind === 'divider') return <hr key={gi} className="border-t border-border" />;
-                    if (grp.kind === 'sm-grid') {
-                      // Group cards by H2 sub-header (card.subtitle starts a new sub-section)
-                      type SmGroup = { h2: string | null; cards: any[] };
-                      const smGroups: SmGroup[] = [];
-                      for (const c of grp.cards as any[]) {
-                        const h2 = (c.subtitle as string) || null;
-                        if (h2 || smGroups.length === 0) smGroups.push({ h2, cards: [c] });
-                        else smGroups[smGroups.length - 1].cards.push(c);
-                      }
-                      return (
-                        <div key={gi} className="space-y-4">
-                          {smGroups.map((group, gIdx) => (
-                            <div key={gIdx} className="space-y-3">
-                              {group.h2 && (
-                                <h2 className={`text-lg tracking-wide text-center ${group.cards[0]?.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${group.cards[0]?.subtitleCaps !== false ? 'uppercase' : ''}`}>{group.h2}</h2>
-                              )}
-                              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                                {group.cards.map((card: any, i: number) => (
-                                  <div key={i} className="bg-card border border-border rounded-2xl p-4 flex items-start gap-3">
-                                    <div className={`rounded-xl ${icoH2Cls}`} style={{ ...icoH2BoxStyle, marginTop: '0.125rem' }}>
-                                      {renderWhyIcon(card.icon, icoH2IcnCls)}
-                                    </div>
-                                    <div className="min-w-0">
-                                      {card.title && <h3 className={`${card.titleSize ? `text-${card.titleSize}` : ''} leading-snug text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h3>}
-                                      {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      );
-                    }
-                    const card = grp.card;
-                    if (card.size === 'banner-md') {
-                      return (
-                        <div key={gi}>
-                          {card.title && <h2 className={`text-xl mb-4 tracking-wide text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
-                          <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '280px' }}>
-                            {card.image && (
-                              <div className="w-2/5 flex-shrink-0 relative">
-                                <img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" />
-                              </div>
-                            )}
-                            <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-3/5' : 'w-full'}`}>
-                              {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
-                              {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    }
-                    if (card.size === 'banner') {
-                      return (
-                        <div key={gi}>
-                          {card.title && <h2 className={`text-xl mb-4 tracking-wide text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
-                          <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '520px' }}>
-                            {card.image && (
-                              <div className="w-1/2 flex-shrink-0 relative">
-                                <img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" />
-                              </div>
-                            )}
-                            <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
-                              {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
-                              {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    }
-                    // lg
-                    return (
-                      <div key={gi}>
-                        {card.title && <h2 className={`text-xl mb-4 tracking-wide text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
-                        <div className="bg-card border border-border rounded-2xl p-5 flex items-start gap-4">
-                          <div className={`rounded-xl ${icoH2Cls}`} style={icoH2BoxStyle}>
-                            {renderWhyIcon(card.icon, icoH2IcnCls)}
-                          </div>
-                          <div>
-                            {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
-                            {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
-                          </div>
-                        </div>
+                  {hasCards && _aprSec.map((sec, si) =>
+                    sec.length === 0 ? null : (
+                      <div key={si} className={si % 2 === 1 ? '-mx-4 sm:-mx-6 px-4 sm:px-6 py-10 bg-muted/50' : si > 0 ? 'pt-10' : ''}>
+                        <div className="space-y-8">{sec.map(_renderAprGrp)}</div>
                       </div>
-                    );
-                  })}
+                    )
+                  )}
                 </>
               );
             })()}
