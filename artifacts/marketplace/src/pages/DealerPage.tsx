@@ -774,14 +774,69 @@ export default function DealerPage() {
 
       {/* ── Cover — excluded from global typography via data-dealer-hero ── */}
       <div data-dealer-hero className="relative">
-        {/* Top banner overlay — always rendered; colour + opacity set in Espace Pro → Logo & Thème */}
-        <div
-          className="absolute inset-x-0 top-0 h-16 z-30 pointer-events-none"
-          style={{
-            backgroundColor: (disp.bannerColor as string | undefined) ?? brandPrimary ?? '#0f172a',
-            opacity: typeof disp.bannerOpacity === 'number' ? disp.bannerOpacity : 0.75,
-          }}
-        />
+        {/* ── Top banner nav — logo + menu, overlaid on the cover photo ── */}
+        {(() => {
+          const bannerHex = (disp.bannerColor as string | undefined) ?? brandPrimary ?? '#0f172a';
+          const bannerAlpha = typeof disp.bannerOpacity === 'number' ? disp.bannerOpacity : 0.75;
+          // Convert hex to rgba so only background has opacity — logo/text stay crisp
+          const hexToRgba = (hex: string, a: number) => {
+            const h = hex.replace('#', '');
+            const r = parseInt(h.length === 3 ? h[0]+h[0] : h.slice(0,2), 16);
+            const g = parseInt(h.length === 3 ? h[1]+h[1] : h.slice(2,4), 16);
+            const b = parseInt(h.length === 3 ? h[2]+h[2] : h.slice(4,6), 16);
+            return `rgba(${r},${g},${b},${a})`;
+          };
+          const bgRgba = hexToRgba(bannerHex, bannerAlpha);
+          // Decide text contrast based on perceived luminance of the base hex
+          const hexBrightness = (hex: string) => {
+            const h = hex.replace('#','');
+            const r = parseInt(h.slice(0,2)||'0f', 16);
+            const g = parseInt(h.slice(2,4)||'0f', 16);
+            const b = parseInt(h.slice(4,6)||'0f', 16);
+            return (r*299 + g*587 + b*114) / 1000;
+          };
+          const isDark = hexBrightness(bannerHex) < 160;
+          const textCls  = isDark ? 'text-white'      : 'text-gray-900';
+          const mutedCls = isDark ? 'text-white/65'   : 'text-gray-600';
+          const hoverCls = isDark ? 'hover:text-white hover:bg-white/15' : 'hover:text-gray-900 hover:bg-black/10';
+          const activeCls= isDark ? 'bg-white/20 text-white font-semibold' : 'bg-black/15 text-gray-900 font-semibold';
+          return (
+            <div
+              className="absolute inset-x-0 top-0 h-16 z-30 flex items-center px-4 sm:px-8 gap-4"
+              style={{ backgroundColor: bgRgba }}
+            >
+              {/* Logo + name */}
+              <div className="flex items-center gap-2.5 flex-shrink-0">
+                {d.logoUrl
+                  ? <img src={d.logoUrl} alt={d.name} className="h-9 w-9 rounded-lg object-cover bg-white/10 flex-shrink-0" />
+                  : <div className={`h-9 w-9 rounded-lg flex items-center justify-center text-xs font-bold flex-shrink-0 ${isDark ? 'bg-white/20 text-white' : 'bg-black/15 text-gray-900'}`}>
+                      {d.name?.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0,2)}
+                    </div>
+                }
+                <span className={`font-bold text-sm leading-tight hidden md:block ${textCls}`}>{d.name}</span>
+              </div>
+
+              {/* Spacer */}
+              <div className="flex-1" />
+
+              {/* Tab links */}
+              <nav className="flex items-center gap-0.5 overflow-x-auto scrollbar-none">
+                {TABS.map(({ id, label }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setTab(id)}
+                    className={`px-3 py-1.5 rounded-lg text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0 ${
+                      tab === id ? activeCls : `${mutedCls} ${hoverCls}`
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </nav>
+            </div>
+          );
+        })()}
         <CoverCarousel
           photos={
             d.coverPhotos?.length > 0
