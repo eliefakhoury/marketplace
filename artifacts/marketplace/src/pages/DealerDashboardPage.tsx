@@ -198,10 +198,17 @@ function BrandLogoCarouselManager({
     toast({ title: 'Logo supprimé ✓' });
   };
 
+  const logoSize: string = parsed.brandLogoSize ?? 'sm';
+
   const SPEEDS = [
     { value: 15, label: 'Rapide' },
     { value: 30, label: 'Moyen' },
     { value: 50, label: 'Lent' },
+  ];
+
+  const SIZES = [
+    { value: 'sm', label: 'Petit' },
+    { value: 'lg', label: 'Grand' },
   ];
 
   return (
@@ -230,15 +237,28 @@ function BrandLogoCarouselManager({
       </button>
       <input ref={inputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFiles} />
 
-      <div className="pt-3 border-t border-border">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Vitesse du défilement</p>
-        <div className="flex items-center gap-2">
-          {SPEEDS.map(({ value, label }) => (
-            <button key={value} type="button" onClick={() => saveOpts({ brandCarouselSpeed: value })}
-              className={`px-4 py-1.5 rounded-lg border text-sm transition-colors focus:outline-none ${speed === value ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
-              {label}
-            </button>
-          ))}
+      <div className="pt-3 border-t border-border flex flex-col gap-4">
+        <div>
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Taille des logos</p>
+          <div className="flex items-center gap-2">
+            {SIZES.map(({ value, label }) => (
+              <button key={value} type="button" onClick={() => saveOpts({ brandLogoSize: value })}
+                className={`px-4 py-1.5 rounded-lg border text-sm transition-colors focus:outline-none ${logoSize === value ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Vitesse du défilement</p>
+          <div className="flex items-center gap-2">
+            {SPEEDS.map(({ value, label }) => (
+              <button key={value} type="button" onClick={() => saveOpts({ brandCarouselSpeed: value })}
+                className={`px-4 py-1.5 rounded-lg border text-sm transition-colors focus:outline-none ${speed === value ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </div>
