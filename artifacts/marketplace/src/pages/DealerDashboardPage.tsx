@@ -2057,6 +2057,12 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
     setSaving(true);
     try {
       const current = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+
+      // Reset all per-section size overrides so global settings govern everything.
+      // Individual sections can re-override afterwards; the next global save resets again.
+      const resetCards = (arr: any[]) =>
+        (arr || []).map((c: any) => ({ ...c, titleSize: '', textSize: '' }));
+
       const newOpts = JSON.stringify({
         ...current,
         h2Color:         h2Color   || undefined,
@@ -2070,6 +2076,13 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         // legacy keys cleared — per-heading keys take over
         globalTitleColor: undefined,
         globalTitleSize:  undefined,
+        // reset per-section overrides
+        infoCards:            resetCards(current.infoCards),
+        whyTitleStyle:        { ...(current.whyTitleStyle || {}), size: '' },
+        whyTextStyle:         { ...(current.whyTextStyle  || {}), size: '' },
+        whyParaStyle:         { ...(current.whyParaStyle  || {}), size: '' },
+        descriptionSize:      '',
+        descriptionTitleSize: '',
       });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
