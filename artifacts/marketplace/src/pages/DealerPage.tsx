@@ -58,11 +58,13 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
     const hasCards = !!(parsed.infoCards && parsed.infoCards.length > 0);
 
     // Build card groups for info cards rendering
-    const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'single'; card: any }> = [];
+    const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
     if (hasCards) {
       let ci = 0; const allCards: any[] = parsed.infoCards;
       while (ci < allCards.length) {
-        if (allCards[ci].size === 'sm') {
+        if (allCards[ci].size === 'divider') {
+          cardGroups.push({ kind: 'divider' }); ci++;
+        } else if (allCards[ci].size === 'sm') {
           const grp: any[] = [];
           while (ci < allCards.length && allCards[ci].size === 'sm') { grp.push(allCards[ci]); ci++; }
           cardGroups.push({ kind: 'sm-grid', cards: grp });
@@ -73,6 +75,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
     return (
       <div className="space-y-8">
         {hasCards && cardGroups.map((grp, gi) => {
+          if (grp.kind === 'divider') return <hr key={gi} className="border-t border-border" />;
           if (grp.kind === 'sm-grid') {
             type SmGroup = { h2: string | null; cards: any[] };
             const smGroups: SmGroup[] = [];
@@ -1192,13 +1195,15 @@ export default function DealerPage() {
               const hasVideo = !!(disp.promoVideoUrl && disp.showPromoVideo !== false);
               const hasCards = !!(disp.infoCards && (disp.infoCards as any[]).length > 0);
 
-              // Build card groups: consecutive sm → grid, lg/banner → individual
-              const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'single'; card: any }> = [];
+              // Build card groups: consecutive sm → grid, lg/banner → individual, divider → break
+              const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
               if (hasCards) {
                 let ci = 0;
                 const allCards: any[] = disp.infoCards as any[];
                 while (ci < allCards.length) {
-                  if (allCards[ci].size === 'sm') {
+                  if (allCards[ci].size === 'divider') {
+                    cardGroups.push({ kind: 'divider' }); ci++;
+                  } else if (allCards[ci].size === 'sm') {
                     const grp: any[] = [];
                     while (ci < allCards.length && allCards[ci].size === 'sm') { grp.push(allCards[ci]); ci++; }
                     cardGroups.push({ kind: 'sm-grid', cards: grp });
@@ -1287,6 +1292,7 @@ export default function DealerPage() {
 
                   {/* ── Info cards ── */}
                   {hasCards && cardGroups.map((grp, gi) => {
+                    if (grp.kind === 'divider') return <hr key={gi} className="border-t border-border" />;
                     if (grp.kind === 'sm-grid') {
                       // Group cards by H2 sub-header (card.subtitle starts a new sub-section)
                       type SmGroup = { h2: string | null; cards: any[] };

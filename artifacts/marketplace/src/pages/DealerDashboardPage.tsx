@@ -2567,7 +2567,7 @@ function InfoPageBlockEditor({
   const [descFont, setDescFont] = useState<string>(parsed.descFont ?? '');
 
   // Info cards
-  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner-md' | 'banner'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
+  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'divider'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
   const [cards, setCards] = useState<PageInfoCard[]>(() =>
     (parsed.infoCards ?? []).map((x: any, i: number) => ({ ...x, _id: i }))
   );
@@ -2601,7 +2601,8 @@ function InfoPageBlockEditor({
     }
   }, [displayOptions, primaryColor]);
 
-  const addCard = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', size: 'lg', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
+  const addCard    = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', size: 'lg',      titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
+  const addDivider = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '',     subtitleIcon: '', title: '', subtitle: '', text: '', size: 'divider', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
   const updateCard = (id: number, field: string, value: string | boolean) => setCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
   const removeCard = (id: number) => setCards(prev => prev.filter(c => c._id !== id));
   const moveCard = (id: number, dir: 'up' | 'down') => setCards(prev => {
@@ -2691,13 +2692,46 @@ function InfoPageBlockEditor({
           <p className="text-sm font-medium flex items-center gap-2">
             <LayoutDashboard className="w-4 h-4 text-muted-foreground" />Fiches informatives
           </p>
-          <button type="button" onClick={addCard}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
-            <Plus className="w-3.5 h-3.5" />Ajouter une fiche
-          </button>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={addCard}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+              <Plus className="w-3.5 h-3.5" />Ajouter une fiche
+            </button>
+            <button type="button" onClick={addDivider}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none"
+              title="Insérer un séparateur de section">
+              <span className="text-sm leading-none font-bold tracking-widest select-none">—</span>Séparateur
+            </button>
+          </div>
         </div>
         <div className="space-y-2">
-          {cards.map((card, cardIdx) => (
+          {cards.map((card, cardIdx) => {
+            if (card.size === 'divider') {
+              return (
+                <div key={card._id} className="flex items-center gap-2 px-3 py-2.5 border border-dashed border-border/60 rounded-xl bg-muted/20">
+                  <div className="flex flex-col gap-0.5 flex-shrink-0">
+                    <button type="button" onClick={() => moveCard(card._id, 'up')} disabled={cardIdx === 0}
+                      className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
+                      <ChevronUp className="w-4 h-4" />
+                    </button>
+                    <button type="button" onClick={() => moveCard(card._id, 'down')} disabled={cardIdx === cards.length - 1}
+                      className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
+                      <ChevronDown className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="flex-1 flex items-center gap-3 mx-1">
+                    <div className="flex-1 h-px bg-border/50" />
+                    <span className="text-xs text-muted-foreground shrink-0 select-none">Séparateur de section</span>
+                    <div className="flex-1 h-px bg-border/50" />
+                  </div>
+                  <button type="button" onClick={() => removeCard(card._id)}
+                    className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus:outline-none transition-colors">
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              );
+            }
+            return (
             <div key={card._id} className={`flex gap-2 items-start bg-card border border-border rounded-xl p-3 ${card.size === 'banner' || card.size === 'banner-md' ? 'flex-col' : ''}`}>
               <div className="flex flex-col gap-0.5 flex-shrink-0 self-center">
                 <button type="button" onClick={() => moveCard(card._id, 'up')} disabled={cardIdx === 0}
@@ -2948,7 +2982,8 @@ function InfoPageBlockEditor({
                 <Trash2 className="w-4 h-4" />
               </button>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
