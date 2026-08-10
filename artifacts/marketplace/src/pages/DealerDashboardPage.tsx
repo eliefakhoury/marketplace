@@ -2459,7 +2459,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [descriptionSubtitle, setDescriptionSubtitle] = useState<string>(currentDispOpts.descriptionSubtitle ?? '');
   const [descriptionTitleSize, setDescriptionTitleSize] = useState<string>((currentDispOpts.descriptionTitleSize === 'sm' ? '' : currentDispOpts.descriptionTitleSize) ?? '');
   const [descriptionTitleFont, setDescriptionTitleFont] = useState<string>(currentDispOpts.descriptionTitleFont ?? '');
-  const [descriptionSize, setDescriptionSize] = useState<string>((currentDispOpts.descriptionSize === 'base' ? '' : currentDispOpts.descriptionSize) ?? '');
+  const [descriptionSize, setDescriptionSize] = useState<string>((currentDispOpts.descriptionSize === 'base' || currentDispOpts.descriptionSize === 'sm' ? '' : currentDispOpts.descriptionSize) ?? '');
   const [descriptionFont, setDescriptionFont] = useState<string>(currentDispOpts.descriptionFont ?? '');
   const [savingAbout, setSavingAbout] = useState(false);
   const DESCRIPTION_SIZES = [
