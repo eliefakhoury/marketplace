@@ -47,7 +47,7 @@ export default function LoginPage() {
         toast({ title: "Code envoyé", description: "Vérifiez votre WhatsApp ou SMS" });
       },
       onError: (err: any) => {
-        toast({ title: "Erreur", description: err?.response?.data?.error || "Impossible d'envoyer le code", variant: "destructive" });
+        toast({ title: "Erreur", description: err?.data?.error || err?.message || "Impossible d'envoyer le code", variant: "destructive" });
       }
     });
   };
