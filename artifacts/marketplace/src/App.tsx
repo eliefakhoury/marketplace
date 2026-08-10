@@ -24,6 +24,7 @@ import AccountPage from '@/pages/AccountPage';
 import ListingsPage from '@/pages/ListingsPage';
 import ListingDetailPage from '@/pages/ListingDetailPage';
 import DealersPage from '@/pages/DealersPage';
+import DealerProfilePage from '@/pages/DealerProfilePage';
 import DealerPage from '@/pages/DealerPage';
 import DealerRegisterPage from '@/pages/DealerRegisterPage';
 import DealerDashboardPage from '@/pages/DealerDashboardPage';
@@ -54,7 +55,8 @@ function Router() {
       <Route path="/listings/:id" component={ListingDetailPage} />
       <Route path="/dealers" component={DealersPage} />
       <Route path="/dealers/:dealerId/annonces/:listingId" component={DealerListingDetailPage} />
-      <Route path="/dealers/:id" component={DealerPage} />
+      <Route path="/dealers/:id/storefront" component={DealerPage} />
+      <Route path="/dealers/:id" component={DealerProfilePage} />
       <Route path="/dealer/register" component={() => <ProtectedRoute><DealerRegisterPage /></ProtectedRoute>} />
       <Route path="/dealer/dashboard" component={() => <ProtectedRoute><DealerDashboardPage /></ProtectedRoute>} />
       <Route path="/dealer/marketplace" component={() => <ProtectedRoute><DealerMarketplacePage /></ProtectedRoute>} />
