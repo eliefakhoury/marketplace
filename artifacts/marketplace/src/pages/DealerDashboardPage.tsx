@@ -1606,7 +1606,17 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
 
+  // Local state for custom pickers
+  const [customBg, setCustomBg] = React.useState(iconBgColor && iconBgColor !== 'accent' ? iconBgColor : '#f0f0ef');
+  const [customFg, setCustomFg] = React.useState(iconFgColor || '#888888');
+  React.useEffect(() => {
+    if (iconBgColor && iconBgColor !== 'accent') setCustomBg(iconBgColor);
+    else if (!iconBgColor) setCustomBg('#f0f0ef');
+  }, [iconBgColor]);
+  React.useEffect(() => { if (iconFgColor) setCustomFg(iconFgColor); }, [iconFgColor]);
+
   const activePair = (p: typeof PAIRS[0]) => iconBgColor === p.bg && iconFgColor === p.fg;
+  const isCustomActive = !PAIRS.some(activePair);
 
   return (
     <div className="space-y-4">
@@ -1631,6 +1641,45 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
               </button>
             );
           })}
+        </div>
+      </div>
+
+      {/* Custom combination */}
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Personnalisé</p>
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-1.5">
+            <label className="text-xs text-muted-foreground">Fond</label>
+            <input type="color" value={customBg}
+              onChange={e => setCustomBg(e.target.value)}
+              onBlur={e => save({ iconBgColor: e.target.value, iconFgColor: customFg, iconSizeH2, iconSizeH3 })}
+              className="w-8 h-8 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
+            <input type="text" value={customBg}
+              onChange={e => setCustomBg(e.target.value)}
+              onBlur={e => { if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) save({ iconBgColor: e.target.value, iconFgColor: customFg, iconSizeH2, iconSizeH3 }); }}
+              className="w-20 text-xs rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <label className="text-xs text-muted-foreground">Icône</label>
+            <input type="color" value={customFg}
+              onChange={e => setCustomFg(e.target.value)}
+              onBlur={e => save({ iconBgColor: customBg, iconFgColor: e.target.value, iconSizeH2, iconSizeH3 })}
+              className="w-8 h-8 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
+            <input type="text" value={customFg}
+              onChange={e => setCustomFg(e.target.value)}
+              onBlur={e => { if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) save({ iconBgColor: customBg, iconFgColor: e.target.value, iconSizeH2, iconSizeH3 }); }}
+              className="w-20 text-xs rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
+          </div>
+          {/* Live preview */}
+          <div className={`w-9 h-9 rounded-xl flex items-center justify-center border-2 transition-all ${isCustomActive ? 'border-accent ring-2 ring-accent/25' : 'border-border'}`}
+            style={{ backgroundColor: customBg }}>
+            <Star className="w-4 h-4" style={{ color: customFg }} />
+          </div>
+          <button type="button"
+            onClick={() => save({ iconBgColor: customBg, iconFgColor: customFg, iconSizeH2, iconSizeH3 })}
+            className="px-3 py-1.5 rounded-lg text-xs font-medium bg-accent text-accent-foreground focus:outline-none hover:opacity-90 transition-opacity">
+            Appliquer
+          </button>
         </div>
       </div>
 
