@@ -452,6 +452,21 @@ export default function DealerPage() {
   const { data: dealer, isLoading: dealerLoading, isError: dealerError } = useGetDealer(dealerId);
   const { data: listings, isLoading: listingsLoading, isError: listingsError } = useGetDealerListings(dealerId, { limit: 50 } as any);
   const { data: stats } = useGetDealerStats(dealerId, { query: { enabled: !!dealerId } });
+
+  // Listen for dashboard display-option saves (cross-iframe via BroadcastChannel)
+  useEffect(() => {
+    if (!dealerId) return;
+    let ch: BroadcastChannel | null = null;
+    try {
+      ch = new BroadcastChannel('dealer-display-options');
+      ch.onmessage = (e: MessageEvent) => {
+        if (e.data?.dealerId === dealerId) {
+          qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+        }
+      };
+    } catch { /* BroadcastChannel not supported */ }
+    return () => { try { ch?.close(); } catch {} };
+  }, [dealerId, qc]);
   const { data: customPages = [] } = useQuery<any[]>({
     queryKey: ['dealerCustomPages', dealerId],
     queryFn: () => customFetch<any[]>(`/api/dealers/${dealerId}/pages`),

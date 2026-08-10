@@ -1618,6 +1618,7 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       if (showToast) toast({ title: 'Icônes enregistrées ✓' });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId }); } catch {}
     } catch (err) {
       console.error('[IconStyleSection] save failed:', err);
       toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' });
@@ -2184,6 +2185,7 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
       } catch { /* non-fatal — CSS injection already overrides per-card sizes */ }
 
       toast({ title: 'Typographie enregistrée ✓' });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId }); } catch {}
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     finally { setSaving(false); }
   };
