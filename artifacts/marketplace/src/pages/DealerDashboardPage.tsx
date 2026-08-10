@@ -1562,6 +1562,109 @@ const BUTTON_SHAPES = [
   { value: 'arrow-modern', label: '↗ Moderne',kind: 'modern', radius: '9999px'   },
 ] as const;
 
+function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
+  dealerId: number;
+  displayOptions?: string | null;
+  primaryColor?: string | null;
+}) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+
+  const parsed = React.useMemo(() => {
+    try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; }
+  }, [displayOptions]);
+
+  const iconBgColor: string = parsed.iconBgColor ?? '';
+  const iconFgColor: string = parsed.iconFgColor ?? '';
+  const iconSizeH2:  string = parsed.iconSizeH2  ?? 'md';
+  const iconSizeH3:  string = parsed.iconSizeH3  ?? 'md';
+  const pc = primaryColor || '#2563eb';
+
+  const PAIRS = [
+    { bg: '',        fg: '',        label: 'Défaut' },
+    { bg: '#ffffff', fg: '#6b7280', label: 'Blanc' },
+    { bg: '#f0f0ef', fg: '#222222', label: 'Gris foncé' },
+    { bg: '#111827', fg: '#ffffff', label: 'Noir' },
+    { bg: 'accent',  fg: '#ffffff', label: 'Accent' },
+    { bg: '#eff6ff', fg: '#2563eb', label: 'Bleu' },
+    { bg: '#f0fdf4', fg: '#16a34a', label: 'Vert' },
+    { bg: '#fef3c7', fg: '#d97706', label: 'Ambre' },
+    { bg: '#fdf4ff', fg: '#9333ea', label: 'Violet' },
+    { bg: '#fff1f2', fg: '#e11d48', label: 'Rose' },
+  ];
+
+  const SIZES = [{ v: 'sm', l: 'S' }, { v: 'md', l: 'M' }, { v: 'lg', l: 'L' }];
+
+  const save = async (patch: Record<string, string>) => {
+    const newOpts = JSON.stringify({ ...parsed, ...patch });
+    try {
+      await customFetch(`/api/dealers/${dealerId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ displayOptions: newOpts }),
+      });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+  };
+
+  const activePair = (p: typeof PAIRS[0]) => iconBgColor === p.bg && iconFgColor === p.fg;
+
+  return (
+    <div className="space-y-4">
+      {/* Color pairs */}
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Couleur</p>
+        <div className="flex flex-wrap gap-2 items-end">
+          {PAIRS.map(pair => {
+            const bg = pair.bg === 'accent' ? pc : (pair.bg || '#f0f0ef');
+            const fg = pair.fg || '#888888';
+            const active = activePair(pair);
+            return (
+              <button key={pair.label} type="button" title={pair.label}
+                onClick={() => save({ iconBgColor: pair.bg, iconFgColor: pair.fg, iconSizeH2, iconSizeH3 })}
+                className="flex flex-col items-center gap-1 focus:outline-none">
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center border-2 transition-all ${active ? 'border-accent ring-2 ring-accent/25 scale-110' : 'border-border hover:border-accent/50'}`}
+                  style={{ backgroundColor: bg }}>
+                  <Star className="w-4 h-4" style={{ color: fg }} />
+                </div>
+                <span className="text-[10px] text-muted-foreground leading-none">{pair.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Sizes */}
+      <div className="flex gap-6 flex-wrap">
+        <div>
+          <p className="text-xs text-muted-foreground mb-1.5">Taille H2</p>
+          <div className="flex gap-1">
+            {SIZES.map(s => (
+              <button key={s.v} type="button"
+                onClick={() => save({ iconBgColor, iconFgColor, iconSizeH2: s.v, iconSizeH3 })}
+                className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors focus:outline-none ${iconSizeH2 === s.v ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                {s.l}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground mb-1.5">Taille H3</p>
+          <div className="flex gap-1">
+            {SIZES.map(s => (
+              <button key={s.v} type="button"
+                onClick={() => save({ iconBgColor, iconFgColor, iconSizeH2, iconSizeH3: s.v })}
+                className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors focus:outline-none ${iconSizeH3 === s.v ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                {s.l}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function AccentColorPicker({ dealerId, primaryColor }: { dealerId: number; primaryColor?: string | null }) {
   const [color,   setColor]   = useState<string>(primaryColor ?? '#2563EB');
   const [saving,  setSaving]  = useState(false);
@@ -4796,6 +4899,14 @@ export default function DealerDashboardPage() {
                   <Globe className="w-3.5 h-3.5 flex-shrink-0" />
                   <span>Couleur sur domaine personnalisé → <button type="button" onClick={() => setSection('domaine')} className="underline text-accent hover:opacity-80 focus:outline-none">section Domaine</button></span>
                 </div>
+              </div>
+
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <Star className="w-4 h-4 text-muted-foreground" />Icônes
+                </h2>
+                <p className="text-sm text-muted-foreground mb-3">Couleur et taille des icônes affichées sur votre vitrine.</p>
+                {dealerId && <IconStyleSection dealerId={dealerId} displayOptions={d?.displayOptions} primaryColor={(d as any)?.primaryColor} />}
               </div>
 
               <div>
