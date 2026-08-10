@@ -799,7 +799,7 @@ export default function DealerPage() {
                 setShowBooking(true);
               }}
               className={`flex-shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors focus:outline-none ${brandSecondary ? '' : 'bg-accent text-accent-foreground hover:bg-accent/90'}`}
-              style={brandSecondary ? { backgroundColor: brandSecondary, color: '#fff' } : undefined}
+              style={brandCta ? { backgroundColor: brandCta, color: '#fff' } : undefined}
             >
               <CalendarCheck className="w-4 h-4" />
               <span className="hidden sm:inline">Prendre un rendez-vous</span>
@@ -1564,7 +1564,7 @@ export default function DealerPage() {
                   <button
                     onClick={() => setLocation('/login')}
                     className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white"
-                    style={{ backgroundColor: brandSecondary ?? 'var(--accent)' }}
+                    style={{ backgroundColor: brandCta ?? 'var(--accent)' }}
                   >Se connecter</button>
                 </div>
               ) : (
@@ -1606,7 +1606,7 @@ export default function DealerPage() {
                   </div>
                   <button type="submit" disabled={!inlineBookingDate || !inlineBookingTime || inlineBookingSaving}
                     className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-semibold text-sm text-white disabled:opacity-50 transition-opacity hover:opacity-90"
-                    style={{ backgroundColor: brandSecondary ?? 'var(--accent)' }}
+                    style={{ backgroundColor: brandCta ?? 'var(--accent)' }}
                   >
                     {inlineBookingSaving
                       ? <><Loader2 className="w-4 h-4 animate-spin" />Envoi…</>
@@ -1854,7 +1854,7 @@ export default function DealerPage() {
                   data-dealer-cta
                   onClick={() => user ? setShowBooking(true) : setLocation('/login')}
                   className="mt-2 flex items-center gap-2 px-6 py-3 rounded-2xl font-semibold text-sm text-white shadow transition-opacity hover:opacity-90 focus:outline-none"
-                  style={{ backgroundColor: brandSecondary ?? 'var(--accent)' }}
+                  style={{ backgroundColor: brandCta ?? 'var(--accent)' }}
                 >
                   <CalendarDays className="w-4 h-4 flex-shrink-0" />
                   Prendre un rendez-vous
