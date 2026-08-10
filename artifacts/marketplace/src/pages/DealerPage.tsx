@@ -1098,17 +1098,13 @@ export default function DealerPage() {
                           )}
                           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                             {grp.cards.map((card: any, i: number) => (
-                              <div key={i} className="flex flex-col gap-2">
-                                {card.title && (
-                                  <h3 className={`text-${card.titleSize ?? 'sm'} font-bold uppercase tracking-wide`}>{card.title}</h3>
-                                )}
-                                <div className="bg-card border border-border rounded-2xl p-4 flex items-start gap-3 flex-1">
-                                  <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground">
-                                    {renderWhyIcon(card.icon, 'w-4 h-4')}
-                                  </div>
-                                  <div className="min-w-0">
-                                    {card.text && <p className={`text-${card.textSize ?? 'xs'} text-muted-foreground leading-relaxed`}>{card.text}</p>}
-                                  </div>
+                              <div key={i} className="bg-card border border-border rounded-2xl p-4 flex items-start gap-3">
+                                <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground mt-0.5">
+                                  {renderWhyIcon(card.icon, 'w-4 h-4')}
+                                </div>
+                                <div className="min-w-0">
+                                  <h3 className={`text-${card.titleSize ?? 'sm'} font-semibold leading-snug`}>{card.title}</h3>
+                                  {card.text && <p className={`text-${card.textSize ?? 'xs'} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`}>{card.text}</p>}
                                 </div>
                               </div>
                             ))}
