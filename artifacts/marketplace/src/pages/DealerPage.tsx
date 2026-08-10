@@ -1510,10 +1510,12 @@ export default function DealerPage() {
                     </div>
                     <div className="pt-1">
                       <p style={{
-                        fontWeight: whyTitleStyle.bold ? '700' : '600',
+                        fontWeight: (item.bold !== undefined ? item.bold : whyTitleStyle.bold) ? '700' : '600',
                         fontStyle: whyTitleStyle.italic ? 'italic' : 'normal',
                         fontFamily: whyTitleStyle.font || undefined,
                         fontSize: WHY_SIZE_MAP[whyTitleStyle.size] || undefined,
+                        textTransform: item.caps ? 'uppercase' : undefined,
+                        letterSpacing: item.caps ? '0.05em' : undefined,
                       }}>{item.title}</p>
                       {item.text && <p style={{
                         fontWeight: whyTextStyle.bold ? '700' : '400',

@@ -2706,7 +2706,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
   // ── "Pourquoi nous choisir ?" editor ──
   type WhyStyle = { bold: boolean; italic: boolean; size: string; font: string };
-  type WhyItem = { _id: number; icon: string; title: string; text: string };
+  type WhyItem = { _id: number; icon: string; title: string; text: string; bold: boolean; caps: boolean };
   const DEFAULT_WHY_ITEMS: Omit<WhyItem, '_id'>[] = [
     { icon: 'ShieldCheck', title: 'Véhicules vérifiés',    text: 'Tous nos véhicules sont inspectés avant mise en vente.' },
     { icon: 'CreditCard',  title: 'Financement disponible', text: 'Des solutions adaptées à chaque budget.' },
@@ -2716,7 +2716,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     (() => {
       const existing = currentDispOpts.whyChooseUs ?? [];
       const source = existing.length > 0 ? existing : DEFAULT_WHY_ITEMS;
-      return source.map((x: any, i: number) => ({ _id: i, icon: x.icon ?? '⭐', title: x.title ?? '', text: x.text ?? '' }));
+      return source.map((x: any, i: number) => ({ _id: i, icon: x.icon ?? '⭐', title: x.title ?? '', text: x.text ?? '', bold: x.bold ?? true, caps: x.caps ?? false }));
     })()
   );
   const [whyDisplayMode, setWhyDisplayMode] = useState<'cards' | 'paragraph'>(
@@ -2800,13 +2800,15 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   const addWhyItem = () => {
-    const item: WhyItem = { _id: nextWhyId.current++, icon: 'Star', title: '', text: '' };
+    const item: WhyItem = { _id: nextWhyId.current++, icon: 'Star', title: '', text: '', bold: true, caps: false };
     setWhyItems(prev => [...prev, item]);
   };
 
   const updateWhyItem = (id: number, field: 'icon' | 'title' | 'text', value: string) =>
     setWhyItems(prev => prev.map(x => x._id === id ? { ...x, [field]: value } : x));
 
+  const toggleWhyItem = (id: number, field: 'bold' | 'caps') =>
+    setWhyItems(prev => prev.map(x => x._id === id ? { ...x, [field]: !x[field] } : x));
   const removeWhyItem = (id: number) =>
     setWhyItems(prev => prev.filter(x => x._id !== id));
 
@@ -3314,6 +3316,10 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                           <div className="flex-1 min-w-0 space-y-1.5">
                             <div className="flex items-center gap-2">
                               <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                              <button type="button" title="Gras" onClick={() => toggleWhyItem(item._id, 'bold')}
+                                className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${item.bold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                              <button type="button" title="Majuscules" onClick={() => toggleWhyItem(item._id, 'caps')}
+                                className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${item.caps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
                               <Input
                                 value={item.title}
                                 onChange={e => updateWhyItem(item._id, 'title', e.target.value)}
