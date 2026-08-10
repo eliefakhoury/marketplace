@@ -2763,7 +2763,7 @@ function InfoPageBlockEditor({
                   <ChevronDown className="w-4 h-4" />
                 </button>
               </div>
-              {card.size === 'banner' && (
+              {(card.size === 'banner' || card.size === 'banner-md') && (
                 <div className="w-full">
                   <div className="relative w-full h-28 rounded-lg overflow-hidden border border-dashed border-border bg-muted/40 flex items-center justify-center cursor-pointer group"
                     onClick={() => { uploadingBannerTarget.current = card._id; bannerUploadRef.current?.click(); }}>
@@ -2774,6 +2774,12 @@ function InfoPageBlockEditor({
                       <span className="text-white text-xs font-medium flex items-center gap-1"><Upload className="w-3.5 h-3.5" />Changer</span>
                     </div>
                   </div>
+                  {card.image && (
+                    <button type="button" onClick={() => updateCard(card._id, 'image', '')}
+                      className="mt-1 text-xs text-muted-foreground hover:text-destructive transition-colors focus:outline-none">
+                      Supprimer la photo
+                    </button>
+                  )}
                 </div>
               )}
               <div className="flex-1 min-w-0 space-y-1.5">
