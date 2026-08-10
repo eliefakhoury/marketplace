@@ -2189,7 +2189,7 @@ function parseInfoBlocks(content: string | null): InfoBlock[] {
 }
 
 const INFO_TEXT_SIZES = [
-  { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
+  { label: 'Déf', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
   { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
 ];
 
@@ -2461,7 +2461,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [descriptionSize, setDescriptionSize] = useState<string>((currentDispOpts.descriptionSize === 'base' ? '' : currentDispOpts.descriptionSize) ?? '');
   const [savingAbout, setSavingAbout] = useState(false);
   const DESCRIPTION_SIZES = [
-    { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
+    { label: 'Déf', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
   ];
   const saveAbout = async () => {
@@ -2608,7 +2608,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   // ── Info cards ──
   type InfoCard = { _id: number; icon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner'; titleSize: string; textSize: string; image: string };
   const INFO_FONT_SIZES = [
-    { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
+    { label: 'Déf', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
   ];
   const INFO_TITLE_SIZES = INFO_FONT_SIZES;
@@ -3173,6 +3173,9 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                               className={`w-6 h-6 rounded text-xs italic flex items-center justify-center focus:outline-none transition-colors ${whyParaStyle.italic ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}
                             >I</button>
                             <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
+                            <button type="button" onClick={() => setWhyParaStyle(s => ({ ...s, size: '' }))}
+                              className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors ${whyParaStyle.size === '' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+                            >Déf</button>
                             {(['xs','sm','base','lg'] as string[]).map((val, i) => (
                               <button key={val} type="button" onClick={() => setWhyParaStyle(s => ({ ...s, size: val }))}
                                 className={`w-6 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors ${whyParaStyle.size === val ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}
@@ -3218,6 +3221,9 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                 className={`w-6 h-6 rounded text-xs italic flex items-center justify-center focus:outline-none transition-colors ${style.italic ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}
                               >I</button>
                               <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
+                              <button type="button" onClick={() => set(s => ({ ...s, size: '' }))}
+                                className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors ${style.size === '' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}
+                              >Déf</button>
                               {(['xs','sm','base','lg'] as string[]).map((val, i) => (
                                 <button key={val} type="button" onClick={() => set(s => ({ ...s, size: val }))}
                                   className={`w-6 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors ${style.size === val ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}
