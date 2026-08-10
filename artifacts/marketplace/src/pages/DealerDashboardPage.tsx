@@ -5209,6 +5209,7 @@ export default function DealerDashboardPage() {
     const updated = await update.mutateAsync({ dealerId, data: { [field]: value || null } });
     qc.setQueryData(['/api/dealers/my'], updated);
     qc.setQueryData([`/api/dealers/${dealerId}`], updated);
+    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId }); } catch {}
     toast({ title: 'Profil mis à jour ✓' });
   };
 
