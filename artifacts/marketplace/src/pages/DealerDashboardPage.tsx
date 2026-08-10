@@ -2608,7 +2608,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner'; titleSize: string; textSize: string; image: string };
+  type InfoCard = { _id: number; icon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner'; titleSize: string; textSize: string; titleFont: string; textFont: string; image: string };
   const INFO_FONT_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
@@ -2619,7 +2619,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [infoCards, setInfoCards] = useState<InfoCard[]>(
     (currentDispOpts.infoCards ?? []).map((x: any, i: number) => ({
       _id: i, icon: x.icon ?? 'Star', title: x.title ?? '', subtitle: x.subtitle ?? '', text: x.text ?? '', size: x.size ?? 'lg',
-      titleSize: (x.titleSize === 'base' ? '' : x.titleSize) ?? '', textSize: (x.textSize === 'sm' ? '' : x.textSize) ?? '', image: x.image ?? '',
+      titleSize: (x.titleSize === 'base' || x.titleSize === 'sm' ? '' : x.titleSize) ?? '', textSize: (x.textSize === 'sm' ? '' : x.textSize) ?? '', titleFont: x.titleFont ?? '', textFont: x.textFont ?? '', image: x.image ?? '',
     }))
   );
   const [openInfoIconPicker, setOpenInfoIconPicker] = useState<number | null>(null);
@@ -2674,7 +2674,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     }
   };
   const addInfoCard = () => {
-    setInfoCards(prev => [...prev, { _id: nextInfoId.current++, icon: 'Star', title: '', subtitle: '', text: '', size: 'lg', titleSize: '', textSize: '', image: '' }]);
+    setInfoCards(prev => [...prev, { _id: nextInfoId.current++, icon: 'Star', title: '', subtitle: '', text: '', size: 'lg', titleSize: '', textSize: '', titleFont: '', textFont: '', image: '' }]);
   };
   const updateInfoCard = (id: number, field: keyof Omit<InfoCard, '_id'>, value: string) =>
     setInfoCards(prev => prev.map(x => x._id === id ? { ...x, [field]: value } : x));
@@ -3670,6 +3670,14 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                     {opt.label}
                                   </button>
                                 ))}
+                               <span className="w-px h-3 bg-border mx-0.5 shrink-0" />
+                               <select value={card.titleFont || ''} onChange={e => updateInfoCard(card._id, 'titleFont', e.target.value)}
+                                 className="h-5 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none">
+                                 <option value="">Défaut</option>
+                                 <option value="serif">Serif</option>
+                                 <option value="monospace">Mono</option>
+                                 <option value="cursive">Déco</option>
+                               </select>
                               </div>
                               {/* Text size */}
                               <div className="flex items-center gap-1">
@@ -3681,6 +3689,14 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                     {opt.label}
                                   </button>
                                 ))}
+                               <span className="w-px h-3 bg-border mx-0.5 shrink-0" />
+                               <select value={card.textFont || ''} onChange={e => updateInfoCard(card._id, 'textFont', e.target.value)}
+                                 className="h-5 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none">
+                                 <option value="">Défaut</option>
+                                 <option value="serif">Serif</option>
+                                 <option value="monospace">Mono</option>
+                                 <option value="cursive">Déco</option>
+                               </select>
                               </div>
                             </div>
                           </div>

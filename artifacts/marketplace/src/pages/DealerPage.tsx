@@ -1122,8 +1122,8 @@ export default function DealerPage() {
                                       {renderWhyIcon(card.icon, 'w-4 h-4')}
                                     </div>
                                     <div className="min-w-0">
-                                      <p className={`${card.titleSize ? `text-${card.titleSize}` : ''} font-semibold leading-snug text-center`}>{card.title}</p>
-                                      {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`}>{card.text}</p>}
+                                      <p className={`${card.titleSize ? `text-${card.titleSize}` : ''} font-semibold leading-snug text-center`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</p>
+                                      {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                                     </div>
                                   </div>
                                 ))}
@@ -1137,7 +1137,7 @@ export default function DealerPage() {
                     if (card.size === 'banner') {
                       return (
                         <div key={gi}>
-                          {card.title && <h2 className="text-xl font-bold mb-4 uppercase tracking-wide text-center">{card.title}</h2>}
+                          {card.title && <h2 className="text-xl font-bold mb-4 uppercase tracking-wide text-center" style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
                           {card.subtitle && <h3 className="text-lg font-bold tracking-wide mb-4 text-center">{card.subtitle}</h3>}
                           <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '520px' }}>
                             {card.image && (
@@ -1146,7 +1146,7 @@ export default function DealerPage() {
                               </div>
                             )}
                             <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
-                              {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`}>{card.text}</p>}
+                              {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                             </div>
                           </div>
                         </div>
@@ -1155,14 +1155,14 @@ export default function DealerPage() {
                     // lg
                     return (
                       <div key={gi}>
-                        {card.title && <h2 className="text-xl font-bold mb-4 uppercase tracking-wide text-center">{card.title}</h2>}
+                        {card.title && <h2 className="text-xl font-bold mb-4 uppercase tracking-wide text-center" style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
                         {card.subtitle && <h3 className="text-lg font-bold tracking-wide mb-4 text-center">{card.subtitle}</h3>}
                         <div className="bg-card border border-border rounded-2xl p-5 flex items-start gap-4">
                           <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground">
                             {renderWhyIcon(card.icon, 'w-6 h-6')}
                           </div>
                           <div>
-                            {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`}>{card.text}</p>}
+                            {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                           </div>
                         </div>
                       </div>
