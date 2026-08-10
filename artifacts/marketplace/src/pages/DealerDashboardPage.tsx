@@ -1817,6 +1817,96 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
   );
 }
 
+const BANNER_COLOR_PRESETS = [
+  '#ffffff', '#000000', '#f59e0b', '#16a34a', '#2563eb',
+  '#dc2626', '#7c3aed', '#0f172a', '#f1f5f9', '#fef9c3',
+];
+
+function BannerColorPicker({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
+  const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+  const [color,   setColor]   = useState<string>(parsed.bannerColor   ?? '#000000');
+  const [opacity, setOpacity] = useState<number>(parsed.bannerOpacity ?? 0.45);
+  const [saving,  setSaving]  = useState(false);
+  const { toast } = useToast();
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    try {
+      const p = displayOptions ? JSON.parse(displayOptions) : {};
+      if (p.bannerColor   !== undefined) setColor(p.bannerColor);
+      if (p.bannerOpacity !== undefined) setOpacity(p.bannerOpacity);
+    } catch {}
+  }, [displayOptions]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const cur = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+      await customFetch(`/api/dealers/${dealerId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, bannerColor: color, bannerOpacity: opacity }) }),
+      });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+      toast({ title: 'Bandeau enregistré ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
+      {/* Color presets */}
+      <div>
+        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Couleur du bandeau</p>
+        <div className="flex flex-wrap gap-2">
+          {BANNER_COLOR_PRESETS.map(c => (
+            <button key={c} type="button" onClick={() => setColor(c)} title={c}
+              className={`w-8 h-8 rounded-lg border-2 transition-all focus:outline-none ${color === c ? 'border-foreground scale-110 shadow-md' : 'border-border hover:scale-105'}`}
+              style={{ backgroundColor: c }} />
+          ))}
+        </div>
+        <div className="flex items-center gap-2 mt-3">
+          <input type="color" value={color} onChange={e => setColor(e.target.value)}
+            className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
+          <input type="text" value={color} onChange={e => setColor(e.target.value)}
+            className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
+        </div>
+      </div>
+
+      {/* Opacity slider */}
+      <div>
+        <div className="flex items-center justify-between mb-2">
+          <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">Opacité</p>
+          <span className="text-sm font-mono text-foreground">{Math.round(opacity * 100)}%</span>
+        </div>
+        <input
+          type="range" min={0} max={1} step={0.01}
+          value={opacity}
+          onChange={e => setOpacity(Number(e.target.value))}
+          className="w-full accent-accent"
+        />
+      </div>
+
+      {/* Live preview */}
+      <div className="relative rounded-xl overflow-hidden border border-border h-20 bg-gradient-to-r from-slate-600 to-slate-800">
+        <div
+          className="absolute inset-x-0 top-0 h-8 z-10"
+          style={{ backgroundColor: color, opacity }}
+        />
+        <div className="absolute inset-0 flex items-center justify-center">
+          <span className="text-white/60 text-xs">Aperçu de la couverture</span>
+        </div>
+      </div>
+
+      <button onClick={handleSave} disabled={saving}
+        className="flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-xl bg-accent text-accent-foreground hover:opacity-90 disabled:opacity-50 transition-opacity">
+        {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+        Enregistrer le bandeau
+      </button>
+    </div>
+  );
+}
+
 const FOOTER_COLOR_PRESETS = [
   '#0f172a', '#1e293b', '#111827', '#1c1917',
   '#14532d', '#1e3a5f', '#3b0764', '#7f1d1d',
@@ -5355,6 +5445,14 @@ export default function DealerDashboardPage() {
                 </h2>
                 <p className="text-sm text-muted-foreground mb-3">Couleur utilisée pour les onglets actifs, badges et éléments de navigation de votre vitrine.</p>
                 {dealerId && <AccentColorPicker dealerId={dealerId} primaryColor={(d as any)?.primaryColor} />}
+              </div>
+
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-muted-foreground" />Bandeau supérieur
+                </h2>
+                <p className="text-sm text-muted-foreground mb-3">Bande colorée qui se superpose en haut de la photo de couverture. Choisissez la couleur et l'opacité.</p>
+                {dealerId && <BannerColorPicker dealerId={dealerId} displayOptions={d?.displayOptions} />}
               </div>
 
               <div>

@@ -773,7 +773,17 @@ export default function DealerPage() {
     })()}>
 
       {/* ── Cover — excluded from global typography via data-dealer-hero ── */}
-      <div data-dealer-hero>
+      <div data-dealer-hero className="relative">
+        {/* Top banner overlay — colour + opacity set in Espace Pro → Logo & Thème */}
+        {disp.bannerColor && (
+          <div
+            className="absolute inset-x-0 top-0 h-10 z-30 pointer-events-none"
+            style={{
+              backgroundColor: disp.bannerColor as string,
+              opacity: typeof disp.bannerOpacity === 'number' ? disp.bannerOpacity : 0.45,
+            }}
+          />
+        )}
         <CoverCarousel
           photos={
             d.coverPhotos?.length > 0
