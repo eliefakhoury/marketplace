@@ -2280,6 +2280,17 @@ function InfoPageBlockEditor({
       <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={iconUploadRef} className="hidden" onChange={handleIconUpload} />
       <input type="file" accept="image/png,image/jpeg,image/webp" ref={bannerUploadRef} className="hidden" onChange={handleBannerUpload} />
 
+      {/* SEO section label */}
+      <div className="flex items-start gap-2 pb-1">
+        <div>
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            Contenu SEO
+          </p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">Titre, sous-titre et texte indexés par les moteurs de recherche.</p>
+        </div>
+      </div>
+
       {/* Page title */}
       <div className="flex items-center gap-2">
         <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
