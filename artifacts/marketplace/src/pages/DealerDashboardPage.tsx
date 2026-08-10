@@ -2612,6 +2612,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   ];
   const INFO_TITLE_SIZES = INFO_FONT_SIZES;
   const INFO_TEXT_SIZES  = INFO_FONT_SIZES;
+  const [infoCardsTitle, setInfoCardsTitle] = useState<string>(currentDispOpts.infoCardsTitle ?? '');
   const [infoCards, setInfoCards] = useState<InfoCard[]>(
     (currentDispOpts.infoCards ?? []).map((x: any, i: number) => ({
       _id: i, icon: x.icon ?? 'Star', title: x.title ?? '', text: x.text ?? '', size: x.size ?? 'lg',
@@ -2679,7 +2680,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     setSavingInfoCards(true);
     try {
       const clean = infoCards.map(({ _id, ...rest }) => rest);
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), infoCards: clean });
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), infoCards: clean, infoCardsTitle: infoCardsTitle.trim() });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: 'Fiches enregistrées ✓' });
@@ -3502,6 +3503,12 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                         <Plus className="w-3.5 h-3.5" />Ajouter une fiche
                       </button>
                     </div>
+                    <Input
+                      value={infoCardsTitle}
+                      onChange={e => setInfoCardsTitle(e.target.value)}
+                      placeholder="Titre de la section (ex : Nos avantages)"
+                      className="text-sm h-8"
+                    />
                     {infoCards.length === 0 && (
                       <p className="text-xs text-muted-foreground italic">Aucune fiche. Cliquez sur « Ajouter une fiche » pour en créer une.</p>
                     )}

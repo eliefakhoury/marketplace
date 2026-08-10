@@ -1092,18 +1092,23 @@ export default function DealerPage() {
                   {hasCards && cardGroups.map((grp, gi) => {
                     if (grp.kind === 'sm-grid') {
                       return (
-                        <div key={gi} className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                          {grp.cards.map((card: any, i: number) => (
-                            <div key={i} className="bg-card border border-border rounded-2xl p-4 flex items-start gap-3">
-                              <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground mt-0.5">
-                                {renderWhyIcon(card.icon, 'w-4 h-4')}
+                        <div key={gi}>
+                          {disp.infoCardsTitle && (
+                            <h2 className="text-xl font-bold mb-4 uppercase tracking-wide">{disp.infoCardsTitle as string}</h2>
+                          )}
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                            {grp.cards.map((card: any, i: number) => (
+                              <div key={i} className="bg-card border border-border rounded-2xl p-4 flex items-start gap-3">
+                                <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground mt-0.5">
+                                  {renderWhyIcon(card.icon, 'w-4 h-4')}
+                                </div>
+                                <div className="min-w-0">
+                                  <h3 className={`text-${card.titleSize ?? 'sm'} font-semibold leading-snug`}>{card.title}</h3>
+                                  {card.text && <p className={`text-${card.textSize ?? 'xs'} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`}>{card.text}</p>}
+                                </div>
                               </div>
-                              <div className="min-w-0">
-                                <h3 className={`text-${card.titleSize ?? 'sm'} font-semibold leading-snug`}>{card.title}</h3>
-                                {card.text && <p className={`text-${card.textSize ?? 'xs'} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`}>{card.text}</p>}
-                              </div>
-                            </div>
-                          ))}
+                            ))}
+                          </div>
                         </div>
                       );
                     }
