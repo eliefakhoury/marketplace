@@ -37,7 +37,7 @@ function InfoPageBlocks({ content }: { content: string | null }) {
   let parsed: any = null;
   try { parsed = JSON.parse(content ?? ''); } catch {}
 
-  const isNewFmt = parsed?.__infoPage && (parsed.descTitle || parsed.description || (parsed.infoCards && parsed.infoCards.length > 0));
+  const isNewFmt = parsed?.__infoPage === true;
 
   if (isNewFmt) {
     const hasDesc = !!(parsed.description);
@@ -58,27 +58,6 @@ function InfoPageBlocks({ content }: { content: string | null }) {
 
     return (
       <div className="space-y-8">
-        {(parsed.descTitle || hasDesc) && (
-          <div>
-            {parsed.descTitle && (
-              <h2 className={`text-xl mb-4 tracking-wide text-center ${parsed.descTitleBold !== false ? 'font-bold' : 'font-normal'} ${parsed.descTitleCaps !== false ? 'uppercase' : ''}`}
-                style={{ fontFamily: parsed.descTitleFont || undefined, fontSize: parsed.descTitleSize ? undefined : undefined }}>
-                {parsed.descTitle}
-              </h2>
-            )}
-            {parsed.descSubtitle && (
-              <h3 className={`text-lg mb-4 tracking-wide text-center ${parsed.descSubtitleBold !== false ? 'font-bold' : 'font-normal'} ${parsed.descSubtitleCaps ? 'uppercase' : ''}`}>
-                {parsed.descSubtitle}
-              </h3>
-            )}
-            {hasDesc && (
-              <div className="bg-card border border-border rounded-2xl p-6">
-                <p className={`${parsed.descSize ? `text-${parsed.descSize}` : ''} text-gray-700 leading-relaxed`}
-                  style={{ fontFamily: parsed.descFont || undefined }}>{parsed.description}</p>
-              </div>
-            )}
-          </div>
-        )}
         {hasCards && cardGroups.map((grp, gi) => {
           if (grp.kind === 'sm-grid') {
             type SmGroup = { h2: string | null; cards: any[] };

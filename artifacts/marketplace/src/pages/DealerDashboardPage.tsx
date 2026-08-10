@@ -2280,89 +2280,24 @@ function InfoPageBlockEditor({
       <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={iconUploadRef} className="hidden" onChange={handleIconUpload} />
       <input type="file" accept="image/png,image/jpeg,image/webp" ref={bannerUploadRef} className="hidden" onChange={handleBannerUpload} />
 
-      {/* SEO section label */}
-      <div className="flex items-start gap-2 pb-1">
+      {/* SEO section */}
+      <div className="bg-muted/40 border border-border/60 rounded-xl p-3 space-y-2.5">
         <div>
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5 mb-0.5">
             <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
             Contenu SEO
           </p>
-          <p className="text-[11px] text-muted-foreground mt-0.5">Titre, sous-titre et texte indexés par les moteurs de recherche.</p>
+          <p className="text-[11px] text-muted-foreground">Non affiché sur la vitrine — indexé par les moteurs de recherche uniquement.</p>
         </div>
-      </div>
-
-      {/* Page title */}
-      <div className="flex items-center gap-2">
-        <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
-        <button type="button" title="Gras" onClick={() => setTitleBold(v => !v)}
-          className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${titleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
-        <button type="button" title="Majuscules" onClick={() => setTitleCaps(v => !v)}
-          className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
-        <Input value={title} onChange={e => setTitle(e.target.value)} autoFocus autoCapitalize="sentences" className="text-sm font-medium" placeholder="Titre de la page" />
-      </div>
-
-      {/* Description section */}
-      <div className="border-t border-border/60 pt-2 space-y-2">
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
-          <button type="button" title="Gras" onClick={() => setDescTitleBold(v => !v)}
-            className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descTitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
-          <button type="button" title="Majuscules" onClick={() => setDescTitleCaps(v => !v)}
-            className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descTitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
-          <input type="text" value={descTitle} onChange={e => setDescTitle(e.target.value)}
-            placeholder="Titre de section (ex : Notre histoire, Nos services…)"
-            className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-accent/40" />
+        <div>
+          <p className="text-xs text-muted-foreground mb-1">Titre de la page <span className="opacity-60">(balise &lt;title&gt;)</span></p>
+          <Input value={title} onChange={e => setTitle(e.target.value)} autoFocus autoCapitalize="sentences" className="text-sm bg-background" placeholder="Ex : Nos services de révision auto" />
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
-          <button type="button" title="Gras" onClick={() => setDescSubtitleBold(v => !v)}
-            className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descSubtitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
-          <button type="button" title="Majuscules" onClick={() => setDescSubtitleCaps(v => !v)}
-            className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descSubtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
-          <input type="text" value={descSubtitle} onChange={e => setDescSubtitle(e.target.value)}
-            placeholder="Sous-titre (optionnel)"
-            className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" />
-        </div>
-      </div>
-
-      <textarea className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-accent/40"
-        rows={5} placeholder="Texte de présentation (optionnel)…"
-        value={aboutText} onChange={e => setAboutText(e.target.value)} />
-
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs text-muted-foreground w-16">Titre</span>
-          {INFO_TEXT_SIZES.map(opt => (
-            <button key={opt.value} type="button" onClick={() => setDescTitleSize(opt.value)}
-              className={`${opt.value === '' ? 'px-2' : 'w-7'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${descTitleSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
-              {opt.label}
-            </button>
-          ))}
-          <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
-          <select value={descTitleFont} onChange={e => setDescTitleFont(e.target.value)}
-            className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none">
-            <option value="">Défaut</option>
-            <option value="serif">Serif</option>
-            <option value="monospace">Mono</option>
-            <option value="cursive">Déco</option>
-          </select>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs text-muted-foreground w-16">Texte</span>
-          {INFO_TEXT_SIZES.map(opt => (
-            <button key={opt.value} type="button" onClick={() => setDescSize(opt.value)}
-              className={`${opt.value === '' ? 'px-2' : 'w-7'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${descSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
-              {opt.label}
-            </button>
-          ))}
-          <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
-          <select value={descFont} onChange={e => setDescFont(e.target.value)}
-            className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none">
-            <option value="">Défaut</option>
-            <option value="serif">Serif</option>
-            <option value="monospace">Mono</option>
-            <option value="cursive">Déco</option>
-          </select>
+        <div>
+          <p className="text-xs text-muted-foreground mb-1">Description <span className="opacity-60">(meta description · 120–160 caractères recommandés)</span></p>
+          <textarea className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-accent/40"
+            rows={3} placeholder="Décrivez le contenu de cette page en 1–2 phrases…"
+            value={aboutText} onChange={e => setAboutText(e.target.value)} />
         </div>
       </div>
 
