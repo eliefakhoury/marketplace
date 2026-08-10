@@ -1603,6 +1603,7 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
         body: JSON.stringify({ displayOptions: newOpts }),
       });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
 
