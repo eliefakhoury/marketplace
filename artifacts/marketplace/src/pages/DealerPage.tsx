@@ -32,7 +32,7 @@ function parseInfoBlocksForView(content: string | null): InfoBlock[] | null {
   return null;
 }
 
-function InfoPageBlocks({ content, pageTitle }: { content: string | null; pageTitle?: string }) {
+function InfoPageBlocks({ content }: { content: string | null }) {
   const blocks = parseInfoBlocksForView(content);
 
   // Plain text / legacy / tag-page fallback
@@ -43,10 +43,7 @@ function InfoPageBlocks({ content, pageTitle }: { content: string | null; pageTi
       if (p.__tagPage) displayText = p.description ?? null;
     } catch {}
     return displayText
-      ? <div className="rounded-2xl border border-border bg-card p-5">
-          {pageTitle && <h2 className="font-bold text-lg mb-3">{pageTitle}</h2>}
-          <p className="whitespace-pre-wrap text-sm text-muted-foreground leading-relaxed">{displayText}</p>
-        </div>
+      ? <p className="whitespace-pre-wrap text-sm text-muted-foreground leading-relaxed">{displayText}</p>
       : <p className="text-sm text-muted-foreground italic">Aucun contenu pour le moment.</p>;
   }
   if (blocks.length === 0) return <p className="text-sm text-muted-foreground italic">Aucun contenu pour le moment.</p>;
@@ -65,40 +62,29 @@ function InfoPageBlocks({ content, pageTitle }: { content: string | null; pageTi
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {groups.map((group, gi) => {
-        const isFirst = gi === 0;
-
         if (group.kind === 'grid') {
           return (
-            <div key={gi}>
-              {isFirst && pageTitle && (
-                <h2 className="font-bold text-lg mb-4">{pageTitle}</h2>
-              )}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                {group.blocks.map((b: any) => (
-                  <div key={b.id} className="flex gap-4 p-4 rounded-2xl border border-border bg-background">
-                    <div className="flex-shrink-0 w-11 h-11 flex items-center justify-center rounded-xl bg-muted text-xl leading-none">
-                      {b.icon || '⭐'}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-semibold text-sm">{b.title}</p>
-                      {b.text && <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{b.text}</p>}
-                    </div>
+            <div key={gi} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              {group.blocks.map((b: any) => (
+                <div key={b.id} className="flex gap-4 p-4 rounded-2xl border border-border bg-background">
+                  <div className="flex-shrink-0 w-11 h-11 flex items-center justify-center rounded-xl bg-muted text-xl leading-none">
+                    {b.icon || '⭐'}
                   </div>
-                ))}
-              </div>
+                  <div className="min-w-0">
+                    <p className="font-semibold text-sm">{b.title}</p>
+                    {b.text && <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{b.text}</p>}
+                  </div>
+                </div>
+              ))}
             </div>
           );
         }
-
         const { block } = group;
         if (block.type === 'text') {
           return (
-            <div key={block.id} className="rounded-2xl border border-border bg-card p-5">
-              {isFirst && pageTitle && (
-                <h2 className="font-bold text-lg mb-3">{pageTitle}</h2>
-              )}
+            <div key={block.id}>
               {block.title && <h3 className="font-bold text-base mb-2">{block.title}</h3>}
               <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap"
                 style={{ fontSize: INFO_TEXT_SIZE_MAP[block.size ?? 'sm'] ?? '0.875rem' }}>
@@ -116,7 +102,6 @@ function InfoPageBlocks({ content, pageTitle }: { content: string | null; pageTi
                 </div>
               )}
               <div className="p-5 flex flex-col justify-center gap-2">
-                {isFirst && pageTitle && <h2 className="font-bold text-lg">{pageTitle}</h2>}
                 {block.title && <h3 className="font-bold text-base">{block.title}</h3>}
                 {block.text && <p className="text-sm text-muted-foreground leading-relaxed">{block.text}</p>}
                 {(block as any).cta && (block as any).ctaUrl && (
@@ -1480,8 +1465,9 @@ export default function DealerPage() {
 
         {/* ── Custom pages ── */}
         {(customPages as any[]).map(p => tab === p.slug && (
-          <div key={p.id} className="max-w-none">
-            <InfoPageBlocks content={p.content ?? null} pageTitle={p.title} />
+          <div key={p.id} className="max-w-none text-foreground">
+            <h2 className="text-xl font-bold mb-6 uppercase tracking-wide">{p.title}</h2>
+            <InfoPageBlocks content={p.content ?? null} />
           </div>
         ))}
       </div>
