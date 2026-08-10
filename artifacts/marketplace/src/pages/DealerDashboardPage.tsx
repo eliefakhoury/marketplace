@@ -24,7 +24,7 @@ import {
   Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
   AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe, Upload, Play, ChevronUp, ChevronDown,
   CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
-  Search, Link2, Server,
+  Search, Link2, Server, Info,
 } from 'lucide-react';
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
@@ -152,6 +152,10 @@ function LogoUploader({
 // ── Cover uploader (multi-photo carousel) ────────────────────────────────────
 
 const MAX_COVERS = 5;
+// Storefront cover dimensions — h-80 mobile (320px) / sm:h-[30rem] desktop (480px), full viewport width.
+// Update these two constants whenever the storefront cover height changes.
+const COVER_HEIGHT_PX = 480;   // matches sm:h-[30rem] in DealerPage CoverCarousel
+const COVER_WIDTH_PX  = 1920;  // recommended minimum width for full-bleed quality
 
 function normalizeHeroCfg(p: Partial<HeroTextConfig>): HeroTextConfig {
   const baseSize = p.size !== undefined ? Number(p.size) : HERO_TEXT_DEFAULTS.size;
@@ -414,6 +418,16 @@ function CoverUploader({
         {photos.length === MAX_COVERS && (
           <div className="absolute top-3 right-3 bg-black/60 text-white text-xs px-2 py-1 rounded-full z-20">{MAX_COVERS}/{MAX_COVERS} photos</div>
         )}
+      </div>
+
+      {/* Size guide */}
+      <div className="flex items-start gap-1.5 text-[11px] text-muted-foreground leading-snug">
+        <Info className="w-3 h-3 flex-shrink-0 mt-px" />
+        <span>
+          Dimensions recommandées&nbsp;:&nbsp;
+          <strong className="font-semibold text-foreground">{COVER_WIDTH_PX}&thinsp;×&thinsp;{COVER_HEIGHT_PX}&thinsp;px</strong>
+          &nbsp;(ratio {Math.round(COVER_WIDTH_PX / COVER_HEIGHT_PX)}&thinsp;:&thinsp;1, paysage) · JPG ou PNG · max&nbsp;10&nbsp;Mo
+        </span>
       </div>
 
       {/* Thumbnail strip */}
