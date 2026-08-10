@@ -5470,9 +5470,10 @@ export default function DealerDashboardPage() {
                   {/* Tagline style controls */}
                   {(() => {
                     const ts = (() => { try { return d?.displayOptions ? (JSON.parse(d.displayOptions).taglineStyle ?? {}) : {}; } catch { return {}; } })();
-                    const saveTs = (patch: Record<string, unknown>) => {
+                    const saveTs = async (patch: Record<string, unknown>) => {
                       const prev = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
-                      save('displayOptions', JSON.stringify({ ...prev, taglineStyle: { ...ts, ...patch } }));
+                      await save('displayOptions', JSON.stringify({ ...prev, taglineStyle: { ...ts, ...patch } }));
+                      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId }); } catch {}
                     };
                     const preview: React.CSSProperties = {
                       color:      ts.color      || undefined,
