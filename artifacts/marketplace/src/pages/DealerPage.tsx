@@ -2086,6 +2086,94 @@ export default function DealerPage() {
         </div>
       )}
 
+      {/* ── Storefront footer ── */}
+      {(() => {
+        const footerBg  = brandPrimary ?? '#0f172a';
+        const logoUrl   = d.logoUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(d.name)}&background=ffffff&color=000000&size=200`;
+        const year      = new Date().getFullYear();
+        return (
+          <footer style={{ backgroundColor: footerBg }} className="mt-16 text-white/80">
+            <div className="max-w-6xl mx-auto px-6 py-12">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-10">
+
+                {/* Brand column */}
+                <div className="space-y-4">
+                  <div className="flex items-center gap-3">
+                    <img src={logoUrl} alt={d.name} className="w-10 h-10 rounded-lg object-cover bg-white" />
+                    <span className="text-white font-bold text-lg leading-tight">{d.name}</span>
+                  </div>
+                  {d.description && (
+                    <p className="text-sm leading-relaxed line-clamp-4 text-white/60">{d.description}</p>
+                  )}
+                </div>
+
+                {/* Navigation column */}
+                <div className="space-y-3">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-white/40">Navigation</p>
+                  <ul className="space-y-2">
+                    {TABS.map(t => (
+                      <li key={t.id}>
+                        <button
+                          type="button"
+                          onClick={() => setTab(t.id)}
+                          className="text-sm text-white/70 hover:text-white transition-colors"
+                        >
+                          {t.label}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Contact column */}
+                <div className="space-y-3">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-white/40">Contact</p>
+                  <ul className="space-y-2 text-sm text-white/70">
+                    {d.address && (
+                      <li className="flex items-start gap-2">
+                        <MapPin className="w-4 h-4 mt-0.5 flex-shrink-0 text-white/40" />
+                        <span>{d.address}{d.city ? `, ${d.city}` : ''}</span>
+                      </li>
+                    )}
+                    {d.phone && (
+                      <li>
+                        <a href={`tel:${d.phone}`} className="flex items-center gap-2 hover:text-white transition-colors">
+                          <Phone className="w-4 h-4 flex-shrink-0 text-white/40" />
+                          {d.phone}
+                        </a>
+                      </li>
+                    )}
+                    {d.email && (
+                      <li>
+                        <a href={`mailto:${d.email}`} className="flex items-center gap-2 hover:text-white transition-colors">
+                          <Mail className="w-4 h-4 flex-shrink-0 text-white/40" />
+                          <span className="truncate">{d.email}</span>
+                        </a>
+                      </li>
+                    )}
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom bar */}
+            <div style={{ backgroundColor: 'rgba(0,0,0,0.25)' }} className="px-6 py-4">
+              <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-white/40">
+                <span>© {year} {d.name}. Tous droits réservés.</span>
+                <a
+                  href="https://automoto.ci"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-white/60 transition-colors"
+                >
+                  Propulsé par AutoMoto
+                </a>
+              </div>
+            </div>
+          </footer>
+        );
+      })()}
+
       {showBooking && d && (
         <BookingModal
           dealerId={dealerId}
