@@ -4449,8 +4449,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
             <InfoPageBlockEditor
               onSaved={() => setCreatingType(null)}
               onCancel={() => setCreatingType(null)}
-              displayOptions={d?.displayOptions}
-              primaryColor={(d as any)?.primaryColor}
+              displayOptions={dealer?.displayOptions}
+              primaryColor={(dealer as any)?.primaryColor}
             />
           </div>
         )}
@@ -4532,7 +4532,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       return (
                         <InfoPageBlockEditor key={p.id} pageId={p.id} pageTitle={editTitle} initialContent={p.content ?? ''}
                           onSaved={() => setEditingId(null)} onCancel={() => setEditingId(null)}
-                          displayOptions={d?.displayOptions} primaryColor={(d as any)?.primaryColor} />
+                          displayOptions={dealer?.displayOptions} primaryColor={(dealer as any)?.primaryColor} />
                       );
                     }
                     return (
