@@ -83,13 +83,18 @@ function InfoPageBlocks({ content }: { content: string | null }) {
         }
         const { block } = group;
         if (block.type === 'text') {
+          // title only, or no title → text acts as the H3
+          const heading = block.title || block.text;
+          const body    = block.title ? block.text : null;
           return (
             <div key={block.id}>
-              {block.title && <h3 className="font-bold text-base mb-2 text-center">{block.title}</h3>}
-              <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap"
-                style={{ fontSize: INFO_TEXT_SIZE_MAP[block.size ?? 'sm'] ?? '0.875rem' }}>
-                {block.text}
-              </p>
+              {heading && <h3 className="font-bold text-base mb-2 text-center">{heading}</h3>}
+              {body && (
+                <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap"
+                  style={{ fontSize: INFO_TEXT_SIZE_MAP[block.size ?? 'sm'] ?? '0.875rem' }}>
+                  {body}
+                </p>
+              )}
             </div>
           );
         }
