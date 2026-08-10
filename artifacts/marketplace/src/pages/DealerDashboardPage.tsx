@@ -2456,6 +2456,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   // ── À propos inline editor ──
   const [aboutText, setAboutText] = useState<string>(dealer?.description ?? '');
   const [descriptionTitle, setDescriptionTitle] = useState<string>(currentDispOpts.descriptionTitle ?? 'À propos');
+  const [descriptionSubtitle, setDescriptionSubtitle] = useState<string>(currentDispOpts.descriptionSubtitle ?? '');
   const [descriptionTitleSize, setDescriptionTitleSize] = useState<string>(currentDispOpts.descriptionTitleSize ?? 'sm');
   const [descriptionSize, setDescriptionSize] = useState<string>(currentDispOpts.descriptionSize ?? 'base');
   const [savingAbout, setSavingAbout] = useState(false);
@@ -2466,7 +2467,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const saveAbout = async () => {
     setSavingAbout(true);
     try {
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), descriptionSize, descriptionTitleSize, descriptionTitle: descriptionTitle.trim() || 'À propos' });
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), descriptionSize, descriptionTitleSize, descriptionTitle: descriptionTitle.trim() || 'À propos', descriptionSubtitle: descriptionSubtitle.trim() });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ description: aboutText.trim() || null, displayOptions: newOpts }) });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
@@ -3357,14 +3358,27 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
               {/* À propos inline editor */}
               {p.tab === 'apropos' && editingSystem === 'apropos' && (
                 <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-3">
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={descriptionTitle}
-                      onChange={e => setDescriptionTitle(e.target.value)}
-                      placeholder="Titre de la section (ex : À propos, Notre histoire…)"
-                      className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-accent/40"
-                    />
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
+                      <input
+                        type="text"
+                        value={descriptionTitle}
+                        onChange={e => setDescriptionTitle(e.target.value)}
+                        placeholder="Titre principal (ex : À propos, Notre histoire…)"
+                        className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-accent/40"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                      <input
+                        type="text"
+                        value={descriptionSubtitle}
+                        onChange={e => setDescriptionSubtitle(e.target.value)}
+                        placeholder="Sous-titre (optionnel)"
+                        className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40"
+                      />
+                    </div>
                   </div>
                   <textarea
                     className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-accent/40"

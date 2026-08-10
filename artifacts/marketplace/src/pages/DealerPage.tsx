@@ -1053,9 +1053,12 @@ export default function DealerPage() {
                     ) : null;
                     return (
                       <div>
-                        <h2 className="text-2xl font-bold mb-6 pb-3 border-b-2 border-foreground/20 uppercase tracking-widest flex items-center justify-center gap-2">
+                        <h2 className="text-2xl font-bold mb-4 pb-3 border-b-2 border-foreground/20 uppercase tracking-widest flex items-center justify-center gap-2">
                           <FileText className="w-5 h-5" />{disp.descriptionTitle ?? 'À propos'}
                         </h2>
+                        {disp.descriptionSubtitle && (
+                          <h3 className="text-lg font-bold tracking-wide mb-4 text-center">{disp.descriptionSubtitle as string}</h3>
+                        )}
                         <div className="bg-card border border-border rounded-2xl p-6">
                           {hasVideo
                             ? <div className="flex flex-col sm:flex-row gap-6 items-center">
