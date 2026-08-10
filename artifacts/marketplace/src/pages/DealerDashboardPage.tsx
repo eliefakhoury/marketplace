@@ -2325,7 +2325,7 @@ function InfoPageBlockEditor({
                       <span className="text-xs text-muted-foreground w-10">Taille</span>
                       {INFO_TEXT_SIZES.map(s => (
                         <button key={s.value} type="button" onClick={() => updateBlock(block.id, { size: s.value })}
-                          className={`w-7 h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(block.size ?? 'base') === s.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                          className={`${opt.value === '' ? 'px-2' : 'w-7'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(block.size ?? 'base') === s.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                           {s.label}
                         </button>
                       ))}
@@ -3405,7 +3405,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       {DESCRIPTION_SIZES.map(opt => (
                         <button key={opt.value} type="button"
                           onClick={() => setDescriptionTitleSize(opt.value)}
-                          className={`w-7 h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${descriptionTitleSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                          className={`${opt.value === '' ? 'px-2' : 'w-7'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${descriptionTitleSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                           {opt.label}
                         </button>
                       ))}
@@ -3415,7 +3415,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       {DESCRIPTION_SIZES.map(opt => (
                         <button key={opt.value} type="button"
                           onClick={() => setDescriptionSize(opt.value)}
-                          className={`w-7 h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${descriptionSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                          className={`${opt.value === '' ? 'px-2' : 'w-7'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${descriptionSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                           {opt.label}
                         </button>
                       ))}
@@ -3648,7 +3648,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                 {INFO_TITLE_SIZES.map(opt => (
                                   <button key={opt.value} type="button"
                                     onClick={() => updateInfoCard(card._id, 'titleSize', opt.value)}
-                                    className={`w-6 h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${card.titleSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                                    className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${card.titleSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                                     {opt.label}
                                   </button>
                                 ))}
@@ -3659,7 +3659,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                 {INFO_TEXT_SIZES.map(opt => (
                                   <button key={opt.value} type="button"
                                     onClick={() => updateInfoCard(card._id, 'textSize', opt.value)}
-                                    className={`w-6 h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${card.textSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                                    className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${card.textSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                                     {opt.label}
                                   </button>
                                 ))}
