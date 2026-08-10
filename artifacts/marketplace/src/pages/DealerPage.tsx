@@ -168,9 +168,13 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
     return (
       <div>
         {hasCards && _sections.map((sec, si) =>
-          sec.length === 0 ? null : (
-            <div key={si} className={si === 0 ? '' : si % 2 === 1 ? '-mx-4 sm:-mx-6 px-4 sm:px-6 py-10 bg-white dark:bg-zinc-900' : '-mx-4 sm:-mx-6 px-4 sm:px-6 py-10 bg-muted'}>
-              <div className="space-y-8">{sec.map(_renderGrp)}</div>
+          sec.length === 0 ? null : si === 0 ? (
+            <div key={si} className="space-y-8">{sec.map(_renderGrp)}</div>
+          ) : (
+            <div key={si} className={`mt-10 py-10 ${si % 2 === 1 ? 'bg-white dark:bg-zinc-900' : 'bg-muted'}`} style={{ width: '100vw', marginLeft: 'calc(-50vw + 50%)' }}>
+              <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+                <div className="space-y-8">{sec.map(_renderGrp)}</div>
+              </div>
             </div>
           )
         )}
@@ -1390,9 +1394,13 @@ export default function DealerPage() {
 
                   {/* ── Info cards ── */}
                   {hasCards && _aprSec.map((sec, si) =>
-                    sec.length === 0 ? null : (
-                      <div key={si} className={si === 0 ? '' : si % 2 === 1 ? '-mx-4 sm:-mx-6 px-4 sm:px-6 py-10 bg-white dark:bg-zinc-900' : '-mx-4 sm:-mx-6 px-4 sm:px-6 py-10 bg-muted'}>
-                        <div className="space-y-8">{sec.map(_renderAprGrp)}</div>
+                    sec.length === 0 ? null : si === 0 ? (
+                      <div key={si} className="space-y-8">{sec.map(_renderAprGrp)}</div>
+                    ) : (
+                      <div key={si} className={`mt-10 py-10 ${si % 2 === 1 ? 'bg-white dark:bg-zinc-900' : 'bg-muted'}`} style={{ width: '100vw', marginLeft: 'calc(-50vw + 50%)' }}>
+                        <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+                          <div className="space-y-8">{sec.map(_renderAprGrp)}</div>
+                        </div>
                       </div>
                     )
                   )}
