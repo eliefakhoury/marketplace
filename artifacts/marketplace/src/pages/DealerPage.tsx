@@ -1694,13 +1694,13 @@ export default function DealerPage() {
       {tab === 'annonces' && (
         <div className="w-full bg-white dark:bg-card border-t border-border/40 py-12">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-            <h2 className={`text-lg mb-6 text-center tracking-wide ${disp.whySectionBold !== false ? 'font-bold' : 'font-normal'} ${disp.whySectionCaps !== false ? 'uppercase' : ''}`}>
+            <h2 className={`text-lg mb-6 text-center tracking-wide ${disp.whySectionBold != null ? (disp.whySectionBold !== false ? 'font-bold' : 'font-normal') : ''} ${disp.whySectionCaps ? 'uppercase' : ''}`}>
               Pourquoi nous choisir ?
             </h2>
             {whyDisplayMode === 'paragraph' ? (
               <p className="max-w-2xl mx-auto text-center whitespace-pre-wrap leading-relaxed" style={{
-                fontWeight: whyParaStyle.bold ? '700' : '400',
-                fontStyle: whyParaStyle.italic ? 'italic' : 'normal',
+                fontWeight: whyParaStyle.bold != null ? (whyParaStyle.bold ? '700' : '400') : undefined,
+                fontStyle: whyParaStyle.italic != null ? (whyParaStyle.italic ? 'italic' : 'normal') : undefined,
                 fontFamily: whyParaStyle.font || undefined,
                 fontSize: WHY_SIZE_MAP[whyParaStyle.size] || undefined,
                 color: 'var(--muted-foreground)',
@@ -1716,16 +1716,16 @@ export default function DealerPage() {
                     </div>
                     <div className="pt-1">
                       <p style={{
-                        fontWeight: (item.bold !== undefined ? item.bold : whyTitleStyle.bold) ? '700' : '600',
-                        fontStyle: whyTitleStyle.italic ? 'italic' : 'normal',
+                        fontWeight: (() => { const b = item.bold ?? whyTitleStyle.bold; return b != null ? (b ? '700' : '400') : undefined; })(),
+                        fontStyle: whyTitleStyle.italic != null ? (whyTitleStyle.italic ? 'italic' : 'normal') : undefined,
                         fontFamily: whyTitleStyle.font || undefined,
                         fontSize: WHY_SIZE_MAP[whyTitleStyle.size] || undefined,
-                        textTransform: item.caps ? 'uppercase' : undefined,
+                        textTransform: item.caps != null ? (item.caps ? 'uppercase' : 'none') : undefined,
                         letterSpacing: item.caps ? '0.05em' : undefined,
                       }}>{item.title}</p>
                       {item.text && <p style={{
-                        fontWeight: whyTextStyle.bold ? '700' : '400',
-                        fontStyle: whyTextStyle.italic ? 'italic' : 'normal',
+                        fontWeight: whyTextStyle.bold != null ? (whyTextStyle.bold ? '700' : '400') : undefined,
+                        fontStyle: whyTextStyle.italic != null ? (whyTextStyle.italic ? 'italic' : 'normal') : undefined,
                         fontFamily: whyTextStyle.font || undefined,
                         fontSize: WHY_SIZE_MAP[whyTextStyle.size] || undefined,
                         color: 'var(--muted-foreground)',

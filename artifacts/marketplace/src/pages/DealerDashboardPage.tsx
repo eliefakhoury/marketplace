@@ -2124,10 +2124,17 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
     try {
       const current = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
 
-      // Reset all per-section size overrides so global settings govern everything.
-      // Individual sections can re-override afterwards; the next global save resets again.
+      // Reset ALL per-section typography overrides (size + bold/italic/caps) so the
+      // global settings govern everything. Individual sections can re-override afterwards;
+      // the next global save resets again.
       const resetCards = (arr: any[]) =>
-        (arr || []).map((c: any) => ({ ...c, titleSize: '', textSize: '' }));
+        (arr || []).map((c: any) => ({
+          ...c,
+          titleSize: '', textSize: '',
+          titleBold: undefined, titleItalic: undefined, titleCaps: undefined,
+          textBold:  undefined, textItalic:  undefined,
+          bold: undefined, italic: undefined, caps: undefined,
+        }));
 
       const newOpts = JSON.stringify({
         ...current,
@@ -2147,12 +2154,16 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         globalTitleColor: undefined,
         globalTitleSize:  undefined,
         // reset per-section overrides
-        infoCards:            resetCards(current.infoCards),
-        whyTitleStyle:        { ...(current.whyTitleStyle || {}), size: '' },
-        whyTextStyle:         { ...(current.whyTextStyle  || {}), size: '' },
-        whyParaStyle:         { ...(current.whyParaStyle  || {}), size: '' },
+        infoCards: resetCards(current.infoCards),
+        whyTitleStyle: { ...(current.whyTitleStyle || {}), size: '', bold: undefined, italic: undefined, caps: undefined },
+        whyTextStyle:  { ...(current.whyTextStyle  || {}), size: '', bold: undefined, italic: undefined },
+        whyParaStyle:  { ...(current.whyParaStyle  || {}), size: '', bold: undefined, italic: undefined },
+        // clear why-section heading overrides too
+        whySectionBold: undefined,
+        whySectionCaps: undefined,
         descriptionSize:      '',
         descriptionTitleSize: '',
+        descriptionBold: undefined, descriptionItalic: undefined,
       });
       // Save dealer displayOptions
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
