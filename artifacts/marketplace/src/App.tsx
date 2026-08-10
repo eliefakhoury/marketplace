@@ -44,7 +44,8 @@ function ScrollToTop() {
   return null;
 }
 
-function Router() {
+// ── Marketplace router (with AutoMoto navbar + footer) ──────────────────────
+function MarketplaceRouter() {
   return (
     <Switch>
       <Route path="/" component={HomePage} />
@@ -55,7 +56,6 @@ function Router() {
       <Route path="/listings/:id" component={ListingDetailPage} />
       <Route path="/dealers" component={DealersPage} />
       <Route path="/dealers/:dealerId/annonces/:listingId" component={DealerListingDetailPage} />
-      <Route path="/dealers/:id/storefront" component={DealerPage} />
       <Route path="/dealers/:id" component={DealerProfilePage} />
       <Route path="/dealer/register" component={() => <ProtectedRoute><DealerRegisterPage /></ProtectedRoute>} />
       <Route path="/dealer/dashboard" component={() => <ProtectedRoute><DealerDashboardPage /></ProtectedRoute>} />
@@ -73,7 +73,7 @@ function Router() {
   );
 }
 
-function AppShell() {
+function MarketplaceShell() {
   usePushNotifications();
   return (
     <>
@@ -82,13 +82,35 @@ function AppShell() {
         <BackBar />
         <main className="flex-1">
           <ScrollToTop />
-          <Router />
+          <MarketplaceRouter />
         </main>
         <Footer />
       </div>
       <Toaster />
     </>
   );
+}
+
+// ── Storefront shell — no AutoMoto navbar or footer ─────────────────────────
+// This is the dealer's own branded page, designed for their own domain.
+// Header and footer will be custom-designed per dealer.
+function StorefrontShell() {
+  return (
+    <>
+      <ScrollToTop />
+      <Switch>
+        <Route path="/dealers/:id/storefront" component={DealerPage} />
+      </Switch>
+      <Toaster />
+    </>
+  );
+}
+
+// ── Root — decides which shell to use based on the path ────────────────────
+function RootRouter() {
+  const [location] = useLocation();
+  const isStorefront = /^\/dealers\/[^/]+\/storefront(\/|$)/.test(location);
+  return isStorefront ? <StorefrontShell /> : <MarketplaceShell />;
 }
 
 export default function App() {
@@ -99,7 +121,7 @@ export default function App() {
           <WouterRouter base={import.meta.env.BASE_URL}>
             <TooltipProvider>
               <ErrorBoundary>
-                <AppShell />
+                <RootRouter />
               </ErrorBoundary>
             </TooltipProvider>
           </WouterRouter>
