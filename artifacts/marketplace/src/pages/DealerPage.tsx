@@ -1009,7 +1009,7 @@ export default function DealerPage() {
 
       {/* ── Sub-hero white band ── */}
       <div className="bg-card border-b border-border">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-20" />
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-16" />
       </div>
 
       {/* ── Button theme — scoped to [data-dealer-cta] only ── */}
