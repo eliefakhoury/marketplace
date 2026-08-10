@@ -922,16 +922,28 @@ export default function DealerPage() {
               ? [d.coverUrl]
               : []
           }
-          heroText={(d as any).heroText}
+          heroText={(d as any).tagline ? null : (d as any).heroText}
           cta={{ enabled: (d as any).ctaEnabled, text: (d as any).ctaText, url: (d as any).ctaUrl, color: (d as any).ctaColor, shape: (d as any).ctaShape, slideIndex: (d as any).ctaSlideIndex ?? 0 }}
           coverDisplayMode={disp.coverDisplayMode}
           coverDarken={typeof disp.coverDarken === 'number' ? disp.coverDarken : 0}
         />
 
-        {/* ── Stars + address overlaid on the bottom of the hero ── */}
+        {/* ── Tagline + stars + address overlaid on the bottom of the hero ── */}
         <div className="absolute inset-x-0 bottom-0 z-20 pointer-events-none"
-          style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.55) 0%, transparent 100%)' }}>
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-5 pt-10 flex flex-col gap-1.5">
+          style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.65) 0%, transparent 100%)' }}>
+          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-5 pt-12 flex flex-col gap-1.5">
+            {(d as any).tagline && (() => {
+              const ts = (disp.taglineStyle ?? {}) as Record<string, unknown>;
+              const st: React.CSSProperties = {
+                color:         (ts.color as string) || 'rgba(255,255,255,0.92)',
+                fontWeight:    ts.bold  ? 700     : undefined,
+                fontStyle:     ts.italic ? 'italic' : undefined,
+                textTransform: ts.caps  ? 'uppercase' as const : undefined,
+                fontFamily:    ts.font  as string || undefined,
+                fontSize:      ts.size  ? `${ts.size}px` : undefined,
+              };
+              return <p className="text-sm drop-shadow mb-0.5" style={st}>{(d as any).tagline}</p>;
+            })()}
             {(d.address || d.city) && (
               <p className="flex items-center gap-1.5 text-sm text-white/90 drop-shadow">
                 <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
@@ -974,18 +986,6 @@ export default function DealerPage() {
                 <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={premiumBadgeStyle ?? { color: 'hsl(var(--accent))', backgroundColor: 'hsl(var(--accent) / 0.1)' }}>Premium</span>
               )}
             </div>
-            {(d as any).tagline && (() => {
-              const ts = (disp.taglineStyle ?? {}) as Record<string, unknown>;
-              const st: React.CSSProperties = {
-                color:         ts.color      as string || undefined,
-                fontWeight:    ts.bold       ? 700     : undefined,
-                fontStyle:     ts.italic     ? 'italic' : undefined,
-                textTransform: ts.caps       ? 'uppercase' as const : undefined,
-                fontFamily:    ts.font       as string || undefined,
-                fontSize:      ts.size       ? `${ts.size}px` : undefined,
-              };
-              return <p className="text-sm text-muted-foreground mt-1" style={st}>{(d as any).tagline}</p>;
-            })()}
           </div>
 
           {/* Book a meeting CTA */}
