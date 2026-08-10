@@ -2338,8 +2338,8 @@ function InfoPageBlockEditor({
                   <ChevronDown className="w-4 h-4" />
                 </button>
               </div>
-              {card.size === 'banner' ? (
-                <div className="w-full space-y-1.5">
+              {card.size === 'banner' && (
+                <div className="w-full">
                   <div className="relative w-full h-28 rounded-lg overflow-hidden border border-dashed border-border bg-muted/40 flex items-center justify-center cursor-pointer group"
                     onClick={() => { uploadingBannerTarget.current = card._id; bannerUploadRef.current?.click(); }}>
                     {card.image
@@ -2350,37 +2350,41 @@ function InfoPageBlockEditor({
                     </div>
                   </div>
                 </div>
-              ) : (
-                <div className="flex-shrink-0 relative">
-                  <button type="button"
-                    onClick={() => setOpenIconPicker(openIconPicker === card._id ? null : card._id)}
-                    className="w-9 h-9 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
-                    <WhyIcon name={card.icon} className="w-4 h-4" />
-                  </button>
-                  {openIconPicker === card._id && (
-                    <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[160px]">
-                      <div className="grid grid-cols-5 gap-1">
-                        {WHY_ICON_OPTIONS.map(opt => (
-                          <button key={opt.name} type="button"
-                            onClick={() => { updateCard(card._id, 'icon', opt.name); setOpenIconPicker(null); }}
-                            className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${card.icon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
-                            <opt.Comp className="w-4 h-4" />
-                          </button>
-                        ))}
-                      </div>
-                      <button type="button"
-                        onClick={() => { uploadingIconTarget.current = card._id; setOpenIconPicker(null); iconUploadRef.current?.click(); }}
-                        className="mt-1.5 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
-                        <Upload className="w-3 h-3" />Importer
-                      </button>
-                    </div>
-                  )}
-                </div>
               )}
               <div className="flex-1 min-w-0 space-y-1.5">
                 {card.size !== 'sm' ? (
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2">
+                      <div className="relative shrink-0">
+                      <button type="button"
+                        onClick={() => setOpenIconPicker(openIconPicker === card._id ? null : card._id)}
+                        className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                        {card.icon ? <WhyIcon name={card.icon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                      </button>
+                      {openIconPicker === card._id && (
+                        <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                          <div className="grid grid-cols-5 gap-1">
+                            {WHY_ICON_OPTIONS.map(opt => (
+                              <button key={opt.name} type="button"
+                                onClick={() => { updateCard(card._id, 'icon', opt.name); setOpenIconPicker(null); }}
+                                className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${card.icon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                <opt.Comp className="w-4 h-4" />
+                              </button>
+                            ))}
+                          </div>
+                          <button type="button"
+                            onClick={() => { updateCard(card._id, 'icon', ''); setOpenIconPicker(null); }}
+                            className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                            Aucune
+                          </button>
+                          <button type="button"
+                            onClick={() => { uploadingIconTarget.current = card._id; setOpenIconPicker(null); iconUploadRef.current?.click(); }}
+                            className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                            <Upload className="w-3 h-3" />Importer
+                          </button>
+                        </div>
+                      )}
+                    </div>
                       <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
                       <button type="button" title="Gras" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, titleBold: !card.titleBold } : c))}
                         className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
@@ -2430,6 +2434,36 @@ function InfoPageBlockEditor({
                 ) : (
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2">
+                      <div className="relative shrink-0">
+                      <button type="button"
+                        onClick={() => setOpenSubtitleIconPicker(openSubtitleIconPicker === card._id ? null : card._id)}
+                        className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                        {card.subtitleIcon ? <WhyIcon name={card.subtitleIcon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                      </button>
+                      {openSubtitleIconPicker === card._id && (
+                        <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                          <div className="grid grid-cols-5 gap-1">
+                            {WHY_ICON_OPTIONS.map(opt => (
+                              <button key={opt.name} type="button"
+                                onClick={() => { updateCard(card._id, 'subtitleIcon', opt.name); setOpenSubtitleIconPicker(null); }}
+                                className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${card.subtitleIcon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                <opt.Comp className="w-4 h-4" />
+                              </button>
+                            ))}
+                          </div>
+                          <button type="button"
+                            onClick={() => { updateCard(card._id, 'subtitleIcon', ''); setOpenSubtitleIconPicker(null); }}
+                            className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                            Aucune
+                          </button>
+                          <button type="button"
+                            onClick={() => { uploadingSubtitleIconTarget.current = card._id; setOpenSubtitleIconPicker(null); subtitleIconUploadRef.current?.click(); }}
+                            className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                            <Upload className="w-3 h-3" />Importer
+                          </button>
+                        </div>
+                      )}
+                    </div>
                       <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
                       <button type="button" title="Gras" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: !card.subtitleBold } : c))}
                         className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
@@ -2438,6 +2472,36 @@ function InfoPageBlockEditor({
                       <Input value={card.subtitle} onChange={e => updateCard(card._id, 'subtitle', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="En-tête de sous-section (optionnel)" className="text-sm h-8 flex-1" />
                     </div>
                     <div className="flex items-center gap-2">
+                      <div className="relative shrink-0">
+                      <button type="button"
+                        onClick={() => setOpenIconPicker(openIconPicker === card._id ? null : card._id)}
+                        className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                        {card.icon ? <WhyIcon name={card.icon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                      </button>
+                      {openIconPicker === card._id && (
+                        <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                          <div className="grid grid-cols-5 gap-1">
+                            {WHY_ICON_OPTIONS.map(opt => (
+                              <button key={opt.name} type="button"
+                                onClick={() => { updateCard(card._id, 'icon', opt.name); setOpenIconPicker(null); }}
+                                className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${card.icon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                <opt.Comp className="w-4 h-4" />
+                              </button>
+                            ))}
+                          </div>
+                          <button type="button"
+                            onClick={() => { updateCard(card._id, 'icon', ''); setOpenIconPicker(null); }}
+                            className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                            Aucune
+                          </button>
+                          <button type="button"
+                            onClick={() => { uploadingIconTarget.current = card._id; setOpenIconPicker(null); iconUploadRef.current?.click(); }}
+                            className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                            <Upload className="w-3 h-3" />Importer
+                          </button>
+                        </div>
+                      )}
+                    </div>
                       <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
                       <button type="button" title="Gras" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, titleBold: !card.titleBold } : c))}
                         className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
@@ -3739,10 +3803,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                               <ChevronDown className="w-4 h-4" />
                             </button>
                           </div>
-                          {card.size === 'banner' ? (
-                            /* Banner layout: image upload + fields stacked */
-                            <div className="w-full space-y-1.5">
-                              {/* Banner image upload */}
+                          {card.size === 'banner' && (
+                            <div className="w-full">
                               <div className="relative w-full h-28 rounded-lg overflow-hidden border border-dashed border-border bg-muted/40 flex items-center justify-center cursor-pointer group"
                                 onClick={() => { setUploadingBannerImageId(card._id); bannerImageUploadRef.current?.click(); }}>
                                 {card.image
@@ -3753,38 +3815,41 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                 </div>
                               </div>
                             </div>
-                          ) : (
-                            /* Icon picker for sm/lg cards */
-                            <div className="flex-shrink-0 relative">
-                              <button type="button"
-                                onClick={() => setOpenInfoIconPicker(openInfoIconPicker === card._id ? null : card._id)}
-                                className="w-9 h-9 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
-                                <WhyIcon name={card.icon} className="w-4 h-4" />
-                              </button>
-                              {openInfoIconPicker === card._id && (
-                                <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[160px]">
-                                  <div className="grid grid-cols-5 gap-1">
-                                    {WHY_ICON_OPTIONS.map(opt => (
-                                      <button key={opt.name} type="button"
-                                        onClick={() => { updateInfoCard(card._id, 'icon', opt.name); setOpenInfoIconPicker(null); }}
-                                        className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${card.icon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
-                                        <opt.Comp className="w-4 h-4" />
-                                      </button>
-                                    ))}
-                                  </div>
-                                  <button type="button"
-                                    onClick={() => { setUploadingInfoIconId(card._id); setOpenInfoIconPicker(null); infoIconUploadRef.current?.click(); }}
-                                    className="mt-1.5 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
-                                    <Upload className="w-3 h-3" />Importer
-                                  </button>
-                                </div>
-                              )}
-                            </div>
                           )}
                           <div className="flex-1 min-w-0 space-y-1.5">
                             {card.size !== 'sm' ? (
                               <div className="space-y-1.5">
                                 <div className="flex items-center gap-2">
+                                  <div className="relative shrink-0">
+                                    <button type="button"
+                                      onClick={() => setOpenInfoIconPicker(openInfoIconPicker === card._id ? null : card._id)}
+                                      className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                                      {card.icon ? <WhyIcon name={card.icon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                                    </button>
+                                    {openInfoIconPicker === card._id && (
+                                      <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                                        <div className="grid grid-cols-5 gap-1">
+                                          {WHY_ICON_OPTIONS.map(opt => (
+                                            <button key={opt.name} type="button"
+                                              onClick={() => { updateInfoCard(card._id, 'icon', opt.name); setOpenInfoIconPicker(null); }}
+                                              className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${card.icon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                              <opt.Comp className="w-4 h-4" />
+                                            </button>
+                                          ))}
+                                        </div>
+                                        <button type="button"
+                                          onClick={() => { updateInfoCard(card._id, 'icon', ''); setOpenInfoIconPicker(null); }}
+                                          className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                                          Aucune
+                                        </button>
+                                        <button type="button"
+                                          onClick={() => { setUploadingInfoIconId(card._id); setOpenInfoIconPicker(null); infoIconUploadRef.current?.click(); }}
+                                          className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                                          <Upload className="w-3 h-3" />Importer
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
                                   <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
                                    <button type="button" title="Gras" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, titleBold: !card.titleBold } : c))}
                                      className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
@@ -3836,6 +3901,36 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                             ) : (
                               <div className="space-y-1.5">
                                 <div className="flex items-center gap-2">
+                                  <div className="relative shrink-0">
+                                    <button type="button"
+                                      onClick={() => setOpenInfoSubtitleIconPicker(openInfoSubtitleIconPicker === card._id ? null : card._id)}
+                                      className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                                      {card.subtitleIcon ? <WhyIcon name={card.subtitleIcon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                                    </button>
+                                    {openInfoSubtitleIconPicker === card._id && (
+                                      <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                                        <div className="grid grid-cols-5 gap-1">
+                                          {WHY_ICON_OPTIONS.map(opt => (
+                                            <button key={opt.name} type="button"
+                                              onClick={() => { updateInfoCard(card._id, 'subtitleIcon', opt.name); setOpenInfoSubtitleIconPicker(null); }}
+                                              className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${card.subtitleIcon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                              <opt.Comp className="w-4 h-4" />
+                                            </button>
+                                          ))}
+                                        </div>
+                                        <button type="button"
+                                          onClick={() => { updateInfoCard(card._id, 'subtitleIcon', ''); setOpenInfoSubtitleIconPicker(null); }}
+                                          className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                                          Aucune
+                                        </button>
+                                        <button type="button"
+                                          onClick={() => { uploadingInfoSubtitleIconTarget.current = card._id; setOpenInfoSubtitleIconPicker(null); infoSubtitleIconUploadRef.current?.click(); }}
+                                          className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                                          <Upload className="w-3 h-3" />Importer
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
                                   <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
                                    <button type="button" title="Gras" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: !card.subtitleBold } : c))}
                                      className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
@@ -3845,6 +3940,36 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                     autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="En-tête de sous-section (optionnel)" className="text-sm h-8 flex-1" />
                                 </div>
                                 <div className="flex items-center gap-2">
+                                  <div className="relative shrink-0">
+                                    <button type="button"
+                                      onClick={() => setOpenInfoIconPicker(openInfoIconPicker === card._id ? null : card._id)}
+                                      className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                                      {card.icon ? <WhyIcon name={card.icon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                                    </button>
+                                    {openInfoIconPicker === card._id && (
+                                      <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                                        <div className="grid grid-cols-5 gap-1">
+                                          {WHY_ICON_OPTIONS.map(opt => (
+                                            <button key={opt.name} type="button"
+                                              onClick={() => { updateInfoCard(card._id, 'icon', opt.name); setOpenInfoIconPicker(null); }}
+                                              className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${card.icon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                              <opt.Comp className="w-4 h-4" />
+                                            </button>
+                                          ))}
+                                        </div>
+                                        <button type="button"
+                                          onClick={() => { updateInfoCard(card._id, 'icon', ''); setOpenInfoIconPicker(null); }}
+                                          className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                                          Aucune
+                                        </button>
+                                        <button type="button"
+                                          onClick={() => { setUploadingInfoIconId(card._id); setOpenInfoIconPicker(null); infoIconUploadRef.current?.click(); }}
+                                          className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                                          <Upload className="w-3 h-3" />Importer
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
                                   <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
                                   <button type="button" title="Gras" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, titleBold: !card.titleBold } : c))}
                                     className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
