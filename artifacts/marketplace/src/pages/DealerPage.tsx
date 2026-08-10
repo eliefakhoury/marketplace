@@ -33,9 +33,124 @@ function parseInfoBlocksForView(content: string | null): InfoBlock[] | null {
 }
 
 function InfoPageBlocks({ content }: { content: string | null }) {
-  const blocks = parseInfoBlocksForView(content);
+  // Try to parse new format (descTitle + description + infoCards)
+  let parsed: any = null;
+  try { parsed = JSON.parse(content ?? ''); } catch {}
 
-  // Plain text / legacy / tag-page fallback
+  const isNewFmt = parsed?.__infoPage && (parsed.descTitle || parsed.description || (parsed.infoCards && parsed.infoCards.length > 0));
+
+  if (isNewFmt) {
+    const hasDesc = !!(parsed.description);
+    const hasCards = !!(parsed.infoCards && parsed.infoCards.length > 0);
+
+    // Build card groups for info cards rendering
+    const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'single'; card: any }> = [];
+    if (hasCards) {
+      let ci = 0; const allCards: any[] = parsed.infoCards;
+      while (ci < allCards.length) {
+        if (allCards[ci].size === 'sm') {
+          const grp: any[] = [];
+          while (ci < allCards.length && allCards[ci].size === 'sm') { grp.push(allCards[ci]); ci++; }
+          cardGroups.push({ kind: 'sm-grid', cards: grp });
+        } else { cardGroups.push({ kind: 'single', card: allCards[ci] }); ci++; }
+      }
+    }
+
+    return (
+      <div className="space-y-8">
+        {(parsed.descTitle || hasDesc) && (
+          <div>
+            {parsed.descTitle && (
+              <h2 className={`text-xl mb-4 tracking-wide text-center ${parsed.descTitleBold !== false ? 'font-bold' : 'font-normal'} ${parsed.descTitleCaps !== false ? 'uppercase' : ''}`}
+                style={{ fontFamily: parsed.descTitleFont || undefined, fontSize: parsed.descTitleSize ? undefined : undefined }}>
+                {parsed.descTitle}
+              </h2>
+            )}
+            {parsed.descSubtitle && (
+              <h3 className={`text-lg mb-4 tracking-wide text-center ${parsed.descSubtitleBold !== false ? 'font-bold' : 'font-normal'} ${parsed.descSubtitleCaps ? 'uppercase' : ''}`}>
+                {parsed.descSubtitle}
+              </h3>
+            )}
+            {hasDesc && (
+              <div className="bg-card border border-border rounded-2xl p-6">
+                <p className={`${parsed.descSize ? `text-${parsed.descSize}` : ''} text-gray-700 leading-relaxed`}
+                  style={{ fontFamily: parsed.descFont || undefined }}>{parsed.description}</p>
+              </div>
+            )}
+          </div>
+        )}
+        {hasCards && cardGroups.map((grp, gi) => {
+          if (grp.kind === 'sm-grid') {
+            type SmGroup = { h2: string | null; cards: any[] };
+            const smGroups: SmGroup[] = [];
+            for (const c of grp.cards as any[]) {
+              const h2 = (c.subtitle as string) || null;
+              if (h2 || smGroups.length === 0) smGroups.push({ h2, cards: [c] });
+              else smGroups[smGroups.length - 1].cards.push(c);
+            }
+            return (
+              <div key={gi} className="space-y-4">
+                {smGroups.map((group, gIdx) => (
+                  <div key={gIdx} className="space-y-3">
+                    {group.h2 && <h2 className={`text-lg tracking-wide text-center ${group.cards[0]?.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${group.cards[0]?.subtitleCaps !== false ? 'uppercase' : ''}`}>{group.h2}</h2>}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      {group.cards.map((card: any, i: number) => (
+                        <div key={i} className="bg-card border border-border rounded-2xl p-4 flex items-start gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground mt-0.5">
+                            {renderWhyIcon(card.icon, 'w-4 h-4')}
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className={`${card.titleSize ? `text-${card.titleSize}` : ''} leading-snug ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h3>
+                            {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          }
+          const card = grp.card;
+          if (card.size === 'banner') {
+            return (
+              <div key={gi}>
+                {card.title && <h2 className={`text-xl mb-4 tracking-wide text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
+                {card.subtitle && <h3 className={`text-lg mb-4 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitle}</h3>}
+                <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '520px' }}>
+                  {card.image && <div className="w-1/2 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
+                  <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
+                    {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                  </div>
+                </div>
+              </div>
+            );
+          }
+          // lg
+          return (
+            <div key={gi}>
+              {card.title && <h2 className={`text-xl mb-4 tracking-wide text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
+              {card.subtitle && <h3 className={`text-lg mb-4 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitle}</h3>}
+              <div className="bg-card border border-border rounded-2xl p-5 flex items-start gap-4">
+                <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground">
+                  {renderWhyIcon(card.icon, 'w-6 h-6')}
+                </div>
+                <div>
+                  {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+        {!parsed.descTitle && !hasDesc && !hasCards && (
+          <p className="text-sm text-muted-foreground italic">Aucun contenu pour le moment.</p>
+        )}
+      </div>
+    );
+  }
+
+  // ── Legacy: old block format ──
+  const blocks = parseInfoBlocksForView(content);
   if (!blocks) {
     let displayText = content;
     try {
@@ -48,7 +163,6 @@ function InfoPageBlocks({ content }: { content: string | null }) {
   }
   if (blocks.length === 0) return <p className="text-sm text-muted-foreground italic">Aucun contenu pour le moment.</p>;
 
-  // Group consecutive card-sm blocks so they render as a grid
   type Group = { kind: 'single'; block: InfoBlock } | { kind: 'grid'; blocks: InfoBlock[] };
   const groups: Group[] = [];
   for (const block of blocks) {
@@ -56,9 +170,7 @@ function InfoPageBlocks({ content }: { content: string | null }) {
       const last = groups[groups.length - 1];
       if (last?.kind === 'grid') { last.blocks.push(block); }
       else groups.push({ kind: 'grid', blocks: [block] });
-    } else {
-      groups.push({ kind: 'single', block });
-    }
+    } else { groups.push({ kind: 'single', block }); }
   }
 
   return (
@@ -69,9 +181,7 @@ function InfoPageBlocks({ content }: { content: string | null }) {
             <div key={gi} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               {group.blocks.map((b: any) => (
                 <div key={b.id} className="flex gap-4 p-4 rounded-2xl border border-border bg-background">
-                  <div className="flex-shrink-0 w-11 h-11 flex items-center justify-center rounded-xl bg-muted text-xl leading-none">
-                    {b.icon || '⭐'}
-                  </div>
+                  <div className="flex-shrink-0 w-11 h-11 flex items-center justify-center rounded-xl bg-muted text-xl leading-none">{b.icon || '⭐'}</div>
                   <div className="min-w-0">
                     <p className={`${b.titleSize ? `text-${b.titleSize}` : 'text-sm'} ${b.titleBold !== false ? 'font-semibold' : 'font-normal'} ${b.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: b.titleFont || undefined }}>{b.title}</p>
                     {b.text && <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{b.text}</p>}
@@ -83,29 +193,19 @@ function InfoPageBlocks({ content }: { content: string | null }) {
         }
         const { block } = group;
         if (block.type === 'text') {
-          // title only, or no title → text acts as the H3
           const heading = block.title || block.text;
           const body    = block.title ? block.text : null;
           return (
             <div key={block.id}>
               {heading && <h3 className={`${(block as any).titleSize ? `text-${(block as any).titleSize}` : 'text-lg'} tracking-wide mb-3 text-center ${(block as any).titleBold !== false ? 'font-bold' : 'font-normal'} ${(block as any).titleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (block as any).titleFont || undefined }}>{heading}</h3>}
-              {body && (
-                <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap"
-                  style={{ fontSize: INFO_TEXT_SIZE_MAP[block.size ?? ''] || undefined }}>
-                  {body}
-                </p>
-              )}
+              {body && <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap" style={{ fontSize: INFO_TEXT_SIZE_MAP[block.size ?? ''] || undefined }}>{body}</p>}
             </div>
           );
         }
         if (block.type === 'card-lg') {
           return (
             <div key={block.id} className={`rounded-2xl border border-border bg-card overflow-hidden${(block as any).image ? ' sm:flex' : ''}`}>
-              {(block as any).image && (
-                <div className="sm:w-64 flex-shrink-0 h-48 sm:h-auto">
-                  <img src={(block as any).image} alt="" className="w-full h-full object-cover" />
-                </div>
-              )}
+              {(block as any).image && <div className="sm:w-64 flex-shrink-0 h-48 sm:h-auto"><img src={(block as any).image} alt="" className="w-full h-full object-cover" /></div>}
               <div className="p-5 flex flex-col justify-center gap-2">
                 {block.title && <h3 className={`${(block as any).titleSize ? `text-${(block as any).titleSize}` : 'text-lg'} tracking-wide mb-1 text-center ${(block as any).titleBold !== false ? 'font-bold' : 'font-normal'} ${(block as any).titleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (block as any).titleFont || undefined }}>{block.title}</h3>}
                 {block.text && <p className="text-sm text-muted-foreground leading-relaxed">{block.text}</p>}

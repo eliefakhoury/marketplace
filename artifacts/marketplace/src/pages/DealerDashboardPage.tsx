@@ -2178,45 +2178,10 @@ type InfoBlock =
   | { id: string; type: 'card-sm'; icon?: string; title: string; text?: string; titleBold?: boolean; titleCaps?: boolean; titleFont?: string; titleSize?: string }
   | { id: string; type: 'card-lg'; image?: string; title: string; text?: string; cta?: string; ctaUrl?: string; titleBold?: boolean; titleCaps?: boolean; titleFont?: string; titleSize?: string };
 
-function parseInfoBlocks(content: string | null): InfoBlock[] {
-  if (!content) return [];
-  try {
-    const p = JSON.parse(content);
-    if (p.__infoPage && Array.isArray(p.blocks)) return p.blocks;
-    if (!p.__tagPage && typeof content === 'string') return [{ id: 'leg0', type: 'text', text: content }];
-  } catch { if (content.trim()) return [{ id: 'leg0', type: 'text', text: content }]; }
-  return [];
-}
-
 const INFO_TEXT_SIZES = [
   { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
   { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
 ];
-
-function mkId() { return Math.random().toString(36).slice(2, 9); }
-
-function InfoBlockPreview({ block }: { block: InfoBlock }) {
-  if (block.type === 'text') return (
-    <div className="flex items-center gap-2 min-w-0">
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/60 flex-shrink-0 w-[4.5rem]">Texte</span>
-      <span className="text-xs text-muted-foreground truncate">{block.title || block.text || <em className="opacity-50">Vide</em>}</span>
-    </div>
-  );
-  if (block.type === 'card-sm') return (
-    <div className="flex items-center gap-2 min-w-0">
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/60 flex-shrink-0 w-[4.5rem]">Petite carte</span>
-      <span className="text-base leading-none flex-shrink-0">{block.icon || '⭐'}</span>
-      <span className="text-xs text-muted-foreground truncate">{block.title || <em className="opacity-50">Sans titre</em>}</span>
-    </div>
-  );
-  return (
-    <div className="flex items-center gap-2 min-w-0">
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/60 flex-shrink-0 w-[4.5rem]">Grande carte</span>
-      {(block as any).image && <div className="w-8 h-6 rounded overflow-hidden flex-shrink-0"><img src={(block as any).image} alt="" className="w-full h-full object-cover" /></div>}
-      <span className="text-xs text-muted-foreground truncate">{block.title || <em className="opacity-50">Sans titre</em>}</span>
-    </div>
-  );
-}
 
 function InfoPageBlockEditor({
   pageId, initialContent = '', pageTitle = '', onSaved, onCancel,
@@ -2226,15 +2191,68 @@ function InfoPageBlockEditor({
 }) {
   const { toast } = useToast();
   const qc = useQueryClient();
+
+  const parsed = React.useMemo(() => { try { return JSON.parse(initialContent || '{}'); } catch { return {}; } }, [initialContent]);
+
+  // Page title
   const [title, setTitle] = useState(pageTitle);
-  const [titleBold, setTitleBold] = useState<boolean>(() => { try { return JSON.parse(initialContent || '{}').titleBold ?? true; } catch { return true; } });
-  const [titleCaps, setTitleCaps] = useState<boolean>(() => { try { return JSON.parse(initialContent || '{}').titleCaps ?? false; } catch { return false; } });
-  const [blocks, setBlocks] = useState<InfoBlock[]>(() => parseInfoBlocks(initialContent));
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [titleBold, setTitleBold] = useState<boolean>(parsed.titleBold ?? true);
+  const [titleCaps, setTitleCaps] = useState<boolean>(parsed.titleCaps ?? false);
+
+  // Description section
+  const [descTitle, setDescTitle] = useState<string>(parsed.descTitle ?? '');
+  const [descTitleBold, setDescTitleBold] = useState<boolean>(parsed.descTitleBold ?? true);
+  const [descTitleCaps, setDescTitleCaps] = useState<boolean>(parsed.descTitleCaps ?? true);
+  const [descTitleSize, setDescTitleSize] = useState<string>(parsed.descTitleSize ?? '');
+  const [descTitleFont, setDescTitleFont] = useState<string>(parsed.descTitleFont ?? '');
+  const [descSubtitle, setDescSubtitle] = useState<string>(parsed.descSubtitle ?? '');
+  const [descSubtitleBold, setDescSubtitleBold] = useState<boolean>(parsed.descSubtitleBold ?? true);
+  const [descSubtitleCaps, setDescSubtitleCaps] = useState<boolean>(parsed.descSubtitleCaps ?? false);
+  const [aboutText, setAboutText] = useState<string>(parsed.description ?? '');
+  const [descSize, setDescSize] = useState<string>(parsed.descSize ?? '');
+  const [descFont, setDescFont] = useState<string>(parsed.descFont ?? '');
+
+  // Info cards
+  type PageInfoCard = { _id: number; icon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
+  const [cards, setCards] = useState<PageInfoCard[]>(() =>
+    (parsed.infoCards ?? []).map((x: any, i: number) => ({ ...x, _id: i }))
+  );
+  const nextCardId = useRef(cards.length);
+  const [openIconPicker, setOpenIconPicker] = useState<number | null>(null);
+  const [uploadingIconId, setUploadingIconId] = useState<number | null>(null);
+  const [uploadingBannerId, setUploadingBannerId] = useState<number | null>(null);
+  const iconUploadRef = useRef<HTMLInputElement>(null);
+  const bannerUploadRef = useRef<HTMLInputElement>(null);
+  const uploadingIconTarget = useRef<number | null>(null);
+  const uploadingBannerTarget = useRef<number | null>(null);
   const [saving, setSaving] = useState(false);
-  const [uploadingId, setUploadingId] = useState<string | null>(null);
-  const imgRef = useRef<HTMLInputElement>(null);
-  const uploadTarget = useRef<string | null>(null);
+
+  const addCard = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: 'Star', title: '', subtitle: '', text: '', size: 'lg', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
+  const updateCard = (id: number, field: string, value: string | boolean) => setCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
+  const removeCard = (id: number) => setCards(prev => prev.filter(c => c._id !== id));
+  const moveCard = (id: number, dir: 'up' | 'down') => setCards(prev => {
+    const arr = [...prev]; const i = arr.findIndex(c => c._id === id);
+    if (dir === 'up' && i > 0) { [arr[i-1], arr[i]] = [arr[i], arr[i-1]]; }
+    else if (dir === 'down' && i < arr.length - 1) { [arr[i], arr[i+1]] = [arr[i+1], arr[i]]; }
+    return arr;
+  });
+
+  const handleIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = '';
+    if (!file || uploadingIconTarget.current === null) return;
+    const id = uploadingIconTarget.current; setUploadingIconId(id);
+    try { const url = await uploadImage(file, localStorage.getItem('automoto_token')); updateCard(id, 'icon', url); }
+    catch { toast({ title: 'Erreur upload', variant: 'destructive' }); }
+    setUploadingIconId(null); uploadingIconTarget.current = null;
+  };
+  const handleBannerUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = '';
+    if (!file || uploadingBannerTarget.current === null) return;
+    const id = uploadingBannerTarget.current; setUploadingBannerId(id);
+    try { const url = await uploadImage(file, localStorage.getItem('automoto_token')); updateCard(id, 'image', url); }
+    catch { toast({ title: 'Erreur upload', variant: 'destructive' }); }
+    setUploadingBannerId(null); uploadingBannerTarget.current = null;
+  };
 
   const save = async () => {
     if (!title.trim()) return;
@@ -2242,190 +2260,268 @@ function InfoPageBlockEditor({
     try {
       const st = title.trim();
       const saveTitle = st.charAt(0).toUpperCase() + st.slice(1);
-      const content = JSON.stringify({ __infoPage: true, titleBold, titleCaps, blocks });
+      const cleanCards = cards.map(({ _id, ...rest }) => rest);
+      const content = JSON.stringify({ __infoPage: true, titleBold, titleCaps, descTitle, descTitleBold, descTitleCaps, descTitleSize, descTitleFont, descSubtitle, descSubtitleBold, descSubtitleCaps, description: aboutText, descSize, descFont, infoCards: cleanCards });
       if (pageId) {
-        await customFetch(`/api/dealers/my/pages/${pageId}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ title: saveTitle, content, slug: slugify(title) }),
-        });
+        await customFetch(`/api/dealers/my/pages/${pageId}`, { method: 'PATCH', body: JSON.stringify({ title: saveTitle, content, slug: slugify(title) }) });
         toast({ title: 'Page enregistrée ✓' });
       } else {
-        await customFetch('/api/dealers/my/pages', {
-          method: 'POST',
-          body: JSON.stringify({ title: saveTitle, content, slug: slugify(title) }),
-        });
+        await customFetch('/api/dealers/my/pages', { method: 'POST', body: JSON.stringify({ title: saveTitle, content, slug: slugify(title) }) });
         toast({ title: 'Page créée ✓' });
       }
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ['myDealerPages'] }),
-        qc.invalidateQueries({ queryKey: ['dealerCustomPages'] }),
-      ]);
+      await Promise.all([qc.invalidateQueries({ queryKey: ['myDealerPages'] }), qc.invalidateQueries({ queryKey: ['dealerCustomPages'] })]);
       onSaved();
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSaving(false);
   };
 
-  const addBlock = (type: InfoBlock['type']) => {
-    const id = mkId();
-    const b: InfoBlock = type === 'text' ? { id, type: 'text', text: '', titleBold: true, titleCaps: false, titleFont: '', titleSize: '' }
-      : type === 'card-sm' ? { id, type: 'card-sm', title: '', icon: '⭐', titleBold: true, titleCaps: false, titleFont: '', titleSize: '' }
-      : { id, type: 'card-lg', title: '', text: '', titleBold: true, titleCaps: false, titleFont: '', titleSize: '' };
-    setBlocks(prev => [...prev, b]);
-    setExpandedId(id);
-  };
-
-  const removeBlock = (id: string) => { setBlocks(b => b.filter(bl => bl.id !== id)); if (expandedId === id) setExpandedId(null); };
-  const updateBlock = (id: string, patch: object) => setBlocks(b => b.map(bl => bl.id === id ? { ...bl, ...patch } as InfoBlock : bl));
-  const move = (id: string, dir: -1 | 1) => setBlocks(b => {
-    const i = b.findIndex(bl => bl.id === id);
-    if (i + dir < 0 || i + dir >= b.length) return b;
-    const n = [...b]; [n[i], n[i + dir]] = [n[i + dir], n[i]]; return n;
-  });
-
-  const handleImg = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; e.target.value = '';
-    if (!file || !uploadTarget.current) return;
-    const id = uploadTarget.current; setUploadingId(id);
-    try {
-      const url = await uploadImage(file, localStorage.getItem('automoto_token'));
-      updateBlock(id, { image: url });
-    } catch { toast({ title: 'Erreur upload', variant: 'destructive' }); }
-    setUploadingId(null); uploadTarget.current = null;
-  };
-
   return (
     <div className="bg-card border border-accent/30 rounded-2xl p-4 space-y-3">
-      <input type="file" accept="image/*" ref={imgRef} className="hidden" onChange={handleImg} />
+      <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={iconUploadRef} className="hidden" onChange={handleIconUpload} />
+      <input type="file" accept="image/png,image/jpeg,image/webp" ref={bannerUploadRef} className="hidden" onChange={handleBannerUpload} />
+
+      {/* Page title */}
       <div className="flex items-center gap-2">
         <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
         <button type="button" title="Gras" onClick={() => setTitleBold(v => !v)}
           className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${titleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
         <button type="button" title="Majuscules" onClick={() => setTitleCaps(v => !v)}
           className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
-      <Input value={title} onChange={e => setTitle(e.target.value)} autoFocus autoCapitalize="sentences" className="text-sm font-medium" placeholder="Titre de la page" />
+        <Input value={title} onChange={e => setTitle(e.target.value)} autoFocus autoCapitalize="sentences" className="text-sm font-medium" placeholder="Titre de la page" />
       </div>
 
-      <div className="space-y-2">
-        {blocks.map((block, idx) => {
-          const open = expandedId === block.id;
-          return (
-            <div key={block.id} className="border border-border rounded-xl overflow-hidden bg-background">
-              <div className="flex items-center gap-1.5 px-3 py-2">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
-                <button type="button" title="Gras" onClick={() => updateBlock(block.id, { titleBold: (block as any).titleBold === false ? true : false })}
-                  className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
-                <button type="button" title="Majuscules" onClick={() => updateBlock(block.id, { titleCaps: !(block as any).titleCaps })}
-                  className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
-                <button onClick={() => setExpandedId(open ? null : block.id)} className="flex-1 text-left focus:outline-none min-w-0">
-                  <InfoBlockPreview block={block} />
+      {/* Description section */}
+      <div className="border-t border-border/60 pt-2 space-y-2">
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
+          <button type="button" title="Gras" onClick={() => setDescTitleBold(v => !v)}
+            className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descTitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+          <button type="button" title="Majuscules" onClick={() => setDescTitleCaps(v => !v)}
+            className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descTitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+          <input type="text" value={descTitle} onChange={e => setDescTitle(e.target.value)}
+            placeholder="Titre de section (ex : Notre histoire, Nos services…)"
+            className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-accent/40" />
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+          <button type="button" title="Gras" onClick={() => setDescSubtitleBold(v => !v)}
+            className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descSubtitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+          <button type="button" title="Majuscules" onClick={() => setDescSubtitleCaps(v => !v)}
+            className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descSubtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+          <input type="text" value={descSubtitle} onChange={e => setDescSubtitle(e.target.value)}
+            placeholder="Sous-titre (optionnel)"
+            className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" />
+        </div>
+      </div>
+
+      <textarea className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-accent/40"
+        rows={5} placeholder="Texte de présentation (optionnel)…"
+        value={aboutText} onChange={e => setAboutText(e.target.value)} />
+
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs text-muted-foreground w-16">Titre</span>
+          {INFO_TEXT_SIZES.map(opt => (
+            <button key={opt.value} type="button" onClick={() => setDescTitleSize(opt.value)}
+              className={`${opt.value === '' ? 'px-2' : 'w-7'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${descTitleSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+              {opt.label}
+            </button>
+          ))}
+          <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
+          <select value={descTitleFont} onChange={e => setDescTitleFont(e.target.value)}
+            className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none">
+            <option value="">Défaut</option>
+            <option value="serif">Serif</option>
+            <option value="monospace">Mono</option>
+            <option value="cursive">Déco</option>
+          </select>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs text-muted-foreground w-16">Texte</span>
+          {INFO_TEXT_SIZES.map(opt => (
+            <button key={opt.value} type="button" onClick={() => setDescSize(opt.value)}
+              className={`${opt.value === '' ? 'px-2' : 'w-7'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${descSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+              {opt.label}
+            </button>
+          ))}
+          <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
+          <select value={descFont} onChange={e => setDescFont(e.target.value)}
+            className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none">
+            <option value="">Défaut</option>
+            <option value="serif">Serif</option>
+            <option value="monospace">Mono</option>
+            <option value="cursive">Déco</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Fiches informatives */}
+      <div className="border-t border-border/60 pt-3 space-y-3">
+        <div className="flex items-center justify-between">
+          <p className="text-sm font-medium flex items-center gap-2">
+            <LayoutDashboard className="w-4 h-4 text-muted-foreground" />Fiches informatives
+          </p>
+          <button type="button" onClick={addCard}
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+            <Plus className="w-3.5 h-3.5" />Ajouter une fiche
+          </button>
+        </div>
+        <div className="space-y-2">
+          {cards.map((card, cardIdx) => (
+            <div key={card._id} className={`flex gap-2 items-start bg-card border border-border rounded-xl p-3 ${card.size === 'banner' ? 'flex-col' : ''}`}>
+              <div className="flex flex-col gap-0.5 flex-shrink-0 self-center">
+                <button type="button" onClick={() => moveCard(card._id, 'up')} disabled={cardIdx === 0}
+                  className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
+                  <ChevronUp className="w-4 h-4" />
                 </button>
-                <div className="flex items-center gap-0.5 flex-shrink-0">
-                  <button onClick={() => move(block.id, -1)} disabled={idx === 0} className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:bg-muted disabled:opacity-25 focus:outline-none"><ChevronUp className="w-3.5 h-3.5" /></button>
-                  <button onClick={() => move(block.id,  1)} disabled={idx === blocks.length - 1} className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:bg-muted disabled:opacity-25 focus:outline-none"><ChevronDown className="w-3.5 h-3.5" /></button>
-                  <button onClick={() => removeBlock(block.id)} className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus:outline-none ml-1"><Trash2 className="w-3.5 h-3.5" /></button>
-                </div>
+                <button type="button" onClick={() => moveCard(card._id, 'down')} disabled={cardIdx === cards.length - 1}
+                  className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
+                  <ChevronDown className="w-4 h-4" />
+                </button>
               </div>
-
-              {open && (
-                <div className="border-t border-border px-3 py-3 space-y-2.5 bg-muted/30">
-                  {block.type === 'text' && (<>
-                    <Input value={block.title || ''} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre (optionnel)" className="text-sm" autoCapitalize="sentences" />
-                    <div className="flex items-center gap-1 flex-wrap">
-                      <span className="text-[10px] text-muted-foreground w-7 shrink-0">Titre</span>
-                      {INFO_TEXT_SIZES.map(s => (
-                        <button key={s.value} type="button"
-                          onClick={() => updateBlock(block.id, { titleSize: s.value })}
-                          className={`${s.value === '' ? 'px-2' : 'w-7'} h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${((block as any).titleSize ?? '') === s.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
-                          {s.label}
-                        </button>
-                      ))}
-                      <span className="w-px h-3 bg-border mx-0.5 shrink-0" />
-                      <select value={(block as any).titleFont || ''} onChange={e => updateBlock(block.id, { titleFont: e.target.value })}
-                        className="h-5 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none">
-                        <option value="">Défaut</option>
-                        <option value="serif">Serif</option>
-                        <option value="monospace">Mono</option>
-                        <option value="cursive">Déco</option>
-                      </select>
+              {card.size === 'banner' ? (
+                <div className="w-full space-y-1.5">
+                  <div className="relative w-full h-28 rounded-lg overflow-hidden border border-dashed border-border bg-muted/40 flex items-center justify-center cursor-pointer group"
+                    onClick={() => { uploadingBannerTarget.current = card._id; bannerUploadRef.current?.click(); }}>
+                    {card.image
+                      ? <img src={card.image} className="absolute inset-0 w-full h-full object-cover rounded-lg" alt="" />
+                      : <div className="flex flex-col items-center gap-1 text-muted-foreground"><Upload className="w-5 h-5" /><span className="text-xs">Photo de la carte</span></div>}
+                    <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                      <span className="text-white text-xs font-medium flex items-center gap-1"><Upload className="w-3.5 h-3.5" />Changer</span>
                     </div>
-                    <Textarea value={block.text} onChange={e => updateBlock(block.id, { text: e.target.value })} placeholder="Contenu du paragraphe…" rows={4} className="text-sm" autoCapitalize="sentences" />
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground w-10">Corps</span>
-                      {INFO_TEXT_SIZES.map(s => (
-                        <button key={s.value} type="button" onClick={() => updateBlock(block.id, { size: s.value })}
-                          className={`${s.value === '' ? 'px-2' : 'w-7'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(block.size ?? '') === s.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
-                          {s.label}
-                        </button>
-                      ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex-shrink-0 relative">
+                  <button type="button"
+                    onClick={() => setOpenIconPicker(openIconPicker === card._id ? null : card._id)}
+                    className="w-9 h-9 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                    <WhyIcon name={card.icon} className="w-4 h-4" />
+                  </button>
+                  {openIconPicker === card._id && (
+                    <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[160px]">
+                      <div className="grid grid-cols-5 gap-1">
+                        {WHY_ICON_OPTIONS.map(opt => (
+                          <button key={opt.name} type="button"
+                            onClick={() => { updateCard(card._id, 'icon', opt.name); setOpenIconPicker(null); }}
+                            className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${card.icon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                            <opt.Comp className="w-4 h-4" />
+                          </button>
+                        ))}
+                      </div>
+                      <button type="button"
+                        onClick={() => { uploadingIconTarget.current = card._id; setOpenIconPicker(null); iconUploadRef.current?.click(); }}
+                        className="mt-1.5 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                        <Upload className="w-3 h-3" />Importer
+                      </button>
                     </div>
-                  </>)}
-
-                  {block.type === 'card-sm' && (<>
-                    <div className="flex items-center gap-2">
-                      <Input value={block.icon || ''} onChange={e => updateBlock(block.id, { icon: e.target.value })} placeholder="Emoji (ex : ⭐ 🚗 ✅)" className="text-sm w-48" />
-                      <span className="text-2xl leading-none">{block.icon || '⭐'}</span>
-                    </div>
-                    <Input value={block.title} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre de la carte" className="text-sm font-medium" autoCapitalize="sentences" />
-                    <div className="flex items-center gap-1 flex-wrap">
-                      <span className="text-[10px] text-muted-foreground w-7 shrink-0">Titre</span>
-                      {INFO_TEXT_SIZES.map(s => (
-                        <button key={s.value} type="button"
-                          onClick={() => updateBlock(block.id, { titleSize: s.value })}
-                          className={`${s.value === '' ? 'px-2' : 'w-7'} h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${((block as any).titleSize ?? '') === s.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
-                          {s.label}
-                        </button>
-                      ))}
-                      <span className="w-px h-3 bg-border mx-0.5 shrink-0" />
-                      <select value={(block as any).titleFont || ''} onChange={e => updateBlock(block.id, { titleFont: e.target.value })}
-                        className="h-5 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none">
-                        <option value="">Défaut</option>
-                        <option value="serif">Serif</option>
-                        <option value="monospace">Mono</option>
-                        <option value="cursive">Déco</option>
-                      </select>
-                    </div>
-                    <Textarea value={block.text || ''} onChange={e => updateBlock(block.id, { text: e.target.value })} placeholder="Description (optionnel)" rows={2} className="text-sm" autoCapitalize="sentences" />
-                  </>)}
-
-                  {block.type === 'card-lg' && (<>
-                    <Input value={block.title} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre de la carte" className="text-sm font-medium" autoCapitalize="sentences" />
-                    <div className="flex items-center gap-1 flex-wrap">
-                      <span className="text-[10px] text-muted-foreground w-7 shrink-0">Titre</span>
-                      {INFO_TEXT_SIZES.map(s => (
-                        <button key={s.value} type="button"
-                          onClick={() => updateBlock(block.id, { titleSize: s.value })}
-                          className={`${s.value === '' ? 'px-2' : 'w-7'} h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${((block as any).titleSize ?? '') === s.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
-                          {s.label}
-                        </button>
-                      ))}
-                      <span className="w-px h-3 bg-border mx-0.5 shrink-0" />
-                      <select value={(block as any).titleFont || ''} onChange={e => updateBlock(block.id, { titleFont: e.target.value })}
-                        className="h-5 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none">
-                        <option value="">Défaut</option>
-                        <option value="serif">Serif</option>
-                        <option value="monospace">Mono</option>
-                        <option value="cursive">Déco</option>
-                      </select>
-                    </div>
-                    <Textarea value={block.text || ''} onChange={e => updateBlock(block.id, { text: e.target.value })} placeholder="Texte de description…" rows={3} className="text-sm" autoCapitalize="sentences" />
-                    <div className="grid grid-cols-2 gap-2">
-                      <Input value={(block as any).cta || ''} onChange={e => updateBlock(block.id, { cta: e.target.value })} placeholder="Texte du bouton (optionnel)" className="text-sm" autoCapitalize="sentences" />
-                      <Input value={(block as any).ctaUrl || ''} onChange={e => updateBlock(block.id, { ctaUrl: e.target.value })} placeholder="URL du bouton" className="text-sm" type="url" />
-                    </div>
-                  </>)}
+                  )}
                 </div>
               )}
+              <div className="flex-1 min-w-0 space-y-1.5">
+                {card.size !== 'sm' ? (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
+                      <button type="button" title="Gras" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, titleBold: !card.titleBold } : c))}
+                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                      <button type="button" title="Majuscules" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, titleCaps: !card.titleCaps } : c))}
+                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleCaps !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                      <Input value={card.title} onChange={e => updateCard(card._id, 'title', e.target.value)} placeholder="Titre principal" className="text-sm h-8 flex-1" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                      <button type="button" title="Gras" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: !card.subtitleBold } : c))}
+                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                      <button type="button" title="Majuscules" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: !card.subtitleCaps } : c))}
+                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                      <Input value={card.subtitle} onChange={e => updateCard(card._id, 'subtitle', e.target.value)} placeholder="Sous-titre (optionnel)" className="text-sm h-8 flex-1" />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
+                      <button type="button" title="Gras" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: !card.subtitleBold } : c))}
+                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                      <button type="button" title="Majuscules" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: !card.subtitleCaps } : c))}
+                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                      <Input value={card.subtitle} onChange={e => updateCard(card._id, 'subtitle', e.target.value)} placeholder="En-tête de sous-section (optionnel)" className="text-sm h-8 flex-1" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                      <button type="button" title="Gras" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, titleBold: !card.titleBold } : c))}
+                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                      <button type="button" title="Majuscules" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, titleCaps: !card.titleCaps } : c))}
+                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                      <Input value={card.title} onChange={e => updateCard(card._id, 'title', e.target.value)} placeholder="Titre de la fiche" className="text-sm h-8 flex-1" />
+                    </div>
+                  </div>
+                )}
+                {(() => {
+                  const maxLen = card.size === 'sm' ? 80 : card.size === 'lg' ? 200 : 400;
+                  const len = card.text?.length ?? 0;
+                  const nearLimit = len >= maxLen * 0.75;
+                  return (
+                    <div className="space-y-0.5">
+                      <Input value={card.text} onChange={e => updateCard(card._id, 'text', e.target.value.slice(0, maxLen))}
+                        placeholder="Description (optionnelle)" className="text-sm h-8" maxLength={maxLen} />
+                      {nearLimit && <p className={`text-[10px] text-right pr-1 ${len >= maxLen ? 'text-destructive font-medium' : 'text-muted-foreground'}`}>{len}/{maxLen}</p>}
+                    </div>
+                  );
+                })()}
+                <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center">
+                  <div className="flex gap-1">
+                    {([['sm','Compacte'],['lg','Grande'],['banner','Bannière']] as const).map(([s, label]) => (
+                      <button key={s} type="button" onClick={() => updateCard(card._id, 'size', s)}
+                        className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-[10px] text-muted-foreground">Titre</span>
+                    {INFO_TEXT_SIZES.map(opt => (
+                      <button key={opt.value} type="button" onClick={() => updateCard(card._id, 'titleSize', opt.value)}
+                        className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${card.titleSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                        {opt.label}
+                      </button>
+                    ))}
+                    <span className="w-px h-3 bg-border mx-0.5 shrink-0" />
+                    <select value={card.titleFont || ''} onChange={e => updateCard(card._id, 'titleFont', e.target.value)}
+                      className="h-5 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none">
+                      <option value="">Défaut</option>
+                      <option value="serif">Serif</option>
+                      <option value="monospace">Mono</option>
+                      <option value="cursive">Déco</option>
+                    </select>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-[10px] text-muted-foreground">Texte</span>
+                    {INFO_TEXT_SIZES.map(opt => (
+                      <button key={opt.value} type="button" onClick={() => updateCard(card._id, 'textSize', opt.value)}
+                        className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${card.textSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                        {opt.label}
+                      </button>
+                    ))}
+                    <span className="w-px h-3 bg-border mx-0.5 shrink-0" />
+                    <select value={card.textFont || ''} onChange={e => updateCard(card._id, 'textFont', e.target.value)}
+                      className="h-5 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none">
+                      <option value="">Défaut</option>
+                      <option value="serif">Serif</option>
+                      <option value="monospace">Mono</option>
+                      <option value="cursive">Déco</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <button type="button" onClick={() => removeCard(card._id)}
+                className="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none">
+                <Trash2 className="w-4 h-4" />
+              </button>
             </div>
-          );
-        })}
-      </div>
-
-      {/* Add block buttons */}
-      <div className="flex flex-wrap items-center gap-2 pt-1">
-        <span className="text-xs text-muted-foreground flex-shrink-0">Ajouter :</span>
-        <button onClick={() => addBlock('text')} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs font-medium hover:bg-muted transition-colors focus:outline-none"><AlignLeft className="w-3 h-3" />Texte</button>
-        <button onClick={() => addBlock('card-sm')} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs font-medium hover:bg-muted transition-colors focus:outline-none"><LayoutDashboard className="w-3 h-3" />Petite carte</button>
-        <button onClick={() => addBlock('card-lg')} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs font-medium hover:bg-muted transition-colors focus:outline-none"><Image className="w-3 h-3" />Grande carte</button>
+          ))}
+        </div>
       </div>
 
       <div className="flex gap-2 pt-1 border-t border-border/60">
