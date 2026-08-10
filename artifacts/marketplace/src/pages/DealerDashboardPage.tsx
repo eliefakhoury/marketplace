@@ -2457,8 +2457,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [aboutText, setAboutText] = useState<string>(dealer?.description ?? '');
   const [descriptionTitle, setDescriptionTitle] = useState<string>(currentDispOpts.descriptionTitle ?? 'À propos');
   const [descriptionSubtitle, setDescriptionSubtitle] = useState<string>(currentDispOpts.descriptionSubtitle ?? '');
-  const [descriptionTitleSize, setDescriptionTitleSize] = useState<string>(currentDispOpts.descriptionTitleSize ?? 'sm');
-  const [descriptionSize, setDescriptionSize] = useState<string>(currentDispOpts.descriptionSize ?? 'base');
+  const [descriptionTitleSize, setDescriptionTitleSize] = useState<string>(currentDispOpts.descriptionTitleSize ?? '');
+  const [descriptionSize, setDescriptionSize] = useState<string>(currentDispOpts.descriptionSize ?? '');
   const [savingAbout, setSavingAbout] = useState(false);
   const DESCRIPTION_SIZES = [
     { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
@@ -2617,7 +2617,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [infoCards, setInfoCards] = useState<InfoCard[]>(
     (currentDispOpts.infoCards ?? []).map((x: any, i: number) => ({
       _id: i, icon: x.icon ?? 'Star', title: x.title ?? '', subtitle: x.subtitle ?? '', text: x.text ?? '', size: x.size ?? 'lg',
-      titleSize: x.titleSize ?? 'base', textSize: x.textSize ?? 'sm', image: x.image ?? '',
+      titleSize: x.titleSize ?? '', textSize: x.textSize ?? '', image: x.image ?? '',
     }))
   );
   const [openInfoIconPicker, setOpenInfoIconPicker] = useState<number | null>(null);
@@ -2672,7 +2672,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     }
   };
   const addInfoCard = () => {
-    setInfoCards(prev => [...prev, { _id: nextInfoId.current++, icon: 'Star', title: '', subtitle: '', text: '', size: 'lg', titleSize: 'base', textSize: 'sm', image: '' }]);
+    setInfoCards(prev => [...prev, { _id: nextInfoId.current++, icon: 'Star', title: '', subtitle: '', text: '', size: 'lg', titleSize: '', textSize: '', image: '' }]);
   };
   const updateInfoCard = (id: number, field: keyof Omit<InfoCard, '_id'>, value: string) =>
     setInfoCards(prev => prev.map(x => x._id === id ? { ...x, [field]: value } : x));

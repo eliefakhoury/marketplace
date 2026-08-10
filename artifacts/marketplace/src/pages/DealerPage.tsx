@@ -1062,10 +1062,10 @@ export default function DealerPage() {
                         <div className="bg-card border border-border rounded-2xl p-6">
                           {hasVideo
                             ? <div className="flex flex-col sm:flex-row gap-6 items-center">
-                                <p className={`flex-1 text-${disp.descriptionSize ?? 'base'} text-gray-700 leading-relaxed`}>{d.description}</p>
+                                <p className={`flex-1 ${disp.descriptionSize ? `text-${disp.descriptionSize}` : ''} text-gray-700 leading-relaxed`}>{d.description}</p>
                                 <div className="w-full sm:w-1/2 flex-shrink-0">{videoEl}</div>
                               </div>
-                            : <p className={`text-${disp.descriptionSize ?? 'base'} text-gray-700 leading-relaxed`}>{d.description}</p>
+                            : <p className={`${disp.descriptionSize ? `text-${disp.descriptionSize}` : ''} text-gray-700 leading-relaxed`}>{d.description}</p>
                           }
                         </div>
                       </div>
@@ -1121,8 +1121,8 @@ export default function DealerPage() {
                                       {renderWhyIcon(card.icon, 'w-4 h-4')}
                                     </div>
                                     <div className="min-w-0">
-                                      <h3 className={`text-${card.titleSize ?? 'base'} font-bold tracking-wide leading-snug text-center`}>{card.title}</h3>
-                                      {card.text && <p className={`text-${card.textSize ?? 'xs'} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`}>{card.text}</p>}
+                                      <h3 className={`${card.titleSize ? `text-${card.titleSize}` : ''} font-bold tracking-wide leading-snug text-center`}>{card.title}</h3>
+                                      {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`}>{card.text}</p>}
                                     </div>
                                   </div>
                                 ))}
@@ -1145,7 +1145,7 @@ export default function DealerPage() {
                               </div>
                             )}
                             <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
-                              {card.text && <p className={`text-${card.textSize ?? 'sm'} text-muted-foreground leading-relaxed`}>{card.text}</p>}
+                              {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`}>{card.text}</p>}
                             </div>
                           </div>
                         </div>
@@ -1161,7 +1161,7 @@ export default function DealerPage() {
                             {renderWhyIcon(card.icon, 'w-6 h-6')}
                           </div>
                           <div>
-                            {card.text && <p className={`text-${card.textSize ?? 'sm'} text-muted-foreground leading-relaxed`}>{card.text}</p>}
+                            {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`}>{card.text}</p>}
                           </div>
                         </div>
                       </div>
