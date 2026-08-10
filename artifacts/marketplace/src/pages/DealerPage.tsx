@@ -661,8 +661,8 @@ export default function DealerPage() {
   // Brand colors — fall back to CSS accent var when not set
   const brandPrimary: string | null = (d as any).primaryColor || null;
   const brandSecondary: string | null = (d as any).secondaryColor || null;
-  // CTA color drives all call-to-action buttons (listing cards + hero); falls back to secondaryColor
-  const brandCta: string | null = (d as any).ctaColor || brandSecondary;
+  // Button colour for listing cards: global buttonColor (display options) → hero ctaColor → secondaryColor
+  const brandCta: string | null = (disp as any).buttonColor || (d as any).ctaColor || brandSecondary;
 
   // ── Global icon style (from displayOptions) ──
   const _icoBgRaw: string = String((disp as any).iconBgColor ?? '');
