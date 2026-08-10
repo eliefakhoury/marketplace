@@ -974,9 +974,18 @@ export default function DealerPage() {
                 <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={premiumBadgeStyle ?? { color: 'hsl(var(--accent))', backgroundColor: 'hsl(var(--accent) / 0.1)' }}>Premium</span>
               )}
             </div>
-            {(d as any).tagline && (
-              <p className="text-sm text-muted-foreground mt-1 italic">{(d as any).tagline}</p>
-            )}
+            {(d as any).tagline && (() => {
+              const ts = (disp.taglineStyle ?? {}) as Record<string, unknown>;
+              const st: React.CSSProperties = {
+                color:         ts.color      as string  || undefined,
+                fontWeight:    ts.bold       ? 700      : undefined,
+                fontStyle:     ts.italic     ? 'italic' : undefined,
+                textTransform: ts.caps       ? 'uppercase' as const : undefined,
+                fontFamily:    ts.font       as string  || undefined,
+                fontSize:      ts.size       ? `${ts.size}px` : undefined,
+              };
+              return <p className="text-sm text-muted-foreground mt-1" style={st}>{(d as any).tagline}</p>;
+            })()}
           </div>
 
           {/* Book a meeting CTA */}

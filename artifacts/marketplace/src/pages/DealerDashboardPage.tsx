@@ -5466,6 +5466,82 @@ export default function DealerDashboardPage() {
                     icon={Type}
                     onSave={v => save('tagline', v)}
                   />
+
+                  {/* Tagline style controls */}
+                  {(() => {
+                    const ts = (() => { try { return d?.displayOptions ? (JSON.parse(d.displayOptions).taglineStyle ?? {}) : {}; } catch { return {}; } })();
+                    const saveTs = (patch: Record<string, unknown>) => {
+                      const prev = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                      save('displayOptions', JSON.stringify({ ...prev, taglineStyle: { ...ts, ...patch } }));
+                    };
+                    const preview: React.CSSProperties = {
+                      color:      ts.color      || undefined,
+                      fontWeight: ts.bold       ? 700 : 400,
+                      fontStyle:  ts.italic     ? 'italic' : 'normal',
+                      textTransform: ts.caps    ? 'uppercase' : 'none',
+                      fontFamily: ts.font       || undefined,
+                      fontSize:   ts.size       ? `${ts.size}px` : undefined,
+                    };
+                    return (
+                      <div className="mt-3 bg-muted/40 border border-border rounded-xl p-4 space-y-3">
+                        {/* Live preview */}
+                        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-1">Style de l'accroche</p>
+                        <div className="bg-card border border-border rounded-lg px-3 py-2 min-h-[2rem]">
+                          <span style={preview} className="text-sm">
+                            {(d as any)?.tagline || 'Aperçu de votre phrase d\'accroche'}
+                          </span>
+                        </div>
+
+                        {/* Toggles row */}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {/* Bold */}
+                          <button type="button" onClick={() => saveTs({ bold: !ts.bold })}
+                            className={`px-3 py-1.5 rounded-lg border text-sm font-bold transition-colors focus:outline-none ${ts.bold ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+                            B
+                          </button>
+                          {/* Italic */}
+                          <button type="button" onClick={() => saveTs({ italic: !ts.italic })}
+                            className={`px-3 py-1.5 rounded-lg border text-sm italic transition-colors focus:outline-none ${ts.italic ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+                            I
+                          </button>
+                          {/* Caps */}
+                          <button type="button" onClick={() => saveTs({ caps: !ts.caps })}
+                            className={`px-3 py-1.5 rounded-lg border text-xs font-semibold tracking-widest transition-colors focus:outline-none ${ts.caps ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+                            AA
+                          </button>
+                          {/* Color swatch + hex */}
+                          <div className="flex items-center gap-1.5 ml-auto">
+                            <input type="color" value={ts.color || '#374151'}
+                              onChange={e => saveTs({ color: e.target.value })}
+                              className="w-8 h-8 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
+                            <input type="text" value={ts.color || ''}
+                              placeholder="#374151"
+                              onChange={e => saveTs({ color: e.target.value })}
+                              className="w-20 text-xs rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
+                          </div>
+                        </div>
+
+                        {/* Font + size row */}
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1">
+                            <p className="text-[10px] text-muted-foreground mb-1">Police (Google Fonts)</p>
+                            <input type="text" value={ts.font || ''}
+                              placeholder="Ex: Roboto, Playfair Display"
+                              onChange={e => saveTs({ font: e.target.value })}
+                              className="w-full text-xs rounded-lg border border-border bg-background px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent" />
+                          </div>
+                          <div className="w-20 flex-shrink-0">
+                            <p className="text-[10px] text-muted-foreground mb-1">Taille (px)</p>
+                            <input type="number" value={ts.size || ''}
+                              placeholder="14"
+                              min={10} max={48}
+                              onChange={e => saveTs({ size: e.target.value ? Number(e.target.value) : undefined })}
+                              className="w-full text-xs rounded-lg border border-border bg-background px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent" />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
