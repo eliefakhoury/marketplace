@@ -842,49 +842,67 @@ export default function DealerPage() {
       })()}
 
       {/* ── Tab content ── */}
-      {(disp.h2Color || disp.h2Size || disp.h3Color || disp.h3Size || disp.h4Color || disp.h4Size || disp.globalTitleColor || disp.globalTextColor || disp.globalTitleSize || disp.globalTextSize) && (() => {
+      {(disp.h2Color || disp.h2Size || disp.h2Bold != null || disp.h2Italic || disp.h2Caps ||
+        disp.h3Color || disp.h3Size || disp.h3Bold != null || disp.h3Italic || disp.h3Caps ||
+        disp.h4Color || disp.h4Size || disp.h4Bold != null || disp.h4Italic || disp.h4Caps ||
+        disp.globalTitleColor || disp.globalTextColor || disp.globalTitleSize || disp.globalTextSize ||
+        disp.textBold || disp.textItalic) && (() => {
         const tsMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
         const txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
-        // Per-heading with fallback to legacy global key
-        const h2c = (disp.h2Color || disp.globalTitleColor) as string|undefined;
-        const h2s = (disp.h2Size  || disp.globalTitleSize)  as string|undefined;
-        const h3c = (disp.h3Color || disp.globalTitleColor) as string|undefined;
-        const h3s = (disp.h3Size  || disp.globalTitleSize)  as string|undefined;
-        const h4c = (disp.h4Color || disp.globalTitleColor) as string|undefined;
-        const h4s = (disp.h4Size  || disp.globalTitleSize)  as string|undefined;
-        const bc  = disp.globalTextColor as string|undefined;
-        const bs  = disp.globalTextSize  as string|undefined;
+        const h2c  = (disp.h2Color || disp.globalTitleColor) as string|undefined;
+        const h2s  = (disp.h2Size  || disp.globalTitleSize)  as string|undefined;
+        const h2fw = disp.h2Bold  != null ? (disp.h2Bold  ? 'bold' : 'normal') : 'bold';
+        const h2fi = disp.h2Italic ? 'italic' : 'normal';
+        const h2tt = disp.h2Caps  ? 'uppercase' : 'none';
+        const h3c  = (disp.h3Color || disp.globalTitleColor) as string|undefined;
+        const h3s  = (disp.h3Size  || disp.globalTitleSize)  as string|undefined;
+        const h3fw = disp.h3Bold  != null ? (disp.h3Bold  ? 'bold' : 'normal') : 'bold';
+        const h3fi = disp.h3Italic ? 'italic' : 'normal';
+        const h3tt = disp.h3Caps  ? 'uppercase' : 'none';
+        const h4c  = (disp.h4Color || disp.globalTitleColor) as string|undefined;
+        const h4s  = (disp.h4Size  || disp.globalTitleSize)  as string|undefined;
+        const h4fw = disp.h4Bold  != null ? (disp.h4Bold  ? 'bold' : 'normal') : 'bold';
+        const h4fi = disp.h4Italic ? 'italic' : 'normal';
+        const h4tt = disp.h4Caps  ? 'uppercase' : 'none';
+        const bc   = disp.globalTextColor as string|undefined;
+        const bs   = disp.globalTextSize  as string|undefined;
+        const tfw  = disp.textBold   ? 'bold'   : 'normal';
+        const tfi  = disp.textItalic ? 'italic' : 'normal';
         return (
           <style dangerouslySetInnerHTML={{ __html: `
             /* specificity 0,1,1 — beats Tailwind (0,1,0), loses to inline styles */
             [data-dealer-content] h1,[data-dealer-content] h2 {
               ${h2c ? `color:${h2c};` : ''}
               ${h2s && tsMap[h2s] ? `font-size:${tsMap[h2s]};` : ''}
+              font-weight:${h2fw}; font-style:${h2fi}; text-transform:${h2tt};
             }
             [data-dealer-content] h3 {
               ${h3c ? `color:${h3c};` : ''}
               ${h3s && tsMap[h3s] ? `font-size:${tsMap[h3s]};` : ''}
+              font-weight:${h3fw}; font-style:${h3fi}; text-transform:${h3tt};
             }
             [data-dealer-content] h4 {
               ${h4c ? `color:${h4c};` : ''}
               ${h4s && tsMap[h4s] ? `font-size:${tsMap[h4s]};` : ''}
+              font-weight:${h4fw}; font-style:${h4fi}; text-transform:${h4tt};
             }
             [data-dealer-content] p,
             [data-dealer-content] span:not([class*="badge"]):not([class*="pill"]):not([class*="tag"]) {
               ${bc ? `color:${bc};` : ''}
               ${bs && txMap[bs] ? `font-size:${txMap[bs]};` : ''}
+              font-weight:${tfw}; font-style:${tfi};
             }
-            /* specificity 0,1,2 — buttons and hero keep their own colours */
+            /* specificity 0,1,2 — buttons and hero keep their own styles */
             [data-dealer-content] button h1,[data-dealer-content] button h2,
             [data-dealer-content] button h3,[data-dealer-content] button h4,
             [data-dealer-content] button p,[data-dealer-content] button span,
             [data-dealer-content] a[role="button"] h1,[data-dealer-content] a[role="button"] h2,
             [data-dealer-content] a[role="button"] p,[data-dealer-content] a[role="button"] span
-            { color: revert; font-size: revert; }
+            { color:revert; font-size:revert; font-weight:revert; font-style:revert; text-transform:revert; }
             [data-dealer-hero] h1,[data-dealer-hero] h2,
             [data-dealer-hero] h3,[data-dealer-hero] h4,
             [data-dealer-hero] p,[data-dealer-hero] span
-            { color: revert; font-size: revert; }
+            { color:revert; font-size:revert; font-weight:revert; font-style:revert; text-transform:revert; }
           `}} />
         );
       })()}

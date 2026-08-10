@@ -2072,28 +2072,50 @@ const TEXT_SIZES = [
 function TypographySection({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
   const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
   // Per-heading keys; fall back to old globalTitleColor/globalTitleSize for existing dealers
-  const [h2Color, setH2Color] = useState<string>(parsed.h2Color ?? parsed.globalTitleColor ?? '');
-  const [h2Size,  setH2Size]  = useState<string>(parsed.h2Size  ?? parsed.globalTitleSize  ?? '');
-  const [h3Color, setH3Color] = useState<string>(parsed.h3Color ?? parsed.globalTitleColor ?? '');
-  const [h3Size,  setH3Size]  = useState<string>(parsed.h3Size  ?? parsed.globalTitleSize  ?? '');
-  const [h4Color, setH4Color] = useState<string>(parsed.h4Color ?? parsed.globalTitleColor ?? '');
-  const [h4Size,  setH4Size]  = useState<string>(parsed.h4Size  ?? parsed.globalTitleSize  ?? '');
-  const [textColor, setTextColor] = useState<string>(parsed.globalTextColor ?? '');
-  const [textSize,  setTextSize]  = useState<string>(parsed.globalTextSize  ?? '');
+  const [h2Color,  setH2Color]  = useState<string>(parsed.h2Color ?? parsed.globalTitleColor ?? '');
+  const [h2Size,   setH2Size]   = useState<string>(parsed.h2Size  ?? parsed.globalTitleSize  ?? '');
+  const [h2Bold,   setH2Bold]   = useState<boolean>(parsed.h2Bold   ?? true);
+  const [h2Italic, setH2Italic] = useState<boolean>(parsed.h2Italic ?? false);
+  const [h2Caps,   setH2Caps]   = useState<boolean>(parsed.h2Caps   ?? false);
+  const [h3Color,  setH3Color]  = useState<string>(parsed.h3Color ?? parsed.globalTitleColor ?? '');
+  const [h3Size,   setH3Size]   = useState<string>(parsed.h3Size  ?? parsed.globalTitleSize  ?? '');
+  const [h3Bold,   setH3Bold]   = useState<boolean>(parsed.h3Bold   ?? true);
+  const [h3Italic, setH3Italic] = useState<boolean>(parsed.h3Italic ?? false);
+  const [h3Caps,   setH3Caps]   = useState<boolean>(parsed.h3Caps   ?? false);
+  const [h4Color,  setH4Color]  = useState<string>(parsed.h4Color ?? parsed.globalTitleColor ?? '');
+  const [h4Size,   setH4Size]   = useState<string>(parsed.h4Size  ?? parsed.globalTitleSize  ?? '');
+  const [h4Bold,   setH4Bold]   = useState<boolean>(parsed.h4Bold   ?? true);
+  const [h4Italic, setH4Italic] = useState<boolean>(parsed.h4Italic ?? false);
+  const [h4Caps,   setH4Caps]   = useState<boolean>(parsed.h4Caps   ?? false);
+  const [textColor,  setTextColor]  = useState<string>(parsed.globalTextColor ?? '');
+  const [textSize,   setTextSize]   = useState<string>(parsed.globalTextSize  ?? '');
+  const [textBold,   setTextBold]   = useState<boolean>(parsed.textBold   ?? false);
+  const [textItalic, setTextItalic] = useState<boolean>(parsed.textItalic ?? false);
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
   const qc = useQueryClient();
 
   useEffect(() => {
     const p = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
-    setH2Color(p.h2Color ?? p.globalTitleColor ?? '');
-    setH2Size(p.h2Size   ?? p.globalTitleSize  ?? '');
-    setH3Color(p.h3Color ?? p.globalTitleColor ?? '');
-    setH3Size(p.h3Size   ?? p.globalTitleSize  ?? '');
-    setH4Color(p.h4Color ?? p.globalTitleColor ?? '');
-    setH4Size(p.h4Size   ?? p.globalTitleSize  ?? '');
+    setH2Color(p.h2Color  ?? p.globalTitleColor ?? '');
+    setH2Size(p.h2Size    ?? p.globalTitleSize  ?? '');
+    setH2Bold(p.h2Bold    ?? true);
+    setH2Italic(p.h2Italic ?? false);
+    setH2Caps(p.h2Caps    ?? false);
+    setH3Color(p.h3Color  ?? p.globalTitleColor ?? '');
+    setH3Size(p.h3Size    ?? p.globalTitleSize  ?? '');
+    setH3Bold(p.h3Bold    ?? true);
+    setH3Italic(p.h3Italic ?? false);
+    setH3Caps(p.h3Caps    ?? false);
+    setH4Color(p.h4Color  ?? p.globalTitleColor ?? '');
+    setH4Size(p.h4Size    ?? p.globalTitleSize  ?? '');
+    setH4Bold(p.h4Bold    ?? true);
+    setH4Italic(p.h4Italic ?? false);
+    setH4Caps(p.h4Caps    ?? false);
     setTextColor(p.globalTextColor ?? '');
     setTextSize(p.globalTextSize   ?? '');
+    setTextBold(p.textBold   ?? false);
+    setTextItalic(p.textItalic ?? false);
   }, [displayOptions]);
 
   const handleSave = async () => {
@@ -2108,14 +2130,18 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
 
       const newOpts = JSON.stringify({
         ...current,
-        h2Color:         h2Color   || undefined,
-        h2Size:          h2Size    || undefined,
-        h3Color:         h3Color   || undefined,
-        h3Size:          h3Size    || undefined,
-        h4Color:         h4Color   || undefined,
-        h4Size:          h4Size    || undefined,
+        h2Color:   h2Color   || undefined,
+        h2Size:    h2Size    || undefined,
+        h2Bold, h2Italic, h2Caps,
+        h3Color:   h3Color   || undefined,
+        h3Size:    h3Size    || undefined,
+        h3Bold, h3Italic, h3Caps,
+        h4Color:   h4Color   || undefined,
+        h4Size:    h4Size    || undefined,
+        h4Bold, h4Italic, h4Caps,
         globalTextColor: textColor || undefined,
         globalTextSize:  textSize  || undefined,
+        textBold, textItalic,
         // legacy keys cleared — per-heading keys take over
         globalTitleColor: undefined,
         globalTitleSize:  undefined,
@@ -2162,6 +2188,14 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
     finally { setSaving(false); }
   };
 
+  const ToggleBtn = ({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) => (
+    <button type="button" onClick={onClick}
+      className={`w-7 h-7 rounded-lg border text-xs font-bold transition-all focus:outline-none flex items-center justify-center flex-shrink-0
+        ${active ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+      {children}
+    </button>
+  );
+
   const SizeChips = ({ sizes, value, onChange }: { sizes: readonly { value: string; label: string }[]; value: string; onChange: (v: string) => void }) => (
     <div className="flex gap-1.5 flex-wrap">
       <button type="button" onClick={() => onChange('')}
@@ -2186,10 +2220,16 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
   );
 
   const headings = [
-    { level: 'H2', color: h2Color, setColor: setH2Color, size: h2Size, setSize: setH2Size, previewCls: 'text-xl font-bold', defaultSize: '1.5rem' },
-    { level: 'H3', color: h3Color, setColor: setH3Color, size: h3Size, setSize: setH3Size, previewCls: 'text-lg font-semibold', defaultSize: '1.125rem' },
-    { level: 'H4', color: h4Color, setColor: setH4Color, size: h4Size, setSize: setH4Size, previewCls: 'text-base font-semibold', defaultSize: '1rem' },
-  ] as const;
+    { level: 'H2', color: h2Color, setColor: setH2Color, size: h2Size, setSize: setH2Size,
+      bold: h2Bold, setBold: setH2Bold, italic: h2Italic, setItalic: setH2Italic, caps: h2Caps, setCaps: setH2Caps,
+      defaultSize: '1.5rem' },
+    { level: 'H3', color: h3Color, setColor: setH3Color, size: h3Size, setSize: setH3Size,
+      bold: h3Bold, setBold: setH3Bold, italic: h3Italic, setItalic: setH3Italic, caps: h3Caps, setCaps: setH3Caps,
+      defaultSize: '1.125rem' },
+    { level: 'H4', color: h4Color, setColor: setH4Color, size: h4Size, setSize: setH4Size,
+      bold: h4Bold, setBold: setH4Bold, italic: h4Italic, setItalic: setH4Italic, caps: h4Caps, setCaps: setH4Caps,
+      defaultSize: '1rem' },
+  ];
 
   return (
     <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
@@ -2200,9 +2240,20 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
             <span className="text-[11px] font-bold bg-muted text-muted-foreground px-1.5 py-0.5 rounded tracking-wide">{h.level}</span>
             <p className="text-sm font-semibold">Titres</p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <ColorPicker color={h.color} setColor={h.setColor as (v: string) => void} />
             <SizeChips sizes={TITLE_SIZES} value={h.size} onChange={h.setSize as (v: string) => void} />
+            <div className="flex gap-1">
+              <ToggleBtn active={h.bold} onClick={() => (h.setBold as (v: boolean) => void)(!h.bold)}>
+                <span className="font-extrabold">B</span>
+              </ToggleBtn>
+              <ToggleBtn active={h.italic} onClick={() => (h.setItalic as (v: boolean) => void)(!h.italic)}>
+                <span className="italic">I</span>
+              </ToggleBtn>
+              <ToggleBtn active={h.caps} onClick={() => (h.setCaps as (v: boolean) => void)(!h.caps)}>
+                <span className="text-[10px] tracking-wide">AA</span>
+              </ToggleBtn>
+            </div>
           </div>
         </div>
       ))}
@@ -2220,17 +2271,39 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
           <SizeChips sizes={TEXT_SIZES} value={textSize} onChange={setTextSize} />
         </div>
       </div>
+      <div className="flex items-center gap-2">
+        <p className="text-sm text-muted-foreground">Style du texte</p>
+        <div className="flex gap-1">
+          <ToggleBtn active={textBold} onClick={() => setTextBold(v => !v)}>
+            <span className="font-extrabold">B</span>
+          </ToggleBtn>
+          <ToggleBtn active={textItalic} onClick={() => setTextItalic(v => !v)}>
+            <span className="italic">I</span>
+          </ToggleBtn>
+        </div>
+      </div>
 
       {/* Live preview */}
-      <div className="p-4 rounded-xl border border-border/50 bg-muted/20 space-y-0.5">
+      <div className="p-4 rounded-xl border border-border/50 bg-muted/20 space-y-1">
         {headings.map(h => (
           <p key={h.level}
-            style={{ color: h.color || '#111827', fontSize: TITLE_SIZES.find(s => s.value === h.size)?.css || h.defaultSize }}
-            className={h.previewCls + ' leading-snug'}>
+            style={{
+              color: h.color || '#111827',
+              fontSize: TITLE_SIZES.find(s => s.value === h.size)?.css || h.defaultSize,
+              fontWeight: h.bold ? 'bold' : 'normal',
+              fontStyle: h.italic ? 'italic' : 'normal',
+              textTransform: h.caps ? 'uppercase' : 'none',
+            }}
+            className="leading-snug">
             {h.level} — Titre de section
           </p>
         ))}
-        <p style={{ color: textColor || '#374151', fontSize: TEXT_SIZES.find(s => s.value === textSize)?.css }}
+        <p style={{
+            color: textColor || '#374151',
+            fontSize: TEXT_SIZES.find(s => s.value === textSize)?.css,
+            fontWeight: textBold ? 'bold' : 'normal',
+            fontStyle: textItalic ? 'italic' : 'normal',
+          }}
           className="text-sm leading-relaxed pt-1">
           Voici un exemple de texte de paragraphe pour prévisualiser votre typographie globale.
         </p>
