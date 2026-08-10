@@ -112,6 +112,20 @@ function InfoPageBlocks({ content }: { content: string | null }) {
             );
           }
           const card = grp.card;
+          if (card.size === 'banner-md') {
+            return (
+              <div key={gi}>
+                {card.title && <h2 className={`text-xl mb-4 tracking-wide text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
+                {card.subtitle && <h3 className={`text-lg mb-4 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitle}</h3>}
+                <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '280px' }}>
+                  {card.image && <div className="w-2/5 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
+                  <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-3/5' : 'w-full'}`}>
+                    {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                  </div>
+                </div>
+              </div>
+            );
+          }
           if (card.size === 'banner') {
             return (
               <div key={gi}>
@@ -1234,6 +1248,24 @@ export default function DealerPage() {
                       );
                     }
                     const card = grp.card;
+                    if (card.size === 'banner-md') {
+                      return (
+                        <div key={gi}>
+                          {card.title && <h2 className={`text-xl mb-4 tracking-wide text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
+                          {card.subtitle && <h3 className={`text-lg mb-4 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitle}</h3>}
+                          <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '280px' }}>
+                            {card.image && (
+                              <div className="w-2/5 flex-shrink-0 relative">
+                                <img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                              </div>
+                            )}
+                            <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-3/5' : 'w-full'}`}>
+                              {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    }
                     if (card.size === 'banner') {
                       return (
                         <div key={gi}>

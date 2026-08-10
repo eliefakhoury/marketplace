@@ -2472,7 +2472,7 @@ function InfoPageBlockEditor({
                 })()}
                 <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center">
                   <div className="flex gap-1">
-                    {([['sm','Compacte'],['lg','Grande'],['banner','Bannière']] as const).map(([s, label]) => (
+                    {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière']] as const).map(([s, label]) => (
                       <button key={s} type="button" onClick={() => updateCard(card._id, 'size', s)}
                         className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                         {label}
@@ -3842,7 +3842,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                             <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center">
                               {/* Compacte / Grande / Bannière */}
                               <div className="flex gap-1">
-                                {([['sm','Compacte'],['lg','Grande'],['banner','Bannière']] as const).map(([s, label]) => (
+                                {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière']] as const).map(([s, label]) => (
                                   <button key={s} type="button"
                                     onClick={() => updateInfoCard(card._id, 'size', s)}
                                     className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
