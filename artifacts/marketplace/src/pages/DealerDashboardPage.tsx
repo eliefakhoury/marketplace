@@ -2092,6 +2092,9 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
   const [h4Bold,   setH4Bold]   = useState<boolean>(parsed.h4Bold   ?? true);
   const [h4Italic, setH4Italic] = useState<boolean>(parsed.h4Italic ?? false);
   const [h4Caps,   setH4Caps]   = useState<boolean>(parsed.h4Caps   ?? false);
+  const [h2Align,  setH2Align]  = useState<string>(parsed.h2Align  ?? 'center');
+  const [h3Align,  setH3Align]  = useState<string>(parsed.h3Align  ?? 'left');
+  const [h4Align,  setH4Align]  = useState<string>(parsed.h4Align  ?? 'left');
   const [textColor,  setTextColor]  = useState<string>(parsed.globalTextColor ?? '');
   const [textSize,   setTextSize]   = useState<string>(parsed.globalTextSize  ?? '');
   const [textBold,   setTextBold]   = useState<boolean>(parsed.textBold   ?? false);
@@ -2117,6 +2120,9 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
     setH4Bold(p.h4Bold    ?? true);
     setH4Italic(p.h4Italic ?? false);
     setH4Caps(p.h4Caps    ?? false);
+    setH2Align(p.h2Align  ?? 'center');
+    setH3Align(p.h3Align  ?? 'left');
+    setH4Align(p.h4Align  ?? 'left');
     setTextColor(p.globalTextColor ?? '');
     setTextSize(p.globalTextSize   ?? '');
     setTextBold(p.textBold   ?? false);
@@ -2144,13 +2150,13 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         ...current,
         h2Color:   h2Color   || undefined,
         h2Size:    h2Size    || undefined,
-        h2Bold, h2Italic, h2Caps,
+        h2Bold, h2Italic, h2Caps, h2Align,
         h3Color:   h3Color   || undefined,
         h3Size:    h3Size    || undefined,
-        h3Bold, h3Italic, h3Caps,
+        h3Bold, h3Italic, h3Caps, h3Align,
         h4Color:   h4Color   || undefined,
         h4Size:    h4Size    || undefined,
-        h4Bold, h4Italic, h4Caps,
+        h4Bold, h4Italic, h4Caps, h4Align,
         globalTextColor: textColor || undefined,
         globalTextSize:  textSize  || undefined,
         textBold, textItalic,
@@ -2239,13 +2245,13 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
   const headings = [
     { level: 'H2', color: h2Color, setColor: setH2Color, size: h2Size, setSize: setH2Size,
       bold: h2Bold, setBold: setH2Bold, italic: h2Italic, setItalic: setH2Italic, caps: h2Caps, setCaps: setH2Caps,
-      defaultSize: '1.5rem' },
+      align: h2Align, setAlign: setH2Align, defaultSize: '1.5rem' },
     { level: 'H3', color: h3Color, setColor: setH3Color, size: h3Size, setSize: setH3Size,
       bold: h3Bold, setBold: setH3Bold, italic: h3Italic, setItalic: setH3Italic, caps: h3Caps, setCaps: setH3Caps,
-      defaultSize: '1.125rem' },
+      align: h3Align, setAlign: setH3Align, defaultSize: '1.125rem' },
     { level: 'H4', color: h4Color, setColor: setH4Color, size: h4Size, setSize: setH4Size,
       bold: h4Bold, setBold: setH4Bold, italic: h4Italic, setItalic: setH4Italic, caps: h4Caps, setCaps: setH4Caps,
-      defaultSize: '1rem' },
+      align: h4Align, setAlign: setH4Align, defaultSize: '1rem' },
   ];
 
   return (
@@ -2270,6 +2276,15 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
               <ToggleBtn active={h.caps} onClick={() => (h.setCaps as (v: boolean) => void)(!h.caps)}>
                 <span className="text-[10px] tracking-wide">AA</span>
               </ToggleBtn>
+            </div>
+            <div className="flex gap-1">
+              {(['left', 'center', 'right'] as const).map(a => (
+                <ToggleBtn key={a} active={h.align === a} onClick={() => (h.setAlign as (v: string) => void)(a)}>
+                  {a === 'left'   ? <AlignLeft  className="w-3 h-3" /> :
+                   a === 'center' ? <AlignCenter className="w-3 h-3" /> :
+                                    <AlignRight  className="w-3 h-3" />}
+                </ToggleBtn>
+              ))}
             </div>
           </div>
         </div>
@@ -2310,6 +2325,7 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
               fontWeight: h.bold ? 'bold' : 'normal',
               fontStyle: h.italic ? 'italic' : 'normal',
               textTransform: h.caps ? 'uppercase' : 'none',
+              textAlign: h.align as React.CSSProperties['textAlign'],
             }}
             className="leading-snug">
             {h.level} — Titre de section

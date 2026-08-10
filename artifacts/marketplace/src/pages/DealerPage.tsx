@@ -878,9 +878,9 @@ export default function DealerPage() {
       })()}
 
       {/* ── Tab content ── */}
-      {(disp.h2Color || disp.h2Size || disp.h2Bold != null || disp.h2Italic || disp.h2Caps ||
-        disp.h3Color || disp.h3Size || disp.h3Bold != null || disp.h3Italic || disp.h3Caps ||
-        disp.h4Color || disp.h4Size || disp.h4Bold != null || disp.h4Italic || disp.h4Caps ||
+      {(disp.h2Color || disp.h2Size || disp.h2Bold != null || disp.h2Italic || disp.h2Caps || disp.h2Align ||
+        disp.h3Color || disp.h3Size || disp.h3Bold != null || disp.h3Italic || disp.h3Caps || disp.h3Align ||
+        disp.h4Color || disp.h4Size || disp.h4Bold != null || disp.h4Italic || disp.h4Caps || disp.h4Align ||
         disp.globalTitleColor || disp.globalTextColor || disp.globalTitleSize || disp.globalTextSize ||
         disp.textBold || disp.textItalic) && (() => {
         const tsMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
@@ -915,6 +915,7 @@ export default function DealerPage() {
               ${h2fw ? `font-weight:${h2fw};` : ''}
               ${h2fi ? `font-style:${h2fi};` : ''}
               ${h2tt ? `text-transform:${h2tt};` : ''}
+              ${disp.h2Align ? `text-align:${disp.h2Align};` : ''}
             }
             [data-dealer-content] h3 {
               ${h3c ? `color:${h3c};` : ''}
@@ -922,6 +923,7 @@ export default function DealerPage() {
               ${h3fw ? `font-weight:${h3fw};` : ''}
               ${h3fi ? `font-style:${h3fi};` : ''}
               ${h3tt ? `text-transform:${h3tt};` : ''}
+              ${disp.h3Align ? `text-align:${disp.h3Align};` : ''}
             }
             [data-dealer-content] h4 {
               ${h4c ? `color:${h4c};` : ''}
@@ -929,6 +931,7 @@ export default function DealerPage() {
               ${h4fw ? `font-weight:${h4fw};` : ''}
               ${h4fi ? `font-style:${h4fi};` : ''}
               ${h4tt ? `text-transform:${h4tt};` : ''}
+              ${disp.h4Align ? `text-align:${disp.h4Align};` : ''}
             }
             [data-dealer-content] p,
             [data-dealer-content] span:not([class*="badge"]):not([class*="pill"]):not([class*="tag"]) {
