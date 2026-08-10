@@ -1053,7 +1053,8 @@ export default function DealerPage() {
                     ) : null;
                     return (
                       <div>
-                        <h2 className="text-xl font-bold mb-4 uppercase tracking-wide flex items-center justify-center gap-2">
+                        <h2 className="text-xl font-bold mb-4 uppercase tracking-wide flex items-center justify-center gap-2"
+                          style={{ fontFamily: (disp.descriptionTitleFont as string) || undefined }}>
                           <FileText className="w-5 h-5" />{disp.descriptionTitle ?? 'À propos'}
                         </h2>
                         {disp.descriptionSubtitle && (
@@ -1062,10 +1063,10 @@ export default function DealerPage() {
                         <div className="bg-card border border-border rounded-2xl p-6">
                           {hasVideo
                             ? <div className="flex flex-col sm:flex-row gap-6 items-center">
-                                <p className={`flex-1 ${disp.descriptionSize ? `text-${disp.descriptionSize}` : ''} text-gray-700 leading-relaxed`}>{d.description}</p>
+                                <p className={`flex-1 ${disp.descriptionSize ? `text-${disp.descriptionSize}` : ''} text-gray-700 leading-relaxed`} style={{ fontFamily: (disp.descriptionFont as string) || undefined }}>{d.description}</p>
                                 <div className="w-full sm:w-1/2 flex-shrink-0">{videoEl}</div>
                               </div>
-                            : <p className={`${disp.descriptionSize ? `text-${disp.descriptionSize}` : ''} text-gray-700 leading-relaxed`}>{d.description}</p>
+                            : <p className={`${disp.descriptionSize ? `text-${disp.descriptionSize}` : ''} text-gray-700 leading-relaxed`} style={{ fontFamily: (disp.descriptionFont as string) || undefined }}>{d.description}</p>
                           }
                         </div>
                       </div>

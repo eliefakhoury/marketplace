@@ -2458,7 +2458,9 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [descriptionTitle, setDescriptionTitle] = useState<string>(currentDispOpts.descriptionTitle ?? 'À propos');
   const [descriptionSubtitle, setDescriptionSubtitle] = useState<string>(currentDispOpts.descriptionSubtitle ?? '');
   const [descriptionTitleSize, setDescriptionTitleSize] = useState<string>((currentDispOpts.descriptionTitleSize === 'sm' ? '' : currentDispOpts.descriptionTitleSize) ?? '');
+  const [descriptionTitleFont, setDescriptionTitleFont] = useState<string>(currentDispOpts.descriptionTitleFont ?? '');
   const [descriptionSize, setDescriptionSize] = useState<string>((currentDispOpts.descriptionSize === 'base' ? '' : currentDispOpts.descriptionSize) ?? '');
+  const [descriptionFont, setDescriptionFont] = useState<string>(currentDispOpts.descriptionFont ?? '');
   const [savingAbout, setSavingAbout] = useState(false);
   const DESCRIPTION_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
@@ -2467,7 +2469,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const saveAbout = async () => {
     setSavingAbout(true);
     try {
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), descriptionSize, descriptionTitleSize, descriptionTitle: descriptionTitle.trim() || 'À propos', descriptionSubtitle: descriptionSubtitle.trim() });
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), descriptionSize, descriptionTitleSize, descriptionFont, descriptionTitleFont, descriptionTitle: descriptionTitle.trim() || 'À propos', descriptionSubtitle: descriptionSubtitle.trim() });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ description: aboutText.trim() || null, displayOptions: newOpts }) });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
@@ -3400,7 +3402,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     onChange={e => setAboutText(e.target.value)}
                   />
                   <div className="space-y-1.5">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs text-muted-foreground w-16">Titre</span>
                       {DESCRIPTION_SIZES.map(opt => (
                         <button key={opt.value} type="button"
@@ -3409,8 +3411,16 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                           {opt.label}
                         </button>
                       ))}
+                      <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
+                      <select value={descriptionTitleFont} onChange={e => setDescriptionTitleFont(e.target.value)}
+                        className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                        <option value="">Défaut</option>
+                        <option value="serif">Serif</option>
+                        <option value="monospace">Mono</option>
+                        <option value="cursive">Déco</option>
+                      </select>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs text-muted-foreground w-16">Texte</span>
                       {DESCRIPTION_SIZES.map(opt => (
                         <button key={opt.value} type="button"
@@ -3419,6 +3429,14 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                           {opt.label}
                         </button>
                       ))}
+                      <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
+                      <select value={descriptionFont} onChange={e => setDescriptionFont(e.target.value)}
+                        className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                        <option value="">Défaut</option>
+                        <option value="serif">Serif</option>
+                        <option value="monospace">Mono</option>
+                        <option value="cursive">Déco</option>
+                      </select>
                     </div>
                   </div>
                   <button
