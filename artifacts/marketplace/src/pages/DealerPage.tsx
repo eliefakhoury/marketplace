@@ -1148,10 +1148,10 @@ export default function DealerPage() {
                       <div>
                         <h2 className={`text-xl mb-4 tracking-wide flex items-center justify-center gap-2 ${disp.descriptionTitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionTitleCaps !== false ? 'uppercase' : ''}`}
                           style={{ fontFamily: (disp.descriptionTitleFont as string) || undefined }}>
-                          <FileText className="w-5 h-5" />{disp.descriptionTitle ?? 'À propos'}
+                          {disp.descriptionTitleIcon ? renderWhyIcon(disp.descriptionTitleIcon as string, 'w-5 h-5') : <FileText className="w-5 h-5" />}{disp.descriptionTitle ?? 'À propos'}
                         </h2>
                         {disp.descriptionSubtitle && (
-                          <h3 className={`text-lg mb-4 tracking-wide text-center ${disp.descriptionSubtitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionSubtitleCaps ? 'uppercase' : ''}`}>{disp.descriptionSubtitle as string}</h3>
+                          <h3 className={`text-lg mb-4 tracking-wide text-center flex items-center justify-center gap-1.5 ${disp.descriptionSubtitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionSubtitleCaps ? 'uppercase' : ''}`}>{disp.descriptionSubtitleIcon && renderWhyIcon(disp.descriptionSubtitleIcon as string, 'w-4 h-4')}{disp.descriptionSubtitle as string}</h3>
                         )}
                         <div className="bg-card border border-border rounded-2xl p-6">
                           {hasVideo

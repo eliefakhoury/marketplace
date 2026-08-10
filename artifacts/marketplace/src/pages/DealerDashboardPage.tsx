@@ -2665,15 +2665,33 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [descriptionTitleFont, setDescriptionTitleFont] = useState<string>(currentDispOpts.descriptionTitleFont ?? '');
   const [descriptionSize, setDescriptionSize] = useState<string>((currentDispOpts.descriptionSize === 'base' || currentDispOpts.descriptionSize === 'sm' ? '' : currentDispOpts.descriptionSize) ?? '');
   const [descriptionFont, setDescriptionFont] = useState<string>(currentDispOpts.descriptionFont ?? '');
+  const [descriptionTitleIcon, setDescriptionTitleIcon] = useState<string>(currentDispOpts.descriptionTitleIcon ?? '');
+  const [descriptionSubtitleIcon, setDescriptionSubtitleIcon] = useState<string>(currentDispOpts.descriptionSubtitleIcon ?? '');
+  const [openDescTitleIconPicker, setOpenDescTitleIconPicker] = useState(false);
+  const [openDescSubtitleIconPicker, setOpenDescSubtitleIconPicker] = useState(false);
+  const descTitleIconUploadRef = useRef<HTMLInputElement>(null);
+  const descSubtitleIconUploadRef = useRef<HTMLInputElement>(null);
   const [savingAbout, setSavingAbout] = useState(false);
   const DESCRIPTION_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
   ];
+  const handleDescTitleIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = '';
+    if (!file) return;
+    try { const url = await uploadImage(file, localStorage.getItem('automoto_token')); setDescriptionTitleIcon(url); }
+    catch { toast({ title: 'Erreur upload', variant: 'destructive' }); }
+  };
+  const handleDescSubtitleIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = '';
+    if (!file) return;
+    try { const url = await uploadImage(file, localStorage.getItem('automoto_token')); setDescriptionSubtitleIcon(url); }
+    catch { toast({ title: 'Erreur upload', variant: 'destructive' }); }
+  };
   const saveAbout = async () => {
     setSavingAbout(true);
     try {
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), descriptionSize, descriptionTitleSize, descriptionFont, descriptionTitleFont, descriptionTitleBold, descriptionTitleCaps, descriptionSubtitleBold, descriptionSubtitleCaps, descriptionTitle: descriptionTitle.trim() || 'À propos', descriptionSubtitle: descriptionSubtitle.trim() });
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), descriptionSize, descriptionTitleSize, descriptionFont, descriptionTitleFont, descriptionTitleBold, descriptionTitleCaps, descriptionSubtitleBold, descriptionSubtitleCaps, descriptionTitle: descriptionTitle.trim() || 'À propos', descriptionSubtitle: descriptionSubtitle.trim(), descriptionTitleIcon: descriptionTitleIcon.trim(), descriptionSubtitleIcon: descriptionSubtitleIcon.trim() });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ description: aboutText.trim() || null, displayOptions: newOpts }) });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
@@ -3606,6 +3624,36 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                 <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-3">
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
+                      <div className="relative shrink-0">
+                        <button type="button"
+                          onClick={() => { setOpenDescTitleIconPicker(v => !v); setOpenDescSubtitleIconPicker(false); }}
+                          className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                          {descriptionTitleIcon ? <WhyIcon name={descriptionTitleIcon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                        </button>
+                        {openDescTitleIconPicker && (
+                          <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                            <div className="grid grid-cols-5 gap-1">
+                              {WHY_ICON_OPTIONS.map(opt => (
+                                <button key={opt.name} type="button"
+                                  onClick={() => { setDescriptionTitleIcon(opt.name); setOpenDescTitleIconPicker(false); }}
+                                  className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${descriptionTitleIcon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                  <opt.Comp className="w-4 h-4" />
+                                </button>
+                              ))}
+                            </div>
+                            <button type="button"
+                              onClick={() => { setDescriptionTitleIcon(''); setOpenDescTitleIconPicker(false); }}
+                              className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                              Aucune
+                            </button>
+                            <button type="button"
+                              onClick={() => { setOpenDescTitleIconPicker(false); descTitleIconUploadRef.current?.click(); }}
+                              className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                              <Upload className="w-3 h-3" />Importer
+                            </button>
+                          </div>
+                        )}
+                      </div>
                       <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
                       <button type="button" title="Gras" onClick={() => setDescriptionTitleBold(v => !v)}
                         className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descriptionTitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
@@ -3620,6 +3668,36 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       />
                     </div>
                     <div className="flex items-center gap-2">
+                      <div className="relative shrink-0">
+                        <button type="button"
+                          onClick={() => { setOpenDescSubtitleIconPicker(v => !v); setOpenDescTitleIconPicker(false); }}
+                          className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                          {descriptionSubtitleIcon ? <WhyIcon name={descriptionSubtitleIcon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                        </button>
+                        {openDescSubtitleIconPicker && (
+                          <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                            <div className="grid grid-cols-5 gap-1">
+                              {WHY_ICON_OPTIONS.map(opt => (
+                                <button key={opt.name} type="button"
+                                  onClick={() => { setDescriptionSubtitleIcon(opt.name); setOpenDescSubtitleIconPicker(false); }}
+                                  className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${descriptionSubtitleIcon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                  <opt.Comp className="w-4 h-4" />
+                                </button>
+                              ))}
+                            </div>
+                            <button type="button"
+                              onClick={() => { setDescriptionSubtitleIcon(''); setOpenDescSubtitleIconPicker(false); }}
+                              className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                              Aucune
+                            </button>
+                            <button type="button"
+                              onClick={() => { setOpenDescSubtitleIconPicker(false); descSubtitleIconUploadRef.current?.click(); }}
+                              className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                              <Upload className="w-3 h-3" />Importer
+                            </button>
+                          </div>
+                        )}
+                      </div>
                       <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
                       <button type="button" title="Gras" onClick={() => setDescriptionSubtitleBold(v => !v)}
                         className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descriptionSubtitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
@@ -3633,6 +3711,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                         className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40"
                       />
                     </div>
+                    <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={descTitleIconUploadRef} className="hidden" onChange={handleDescTitleIconUpload} />
+                    <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={descSubtitleIconUploadRef} className="hidden" onChange={handleDescSubtitleIconUpload} />
                   </div>
                   <textarea
                     className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-accent/40"
