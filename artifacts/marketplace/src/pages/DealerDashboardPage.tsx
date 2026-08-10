@@ -2392,21 +2392,6 @@ function InfoPageBlockEditor({
                   </>)}
 
                   {block.type === 'card-lg' && (<>
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-1.5">Image <span className="font-normal">(optionnel)</span></p>
-                      {(block as any).image ? (
-                        <div className="relative w-full h-32 rounded-xl overflow-hidden border border-border">
-                          <img src={(block as any).image} alt="" className="w-full h-full object-cover" />
-                          <button onClick={() => updateBlock(block.id, { image: undefined })} className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-red-600 transition-colors focus:outline-none"><X className="w-3.5 h-3.5" /></button>
-                        </div>
-                      ) : (
-                        <button onClick={() => { uploadTarget.current = block.id; imgRef.current?.click(); }} disabled={uploadingId === block.id}
-                          className="flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-border text-sm text-muted-foreground hover:border-accent/50 hover:text-foreground transition-colors focus:outline-none disabled:opacity-50">
-                          {uploadingId === block.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                          {uploadingId === block.id ? 'Envoi…' : 'Téléverser une image'}
-                        </button>
-                      )}
-                    </div>
                     <Input value={block.title} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre de la carte" className="text-sm font-medium" autoCapitalize="sentences" />
                     <div className="flex items-center gap-1 flex-wrap">
                       <span className="text-[10px] text-muted-foreground w-7 shrink-0">Titre</span>
