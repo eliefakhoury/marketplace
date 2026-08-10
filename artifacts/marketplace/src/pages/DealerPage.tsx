@@ -928,86 +928,83 @@ export default function DealerPage() {
           coverDarken={typeof disp.coverDarken === 'number' ? disp.coverDarken : 0}
         />
 
-        {/* ── Tagline + stars + address overlaid on the bottom of the hero ── */}
-        <div className="absolute inset-x-0 bottom-0 z-20 pointer-events-none"
-          style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.65) 0%, transparent 100%)' }}>
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-5 pt-12 flex flex-col gap-1.5">
-            {(d as any).tagline && (() => {
-              const ts = (disp.taglineStyle ?? {}) as Record<string, unknown>;
-              const st: React.CSSProperties = {
-                color:         (ts.color as string) || 'rgba(255,255,255,0.92)',
-                fontWeight:    ts.bold  ? 700     : undefined,
-                fontStyle:     ts.italic ? 'italic' : undefined,
-                textTransform: ts.caps  ? 'uppercase' as const : undefined,
-                fontFamily:    ts.font  as string || undefined,
-                fontSize:      ts.size  ? `${ts.size}px` : undefined,
-              };
-              return <p className="text-sm drop-shadow mb-0.5" style={st}>{(d as any).tagline}</p>;
-            })()}
-            {(d.address || d.city) && (
-              <p className="flex items-center gap-1.5 text-sm text-white/90 drop-shadow">
-                <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
-                {[d.address, d.city].filter(Boolean).join(', ')}
-              </p>
-            )}
-            <div className="flex items-center gap-1.5">
-              <div className="flex items-center gap-0.5">
-                {[1,2,3,4,5].map(i => (
-                  <Star key={i} className={`w-3.5 h-3.5 drop-shadow ${avgRating != null && i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-white/30 fill-white/10'}`} />
-                ))}
-              </div>
-              {avgRating != null
-                ? <span className="text-sm text-white/90 drop-shadow">{avgRating.toFixed(1)} <span className="text-xs text-white/70">({reviewCount} avis)</span></span>
-                : <span className="text-xs text-white/60 italic">Aucun avis</span>
+        {/* ── Identity + tagline + stars + address — all overlaid on the hero bottom ── */}
+        <div className="absolute inset-x-0 bottom-0 z-20"
+          style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.3) 60%, transparent 100%)' }}>
+          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-5 pt-16 flex items-end gap-4">
+            {/* Logo avatar */}
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-white/20 shadow-xl bg-white overflow-hidden flex-shrink-0 flex items-center justify-center text-slate-800 font-bold text-2xl">
+              {d.logoUrl
+                ? <img src={d.logoUrl} alt={d.name} className="w-full h-full object-contain" />
+                : d.name?.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2)
               }
             </div>
-          </div>
-        </div>
-      </div>
 
-      {/* ── Identity bar ── */}
-      <div className="border-b bg-card">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-4 flex items-end gap-5">
-          {/* Logo avatar — pulled up so it overlaps the bottom of the hero */}
-          <div className="w-28 h-28 rounded-2xl border-4 border-card shadow-lg bg-primary overflow-hidden flex-shrink-0 flex items-center justify-center text-primary-foreground font-bold text-2xl -mt-10 z-10">
-            {d.logoUrl
-              ? <img src={d.logoUrl} alt={d.name} className="w-full h-full object-contain" />
-              : d.name?.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2)
-            }
-          </div>
-          <div className="min-w-0 flex-1 pt-3 pb-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl font-bold text-foreground">{d.name}</h1>
-              {d.status === 'approved' && (
-                <span className="flex items-center gap-1 text-xs font-medium text-green-700 bg-green-100 px-2 py-0.5 rounded-full">
-                  <CheckCircle className="w-3 h-3" />Vérifié
-                </span>
-              )}
-              {d.plan === 'premium' && (
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={premiumBadgeStyle ?? { color: 'hsl(var(--accent))', backgroundColor: 'hsl(var(--accent) / 0.1)' }}>Premium</span>
-              )}
+            {/* Name + badges + tagline + meta */}
+            <div className="min-w-0 flex-1 flex flex-col gap-1 pb-0.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-xl sm:text-2xl font-bold text-white drop-shadow">{d.name}</h1>
+                {d.status === 'approved' && (
+                  <span className="flex items-center gap-1 text-xs font-medium text-white bg-green-600/80 px-2 py-0.5 rounded-full backdrop-blur-sm">
+                    <CheckCircle className="w-3 h-3" />Vérifié
+                  </span>
+                )}
+                {d.plan === 'premium' && (
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-500/80 text-white backdrop-blur-sm">Premium</span>
+                )}
+              </div>
+              {(d as any).tagline && (() => {
+                const ts = (disp.taglineStyle ?? {}) as Record<string, unknown>;
+                const st: React.CSSProperties = {
+                  color:         (ts.color as string) || 'rgba(255,255,255,0.85)',
+                  fontWeight:    ts.bold   ? 700 : undefined,
+                  fontStyle:     ts.italic ? 'italic' : undefined,
+                  textTransform: ts.caps   ? 'uppercase' as const : undefined,
+                  fontFamily:    ts.font   as string || undefined,
+                  fontSize:      ts.size   ? `${ts.size}px` : undefined,
+                };
+                return <p className="text-sm drop-shadow" style={st}>{(d as any).tagline}</p>;
+              })()}
+              <div className="flex items-center gap-3 flex-wrap mt-0.5">
+                {(d.address || d.city) && (
+                  <p className="flex items-center gap-1 text-xs text-white/80 drop-shadow">
+                    <MapPin className="w-3 h-3 flex-shrink-0" />
+                    {[d.address, d.city].filter(Boolean).join(', ')}
+                  </p>
+                )}
+                <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-0.5">
+                    {[1,2,3,4,5].map(i => (
+                      <Star key={i} className={`w-3 h-3 drop-shadow ${avgRating != null && i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-white/25 fill-white/10'}`} />
+                    ))}
+                  </div>
+                  {avgRating != null
+                    ? <span className="text-xs text-white/80 drop-shadow ml-1">{avgRating.toFixed(1)} <span className="text-white/60">({reviewCount})</span></span>
+                    : <span className="text-xs text-white/50 italic">Aucun avis</span>
+                  }
+                </div>
+              </div>
             </div>
+
+            {/* CTA */}
+            {!isOwnDealer && (
+              <button
+                data-dealer-cta
+                type="button"
+                onClick={() => {
+                  if (!isAuthenticated) { setLocation('/login'); return; }
+                  setShowBooking(true);
+                }}
+                className={`flex-shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors focus:outline-none ${brandSecondary ? '' : 'bg-accent text-accent-foreground hover:bg-accent/90'}`}
+                style={brandCta ? { backgroundColor: brandCta, color: '#fff' } : undefined}
+              >
+                <CalendarCheck className="w-4 h-4" />
+                <span className="hidden sm:inline">Prendre un rendez-vous</span>
+                <span className="sm:hidden">Rendez-vous</span>
+              </button>
+            )}
           </div>
-
-          {/* Book a meeting CTA */}
-          {!isOwnDealer && (
-            <button
-              data-dealer-cta
-              type="button"
-              onClick={() => {
-                if (!isAuthenticated) { setLocation('/login'); return; }
-                setShowBooking(true);
-              }}
-              className={`flex-shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors focus:outline-none ${brandSecondary ? '' : 'bg-accent text-accent-foreground hover:bg-accent/90'}`}
-              style={brandCta ? { backgroundColor: brandCta, color: '#fff' } : undefined}
-            >
-              <CalendarCheck className="w-4 h-4" />
-              <span className="hidden sm:inline">Prendre un rendez-vous</span>
-              <span className="sm:hidden">Rendez-vous</span>
-            </button>
-          )}
         </div>
-
       </div>
 
       {/* ── Button theme — scoped to [data-dealer-cta] only ── */}
