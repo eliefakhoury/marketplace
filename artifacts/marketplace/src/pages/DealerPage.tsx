@@ -866,46 +866,55 @@ export default function DealerPage() {
         const txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
         const h2c  = (disp.h2Color || disp.globalTitleColor) as string|undefined;
         const h2s  = (disp.h2Size  || disp.globalTitleSize)  as string|undefined;
-        const h2fw = disp.h2Bold  != null ? (disp.h2Bold  ? 'bold' : 'normal') : 'bold';
-        const h2fi = disp.h2Italic ? 'italic' : 'normal';
-        const h2tt = disp.h2Caps  ? 'uppercase' : 'none';
+        // Only emit non-default values — never emit 'normal'/'none' which would
+        // stomp per-section Tailwind bold/uppercase classes on card h3/h4 elements.
+        const h2fw = disp.h2Bold  === false ? 'normal' : disp.h2Bold  ? 'bold' : '';
+        const h2fi = disp.h2Italic ? 'italic' : '';
+        const h2tt = disp.h2Caps  ? 'uppercase' : '';
         const h3c  = (disp.h3Color || disp.globalTitleColor) as string|undefined;
         const h3s  = (disp.h3Size  || disp.globalTitleSize)  as string|undefined;
-        const h3fw = disp.h3Bold  != null ? (disp.h3Bold  ? 'bold' : 'normal') : 'bold';
-        const h3fi = disp.h3Italic ? 'italic' : 'normal';
-        const h3tt = disp.h3Caps  ? 'uppercase' : 'none';
+        const h3fw = disp.h3Bold  === false ? 'normal' : disp.h3Bold  ? 'bold' : '';
+        const h3fi = disp.h3Italic ? 'italic' : '';
+        const h3tt = disp.h3Caps  ? 'uppercase' : '';
         const h4c  = (disp.h4Color || disp.globalTitleColor) as string|undefined;
         const h4s  = (disp.h4Size  || disp.globalTitleSize)  as string|undefined;
-        const h4fw = disp.h4Bold  != null ? (disp.h4Bold  ? 'bold' : 'normal') : 'bold';
-        const h4fi = disp.h4Italic ? 'italic' : 'normal';
-        const h4tt = disp.h4Caps  ? 'uppercase' : 'none';
+        const h4fw = disp.h4Bold  === false ? 'normal' : disp.h4Bold  ? 'bold' : '';
+        const h4fi = disp.h4Italic ? 'italic' : '';
+        const h4tt = disp.h4Caps  ? 'uppercase' : '';
         const bc   = disp.globalTextColor as string|undefined;
         const bs   = disp.globalTextSize  as string|undefined;
-        const tfw  = disp.textBold   ? 'bold'   : 'normal';
-        const tfi  = disp.textItalic ? 'italic' : 'normal';
+        const tfw  = disp.textBold   ? 'bold'   : '';
+        const tfi  = disp.textItalic ? 'italic' : '';
         return (
           <style dangerouslySetInnerHTML={{ __html: `
             /* specificity 0,1,1 — beats Tailwind (0,1,0), loses to inline styles */
             [data-dealer-content] h1,[data-dealer-content] h2 {
               ${h2c ? `color:${h2c};` : ''}
               ${h2s && tsMap[h2s] ? `font-size:${tsMap[h2s]};` : ''}
-              font-weight:${h2fw}; font-style:${h2fi}; text-transform:${h2tt};
+              ${h2fw ? `font-weight:${h2fw};` : ''}
+              ${h2fi ? `font-style:${h2fi};` : ''}
+              ${h2tt ? `text-transform:${h2tt};` : ''}
             }
             [data-dealer-content] h3 {
               ${h3c ? `color:${h3c};` : ''}
               ${h3s && tsMap[h3s] ? `font-size:${tsMap[h3s]};` : ''}
-              font-weight:${h3fw}; font-style:${h3fi}; text-transform:${h3tt};
+              ${h3fw ? `font-weight:${h3fw};` : ''}
+              ${h3fi ? `font-style:${h3fi};` : ''}
+              ${h3tt ? `text-transform:${h3tt};` : ''}
             }
             [data-dealer-content] h4 {
               ${h4c ? `color:${h4c};` : ''}
               ${h4s && tsMap[h4s] ? `font-size:${tsMap[h4s]};` : ''}
-              font-weight:${h4fw}; font-style:${h4fi}; text-transform:${h4tt};
+              ${h4fw ? `font-weight:${h4fw};` : ''}
+              ${h4fi ? `font-style:${h4fi};` : ''}
+              ${h4tt ? `text-transform:${h4tt};` : ''}
             }
             [data-dealer-content] p,
             [data-dealer-content] span:not([class*="badge"]):not([class*="pill"]):not([class*="tag"]) {
               ${bc ? `color:${bc};` : ''}
               ${bs && txMap[bs] ? `font-size:${txMap[bs]};` : ''}
-              font-weight:${tfw}; font-style:${tfi};
+              ${tfw ? `font-weight:${tfw};` : ''}
+              ${tfi ? `font-style:${tfi};` : ''}
             }
             /* specificity 0,1,2 — buttons and hero keep their own styles */
             [data-dealer-content] button h1,[data-dealer-content] button h2,
@@ -1685,9 +1694,9 @@ export default function DealerPage() {
       {tab === 'annonces' && (
         <div className="w-full bg-white dark:bg-card border-t border-border/40 py-12">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-            <h3 className={`text-lg mb-6 text-center tracking-wide ${disp.whySectionBold !== false ? 'font-bold' : 'font-normal'} ${disp.whySectionCaps !== false ? 'uppercase' : ''}`}>
+            <h2 className={`text-lg mb-6 text-center tracking-wide ${disp.whySectionBold !== false ? 'font-bold' : 'font-normal'} ${disp.whySectionCaps !== false ? 'uppercase' : ''}`}>
               Pourquoi nous choisir ?
-            </h3>
+            </h2>
             {whyDisplayMode === 'paragraph' ? (
               <p className="max-w-2xl mx-auto text-center whitespace-pre-wrap leading-relaxed" style={{
                 fontWeight: whyParaStyle.bold ? '700' : '400',
@@ -1736,9 +1745,9 @@ export default function DealerPage() {
       {tab === 'annonces' && bottomSections.includes('horaires') && ((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours)) && (
         <div className="w-full bg-background border-t border-border/40 py-12">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-            <h3 className="text-lg font-bold mb-6 text-center uppercase tracking-wide">
+            <h2 className="text-lg font-bold mb-6 text-center uppercase tracking-wide">
               Horaires & Contact
-            </h3>
+            </h2>
             <div className="rounded-3xl overflow-hidden shadow-lg border border-border bg-white grid grid-cols-1 lg:grid-cols-2 min-h-[560px]">
 
               {/* Left — map */}
