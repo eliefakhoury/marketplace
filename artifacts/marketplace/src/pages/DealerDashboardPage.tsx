@@ -2189,7 +2189,7 @@ function parseInfoBlocks(content: string | null): InfoBlock[] {
 }
 
 const INFO_TEXT_SIZES = [
-  { label: 'Déf', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
+  { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
   { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
 ];
 
@@ -2461,7 +2461,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [descriptionSize, setDescriptionSize] = useState<string>((currentDispOpts.descriptionSize === 'base' ? '' : currentDispOpts.descriptionSize) ?? '');
   const [savingAbout, setSavingAbout] = useState(false);
   const DESCRIPTION_SIZES = [
-    { label: 'Déf', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
+    { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
   ];
   const saveAbout = async () => {
@@ -2608,7 +2608,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   // ── Info cards ──
   type InfoCard = { _id: number; icon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner'; titleSize: string; textSize: string; image: string };
   const INFO_FONT_SIZES = [
-    { label: 'Déf', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
+    { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
   ];
   const INFO_TITLE_SIZES = INFO_FONT_SIZES;
