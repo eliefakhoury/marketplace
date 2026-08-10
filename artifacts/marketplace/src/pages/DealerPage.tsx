@@ -802,38 +802,39 @@ export default function DealerPage() {
           const activeCls= isDark ? 'bg-white/20 text-white font-semibold' : 'bg-black/15 text-gray-900 font-semibold';
           return (
             <div
-              className="absolute inset-x-0 top-0 h-16 z-30 flex items-center px-4 sm:px-8 gap-4"
+              className="absolute inset-x-0 top-0 h-16 z-30"
               style={{ backgroundColor: bgRgba }}
             >
-              {/* Logo + name */}
-              <div className="flex items-center gap-2.5 flex-shrink-0">
-                {d.logoUrl
-                  ? <img src={d.logoUrl} alt={d.name} className="h-9 w-9 rounded-lg object-cover bg-white/10 flex-shrink-0" />
-                  : <div className={`h-9 w-9 rounded-lg flex items-center justify-center text-xs font-bold flex-shrink-0 ${isDark ? 'bg-white/20 text-white' : 'bg-black/15 text-gray-900'}`}>
-                      {d.name?.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0,2)}
-                    </div>
-                }
-                <span className={`font-bold text-sm leading-tight hidden md:block ${textCls}`}>{d.name}</span>
+              {/* Constrain to body width so logo aligns with page content */}
+              <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-full flex items-center relative">
+
+                {/* Logo + name — left-aligned with body */}
+                <div className="flex items-center gap-2.5 flex-shrink-0">
+                  {d.logoUrl
+                    ? <img src={d.logoUrl} alt={d.name} className="h-9 w-9 rounded-lg object-cover bg-white/10 flex-shrink-0" />
+                    : <div className={`h-9 w-9 rounded-lg flex items-center justify-center text-xs font-bold flex-shrink-0 ${isDark ? 'bg-white/20 text-white' : 'bg-black/15 text-gray-900'}`}>
+                        {d.name?.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0,2)}
+                      </div>
+                  }
+                  <span className={`font-bold text-sm leading-tight hidden md:block ${textCls}`}>{d.name}</span>
+                </div>
+
+                {/* Nav — absolutely centered in the banner */}
+                <nav className="absolute left-1/2 -translate-x-1/2 flex items-center gap-0.5 overflow-x-auto scrollbar-none">
+                  {TABS.map(({ id, label }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setTab(id)}
+                      className={`px-3 py-1.5 rounded-lg text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0 ${
+                        tab === id ? activeCls : `${mutedCls} ${hoverCls}`
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </nav>
               </div>
-
-              {/* Spacer */}
-              <div className="flex-1" />
-
-              {/* Tab links */}
-              <nav className="flex items-center gap-0.5 overflow-x-auto scrollbar-none">
-                {TABS.map(({ id, label }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setTab(id)}
-                    className={`px-3 py-1.5 rounded-lg text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0 ${
-                      tab === id ? activeCls : `${mutedCls} ${hoverCls}`
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </nav>
             </div>
           );
         })()}
