@@ -1122,7 +1122,7 @@ export default function DealerPage() {
                                       {renderWhyIcon(card.icon, 'w-4 h-4')}
                                     </div>
                                     <div className="min-w-0">
-                                      <p className={`${card.titleSize ? `text-${card.titleSize}` : ''} font-semibold leading-snug text-center`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</p>
+                                      <h3 className={`${card.titleSize ? `text-${card.titleSize}` : ''} leading-snug text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h3>
                                       {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                                     </div>
                                   </div>
