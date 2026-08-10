@@ -3283,13 +3283,16 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                             )}
                           </div>
                           <div className="flex-1 min-w-0 space-y-1.5">
-                            <Input
-                              value={item.title}
-                              onChange={e => updateWhyItem(item._id, 'title', e.target.value)}
-                              placeholder="Titre (ex : Service rapide)"
-                              autoCapitalize="sentences"
-                              className="text-sm h-8"
-                            />
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                              <Input
+                                value={item.title}
+                                onChange={e => updateWhyItem(item._id, 'title', e.target.value)}
+                                placeholder="Titre (ex : Service rapide)"
+                                autoCapitalize="sentences"
+                                className="text-sm h-8 flex-1"
+                              />
+                            </div>
                             <Input
                               value={item.text}
                               onChange={e => updateWhyItem(item._id, 'text', e.target.value)}
