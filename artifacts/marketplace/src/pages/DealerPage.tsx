@@ -169,7 +169,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
       <div>
         {hasCards && _sections.map((sec, si) =>
           sec.length === 0 ? null : (
-            <div key={si} className={si % 2 === 1 ? '-mx-4 sm:-mx-6 px-4 sm:px-6 py-10 bg-muted/50' : si > 0 ? 'pt-10' : ''}>
+            <div key={si} className={si === 0 ? '' : si % 2 === 1 ? '-mx-4 sm:-mx-6 px-4 sm:px-6 py-10 bg-background' : '-mx-4 sm:-mx-6 px-4 sm:px-6 py-10 bg-muted/50'}>
               <div className="space-y-8">{sec.map(_renderGrp)}</div>
             </div>
           )
@@ -1391,7 +1391,7 @@ export default function DealerPage() {
                   {/* ── Info cards ── */}
                   {hasCards && _aprSec.map((sec, si) =>
                     sec.length === 0 ? null : (
-                      <div key={si} className={si % 2 === 1 ? '-mx-4 sm:-mx-6 px-4 sm:px-6 py-10 bg-muted/50' : si > 0 ? 'pt-10' : ''}>
+                      <div key={si} className={si === 0 ? '' : si % 2 === 1 ? '-mx-4 sm:-mx-6 px-4 sm:px-6 py-10 bg-background' : '-mx-4 sm:-mx-6 px-4 sm:px-6 py-10 bg-muted/50'}>
                         <div className="space-y-8">{sec.map(_renderAprGrp)}</div>
                       </div>
                     )
