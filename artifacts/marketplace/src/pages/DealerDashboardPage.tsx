@@ -1890,7 +1890,7 @@ function BannerColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
       {/* Live preview */}
       <div className="relative rounded-xl overflow-hidden border border-border h-20 bg-gradient-to-r from-slate-600 to-slate-800">
         <div
-          className="absolute inset-x-0 top-0 h-8 z-10"
+          className="absolute inset-x-0 top-0 h-10 z-10"
           style={{ backgroundColor: color, opacity }}
         />
         <div className="absolute inset-0 flex items-center justify-center">

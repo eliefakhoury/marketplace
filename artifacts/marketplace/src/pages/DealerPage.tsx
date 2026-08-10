@@ -776,7 +776,7 @@ export default function DealerPage() {
       <div data-dealer-hero className="relative">
         {/* Top banner overlay — always rendered; colour + opacity set in Espace Pro → Logo & Thème */}
         <div
-          className="absolute inset-x-0 top-0 h-10 z-30 pointer-events-none"
+          className="absolute inset-x-0 top-0 h-16 z-30 pointer-events-none"
           style={{
             backgroundColor: (disp.bannerColor as string | undefined) ?? brandPrimary ?? '#0f172a',
             opacity: typeof disp.bannerOpacity === 'number' ? disp.bannerOpacity : 0.75,
