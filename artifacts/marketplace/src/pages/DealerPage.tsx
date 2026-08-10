@@ -1007,6 +1007,11 @@ export default function DealerPage() {
         </div>
       </div>
 
+      {/* ── Sub-hero white band ── */}
+      <div className="bg-card border-b border-border">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-5" />
+      </div>
+
       {/* ── Button theme — scoped to [data-dealer-cta] only ── */}
       {(disp.buttonColor || disp.buttonTextColor || disp.buttonShape) && (() => {
         const bc  = disp.buttonColor     as string | undefined;
