@@ -2315,6 +2315,11 @@ function InfoPageBlockEditor({
           return (
             <div key={block.id} className="border border-border rounded-xl overflow-hidden bg-background">
               <div className="flex items-center gap-1.5 px-3 py-2">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                <button type="button" title="Gras" onClick={() => updateBlock(block.id, { titleBold: (block as any).titleBold === false ? true : false })}
+                  className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                <button type="button" title="Majuscules" onClick={() => updateBlock(block.id, { titleCaps: !(block as any).titleCaps })}
+                  className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
                 <button onClick={() => setExpandedId(open ? null : block.id)} className="flex-1 text-left focus:outline-none min-w-0">
                   <InfoBlockPreview block={block} />
                 </button>
@@ -2328,14 +2333,7 @@ function InfoPageBlockEditor({
               {open && (
                 <div className="border-t border-border px-3 py-3 space-y-2.5 bg-muted/30">
                   {block.type === 'text' && (<>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
-                      <button type="button" title="Gras" onClick={() => updateBlock(block.id, { titleBold: (block as any).titleBold === false ? true : false })} 
-                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
-                      <button type="button" title="Majuscules" onClick={() => updateBlock(block.id, { titleCaps: !(block as any).titleCaps })} 
-                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
-                      <Input value={block.title || ''} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre (optionnel)" className="text-sm flex-1" autoCapitalize="sentences" />
-                    </div>
+                    <Input value={block.title || ''} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre (optionnel)" className="text-sm" autoCapitalize="sentences" />
                     <div className="flex items-center gap-1 flex-wrap">
                       <span className="text-[10px] text-muted-foreground w-7 shrink-0">Titre</span>
                       {INFO_TEXT_SIZES.map(s => (
@@ -2371,14 +2369,7 @@ function InfoPageBlockEditor({
                       <Input value={block.icon || ''} onChange={e => updateBlock(block.id, { icon: e.target.value })} placeholder="Emoji (ex : ⭐ 🚗 ✅)" className="text-sm w-48" />
                       <span className="text-2xl leading-none">{block.icon || '⭐'}</span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
-                      <button type="button" title="Gras" onClick={() => updateBlock(block.id, { titleBold: (block as any).titleBold === false ? true : false })} 
-                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
-                      <button type="button" title="Majuscules" onClick={() => updateBlock(block.id, { titleCaps: !(block as any).titleCaps })} 
-                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
-                      <Input value={block.title} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre de la carte" className="text-sm font-medium flex-1" autoCapitalize="sentences" />
-                    </div>
+                    <Input value={block.title} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre de la carte" className="text-sm font-medium" autoCapitalize="sentences" />
                     <div className="flex items-center gap-1 flex-wrap">
                       <span className="text-[10px] text-muted-foreground w-7 shrink-0">Titre</span>
                       {INFO_TEXT_SIZES.map(s => (
@@ -2416,14 +2407,7 @@ function InfoPageBlockEditor({
                         </button>
                       )}
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
-                      <button type="button" title="Gras" onClick={() => updateBlock(block.id, { titleBold: (block as any).titleBold === false ? true : false })} 
-                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
-                      <button type="button" title="Majuscules" onClick={() => updateBlock(block.id, { titleCaps: !(block as any).titleCaps })} 
-                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
-                      <Input value={block.title} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre de la carte" className="text-sm font-medium flex-1" autoCapitalize="sentences" />
-                    </div>
+                    <Input value={block.title} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre de la carte" className="text-sm font-medium" autoCapitalize="sentences" />
                     <div className="flex items-center gap-1 flex-wrap">
                       <span className="text-[10px] text-muted-foreground w-7 shrink-0">Titre</span>
                       {INFO_TEXT_SIZES.map(s => (
