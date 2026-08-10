@@ -91,7 +91,7 @@ function InfoPageBlocks({ content }: { content: string | null }) {
               {heading && <h3 className="text-lg font-bold tracking-wide mb-3 text-center">{heading}</h3>}
               {body && (
                 <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap"
-                  style={{ fontSize: INFO_TEXT_SIZE_MAP[block.size ?? 'sm'] ?? '0.875rem' }}>
+                  style={{ fontSize: INFO_TEXT_SIZE_MAP[block.size ?? ''] || undefined }}>
                   {body}
                 </p>
               )}
@@ -492,9 +492,9 @@ export default function DealerPage() {
   const whyChooseUs: { icon: string; title: string; text: string }[] =
     (disp.whyChooseUs && disp.whyChooseUs.length > 0) ? disp.whyChooseUs : DEFAULT_WHY_ITEMS;
   const WHY_SIZE_MAP: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
-  const whyTitleStyle = disp.whyTitleStyle ?? { bold: true,  italic: false, size: 'sm', font: '' };
-  const whyTextStyle  = disp.whyTextStyle  ?? { bold: false, italic: false, size: 'xs', font: '' };
-  const whyParaStyle  = disp.whyParaStyle  ?? { bold: false, italic: false, size: 'sm', font: '' };
+  const whyTitleStyle = disp.whyTitleStyle ?? { bold: true,  italic: false, size: '', font: '' };
+  const whyTextStyle  = disp.whyTextStyle  ?? { bold: false, italic: false, size: '', font: '' };
+  const whyParaStyle  = disp.whyParaStyle  ?? { bold: false, italic: false, size: '', font: '' };
   const bottomSections: ('avis' | 'horaires')[] = Array.isArray(disp.bottomSections)
     ? disp.bottomSections
     : disp.bottomSection ? [disp.bottomSection] : ['avis'];
@@ -1112,7 +1112,7 @@ export default function DealerPage() {
                           {smGroups.map((group, gIdx) => (
                             <div key={gIdx} className="space-y-3">
                               {group.h2 && (
-                                <h2 className="text-xl font-bold tracking-wide uppercase text-center">{group.h2}</h2>
+                                <h3 className="text-lg font-bold tracking-wide uppercase text-center">{group.h2}</h3>
                               )}
                               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                                 {group.cards.map((card: any, i: number) => (
@@ -1121,7 +1121,7 @@ export default function DealerPage() {
                                       {renderWhyIcon(card.icon, 'w-4 h-4')}
                                     </div>
                                     <div className="min-w-0">
-                                      <h3 className={`${card.titleSize ? `text-${card.titleSize}` : ''} font-bold tracking-wide leading-snug text-center`}>{card.title}</h3>
+                                      <p className={`${card.titleSize ? `text-${card.titleSize}` : ''} font-semibold leading-snug text-center`}>{card.title}</p>
                                       {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`}>{card.text}</p>}
                                     </div>
                                   </div>
@@ -1495,7 +1495,7 @@ export default function DealerPage() {
                 fontWeight: whyParaStyle.bold ? '700' : '400',
                 fontStyle: whyParaStyle.italic ? 'italic' : 'normal',
                 fontFamily: whyParaStyle.font || undefined,
-                fontSize: WHY_SIZE_MAP[whyParaStyle.size] ?? '0.875rem',
+                fontSize: WHY_SIZE_MAP[whyParaStyle.size] || undefined,
                 color: 'var(--muted-foreground)',
               }}>
                 {whyParagraph || DEFAULT_WHY_ITEMS.map(i => i.title).join(' · ')}
@@ -1512,13 +1512,13 @@ export default function DealerPage() {
                         fontWeight: whyTitleStyle.bold ? '700' : '600',
                         fontStyle: whyTitleStyle.italic ? 'italic' : 'normal',
                         fontFamily: whyTitleStyle.font || undefined,
-                        fontSize: WHY_SIZE_MAP[whyTitleStyle.size] ?? '0.9375rem',
+                        fontSize: WHY_SIZE_MAP[whyTitleStyle.size] || undefined,
                       }}>{item.title}</p>
                       {item.text && <p style={{
                         fontWeight: whyTextStyle.bold ? '700' : '400',
                         fontStyle: whyTextStyle.italic ? 'italic' : 'normal',
                         fontFamily: whyTextStyle.font || undefined,
-                        fontSize: WHY_SIZE_MAP[whyTextStyle.size] ?? '0.8125rem',
+                        fontSize: WHY_SIZE_MAP[whyTextStyle.size] || undefined,
                         color: 'var(--muted-foreground)',
                         marginTop: '0.3rem',
                         lineHeight: '1.65',

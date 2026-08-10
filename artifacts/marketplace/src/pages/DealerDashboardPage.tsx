@@ -2709,13 +2709,13 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   );
   const [whyParagraph, setWhyParagraph] = useState<string>(currentDispOpts.whyParagraph ?? '');
   const [whyTitleStyle, setWhyTitleStyle] = useState<WhyStyle>(
-    currentDispOpts.whyTitleStyle ?? { bold: true, italic: false, size: 'sm', font: '' }
+    currentDispOpts.whyTitleStyle ?? { bold: true, italic: false, size: '', font: '' }
   );
   const [whyTextStyle, setWhyTextStyle] = useState<WhyStyle>(
-    currentDispOpts.whyTextStyle ?? { bold: false, italic: false, size: 'xs', font: '' }
+    currentDispOpts.whyTextStyle ?? { bold: false, italic: false, size: '', font: '' }
   );
   const [whyParaStyle, setWhyParaStyle] = useState<WhyStyle>(
-    currentDispOpts.whyParaStyle ?? { bold: false, italic: false, size: 'sm', font: '' }
+    currentDispOpts.whyParaStyle ?? { bold: false, italic: false, size: '', font: '' }
   );
   const [savingWhy, setSavingWhy] = useState(false);
   const [openIconPicker, setOpenIconPicker] = useState<number | null>(null);
@@ -3114,7 +3114,10 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                   <div className="border-t border-border/60 pt-4">
                   <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-base font-semibold shrink-0">Pourquoi nous choisir ?</p>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">H2</span>
+                        <p className="text-base font-semibold">Pourquoi nous choisir ?</p>
+                      </div>
                       {/* Mode toggle */}
                       <div className="flex rounded-lg border border-border overflow-hidden text-xs">
                         {(['cards', 'paragraph'] as const).map((mode, i) => (
@@ -3592,15 +3595,12 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                             ) : (
                               <div className="space-y-1.5">
                                 <div className="flex items-center gap-2">
-                                  <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
+                                  <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
                                   <Input value={card.subtitle} onChange={e => updateInfoCard(card._id, 'subtitle', e.target.value)}
                                     placeholder="En-tête de sous-section (optionnel)" className="text-sm h-8 flex-1" />
                                 </div>
-                                <div className="flex items-center gap-2">
-                                  <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
-                                  <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
-                                    placeholder="Titre de la fiche" className="text-sm h-8 flex-1" />
-                                </div>
+                                <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
+                                  placeholder="Titre de la fiche" className="text-sm h-8" />
                               </div>
                             )}
                             {(() => {
