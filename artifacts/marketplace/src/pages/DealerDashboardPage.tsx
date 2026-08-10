@@ -5244,12 +5244,15 @@ export default function DealerDashboardPage() {
                   const currentMenuStyle: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuStyle ?? 'underline' : 'underline'; } catch { return 'underline'; } })();
                   const accentColor: string = (d as any)?.primaryColor || 'hsl(var(--accent))';
                   const MENU_STYLES = [
-                    { value: 'underline', label: 'Onglets',    desc: 'Soulignement'     },
-                    { value: 'pills',     label: 'Pilules',    desc: 'Fond arrondi'     },
-                    { value: 'boxed',     label: 'Boutons',    desc: 'Fond carré'       },
-                    { value: 'solid-bar', label: 'Barre',      desc: 'Couleur pleine'   },
-                    { value: 'card-nav',  label: 'Encadré',    desc: 'Carte flottante'  },
-                    { value: 'minimal',   label: 'Minimal',    desc: 'Texte seul'       },
+                    { value: 'underline',  label: 'Onglets',    desc: 'Soulignement'     },
+                    { value: 'pills',      label: 'Pilules',    desc: 'Fond arrondi'     },
+                    { value: 'boxed',      label: 'Boutons',    desc: 'Fond carré'       },
+                    { value: 'solid-bar',  label: 'Barre',      desc: 'Couleur pleine'   },
+                    { value: 'card-nav',   label: 'Encadré',    desc: 'Carte flottante'  },
+                    { value: 'minimal',    label: 'Minimal',    desc: 'Texte seul'       },
+                    { value: 'segmented',  label: 'Segmenté',   desc: 'Contrôle iOS'     },
+                    { value: 'tab-folder', label: 'Classeur',   desc: 'Onglet dossier'   },
+                    { value: 'chip',       label: 'Chips',      desc: 'Badges bordés'    },
                   ] as const;
                   const saveMenuStyle = (v: string) => {
                     const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
@@ -5332,6 +5335,33 @@ export default function DealerDashboardPage() {
                                 <div className="bg-card border border-border/80 rounded-lg px-0.5 py-1 flex gap-0">
                                   {TABS_P.map((t, i) => (
                                     <span key={t} className={`text-[5px] leading-none px-2 py-1.5 whitespace-nowrap flex-shrink-0 ${i === 0 ? 'font-bold' : 'text-muted-foreground/40 font-medium'}`} style={i === 0 ? { color: accentColor } : undefined}>{t}</span>
+                                  ))}
+                                </div>
+                              )}
+
+                              {/* segmented: muted container, white/card thumb on active */}
+                              {ms.value === 'segmented' && (
+                                <div className="bg-muted rounded-lg p-0.5 flex gap-0">
+                                  {TABS_P.map((t, i) => (
+                                    <span key={t} className={`text-[5px] leading-none px-1.5 py-1.5 rounded-md whitespace-nowrap font-semibold flex-shrink-0 transition-all ${i === 0 ? 'bg-card shadow-sm' : 'text-muted-foreground/50'}`} style={i === 0 ? { color: accentColor } : undefined}>{t}</span>
+                                  ))}
+                                </div>
+                              )}
+
+                              {/* tab-folder: active tab has card bg + top border + rounded-t corners */}
+                              {ms.value === 'tab-folder' && (
+                                <div className="flex gap-1 items-end pt-1">
+                                  {TABS_P.map((t, i) => (
+                                    <span key={t} className={`text-[5px] leading-none px-1.5 pt-1.5 pb-1 whitespace-nowrap font-semibold flex-shrink-0 rounded-t-md ${i === 0 ? 'bg-card border border-b-0 border-border shadow-sm -mb-px' : 'text-muted-foreground/40'}`} style={i === 0 ? { color: accentColor } : undefined}>{t}</span>
+                                  ))}
+                                </div>
+                              )}
+
+                              {/* chip: each tab is its own bordered pill/chip */}
+                              {ms.value === 'chip' && (
+                                <div className="flex gap-1 flex-wrap py-0.5">
+                                  {TABS_P.map((t, i) => (
+                                    <span key={t} className={`text-[5px] leading-none px-1.5 py-1 rounded-full whitespace-nowrap font-semibold flex-shrink-0 border ${i === 0 ? 'border-current' : 'border-border/60 text-muted-foreground/40'}`} style={i === 0 ? { color: accentColor, borderColor: accentColor, backgroundColor: accentColor + '14' } : undefined}>{t}</span>
                                   ))}
                                 </div>
                               )}

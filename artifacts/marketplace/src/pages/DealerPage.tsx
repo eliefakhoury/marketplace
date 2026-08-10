@@ -942,6 +942,53 @@ export default function DealerPage() {
               </div>
             )}
 
+            {/* ── 7. Segmented — iOS-style: all tabs inside one muted pill, active gets white thumb ── */}
+            {menuStyle === 'segmented' && (
+              <div className="py-2">
+                <div className="bg-muted rounded-xl p-1 flex gap-0 overflow-x-auto">
+                  {TABS.map(({ id, label, icon: Icon, count }) => {
+                    const isActive = tab === id;
+                    return (
+                      <button key={id} onClick={() => setTab(id)} className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium transition-all focus:outline-none flex-shrink-0 ${isActive ? 'bg-card shadow-sm' : 'text-muted-foreground hover:text-foreground'}`} style={isActive && brandPrimary ? { color: brandPrimary } : undefined}>
+                        <Icon className="w-4 h-4" />{label}
+                        {count !== undefined && count > 0 && <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${isActive ? 'bg-muted text-muted-foreground' : 'bg-background/60 text-muted-foreground'}`}>{count}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* ── 8. Tab folder — classic browser-tab look: active tab rises above the strip ── */}
+            {menuStyle === 'tab-folder' && (
+              <div className="flex gap-1 items-end pt-2">
+                {TABS.map(({ id, label, icon: Icon, count }) => {
+                  const isActive = tab === id;
+                  return (
+                    <button key={id} onClick={() => setTab(id)} className={`flex items-center gap-2 px-4 pt-3 pb-2.5 rounded-t-xl text-sm font-medium transition-colors focus:outline-none border-t border-l border-r flex-shrink-0 ${isActive ? 'bg-card border-border text-foreground shadow-[0_-2px_6px_0_rgba(0,0,0,0.06)] -mb-px' : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50'}`} style={isActive && brandPrimary ? { color: brandPrimary } : undefined}>
+                      <Icon className="w-4 h-4" />{label}
+                      {count !== undefined && count > 0 && <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${isActive ? 'bg-muted text-muted-foreground' : 'bg-muted/60 text-muted-foreground'}`}>{count}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* ── 9. Chip — each tab is its own bordered chip, active = brand-color border + tint ── */}
+            {menuStyle === 'chip' && (
+              <div className="flex gap-2 pb-2 pt-1 flex-wrap">
+                {TABS.map(({ id, label, icon: Icon, count }) => {
+                  const isActive = tab === id;
+                  return (
+                    <button key={id} onClick={() => setTab(id)} className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-medium transition-colors focus:outline-none border-2 ${isActive ? brandPrimary ? '' : 'border-accent text-accent bg-accent/8' : 'border-border text-muted-foreground hover:border-accent/50 hover:text-foreground bg-transparent'}`} style={isActive && brandPrimary ? { borderColor: brandPrimary, color: brandPrimary, backgroundColor: brandPrimary + '14' } : undefined}>
+                      <Icon className="w-4 h-4" />{label}
+                      {count !== undefined && count > 0 && <span className="text-xs px-1.5 py-0.5 rounded-full font-semibold bg-muted text-muted-foreground">{count}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
           </div>
         </div>
       </div>
