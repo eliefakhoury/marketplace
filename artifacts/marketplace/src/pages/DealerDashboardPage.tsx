@@ -1111,6 +1111,7 @@ function CtaEditor({
   const [saving, setSaving] = useState(false);
   const update = useUpdateDealer();
   const { toast } = useToast();
+  const qc = useQueryClient();
   const { data: customPages } = useQuery<any[]>({
     queryKey: ['myDealerPages'],
     queryFn: () => customFetch('/api/dealers/my/pages'),
@@ -1123,6 +1124,9 @@ function CtaEditor({
         dealerId,
         data: { ctaEnabled: enabled, ctaText: text || null, ctaUrl: url || null, ctaColor: color, ctaShape: shape, ctaSlideIndex: slideIndex } as any,
       });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId }); } catch {}
       toast({ title: 'Bouton mis à jour ✓' });
     } catch {
       toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' });
