@@ -2456,7 +2456,11 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   // ── À propos inline editor ──
   const [aboutText, setAboutText] = useState<string>(dealer?.description ?? '');
   const [descriptionTitle, setDescriptionTitle] = useState<string>(currentDispOpts.descriptionTitle ?? 'À propos');
+  const [descriptionTitleBold, setDescriptionTitleBold] = useState<boolean>(currentDispOpts.descriptionTitleBold ?? true);
+  const [descriptionTitleCaps, setDescriptionTitleCaps] = useState<boolean>(currentDispOpts.descriptionTitleCaps ?? true);
   const [descriptionSubtitle, setDescriptionSubtitle] = useState<string>(currentDispOpts.descriptionSubtitle ?? '');
+  const [descriptionSubtitleBold, setDescriptionSubtitleBold] = useState<boolean>(currentDispOpts.descriptionSubtitleBold ?? true);
+  const [descriptionSubtitleCaps, setDescriptionSubtitleCaps] = useState<boolean>(currentDispOpts.descriptionSubtitleCaps ?? false);
   const [descriptionTitleSize, setDescriptionTitleSize] = useState<string>((currentDispOpts.descriptionTitleSize === 'sm' ? '' : currentDispOpts.descriptionTitleSize) ?? '');
   const [descriptionTitleFont, setDescriptionTitleFont] = useState<string>(currentDispOpts.descriptionTitleFont ?? '');
   const [descriptionSize, setDescriptionSize] = useState<string>((currentDispOpts.descriptionSize === 'base' || currentDispOpts.descriptionSize === 'sm' ? '' : currentDispOpts.descriptionSize) ?? '');
@@ -2469,7 +2473,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const saveAbout = async () => {
     setSavingAbout(true);
     try {
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), descriptionSize, descriptionTitleSize, descriptionFont, descriptionTitleFont, descriptionTitle: descriptionTitle.trim() || 'À propos', descriptionSubtitle: descriptionSubtitle.trim() });
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), descriptionSize, descriptionTitleSize, descriptionFont, descriptionTitleFont, descriptionTitleBold, descriptionTitleCaps, descriptionSubtitleBold, descriptionSubtitleCaps, descriptionTitle: descriptionTitle.trim() || 'À propos', descriptionSubtitle: descriptionSubtitle.trim() });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ description: aboutText.trim() || null, displayOptions: newOpts }) });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
@@ -3375,6 +3379,10 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
+                      <button type="button" title="Gras" onClick={() => setDescriptionTitleBold(v => !v)}
+                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descriptionTitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                      <button type="button" title="Majuscules" onClick={() => setDescriptionTitleCaps(v => !v)}
+                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descriptionTitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
                       <input
                         type="text"
                         value={descriptionTitle}
@@ -3385,6 +3393,10 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                      <button type="button" title="Gras" onClick={() => setDescriptionSubtitleBold(v => !v)}
+                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descriptionSubtitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                      <button type="button" title="Majuscules" onClick={() => setDescriptionSubtitleCaps(v => !v)}
+                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descriptionSubtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
                       <input
                         type="text"
                         value={descriptionSubtitle}
