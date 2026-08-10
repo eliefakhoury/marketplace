@@ -3575,12 +3575,24 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
         const desc = parsed.description ?? '';
         return `Page offre${labels ? ` · ${labels}` : ''}${desc ? ` · ${desc}` : ''}`;
       }
-      if (parsed.__infoPage && Array.isArray(parsed.blocks)) {
-        const count = parsed.blocks.length;
-        if (count === 0) return 'Page d\'info · vide';
-        const first = parsed.blocks[0];
-        const preview = first.title || first.text || '';
-        return `Page d'info · ${count} bloc${count > 1 ? 's' : ''}${preview ? ` · ${preview}` : ''}`;
+      if (parsed.__infoPage) {
+        // Old block-based format
+        if (Array.isArray(parsed.blocks)) {
+          const count = parsed.blocks.length;
+          if (count === 0) return 'Page d\'info · vide';
+          const first = parsed.blocks[0];
+          const preview = first.title || first.text || '';
+          return `Page d'info · ${count} bloc${count > 1 ? 's' : ''}${preview ? ` · ${preview}` : ''}`;
+        }
+        // Card-based format (infoCards editor)
+        if (Array.isArray(parsed.infoCards)) {
+          const count = parsed.infoCards.length;
+          const desc = parsed.description || parsed.descTitle || '';
+          return `Page info${count > 0 ? ` · ${count} carte${count > 1 ? 's' : ''}` : ' · vide'}${desc ? ` · ${desc}` : ''}`;
+        }
+        // __infoPage but unrecognised sub-format — still show something useful
+        const desc = parsed.description || parsed.descTitle || '';
+        return desc ? `Page info · ${desc}` : 'Page info';
       }
     } catch {}
     return p.content?.slice(0, 80) ?? null;
