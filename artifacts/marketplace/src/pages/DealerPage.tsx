@@ -1113,7 +1113,7 @@ export default function DealerPage() {
                           {smGroups.map((group, gIdx) => (
                             <div key={gIdx} className="space-y-3">
                               {group.h2 && (
-                                <h3 className={`text-lg tracking-wide text-center ${group.cards[0]?.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${group.cards[0]?.subtitleCaps ? 'uppercase' : ''}`}>{group.h2}</h3>
+                                <h2 className={`text-lg tracking-wide text-center ${group.cards[0]?.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${group.cards[0]?.subtitleCaps ? 'uppercase' : ''}`}>{group.h2}</h2>
                               )}
                               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                                 {group.cards.map((card: any, i: number) => (
