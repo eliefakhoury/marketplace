@@ -310,7 +310,7 @@ function CoverUploader({
   return (
     <div className="space-y-2">
       {/* Main preview */}
-      <div className="relative group h-52 sm:h-64 rounded-2xl bg-gradient-to-br from-slate-700 to-slate-900 overflow-hidden flex items-center">
+      <div className="relative group h-36 sm:h-44 rounded-2xl bg-gradient-to-br from-slate-700 to-slate-900 overflow-hidden flex items-center">
         {photos.length > 0 && (
           <img
             src={photos[safeIdx]}
