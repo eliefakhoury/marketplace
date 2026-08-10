@@ -98,7 +98,7 @@ function InfoPageBlocks({ content }: { content: string | null }) {
                 <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '280px' }}>
                   {card.image && <div className="w-2/5 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
                   <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-3/5' : 'w-full'}`}>
-                    {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className="inline-flex items-center mr-1.5 align-middle relative -top-px">{renderWhyIcon(card.subtitleIcon, 'w-4 h-4')}</span>}{card.subtitle}</h3>}
+                    {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-muted text-foreground shrink-0 mr-1.5 align-middle relative -top-px">{renderWhyIcon(card.subtitleIcon, 'w-3 h-3')}</span>}{card.subtitle}</h3>}
                     {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                   </div>
                 </div>
@@ -112,7 +112,7 @@ function InfoPageBlocks({ content }: { content: string | null }) {
                 <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '520px' }}>
                   {card.image && <div className="w-1/2 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
                   <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
-                    {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className="inline-flex items-center mr-1.5 align-middle relative -top-px">{renderWhyIcon(card.subtitleIcon, 'w-4 h-4')}</span>}{card.subtitle}</h3>}
+                    {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-muted text-foreground shrink-0 mr-1.5 align-middle relative -top-px">{renderWhyIcon(card.subtitleIcon, 'w-3 h-3')}</span>}{card.subtitle}</h3>}
                     {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                   </div>
                 </div>
@@ -128,7 +128,7 @@ function InfoPageBlocks({ content }: { content: string | null }) {
                   {renderWhyIcon(card.icon, 'w-6 h-6')}
                 </div>
                 <div>
-                  {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className="inline-flex items-center mr-1.5 align-middle relative -top-px">{renderWhyIcon(card.subtitleIcon, 'w-4 h-4')}</span>}{card.subtitle}</h3>}
+                  {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-muted text-foreground shrink-0 mr-1.5 align-middle relative -top-px">{renderWhyIcon(card.subtitleIcon, 'w-3 h-3')}</span>}{card.subtitle}</h3>}
                   {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                 </div>
               </div>
@@ -1148,10 +1148,10 @@ export default function DealerPage() {
                       <div>
                         <h2 className={`text-xl mb-4 tracking-wide flex items-center justify-center gap-2 ${disp.descriptionTitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionTitleCaps !== false ? 'uppercase' : ''}`}
                           style={{ fontFamily: (disp.descriptionTitleFont as string) || undefined }}>
-                          {disp.descriptionTitleIcon ? renderWhyIcon(disp.descriptionTitleIcon as string, 'w-5 h-5') : <FileText className="w-5 h-5" />}{disp.descriptionTitle ?? 'À propos'}
+                          {disp.descriptionTitleIcon ? <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-muted text-foreground shrink-0">{renderWhyIcon(disp.descriptionTitleIcon as string, 'w-4 h-4')}</span> : <FileText className="w-5 h-5" />}{disp.descriptionTitle ?? 'À propos'}
                         </h2>
                         {disp.descriptionSubtitle && (
-                          <h3 className={`text-lg mb-4 tracking-wide text-center flex items-center justify-center gap-1.5 ${disp.descriptionSubtitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionSubtitleCaps ? 'uppercase' : ''}`}>{disp.descriptionSubtitleIcon && renderWhyIcon(disp.descriptionSubtitleIcon as string, 'w-4 h-4')}{disp.descriptionSubtitle as string}</h3>
+                          <h3 className={`text-lg mb-4 tracking-wide text-center flex items-center justify-center gap-1.5 ${disp.descriptionSubtitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionSubtitleCaps ? 'uppercase' : ''}`}>{disp.descriptionSubtitleIcon && <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-muted text-foreground shrink-0">{renderWhyIcon(disp.descriptionSubtitleIcon as string, 'w-3.5 h-3.5')}</span>}{disp.descriptionSubtitle as string}</h3>
                         )}
                         <div className="bg-card border border-border rounded-2xl p-6">
                           {hasVideo
@@ -1238,7 +1238,7 @@ export default function DealerPage() {
                               </div>
                             )}
                             <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-3/5' : 'w-full'}`}>
-                              {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className="inline-flex items-center mr-1.5 align-middle relative -top-px">{renderWhyIcon(card.subtitleIcon, 'w-4 h-4')}</span>}{card.subtitle}</h3>}
+                              {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-muted text-foreground shrink-0 mr-1.5 align-middle relative -top-px">{renderWhyIcon(card.subtitleIcon, 'w-3 h-3')}</span>}{card.subtitle}</h3>}
                               {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                             </div>
                           </div>
@@ -1256,7 +1256,7 @@ export default function DealerPage() {
                               </div>
                             )}
                             <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
-                              {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className="inline-flex items-center mr-1.5 align-middle relative -top-px">{renderWhyIcon(card.subtitleIcon, 'w-4 h-4')}</span>}{card.subtitle}</h3>}
+                              {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-muted text-foreground shrink-0 mr-1.5 align-middle relative -top-px">{renderWhyIcon(card.subtitleIcon, 'w-3 h-3')}</span>}{card.subtitle}</h3>}
                               {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                             </div>
                           </div>
@@ -1272,7 +1272,7 @@ export default function DealerPage() {
                             {renderWhyIcon(card.icon, 'w-6 h-6')}
                           </div>
                           <div>
-                            {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className="inline-flex items-center mr-1.5 align-middle relative -top-px">{renderWhyIcon(card.subtitleIcon, 'w-4 h-4')}</span>}{card.subtitle}</h3>}
+                            {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-muted text-foreground shrink-0 mr-1.5 align-middle relative -top-px">{renderWhyIcon(card.subtitleIcon, 'w-3 h-3')}</span>}{card.subtitle}</h3>}
                             {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                           </div>
                         </div>
