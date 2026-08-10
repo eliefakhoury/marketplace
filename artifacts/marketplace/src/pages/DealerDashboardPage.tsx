@@ -1705,17 +1705,17 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
           <div>
             <p className="text-xs text-muted-foreground mb-2">H2</p>
             <div className="flex gap-2">
-              {([{ v: 'sm', l: 'S', px: 20 }, { v: 'md', l: 'M', px: 28 }, { v: 'lg', l: 'L', px: 36 }] as const).map(s => {
+              {([{ v: 'sm', l: 'S', px: 28 }, { v: 'md', l: 'M', px: 40 }, { v: 'lg', l: 'L', px: 52 }] as const).map(s => {
                 const active = localH2Size === s.v;
                 const bg = iconBgColor === 'accent' ? pc : (iconBgColor || '#f0f0ef');
                 const fg = iconFgColor || '#888888';
                 return (
                   <button key={s.v} type="button" onClick={() => setLocalH2Size(s.v)}
-                    className={`flex flex-col items-center justify-end gap-1.5 pb-2 w-14 h-16 rounded-xl border-2 transition-all focus:outline-none ${active ? 'border-accent bg-accent/5' : 'border-border hover:border-accent/40'}`}>
+                    className={`flex flex-col items-center justify-end gap-2 pb-2 w-20 h-24 rounded-xl border-2 transition-all focus:outline-none ${active ? 'border-accent bg-accent/5' : 'border-border hover:border-accent/40'}`}>
                     <div style={{ width: s.px, height: s.px, backgroundColor: bg, borderRadius: Math.round(s.px * 0.22), flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <Star style={{ color: fg, width: Math.round(s.px * 0.5), height: Math.round(s.px * 0.5) }} />
                     </div>
-                    <span className={`text-[11px] font-semibold leading-none ${active ? 'text-accent' : 'text-muted-foreground'}`}>{s.l}</span>
+                    <span className={`text-xs font-semibold leading-none ${active ? 'text-accent' : 'text-muted-foreground'}`}>{s.l}</span>
                   </button>
                 );
               })}
@@ -1725,17 +1725,17 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
           <div>
             <p className="text-xs text-muted-foreground mb-2">H3</p>
             <div className="flex gap-2">
-              {([{ v: 'sm', l: 'S', px: 13 }, { v: 'md', l: 'M', px: 18 }, { v: 'lg', l: 'L', px: 24 }] as const).map(s => {
+              {([{ v: 'sm', l: 'S', px: 18 }, { v: 'md', l: 'M', px: 28 }, { v: 'lg', l: 'L', px: 38 }] as const).map(s => {
                 const active = localH3Size === s.v;
                 const bg = iconBgColor === 'accent' ? pc : (iconBgColor || '#f0f0ef');
                 const fg = iconFgColor || '#888888';
                 return (
                   <button key={s.v} type="button" onClick={() => setLocalH3Size(s.v)}
-                    className={`flex flex-col items-center justify-end gap-1.5 pb-2 w-14 h-16 rounded-xl border-2 transition-all focus:outline-none ${active ? 'border-accent bg-accent/5' : 'border-border hover:border-accent/40'}`}>
+                    className={`flex flex-col items-center justify-end gap-2 pb-2 w-20 h-24 rounded-xl border-2 transition-all focus:outline-none ${active ? 'border-accent bg-accent/5' : 'border-border hover:border-accent/40'}`}>
                     <div style={{ width: s.px, height: s.px, backgroundColor: bg, borderRadius: Math.round(s.px * 0.25), flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <Star style={{ color: fg, width: Math.round(s.px * 0.55), height: Math.round(s.px * 0.55) }} />
                     </div>
-                    <span className={`text-[11px] font-semibold leading-none ${active ? 'text-accent' : 'text-muted-foreground'}`}>{s.l}</span>
+                    <span className={`text-xs font-semibold leading-none ${active ? 'text-accent' : 'text-muted-foreground'}`}>{s.l}</span>
                   </button>
                 );
               })}
