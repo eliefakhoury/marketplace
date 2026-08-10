@@ -1,57 +1,60 @@
+/**
+ * @module app
+ *
+ * Express application factory.
+ *
+ * Assembles middleware stack and mounts the API router.  The server binding
+ * (port, listen call) lives in `index.ts` — keeping them separate makes the
+ * app importable for testing without starting a network listener.
+ */
 import express, { type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { errorHandler } from "./middlewares/errorHandler";
 
 const app: Express = express();
 
+// ── Request logging ───────────────────────────────────────────────────────────
+// pino-http binds a child logger to every request at `req.log`, enabling
+// structured per-request logging without importing the root logger in routes.
 app.use(
   pinoHttp({
     logger,
     serializers: {
       req(req) {
-        return {
-          id: req.id,
-          method: req.method,
-          url: req.url?.split("?")[0],
-        };
+        return { id: req.id, method: req.method, url: req.url?.split("?")[0] };
       },
       res(res) {
-        return {
-          statusCode: res.statusCode,
-        };
+        return { statusCode: res.statusCode };
       },
     },
   }),
 );
+
+// ── Cross-origin ──────────────────────────────────────────────────────────────
 app.use(cors());
-// Capture raw body for webhook signature verification (IDAnalyzer, CinetPay, etc.)
+
+// ── Body parsing ──────────────────────────────────────────────────────────────
+// The `verify` hook captures the raw buffer before JSON parsing so that webhook
+// handlers (IDAnalyzer, CinetPay) can verify HMAC signatures.
 app.use(
   express.json({
-    limit: "20mb",   // ID verification sends up to 3 base64 photos (~5 MB each)
+    limit: "20mb", // ID verification sends up to 3 base64 photos (~5 MB each)
     verify: (req: import("express").Request & { rawBody?: Buffer }, _res, buf) => {
       req.rawBody = buf;
     },
-  })
+  }),
 );
 app.use(express.urlencoded({ extended: true }));
 
+// ── API routes ────────────────────────────────────────────────────────────────
 app.use("/api", router);
 
-// Centralised JSON error handler — catches any uncaught synchronous throws or
-// next(err) calls from routes and returns a consistent { error } shape instead
-// of Express's default HTML response.
-app.use(
-  (
-    err: Error,
-    _req: import("express").Request,
-    res: import("express").Response,
-    _next: import("express").NextFunction,
-  ) => {
-    logger.error({ err: err.message, stack: err.stack }, "Unhandled route error");
-    res.status(500).json({ error: "Internal server error" });
-  },
-);
+// ── Centralised error handler ─────────────────────────────────────────────────
+// Must be registered LAST so it catches uncaught route errors.
+// Extracted from app.ts inline closure into its own module for reuse and testing.
+app.use(errorHandler);
 
 export default app;

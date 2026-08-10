@@ -1,0 +1,351 @@
+/**
+ * @module controllers/listing
+ *
+ * Thin Express request handlers for listing endpoints.
+ *
+ * All database access is delegated to `repositories/listing.repository.ts`.
+ * All business logic is delegated to `services/listing.service.ts`.
+ * Response shaping is delegated to `formatters/listing.formatter.ts`.
+ */
+import { Request, Response } from "express";
+import {
+  CreateListingBody,
+  UpdateListingBody,
+  AddListingImageBody,
+  RenewListingBody,
+  SetListingOfferBody,
+} from "@workspace/api-zod";
+import {
+  findListingFees,
+  findFeaturedListings,
+  findRecentListings,
+  getListingsSummary,
+  findDistinctMakes,
+  browseListings,
+  findListingById,
+  findMyListings,
+  findSavedListings,
+  findBroadcastListings,
+  findOffersByListingIds,
+} from "../repositories/listing.repository";
+import {
+  createNewListing,
+  editListing,
+  removeListingById,
+  markListingSold,
+  renewListing,
+  setListingOffer,
+  addListingImage,
+  saveListingForUser,
+  unsaveListingForUser,
+  confirmAvailability,
+  recordView,
+} from "../services/listing.service";
+import { formatListing } from "../formatters/listing.formatter";
+import { parseIntParam, parseIntQuery } from "../lib/parseIntParam";
+import { db, dealersTable } from "@workspace/db";
+import { eq, and } from "drizzle-orm";
+import type { AuthenticatedRequest } from "../middlewares/auth";
+import type { ListingSortKey } from "../repositories/listing.repository";
+
+// ── Public reads ──────────────────────────────────────────────────────────────
+
+/** GET /listing-fees */
+export async function handleGetListingFees(_req: Request, res: Response): Promise<void> {
+  res.json(await findListingFees());
+}
+
+/** GET /listings/featured */
+export async function handleGetFeaturedListings(_req: Request, res: Response): Promise<void> {
+  const rows = await findFeaturedListings(new Date());
+  res.json(rows.map(r => formatListing(r.listing, r.seller, r.dealer)));
+}
+
+/** GET /listings/recent */
+export async function handleGetRecentListings(req: Request, res: Response): Promise<void> {
+  const limit = parseIntQuery(req.query.limit as string, 12, 1, 50);
+  const rows  = await findRecentListings(limit);
+  res.json(rows.map(r => formatListing(r.listing, r.seller, r.dealer)));
+}
+
+/** GET /listings/summary */
+export async function handleGetListingsSummary(_req: Request, res: Response): Promise<void> {
+  res.json(await getListingsSummary());
+}
+
+/** GET /listings/makes */
+export async function handleGetMakes(req: Request, res: Response): Promise<void> {
+  res.json(await findDistinctMakes(req.query.vehicleType as string | undefined));
+}
+
+/** GET /listings */
+export async function handleBrowseListings(req: Request, res: Response): Promise<void> {
+  const q     = req.query;
+  const page  = parseIntQuery(q.page  as string, 1,   1);
+  const limit = parseIntQuery(q.limit as string, 20,  1, 100);
+  const sort: ListingSortKey =
+    q.sort === "price_asc"   ? "price_asc"  :
+    q.sort === "price_desc"  ? "price_desc" :
+    q.sort === "mileage_asc" ? "mileage_asc": "newest";
+
+  const { items, total } = await browseListings(
+    {
+      vehicleType: q.vehicleType as string | undefined,
+      make:        q.make        as string | undefined,
+      model:       q.model       as string | undefined,
+      minPrice:    q.minPrice    ? parseInt(q.minPrice as string, 10)  : undefined,
+      maxPrice:    q.maxPrice    ? parseInt(q.maxPrice as string, 10)  : undefined,
+      minYear:     q.minYear     ? parseInt(q.minYear  as string, 10)  : undefined,
+      maxYear:     q.maxYear     ? parseInt(q.maxYear  as string, 10)  : undefined,
+      condition:   q.condition   as string | undefined,
+      fuelType:    q.fuelType    as string | undefined,
+      location:    q.location    as string | undefined,
+      dealerId:    q.dealerId    ? parseInt(q.dealerId as string, 10)  : undefined,
+    },
+    sort,
+    page,
+    limit,
+  );
+
+  res.json({ items: items.map(r => formatListing(r.listing, r.seller, r.dealer)), total, page, limit });
+}
+
+/** GET /listings/:listingId */
+export async function handleGetListing(req: Request, res: Response): Promise<void> {
+  const id = parseIntParam(req.params.listingId);
+  if (id === null) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  const row = await findListingById(id);
+  if (!row) { res.status(404).json({ error: "Listing not found" }); return; }
+
+  res.json(formatListing(row.listing, row.seller, row.dealer));
+}
+
+// ── Authenticated reads ───────────────────────────────────────────────────────
+
+/** GET /listings/my */
+export async function handleGetMyListings(req: Request, res: Response): Promise<void> {
+  const { user } = req as AuthenticatedRequest;
+  const status   = String(req.query.status ?? "all");
+  const page     = parseIntQuery(req.query.page  as string, 1,  1);
+  const limit    = parseIntQuery(req.query.limit as string, 20, 1, 50);
+
+  const { items, total } = await findMyListings(user.id, status, page, limit);
+  res.json({ items, total, page, limit });
+}
+
+/** GET /listings/saved */
+export async function handleGetSavedListings(req: Request, res: Response): Promise<void> {
+  const { user } = req as AuthenticatedRequest;
+  const rows     = await findSavedListings(user.id);
+  res.json(
+    rows.map(r => ({
+      id:        r.saved.id,
+      listingId: r.saved.listingId,
+      createdAt: r.saved.createdAt,
+      listing:   r.listing,
+    })),
+  );
+}
+
+/** GET /listings/broadcast */
+export async function handleGetBroadcastListings(req: Request, res: Response): Promise<void> {
+  const { user } = req as AuthenticatedRequest;
+  const page     = parseIntQuery(req.query.page  as string, 1,  1);
+  const limit    = parseIntQuery(req.query.limit as string, 20, 1, 50);
+
+  const [dealer] = await db
+    .select()
+    .from(dealersTable)
+    .where(and(eq(dealersTable.userId, user.id), eq(dealersTable.status, "approved")))
+    .limit(1);
+
+  if (!dealer) {
+    res.status(403).json({ error: "Only approved dealers can view broadcast listings" });
+    return;
+  }
+
+  const { items, total } = await findBroadcastListings(page, limit);
+  const allOffers         = await findOffersByListingIds(items.map(l => l.id));
+
+  const enriched = items.map(l => ({
+    ...l,
+    offerCount: allOffers.filter(o => o.listingId === l.id).length,
+    myOffer:    allOffers.find(o => o.listingId === l.id && o.dealerId === dealer.id) ?? null,
+  }));
+
+  res.json({ items: enriched, total, page, limit });
+}
+
+// ── Mutations ─────────────────────────────────────────────────────────────────
+
+/** POST /listings */
+export async function handleCreateListing(req: Request, res: Response): Promise<void> {
+  const parsed = CreateListingBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const { user } = req as AuthenticatedRequest;
+  const listing  = await createNewListing(
+    {
+      ...parsed.data,
+      userId:              user.id,
+      wantsManagedService: req.body?.wantsManagedService === true,
+    },
+    req.log,
+  );
+  res.status(201).json(formatListing(listing));
+}
+
+/** PATCH /listings/:listingId */
+export async function handleUpdateListing(req: Request, res: Response): Promise<void> {
+  const id = parseIntParam(req.params.listingId);
+  if (id === null) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  const parsed = UpdateListingBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const { user } = req as AuthenticatedRequest;
+
+  try {
+    const updated = await editListing(id, user.id, user.role === "admin", parsed.data, req.log);
+    if (!updated) { res.status(404).json({ error: "Listing not found" }); return; }
+    res.json(formatListing(updated));
+  } catch (err: unknown) {
+    const e = err as { message: string; status?: number };
+    res.status(e.status ?? 500).json({ error: e.message });
+  }
+}
+
+/** DELETE /listings/:listingId */
+export async function handleDeleteListing(req: Request, res: Response): Promise<void> {
+  const id = parseIntParam(req.params.listingId);
+  if (id === null) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  const { user } = req as AuthenticatedRequest;
+
+  try {
+    const result = await removeListingById(id, user.id, user.role === "admin");
+    if (!result) { res.status(404).json({ error: "Listing not found" }); return; }
+    res.json({ success: true });
+  } catch (err: unknown) {
+    const e = err as { message: string; status?: number };
+    res.status(e.status ?? 500).json({ error: e.message });
+  }
+}
+
+/** POST /listings/:listingId/sold */
+export async function handleMarkSold(req: Request, res: Response): Promise<void> {
+  const id = parseIntParam(req.params.listingId);
+  if (id === null) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  const { user } = req as AuthenticatedRequest;
+
+  try {
+    const updated = await markListingSold(id, user.id);
+    if (!updated) { res.status(404).json({ error: "Listing not found" }); return; }
+    res.json(formatListing(updated));
+  } catch (err: unknown) {
+    const e = err as { message: string; status?: number };
+    res.status(e.status ?? 500).json({ error: e.message });
+  }
+}
+
+/** POST /listings/:listingId/renew */
+export async function handleRenewListing(req: Request, res: Response): Promise<void> {
+  const id = parseIntParam(req.params.listingId);
+  if (id === null) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  const parsed = RenewListingBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const { user } = req as AuthenticatedRequest;
+
+  try {
+    const updated = await renewListing(
+      id, user.id, user.role === "admin",
+      parsed.data.durationDays, parsed.data.newPrice,
+    );
+    if (!updated) { res.status(404).json({ error: "Listing not found" }); return; }
+    res.json(formatListing(updated));
+  } catch (err: unknown) {
+    const e = err as { message: string; status?: number };
+    res.status(e.status ?? 500).json({ error: e.message });
+  }
+}
+
+/** POST /listings/:listingId/offer */
+export async function handleSetOffer(req: Request, res: Response): Promise<void> {
+  const id = parseIntParam(req.params.listingId);
+  if (id === null) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  const parsed = SetListingOfferBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const { user } = req as AuthenticatedRequest;
+
+  try {
+    const updated = await setListingOffer(id, user.id, user.role === "admin", parsed.data.newPrice);
+    if (!updated) { res.status(404).json({ error: "Listing not found" }); return; }
+    res.json(formatListing(updated));
+  } catch (err: unknown) {
+    const e = err as { message: string; status?: number };
+    res.status(e.status ?? 500).json({ error: e.message });
+  }
+}
+
+/** POST /listings/:listingId/images */
+export async function handleAddImage(req: Request, res: Response): Promise<void> {
+  const id = parseIntParam(req.params.listingId);
+  if (id === null) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  const parsed = AddListingImageBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const { user } = req as AuthenticatedRequest;
+
+  try {
+    const updated = await addListingImage(id, user.id, user.role === "admin", parsed.data.imageUrl);
+    if (!updated) { res.status(404).json({ error: "Listing not found" }); return; }
+    res.json(formatListing(updated));
+  } catch (err: unknown) {
+    const e = err as { message: string; status?: number };
+    res.status(e.status ?? 500).json({ error: e.message });
+  }
+}
+
+/** PUT /listings/:listingId/save */
+export async function handleSaveListing(req: Request, res: Response): Promise<void> {
+  const id = parseIntParam(req.params.listingId);
+  if (id === null) { res.status(400).json({ error: "Invalid listingId" }); return; }
+  await saveListingForUser((req as AuthenticatedRequest).user.id, id);
+  res.json({ saved: true });
+}
+
+/** DELETE /listings/:listingId/save */
+export async function handleUnsaveListing(req: Request, res: Response): Promise<void> {
+  const id = parseIntParam(req.params.listingId);
+  if (id === null) { res.status(400).json({ error: "Invalid listingId" }); return; }
+  await unsaveListingForUser((req as AuthenticatedRequest).user.id, id);
+  res.json({ saved: false });
+}
+
+/** POST /listings/:listingId/confirm-available */
+export async function handleConfirmAvailable(req: Request, res: Response): Promise<void> {
+  const id = parseIntParam(req.params.listingId);
+  if (id === null) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  const { user } = req as AuthenticatedRequest;
+  const updated  = await confirmAvailability(id, user.id);
+  if (!updated) { res.status(404).json({ error: "Listing not found" }); return; }
+
+  req.log.info({ listingId: id, userId: user.id }, "Listing availability confirmed by seller");
+  res.json({ ok: true });
+}
+
+/** POST /listings/:listingId/view */
+export async function handleRecordView(req: Request, res: Response): Promise<void> {
+  const id = parseIntParam(req.params.listingId);
+  if (id === null) { res.status(400).json({ error: "Invalid listingId" }); return; }
+  await recordView(id);
+  res.json({ success: true });
+}

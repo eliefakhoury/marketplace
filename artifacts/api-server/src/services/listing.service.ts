@@ -1,0 +1,431 @@
+/**
+ * @module services/listing
+ *
+ * Business logic for listing lifecycle operations: creation, editing,
+ * status transitions (sold / renew / offer), image management, and
+ * price-drop notifications.
+ *
+ * Coordinates between the listing repository (data), object storage
+ * (image deletion), and push/SMS libraries (notifications).
+ * The Express layer delegates to these functions and only handles HTTP concerns.
+ */
+import { logger } from "../lib/logger";
+import { db, dealerOffersTable, dealersTable, procurationsTable, usersTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { ObjectStorageService } from "../lib/objectStorage";
+import { sendSms } from "../lib/twilio";
+import { sendPushToUser } from "../lib/pushNotifications";
+import { sendWebPushToUser } from "../lib/webPush";
+import {
+  createListing,
+  updateListing,
+  deleteListing,
+  findListingRawById,
+  findSavedListings,
+  saveListing,
+  unsaveListing,
+  incrementListingViews,
+} from "../repositories/listing.repository";
+import type { listingsTable } from "@workspace/db";
+
+const objectStorage = new ObjectStorageService();
+
+// ── Lifecycle ─────────────────────────────────────────────────────────────────
+
+/**
+ * Creates a new listing in `pending` review status.
+ *
+ * When `wantsManagedService` is true the system:
+ * - Assigns the first available admin as the concierge manager.
+ * - Auto-creates a procuration record linking seller ↔ admin.
+ *
+ * @param input    - Validated listing creation fields (already includes userId).
+ * @param log      - Request-scoped pino logger for structured logging.
+ */
+export async function createNewListing(
+  input: typeof listingsTable.$inferInsert & {
+    wantsManagedService?: boolean;
+    durationDays?: number;
+  },
+  log: { warn: (obj: object | string, msg?: string) => void; error: (obj: object | string, msg?: string) => void },
+): Promise<typeof listingsTable.$inferSelect> {
+  const durationDays = input.durationDays ?? 30;
+  const expiresAt    = new Date();
+  expiresAt.setDate(expiresAt.getDate() + durationDays);
+
+  let managedByAdminId: number | null = null;
+  if (input.wantsManagedService) {
+    const [admin] = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(eq(usersTable.role, "admin"))
+      .limit(1);
+
+    if (!admin) {
+      log.warn({}, "[concierge] No admin account found — managed listing created without assignment");
+    }
+    managedByAdminId = admin?.id ?? null;
+  }
+
+  const { wantsManagedService: _w, durationDays: _d, ...listingFields } = input;
+
+  const listing = await createListing({
+    ...listingFields,
+    status:          "pending",
+    expiresAt,
+    managedByAdminId,
+  } as typeof listingsTable.$inferInsert);
+
+  // Create the procuration record linking seller and admin for concierge listings.
+  if (input.wantsManagedService) {
+    await db
+      .insert(procurationsTable)
+      .values({
+        listingId: listing.id,
+        sellerId:  listing.userId,
+        adminId:   managedByAdminId,
+        status:    "pending",
+      })
+      .catch((err: unknown) =>
+        log.error({ err }, "[procuration] Failed to create procuration record"),
+      );
+  }
+
+  return listing;
+}
+
+/**
+ * Updates a listing and re-submits it for admin review.
+ *
+ * Also purges removed images from object storage, restricted to the listing's
+ * own storage path to prevent IDOR-based deletion.
+ *
+ * @param listingId - ID of the listing to update.
+ * @param userId    - ID of the requesting user (for ownership check).
+ * @param isAdmin   - Whether the requester is an admin (bypasses ownership check).
+ * @param updates   - Validated update fields.
+ * @param log       - Request-scoped logger.
+ * @returns Updated listing row, or `null` when not found.
+ * @throws `{ status: 403 }` when the user does not own the listing.
+ */
+export async function editListing(
+  listingId: number,
+  userId:    number,
+  isAdmin:   boolean,
+  updates:   Partial<typeof listingsTable.$inferInsert>,
+  log: {
+    warn: (obj: object | string, msg?: string) => void;
+    info: (obj: object | string, msg?: string) => void;
+  },
+): Promise<typeof listingsTable.$inferSelect | null> {
+  const existing = await findListingRawById(listingId);
+  if (!existing) return null;
+  if (existing.userId !== userId && !isAdmin) {
+    throw Object.assign(new Error("Forbidden"), { status: 403 });
+  }
+
+  const updated = await updateListing(listingId, { ...updates, status: "pending" });
+
+  // Purge storage objects for images that were explicitly removed.
+  if (updates.images !== undefined && existing.images?.length) {
+    const prefix     = `/api/storage/objects/listings/${listingId}/`;
+    const removedUrls = existing.images.filter(
+      (url: string) => !updates.images!.includes(url) && url.startsWith(prefix),
+    );
+    for (const url of removedUrls) {
+      try {
+        await objectStorage.deleteObjectEntity(url.replace("/api/storage", ""));
+      } catch (err) {
+        log.warn({ err, url }, "Failed to delete removed listing image from storage");
+      }
+    }
+  }
+
+  // Fire-and-forget price-drop SMS + push to dealers with open offers.
+  const priceDropped =
+    updates.price !== undefined && Number(updates.price) < Number(existing.price);
+  if (priceDropped && existing.dealerRadiusKm != null) {
+    void notifyDealerPriceDrop(existing, Number(updates.price), log);
+  }
+
+  return updated;
+}
+
+/**
+ * Marks a listing as sold.
+ *
+ * @returns Updated listing, or `null` when not found.
+ * @throws `{ status: 403 }` when the user does not own the listing.
+ * @throws `{ status: 400 }` when the listing is not currently live.
+ */
+export async function markListingSold(
+  listingId: number,
+  userId:    number,
+): Promise<typeof listingsTable.$inferSelect | null> {
+  const existing = await findListingRawById(listingId);
+  if (!existing) return null;
+  if (existing.userId !== userId) throw Object.assign(new Error("Forbidden"), { status: 403 });
+  if (existing.status !== "live") {
+    throw Object.assign(new Error("Only live listings can be marked as sold"), { status: 400 });
+  }
+  return updateListing(listingId, { status: "sold" });
+}
+
+/**
+ * Renews a listing for an additional duration, re-submitting for review.
+ *
+ * For live listings with a future expiry, days stack on top of the existing
+ * expiry rather than reset from today — avoids penalising early renewals.
+ *
+ * @param newPrice - Optional price reduction (enforced only for broadcast listings).
+ */
+export async function renewListing(
+  listingId:    number,
+  userId:       number,
+  isAdmin:      boolean,
+  durationDays: number,
+  newPrice?:    number,
+): Promise<typeof listingsTable.$inferSelect | null> {
+  const existing = await findListingRawById(listingId);
+  if (!existing) return null;
+  if (existing.userId !== userId && !isAdmin) {
+    throw Object.assign(new Error("Forbidden"), { status: 403 });
+  }
+
+  if (existing.dealerRadiusKm != null && newPrice != null && newPrice >= existing.price) {
+    throw Object.assign(
+      new Error("Le nouveau prix doit être inférieur au prix actuel."),
+      { status: 400 },
+    );
+  }
+
+  const base =
+    existing.status === "live" &&
+    existing.expiresAt &&
+    new Date(existing.expiresAt) > new Date()
+      ? new Date(existing.expiresAt)
+      : new Date();
+
+  const newExpiresAt = new Date(base);
+  newExpiresAt.setDate(newExpiresAt.getDate() + durationDays);
+
+  return updateListing(listingId, {
+    status:    "pending",
+    expiresAt: newExpiresAt,
+    ...(newPrice != null ? { price: newPrice } : {}),
+  });
+}
+
+/**
+ * Applies or cancels a price-drop offer on a live listing.
+ *
+ * Rules enforced:
+ * - Only one price reduction per campaign (`priceReductionUsed` flag).
+ * - Minimum 5% reduction when dropping the price.
+ * - Raising the price back clears the `originalPrice` marker.
+ * - Push notifications sent to users who saved the listing and dealers with open offers.
+ */
+export async function setListingOffer(
+  listingId: number,
+  userId:    number,
+  isAdmin:   boolean,
+  newPrice:  number,
+): Promise<typeof listingsTable.$inferSelect | null> {
+  const existing = await findListingRawById(listingId);
+  if (!existing) return null;
+  if (existing.userId !== userId && !isAdmin) {
+    throw Object.assign(new Error("Forbidden"), { status: 403 });
+  }
+  if (existing.status !== "live") {
+    throw Object.assign(new Error("Listing must be live to set an offer"), { status: 400 });
+  }
+
+  let updateValues: Partial<typeof listingsTable.$inferInsert>;
+
+  if (newPrice < existing.price) {
+    if (existing.priceReductionUsed) {
+      throw Object.assign(
+        new Error("Vous avez déjà utilisé votre réduction de prix pour cette annonce."),
+        { status: 400 },
+      );
+    }
+
+    const minAllowed = Math.floor(existing.price * 0.95);
+    if (newPrice > minAllowed) {
+      throw Object.assign(
+        new Error("La réduction doit être d'au moins 5% du prix actuel."),
+        { status: 400 },
+      );
+    }
+
+    updateValues = {
+      price:              newPrice,
+      originalPrice:      existing.originalPrice ?? existing.price,
+      priceReductionUsed: true,
+    };
+  } else {
+    // Same or higher — clear offer marker but keep priceReductionUsed flag.
+    updateValues = { price: newPrice, originalPrice: null };
+  }
+
+  const updated = await updateListing(listingId, updateValues);
+
+  if (newPrice < existing.price) {
+    void notifyBuyerPriceDrop(existing, newPrice);
+  }
+
+  return updated;
+}
+
+/**
+ * Hard-deletes a listing.
+ *
+ * @returns `true` when deleted, `null` when not found.
+ * @throws `{ status: 403 }` when the user does not own the listing.
+ */
+export async function removeListingById(
+  listingId: number,
+  userId:    number,
+  isAdmin:   boolean,
+): Promise<true | null> {
+  const existing = await findListingRawById(listingId);
+  if (!existing) return null;
+  if (existing.userId !== userId && !isAdmin) {
+    throw Object.assign(new Error("Forbidden"), { status: 403 });
+  }
+  await deleteListing(listingId);
+  return true;
+}
+
+/**
+ * Adds an image URL to a listing's image array.
+ * Asserts ownership / admin rights.
+ */
+export async function addListingImage(
+  listingId: number,
+  userId:    number,
+  isAdmin:   boolean,
+  imageUrl:  string,
+): Promise<typeof listingsTable.$inferSelect | null> {
+  const existing = await findListingRawById(listingId);
+  if (!existing) return null;
+  if (existing.userId !== userId && !isAdmin) {
+    throw Object.assign(new Error("Forbidden"), { status: 403 });
+  }
+  const updatedImages = [...(existing.images ?? []), imageUrl];
+  return updateListing(listingId, { images: updatedImages });
+}
+
+/** Saves a listing for the authenticated user (bookmark). */
+export async function saveListingForUser(userId: number, listingId: number): Promise<void> {
+  await saveListing(userId, listingId);
+}
+
+/** Removes a saved listing for the authenticated user. */
+export async function unsaveListingForUser(userId: number, listingId: number): Promise<void> {
+  await unsaveListing(userId, listingId);
+}
+
+/**
+ * Resets the availability-check timestamp so the weekly checker will not
+ * re-select this listing for another 7 days.
+ *
+ * @returns Updated listing, or `null` when not found / not owned by the user.
+ */
+export async function confirmAvailability(
+  listingId: number,
+  userId:    number,
+): Promise<typeof listingsTable.$inferSelect | null> {
+  const existing = await findListingRawById(listingId);
+  if (!existing || existing.userId !== userId) return null;
+  return updateListing(listingId, { availabilityCheckSentAt: new Date() });
+}
+
+/** Atomically increments the view counter by 1 (fire-and-forget safe). */
+export async function recordView(listingId: number): Promise<void> {
+  await incrementListingViews(listingId);
+}
+
+// ── Internal notification helpers ─────────────────────────────────────────────
+
+/** Sends price-drop SMS + push to dealers with open offers on a broadcast listing. */
+async function notifyDealerPriceDrop(
+  listing:  typeof listingsTable.$inferSelect,
+  newPrice: number,
+  log: { info: (obj: object | string, msg?: string) => void; warn: (obj: object | string, msg?: string) => void },
+): Promise<void> {
+  try {
+    const offerRows = await db
+      .select({ dealer: dealersTable })
+      .from(dealerOffersTable)
+      .innerJoin(dealersTable, eq(dealerOffersTable.dealerId, dealersTable.id))
+      .where(eq(dealerOffersTable.listingId, listing.id));
+
+    const newPriceFmt = Number(newPrice).toLocaleString("fr-FR");
+    const oldPriceFmt = Number(listing.price).toLocaleString("fr-FR");
+    const smsBody     = `📉 Baisse de prix — ${listing.title}\nNouveau prix : ${newPriceFmt} FCFA (au lieu de ${oldPriceFmt} FCFA).`;
+    const pushPayload = {
+      title: `📉 Baisse de prix — ${listing.title}`,
+      body:  `${newPriceFmt} FCFA (était ${oldPriceFmt} FCFA)`,
+      data:  { url: `/dealer/marketplace` },
+    };
+
+    const userIds = [...new Set(offerRows.map(r => r.dealer.userId).filter((id): id is number => id != null))];
+    const phones  = [...new Set(offerRows.map(r => r.dealer.phone).filter(Boolean))] as string[];
+
+    await Promise.allSettled([
+      ...phones.map(phone  => sendSms(phone, smsBody)),
+      ...userIds.map(uid   => sendPushToUser(uid, pushPayload)),
+    ]);
+
+    log.info(
+      { listingId: listing.id, sms: phones.length, push: userIds.length },
+      "Dealer price-drop notifications sent",
+    );
+  } catch (err) {
+    log.warn({ err, listingId: listing.id }, "Failed to send dealer price-drop notifications");
+  }
+}
+
+/** Sends price-drop push to users who have saved the listing. */
+async function notifyBuyerPriceDrop(
+  listing:  typeof listingsTable.$inferSelect,
+  newPrice: number,
+): Promise<void> {
+  try {
+    const fmtPrice    = new Intl.NumberFormat("fr-FR").format(newPrice);
+    const pushPayload = {
+      title: `🏷️ Baisse de prix — ${listing.title ?? "Annonce"}`,
+      body:  `Le prix a été réduit à ${fmtPrice} FCFA. Consultez l'annonce avant qu'il ne soit trop tard !`,
+      url:   `/listings/${listing.id}`,
+    };
+
+    const savedRows    = await findSavedListings(listing.userId);
+    const savedUserIds = [...new Set(savedRows.map(r => r.saved.userId))];
+
+    let dealerOfferUserIds: number[] = [];
+    if (listing.dealerRadiusKm != null) {
+      const offerRows = await db
+        .select({ userId: dealersTable.userId })
+        .from(dealerOffersTable)
+        .innerJoin(dealersTable, eq(dealerOffersTable.dealerId, dealersTable.id))
+        .where(eq(dealerOffersTable.listingId, listing.id));
+      dealerOfferUserIds = offerRows
+        .map(r => r.userId)
+        .filter((id): id is number => id != null);
+    }
+
+    const allUserIds = [...new Set([...savedUserIds, ...dealerOfferUserIds])];
+
+    await Promise.allSettled(
+      allUserIds.map(uid =>
+        Promise.allSettled([
+          sendPushToUser(uid, pushPayload),
+          sendWebPushToUser(uid, pushPayload),
+        ]),
+      ),
+    );
+  } catch (err) {
+    logger.warn({ err, listingId: listing.id }, "Failed to send buyer price-drop notifications");
+  }
+}

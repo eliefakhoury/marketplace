@@ -3,9 +3,10 @@
 - [Drizzle-Zod v4 mismatch](drizzle-zod-mismatch.md) — drizzle-zod 0.8.x targets Zod v4; project uses Zod v3 — use $inferInsert/$inferSelect instead of createInsertSchema
 - [Post-codegen Zod v3 patch](post-codegen-zod-fix.md) — after every orval run, patch api-zod generated file: `sed -i 's/zod\.int()/zod.number().int()/g; s/zod\.url()/zod.string().url()/g'`; also never import zod directly in api-server routes — use @workspace/api-zod schemas
 - [API server Twilio graceful-degrade](twilio-graceful-degrade.md) — Twilio client logs OTP to console when creds missing; no crash in dev
-- [DB composite build required](db-composite-build.md) — lib/db uses composite:true; must run tsc before api-server typecheck resolves exported table names
+- [DB composite build required](db-composite-build.md) — lib/db uses composite:true; must run `npx tsc -p lib/db/tsconfig.json` before api-server typecheck resolves exported table names
 - [CinetPay webhook security model](cinetpay-webhook-security.md) — always call payment-check API for ALL terminal transitions; never trust webhook body status
 - [API body vs DB schema drift](api-db-schema-drift.md) — new field needs wiring in OpenAPI spec, DB schema column, AND route .values()/.set(); missing any one silently discards the field
 - [express-rate-limit IPv6 keyGenerator](rate-limit-ipv6.md) — use `ipKeyGenerator` helper from express-rate-limit when falling back to IP; plain `req.ip` triggers ERR_ERL_KEY_GEN_IPV6 validation error at startup
 - [Full-system audit 2026-08](system-audit-2026-08.md) — 30+ DB indexes added across all tables; rate limiting on OTP; ErrorBoundary; admin role gate; draft preserve on message send; PII logging removed from idAnalyzer; dev CAS race fixed
 - [Photo slot diagram system](slot-image-diagram-system.md) — SLOT_IMAGE/SLOT_IMG_V pattern; profile views need wizardScale:1.9 (not 1.35) to match 3/4 views; background fix command; mirror-flip recipe
+- [Enterprise API server architecture](enterprise-api-architecture.md) — Repository/Service/Controller/Route layers; barrel exports; deleteOtpById barrel conflict fix; device platform enum cast; lib/db must be rebuilt before tsc
