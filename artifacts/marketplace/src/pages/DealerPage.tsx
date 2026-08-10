@@ -1113,7 +1113,7 @@ export default function DealerPage() {
                           {smGroups.map((group, gIdx) => (
                             <div key={gIdx} className="space-y-3">
                               {group.h2 && (
-                                <h3 className="text-lg font-bold tracking-wide uppercase text-center">{group.h2}</h3>
+                                <h3 className={`text-lg tracking-wide text-center ${group.cards[0]?.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${group.cards[0]?.subtitleCaps ? 'uppercase' : ''}`}>{group.h2}</h3>
                               )}
                               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                                 {group.cards.map((card: any, i: number) => (
@@ -1137,8 +1137,8 @@ export default function DealerPage() {
                     if (card.size === 'banner') {
                       return (
                         <div key={gi}>
-                          {card.title && <h2 className="text-xl font-bold mb-4 uppercase tracking-wide text-center" style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
-                          {card.subtitle && <h3 className="text-lg font-bold tracking-wide mb-4 text-center">{card.subtitle}</h3>}
+                          {card.title && <h2 className={`text-xl mb-4 tracking-wide text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
+                          {card.subtitle && <h3 className={`text-lg mb-4 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitle}</h3>}
                           <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '520px' }}>
                             {card.image && (
                               <div className="w-1/2 flex-shrink-0 relative">
@@ -1155,8 +1155,8 @@ export default function DealerPage() {
                     // lg
                     return (
                       <div key={gi}>
-                        {card.title && <h2 className="text-xl font-bold mb-4 uppercase tracking-wide text-center" style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
-                        {card.subtitle && <h3 className="text-lg font-bold tracking-wide mb-4 text-center">{card.subtitle}</h3>}
+                        {card.title && <h2 className={`text-xl mb-4 tracking-wide text-center ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
+                        {card.subtitle && <h3 className={`text-lg mb-4 tracking-wide text-center ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitle}</h3>}
                         <div className="bg-card border border-border rounded-2xl p-5 flex items-start gap-4">
                           <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground">
                             {renderWhyIcon(card.icon, 'w-6 h-6')}
@@ -1478,7 +1478,7 @@ export default function DealerPage() {
         {/* ── Custom pages ── */}
         {(customPages as any[]).map(p => tab === p.slug && (
           <div key={p.id} className="max-w-none text-foreground">
-            <h2 className="text-xl font-bold mb-6 uppercase tracking-wide text-center">{p.title}</h2>
+            {(() => { let tb = true, tc = false; try { const c = JSON.parse(p.content || '{}'); tb = c.titleBold ?? true; tc = c.titleCaps ?? false; } catch {} return <h2 className={`text-xl mb-6 tracking-wide text-center ${tb ? 'font-bold' : 'font-normal'} ${tc ? 'uppercase' : ''}`}>{p.title}</h2>; })()}
             <InfoPageBlocks content={p.content ?? null} />
           </div>
         ))}
@@ -1488,7 +1488,7 @@ export default function DealerPage() {
       {tab === 'annonces' && (
         <div className="w-full bg-white dark:bg-card border-t border-border/40 py-12">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-            <h3 className="text-lg font-bold mb-6 text-center uppercase tracking-wide">
+            <h3 className={`text-lg mb-6 text-center tracking-wide ${disp.whySectionBold !== false ? 'font-bold' : 'font-normal'} ${disp.whySectionCaps !== false ? 'uppercase' : ''}`}>
               Pourquoi nous choisir ?
             </h3>
             {whyDisplayMode === 'paragraph' ? (

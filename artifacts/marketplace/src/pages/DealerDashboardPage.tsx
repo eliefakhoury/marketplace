@@ -2227,6 +2227,8 @@ function InfoPageBlockEditor({
   const { toast } = useToast();
   const qc = useQueryClient();
   const [title, setTitle] = useState(pageTitle);
+  const [titleBold, setTitleBold] = useState<boolean>(() => { try { return JSON.parse(initialContent || '{}').titleBold ?? true; } catch { return true; } });
+  const [titleCaps, setTitleCaps] = useState<boolean>(() => { try { return JSON.parse(initialContent || '{}').titleCaps ?? false; } catch { return false; } });
   const [blocks, setBlocks] = useState<InfoBlock[]>(() => parseInfoBlocks(initialContent));
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -2240,7 +2242,7 @@ function InfoPageBlockEditor({
     try {
       const st = title.trim();
       const saveTitle = st.charAt(0).toUpperCase() + st.slice(1);
-      const content = JSON.stringify({ __infoPage: true, blocks });
+      const content = JSON.stringify({ __infoPage: true, titleBold, titleCaps, blocks });
       if (pageId) {
         await customFetch(`/api/dealers/my/pages/${pageId}`, {
           method: 'PATCH',
@@ -2294,7 +2296,14 @@ function InfoPageBlockEditor({
   return (
     <div className="bg-card border border-accent/30 rounded-2xl p-4 space-y-3">
       <input type="file" accept="image/*" ref={imgRef} className="hidden" onChange={handleImg} />
+      <div className="flex items-center gap-2">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
+        <button type="button" title="Gras" onClick={() => setTitleBold(v => !v)}
+          className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${titleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+        <button type="button" title="Majuscules" onClick={() => setTitleCaps(v => !v)}
+          className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
       <Input value={title} onChange={e => setTitle(e.target.value)} autoFocus autoCapitalize="sentences" className="text-sm font-medium" placeholder="Titre de la page" />
+      </div>
 
       {blocks.length === 0 && (
         <p className="text-xs text-muted-foreground italic text-center py-3">Ajoutez des blocs pour construire le contenu de cette page.</p>
@@ -2612,7 +2621,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner'; titleSize: string; textSize: string; titleFont: string; textFont: string; image: string };
+  type InfoCard = { _id: number; icon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
   const INFO_FONT_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
@@ -2623,7 +2632,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [infoCards, setInfoCards] = useState<InfoCard[]>(
     (currentDispOpts.infoCards ?? []).map((x: any, i: number) => ({
       _id: i, icon: x.icon ?? 'Star', title: x.title ?? '', subtitle: x.subtitle ?? '', text: x.text ?? '', size: x.size ?? 'lg',
-      titleSize: (x.titleSize === 'base' || x.titleSize === 'sm' ? '' : x.titleSize) ?? '', textSize: (x.textSize === 'sm' ? '' : x.textSize) ?? '', titleFont: x.titleFont ?? '', textFont: x.textFont ?? '', image: x.image ?? '',
+      titleSize: (x.titleSize === 'base' || x.titleSize === 'sm' ? '' : x.titleSize) ?? '', textSize: (x.textSize === 'sm' ? '' : x.textSize) ?? '', titleFont: x.titleFont ?? '', textFont: x.textFont ?? '', titleBold: x.titleBold ?? true, titleCaps: x.titleCaps ?? true, subtitleBold: x.subtitleBold ?? true, subtitleCaps: x.subtitleCaps ?? false, image: x.image ?? '',
     }))
   );
   const [openInfoIconPicker, setOpenInfoIconPicker] = useState<number | null>(null);
@@ -2678,9 +2687,9 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     }
   };
   const addInfoCard = () => {
-    setInfoCards(prev => [...prev, { _id: nextInfoId.current++, icon: 'Star', title: '', subtitle: '', text: '', size: 'lg', titleSize: '', textSize: '', titleFont: '', textFont: '', image: '' }]);
+    setInfoCards(prev => [...prev, { _id: nextInfoId.current++, icon: 'Star', title: '', subtitle: '', text: '', size: 'lg', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
   };
-  const updateInfoCard = (id: number, field: keyof Omit<InfoCard, '_id'>, value: string) =>
+  const updateInfoCard = (id: number, field: keyof Omit<InfoCard, '_id'>, value: string | boolean) =>
     setInfoCards(prev => prev.map(x => x._id === id ? { ...x, [field]: value } : x));
   const removeInfoCard = (id: number) => setInfoCards(prev => prev.filter(x => x._id !== id));
   const saveInfoCards = async () => {
@@ -2723,6 +2732,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [whyParaStyle, setWhyParaStyle] = useState<WhyStyle>(
     (() => { const s = currentDispOpts.whyParaStyle ?? { bold: false, italic: false, size: '', font: '' }; return { ...s, size: s.size === 'sm' ? '' : s.size }; })()
   );
+  const [whySectionBold, setWhySectionBold] = useState<boolean>(currentDispOpts.whySectionBold ?? true);
+  const [whySectionCaps, setWhySectionCaps] = useState<boolean>(currentDispOpts.whySectionCaps ?? true);
   const [savingWhy, setSavingWhy] = useState(false);
   const [openIconPicker, setOpenIconPicker] = useState<number | null>(null);
   const [uploadingIconId, setUploadingIconId] = useState<number | null>(null);
@@ -2778,6 +2789,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
         whyTextStyle,
         whyParaStyle,
         whyChooseUs: clean,
+        whySectionBold,
+        whySectionCaps,
       });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
@@ -3122,6 +3135,10 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 shrink-0">
                         <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">H2</span>
+                         <button type="button" title="Gras" onClick={() => setWhySectionBold(v => !v)}
+                           className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${whySectionBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                         <button type="button" title="Majuscules" onClick={() => setWhySectionCaps(v => !v)}
+                           className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${whySectionCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
                         <p className="text-base font-semibold">Pourquoi nous choisir ?</p>
                       </div>
                       {/* Mode toggle */}
@@ -3622,11 +3639,23 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                               <div className="space-y-1.5">
                                 <div className="flex items-center gap-2">
                                   <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
+                                   <button type="button" title="Gras" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, titleBold: !card.titleBold } : c))}
+                                     className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                                   <button type="button" title="Majuscules" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, titleCaps: !card.titleCaps } : c))}
+                                     className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleCaps !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
                                   <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
                                     placeholder="Titre principal" className="text-sm h-8 flex-1" />
                                 </div>
                                 <div className="flex items-center gap-2">
+                                   <button type="button" title="Gras" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: !card.subtitleBold } : c))}
+                                     className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                                   <button type="button" title="Majuscules" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: !card.subtitleCaps } : c))}
+                                     className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
                                   <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                                   <button type="button" title="Gras" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: !card.subtitleBold } : c))}
+                                     className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                                   <button type="button" title="Majuscules" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: !card.subtitleCaps } : c))}
+                                     className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
                                   <Input value={card.subtitle} onChange={e => updateInfoCard(card._id, 'subtitle', e.target.value)}
                                     placeholder="Sous-titre (optionnel)" className="text-sm h-8 flex-1" />
                                 </div>
