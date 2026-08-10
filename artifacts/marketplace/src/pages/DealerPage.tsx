@@ -1101,9 +1101,9 @@ export default function DealerPage() {
                     if (grp.kind === 'sm-grid') {
                       return (
                         <div key={gi}>
-                          <h2 className="text-2xl font-bold mb-6 pb-3 border-b-2 border-foreground/20 uppercase tracking-widest text-center">
+                          <h1 className="text-3xl font-extrabold mb-6 pb-3 border-b-2 border-foreground/20 uppercase tracking-widest text-center">
                             {(disp.infoCardsTitle as string | undefined) || 'Nos avantages'}
-                          </h2>
+                          </h1>
                           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                             {grp.cards.map((card: any, i: number) => (
                               <div key={i} className="bg-card border border-border rounded-2xl p-4 flex items-start gap-3">
@@ -1111,7 +1111,7 @@ export default function DealerPage() {
                                   {renderWhyIcon(card.icon, 'w-4 h-4')}
                                 </div>
                                 <div className="min-w-0">
-                                  <h3 className={`text-${card.titleSize ?? 'base'} font-bold tracking-wide leading-snug text-center`}>{card.title}</h3>
+                                  <h2 className={`text-${card.titleSize ?? 'base'} font-bold tracking-wide leading-snug text-center`}>{card.title}</h2>
                                   {card.text && <p className={`text-${card.textSize ?? 'xs'} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`}>{card.text}</p>}
                                 </div>
                               </div>
