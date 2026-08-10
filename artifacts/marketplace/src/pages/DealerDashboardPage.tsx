@@ -1605,9 +1605,9 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
     setLocalH3Size(parsed.iconSizeH3 ?? 'md');
   }, [parsed.iconSizeH2, parsed.iconSizeH3]);
 
-  const save = async (patch: Record<string, string>) => {
-    const newOpts = JSON.stringify({ ...parsed, ...patch });
+  const save = async (patch: Partial<Record<string, string>>, showToast = false) => {
     try {
+      const newOpts = JSON.stringify({ ...parsed, ...patch });
       await customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
         body: JSON.stringify({ displayOptions: newOpts }),
@@ -1617,7 +1617,11 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
-    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+      if (showToast) toast({ title: 'Icônes enregistrées ✓' });
+    } catch (err) {
+      console.error('[IconStyleSection] save failed:', err);
+      toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' });
+    }
   };
 
   // Local state for custom pickers
@@ -1745,7 +1749,7 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
         <button type="button" disabled={savingSize}
           onClick={async () => {
             setSavingSize(true);
-            await save({ iconBgColor, iconFgColor, iconSizeH2: localH2Size, iconSizeH3: localH3Size });
+            await save({ iconBgColor, iconFgColor, iconSizeH2: localH2Size, iconSizeH3: localH3Size }, true);
             setSavingSize(false);
           }}
           className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-accent text-accent-foreground rounded-xl hover:opacity-90 disabled:opacity-50 transition-opacity focus:outline-none">
