@@ -198,7 +198,9 @@ function BrandLogoCarouselManager({
     toast({ title: 'Logo supprimé ✓' });
   };
 
-  const logoSize: string = parsed.brandLogoSize ?? 'sm';
+  const logoSize: string    = parsed.brandLogoSize ?? 'sm';
+  const visible: boolean    = parsed.brandCarouselVisible !== false;
+  const position: string    = parsed.brandCarouselPosition ?? 'hero';
 
   const SPEEDS = [
     { value: 15, label: 'Rapide' },
@@ -211,8 +213,25 @@ function BrandLogoCarouselManager({
     { value: 'lg', label: 'Grand' },
   ];
 
+  const POSITIONS = [
+    { value: 'hero',   label: 'Sous le hero' },
+    { value: 'tabs',   label: 'Avant les onglets' },
+    { value: 'footer', label: 'Avant le pied de page' },
+  ];
+
   return (
     <div className="space-y-4">
+      {/* Show / hide toggle */}
+      <div className="flex items-center justify-between p-3 rounded-xl border border-border bg-muted/30">
+        <div>
+          <p className="text-sm font-medium">Afficher le carousel</p>
+          <p className="text-xs text-muted-foreground">Visible sur votre vitrine</p>
+        </div>
+        <button type="button" onClick={() => saveOpts({ brandCarouselVisible: !visible })}
+          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${visible ? 'bg-accent' : 'bg-muted-foreground/30'}`}>
+          <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${visible ? 'translate-x-6' : 'translate-x-1'}`} />
+        </button>
+      </div>
       {logos.length > 0 ? (
         <div className="flex flex-wrap gap-3">
           {logos.map((url, idx) => (
@@ -238,6 +257,17 @@ function BrandLogoCarouselManager({
       <input ref={inputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFiles} />
 
       <div className="pt-3 border-t border-border flex flex-col gap-4">
+        <div>
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Position sur la vitrine</p>
+          <div className="flex items-center gap-2 flex-wrap">
+            {POSITIONS.map(({ value, label }) => (
+              <button key={value} type="button" onClick={() => saveOpts({ brandCarouselPosition: value })}
+                className={`px-4 py-1.5 rounded-lg border text-sm transition-colors focus:outline-none ${position === value ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
         <div>
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Taille des logos</p>
           <div className="flex items-center gap-2">

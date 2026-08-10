@@ -649,6 +649,38 @@ export default function DealerPage() {
     try { return (d as any).displayOptions ? { ...def, ...JSON.parse((d as any).displayOptions) } : def; } catch { return def; }
   })();
 
+  // ── Brand carousel config (computed once, rendered at chosen position) ──────
+  const _brandLogos: string[]  = (disp.brandLogos as string[]) ?? [];
+  const _brandSpeed: number    = (disp.brandCarouselSpeed as number) ?? 30;
+  const _brandSizeLg           = (disp.brandLogoSize as string) === 'lg';
+  const _brandVisible          = (disp.brandCarouselVisible as boolean) !== false;
+  const _brandPosition: string = (disp.brandCarouselPosition as string) ?? 'hero';
+  const _brandDoubled          = [..._brandLogos, ..._brandLogos];
+  const _brandCarouselEl = _brandLogos.length > 0 && _brandVisible ? (
+    <div className="bg-card border-b border-border overflow-hidden py-6">
+      <style>{`
+        @keyframes dealer-marquee {
+          from { transform: translateX(0); }
+          to   { transform: translateX(-50%); }
+        }
+        .dealer-marquee-inner {
+          display: flex; width: max-content;
+          animation: dealer-marquee ${_brandSpeed}s linear infinite;
+        }
+        .dealer-marquee-inner:hover { animation-play-state: paused; }
+      `}</style>
+      <div className="overflow-hidden">
+        <div className="dealer-marquee-inner items-center">
+          {_brandDoubled.map((url, i) => (
+            <div key={i} className={`flex-shrink-0 flex items-center justify-center px-6 ${_brandSizeLg ? 'h-20 w-36' : 'h-12 w-24'}`}>
+              <img src={url} alt="" className="max-h-full max-w-full object-contain opacity-70 hover:opacity-100 transition-opacity" draggable={false} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   // backward-compat: old data stored 'carousel' in listingsColumns
   const listingsColumns: string = (disp.listingsColumns && disp.listingsColumns !== 'carousel') ? disp.listingsColumns : '4';
   const listingsRows:    string = disp.listingsRows ?? 'all';
@@ -1007,43 +1039,11 @@ export default function DealerPage() {
         </div>
       </div>
 
-      {/* ── Sub-hero brand logo carousel ── */}
-      {(() => {
-        const logos: string[] = (disp.brandLogos as string[]) ?? [];
-        const speed: number = (disp.brandCarouselSpeed as number) ?? 30;
-        const sizeLg = (disp.brandLogoSize as string) === 'lg';
-        if (!logos.length) return (
-          <div className="bg-card border-b border-border">
-            <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-16" />
-          </div>
-        );
-        const doubled = [...logos, ...logos];
-        return (
-          <div className="bg-card border-b border-border overflow-hidden py-6">
-            <style>{`
-              @keyframes dealer-marquee {
-                from { transform: translateX(0); }
-                to   { transform: translateX(-50%); }
-              }
-              .dealer-marquee-inner {
-                display: flex;
-                width: max-content;
-                animation: dealer-marquee ${speed}s linear infinite;
-              }
-              .dealer-marquee-inner:hover { animation-play-state: paused; }
-            `}</style>
-            <div className="overflow-hidden">
-              <div className="dealer-marquee-inner items-center">
-                {doubled.map((url, i) => (
-                  <div key={i} className={`flex-shrink-0 flex items-center justify-center px-6 ${sizeLg ? 'h-20 w-36' : 'h-12 w-24'}`}>
-                    <img src={url} alt="" className="max-h-full max-w-full object-contain opacity-70 hover:opacity-100 transition-opacity" draggable={false} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      {/* ── Sub-hero band — carousel (hero position) or reserved white space ── */}
+      {_brandPosition === 'hero' && _brandCarouselEl
+        ? _brandCarouselEl
+        : <div className="bg-card border-b border-border"><div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-16" /></div>
+      }
 
       {/* ── Button theme — scoped to [data-dealer-cta] only ── */}
       {(disp.buttonColor || disp.buttonTextColor || disp.buttonShape) && (() => {
@@ -1074,6 +1074,9 @@ export default function DealerPage() {
         }
         return <style dangerouslySetInnerHTML={{ __html: css }} />;
       })()}
+
+      {/* ── Brand carousel — tabs position ── */}
+      {_brandPosition === 'tabs' && _brandCarouselEl}
 
       {/* ── Tab content ── */}
       {(disp.h2Color || disp.h2Size || disp.h2Bold != null || disp.h2Italic || disp.h2Caps || disp.h2Align ||
@@ -2133,6 +2136,9 @@ export default function DealerPage() {
           </div>
         </div>
       )}
+
+      {/* ── Brand carousel — footer position ── */}
+      {_brandPosition === 'footer' && _brandCarouselEl}
 
       {/* ── Storefront footer ── */}
       {(() => {
