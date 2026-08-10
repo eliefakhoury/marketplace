@@ -796,10 +796,90 @@ export default function DealerPage() {
             return (r*299 + g*587 + b*114) / 1000;
           };
           const isDark = hexBrightness(bannerHex) < 160;
-          const textCls  = isDark ? 'text-white'      : 'text-gray-900';
-          const mutedCls = isDark ? 'text-white/65'   : 'text-gray-600';
-          const hoverCls = isDark ? 'hover:text-white hover:bg-white/15' : 'hover:text-gray-900 hover:bg-black/10';
-          const activeCls= isDark ? 'bg-white/20 text-white font-semibold' : 'bg-black/15 text-gray-900 font-semibold';
+          const textCls = isDark ? 'text-white' : 'text-gray-900';
+
+          // Per-style nav config — active/inactive button classes + optional wrapper class
+          type NavCfg = { wrap: string; active: string; inactive: string; btnBase: string };
+          const navCfg = ((): NavCfg => {
+            const d_ = isDark;
+            const HL  = d_ ? 'bg-white/25'     : 'bg-black/15';
+            const HLT = d_ ? 'text-white'       : 'text-gray-900';
+            const MT  = d_ ? 'text-white/65'    : 'text-gray-600';
+            const HV  = d_ ? 'hover:text-white hover:bg-white/15' : 'hover:text-gray-900 hover:bg-black/10';
+            switch (menuStyle) {
+              case 'underline':
+                return {
+                  wrap: 'flex items-end h-full gap-0',
+                  active:   `border-b-2 ${d_ ? 'border-white text-white' : 'border-gray-900 text-gray-900'} font-semibold`,
+                  inactive: `border-b-2 border-transparent ${MT} ${HV}`,
+                  btnBase:  'px-3 pb-2.5 pt-2 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                };
+              case 'pills':
+                return {
+                  wrap: 'flex items-center gap-1',
+                  active:   `${HL} ${HLT} font-semibold rounded-full`,
+                  inactive: `${MT} ${HV} rounded-full`,
+                  btnBase:  'px-3.5 py-1.5 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                };
+              case 'boxed':
+                return {
+                  wrap: 'flex items-center gap-1',
+                  active:   `${HL} ${HLT} font-semibold rounded-md`,
+                  inactive: `${MT} ${HV} rounded-md`,
+                  btnBase:  'px-3 py-1.5 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                };
+              case 'solid-bar':
+                return {
+                  wrap: 'flex items-center gap-0',
+                  active:   `${d_ ? 'bg-white text-gray-900' : 'bg-gray-900 text-white'} font-semibold`,
+                  inactive: `${MT} ${HV}`,
+                  btnBase:  'px-4 py-2 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                };
+              case 'card-nav':
+                return {
+                  wrap: 'flex items-center gap-0.5',
+                  active:   `${HL} ${HLT} font-semibold rounded-lg shadow-sm`,
+                  inactive: `${MT} ${HV} rounded-lg`,
+                  btnBase:  'px-3 py-1.5 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                };
+              case 'minimal':
+                return {
+                  wrap: 'flex items-center gap-1',
+                  active:   `${HLT} font-bold`,
+                  inactive: `${MT} hover:${HLT}`,
+                  btnBase:  'px-3 py-1.5 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                };
+              case 'segmented':
+                return {
+                  wrap: `flex items-center gap-0 ${d_ ? 'bg-white/15' : 'bg-black/10'} rounded-xl p-1`,
+                  active:   `${d_ ? 'bg-white/30' : 'bg-black/20'} ${HLT} font-semibold rounded-lg shadow-sm`,
+                  inactive: `${MT} hover:${HLT}`,
+                  btnBase:  'px-3 py-1 text-sm transition-all focus:outline-none whitespace-nowrap flex-shrink-0',
+                };
+              case 'tab-folder':
+                return {
+                  wrap: 'flex items-end h-full gap-1',
+                  active:   `${d_ ? 'bg-white/20 border-white/30 text-white' : 'bg-black/15 border-black/20 text-gray-900'} font-semibold border-t border-l border-r rounded-t-lg`,
+                  inactive: `${MT} ${HV} border-t border-l border-r border-transparent rounded-t-lg`,
+                  btnBase:  'px-3 pt-2 pb-2 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                };
+              case 'chip':
+                return {
+                  wrap: 'flex items-center gap-1.5',
+                  active:   `${d_ ? 'border-white text-white' : 'border-gray-900 text-gray-900'} font-semibold border-2 rounded-full`,
+                  inactive: `${d_ ? 'border-white/35' : 'border-gray-900/35'} ${MT} ${HV} border-2 rounded-full`,
+                  btnBase:  'px-3 py-1 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                };
+              default: // pills fallback
+                return {
+                  wrap: 'flex items-center gap-0.5',
+                  active:   `${HL} ${HLT} font-semibold rounded-lg`,
+                  inactive: `${MT} ${HV} rounded-lg`,
+                  btnBase:  'px-3 py-1.5 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                };
+            }
+          })();
+
           return (
             <div
               className="absolute inset-x-0 top-0 h-16 z-30"
@@ -817,16 +897,14 @@ export default function DealerPage() {
                     : <span className={`font-bold text-sm flex-shrink-0 ${textCls}`}>{d.name}</span>;
                 })()}
 
-                {/* Nav — absolutely centered in the banner */}
-                <nav className="absolute left-1/2 -translate-x-1/2 flex items-center gap-0.5 overflow-x-auto scrollbar-none">
+                {/* Nav — absolutely centered, style driven by menuStyle setting */}
+                <nav className={`absolute left-1/2 -translate-x-1/2 overflow-x-auto scrollbar-none ${navCfg.wrap}`}>
                   {TABS.map(({ id, label }) => (
                     <button
                       key={id}
                       type="button"
                       onClick={() => setTab(id)}
-                      className={`px-3 py-1.5 rounded-lg text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0 ${
-                        tab === id ? activeCls : `${mutedCls} ${hoverCls}`
-                      }`}
+                      className={`${navCfg.btnBase} ${tab === id ? navCfg.active : navCfg.inactive}`}
                     >
                       {label}
                     </button>
