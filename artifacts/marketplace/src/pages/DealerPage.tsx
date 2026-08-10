@@ -85,7 +85,7 @@ function InfoPageBlocks({ content }: { content: string | null }) {
         if (block.type === 'text') {
           return (
             <div key={block.id}>
-              {block.title && <h3 className="font-bold text-base mb-2">{block.title}</h3>}
+              {block.title && <h3 className="font-bold text-base mb-2 text-center">{block.title}</h3>}
               <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap"
                 style={{ fontSize: INFO_TEXT_SIZE_MAP[block.size ?? 'sm'] ?? '0.875rem' }}>
                 {block.text}
@@ -102,7 +102,7 @@ function InfoPageBlocks({ content }: { content: string | null }) {
                 </div>
               )}
               <div className="p-5 flex flex-col justify-center gap-2">
-                {block.title && <h3 className="font-bold text-base">{block.title}</h3>}
+                {block.title && <h3 className="font-bold text-base text-center">{block.title}</h3>}
                 {block.text && <p className="text-sm text-muted-foreground leading-relaxed">{block.text}</p>}
                 {(block as any).cta && (block as any).ctaUrl && (
                   <a href={(block as any).ctaUrl} target="_blank" rel="noopener noreferrer"
@@ -1103,7 +1103,7 @@ export default function DealerPage() {
                                   {renderWhyIcon(card.icon, 'w-4 h-4')}
                                 </div>
                                 <div className="min-w-0">
-                                  <h3 className={`text-${card.titleSize ?? 'sm'} font-semibold leading-snug`}>{card.title}</h3>
+                                  <h3 className={`text-${card.titleSize ?? 'sm'} font-semibold leading-snug text-center`}>{card.title}</h3>
                                   {card.text && <p className={`text-${card.textSize ?? 'xs'} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`}>{card.text}</p>}
                                 </div>
                               </div>
