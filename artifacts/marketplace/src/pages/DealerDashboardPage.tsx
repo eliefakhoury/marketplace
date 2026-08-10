@@ -2213,7 +2213,7 @@ function InfoPageBlockEditor({
   const [descFont, setDescFont] = useState<string>(parsed.descFont ?? '');
 
   // Info cards
-  type PageInfoCard = { _id: number; icon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner-md' | 'banner'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
+  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner-md' | 'banner'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
   const [cards, setCards] = useState<PageInfoCard[]>(() =>
     (parsed.infoCards ?? []).map((x: any, i: number) => ({ ...x, _id: i }))
   );
@@ -2225,9 +2225,12 @@ function InfoPageBlockEditor({
   const bannerUploadRef = useRef<HTMLInputElement>(null);
   const uploadingIconTarget = useRef<number | null>(null);
   const uploadingBannerTarget = useRef<number | null>(null);
+  const [openSubtitleIconPicker, setOpenSubtitleIconPicker] = useState<number | null>(null);
+  const subtitleIconUploadRef = useRef<HTMLInputElement>(null);
+  const uploadingSubtitleIconTarget = useRef<number | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const addCard = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: 'Star', title: '', subtitle: '', text: '', size: 'lg', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
+  const addCard = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', size: 'lg', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
   const updateCard = (id: number, field: string, value: string | boolean) => setCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
   const removeCard = (id: number) => setCards(prev => prev.filter(c => c._id !== id));
   const moveCard = (id: number, dir: 'up' | 'down') => setCards(prev => {
@@ -2252,6 +2255,14 @@ function InfoPageBlockEditor({
     try { const url = await uploadImage(file, localStorage.getItem('automoto_token')); updateCard(id, 'image', url); }
     catch { toast({ title: 'Erreur upload', variant: 'destructive' }); }
     setUploadingBannerId(null); uploadingBannerTarget.current = null;
+  };
+
+  const handleSubtitleIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = '';
+    if (!file || uploadingSubtitleIconTarget.current === null) return;
+    const id = uploadingSubtitleIconTarget.current; uploadingSubtitleIconTarget.current = null;
+    try { const url = await uploadImage(file, localStorage.getItem('automoto_token')); updateCard(id, 'subtitleIcon', url); }
+    catch { toast({ title: 'Erreur upload', variant: 'destructive' }); }
   };
 
   const save = async () => {
@@ -2279,6 +2290,7 @@ function InfoPageBlockEditor({
     <div className="bg-card border border-accent/30 rounded-2xl p-4 space-y-3">
       <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={iconUploadRef} className="hidden" onChange={handleIconUpload} />
       <input type="file" accept="image/png,image/jpeg,image/webp" ref={bannerUploadRef} className="hidden" onChange={handleBannerUpload} />
+      <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={subtitleIconUploadRef} className="hidden" onChange={handleSubtitleIconUpload} />
 
       {/* SEO section */}
       <div className="bg-muted/40 border border-border/60 rounded-xl p-3 space-y-2.5">
@@ -2377,6 +2389,36 @@ function InfoPageBlockEditor({
                       <Input value={card.title} onChange={e => updateCard(card._id, 'title', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Titre principal" className="text-sm h-8 flex-1" />
                     </div>
                     <div className="flex items-center gap-2">
+                      <div className="relative shrink-0">
+                        <button type="button"
+                          onClick={() => setOpenSubtitleIconPicker(openSubtitleIconPicker === card._id ? null : card._id)}
+                          className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                          {card.subtitleIcon ? <WhyIcon name={card.subtitleIcon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                        </button>
+                        {openSubtitleIconPicker === card._id && (
+                          <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                            <div className="grid grid-cols-5 gap-1">
+                              {WHY_ICON_OPTIONS.map(opt => (
+                                <button key={opt.name} type="button"
+                                  onClick={() => { updateCard(card._id, 'subtitleIcon', opt.name); setOpenSubtitleIconPicker(null); }}
+                                  className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${card.subtitleIcon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                  <opt.Comp className="w-4 h-4" />
+                                </button>
+                              ))}
+                            </div>
+                            <button type="button"
+                              onClick={() => { updateCard(card._id, 'subtitleIcon', ''); setOpenSubtitleIconPicker(null); }}
+                              className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                              Aucune
+                            </button>
+                            <button type="button"
+                              onClick={() => { uploadingSubtitleIconTarget.current = card._id; setOpenSubtitleIconPicker(null); subtitleIconUploadRef.current?.click(); }}
+                              className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                              <Upload className="w-3 h-3" />Importer
+                            </button>
+                          </div>
+                        )}
+                      </div>
                       <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
                       <button type="button" title="Gras" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: !card.subtitleBold } : c))}
                         className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
@@ -2706,7 +2748,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner-md' | 'banner'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
+  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner-md' | 'banner'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
   const INFO_FONT_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
@@ -2716,13 +2758,16 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [infoCardsTitle, setInfoCardsTitle] = useState<string>(currentDispOpts.infoCardsTitle ?? '');
   const [infoCards, setInfoCards] = useState<InfoCard[]>(
     (currentDispOpts.infoCards ?? []).map((x: any, i: number) => ({
-      _id: i, icon: x.icon ?? 'Star', title: x.title ?? '', subtitle: x.subtitle ?? '', text: x.text ?? '', size: x.size ?? 'lg',
+      _id: i, icon: x.icon ?? 'Star', subtitleIcon: x.subtitleIcon ?? '', title: x.title ?? '', subtitle: x.subtitle ?? '', text: x.text ?? '', size: x.size ?? 'lg',
       titleSize: (x.titleSize === 'base' || x.titleSize === 'sm' ? '' : x.titleSize) ?? '', textSize: (x.textSize === 'sm' ? '' : x.textSize) ?? '', titleFont: x.titleFont ?? '', textFont: x.textFont ?? '', titleBold: x.titleBold ?? true, titleCaps: x.titleCaps ?? (x.size === 'lg' || x.size === 'banner' ? true : false), subtitleBold: x.subtitleBold ?? true, subtitleCaps: x.subtitleCaps ?? (x.size === 'sm' ? true : false), image: x.image ?? '',
     }))
   );
   const [openInfoIconPicker, setOpenInfoIconPicker] = useState<number | null>(null);
   const [uploadingInfoIconId, setUploadingInfoIconId] = useState<number | null>(null);
   const [uploadingBannerImageId, setUploadingBannerImageId] = useState<number | null>(null);
+  const [openInfoSubtitleIconPicker, setOpenInfoSubtitleIconPicker] = useState<number | null>(null);
+  const infoSubtitleIconUploadRef = React.useRef<HTMLInputElement>(null);
+  const uploadingInfoSubtitleIconTarget = React.useRef<number | null>(null);
   const infoIconUploadRef = React.useRef<HTMLInputElement>(null);
   const bannerImageUploadRef = React.useRef<HTMLInputElement>(null);
   const nextInfoId = React.useRef(infoCards.length);
@@ -2771,8 +2816,19 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
       toast({ title: 'Erreur lors du téléchargement', variant: 'destructive' });
     }
   };
+  const handleInfoSubtitleIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || uploadingInfoSubtitleIconTarget.current === null) return;
+    const id = uploadingInfoSubtitleIconTarget.current; uploadingInfoSubtitleIconTarget.current = null;
+    try {
+      const token = localStorage.getItem('automoto_token');
+      const url = await uploadImage(file, token);
+      updateInfoCard(id, 'subtitleIcon', url);
+    } catch { toast({ title: 'Erreur lors du téléchargement', variant: 'destructive' }); }
+  };
   const addInfoCard = () => {
-    setInfoCards(prev => [...prev, { _id: nextInfoId.current++, icon: 'Star', title: '', subtitle: '', text: '', size: 'lg', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
+    setInfoCards(prev => [...prev, { _id: nextInfoId.current++, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', size: 'lg', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
   };
   const updateInfoCard = (id: number, field: keyof Omit<InfoCard, '_id'>, value: string | boolean) =>
     setInfoCards(prev => prev.map(x => x._id === id ? { ...x, [field]: value } : x));
@@ -3737,15 +3793,45 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                   <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
                                     autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Titre principal" className="text-sm h-8 flex-1" />
                                 </div>
-                                <div className="flex items-center gap-2">
-                                  <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
-                                   <button type="button" title="Gras" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: !card.subtitleBold } : c))}
-                                     className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
-                                   <button type="button" title="Majuscules" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: !card.subtitleCaps } : c))}
-                                     className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
-                                  <Input value={card.subtitle} onChange={e => updateInfoCard(card._id, 'subtitle', e.target.value)}
-                                    autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8 flex-1" />
-                                </div>
+                                 <div className="flex items-center gap-2">
+                                  <div className="relative shrink-0">
+                                    <button type="button"
+                                      onClick={() => setOpenInfoSubtitleIconPicker(openInfoSubtitleIconPicker === card._id ? null : card._id)}
+                                      className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                                      {card.subtitleIcon ? <WhyIcon name={card.subtitleIcon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                                    </button>
+                                    {openInfoSubtitleIconPicker === card._id && (
+                                      <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                                        <div className="grid grid-cols-5 gap-1">
+                                          {WHY_ICON_OPTIONS.map(opt => (
+                                            <button key={opt.name} type="button"
+                                              onClick={() => { updateInfoCard(card._id, 'subtitleIcon', opt.name); setOpenInfoSubtitleIconPicker(null); }}
+                                              className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${card.subtitleIcon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                              <opt.Comp className="w-4 h-4" />
+                                            </button>
+                                          ))}
+                                        </div>
+                                        <button type="button"
+                                          onClick={() => { updateInfoCard(card._id, 'subtitleIcon', ''); setOpenInfoSubtitleIconPicker(null); }}
+                                          className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                                          Aucune
+                                        </button>
+                                        <button type="button"
+                                          onClick={() => { uploadingInfoSubtitleIconTarget.current = card._id; setOpenInfoSubtitleIconPicker(null); infoSubtitleIconUploadRef.current?.click(); }}
+                                          className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                                          <Upload className="w-3 h-3" />Importer
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                   <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                                    <button type="button" title="Gras" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: !card.subtitleBold } : c))}
+                                      className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                                    <button type="button" title="Majuscules" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: !card.subtitleCaps } : c))}
+                                      className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                                   <Input value={card.subtitle} onChange={e => updateInfoCard(card._id, 'subtitle', e.target.value)}
+                                     autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8 flex-1" />
+                                 </div>
                               </div>
                             ) : (
                               <div className="space-y-1.5">
@@ -3855,6 +3941,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     )}
                     <input ref={infoIconUploadRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={handleInfoIconUpload} />
                     <input ref={bannerImageUploadRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleBannerImageUpload} />
+                    <input ref={infoSubtitleIconUploadRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={handleInfoSubtitleIconUpload} />
                   </div>
 
                 </div>
