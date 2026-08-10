@@ -848,93 +848,101 @@ export default function DealerPage() {
           )}
         </div>
 
-        {/* ── Tab bar ── */}
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-          {menuStyle === 'pills' ? (
-            <div className="flex gap-1.5 pb-2 pt-1 flex-wrap">
-              {TABS.map(({ id, label, icon: Icon, count }) => {
-                const isActive = tab === id;
-                return (
-                  <button
-                    key={id}
-                    onClick={() => setTab(id)}
-                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors focus:outline-none ${
-                      isActive
-                        ? brandPrimary ? '' : 'bg-accent text-accent-foreground'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                    }`}
-                    style={isActive && brandPrimary ? { backgroundColor: brandPrimary, color: '#fff' } : undefined}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    {label}
-                    {count !== undefined && count > 0 && (
-                      <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${isActive ? 'bg-white/25' : 'bg-muted text-muted-foreground'}`}>
-                        {count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ) : menuStyle === 'boxed' ? (
-            <div className="flex gap-1 pb-2 pt-1 flex-wrap">
-              {TABS.map(({ id, label, icon: Icon, count }) => {
-                const isActive = tab === id;
-                return (
-                  <button
-                    key={id}
-                    onClick={() => setTab(id)}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors focus:outline-none ${
-                      isActive
-                        ? brandPrimary ? '' : 'bg-accent text-accent-foreground'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                    }`}
-                    style={isActive && brandPrimary ? { backgroundColor: brandPrimary, color: '#fff' } : undefined}
-                  >
-                    <Icon className="w-4 h-4" />
-                    {label}
-                    {count !== undefined && count > 0 && (
-                      <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${isActive ? 'bg-white/25' : 'bg-muted text-muted-foreground'}`}>
-                        {count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            /* default: underline */
-            <div className="flex gap-0 border-b-0">
-              {TABS.map(({ id, label, icon: Icon, count }) => {
-                const isActive = tab === id;
-                return (
-                  <button
-                    key={id}
-                    onClick={() => setTab(id)}
-                    className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors focus:outline-none ${
-                      isActive
-                        ? brandPrimary ? 'border-transparent' : 'border-accent text-accent'
-                        : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
-                    }`}
-                    style={isActive ? activeTabStyle : undefined}
-                  >
-                    <Icon className="w-4 h-4" />
-                    {label}
-                    {count !== undefined && count > 0 && (
-                      <span
-                        className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${
-                          isActive && !brandPrimary ? 'bg-accent/10 text-accent' : isActive ? '' : 'bg-muted text-muted-foreground'
-                        }`}
-                        style={isActive ? activeTabBadgeStyle : undefined}
-                      >
-                        {count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+        {/* ── Tab bar ── (style controlled by disp.menuStyle) */}
+        <div style={menuStyle === 'solid-bar' ? { backgroundColor: brandPrimary || 'hsl(var(--accent))' } : undefined}>
+          <div className={`max-w-[1200px] mx-auto px-4 sm:px-6${menuStyle === 'card-nav' ? ' py-2' : ''}`}>
+
+            {/* ── 1. Underline (default) ── */}
+            {(!menuStyle || menuStyle === 'underline') && (
+              <div className="flex gap-0">
+                {TABS.map(({ id, label, icon: Icon, count }) => {
+                  const isActive = tab === id;
+                  return (
+                    <button key={id} onClick={() => setTab(id)} className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors focus:outline-none ${isActive ? brandPrimary ? 'border-transparent' : 'border-accent text-accent' : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'}`} style={isActive ? activeTabStyle : undefined}>
+                      <Icon className="w-4 h-4" />{label}
+                      {count !== undefined && count > 0 && <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${isActive && !brandPrimary ? 'bg-accent/10 text-accent' : isActive ? '' : 'bg-muted text-muted-foreground'}`} style={isActive ? activeTabBadgeStyle : undefined}>{count}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* ── 2. Pills ── */}
+            {menuStyle === 'pills' && (
+              <div className="flex gap-1.5 pb-2 pt-1 flex-wrap">
+                {TABS.map(({ id, label, icon: Icon, count }) => {
+                  const isActive = tab === id;
+                  return (
+                    <button key={id} onClick={() => setTab(id)} className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors focus:outline-none ${isActive ? brandPrimary ? '' : 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`} style={isActive && brandPrimary ? { backgroundColor: brandPrimary, color: '#fff' } : undefined}>
+                      <Icon className="w-3.5 h-3.5" />{label}
+                      {count !== undefined && count > 0 && <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${isActive ? 'bg-white/25' : 'bg-muted text-muted-foreground'}`}>{count}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* ── 3. Boxed buttons ── */}
+            {menuStyle === 'boxed' && (
+              <div className="flex gap-1 pb-2 pt-1 flex-wrap">
+                {TABS.map(({ id, label, icon: Icon, count }) => {
+                  const isActive = tab === id;
+                  return (
+                    <button key={id} onClick={() => setTab(id)} className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors focus:outline-none ${isActive ? brandPrimary ? '' : 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`} style={isActive && brandPrimary ? { backgroundColor: brandPrimary, color: '#fff' } : undefined}>
+                      <Icon className="w-4 h-4" />{label}
+                      {count !== undefined && count > 0 && <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${isActive ? 'bg-white/25' : 'bg-muted text-muted-foreground'}`}>{count}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* ── 4. Solid bar — colored strip, all tabs white ── */}
+            {menuStyle === 'solid-bar' && (
+              <div className="flex gap-0">
+                {TABS.map(({ id, label, icon: Icon, count }) => {
+                  const isActive = tab === id;
+                  return (
+                    <button key={id} onClick={() => setTab(id)} className={`flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors focus:outline-none ${isActive ? 'bg-white/20 text-white' : 'text-white/65 hover:text-white hover:bg-white/10'}`}>
+                      <Icon className="w-4 h-4" />{label}
+                      {count !== undefined && count > 0 && <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${isActive ? 'bg-white/30 text-white' : 'bg-white/15 text-white/80'}`}>{count}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* ── 5. Card nav — tabs inside a floating card ── */}
+            {menuStyle === 'card-nav' && (
+              <div className="bg-card border border-border rounded-xl shadow-sm px-2 py-1 flex gap-0 overflow-x-auto">
+                {TABS.map(({ id, label, icon: Icon, count }) => {
+                  const isActive = tab === id;
+                  return (
+                    <button key={id} onClick={() => setTab(id)} className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors focus:outline-none flex-shrink-0 ${isActive ? brandPrimary ? '' : 'bg-accent/10 text-accent' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`} style={isActive && brandPrimary ? { backgroundColor: brandPrimary + '1a', color: brandPrimary } : undefined}>
+                      <Icon className="w-4 h-4" />{label}
+                      {count !== undefined && count > 0 && <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${isActive && !brandPrimary ? 'bg-accent/15 text-accent' : isActive ? '' : 'bg-muted text-muted-foreground'}`} style={isActive ? activeTabBadgeStyle : undefined}>{count}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* ── 6. Minimal — text-only links, no icons, no shapes ── */}
+            {menuStyle === 'minimal' && (
+              <div className="flex gap-0 pb-1">
+                {TABS.map(({ id, label, count }) => {
+                  const isActive = tab === id;
+                  return (
+                    <button key={id} onClick={() => setTab(id)} className={`px-5 py-3 text-sm transition-colors focus:outline-none ${isActive ? brandPrimary ? 'font-semibold' : 'font-semibold text-accent' : 'text-muted-foreground hover:text-foreground'}`} style={isActive && brandPrimary ? { color: brandPrimary, fontWeight: 600 } : undefined}>
+                      {label}
+                      {count !== undefined && count > 0 && <span className="ml-1 text-xs text-muted-foreground/60">({count})</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+          </div>
         </div>
       </div>
 
