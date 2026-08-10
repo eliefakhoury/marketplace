@@ -5525,7 +5525,20 @@ export default function DealerDashboardPage() {
                               className="w-20 text-xs rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
                           </div>
                         </div>
-
+                        {/* Low-contrast warning */}
+                        {(() => {
+                          if (!ts.color) return null;
+                          const h = (ts.color as string).replace('#', '');
+                          if (h.length < 6) return null;
+                          const r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
+                          const lum = (r*299 + g*587 + b*114) / 1000;
+                          if (lum <= 210) return null;
+                          return (
+                            <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
+                              ⚠️ Cette couleur est trop claire pour être visible sur fond blanc. Elle sera ignorée sur la vitrine.
+                            </p>
+                          );
+                        })()}
                         {/* Font + size row */}
                         <div className="flex items-center gap-2">
                           <div className="flex-1">

@@ -976,13 +976,25 @@ export default function DealerPage() {
             </div>
             {(d as any).tagline && (() => {
               const ts = (disp.taglineStyle ?? {}) as Record<string, unknown>;
+              // Only apply colour when it has enough contrast against the card bg (white).
+              // Luminance > 210/255 ≈ colour too light to see on white — fall back to default.
+              const rawColor = ts.color as string | undefined;
+              const safeColor = (() => {
+                if (!rawColor) return undefined;
+                const h = rawColor.replace('#', '');
+                if (h.length < 6) return undefined;
+                const r = parseInt(h.slice(0,2), 16);
+                const g = parseInt(h.slice(2,4), 16);
+                const b = parseInt(h.slice(4,6), 16);
+                return (r*299 + g*587 + b*114) / 1000 > 210 ? undefined : rawColor;
+              })();
               const st: React.CSSProperties = {
-                color:         ts.color      as string  || undefined,
-                fontWeight:    ts.bold       ? 700      : undefined,
-                fontStyle:     ts.italic     ? 'italic' : undefined,
-                textTransform: ts.caps       ? 'uppercase' as const : undefined,
-                fontFamily:    ts.font       as string  || undefined,
-                fontSize:      ts.size       ? `${ts.size}px` : undefined,
+                color:         safeColor,
+                fontWeight:    ts.bold  ? 700      : undefined,
+                fontStyle:     ts.italic ? 'italic' : undefined,
+                textTransform: ts.caps  ? 'uppercase' as const : undefined,
+                fontFamily:    ts.font  as string  || undefined,
+                fontSize:      ts.size  ? `${ts.size}px` : undefined,
               };
               return <p className="text-sm text-muted-foreground mt-1" style={st}>{(d as any).tagline}</p>;
             })()}
