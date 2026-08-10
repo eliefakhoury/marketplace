@@ -1099,24 +1099,39 @@ export default function DealerPage() {
                   {/* ── Info cards ── */}
                   {hasCards && cardGroups.map((grp, gi) => {
                     if (grp.kind === 'sm-grid') {
+                      // Group cards by H2 sub-header (card.subtitle starts a new sub-section)
+                      type SmGroup = { h2: string | null; cards: any[] };
+                      const smGroups: SmGroup[] = [];
+                      for (const c of grp.cards as any[]) {
+                        const h2 = (c.subtitle as string) || null;
+                        if (h2 || smGroups.length === 0) smGroups.push({ h2, cards: [c] });
+                        else smGroups[smGroups.length - 1].cards.push(c);
+                      }
                       return (
-                        <div key={gi}>
-                          <h1 className="text-3xl font-extrabold mb-6 pb-3 border-b-2 border-foreground/20 uppercase tracking-widest text-center">
+                        <div key={gi} className="space-y-4">
+                          <h2 className="text-2xl font-bold pb-3 border-b-2 border-foreground/20 uppercase tracking-widest text-center">
                             {(disp.infoCardsTitle as string | undefined) || 'Nos avantages'}
-                          </h1>
-                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                            {grp.cards.map((card: any, i: number) => (
-                              <div key={i} className="bg-card border border-border rounded-2xl p-4 flex items-start gap-3">
-                                <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground mt-0.5">
-                                  {renderWhyIcon(card.icon, 'w-4 h-4')}
-                                </div>
-                                <div className="min-w-0">
-                                  <h2 className={`text-${card.titleSize ?? 'base'} font-bold tracking-wide leading-snug text-center`}>{card.title}</h2>
-                                  {card.text && <p className={`text-${card.textSize ?? 'xs'} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`}>{card.text}</p>}
-                                </div>
+                          </h2>
+                          {smGroups.map((group, gIdx) => (
+                            <div key={gIdx} className="space-y-3">
+                              {group.h2 && (
+                                <h2 className="text-xl font-bold tracking-wide uppercase text-center">{group.h2}</h2>
+                              )}
+                              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                                {group.cards.map((card: any, i: number) => (
+                                  <div key={i} className="bg-card border border-border rounded-2xl p-4 flex items-start gap-3">
+                                    <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground mt-0.5">
+                                      {renderWhyIcon(card.icon, 'w-4 h-4')}
+                                    </div>
+                                    <div className="min-w-0">
+                                      <h3 className={`text-${card.titleSize ?? 'base'} font-bold tracking-wide leading-snug text-center`}>{card.title}</h3>
+                                      {card.text && <p className={`text-${card.textSize ?? 'xs'} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`}>{card.text}</p>}
+                                    </div>
+                                  </div>
+                                ))}
                               </div>
-                            ))}
-                          </div>
+                            </div>
+                          ))}
                         </div>
                       );
                     }

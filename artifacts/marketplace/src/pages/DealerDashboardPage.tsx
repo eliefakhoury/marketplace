@@ -3518,7 +3518,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       </button>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H1</span>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
                       <Input
                         value={infoCardsTitle}
                         onChange={e => setInfoCardsTitle(e.target.value)}
@@ -3599,10 +3599,17 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                 </div>
                               </div>
                             ) : (
-                              <div className="flex items-center gap-2">
-                                <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
-                                <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
-                                  placeholder="Titre (ex : 10 ans d'expérience)" className="text-sm h-8 flex-1" />
+                              <div className="space-y-1.5">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
+                                  <Input value={card.subtitle} onChange={e => updateInfoCard(card._id, 'subtitle', e.target.value)}
+                                    placeholder="En-tête de sous-section (optionnel)" className="text-sm h-8 flex-1" />
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                                  <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
+                                    placeholder="Titre de la fiche" className="text-sm h-8 flex-1" />
+                                </div>
                               </div>
                             )}
                             {(() => {
