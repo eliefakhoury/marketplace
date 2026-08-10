@@ -3647,10 +3647,6 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                     placeholder="Titre principal" className="text-sm h-8 flex-1" />
                                 </div>
                                 <div className="flex items-center gap-2">
-                                   <button type="button" title="Gras" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: !card.subtitleBold } : c))}
-                                     className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
-                                   <button type="button" title="Majuscules" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: !card.subtitleCaps } : c))}
-                                     className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
                                   <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
                                    <button type="button" title="Gras" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: !card.subtitleBold } : c))}
                                      className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
@@ -3664,6 +3660,10 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                               <div className="space-y-1.5">
                                 <div className="flex items-center gap-2">
                                   <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                                   <button type="button" title="Gras" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: !card.subtitleBold } : c))}
+                                     className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                                   <button type="button" title="Majuscules" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: !card.subtitleCaps } : c))}
+                                     className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
                                   <Input value={card.subtitle} onChange={e => updateInfoCard(card._id, 'subtitle', e.target.value)}
                                     placeholder="En-tête de sous-section (optionnel)" className="text-sm h-8 flex-1" />
                                 </div>
