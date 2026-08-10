@@ -78,7 +78,9 @@ export async function handleChangePhone(req: Request, res: Response): Promise<vo
   const otp       = String(req.body?.otp ?? "").trim();
 
   if (!newPhone) { res.status(400).json({ error: "newPhone est requis" }); return; }
-  if (!otp || otp.length < 4) { res.status(400).json({ error: "otp est requis" }); return; }
+  // A valid OTP is always 6 digits — reject anything shorter to avoid
+  // partial matches against leading digits of a real code.
+  if (!otp || otp.length < 6) { res.status(400).json({ error: "otp est requis (6 chiffres)" }); return; }
 
   try {
     await changePhone(user, newPhone, otp);

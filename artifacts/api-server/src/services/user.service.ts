@@ -157,7 +157,8 @@ export async function changePhone(
     phoneRegisteredName:       null,
   });
 
-  logger.info({ userId: user.id, oldPhone: user.phone, newPhone }, "User changed phone number");
+  // Log userId only — phone numbers are PII and must not appear in log streams.
+  logger.info({ userId: user.id }, "User changed phone number");
 }
 
 // ── Device tokens ─────────────────────────────────────────────────────────────

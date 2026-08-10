@@ -67,6 +67,9 @@ export async function updateUser(
     .set(fields)
     .where(eq(usersTable.id, id))
     .returning();
+  // Should never happen in practice (callers always have a valid authenticated
+  // user ID), but guard against the case where the row was deleted mid-request.
+  if (!updated) throw Object.assign(new Error(`User ${id} not found`), { status: 404 });
   return updated;
 }
 

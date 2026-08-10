@@ -291,6 +291,18 @@ export async function incrementListingViews(id: number): Promise<void> {
     .where(eq(listingsTable.id, id));
 }
 
+/**
+ * Returns the IDs of all users who have saved a specific listing.
+ * Used to fan out price-drop notifications to the correct audience.
+ */
+export async function findSaverUserIds(listingId: number): Promise<number[]> {
+  const rows = await db
+    .select({ userId: savedListingsTable.userId })
+    .from(savedListingsTable)
+    .where(eq(savedListingsTable.listingId, listingId));
+  return rows.map(r => r.userId);
+}
+
 /** Upserts a saved-listing record.  Silently ignores duplicate saves. */
 export async function saveListing(userId: number, listingId: number): Promise<void> {
   await db

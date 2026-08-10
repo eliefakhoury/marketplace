@@ -168,12 +168,16 @@ export async function upsertDealerReview(
   rating:   number,
   comment:  string | null,
 ): Promise<void> {
+  // Clamp to the valid [1, 5] star range before writing — the integer column
+  // has no DB-level check constraint so an unclamped value (e.g. 0, 99) would
+  // store silently and corrupt aggregate averages.
+  const safeRating = Math.min(5, Math.max(1, Math.round(rating)));
   await db
     .insert(dealerReviewsTable)
-    .values({ dealerId, userId, rating: Math.round(rating), comment })
+    .values({ dealerId, userId, rating: safeRating, comment })
     .onConflictDoUpdate({
       target: [dealerReviewsTable.dealerId, dealerReviewsTable.userId],
-      set:    { rating: Math.round(rating), comment },
+      set:    { rating: safeRating, comment },
     });
 }
 

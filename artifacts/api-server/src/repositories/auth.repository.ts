@@ -43,13 +43,15 @@ export async function findValidOtp(
   otp: string,
   now: Date,
 ): Promise<typeof otpSessionsTable.$inferSelect | undefined> {
+  // Trim both sides to match the behaviour of findValidPhoneChangeOtp and
+  // tolerate accidental leading/trailing whitespace from mobile keyboards.
   const [record] = await db
     .select()
     .from(otpSessionsTable)
     .where(
       and(
-        eq(otpSessionsTable.phone, phone),
-        eq(otpSessionsTable.otp, otp),
+        eq(otpSessionsTable.phone, phone.trim()),
+        eq(otpSessionsTable.otp,   otp.trim()),
         gt(otpSessionsTable.expiresAt, now),
       ),
     )

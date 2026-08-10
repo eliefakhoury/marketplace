@@ -20,7 +20,8 @@ export function parseIntParam(raw: string | string[] | undefined): number | null
   const str = Array.isArray(raw) ? raw[0] : raw;
   if (!str) return null;
   const n = parseInt(str, 10);
-  return Number.isNaN(n) ? null : n;
+  // Reject NaN and non-positive values — DB primary keys are always ≥ 1.
+  return (Number.isNaN(n) || n <= 0) ? null : n;
 }
 
 /**

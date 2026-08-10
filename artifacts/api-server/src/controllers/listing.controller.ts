@@ -88,19 +88,27 @@ export async function handleBrowseListings(req: Request, res: Response): Promise
     q.sort === "price_desc"  ? "price_desc" :
     q.sort === "mileage_asc" ? "mileage_asc": "newest";
 
+  // Use parseIntQuery/parseIntParam for all numeric filters — handles
+  // Express 5's string|string[] type and guards against NaN propagation.
+  const minPrice = q.minPrice ? parseIntQuery(q.minPrice as string, 0, 0) || undefined : undefined;
+  const maxPrice = q.maxPrice ? parseIntQuery(q.maxPrice as string, 0, 0) || undefined : undefined;
+  const minYear  = q.minYear  ? parseIntQuery(q.minYear  as string, 0, 0) || undefined : undefined;
+  const maxYear  = q.maxYear  ? parseIntQuery(q.maxYear  as string, 0, 0) || undefined : undefined;
+  const dealerId = q.dealerId ? parseIntParam(q.dealerId as string)        ?? undefined : undefined;
+
   const { items, total } = await browseListings(
     {
       vehicleType: q.vehicleType as string | undefined,
       make:        q.make        as string | undefined,
       model:       q.model       as string | undefined,
-      minPrice:    q.minPrice    ? parseInt(q.minPrice as string, 10)  : undefined,
-      maxPrice:    q.maxPrice    ? parseInt(q.maxPrice as string, 10)  : undefined,
-      minYear:     q.minYear     ? parseInt(q.minYear  as string, 10)  : undefined,
-      maxYear:     q.maxYear     ? parseInt(q.maxYear  as string, 10)  : undefined,
+      minPrice,
+      maxPrice,
+      minYear,
+      maxYear,
       condition:   q.condition   as string | undefined,
       fuelType:    q.fuelType    as string | undefined,
       location:    q.location    as string | undefined,
-      dealerId:    q.dealerId    ? parseInt(q.dealerId as string, 10)  : undefined,
+      dealerId,
     },
     sort,
     page,
@@ -123,12 +131,18 @@ export async function handleGetListing(req: Request, res: Response): Promise<voi
 
 // ── Authenticated reads ───────────────────────────────────────────────────────
 
+/** Valid status filter values accepted by the "my listings" endpoint. */
+const VALID_MY_LISTING_STATUSES = new Set(["all", "pending", "live", "rejected", "sold", "expired"]);
+
 /** GET /listings/my */
 export async function handleGetMyListings(req: Request, res: Response): Promise<void> {
   const { user } = req as AuthenticatedRequest;
-  const status   = String(req.query.status ?? "all");
-  const page     = parseIntQuery(req.query.page  as string, 1,  1);
-  const limit    = parseIntQuery(req.query.limit as string, 20, 1, 50);
+  const rawStatus = String(req.query.status ?? "all");
+  // Whitelist the status value — passing an arbitrary string to the repository
+  // would generate an invalid PostgreSQL enum literal and throw a DB error.
+  const status = VALID_MY_LISTING_STATUSES.has(rawStatus) ? rawStatus : "all";
+  const page   = parseIntQuery(req.query.page  as string, 1,  1);
+  const limit  = parseIntQuery(req.query.limit as string, 20, 1, 50);
 
   const { items, total } = await findMyListings(user.id, status, page, limit);
   res.json({ items, total, page, limit });

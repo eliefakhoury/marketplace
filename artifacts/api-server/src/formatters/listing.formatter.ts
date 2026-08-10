@@ -30,6 +30,9 @@ export function formatListing(
     managedByAdminId?: number | null;
   };
 
+  // Both seller and dealer return `null` when absent — consistent nullish
+  // value prevents clients from needing to guard against both null and
+  // undefined when checking for the presence of joined relations.
   return {
     ...publicListing,
     seller: seller
@@ -39,7 +42,7 @@ export function formatListing(
           avatarUrl: seller.avatarUrl,
           createdAt: seller.createdAt,
         }
-      : undefined,
+      : null,
     dealer: dealer
       ? { id: dealer.id, name: dealer.name, logoUrl: dealer.logoUrl }
       : null,

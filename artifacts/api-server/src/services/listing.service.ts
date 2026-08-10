@@ -21,7 +21,7 @@ import {
   updateListing,
   deleteListing,
   findListingRawById,
-  findSavedListings,
+  findSaverUserIds,
   saveListing,
   unsaveListing,
   incrementListingViews,
@@ -400,9 +400,14 @@ async function notifyBuyerPriceDrop(
       url:   `/listings/${listing.id}`,
     };
 
-    const savedRows    = await findSavedListings(listing.userId);
-    const savedUserIds = [...new Set(savedRows.map(r => r.saved.userId))];
+    // ── Who saved this listing? ─────────────────────────────────────────────
+    // findSaverUserIds queries savedListingsTable WHERE listingId = listing.id,
+    // returning the userId of each person who bookmarked it.
+    // (Previously used findSavedListings(listing.userId) which queried saves
+    // *by* the seller, sending notifications to the wrong recipients.)
+    const savedUserIds = await findSaverUserIds(listing.id);
 
+    // ── Dealers with open offers on this broadcast listing ──────────────────
     let dealerOfferUserIds: number[] = [];
     if (listing.dealerRadiusKm != null) {
       const offerRows = await db
