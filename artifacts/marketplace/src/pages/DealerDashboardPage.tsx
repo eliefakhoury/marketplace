@@ -1204,7 +1204,7 @@ function CtaEditor({
                       linkMode === mode ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    {mode === 'page' ? 'Page interne' : 'Lien externe'}
+                    {mode === 'page' ? 'Page interne' : 'Lien personnalisé'}
                   </button>
                 ))}
               </div>
@@ -1234,11 +1234,10 @@ function CtaEditor({
                   <Input
                     value={url}
                     onChange={e => setUrl(e.target.value)}
-                    placeholder="https://example.com"
-                    type="url"
+                    placeholder="https://example.com ou /listings?make=Toyota"
                     className="w-full"
                   />
-                  <p className="text-[11px] text-muted-foreground mt-1">Le lien s'ouvrira dans un nouvel onglet.</p>
+                  <p className="text-[11px] text-muted-foreground mt-1">URL complète ou chemin interne. Les liens externes s'ouvrent dans un nouvel onglet.</p>
                 </div>
               )}
             </div>
