@@ -128,9 +128,10 @@ function LogoUploader({
 
   return (
     <div className="relative group flex-shrink-0">
-      <div className="w-28 h-28 rounded-2xl border-4 border-white shadow-lg bg-primary overflow-hidden flex items-center justify-center text-primary-foreground font-bold text-3xl">
+      <div className="w-28 h-28 rounded-2xl border-4 border-white shadow-lg overflow-hidden flex items-center justify-center text-primary-foreground font-bold text-3xl"
+        style={{ background: logoUrl ? 'repeating-conic-gradient(#e5e7eb 0% 25%, #ffffff 0% 50%) 0 0 / 16px 16px' : undefined, backgroundColor: logoUrl ? undefined : 'hsl(var(--primary))' }}>
         {logoUrl
-          ? <img src={logoUrl} alt="Logo" className="w-full h-full object-cover" />
+          ? <img src={logoUrl} alt="Logo" className="w-full h-full object-contain" />
           : initials}
       </div>
       <button
@@ -5427,6 +5428,35 @@ export default function DealerDashboardPage() {
                     </div>
                   </div>
                 </div>
+                {/* Logo size for the banner */}
+                <div className="mt-5">
+                  <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Taille du logo dans le bandeau</p>
+                  {(() => {
+                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).bannerLogoSize ?? 'md' : 'md'; } catch { return 'md'; } })();
+                    const sizes = [
+                      { value: 'sm', label: 'Petit',  desc: '28 px' },
+                      { value: 'md', label: 'Moyen',  desc: '40 px' },
+                      { value: 'lg', label: 'Grand',  desc: '56 px' },
+                    ] as const;
+                    const saveSz = (v: string) => {
+                      const prev = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                      save('displayOptions', JSON.stringify({ ...prev, bannerLogoSize: v }));
+                    };
+                    return (
+                      <div className="flex gap-2">
+                        {sizes.map(s => (
+                          <button key={s.value} type="button" onClick={() => saveSz(s.value)}
+                            className={`flex-1 flex flex-col items-center gap-1 px-3 py-2.5 rounded-xl border-2 text-sm transition-all focus:outline-none ${cur === s.value ? 'border-accent bg-accent/8 text-accent font-semibold' : 'border-border hover:border-accent/50 text-muted-foreground'}`}>
+                            <span style={{ fontSize: s.value === 'sm' ? 14 : s.value === 'md' ? 18 : 24 }}>Aa</span>
+                            <span className="font-medium text-xs">{s.label}</span>
+                            <span className="text-[10px] opacity-60">{s.desc}</span>
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
+
                 <div className="mt-4">
                   <p className="text-xs text-muted-foreground font-medium mb-1.5">Phrase d'accroche <span className="font-normal">(visible sur votre vitrine, utile pour le référencement)</span></p>
                   <EditableField

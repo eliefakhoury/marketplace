@@ -808,16 +808,14 @@ export default function DealerPage() {
               {/* Constrain to body width so logo aligns with page content */}
               <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-full flex items-center relative">
 
-                {/* Logo + name — left-aligned with body */}
-                <div className="flex items-center gap-2.5 flex-shrink-0">
-                  {d.logoUrl
-                    ? <img src={d.logoUrl} alt={d.name} className="h-9 w-9 rounded-lg object-cover bg-white/10 flex-shrink-0" />
-                    : <div className={`h-9 w-9 rounded-lg flex items-center justify-center text-xs font-bold flex-shrink-0 ${isDark ? 'bg-white/20 text-white' : 'bg-black/15 text-gray-900'}`}>
-                        {d.name?.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0,2)}
-                      </div>
-                  }
-                  <span className={`font-bold text-sm leading-tight hidden md:block ${textCls}`}>{d.name}</span>
-                </div>
+                {/* Logo — no container, PNG-transparent, size controlled by bannerLogoSize */}
+                {(() => {
+                  const szMap: Record<string, string> = { sm: 'h-7', md: 'h-10', lg: 'h-14' };
+                  const hCls = szMap[(disp.bannerLogoSize as string) ?? 'md'] ?? 'h-10';
+                  return d.logoUrl
+                    ? <img src={d.logoUrl} alt={d.name} className={`${hCls} w-auto object-contain flex-shrink-0`} />
+                    : <span className={`font-bold text-sm flex-shrink-0 ${textCls}`}>{d.name}</span>;
+                })()}
 
                 {/* Nav — absolutely centered in the banner */}
                 <nav className="absolute left-1/2 -translate-x-1/2 flex items-center gap-0.5 overflow-x-auto scrollbar-none">
