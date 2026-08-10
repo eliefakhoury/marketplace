@@ -1596,7 +1596,14 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
     { bg: '#fff1f2', fg: '#e11d48', label: 'Rose' },
   ];
 
-  const SIZES = [{ v: 'sm', l: 'S' }, { v: 'md', l: 'M' }, { v: 'lg', l: 'L' }];
+  // Local size state — deferred; committed only on save button click
+  const [localH2Size, setLocalH2Size] = React.useState<string>(parsed.iconSizeH2 ?? 'md');
+  const [localH3Size, setLocalH3Size] = React.useState<string>(parsed.iconSizeH3 ?? 'md');
+  const [savingSize,  setSavingSize]  = React.useState(false);
+  React.useEffect(() => {
+    setLocalH2Size(parsed.iconSizeH2 ?? 'md');
+    setLocalH3Size(parsed.iconSizeH3 ?? 'md');
+  }, [parsed.iconSizeH2, parsed.iconSizeH3]);
 
   const save = async (patch: Record<string, string>) => {
     const newOpts = JSON.stringify({ ...parsed, ...patch });
@@ -1690,32 +1697,61 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
         </div>
       </div>
 
-      {/* Sizes */}
-      <div className="flex gap-6 flex-wrap">
-        <div>
-          <p className="text-xs text-muted-foreground mb-1.5">Taille H2</p>
-          <div className="flex gap-1">
-            {SIZES.map(s => (
-              <button key={s.v} type="button"
-                onClick={() => save({ iconBgColor, iconFgColor, iconSizeH2: s.v, iconSizeH3 })}
-                className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors focus:outline-none ${iconSizeH2 === s.v ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
-                {s.l}
-              </button>
-            ))}
+      {/* Sizes — visual preview + explicit save */}
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-3">Taille</p>
+        <div className="flex gap-6 flex-wrap mb-4">
+          {/* H2 */}
+          <div>
+            <p className="text-xs text-muted-foreground mb-2">H2</p>
+            <div className="flex gap-2">
+              {([{ v: 'sm', l: 'S', px: 20 }, { v: 'md', l: 'M', px: 28 }, { v: 'lg', l: 'L', px: 36 }] as const).map(s => {
+                const active = localH2Size === s.v;
+                const bg = iconBgColor === 'accent' ? pc : (iconBgColor || '#f0f0ef');
+                const fg = iconFgColor || '#888888';
+                return (
+                  <button key={s.v} type="button" onClick={() => setLocalH2Size(s.v)}
+                    className={`flex flex-col items-center justify-end gap-1.5 pb-2 w-14 h-16 rounded-xl border-2 transition-all focus:outline-none ${active ? 'border-accent bg-accent/5' : 'border-border hover:border-accent/40'}`}>
+                    <div style={{ width: s.px, height: s.px, backgroundColor: bg, borderRadius: Math.round(s.px * 0.22), flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Star style={{ color: fg, width: Math.round(s.px * 0.5), height: Math.round(s.px * 0.5) }} />
+                    </div>
+                    <span className={`text-[11px] font-semibold leading-none ${active ? 'text-accent' : 'text-muted-foreground'}`}>{s.l}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          {/* H3 */}
+          <div>
+            <p className="text-xs text-muted-foreground mb-2">H3</p>
+            <div className="flex gap-2">
+              {([{ v: 'sm', l: 'S', px: 13 }, { v: 'md', l: 'M', px: 18 }, { v: 'lg', l: 'L', px: 24 }] as const).map(s => {
+                const active = localH3Size === s.v;
+                const bg = iconBgColor === 'accent' ? pc : (iconBgColor || '#f0f0ef');
+                const fg = iconFgColor || '#888888';
+                return (
+                  <button key={s.v} type="button" onClick={() => setLocalH3Size(s.v)}
+                    className={`flex flex-col items-center justify-end gap-1.5 pb-2 w-14 h-16 rounded-xl border-2 transition-all focus:outline-none ${active ? 'border-accent bg-accent/5' : 'border-border hover:border-accent/40'}`}>
+                    <div style={{ width: s.px, height: s.px, backgroundColor: bg, borderRadius: Math.round(s.px * 0.25), flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Star style={{ color: fg, width: Math.round(s.px * 0.55), height: Math.round(s.px * 0.55) }} />
+                    </div>
+                    <span className={`text-[11px] font-semibold leading-none ${active ? 'text-accent' : 'text-muted-foreground'}`}>{s.l}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
-        <div>
-          <p className="text-xs text-muted-foreground mb-1.5">Taille H3</p>
-          <div className="flex gap-1">
-            {SIZES.map(s => (
-              <button key={s.v} type="button"
-                onClick={() => save({ iconBgColor, iconFgColor, iconSizeH2, iconSizeH3: s.v })}
-                className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors focus:outline-none ${iconSizeH3 === s.v ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
-                {s.l}
-              </button>
-            ))}
-          </div>
-        </div>
+        <button type="button" disabled={savingSize}
+          onClick={async () => {
+            setSavingSize(true);
+            await save({ iconBgColor, iconFgColor, iconSizeH2: localH2Size, iconSizeH3: localH3Size });
+            setSavingSize(false);
+          }}
+          className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-accent text-accent-foreground rounded-xl hover:opacity-90 disabled:opacity-50 transition-opacity focus:outline-none">
+          {savingSize ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+          Enregistrer la taille
+        </button>
       </div>
     </div>
   );
