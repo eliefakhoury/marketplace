@@ -2305,10 +2305,6 @@ function InfoPageBlockEditor({
       <Input value={title} onChange={e => setTitle(e.target.value)} autoFocus autoCapitalize="sentences" className="text-sm font-medium" placeholder="Titre de la page" />
       </div>
 
-      {blocks.length === 0 && (
-        <p className="text-xs text-muted-foreground italic text-center py-3">Ajoutez des blocs pour construire le contenu de cette page.</p>
-      )}
-
       <div className="space-y-2">
         {blocks.map((block, idx) => {
           const open = expandedId === block.id;
