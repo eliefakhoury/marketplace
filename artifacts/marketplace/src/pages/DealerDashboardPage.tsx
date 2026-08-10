@@ -5237,6 +5237,70 @@ export default function DealerDashboardPage() {
 
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <LayoutDashboard className="w-4 h-4 text-muted-foreground" />Style du menu
+                </h2>
+                <p className="text-sm text-muted-foreground mb-3">Apparence de la barre de navigation sur votre vitrine.</p>
+                {(() => {
+                  const currentMenuStyle: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuStyle ?? 'underline' : 'underline'; } catch { return 'underline'; } })();
+                  const MENU_STYLES = [
+                    { value: 'underline', label: 'Onglets' },
+                    { value: 'pills',     label: 'Pilules' },
+                    { value: 'boxed',     label: 'Boutons' },
+                  ] as const;
+                  const saveMenuStyle = (v: string) => {
+                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    save('displayOptions', JSON.stringify({ ...cur, menuStyle: v }));
+                  };
+                  return (
+                    <div className="flex gap-3 flex-wrap">
+                      {MENU_STYLES.map(ms => {
+                        const isActive = currentMenuStyle === ms.value;
+                        return (
+                          <button
+                            key={ms.value}
+                            type="button"
+                            onClick={() => saveMenuStyle(ms.value)}
+                            className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all focus:outline-none w-28 ${isActive ? 'border-accent ring-2 ring-accent/20 bg-accent/5' : 'border-border hover:border-accent/40'}`}
+                          >
+                            {/* Mini preview */}
+                            <div className="w-full bg-background border border-border rounded-lg px-2 pt-2 pb-1.5">
+                              <div className="h-1.5 w-2/3 rounded bg-muted mb-2" />
+                              <div className="flex gap-1">
+                                {ms.value === 'underline' && (
+                                  <>
+                                    <span className="h-5 px-1.5 border-b-2 border-accent text-[7px] leading-5 font-bold text-accent whitespace-nowrap">●●</span>
+                                    <span className="h-5 px-1 border-b-2 border-transparent text-[7px] leading-5 text-muted-foreground">●</span>
+                                    <span className="h-5 px-1 border-b-2 border-transparent text-[7px] leading-5 text-muted-foreground">●</span>
+                                  </>
+                                )}
+                                {ms.value === 'pills' && (
+                                  <>
+                                    <span className="h-5 px-1.5 rounded-full bg-accent text-[7px] leading-5 font-bold text-white whitespace-nowrap">●●</span>
+                                    <span className="h-5 px-1 rounded-full bg-muted text-[7px] leading-5 text-muted-foreground">●</span>
+                                    <span className="h-5 px-1 rounded-full bg-muted text-[7px] leading-5 text-muted-foreground">●</span>
+                                  </>
+                                )}
+                                {ms.value === 'boxed' && (
+                                  <>
+                                    <span className="h-5 px-1.5 rounded-md bg-accent text-[7px] leading-5 font-bold text-white whitespace-nowrap">●●</span>
+                                    <span className="h-5 px-1 rounded-md bg-muted text-[7px] leading-5 text-muted-foreground">●</span>
+                                    <span className="h-5 px-1 rounded-md bg-muted text-[7px] leading-5 text-muted-foreground">●</span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                            <span className={`text-xs font-medium ${isActive ? 'text-accent' : 'text-muted-foreground'}`}>{ms.label}</span>
+                            {isActive && <Check className="w-3 h-3 text-accent -mt-1" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
                   <Palette className="w-4 h-4 text-muted-foreground" />Thème des boutons
                 </h2>
                 <p className="text-sm text-muted-foreground mb-3">Couleur, texte et forme appliqués à tous les boutons de votre vitrine.</p>

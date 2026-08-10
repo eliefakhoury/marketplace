@@ -724,6 +724,7 @@ export default function DealerPage() {
   const icoH3IcnCls: string = String(_h3d[1]);
 
   // Helpers for inline brand styling
+  const menuStyle: string = (disp as any).menuStyle ?? 'underline';
   const activeTabStyle = brandPrimary ? { borderColor: brandPrimary, color: brandPrimary } : undefined;
   const activeTabBadgeStyle = brandPrimary ? { backgroundColor: brandPrimary + '22', color: brandPrimary } : undefined;
   const brandBtnStyle = brandPrimary ? { backgroundColor: brandPrimary, color: '#fff' } : undefined;
@@ -849,36 +850,91 @@ export default function DealerPage() {
 
         {/* ── Tab bar ── */}
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-          <div className="flex gap-0 border-b-0">
-            {TABS.map(({ id, label, icon: Icon, count }) => {
-              const isActive = tab === id;
-              return (
-                <button
-                  key={id}
-                  onClick={() => setTab(id)}
-                  className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors focus:outline-none ${
-                    isActive
-                      ? brandPrimary ? 'border-transparent' : 'border-accent text-accent'
-                      : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
-                  }`}
-                  style={isActive ? activeTabStyle : undefined}
-                >
-                  <Icon className="w-4 h-4" />
-                  {label}
-                  {count !== undefined && count > 0 && (
-                    <span
-                      className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${
-                        isActive && !brandPrimary ? 'bg-accent/10 text-accent' : isActive ? '' : 'bg-muted text-muted-foreground'
-                      }`}
-                      style={isActive ? activeTabBadgeStyle : undefined}
-                    >
-                      {count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          {menuStyle === 'pills' ? (
+            <div className="flex gap-1.5 pb-2 pt-1 flex-wrap">
+              {TABS.map(({ id, label, icon: Icon, count }) => {
+                const isActive = tab === id;
+                return (
+                  <button
+                    key={id}
+                    onClick={() => setTab(id)}
+                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors focus:outline-none ${
+                      isActive
+                        ? brandPrimary ? '' : 'bg-accent text-accent-foreground'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                    }`}
+                    style={isActive && brandPrimary ? { backgroundColor: brandPrimary, color: '#fff' } : undefined}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    {label}
+                    {count !== undefined && count > 0 && (
+                      <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${isActive ? 'bg-white/25' : 'bg-muted text-muted-foreground'}`}>
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ) : menuStyle === 'boxed' ? (
+            <div className="flex gap-1 pb-2 pt-1 flex-wrap">
+              {TABS.map(({ id, label, icon: Icon, count }) => {
+                const isActive = tab === id;
+                return (
+                  <button
+                    key={id}
+                    onClick={() => setTab(id)}
+                    className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors focus:outline-none ${
+                      isActive
+                        ? brandPrimary ? '' : 'bg-accent text-accent-foreground'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                    }`}
+                    style={isActive && brandPrimary ? { backgroundColor: brandPrimary, color: '#fff' } : undefined}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {label}
+                    {count !== undefined && count > 0 && (
+                      <span className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${isActive ? 'bg-white/25' : 'bg-muted text-muted-foreground'}`}>
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            /* default: underline */
+            <div className="flex gap-0 border-b-0">
+              {TABS.map(({ id, label, icon: Icon, count }) => {
+                const isActive = tab === id;
+                return (
+                  <button
+                    key={id}
+                    onClick={() => setTab(id)}
+                    className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors focus:outline-none ${
+                      isActive
+                        ? brandPrimary ? 'border-transparent' : 'border-accent text-accent'
+                        : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
+                    }`}
+                    style={isActive ? activeTabStyle : undefined}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {label}
+                    {count !== undefined && count > 0 && (
+                      <span
+                        className={`text-xs px-1.5 py-0.5 rounded-full font-semibold ${
+                          isActive && !brandPrimary ? 'bg-accent/10 text-accent' : isActive ? '' : 'bg-muted text-muted-foreground'
+                        }`}
+                        style={isActive ? activeTabBadgeStyle : undefined}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
