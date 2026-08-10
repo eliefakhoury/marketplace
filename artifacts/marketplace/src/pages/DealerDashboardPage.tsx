@@ -2290,8 +2290,9 @@ function InfoPageBlockEditor({
           <p className="text-[11px] text-muted-foreground">Non affiché sur la vitrine — indexé par les moteurs de recherche uniquement.</p>
         </div>
         <div>
-          <p className="text-xs text-muted-foreground mb-1">Titre de la page <span className="opacity-60">(balise &lt;title&gt;)</span></p>
-          <Input value={title} onChange={e => setTitle(e.target.value)} autoFocus autoCapitalize="sentences" className="text-sm bg-background" placeholder="Ex : Nos services de révision auto" />
+          <p className="text-xs text-muted-foreground mb-1">Titre de la page <span className="text-destructive font-medium">*</span> <span className="opacity-60">(balise &lt;title&gt;)</span></p>
+          <Input value={title} onChange={e => setTitle(e.target.value)} autoFocus autoCapitalize="sentences" className={`text-sm bg-background ${!title.trim() ? 'ring-2 ring-destructive/40 border-destructive/40' : ''}`} placeholder="Ex : Nos services de révision auto" />
+          {!title.trim() && <p className="text-[11px] text-destructive mt-1">Requis — sans titre la page ne peut pas être enregistrée.</p>}
         </div>
         <div>
           <p className="text-xs text-muted-foreground mb-1">Description <span className="opacity-60">(meta description · 120–160 caractères recommandés)</span></p>
@@ -2471,10 +2472,12 @@ function InfoPageBlockEditor({
       </div>
 
       <div className="flex gap-2 pt-1 border-t border-border/60">
-        <button onClick={save} disabled={saving || !title.trim()} className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+        <button type="button" onClick={save} disabled={saving || !title.trim()}
+          title={!title.trim() ? 'Ajoutez un titre pour enregistrer' : undefined}
+          className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none">
           {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Enregistrer
         </button>
-        <button onClick={onCancel} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
+        <button type="button" onClick={onCancel} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
       </div>
     </div>
   );
