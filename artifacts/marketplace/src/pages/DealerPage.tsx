@@ -32,7 +32,7 @@ function parseInfoBlocksForView(content: string | null): InfoBlock[] | null {
   return null;
 }
 
-function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls }: {
+function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls, h2Align, h3Align }: {
   content: string | null;
   icoH2BoxStyle?: React.CSSProperties;
   icoH3BoxStyle?: React.CSSProperties;
@@ -40,7 +40,14 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
   icoH3IcnCls?: string;
   icoH2Cls?: string;
   icoH3Cls?: string;
+  h2Align?: string;
+  h3Align?: string;
 }) {
+  const _a2 = h2Align ?? 'center';
+  const _a3 = h3Align ?? 'left';
+  const _h2Cls      = _a2 === 'right' ? 'text-right'    : _a2 === 'left' ? 'text-left'    : 'text-center';
+  const _h3Cls      = _a3 === 'center' ? 'text-center'  : _a3 === 'right' ? 'text-right'  : '';
+  const _h2JustCls  = _a2 === 'right' ? 'justify-end'   : _a2 === 'left' ? 'justify-start' : 'justify-center';
   const _H2S = icoH2BoxStyle ?? { width: 36, height: 36, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 } as React.CSSProperties;
   const _H3S = icoH3BoxStyle ?? { width: 20, height: 20, borderRadius: 4, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 } as React.CSSProperties;
   const _H2I = icoH2IcnCls ?? 'w-4 h-4';
@@ -91,7 +98,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
               <div key={gi} className="space-y-4">
                 {smGroups.map((group, gIdx) => (
                   <div key={gIdx} className="space-y-3">
-                    {group.h2 && <h2 className={`text-lg tracking-wide text-center ${group.cards[0]?.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${group.cards[0]?.subtitleCaps !== false ? 'uppercase' : ''}`}>{group.h2}</h2>}
+                    {group.h2 && <h2 className={`text-lg tracking-wide ${_h2Cls} ${group.cards[0]?.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${group.cards[0]?.subtitleCaps !== false ? 'uppercase' : ''}`}>{group.h2}</h2>}
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                       {group.cards.map((card: any, i: number) => (
                         <div key={i} className="bg-card border border-border rounded-2xl p-4 flex items-start gap-3">
@@ -99,7 +106,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                             {renderWhyIcon(card.icon, _H2I)}
                           </div>
                           <div className="min-w-0">
-                            {card.title && <h3 className={`${card.titleSize ? `text-${card.titleSize}` : ''} leading-snug ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h3>}
+                            {card.title && <h3 className={`${card.titleSize ? `text-${card.titleSize}` : ''} leading-snug ${_h3Cls} ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h3>}
                             {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                           </div>
                         </div>
@@ -115,7 +122,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
             return (
               <div key={gi}>
                 {(card.title || card.icon) && (
-                  <div className="flex items-center justify-center gap-3 mb-4">
+                  <div className={`flex items-center ${_h2JustCls} gap-3 mb-4`}>
                     {card.icon && <div className={`rounded-xl ${_H2C} flex-shrink-0`} style={_H2S}>{renderWhyIcon(card.icon, _H2I)}</div>}
                     {card.title && <h2 className={`text-xl tracking-wide ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
                   </div>
@@ -123,7 +130,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                 <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '280px' }}>
                   {card.image && <div className="w-2/5 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
                   <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-3/5' : 'w-full'}`}>
-                    {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
+                    {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
                     {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                   </div>
                 </div>
@@ -134,7 +141,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
             return (
               <div key={gi}>
                 {(card.title || card.icon) && (
-                  <div className="flex items-center justify-center gap-3 mb-4">
+                  <div className={`flex items-center ${_h2JustCls} gap-3 mb-4`}>
                     {card.icon && <div className={`rounded-xl ${_H2C} flex-shrink-0`} style={_H2S}>{renderWhyIcon(card.icon, _H2I)}</div>}
                     {card.title && <h2 className={`text-xl tracking-wide ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
                   </div>
@@ -142,7 +149,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                 <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '520px' }}>
                   {card.image && <div className="w-1/2 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
                   <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
-                    {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
+                    {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
                     {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                   </div>
                 </div>
@@ -153,13 +160,13 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
           return (
             <div key={gi}>
               {(card.title || card.icon) && (
-                <div className="flex items-center gap-3 mb-4">
+                <div className={`flex items-center ${_h2JustCls} gap-3 mb-4`}>
                   {card.icon && <div className={`rounded-xl ${_H2C} flex-shrink-0`} style={_H2S}>{renderWhyIcon(card.icon, _H2I)}</div>}
                   {card.title && <h2 className={`text-xl tracking-wide ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
                 </div>
               )}
               <div className="bg-card border border-border rounded-2xl p-5">
-                {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
+                {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${_h3Cls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
                 {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
               </div>
             </div>
@@ -1726,7 +1733,7 @@ export default function DealerPage() {
         {(customPages as any[]).map(p => tab === p.slug && (
           <div key={p.id} className="max-w-none text-foreground">
             {(() => { let tb = true, tc = false, isInfo = false; try { const c = JSON.parse(p.content || '{}'); tb = c.titleBold ?? true; tc = c.titleCaps ?? false; isInfo = c.__infoPage === true; } catch {} return isInfo ? null : <h2 className={`text-xl mb-6 tracking-wide ${h2AlignCls} ${tb ? 'font-bold' : 'font-normal'} ${tc ? 'uppercase' : ''}`}>{p.title}</h2>; })()}
-            <InfoPageBlocks content={p.content ?? null} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} />
+            <InfoPageBlocks content={p.content ?? null} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} />
           </div>
         ))}
       </div>
