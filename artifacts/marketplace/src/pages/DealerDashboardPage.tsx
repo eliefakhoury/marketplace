@@ -3175,7 +3175,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                             <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
                             <button type="button" onClick={() => setWhyParaStyle(s => ({ ...s, size: '' }))}
                               className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors ${whyParaStyle.size === '' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}
-                            >Déf</button>
+                            >Défaut</button>
                             {(['xs','sm','base','lg'] as string[]).map((val, i) => (
                               <button key={val} type="button" onClick={() => setWhyParaStyle(s => ({ ...s, size: val }))}
                                 className={`w-6 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors ${whyParaStyle.size === val ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}
@@ -3223,7 +3223,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                               <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
                               <button type="button" onClick={() => set(s => ({ ...s, size: '' }))}
                                 className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors ${style.size === '' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}
-                              >Déf</button>
+                              >Défaut</button>
                               {(['xs','sm','base','lg'] as string[]).map((val, i) => (
                                 <button key={val} type="button" onClick={() => set(s => ({ ...s, size: val }))}
                                   className={`w-6 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors ${style.size === val ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}
