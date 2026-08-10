@@ -168,8 +168,9 @@ export async function handleGetBroadcastListings(req: Request, res: Response): P
   const page     = parseIntQuery(req.query.page  as string, 1,  1);
   const limit    = parseIntQuery(req.query.limit as string, 20, 1, 50);
 
+  // SELECT only the id — this is the only field used below.
   const [dealer] = await db
-    .select()
+    .select({ id: dealersTable.id })
     .from(dealersTable)
     .where(and(eq(dealersTable.userId, user.id), eq(dealersTable.status, "approved")))
     .limit(1);
@@ -182,11 +183,23 @@ export async function handleGetBroadcastListings(req: Request, res: Response): P
   const { items, total } = await findBroadcastListings(page, limit);
   const allOffers         = await findOffersByListingIds(items.map(l => l.id));
 
-  const enriched = items.map(l => ({
-    ...l,
-    offerCount: allOffers.filter(o => o.listingId === l.id).length,
-    myOffer:    allOffers.find(o => o.listingId === l.id && o.dealerId === dealer.id) ?? null,
-  }));
+  // BEFORE: allOffers.filter() + allOffers.find() inside a map() = O(items × offers).
+  // AFTER:  build a Map once O(offers), then lookup O(1) per item.
+  const offersByListing = new Map<number, typeof allOffers[number][]>();
+  for (const offer of allOffers) {
+    const bucket = offersByListing.get(offer.listingId) ?? [];
+    bucket.push(offer);
+    offersByListing.set(offer.listingId, bucket);
+  }
+
+  const enriched = items.map(l => {
+    const bucket = offersByListing.get(l.id) ?? [];
+    return {
+      ...l,
+      offerCount: bucket.length,
+      myOffer:    bucket.find(o => o.dealerId === dealer.id) ?? null,
+    };
+  });
 
   res.json({ items: enriched, total, page, limit });
 }

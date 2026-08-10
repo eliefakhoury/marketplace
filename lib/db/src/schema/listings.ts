@@ -76,6 +76,8 @@ export const listingsTable = pgTable("listings", {
   index("idx_listings_managed_by_admin").on(t.managedByAdminId),
   // Dealer-associated listings lookup
   index("idx_listings_dealer_id").on(t.dealerId),
+  // Dealer listing count/pages: WHERE dealer_id=? AND status='live' ORDER BY created_at DESC
+  index("idx_listings_dealer_status_created").on(t.dealerId, t.status, t.createdAt),
 ]);
 
 export type InsertListing = typeof listingsTable.$inferInsert;

@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, desc, count, avg, sum } from "drizzle-orm";
+import { eq, and, desc, count, avg, sum, inArray } from "drizzle-orm";
 import { db, dealersTable, listingsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
@@ -37,12 +37,23 @@ async function formatDealerFull(dealer: typeof dealersTable.$inferSelect) {
 
 // GET /dealers/featured — MUST come before /:id
 router.get("/dealers/featured", async (req, res): Promise<void> => {
+  // BEFORE: 1 dealer query + 1 getDealerListingCount() per dealer = 1+N queries.
+  // AFTER:  1 dealer query + 1 GROUP BY count query = 2 total.
   const dealers = await db.select().from(dealersTable)
     .where(and(eq(dealersTable.status, "approved"), eq(dealersTable.isFeatured, true)))
     .orderBy(desc(dealersTable.createdAt)).limit(6);
 
-  const result = await Promise.all(dealers.map(async d => formatDealer(d, await getDealerListingCount(d.id))));
-  res.json(result);
+  if (dealers.length === 0) { res.json([]); return; }
+
+  const dealerIds = dealers.map(d => d.id);
+  const countRows = await db
+    .select({ dealerId: listingsTable.dealerId, cnt: count() })
+    .from(listingsTable)
+    .where(and(inArray(listingsTable.dealerId, dealerIds), eq(listingsTable.status, "live")))
+    .groupBy(listingsTable.dealerId);
+
+  const countMap = new Map(countRows.map(r => [r.dealerId, Number(r.cnt)]));
+  res.json(dealers.map(d => formatDealer(d, countMap.get(d.id) ?? 0)));
 });
 
 // GET /dealers/my — MUST come before /:id
@@ -72,7 +83,29 @@ router.get("/dealers", async (req, res): Promise<void> => {
     db.select({ cnt: count() }).from(dealersTable).where(where),
   ]);
 
-  const items = await Promise.all(dealers.map(d => formatDealerFull(d)));
+  // BEFORE: formatDealerFull() ran 2 queries per dealer (count + rating) = 2N queries.
+  // AFTER:  2 GROUP BY queries cover the entire page at once.
+  if (dealers.length === 0) { res.json({ items: [], total: Number(cnt), page, limit }); return; }
+
+  const dealerIds = dealers.map(d => d.id);
+  const [listingCounts, ratingRows] = await Promise.all([
+    db.select({ dealerId: listingsTable.dealerId, cnt: count() })
+      .from(listingsTable)
+      .where(and(inArray(listingsTable.dealerId, dealerIds), eq(listingsTable.status, "live")))
+      .groupBy(listingsTable.dealerId),
+    db.select({ dealerId: dealerReviewsTable.dealerId, avgRating: avg(dealerReviewsTable.rating), cnt: count() })
+      .from(dealerReviewsTable)
+      .where(inArray(dealerReviewsTable.dealerId, dealerIds))
+      .groupBy(dealerReviewsTable.dealerId),
+  ]);
+
+  const listingCountMap = new Map(listingCounts.map(r => [r.dealerId, Number(r.cnt)]));
+  const ratingMap       = new Map(ratingRows.map(r => [r.dealerId, {
+    avgRating:   r.avgRating != null ? Math.round(Number(r.avgRating) * 10) / 10 : null,
+    reviewCount: Number(r.cnt),
+  }]));
+
+  const items = dealers.map(d => formatDealer(d, listingCountMap.get(d.id) ?? 0, ratingMap.get(d.id)));
   res.json({ items, total: Number(cnt), page, limit });
 });
 

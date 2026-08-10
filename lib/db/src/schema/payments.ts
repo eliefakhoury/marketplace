@@ -37,6 +37,10 @@ export const paymentsTable = pgTable("payments", {
   index("idx_payments_listing_id").on(t.listingId),
   index("idx_payments_status").on(t.status),
   index("idx_payments_reference").on(t.reference),
+  // Payment history page: WHERE user_id=? ORDER BY created_at DESC
+  index("idx_payments_user_created").on(t.userId, t.createdAt),
+  // Revenue aggregation by month: WHERE status='completed' AND created_at >= ?
+  index("idx_payments_status_created").on(t.status, t.createdAt),
 ]);
 
 export type InsertPayment = typeof paymentsTable.$inferInsert;

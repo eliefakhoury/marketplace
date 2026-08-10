@@ -38,6 +38,10 @@ export const dealersTable = pgTable("dealers", {
 }, (t) => [
   index("idx_dealers_user_id").on(t.userId),
   index("idx_dealers_status").on(t.status),
+  // Featured-dealers homepage query: WHERE status='approved' AND is_featured=true
+  index("idx_dealers_status_featured").on(t.status, t.isFeatured),
+  // Location-filtered dealer list: WHERE status='approved' AND city=?
+  index("idx_dealers_status_city").on(t.status, t.city),
 ]);
 
 export type InsertDealer = typeof dealersTable.$inferInsert;

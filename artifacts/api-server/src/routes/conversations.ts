@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, or, desc, isNull, ne, sql } from "drizzle-orm";
+import { eq, and, or, desc, isNull, ne, sql, inArray } from "drizzle-orm";
 import { db, conversationsTable, messagesTable, listingsTable, usersTable, blocksTable, dealersTable } from "@workspace/db";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 import { createNotification } from "../lib/notifications";
@@ -75,49 +75,94 @@ router.get("/conversations", requireAuth, async (req, res): Promise<void> => {
 
   if (convs.length === 0) { res.json([]); return; }
 
-  // Enrich each conversation
-  const enriched = await Promise.all(convs.map(async (conv) => {
-    const otherUserId = conv.buyerId === user.id ? conv.sellerId : conv.buyerId;
+  // ── Batch enrichment — 6 total queries regardless of inbox size ───────────
+  // BEFORE: 6 DB round-trips per conversation (listing, otherUser, lastMessage,
+  //         unreadCount, blockByMe, blockByThem) → 6N queries for N conversations.
+  // AFTER:  6 batched queries using IN / GROUP BY / DISTINCT ON → constant cost.
 
-    const [listing] = await db
-      .select({ title: listingsTable.title, images: listingsTable.images })
-      .from(listingsTable).where(eq(listingsTable.id, conv.listingId)).limit(1);
+  const convIds     = convs.map(c => c.id);
+  const listingIds  = [...new Set(convs.map(c => c.listingId))];
+  const otherUserIds = [...new Set(
+    convs.map(c => c.buyerId === user.id ? c.sellerId : c.buyerId).filter((id): id is number => id != null),
+  )];
 
-    const [otherUser] = await db
-      .select({ id: usersTable.id, name: usersTable.name, createdAt: usersTable.createdAt, avatarUrl: usersTable.avatarUrl })
-      .from(usersTable).where(eq(usersTable.id, otherUserId)).limit(1);
+  const [
+    listingRows,
+    userRows,
+    lastMessageRows,  // DISTINCT ON uses idx_messages_conversation_created
+    unreadRows,
+    blocksByMe,
+    blocksAgainstMe,
+  ] = await Promise.all([
+    // 1. All listings referenced by this inbox
+    db.select({ id: listingsTable.id, title: listingsTable.title, images: listingsTable.images })
+      .from(listingsTable)
+      .where(inArray(listingsTable.id, listingIds)),
 
-    const [lastMsg] = await db
-      .select({ body: messagesTable.body, createdAt: messagesTable.createdAt })
-      .from(messagesTable)
-      .where(eq(messagesTable.conversationId, conv.id))
-      .orderBy(desc(messagesTable.createdAt))
-      .limit(1);
+    // 2. All conversation partners
+    db.select({ id: usersTable.id, name: usersTable.name, createdAt: usersTable.createdAt, avatarUrl: usersTable.avatarUrl })
+      .from(usersTable)
+      .where(inArray(usersTable.id, otherUserIds)),
 
-    const [{ count: unreadCount }] = await db
-      .select({ count: sql<number>`count(*)::int` })
+    // 3. Last message per conversation — DISTINCT ON leverages (conversation_id, created_at) index
+    db.execute(sql`
+      SELECT DISTINCT ON (conversation_id)
+        conversation_id, body, created_at
+      FROM messages
+      WHERE conversation_id = ANY(ARRAY[${sql.join(convIds.map(id => sql`${id}`), sql`, `)}]::int[])
+      ORDER BY conversation_id, created_at DESC
+    `),
+
+    // 4. Unread count per conversation — GROUP BY replaces per-conversation COUNT(*)
+    db.select({
+        conversationId: messagesTable.conversationId,
+        unread:         sql<number>`count(*)::int`,
+      })
       .from(messagesTable)
       .where(and(
-        eq(messagesTable.conversationId, conv.id),
+        inArray(messagesTable.conversationId, convIds),
         ne(messagesTable.senderId, user.id),
         isNull(messagesTable.readAt),
-      ));
+      ))
+      .groupBy(messagesTable.conversationId),
 
-    const [blockByMe]   = await db.select({ id: blocksTable.id }).from(blocksTable)
-      .where(and(eq(blocksTable.blockerId, user.id), eq(blocksTable.blockedId, otherUserId))).limit(1);
-    const [blockByThem] = await db.select({ id: blocksTable.id }).from(blocksTable)
-      .where(and(eq(blocksTable.blockerId, otherUserId), eq(blocksTable.blockedId, user.id))).limit(1);
+    // 5. Users I have blocked (from this conversation set)
+    otherUserIds.length
+      ? db.select({ blockedId: blocksTable.blockedId }).from(blocksTable)
+          .where(and(eq(blocksTable.blockerId, user.id), inArray(blocksTable.blockedId, otherUserIds)))
+      : Promise.resolve([] as { blockedId: number }[]),
 
+    // 6. Users who have blocked me (from this conversation set)
+    otherUserIds.length
+      ? db.select({ blockerId: blocksTable.blockerId }).from(blocksTable)
+          .where(and(eq(blocksTable.blockedId, user.id), inArray(blocksTable.blockerId, otherUserIds)))
+      : Promise.resolve([] as { blockerId: number }[]),
+  ]);
+
+  // Build O(1) lookup maps
+  const listingMap  = new Map(listingRows.map(l => [l.id, l]));
+  const userMap     = new Map(userRows.map(u => [u.id, u]));
+  const lastMsgMap  = new Map(
+    (lastMessageRows as unknown as Array<{ conversation_id: number; body: string; created_at: Date }>)
+      .map(r => [r.conversation_id, { body: r.body, createdAt: r.created_at }]),
+  );
+  const unreadMap        = new Map(unreadRows.map(r => [r.conversationId, r.unread]));
+  const blockedByMeSet   = new Set(blocksByMe.map(b => b.blockedId));
+  const blockedAgainstSet = new Set(blocksAgainstMe.map(b => b.blockerId));
+
+  // Assemble in O(N) — no further DB calls
+  const enriched = convs.map(conv => {
+    const otherUserId = conv.buyerId === user.id ? conv.sellerId : conv.buyerId;
     return {
       ...conv,
-      listing:         listing ?? null,
-      otherUser:       otherUser ?? null,
-      lastMessage:     lastMsg ?? null,
-      unreadCount:     unreadCount ?? 0,
-      isBlockedByMe:   !!blockByMe,
-      isBlockedByThem: !!blockByThem,
+      listing:         listingMap.get(conv.listingId) ?? null,
+      otherUser:       otherUserId != null ? (userMap.get(otherUserId) ?? null) : null,
+      lastMessage:     lastMsgMap.get(conv.id) ?? null,
+      unreadCount:     unreadMap.get(conv.id) ?? 0,
+      isBlockedByMe:   otherUserId != null && blockedByMeSet.has(otherUserId),
+      isBlockedByThem: otherUserId != null && blockedAgainstSet.has(otherUserId),
     };
-  }));
+  });
 
   res.json(enriched);
 });
