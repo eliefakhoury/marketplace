@@ -927,6 +927,30 @@ export default function DealerPage() {
           coverDisplayMode={disp.coverDisplayMode}
           coverDarken={typeof disp.coverDarken === 'number' ? disp.coverDarken : 0}
         />
+
+        {/* ── Stars + address overlaid on the bottom of the hero ── */}
+        <div className="absolute inset-x-0 bottom-0 z-20 pointer-events-none"
+          style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.55) 0%, transparent 100%)' }}>
+          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-5 pt-10 flex flex-col gap-1.5">
+            {(d.address || d.city) && (
+              <p className="flex items-center gap-1.5 text-sm text-white/90 drop-shadow">
+                <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
+                {[d.address, d.city].filter(Boolean).join(', ')}
+              </p>
+            )}
+            <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-0.5">
+                {[1,2,3,4,5].map(i => (
+                  <Star key={i} className={`w-3.5 h-3.5 drop-shadow ${avgRating != null && i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-white/30 fill-white/10'}`} />
+                ))}
+              </div>
+              {avgRating != null
+                ? <span className="text-sm text-white/90 drop-shadow">{avgRating.toFixed(1)} <span className="text-xs text-white/70">({reviewCount} avis)</span></span>
+                : <span className="text-xs text-white/60 italic">Aucun avis</span>
+              }
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* ── Identity bar ── */}
@@ -953,24 +977,6 @@ export default function DealerPage() {
             {(d as any).tagline && (
               <p className="text-sm text-muted-foreground mt-1 italic">{(d as any).tagline}</p>
             )}
-            {(d.address || d.city) && (
-              <p className="text-sm text-muted-foreground flex items-center gap-1.5 mt-0.5">
-                <MapPin className="w-3.5 h-3.5" />
-                {[d.address, d.city].filter(Boolean).join(', ')}
-              </p>
-            )}
-            {/* Stars */}
-            <div className="flex items-center gap-1.5 mt-1.5">
-              <div className="flex items-center gap-0.5">
-                {[1,2,3,4,5].map(i => (
-                  <Star key={i} className={`w-3.5 h-3.5 ${avgRating != null && i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
-                ))}
-              </div>
-              {avgRating != null
-                ? <span className="text-sm text-muted-foreground">{avgRating.toFixed(1)} <span className="text-xs">({reviewCount} avis)</span></span>
-                : <span className="text-xs text-muted-foreground italic">Aucun avis</span>
-              }
-            </div>
           </div>
 
           {/* Book a meeting CTA */}
