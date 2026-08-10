@@ -1007,10 +1007,40 @@ export default function DealerPage() {
         </div>
       </div>
 
-      {/* ── Sub-hero white band ── */}
-      <div className="bg-card border-b border-border">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-16" />
-      </div>
+      {/* ── Sub-hero brand logo carousel ── */}
+      {(() => {
+        const logos: string[] = (disp.brandLogos as string[]) ?? [];
+        const speed: number = (disp.brandCarouselSpeed as number) ?? 30;
+        if (!logos.length) return (
+          <div className="bg-card border-b border-border">
+            <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-16" />
+          </div>
+        );
+        const doubled = [...logos, ...logos];
+        return (
+          <div className="bg-card border-b border-border overflow-hidden py-6">
+            <style>{`
+              @keyframes dealer-marquee {
+                0%   { transform: translateX(0); }
+                100% { transform: translateX(-50%); }
+              }
+              .dealer-marquee-track {
+                animation: dealer-marquee ${speed}s linear infinite;
+              }
+              .dealer-marquee-track:hover { animation-play-state: paused; }
+            `}</style>
+            <div className="flex">
+              <div className="dealer-marquee-track flex items-center gap-10 whitespace-nowrap">
+                {doubled.map((url, i) => (
+                  <div key={i} className="inline-flex items-center justify-center h-12 w-24 flex-shrink-0">
+                    <img src={url} alt="" className="max-h-full max-w-full object-contain opacity-70 hover:opacity-100 transition-opacity" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ── Button theme — scoped to [data-dealer-cta] only ── */}
       {(disp.buttonColor || disp.buttonTextColor || disp.buttonShape) && (() => {

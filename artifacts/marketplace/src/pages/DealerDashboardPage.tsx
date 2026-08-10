@@ -150,6 +150,101 @@ function LogoUploader({
   );
 }
 
+// ── Brand logo carousel manager ──────────────────────────────────────────────
+
+function BrandLogoCarouselManager({
+  dealerId,
+  displayOptions,
+}: {
+  dealerId: number;
+  displayOptions?: string | null;
+}) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [uploading, setUploading] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+  const logos: string[] = parsed.brandLogos ?? [];
+  const speed: number = parsed.brandCarouselSpeed ?? 30;
+
+  const saveOpts = async (patch: Record<string, unknown>) => {
+    const next = JSON.stringify({ ...parsed, ...patch });
+    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: next }) });
+    await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+    await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId }); } catch {}
+  };
+
+  const handleFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (!files.length) return;
+    setUploading(true);
+    try {
+      const token = localStorage.getItem('automoto_token');
+      const urls = await Promise.all(files.map(f => uploadImage(f, token)));
+      await saveOpts({ brandLogos: [...logos, ...urls] });
+      toast({ title: `${urls.length} logo(s) ajouté(s) ✓` });
+    } catch {
+      toast({ title: "Erreur lors de l'upload", variant: 'destructive' });
+    } finally {
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = '';
+    }
+  };
+
+  const removeLogo = async (idx: number) => {
+    await saveOpts({ brandLogos: logos.filter((_, i) => i !== idx) });
+    toast({ title: 'Logo supprimé ✓' });
+  };
+
+  const SPEEDS = [
+    { value: 15, label: 'Rapide' },
+    { value: 30, label: 'Moyen' },
+    { value: 50, label: 'Lent' },
+  ];
+
+  return (
+    <div className="space-y-4">
+      {logos.length > 0 ? (
+        <div className="flex flex-wrap gap-3">
+          {logos.map((url, idx) => (
+            <div key={idx} className="relative group w-24 h-16 rounded-xl border border-border bg-white flex items-center justify-center overflow-hidden shadow-sm"
+              style={{ background: 'repeating-conic-gradient(#f0f0f0 0% 25%, #ffffff 0% 50%) 0 0 / 12px 12px' }}>
+              <img src={url} alt={`Marque ${idx + 1}`} className="max-w-[80%] max-h-[80%] object-contain" />
+              <button type="button" onClick={() => removeLogo(idx)}
+                className="absolute top-1 right-1 w-5 h-5 rounded-full bg-red-500 text-white text-xs font-bold flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity focus:outline-none">
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground italic">Aucun logo ajouté. Ajoutez les marques que vous commercialisez (Toyota, Honda, Renault…).</p>
+      )}
+
+      <button type="button" onClick={() => inputRef.current?.click()} disabled={uploading}
+        className="flex items-center gap-2 px-4 py-2 rounded-lg border border-dashed border-border text-sm text-muted-foreground hover:border-accent hover:text-accent transition-colors focus:outline-none disabled:opacity-50">
+        {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+        Ajouter des logos
+      </button>
+      <input ref={inputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFiles} />
+
+      <div className="pt-3 border-t border-border">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Vitesse du défilement</p>
+        <div className="flex items-center gap-2">
+          {SPEEDS.map(({ value, label }) => (
+            <button key={value} type="button" onClick={() => saveOpts({ brandCarouselSpeed: value })}
+              className={`px-4 py-1.5 rounded-lg border text-sm transition-colors focus:outline-none ${speed === value ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Cover uploader (multi-photo carousel) ────────────────────────────────────
 
 const MAX_COVERS = 5;
@@ -5389,6 +5484,16 @@ export default function DealerDashboardPage() {
                   coverPhotosCount={d?.coverPhotos?.length ?? (d?.coverUrl ? 1 : 0)}
                   activePhotoIdx={activePhotoIdx}
                 />
+              </div>
+
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <Image className="w-4 h-4 text-muted-foreground" />Carousel de marques
+                </h2>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Logos qui défilent automatiquement dans la bande blanche sous votre photo de couverture. Ajoutez autant de marques que vous souhaitez.
+                </p>
+                {dealerId && <BrandLogoCarouselManager dealerId={dealerId} displayOptions={d?.displayOptions} />}
               </div>
             </div>
           )}
