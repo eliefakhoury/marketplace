@@ -661,6 +661,8 @@ export default function DealerPage() {
   // Brand colors — fall back to CSS accent var when not set
   const brandPrimary: string | null = (d as any).primaryColor || null;
   const brandSecondary: string | null = (d as any).secondaryColor || null;
+  // CTA color drives all call-to-action buttons (listing cards + hero); falls back to secondaryColor
+  const brandCta: string | null = (d as any).ctaColor || brandSecondary;
 
   // ── Global icon style (from displayOptions) ──
   const _icoBgRaw: string = String((disp as any).iconBgColor ?? '');
@@ -972,7 +974,7 @@ export default function DealerPage() {
                   >
                     {loopedListings.map((listing, idx) => (
                       <div key={`${listing.id}-${idx}`} className="flex-shrink-0 pb-3" style={{ width: carouselCardWidth }}>
-                        <ListingCard listing={listing} accentColor={brandSecondary} fromDealerId={dealerId} />
+                        <ListingCard listing={listing} accentColor={brandCta} fromDealerId={dealerId} />
                       </div>
                     ))}
                   </div>
@@ -988,7 +990,7 @@ export default function DealerPage() {
                     return (
                       <>
                         <div className={listingsGridClass}>
-                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} fromDealerId={dealerId} />)}
+                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandCta} fromDealerId={dealerId} />)}
                         </div>
                         {totalPages > 1 && (
                           <div className="mt-6 flex items-center justify-center gap-3">
@@ -1150,7 +1152,7 @@ export default function DealerPage() {
                     <>
                       <div className={vehiculesGridClass}>
                         {pageItems.map((listing: any) => (
-                          <ListingCard key={listing.id} listing={listing} accentColor={brandSecondary} fromDealerId={dealerId} />
+                          <ListingCard key={listing.id} listing={listing} accentColor={brandCta} fromDealerId={dealerId} />
                         ))}
                       </div>
                       {totalPages > 1 && (
