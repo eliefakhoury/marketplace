@@ -2770,9 +2770,10 @@ function InfoPageBlockEditor({
                     {card.image
                       ? <img src={card.image} className="absolute inset-0 w-full h-full object-cover rounded-lg" alt="" />
                       : <div className="flex flex-col items-center gap-1 text-muted-foreground"><Upload className="w-5 h-5" /><span className="text-xs">Photo de la carte</span></div>}
-                    <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                      <span className="text-white text-xs font-medium flex items-center gap-1"><Upload className="w-3.5 h-3.5" />Changer</span>
+                    <div className="absolute inset-0 bg-black/15 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity rounded-lg">
+                      <span className="text-white text-xs font-medium flex items-center gap-1 bg-black/40 px-2 py-1 rounded-full"><Upload className="w-3.5 h-3.5" />Changer</span>
                     </div>
+                    {card.image && <div className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-green-500 flex items-center justify-center opacity-0 group-hover:opacity-0 pointer-events-none" style={{ opacity: 1 }}><svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 12 12"><path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg></div>}
                   </div>
                   {card.image && (
                     <button type="button" onClick={() => updateCard(card._id, 'image', '')}
@@ -4368,9 +4369,10 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                 {card.image
                                   ? <img src={card.image} className="absolute inset-0 w-full h-full object-cover rounded-lg" alt="" />
                                   : <div className="flex flex-col items-center gap-1 text-muted-foreground"><Upload className="w-5 h-5" /><span className="text-xs">Photo de la carte</span></div>}
-                                <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                                  <span className="text-white text-xs font-medium flex items-center gap-1"><Upload className="w-3.5 h-3.5" />Changer</span>
+                                <div className="absolute inset-0 bg-black/15 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity rounded-lg">
+                                  <span className="text-white text-xs font-medium flex items-center gap-1 bg-black/40 px-2 py-1 rounded-full"><Upload className="w-3.5 h-3.5" />Changer</span>
                                 </div>
+                                {card.image && <div className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-green-500 flex items-center justify-center pointer-events-none" style={{ opacity: 1 }}><svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 12 12"><path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg></div>}
                               </div>
                               {card.image && (
                                 <button type="button" onClick={() => updateInfoCard(card._id, 'image', '')}
