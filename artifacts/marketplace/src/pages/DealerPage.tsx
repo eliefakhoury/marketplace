@@ -842,36 +842,45 @@ export default function DealerPage() {
       })()}
 
       {/* ── Tab content ── */}
-      {(disp.globalTitleColor || disp.globalTextColor || disp.globalTitleSize || disp.globalTextSize) && (() => {
-        const titleSizeMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
-        const textSizeMap:  Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
-        const tc = disp.globalTitleColor as string|undefined;
-        const bc = disp.globalTextColor  as string|undefined;
-        const ts = disp.globalTitleSize  as string|undefined;
-        const bs = disp.globalTextSize   as string|undefined;
+      {(disp.h2Color || disp.h2Size || disp.h3Color || disp.h3Size || disp.h4Color || disp.h4Size || disp.globalTitleColor || disp.globalTextColor || disp.globalTitleSize || disp.globalTextSize) && (() => {
+        const tsMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
+        const txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
+        // Per-heading with fallback to legacy global key
+        const h2c = (disp.h2Color || disp.globalTitleColor) as string|undefined;
+        const h2s = (disp.h2Size  || disp.globalTitleSize)  as string|undefined;
+        const h3c = (disp.h3Color || disp.globalTitleColor) as string|undefined;
+        const h3s = (disp.h3Size  || disp.globalTitleSize)  as string|undefined;
+        const h4c = (disp.h4Color || disp.globalTitleColor) as string|undefined;
+        const h4s = (disp.h4Size  || disp.globalTitleSize)  as string|undefined;
+        const bc  = disp.globalTextColor as string|undefined;
+        const bs  = disp.globalTextSize  as string|undefined;
         return (
           <style dangerouslySetInnerHTML={{ __html: `
-            /* specificity 0,1,1 — beats Tailwind classes (0,1,0) but loses to inline styles (hero text safe) */
-            [data-dealer-content] h1,
-            [data-dealer-content] h2,
-            [data-dealer-content] h3,
+            /* specificity 0,1,1 — beats Tailwind (0,1,0), loses to inline styles */
+            [data-dealer-content] h1,[data-dealer-content] h2 {
+              ${h2c ? `color:${h2c};` : ''}
+              ${h2s && tsMap[h2s] ? `font-size:${tsMap[h2s]};` : ''}
+            }
+            [data-dealer-content] h3 {
+              ${h3c ? `color:${h3c};` : ''}
+              ${h3s && tsMap[h3s] ? `font-size:${tsMap[h3s]};` : ''}
+            }
             [data-dealer-content] h4 {
-              ${tc ? `color:${tc};` : ''}
-              ${ts && titleSizeMap[ts] ? `font-size:${titleSizeMap[ts]};` : ''}
+              ${h4c ? `color:${h4c};` : ''}
+              ${h4s && tsMap[h4s] ? `font-size:${tsMap[h4s]};` : ''}
             }
             [data-dealer-content] p,
             [data-dealer-content] span:not([class*="badge"]):not([class*="pill"]):not([class*="tag"]) {
               ${bc ? `color:${bc};` : ''}
-              ${bs && textSizeMap[bs] ? `font-size:${textSizeMap[bs]};` : ''}
+              ${bs && txMap[bs] ? `font-size:${txMap[bs]};` : ''}
             }
-            /* specificity 0,1,2 — beats above rules; buttons and hero keep their own colours */
+            /* specificity 0,1,2 — buttons and hero keep their own colours */
             [data-dealer-content] button h1,[data-dealer-content] button h2,
             [data-dealer-content] button h3,[data-dealer-content] button h4,
             [data-dealer-content] button p,[data-dealer-content] button span,
             [data-dealer-content] a[role="button"] h1,[data-dealer-content] a[role="button"] h2,
             [data-dealer-content] a[role="button"] p,[data-dealer-content] a[role="button"] span
             { color: revert; font-size: revert; }
-            /* hero cover is excluded — it has its own inline colour from the hero text config */
             [data-dealer-hero] h1,[data-dealer-hero] h2,
             [data-dealer-hero] h3,[data-dealer-hero] h4,
             [data-dealer-hero] p,[data-dealer-hero] span

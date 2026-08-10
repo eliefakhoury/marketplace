@@ -2028,21 +2028,29 @@ const TEXT_SIZES = [
 
 function TypographySection({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
   const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
-  // Empty string = "site default" (Tailwind foreground) — not explicitly set
-  const [titleColor, setTitleColor] = useState<string>(parsed.globalTitleColor ?? '');
-  const [textColor,  setTextColor]  = useState<string>(parsed.globalTextColor  ?? '');
-  const [titleSize,  setTitleSize]  = useState<string>(parsed.globalTitleSize  ?? '');
-  const [textSize,   setTextSize]   = useState<string>(parsed.globalTextSize   ?? '');
-  const [saving,     setSaving]     = useState(false);
+  // Per-heading keys; fall back to old globalTitleColor/globalTitleSize for existing dealers
+  const [h2Color, setH2Color] = useState<string>(parsed.h2Color ?? parsed.globalTitleColor ?? '');
+  const [h2Size,  setH2Size]  = useState<string>(parsed.h2Size  ?? parsed.globalTitleSize  ?? '');
+  const [h3Color, setH3Color] = useState<string>(parsed.h3Color ?? parsed.globalTitleColor ?? '');
+  const [h3Size,  setH3Size]  = useState<string>(parsed.h3Size  ?? parsed.globalTitleSize  ?? '');
+  const [h4Color, setH4Color] = useState<string>(parsed.h4Color ?? parsed.globalTitleColor ?? '');
+  const [h4Size,  setH4Size]  = useState<string>(parsed.h4Size  ?? parsed.globalTitleSize  ?? '');
+  const [textColor, setTextColor] = useState<string>(parsed.globalTextColor ?? '');
+  const [textSize,  setTextSize]  = useState<string>(parsed.globalTextSize  ?? '');
+  const [saving, setSaving] = useState(false);
   const { toast } = useToast();
   const qc = useQueryClient();
 
   useEffect(() => {
     const p = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
-    setTitleColor(p.globalTitleColor ?? '');
-    setTextColor(p.globalTextColor   ?? '');
-    setTitleSize(p.globalTitleSize   ?? '');
-    setTextSize(p.globalTextSize     ?? '');
+    setH2Color(p.h2Color ?? p.globalTitleColor ?? '');
+    setH2Size(p.h2Size   ?? p.globalTitleSize  ?? '');
+    setH3Color(p.h3Color ?? p.globalTitleColor ?? '');
+    setH3Size(p.h3Size   ?? p.globalTitleSize  ?? '');
+    setH4Color(p.h4Color ?? p.globalTitleColor ?? '');
+    setH4Size(p.h4Size   ?? p.globalTitleSize  ?? '');
+    setTextColor(p.globalTextColor ?? '');
+    setTextSize(p.globalTextSize   ?? '');
   }, [displayOptions]);
 
   const handleSave = async () => {
@@ -2051,99 +2059,103 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
       const current = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
       const newOpts = JSON.stringify({
         ...current,
-        globalTitleColor: titleColor || undefined,
-        globalTextColor:  textColor  || undefined,
-        globalTitleSize:  titleSize  || undefined,
-        globalTextSize:   textSize   || undefined,
+        h2Color:         h2Color   || undefined,
+        h2Size:          h2Size    || undefined,
+        h3Color:         h3Color   || undefined,
+        h3Size:          h3Size    || undefined,
+        h4Color:         h4Color   || undefined,
+        h4Size:          h4Size    || undefined,
+        globalTextColor: textColor || undefined,
+        globalTextSize:  textSize  || undefined,
+        // legacy keys cleared — per-heading keys take over
+        globalTitleColor: undefined,
+        globalTitleSize:  undefined,
       });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Typographie enregistrée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     finally { setSaving(false); }
   };
 
-  const SizeChips = ({
-    sizes, value, onChange,
-  }: { sizes: readonly { value: string; label: string }[]; value: string; onChange: (v: string) => void }) => (
+  const SizeChips = ({ sizes, value, onChange }: { sizes: readonly { value: string; label: string }[]; value: string; onChange: (v: string) => void }) => (
     <div className="flex gap-1.5 flex-wrap">
-      <button
-        type="button"
-        onClick={() => onChange('')}
-        className={`px-2.5 py-1 text-[11px] rounded-lg border transition-all focus:outline-none ${!value ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}
-      >Défaut</button>
+      <button type="button" onClick={() => onChange('')}
+        className={`px-2.5 py-1 text-[11px] rounded-lg border transition-all focus:outline-none ${!value ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+        Défaut</button>
       {sizes.map(s => (
-        <button
-          key={s.value}
-          type="button"
-          onClick={() => onChange(s.value)}
-          className={`px-2.5 py-1 text-xs rounded-lg border transition-all focus:outline-none ${value === s.value ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}
-        >{s.label}</button>
+        <button key={s.value} type="button" onClick={() => onChange(s.value)}
+          className={`px-2.5 py-1 text-xs rounded-lg border transition-all focus:outline-none ${value === s.value ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+          {s.label}</button>
       ))}
     </div>
   );
 
+  const ColorPicker = ({ color, setColor, defaultHex = '#111827' }: { color: string; setColor: (v: string) => void; defaultHex?: string }) => (
+    <div className="flex items-center gap-2">
+      <input type="color" value={color || defaultHex} onChange={e => setColor(e.target.value)}
+        className={`w-8 h-8 rounded-lg border cursor-pointer p-0.5 bg-transparent flex-shrink-0 ${color ? 'border-border' : 'border-dashed border-muted-foreground/40 opacity-50'}`} />
+      <input type="text" value={color} onChange={e => setColor(e.target.value)} placeholder="Défaut" maxLength={9}
+        className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
+      {color && <button type="button" onClick={() => setColor('')} className="text-xs text-muted-foreground hover:text-foreground transition-colors focus:outline-none">Défaut</button>}
+    </div>
+  );
+
+  const headings = [
+    { level: 'H2', color: h2Color, setColor: setH2Color, size: h2Size, setSize: setH2Size, previewCls: 'text-xl font-bold', defaultSize: '1.5rem' },
+    { level: 'H3', color: h3Color, setColor: setH3Color, size: h3Size, setSize: setH3Size, previewCls: 'text-lg font-semibold', defaultSize: '1.125rem' },
+    { level: 'H4', color: h4Color, setColor: setH4Color, size: h4Size, setSize: setH4Size, previewCls: 'text-base font-semibold', defaultSize: '1rem' },
+  ] as const;
+
   return (
     <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
-      {/* Titles */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <p className="text-sm font-semibold mb-2">Couleur des titres</p>
-          <div className="flex items-center gap-2">
-            <input type="color" value={titleColor || '#111827'} onChange={e => setTitleColor(e.target.value)}
-              className={`w-10 h-10 rounded-xl border cursor-pointer p-0.5 bg-transparent flex-shrink-0 ${titleColor ? 'border-border' : 'border-dashed border-muted-foreground/40 opacity-50'}`} />
-            <input type="text" value={titleColor} onChange={e => setTitleColor(e.target.value)}
-              placeholder="Site par défaut"
-              className="w-28 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
-            {titleColor && (
-              <button type="button" onClick={() => setTitleColor('')}
-                className="text-xs text-muted-foreground hover:text-foreground transition-colors focus:outline-none">
-                Défaut
-              </button>
-            )}
+      {/* Per-heading rows */}
+      {headings.map(h => (
+        <div key={h.level}>
+          <div className="flex items-center gap-2 mb-2">
+            <span className="text-[11px] font-bold bg-muted text-muted-foreground px-1.5 py-0.5 rounded tracking-wide">{h.level}</span>
+            <p className="text-sm font-semibold">Titres</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <ColorPicker color={h.color} setColor={h.setColor as (v: string) => void} />
+            <SizeChips sizes={TITLE_SIZES} value={h.size} onChange={h.setSize as (v: string) => void} />
           </div>
         </div>
-        <div>
-          <p className="text-sm font-semibold mb-2">Taille des titres</p>
-          <SizeChips sizes={TITLE_SIZES} value={titleSize} onChange={setTitleSize} />
-        </div>
-      </div>
+      ))}
+
+      <div className="border-t border-border/50" />
+
       {/* Body text */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <p className="text-sm font-semibold mb-2">Couleur du texte</p>
-          <div className="flex items-center gap-2">
-            <input type="color" value={textColor || '#374151'} onChange={e => setTextColor(e.target.value)}
-              className={`w-10 h-10 rounded-xl border cursor-pointer p-0.5 bg-transparent flex-shrink-0 ${textColor ? 'border-border' : 'border-dashed border-muted-foreground/40 opacity-50'}`} />
-            <input type="text" value={textColor} onChange={e => setTextColor(e.target.value)}
-              placeholder="Site par défaut"
-              className="w-28 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
-            {textColor && (
-              <button type="button" onClick={() => setTextColor('')}
-                className="text-xs text-muted-foreground hover:text-foreground transition-colors focus:outline-none">
-                Défaut
-              </button>
-            )}
-          </div>
+          <ColorPicker color={textColor} setColor={setTextColor} defaultHex="#374151" />
         </div>
         <div>
           <p className="text-sm font-semibold mb-2">Taille du texte</p>
           <SizeChips sizes={TEXT_SIZES} value={textSize} onChange={setTextSize} />
         </div>
       </div>
+
       {/* Live preview */}
-      <div className="p-4 rounded-xl border border-border/50 bg-muted/20 space-y-1">
-        <p style={{ color: titleColor || '#111827', fontSize: TITLE_SIZES.find(s => s.value === titleSize)?.css }} className="font-semibold leading-snug">
-          Titre de section {!titleColor && <span className="text-[10px] font-normal text-muted-foreground ml-1">(couleur du site)</span>}
-        </p>
-        <p style={{ color: textColor || '#374151', fontSize: TEXT_SIZES.find(s => s.value === textSize)?.css }} className="text-sm leading-relaxed">
+      <div className="p-4 rounded-xl border border-border/50 bg-muted/20 space-y-0.5">
+        {headings.map(h => (
+          <p key={h.level}
+            style={{ color: h.color || '#111827', fontSize: TITLE_SIZES.find(s => s.value === h.size)?.css || h.defaultSize }}
+            className={h.previewCls + ' leading-snug'}>
+            {h.level} — Titre de section
+          </p>
+        ))}
+        <p style={{ color: textColor || '#374151', fontSize: TEXT_SIZES.find(s => s.value === textSize)?.css }}
+          className="text-sm leading-relaxed pt-1">
           Voici un exemple de texte de paragraphe pour prévisualiser votre typographie globale.
         </p>
       </div>
+
       <button type="button" onClick={handleSave} disabled={saving}
         className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-accent text-accent-foreground rounded-xl hover:opacity-90 disabled:opacity-50 transition-opacity focus:outline-none">
         {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
