@@ -967,14 +967,15 @@ export default function DealerPage() {
 
       {/* ── Identity bar ── */}
       <div className="border-b bg-card">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-5 flex items-center gap-5">
-          <div className="w-24 h-24 rounded-2xl border border-border shadow-sm bg-primary overflow-hidden flex-shrink-0 flex items-center justify-center text-primary-foreground font-bold text-2xl">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-4 flex items-end gap-5">
+          {/* Logo avatar — pulled up so it overlaps the bottom of the hero */}
+          <div className="w-28 h-28 rounded-2xl border-4 border-card shadow-lg bg-primary overflow-hidden flex-shrink-0 flex items-center justify-center text-primary-foreground font-bold text-2xl -mt-10 z-10">
             {d.logoUrl
-              ? <img src={d.logoUrl} alt={d.name} className="w-full h-full object-cover" />
+              ? <img src={d.logoUrl} alt={d.name} className="w-full h-full object-contain" />
               : d.name?.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2)
             }
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 pt-3 pb-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-2xl font-bold text-foreground">{d.name}</h1>
               {d.status === 'approved' && (
