@@ -1093,9 +1093,9 @@ export default function DealerPage() {
                     if (grp.kind === 'sm-grid') {
                       return (
                         <div key={gi}>
-                          {disp.infoCardsTitle && (
-                            <h2 className="text-xl font-bold mb-4 uppercase tracking-wide">{disp.infoCardsTitle as string}</h2>
-                          )}
+                          <h2 className="text-xl font-bold mb-4 uppercase tracking-wide">
+                            {(disp.infoCardsTitle as string | undefined) || 'Nos avantages'}
+                          </h2>
                           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                             {grp.cards.map((card: any, i: number) => (
                               <div key={i} className="bg-card border border-border rounded-2xl p-4 flex items-start gap-3">
