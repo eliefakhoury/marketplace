@@ -2457,8 +2457,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [aboutText, setAboutText] = useState<string>(dealer?.description ?? '');
   const [descriptionTitle, setDescriptionTitle] = useState<string>(currentDispOpts.descriptionTitle ?? 'À propos');
   const [descriptionSubtitle, setDescriptionSubtitle] = useState<string>(currentDispOpts.descriptionSubtitle ?? '');
-  const [descriptionTitleSize, setDescriptionTitleSize] = useState<string>(currentDispOpts.descriptionTitleSize ?? '');
-  const [descriptionSize, setDescriptionSize] = useState<string>(currentDispOpts.descriptionSize ?? '');
+  const [descriptionTitleSize, setDescriptionTitleSize] = useState<string>((currentDispOpts.descriptionTitleSize === 'sm' ? '' : currentDispOpts.descriptionTitleSize) ?? '');
+  const [descriptionSize, setDescriptionSize] = useState<string>((currentDispOpts.descriptionSize === 'base' ? '' : currentDispOpts.descriptionSize) ?? '');
   const [savingAbout, setSavingAbout] = useState(false);
   const DESCRIPTION_SIZES = [
     { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
@@ -2617,7 +2617,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [infoCards, setInfoCards] = useState<InfoCard[]>(
     (currentDispOpts.infoCards ?? []).map((x: any, i: number) => ({
       _id: i, icon: x.icon ?? 'Star', title: x.title ?? '', subtitle: x.subtitle ?? '', text: x.text ?? '', size: x.size ?? 'lg',
-      titleSize: x.titleSize ?? '', textSize: x.textSize ?? '', image: x.image ?? '',
+      titleSize: (x.titleSize === 'base' ? '' : x.titleSize) ?? '', textSize: (x.textSize === 'sm' ? '' : x.textSize) ?? '', image: x.image ?? '',
     }))
   );
   const [openInfoIconPicker, setOpenInfoIconPicker] = useState<number | null>(null);
@@ -2709,13 +2709,13 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   );
   const [whyParagraph, setWhyParagraph] = useState<string>(currentDispOpts.whyParagraph ?? '');
   const [whyTitleStyle, setWhyTitleStyle] = useState<WhyStyle>(
-    currentDispOpts.whyTitleStyle ?? { bold: true, italic: false, size: '', font: '' }
+    (() => { const s = currentDispOpts.whyTitleStyle ?? { bold: true, italic: false, size: '', font: '' }; return { ...s, size: s.size === 'sm' ? '' : s.size }; })()
   );
   const [whyTextStyle, setWhyTextStyle] = useState<WhyStyle>(
-    currentDispOpts.whyTextStyle ?? { bold: false, italic: false, size: '', font: '' }
+    (() => { const s = currentDispOpts.whyTextStyle ?? { bold: false, italic: false, size: '', font: '' }; return { ...s, size: s.size === 'xs' ? '' : s.size }; })()
   );
   const [whyParaStyle, setWhyParaStyle] = useState<WhyStyle>(
-    currentDispOpts.whyParaStyle ?? { bold: false, italic: false, size: '', font: '' }
+    (() => { const s = currentDispOpts.whyParaStyle ?? { bold: false, italic: false, size: '', font: '' }; return { ...s, size: s.size === 'sm' ? '' : s.size }; })()
   );
   const [savingWhy, setSavingWhy] = useState(false);
   const [openIconPicker, setOpenIconPicker] = useState<number | null>(null);
