@@ -88,7 +88,7 @@ function InfoPageBlocks({ content }: { content: string | null }) {
           const body    = block.title ? block.text : null;
           return (
             <div key={block.id}>
-              {heading && <h3 className="font-bold text-base mb-2 text-center">{heading}</h3>}
+              {heading && <h3 className="text-lg font-bold tracking-wide mb-3 text-center">{heading}</h3>}
               {body && (
                 <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap"
                   style={{ fontSize: INFO_TEXT_SIZE_MAP[block.size ?? 'sm'] ?? '0.875rem' }}>
@@ -107,7 +107,7 @@ function InfoPageBlocks({ content }: { content: string | null }) {
                 </div>
               )}
               <div className="p-5 flex flex-col justify-center gap-2">
-                {block.title && <h3 className="font-bold text-base text-center">{block.title}</h3>}
+                {block.title && <h3 className="text-lg font-bold tracking-wide mb-1 text-center">{block.title}</h3>}
                 {block.text && <p className="text-sm text-muted-foreground leading-relaxed">{block.text}</p>}
                 {(block as any).cta && (block as any).ctaUrl && (
                   <a href={(block as any).ctaUrl} target="_blank" rel="noopener noreferrer"
@@ -1053,7 +1053,7 @@ export default function DealerPage() {
                     ) : null;
                     return (
                       <div>
-                        <h2 className="text-xl font-bold mb-4 uppercase tracking-wide flex items-center justify-center gap-2">
+                        <h2 className="text-2xl font-bold mb-6 pb-3 border-b-2 border-foreground/20 uppercase tracking-widest flex items-center justify-center gap-2">
                           <FileText className="w-5 h-5" />{disp.descriptionTitle ?? 'À propos'}
                         </h2>
                         <div className="bg-card border border-border rounded-2xl p-6">
@@ -1075,7 +1075,7 @@ export default function DealerPage() {
                     const ytEmbed = getYtEmbed(rawUrl);
                     return (
                       <div>
-                        <h2 className="text-xl font-bold mb-4 uppercase tracking-wide flex items-center justify-center gap-2">
+                        <h2 className="text-2xl font-bold mb-6 pb-3 border-b-2 border-foreground/20 uppercase tracking-widest flex items-center justify-center gap-2">
                           <Play className="w-5 h-5" />Vidéo de présentation
                         </h2>
                         <div className="bg-card border border-border rounded-2xl overflow-hidden sm:w-1/2">
@@ -1098,7 +1098,7 @@ export default function DealerPage() {
                     if (grp.kind === 'sm-grid') {
                       return (
                         <div key={gi}>
-                          <h2 className="text-xl font-bold mb-4 uppercase tracking-wide text-center">
+                          <h2 className="text-2xl font-bold mb-6 pb-3 border-b-2 border-foreground/20 uppercase tracking-widest text-center">
                             {(disp.infoCardsTitle as string | undefined) || 'Nos avantages'}
                           </h2>
                           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -1108,7 +1108,7 @@ export default function DealerPage() {
                                   {renderWhyIcon(card.icon, 'w-4 h-4')}
                                 </div>
                                 <div className="min-w-0">
-                                  <h3 className={`text-${card.titleSize ?? 'sm'} font-semibold leading-snug text-center`}>{card.title}</h3>
+                                  <h3 className={`text-${card.titleSize ?? 'base'} font-bold tracking-wide leading-snug text-center`}>{card.title}</h3>
                                   {card.text && <p className={`text-${card.textSize ?? 'xs'} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`}>{card.text}</p>}
                                 </div>
                               </div>
@@ -1121,7 +1121,7 @@ export default function DealerPage() {
                     if (card.size === 'banner') {
                       return (
                         <div key={gi}>
-                          {card.title && <h2 className="text-xl font-bold mb-4 uppercase tracking-wide text-center">{card.title}</h2>}
+                          {card.title && <h2 className="text-2xl font-bold mb-6 pb-3 border-b-2 border-foreground/20 uppercase tracking-widest text-center">{card.title}</h2>}
                           <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '520px' }}>
                             {card.image && (
                               <div className="w-1/2 flex-shrink-0 relative">
@@ -1138,7 +1138,7 @@ export default function DealerPage() {
                     // lg
                     return (
                       <div key={gi}>
-                        {card.title && <h2 className="text-xl font-bold mb-4 uppercase tracking-wide text-center">{card.title}</h2>}
+                        {card.title && <h2 className="text-2xl font-bold mb-6 pb-3 border-b-2 border-foreground/20 uppercase tracking-widest text-center">{card.title}</h2>}
                         <div className="bg-card border border-border rounded-2xl p-5 flex items-start gap-4">
                           <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground">
                             {renderWhyIcon(card.icon, 'w-6 h-6')}
@@ -1157,7 +1157,7 @@ export default function DealerPage() {
             {/* Stats */}
             {stats && (
               <div>
-                <h2 className="text-xl font-bold mb-4 uppercase tracking-wide flex items-center justify-center gap-2">
+                <h2 className="text-2xl font-bold mb-6 pb-3 border-b-2 border-foreground/20 uppercase tracking-widest flex items-center justify-center gap-2">
                   <BarChart2 className="w-5 h-5" />Statistiques
                 </h2>
                 <div className="bg-card border border-border rounded-2xl p-6">
@@ -1460,7 +1460,7 @@ export default function DealerPage() {
         {/* ── Custom pages ── */}
         {(customPages as any[]).map(p => tab === p.slug && (
           <div key={p.id} className="max-w-none text-foreground">
-            <h2 className="text-xl font-bold mb-6 uppercase tracking-wide text-center">{p.title}</h2>
+            <h2 className="text-2xl font-bold mb-8 pb-3 border-b-2 border-foreground/20 uppercase tracking-widest text-center">{p.title}</h2>
             <InfoPageBlocks content={p.content ?? null} />
           </div>
         ))}
