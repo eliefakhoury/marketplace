@@ -2174,9 +2174,9 @@ function slugify(s: string) {
 // ── Info Page Block Editor ────────────────────────────────────────────────────
 
 type InfoBlock =
-  | { id: string; type: 'text';    title?: string; text: string; size?: string; titleBold?: boolean; titleCaps?: boolean }
-  | { id: string; type: 'card-sm'; icon?: string; title: string; text?: string; titleBold?: boolean; titleCaps?: boolean }
-  | { id: string; type: 'card-lg'; image?: string; title: string; text?: string; cta?: string; ctaUrl?: string; titleBold?: boolean; titleCaps?: boolean };
+  | { id: string; type: 'text';    title?: string; text: string; size?: string; titleBold?: boolean; titleCaps?: boolean; titleFont?: string; titleSize?: string }
+  | { id: string; type: 'card-sm'; icon?: string; title: string; text?: string; titleBold?: boolean; titleCaps?: boolean; titleFont?: string; titleSize?: string }
+  | { id: string; type: 'card-lg'; image?: string; title: string; text?: string; cta?: string; ctaUrl?: string; titleBold?: boolean; titleCaps?: boolean; titleFont?: string; titleSize?: string };
 
 function parseInfoBlocks(content: string | null): InfoBlock[] {
   if (!content) return [];
@@ -2267,9 +2267,9 @@ function InfoPageBlockEditor({
 
   const addBlock = (type: InfoBlock['type']) => {
     const id = mkId();
-    const b: InfoBlock = type === 'text' ? { id, type: 'text', text: '', titleBold: true, titleCaps: false }
-      : type === 'card-sm' ? { id, type: 'card-sm', title: '', icon: '⭐', titleBold: true, titleCaps: false }
-      : { id, type: 'card-lg', title: '', text: '', titleBold: true, titleCaps: false };
+    const b: InfoBlock = type === 'text' ? { id, type: 'text', text: '', titleBold: true, titleCaps: false, titleFont: '', titleSize: '' }
+      : type === 'card-sm' ? { id, type: 'card-sm', title: '', icon: '⭐', titleBold: true, titleCaps: false, titleFont: '', titleSize: '' }
+      : { id, type: 'card-lg', title: '', text: '', titleBold: true, titleCaps: false, titleFont: '', titleSize: '' };
     setBlocks(prev => [...prev, b]);
     setExpandedId(id);
   };
@@ -2336,12 +2336,30 @@ function InfoPageBlockEditor({
                         className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
                       <Input value={block.title || ''} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre (optionnel)" className="text-sm flex-1" autoCapitalize="sentences" />
                     </div>
+                    <div className="flex items-center gap-1 flex-wrap">
+                      <span className="text-[10px] text-muted-foreground w-7 shrink-0">Titre</span>
+                      {INFO_TEXT_SIZES.map(s => (
+                        <button key={s.value} type="button"
+                          onClick={() => updateBlock(block.id, { titleSize: s.value })}
+                          className={`${s.value === '' ? 'px-2' : 'w-7'} h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${((block as any).titleSize ?? '') === s.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                          {s.label}
+                        </button>
+                      ))}
+                      <span className="w-px h-3 bg-border mx-0.5 shrink-0" />
+                      <select value={(block as any).titleFont || ''} onChange={e => updateBlock(block.id, { titleFont: e.target.value })}
+                        className="h-5 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none">
+                        <option value="">Défaut</option>
+                        <option value="serif">Serif</option>
+                        <option value="monospace">Mono</option>
+                        <option value="cursive">Déco</option>
+                      </select>
+                    </div>
                     <Textarea value={block.text} onChange={e => updateBlock(block.id, { text: e.target.value })} placeholder="Contenu du paragraphe…" rows={4} className="text-sm" autoCapitalize="sentences" />
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground w-10">Taille</span>
+                      <span className="text-xs text-muted-foreground w-10">Corps</span>
                       {INFO_TEXT_SIZES.map(s => (
                         <button key={s.value} type="button" onClick={() => updateBlock(block.id, { size: s.value })}
-                          className={`${opt.value === '' ? 'px-2' : 'w-7'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(block.size ?? 'base') === s.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                          className={`${s.value === '' ? 'px-2' : 'w-7'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(block.size ?? '') === s.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                           {s.label}
                         </button>
                       ))}
@@ -2360,6 +2378,24 @@ function InfoPageBlockEditor({
                       <button type="button" title="Majuscules" onClick={() => updateBlock(block.id, { titleCaps: !(block as any).titleCaps })} 
                         className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
                       <Input value={block.title} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre de la carte" className="text-sm font-medium flex-1" autoCapitalize="sentences" />
+                    </div>
+                    <div className="flex items-center gap-1 flex-wrap">
+                      <span className="text-[10px] text-muted-foreground w-7 shrink-0">Titre</span>
+                      {INFO_TEXT_SIZES.map(s => (
+                        <button key={s.value} type="button"
+                          onClick={() => updateBlock(block.id, { titleSize: s.value })}
+                          className={`${s.value === '' ? 'px-2' : 'w-7'} h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${((block as any).titleSize ?? '') === s.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                          {s.label}
+                        </button>
+                      ))}
+                      <span className="w-px h-3 bg-border mx-0.5 shrink-0" />
+                      <select value={(block as any).titleFont || ''} onChange={e => updateBlock(block.id, { titleFont: e.target.value })}
+                        className="h-5 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none">
+                        <option value="">Défaut</option>
+                        <option value="serif">Serif</option>
+                        <option value="monospace">Mono</option>
+                        <option value="cursive">Déco</option>
+                      </select>
                     </div>
                     <Textarea value={block.text || ''} onChange={e => updateBlock(block.id, { text: e.target.value })} placeholder="Description (optionnel)" rows={2} className="text-sm" autoCapitalize="sentences" />
                   </>)}
@@ -2387,6 +2423,24 @@ function InfoPageBlockEditor({
                       <button type="button" title="Majuscules" onClick={() => updateBlock(block.id, { titleCaps: !(block as any).titleCaps })} 
                         className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
                       <Input value={block.title} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre de la carte" className="text-sm font-medium flex-1" autoCapitalize="sentences" />
+                    </div>
+                    <div className="flex items-center gap-1 flex-wrap">
+                      <span className="text-[10px] text-muted-foreground w-7 shrink-0">Titre</span>
+                      {INFO_TEXT_SIZES.map(s => (
+                        <button key={s.value} type="button"
+                          onClick={() => updateBlock(block.id, { titleSize: s.value })}
+                          className={`${s.value === '' ? 'px-2' : 'w-7'} h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${((block as any).titleSize ?? '') === s.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                          {s.label}
+                        </button>
+                      ))}
+                      <span className="w-px h-3 bg-border mx-0.5 shrink-0" />
+                      <select value={(block as any).titleFont || ''} onChange={e => updateBlock(block.id, { titleFont: e.target.value })}
+                        className="h-5 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none">
+                        <option value="">Défaut</option>
+                        <option value="serif">Serif</option>
+                        <option value="monospace">Mono</option>
+                        <option value="cursive">Déco</option>
+                      </select>
                     </div>
                     <Textarea value={block.text || ''} onChange={e => updateBlock(block.id, { text: e.target.value })} placeholder="Texte de description…" rows={3} className="text-sm" autoCapitalize="sentences" />
                     <div className="grid grid-cols-2 gap-2">

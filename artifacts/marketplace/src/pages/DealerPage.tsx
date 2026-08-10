@@ -73,7 +73,7 @@ function InfoPageBlocks({ content }: { content: string | null }) {
                     {b.icon || '⭐'}
                   </div>
                   <div className="min-w-0">
-                    <p className={`text-sm ${b.titleBold !== false ? 'font-semibold' : 'font-normal'} ${b.titleCaps ? 'uppercase tracking-wide text-xs' : ''}`}>{b.title}</p>
+                    <p className={`${b.titleSize ? `text-${b.titleSize}` : 'text-sm'} ${b.titleBold !== false ? 'font-semibold' : 'font-normal'} ${b.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: b.titleFont || undefined }}>{b.title}</p>
                     {b.text && <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{b.text}</p>}
                   </div>
                 </div>
@@ -88,7 +88,7 @@ function InfoPageBlocks({ content }: { content: string | null }) {
           const body    = block.title ? block.text : null;
           return (
             <div key={block.id}>
-              {heading && <h3 className={`text-lg tracking-wide mb-3 text-center ${(block as any).titleBold !== false ? 'font-bold' : 'font-normal'} ${(block as any).titleCaps ? 'uppercase' : ''}`}>{heading}</h3>}
+              {heading && <h3 className={`${(block as any).titleSize ? `text-${(block as any).titleSize}` : 'text-lg'} tracking-wide mb-3 text-center ${(block as any).titleBold !== false ? 'font-bold' : 'font-normal'} ${(block as any).titleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (block as any).titleFont || undefined }}>{heading}</h3>}
               {body && (
                 <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap"
                   style={{ fontSize: INFO_TEXT_SIZE_MAP[block.size ?? ''] || undefined }}>
@@ -107,7 +107,7 @@ function InfoPageBlocks({ content }: { content: string | null }) {
                 </div>
               )}
               <div className="p-5 flex flex-col justify-center gap-2">
-                {block.title && <h3 className={`text-lg tracking-wide mb-1 text-center ${(block as any).titleBold !== false ? 'font-bold' : 'font-normal'} ${(block as any).titleCaps ? 'uppercase' : ''}`}>{block.title}</h3>}
+                {block.title && <h3 className={`${(block as any).titleSize ? `text-${(block as any).titleSize}` : 'text-lg'} tracking-wide mb-1 text-center ${(block as any).titleBold !== false ? 'font-bold' : 'font-normal'} ${(block as any).titleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (block as any).titleFont || undefined }}>{block.title}</h3>}
                 {block.text && <p className="text-sm text-muted-foreground leading-relaxed">{block.text}</p>}
                 {(block as any).cta && (block as any).ctaUrl && (
                   <a href={(block as any).ctaUrl} target="_blank" rel="noopener noreferrer"
