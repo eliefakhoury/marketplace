@@ -2606,7 +2606,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; title: string; text: string; size: 'sm' | 'lg' | 'banner'; titleSize: string; textSize: string; image: string };
+  type InfoCard = { _id: number; icon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner'; titleSize: string; textSize: string; image: string };
   const INFO_FONT_SIZES = [
     { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
@@ -2616,7 +2616,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [infoCardsTitle, setInfoCardsTitle] = useState<string>(currentDispOpts.infoCardsTitle ?? '');
   const [infoCards, setInfoCards] = useState<InfoCard[]>(
     (currentDispOpts.infoCards ?? []).map((x: any, i: number) => ({
-      _id: i, icon: x.icon ?? 'Star', title: x.title ?? '', text: x.text ?? '', size: x.size ?? 'lg',
+      _id: i, icon: x.icon ?? 'Star', title: x.title ?? '', subtitle: x.subtitle ?? '', text: x.text ?? '', size: x.size ?? 'lg',
       titleSize: x.titleSize ?? 'base', textSize: x.textSize ?? 'sm', image: x.image ?? '',
     }))
   );
@@ -2672,7 +2672,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     }
   };
   const addInfoCard = () => {
-    setInfoCards(prev => [...prev, { _id: nextInfoId.current++, icon: 'Star', title: '', text: '', size: 'lg', titleSize: 'base', textSize: 'sm', image: '' }]);
+    setInfoCards(prev => [...prev, { _id: nextInfoId.current++, icon: 'Star', title: '', subtitle: '', text: '', size: 'lg', titleSize: 'base', textSize: 'sm', image: '' }]);
   };
   const updateInfoCard = (id: number, field: keyof Omit<InfoCard, '_id'>, value: string) =>
     setInfoCards(prev => prev.map(x => x._id === id ? { ...x, [field]: value } : x));
@@ -3582,8 +3582,23 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                             </div>
                           )}
                           <div className="flex-1 min-w-0 space-y-1.5">
-                            <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
-                              placeholder="Titre (ex : 10 ans d'expérience)" className="text-sm h-8" />
+                            {card.size !== 'sm' ? (
+                              <div className="space-y-1.5">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
+                                  <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
+                                    placeholder="Titre principal" className="text-sm h-8 flex-1" />
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                                  <Input value={card.subtitle} onChange={e => updateInfoCard(card._id, 'subtitle', e.target.value)}
+                                    placeholder="Sous-titre (optionnel)" className="text-sm h-8 flex-1" />
+                                </div>
+                              </div>
+                            ) : (
+                              <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
+                                placeholder="Titre (ex : 10 ans d'expérience)" className="text-sm h-8" />
+                            )}
                             {(() => {
                               const maxLen = card.size === 'sm' ? 80 : card.size === 'lg' ? 200 : 400;
                               const len = card.text?.length ?? 0;
