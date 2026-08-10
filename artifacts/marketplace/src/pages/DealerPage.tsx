@@ -2088,7 +2088,7 @@ export default function DealerPage() {
 
       {/* ── Storefront footer ── */}
       {(() => {
-        const footerBg  = brandPrimary ?? '#0f172a';
+        const footerBg  = (disp.footerColor as string | undefined) ?? brandPrimary ?? '#0f172a';
         const logoUrl   = d.logoUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(d.name)}&background=ffffff&color=000000&size=200`;
         const year      = new Date().getFullYear();
         return (

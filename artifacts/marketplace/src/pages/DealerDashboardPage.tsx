@@ -1817,6 +1817,80 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
   );
 }
 
+const FOOTER_COLOR_PRESETS = [
+  '#0f172a', '#1e293b', '#111827', '#1c1917',
+  '#14532d', '#1e3a5f', '#3b0764', '#7f1d1d',
+  '#ffffff', '#f1f5f9',
+];
+
+function FooterColorPicker({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
+  const init = (() => { try { return displayOptions ? JSON.parse(displayOptions).footerColor ?? '#0f172a' : '#0f172a'; } catch { return '#0f172a'; } })();
+  const [color,  setColor]  = useState<string>(init);
+  const [saving, setSaving] = useState(false);
+  const { toast } = useToast();
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    try { const c = displayOptions ? JSON.parse(displayOptions).footerColor : undefined; if (c) setColor(c); } catch {}
+  }, [displayOptions]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const cur = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+      await customFetch(`/api/dealers/${dealerId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, footerColor: color }) }),
+      });
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+      toast({ title: 'Couleur du pied de page enregistrée ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
+      <div>
+        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Couleur rapide</p>
+        <div className="flex flex-wrap gap-2">
+          {FOOTER_COLOR_PRESETS.map(c => (
+            <button key={c} type="button" onClick={() => setColor(c)} title={c}
+              className={`w-8 h-8 rounded-lg border-2 transition-all focus:outline-none ${color === c ? 'border-foreground scale-110 shadow-md' : 'border-border hover:scale-105'}`}
+              style={{ backgroundColor: c }} />
+          ))}
+        </div>
+      </div>
+      <div>
+        <p className="text-sm font-semibold mb-2">Couleur personnalisée</p>
+        <div className="flex items-center gap-2">
+          <input type="color" value={color} onChange={e => setColor(e.target.value)}
+            className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
+          <input type="text" value={color} onChange={e => setColor(e.target.value)}
+            className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
+        </div>
+      </div>
+      {/* Preview */}
+      <div className="rounded-xl overflow-hidden border border-border text-xs" style={{ backgroundColor: color }}>
+        <div className="px-4 py-3 flex gap-6 text-white/70">
+          <span className="font-bold text-white">Nom du concessionnaire</span>
+          <span>Navigation</span>
+          <span>Contact</span>
+        </div>
+        <div className="px-4 py-2 flex justify-between text-white/40" style={{ backgroundColor: 'rgba(0,0,0,0.25)' }}>
+          <span>© 2026 Nom du concessionnaire</span>
+          <span>Propulsé par AutoMoto</span>
+        </div>
+      </div>
+      <button onClick={handleSave} disabled={saving}
+        className="flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-xl bg-accent text-accent-foreground hover:opacity-90 disabled:opacity-50 transition-opacity">
+        {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+        Enregistrer la couleur
+      </button>
+    </div>
+  );
+}
+
 function AccentColorPicker({ dealerId, primaryColor }: { dealerId: number; primaryColor?: string | null }) {
   const [color,   setColor]   = useState<string>(primaryColor ?? '#2563EB');
   const [saving,  setSaving]  = useState(false);
@@ -5281,6 +5355,14 @@ export default function DealerDashboardPage() {
                 </h2>
                 <p className="text-sm text-muted-foreground mb-3">Couleur utilisée pour les onglets actifs, badges et éléments de navigation de votre vitrine.</p>
                 {dealerId && <AccentColorPicker dealerId={dealerId} primaryColor={(d as any)?.primaryColor} />}
+              </div>
+
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-muted-foreground" />Couleur du pied de page
+                </h2>
+                <p className="text-sm text-muted-foreground mb-3">Couleur de fond du footer sur votre vitrine.</p>
+                {dealerId && <FooterColorPicker dealerId={dealerId} displayOptions={d?.displayOptions} />}
               </div>
 
               <div>
