@@ -993,14 +993,13 @@ export default function DealerPage() {
 
         {/* À propos */}
         {tab === 'apropos' && (
-          <div className="space-y-6">
-            {/* Single unified card — one section per content block */}
+          <div className="space-y-8">
             {(() => {
-              const hasDesc    = !!(disp.showDescription && d.description);
-              const hasVideo   = !!(disp.promoVideoUrl && disp.showPromoVideo !== false);
-              const hasCards   = !!(disp.infoCards && (disp.infoCards as any[]).length > 0);
-              if (!hasDesc && !hasVideo && !hasCards) return null;
-              // Build ordered groups: consecutive sm cards collapse into a grid; lg/banner render individually
+              const hasDesc  = !!(disp.showDescription && d.description);
+              const hasVideo = !!(disp.promoVideoUrl && disp.showPromoVideo !== false);
+              const hasCards = !!(disp.infoCards && (disp.infoCards as any[]).length > 0);
+
+              // Build card groups: consecutive sm → grid, lg/banner → individual
               const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'single'; card: any }> = [];
               if (hasCards) {
                 let ci = 0;
@@ -1015,102 +1014,81 @@ export default function DealerPage() {
                   }
                 }
               }
+
+              // Shared YouTube embed helper
+              const getYtEmbed = (rawUrl: string) => {
+                try {
+                  const u = new URL(rawUrl);
+                  if ((u.hostname === 'www.youtube.com' || u.hostname === 'youtube.com') && u.pathname === '/watch') {
+                    const id = u.searchParams.get('v'); if (id) return `https://www.youtube.com/embed/${id}`;
+                  }
+                  if (u.hostname === 'youtu.be') {
+                    const id = u.pathname.slice(1).split('?')[0]; if (id) return `https://www.youtube.com/embed/${id}`;
+                  }
+                  if ((u.hostname === 'www.youtube.com' || u.hostname === 'youtube.com') && u.pathname.startsWith('/embed/')) return rawUrl;
+                } catch {}
+                return null;
+              };
+
               return (
                 <>
-                  {/* À propos + promo video — integrated when both exist, solo otherwise */}
-                  {(hasDesc || hasVideo) && (() => {
-                    const rawUrl = hasVideo ? disp.promoVideoUrl as string : '';
-                    const ytEmbed = (() => {
-                      if (!rawUrl) return null;
-                      try {
-                        const u = new URL(rawUrl);
-                        if ((u.hostname === 'www.youtube.com' || u.hostname === 'youtube.com') && u.pathname === '/watch') {
-                          const id = u.searchParams.get('v');
-                          if (id) return `https://www.youtube.com/embed/${id}`;
-                        }
-                        if (u.hostname === 'youtu.be') {
-                          const id = u.pathname.slice(1).split('?')[0];
-                          if (id) return `https://www.youtube.com/embed/${id}`;
-                        }
-                        if ((u.hostname === 'www.youtube.com' || u.hostname === 'youtube.com') && u.pathname.startsWith('/embed/')) {
-                          return rawUrl;
-                        }
-                      } catch {}
-                      return null;
-                    })();
-
-                    const videoBlock = hasVideo ? (
-                      <div className={hasDesc ? 'w-full sm:w-1/2 flex-shrink-0' : 'w-full sm:w-1/2'}>
-                        {!hasDesc && (
-                          <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
-                            <Play className="w-4 h-4" />Vidéo de présentation
-                          </h2>
-                        )}
-                        {ytEmbed ? (
-                          <div className="relative w-full rounded-xl overflow-hidden" style={{ paddingBottom: '56.25%' }}>
-                            <iframe
-                              src={ytEmbed}
-                              title="Vidéo de présentation"
+                  {/* ── Description ── */}
+                  {hasDesc && (() => {
+                    const rawUrl   = hasVideo ? disp.promoVideoUrl as string : '';
+                    const ytEmbed  = hasVideo ? getYtEmbed(rawUrl) : null;
+                    const videoEl  = hasVideo ? (
+                      ytEmbed
+                        ? <div className="relative w-full rounded-xl overflow-hidden" style={{ paddingBottom: '56.25%' }}>
+                            <iframe src={ytEmbed} title="Vidéo de présentation"
                               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                              allowFullScreen
-                              className="absolute inset-0 w-full h-full border-0"
-                            />
+                              allowFullScreen className="absolute inset-0 w-full h-full border-0" />
                           </div>
-                        ) : (
-                          <video
-                            src={rawUrl}
-                            poster={disp.promoVideoThumbnail as string | undefined || undefined}
-                            controls
-                            className="w-full rounded-xl"
-                            style={{ maxHeight: '320px', background: '#000' }}
-                          />
-                        )}
-                      </div>
+                        : <video src={rawUrl} poster={disp.promoVideoThumbnail as string | undefined || undefined}
+                            controls className="w-full rounded-xl" style={{ maxHeight: '320px', background: '#000' }} />
                     ) : null;
-
-                    // Both present → side-by-side in one card
-                    if (hasDesc && hasVideo) {
-                      return (
-                        <div className="bg-card border border-border rounded-2xl p-6">
-                          <div className="flex flex-col sm:flex-row gap-6 items-center">
-                            <div className="flex-1 min-w-0">
-                              <h2 className={`text-${disp.descriptionTitleSize ?? 'sm'} font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2`}>
-                                <FileText className="w-4 h-4" />{disp.descriptionTitle ?? 'À propos'}
-                              </h2>
-                              <p className={`text-${disp.descriptionSize ?? 'base'} text-gray-700 leading-relaxed`}>{d.description}</p>
-                            </div>
-                            {videoBlock}
-                          </div>
-                        </div>
-                      );
-                    }
-
-                    // Only description
-                    if (hasDesc) {
-                      return (
-                        <div className="bg-card border border-border rounded-2xl p-6">
-                          <h2 className={`text-${disp.descriptionTitleSize ?? 'sm'} font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2`}>
-                            <FileText className="w-4 h-4" />{disp.descriptionTitle ?? 'À propos'}
-                          </h2>
-                          <p className={`text-${disp.descriptionSize ?? 'base'} text-gray-700 leading-relaxed`}>{d.description}</p>
-                        </div>
-                      );
-                    }
-
-                    // Only video
                     return (
-                      <div className="w-full sm:w-1/2">
-                        <div className="bg-card border border-border rounded-2xl overflow-hidden">
-                          <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide px-5 pt-4 pb-3 flex items-center gap-2">
-                            <Play className="w-4 h-4" />Vidéo de présentation
-                          </h2>
-                          {videoBlock}
+                      <div>
+                        <h2 className="text-xl font-bold mb-4 uppercase tracking-wide flex items-center gap-2">
+                          <FileText className="w-5 h-5" />{disp.descriptionTitle ?? 'À propos'}
+                        </h2>
+                        <div className="bg-card border border-border rounded-2xl p-6">
+                          {hasVideo
+                            ? <div className="flex flex-col sm:flex-row gap-6 items-center">
+                                <p className={`flex-1 text-${disp.descriptionSize ?? 'base'} text-gray-700 leading-relaxed`}>{d.description}</p>
+                                <div className="w-full sm:w-1/2 flex-shrink-0">{videoEl}</div>
+                              </div>
+                            : <p className={`text-${disp.descriptionSize ?? 'base'} text-gray-700 leading-relaxed`}>{d.description}</p>
+                          }
                         </div>
                       </div>
                     );
                   })()}
 
-                  {/* Info cards — each group is its own standalone card */}
+                  {/* ── Video only (no description) ── */}
+                  {!hasDesc && hasVideo && (() => {
+                    const rawUrl  = disp.promoVideoUrl as string;
+                    const ytEmbed = getYtEmbed(rawUrl);
+                    return (
+                      <div>
+                        <h2 className="text-xl font-bold mb-4 uppercase tracking-wide flex items-center gap-2">
+                          <Play className="w-5 h-5" />Vidéo de présentation
+                        </h2>
+                        <div className="bg-card border border-border rounded-2xl overflow-hidden sm:w-1/2">
+                          {ytEmbed
+                            ? <div className="relative w-full" style={{ paddingBottom: '56.25%' }}>
+                                <iframe src={ytEmbed} title="Vidéo de présentation"
+                                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                  allowFullScreen className="absolute inset-0 w-full h-full border-0" />
+                              </div>
+                            : <video src={rawUrl} poster={disp.promoVideoThumbnail as string | undefined || undefined}
+                                controls className="w-full" style={{ maxHeight: '320px', background: '#000' }} />
+                          }
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* ── Info cards ── */}
                   {hasCards && cardGroups.map((grp, gi) => {
                     if (grp.kind === 'sm-grid') {
                       return (
@@ -1121,7 +1099,7 @@ export default function DealerPage() {
                                 {renderWhyIcon(card.icon, 'w-4 h-4')}
                               </div>
                               <div className="min-w-0">
-                                <p className={`text-${card.titleSize ?? 'sm'} font-semibold leading-snug`}>{card.title}</p>
+                                <h3 className={`text-${card.titleSize ?? 'sm'} font-semibold leading-snug`}>{card.title}</h3>
                                 {card.text && <p className={`text-${card.textSize ?? 'xs'} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`}>{card.text}</p>}
                               </div>
                             </div>
@@ -1132,28 +1110,32 @@ export default function DealerPage() {
                     const card = grp.card;
                     if (card.size === 'banner') {
                       return (
-                        <div key={gi} className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '520px' }}>
-                          {card.image && (
-                            <div className="w-1/2 flex-shrink-0 relative">
-                              <img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                        <div key={gi}>
+                          {card.title && <h2 className="text-xl font-bold mb-4 uppercase tracking-wide">{card.title}</h2>}
+                          <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '520px' }}>
+                            {card.image && (
+                              <div className="w-1/2 flex-shrink-0 relative">
+                                <img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                              </div>
+                            )}
+                            <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
+                              {card.text && <p className={`text-${card.textSize ?? 'sm'} text-muted-foreground leading-relaxed`}>{card.text}</p>}
                             </div>
-                          )}
-                          <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
-                            <p className={`text-${card.titleSize ?? 'lg'} font-semibold leading-snug`}>{card.title}</p>
-                            {card.text && <p className={`text-${card.textSize ?? 'sm'} text-muted-foreground mt-2 leading-relaxed`}>{card.text}</p>}
                           </div>
                         </div>
                       );
                     }
                     // lg
                     return (
-                      <div key={gi} className="bg-card border border-border rounded-2xl p-5 flex items-start gap-4">
-                        <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground">
-                          {renderWhyIcon(card.icon, 'w-6 h-6')}
-                        </div>
-                        <div>
-                          <p className={`text-${card.titleSize ?? 'base'} font-semibold`}>{card.title}</p>
-                          {card.text && <p className={`text-${card.textSize ?? 'sm'} text-muted-foreground mt-1 leading-relaxed`}>{card.text}</p>}
+                      <div key={gi}>
+                        {card.title && <h2 className="text-xl font-bold mb-4 uppercase tracking-wide">{card.title}</h2>}
+                        <div className="bg-card border border-border rounded-2xl p-5 flex items-start gap-4">
+                          <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 text-muted-foreground">
+                            {renderWhyIcon(card.icon, 'w-6 h-6')}
+                          </div>
+                          <div>
+                            {card.text && <p className={`text-${card.textSize ?? 'sm'} text-muted-foreground leading-relaxed`}>{card.text}</p>}
+                          </div>
                         </div>
                       </div>
                     );
@@ -1164,25 +1146,27 @@ export default function DealerPage() {
 
             {/* Stats */}
             {stats && (
-              <div className="bg-card border border-border rounded-2xl p-6">
-                <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-4 flex items-center gap-2">
-                  <BarChart2 className="w-4 h-4" />Statistiques
+              <div>
+                <h2 className="text-xl font-bold mb-4 uppercase tracking-wide flex items-center gap-2">
+                  <BarChart2 className="w-5 h-5" />Statistiques
                 </h2>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                  <div>
-                    <p className="text-2xl font-bold text-green-600">{liveCount}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">Annonces actives</p>
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold text-purple-600">{totalViews.toLocaleString('fr-FR')}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">Vues totales</p>
-                  </div>
-                  {(stats as any).totalListings > 0 && (
+                <div className="bg-card border border-border rounded-2xl p-6">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                     <div>
-                      <p className="text-2xl font-bold text-blue-600">{(stats as any).totalListings}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Total annonces</p>
+                      <p className="text-2xl font-bold text-green-600">{liveCount}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Annonces actives</p>
                     </div>
-                  )}
+                    <div>
+                      <p className="text-2xl font-bold text-purple-600">{totalViews.toLocaleString('fr-FR')}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Vues totales</p>
+                    </div>
+                    {(stats as any).totalListings > 0 && (
+                      <div>
+                        <p className="text-2xl font-bold text-blue-600">{(stats as any).totalListings}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">Total annonces</p>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
