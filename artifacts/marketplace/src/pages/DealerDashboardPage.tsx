@@ -2174,9 +2174,9 @@ function slugify(s: string) {
 // ── Info Page Block Editor ────────────────────────────────────────────────────
 
 type InfoBlock =
-  | { id: string; type: 'text';    title?: string; text: string; size?: string }
-  | { id: string; type: 'card-sm'; icon?: string; title: string; text?: string }
-  | { id: string; type: 'card-lg'; image?: string; title: string; text?: string; cta?: string; ctaUrl?: string };
+  | { id: string; type: 'text';    title?: string; text: string; size?: string; titleBold?: boolean; titleCaps?: boolean }
+  | { id: string; type: 'card-sm'; icon?: string; title: string; text?: string; titleBold?: boolean; titleCaps?: boolean }
+  | { id: string; type: 'card-lg'; image?: string; title: string; text?: string; cta?: string; ctaUrl?: string; titleBold?: boolean; titleCaps?: boolean };
 
 function parseInfoBlocks(content: string | null): InfoBlock[] {
   if (!content) return [];
@@ -2267,9 +2267,9 @@ function InfoPageBlockEditor({
 
   const addBlock = (type: InfoBlock['type']) => {
     const id = mkId();
-    const b: InfoBlock = type === 'text' ? { id, type: 'text', text: '' }
-      : type === 'card-sm' ? { id, type: 'card-sm', title: '', icon: '⭐' }
-      : { id, type: 'card-lg', title: '', text: '' };
+    const b: InfoBlock = type === 'text' ? { id, type: 'text', text: '', titleBold: true, titleCaps: false }
+      : type === 'card-sm' ? { id, type: 'card-sm', title: '', icon: '⭐', titleBold: true, titleCaps: false }
+      : { id, type: 'card-lg', title: '', text: '', titleBold: true, titleCaps: false };
     setBlocks(prev => [...prev, b]);
     setExpandedId(id);
   };
@@ -2328,7 +2328,14 @@ function InfoPageBlockEditor({
               {open && (
                 <div className="border-t border-border px-3 py-3 space-y-2.5 bg-muted/30">
                   {block.type === 'text' && (<>
-                    <Input value={block.title || ''} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre (optionnel)" className="text-sm" autoCapitalize="sentences" />
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                      <button type="button" title="Gras" onClick={() => updateBlock(block.id, { titleBold: (block as any).titleBold === false ? true : false })} 
+                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                      <button type="button" title="Majuscules" onClick={() => updateBlock(block.id, { titleCaps: !(block as any).titleCaps })} 
+                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                      <Input value={block.title || ''} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre (optionnel)" className="text-sm flex-1" autoCapitalize="sentences" />
+                    </div>
                     <Textarea value={block.text} onChange={e => updateBlock(block.id, { text: e.target.value })} placeholder="Contenu du paragraphe…" rows={4} className="text-sm" autoCapitalize="sentences" />
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-muted-foreground w-10">Taille</span>
@@ -2346,7 +2353,14 @@ function InfoPageBlockEditor({
                       <Input value={block.icon || ''} onChange={e => updateBlock(block.id, { icon: e.target.value })} placeholder="Emoji (ex : ⭐ 🚗 ✅)" className="text-sm w-48" />
                       <span className="text-2xl leading-none">{block.icon || '⭐'}</span>
                     </div>
-                    <Input value={block.title} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre de la carte" className="text-sm font-medium" autoCapitalize="sentences" />
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                      <button type="button" title="Gras" onClick={() => updateBlock(block.id, { titleBold: (block as any).titleBold === false ? true : false })} 
+                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                      <button type="button" title="Majuscules" onClick={() => updateBlock(block.id, { titleCaps: !(block as any).titleCaps })} 
+                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                      <Input value={block.title} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre de la carte" className="text-sm font-medium flex-1" autoCapitalize="sentences" />
+                    </div>
                     <Textarea value={block.text || ''} onChange={e => updateBlock(block.id, { text: e.target.value })} placeholder="Description (optionnel)" rows={2} className="text-sm" autoCapitalize="sentences" />
                   </>)}
 
@@ -2366,7 +2380,14 @@ function InfoPageBlockEditor({
                         </button>
                       )}
                     </div>
-                    <Input value={block.title} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre de la carte" className="text-sm font-medium" autoCapitalize="sentences" />
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                      <button type="button" title="Gras" onClick={() => updateBlock(block.id, { titleBold: (block as any).titleBold === false ? true : false })} 
+                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                      <button type="button" title="Majuscules" onClick={() => updateBlock(block.id, { titleCaps: !(block as any).titleCaps })} 
+                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${(block as any).titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                      <Input value={block.title} onChange={e => updateBlock(block.id, { title: e.target.value })} placeholder="Titre de la carte" className="text-sm font-medium flex-1" autoCapitalize="sentences" />
+                    </div>
                     <Textarea value={block.text || ''} onChange={e => updateBlock(block.id, { text: e.target.value })} placeholder="Texte de description…" rows={3} className="text-sm" autoCapitalize="sentences" />
                     <div className="grid grid-cols-2 gap-2">
                       <Input value={(block as any).cta || ''} onChange={e => updateBlock(block.id, { cta: e.target.value })} placeholder="Texte du bouton (optionnel)" className="text-sm" autoCapitalize="sentences" />
