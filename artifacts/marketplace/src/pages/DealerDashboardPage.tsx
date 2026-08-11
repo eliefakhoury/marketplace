@@ -1303,11 +1303,13 @@ function AdminReviewsManager({ dealerId }: { dealerId: number }) {
 
 // ── CTA Button Editor ─────────────────────────────────────────────────────────
 
-const CTA_SHAPES: { id: string; label: string; radius: string }[] = [
-  { id: 'rounded', label: 'Arrondi',  radius: '8px'   },
-  { id: 'pill',    label: 'Pilule',   radius: '999px'  },
-  { id: 'square',  label: 'Carré',    radius: '0px'    },
-];
+const CTA_SHAPES = [
+  { id: 'rounded',      label: 'Arrondi',   kind: 'solid',  radius: '8px'    },
+  { id: 'pill',         label: 'Pilule',    kind: 'solid',  radius: '999px'  },
+  { id: 'square',       label: 'Carré',     kind: 'solid',  radius: '0px'    },
+  { id: 'text-arrow',   label: 'Texte →',   kind: 'ghost',  radius: '0px'    },
+  { id: 'arrow-modern', label: 'Moderne ↗', kind: 'modern', radius: '999px'  },
+] as const;
 
 function CtaEditor({
   dealerId, ctaEnabled: initEnabled, ctaText: initText, ctaUrl: initUrl,
@@ -1500,22 +1502,29 @@ function CtaEditor({
             </div>
             <div>
               <p className="text-xs text-muted-foreground font-medium mb-1.5">Forme</p>
-              <div className="flex gap-2">
-                {CTA_SHAPES.map(s => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => setShape(s.id)}
-                    className={`px-3 py-1.5 text-xs font-medium border transition-colors focus:outline-none ${
-                      shape === s.id
-                        ? 'bg-foreground text-background border-foreground'
-                        : 'border-border text-muted-foreground hover:border-foreground/40'
-                    }`}
-                    style={{ borderRadius: s.radius }}
-                  >
-                    {s.label}
-                  </button>
-                ))}
+              <div className="flex flex-wrap gap-2">
+                {CTA_SHAPES.map(s => {
+                  const active = shape === s.id;
+                  if (s.kind === 'ghost') return (
+                    <button key={s.id} type="button" onClick={() => setShape(s.id)}
+                      className={`px-3 py-1.5 text-xs font-medium border-b-2 transition-colors focus:outline-none ${active ? 'border-accent text-accent' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
+                      Texte <span className="ml-0.5">→</span>
+                    </button>
+                  );
+                  if (s.kind === 'modern') return (
+                    <button key={s.id} type="button" onClick={() => setShape(s.id)}
+                      className={`px-3 py-1.5 text-xs font-medium border-2 rounded-full flex items-center gap-1 transition-colors focus:outline-none ${active ? 'border-accent text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+                      Moderne <span className="w-3 h-3 rounded-full border border-current inline-flex items-center justify-center" style={{ fontSize: '8px' }}>↗</span>
+                    </button>
+                  );
+                  return (
+                    <button key={s.id} type="button" onClick={() => setShape(s.id)}
+                      className={`px-3 py-1.5 text-xs font-medium border transition-colors focus:outline-none ${active ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40'}`}
+                      style={{ borderRadius: s.radius }}>
+                      {s.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -1534,18 +1543,30 @@ function CtaEditor({
           </div>
 
           {/* Live preview */}
-          {text && (
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Aperçu :</span>
-              <span
-                className={`inline-flex items-center gap-1.5 font-semibold text-white ${size === 'sm' ? 'px-3 py-1.5 text-xs' : size === 'lg' ? 'px-6 py-3 text-base' : 'px-4 py-1.5 text-sm'}`}
-                style={{ backgroundColor: color, borderRadius: previewRadius }}
-              >
-                {text}
-                <ExternalLink className="w-3.5 h-3.5" />
-              </span>
-            </div>
-          )}
+          {text && (() => {
+            const shapeKind = CTA_SHAPES.find(s => s.id === shape)?.kind ?? 'solid';
+            const szCls = size === 'sm' ? 'px-3 py-1.5 text-xs' : size === 'lg' ? 'px-6 py-3 text-base' : 'px-4 py-1.5 text-sm';
+            return (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">Aperçu :</span>
+                {shapeKind === 'ghost' ? (
+                  <span style={{ color }} className={`${szCls} font-semibold flex items-center gap-1.5`}>
+                    {text} <span>→</span>
+                  </span>
+                ) : shapeKind === 'modern' ? (
+                  <span style={{ color, borderColor: color, borderRadius: '9999px' }} className={`${szCls} font-semibold border-2 bg-transparent inline-flex items-center gap-1.5`}>
+                    {text}
+                    <span className="w-4 h-4 rounded-full border border-current inline-flex items-center justify-center text-[10px]">↗</span>
+                  </span>
+                ) : (
+                  <span style={{ backgroundColor: color, borderRadius: previewRadius }} className={`${szCls} font-semibold text-white inline-flex items-center gap-1.5`}>
+                    {text}
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </span>
+                )}
+              </div>
+            );
+          })()}
         </div>
       )}
 

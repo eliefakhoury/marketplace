@@ -337,7 +337,9 @@ function ctaSizeCls(size?: string | null) {
 }
 
 function ctaRadius(shape?: string | null) {
-  return shape === 'pill' ? '999px' : shape === 'square' ? '0px' : '8px';
+  if (shape === 'pill' || shape === 'arrow-modern') return '999px';
+  if (shape === 'square') return '0px';
+  return '8px';
 }
 
 function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, compact, compactBannerUrl }: { photos: string[]; heroText?: string | null; cta?: CtaProps; coverDisplayMode?: string; coverDarken?: number; compact?: boolean; compactBannerUrl?: string | null }) {
@@ -385,18 +387,34 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
                 {firstCfg.text2}
               </span>
             )}
-            {showCta && (
-              <a
-                href={cta!.url!}
-                target={/^https?:\/\//.test(cta!.url!) ? '_blank' : undefined}
-                rel={/^https?:\/\//.test(cta!.url!) ? 'noopener noreferrer' : undefined}
-                className={`inline-flex items-center gap-1.5 font-semibold text-white transition-opacity hover:opacity-90 ${ctaSizeCls(cta!.size)}`}
-                style={{ backgroundColor: cta!.color || '#f59e0b', borderRadius: ctaRadius(cta!.shape), marginTop: firstCfg ? '1em' : undefined, display: 'inline-flex' }}
-              >
-                {cta!.text}
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
+            {showCta && (() => {
+              const col = cta!.color || '#f59e0b';
+              const mt = firstCfg ? '1em' : undefined;
+              const tgt = /^https?:\/\//.test(cta!.url!) ? '_blank' : undefined;
+              const rel = tgt ? 'noopener noreferrer' : undefined;
+              const sz = ctaSizeCls(cta!.size);
+              if (cta!.shape === 'text-arrow') return (
+                <a href={cta!.url!} target={tgt} rel={rel} style={{ color: col, marginTop: mt }}
+                  className={`${sz} font-semibold flex items-center gap-1.5 bg-transparent hover:opacity-80 transition-opacity`}>
+                  {cta!.text} <span>→</span>
+                </a>
+              );
+              if (cta!.shape === 'arrow-modern') return (
+                <a href={cta!.url!} target={tgt} rel={rel} style={{ color: col, borderColor: col, borderRadius: '9999px', marginTop: mt }}
+                  className={`${sz} font-semibold border-2 bg-transparent inline-flex items-center gap-1.5 hover:opacity-80 transition-opacity`}>
+                  {cta!.text}
+                  <span className="w-4 h-4 rounded-full border border-current inline-flex items-center justify-center text-[10px]">↗</span>
+                </a>
+              );
+              return (
+                <a href={cta!.url!} target={tgt} rel={rel}
+                  className={`inline-flex items-center gap-1.5 font-semibold text-white transition-opacity hover:opacity-90 ${sz}`}
+                  style={{ backgroundColor: col, borderRadius: ctaRadius(cta!.shape), marginTop: mt }}>
+                  {cta!.text}
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              );
+            })()}
           </div>
         )}
       </div>
@@ -444,18 +462,34 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
                 {cfg.text2}
               </span>
             )}
-            {showCta && idx === (cta!.slideIndex ?? 0) && (
-              <a
-                href={cta!.url!}
-                target={/^https?:\/\//.test(cta!.url!) ? '_blank' : undefined}
-                rel={/^https?:\/\//.test(cta!.url!) ? 'noopener noreferrer' : undefined}
-                className={`pointer-events-auto inline-flex items-center gap-1.5 font-semibold text-white transition-opacity hover:opacity-90 ${ctaSizeCls(cta!.size)}`}
-                style={{ backgroundColor: cta!.color || '#f59e0b', borderRadius: ctaRadius(cta!.shape), marginTop: cfg?.text ? '1em' : undefined, display: 'inline-flex' }}
-              >
-                {cta!.text}
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
+            {showCta && idx === (cta!.slideIndex ?? 0) && (() => {
+              const col = cta!.color || '#f59e0b';
+              const mt = cfg?.text ? '1em' : undefined;
+              const tgt = /^https?:\/\//.test(cta!.url!) ? '_blank' : undefined;
+              const rel = tgt ? 'noopener noreferrer' : undefined;
+              const sz = ctaSizeCls(cta!.size);
+              if (cta!.shape === 'text-arrow') return (
+                <a href={cta!.url!} target={tgt} rel={rel} style={{ color: col, marginTop: mt }}
+                  className={`pointer-events-auto ${sz} font-semibold flex items-center gap-1.5 bg-transparent hover:opacity-80 transition-opacity`}>
+                  {cta!.text} <span>→</span>
+                </a>
+              );
+              if (cta!.shape === 'arrow-modern') return (
+                <a href={cta!.url!} target={tgt} rel={rel} style={{ color: col, borderColor: col, borderRadius: '9999px', marginTop: mt }}
+                  className={`pointer-events-auto ${sz} font-semibold border-2 bg-transparent inline-flex items-center gap-1.5 hover:opacity-80 transition-opacity`}>
+                  {cta!.text}
+                  <span className="w-4 h-4 rounded-full border border-current inline-flex items-center justify-center text-[10px]">↗</span>
+                </a>
+              );
+              return (
+                <a href={cta!.url!} target={tgt} rel={rel}
+                  className={`pointer-events-auto inline-flex items-center gap-1.5 font-semibold text-white transition-opacity hover:opacity-90 ${sz}`}
+                  style={{ backgroundColor: col, borderRadius: ctaRadius(cta!.shape), marginTop: mt }}>
+                  {cta!.text}
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              );
+            })()}
           </div>
         </div>
       )}
