@@ -2165,9 +2165,23 @@ export default function DealerPage() {
 
       {/* ── Storefront footer ── */}
       {(() => {
-        const footerBg  = (disp.footerColor as string | undefined) ?? brandPrimary ?? '#0f172a';
-        const logoUrl   = d.logoUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(d.name)}&background=ffffff&color=000000&size=200`;
-        const year      = new Date().getFullYear();
+        const footerBg        = (disp.footerColor     as string | undefined) ?? brandPrimary ?? '#0f172a';
+        const ftFont: string  = (disp as any).footerFont      ?? '';
+        const ftSize: number  = (disp as any).footerFontSize  ?? 14;
+        const ftBold: boolean = (disp as any).footerBold      ?? false;
+        const ftItalic        = (disp as any).footerItalic    ?? false;
+        const ftCaps          = (disp as any).footerCaps      ?? false;
+        const ftColor: string = (disp as any).footerTextColor ?? '';
+        const ftStyle: React.CSSProperties = {
+          fontFamily:    ftFont   || undefined,
+          fontSize:      ftSize + 'px',
+          fontWeight:    ftBold   ? 700         : undefined,
+          fontStyle:     ftItalic ? 'italic'    : undefined,
+          textTransform: ftCaps   ? 'uppercase' : undefined,
+          color:         ftColor  || undefined,
+        };
+        const logoUrl = d.logoUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(d.name)}&background=ffffff&color=000000&size=200`;
+        const year    = new Date().getFullYear();
         return (
           <footer style={{ backgroundColor: footerBg }} className="mt-16 text-white/80">
             <div className="max-w-6xl mx-auto px-6 py-12">
@@ -2177,23 +2191,24 @@ export default function DealerPage() {
                 <div className="space-y-4">
                   <div className="flex items-center gap-3">
                     <img src={logoUrl} alt={d.name} className="w-10 h-10 rounded-lg object-cover bg-white" />
-                    <span className="text-white font-bold text-lg leading-tight">{d.name}</span>
+                    <span className="font-bold text-lg leading-tight" style={{ ...ftStyle, fontWeight: ftBold ? 700 : 700 }}>{d.name}</span>
                   </div>
                   {d.description && (
-                    <p className="text-sm leading-relaxed line-clamp-4 text-white/60">{d.description}</p>
+                    <p className="leading-relaxed line-clamp-4" style={{ ...ftStyle, opacity: 0.7 }}>{d.description}</p>
                   )}
                 </div>
 
                 {/* Navigation column */}
                 <div className="space-y-3">
-                  <p className="text-xs font-semibold uppercase tracking-widest text-white/40">Navigation</p>
+                  <p className="text-xs font-semibold uppercase tracking-widest" style={{ ...ftStyle, opacity: 0.5 }}>Navigation</p>
                   <ul className="space-y-2">
                     {TABS.map(t => (
                       <li key={t.id}>
                         <button
                           type="button"
                           onClick={() => setTab(t.id)}
-                          className="text-sm text-white/70 hover:text-white transition-colors"
+                          className="hover:opacity-100 transition-opacity opacity-80"
+                          style={ftStyle}
                         >
                           {t.label}
                         </button>
@@ -2204,26 +2219,26 @@ export default function DealerPage() {
 
                 {/* Contact column */}
                 <div className="space-y-3">
-                  <p className="text-xs font-semibold uppercase tracking-widest text-white/40">Contact</p>
-                  <ul className="space-y-2 text-sm text-white/70">
+                  <p className="text-xs font-semibold uppercase tracking-widest" style={{ ...ftStyle, opacity: 0.5 }}>Contact</p>
+                  <ul className="space-y-2">
                     {d.address && (
-                      <li className="flex items-start gap-2">
-                        <MapPin className="w-4 h-4 mt-0.5 flex-shrink-0 text-white/40" />
+                      <li className="flex items-start gap-2" style={{ ...ftStyle, opacity: 0.8 }}>
+                        <MapPin className="w-4 h-4 mt-0.5 flex-shrink-0 opacity-60" />
                         <span>{d.address}{d.city ? `, ${d.city}` : ''}</span>
                       </li>
                     )}
                     {d.phone && (
                       <li>
-                        <a href={`tel:${d.phone}`} className="flex items-center gap-2 hover:text-white transition-colors">
-                          <Phone className="w-4 h-4 flex-shrink-0 text-white/40" />
+                        <a href={`tel:${d.phone}`} className="flex items-center gap-2 hover:opacity-100 transition-opacity opacity-80" style={ftStyle}>
+                          <Phone className="w-4 h-4 flex-shrink-0 opacity-60" />
                           {d.phone}
                         </a>
                       </li>
                     )}
                     {d.email && (
                       <li>
-                        <a href={`mailto:${d.email}`} className="flex items-center gap-2 hover:text-white transition-colors">
-                          <Mail className="w-4 h-4 flex-shrink-0 text-white/40" />
+                        <a href={`mailto:${d.email}`} className="flex items-center gap-2 hover:opacity-100 transition-opacity opacity-80" style={ftStyle}>
+                          <Mail className="w-4 h-4 flex-shrink-0 opacity-60" />
                           <span className="truncate">{d.email}</span>
                         </a>
                       </li>
@@ -2235,13 +2250,14 @@ export default function DealerPage() {
 
             {/* Bottom bar */}
             <div style={{ backgroundColor: 'rgba(0,0,0,0.25)' }} className="px-6 py-4">
-              <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-white/40">
-                <span>© {year} {d.name}. Tous droits réservés.</span>
+              <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+                <span className="text-xs" style={{ ...ftStyle, fontSize: '11px', opacity: 0.5 }}>© {year} {d.name}. Tous droits réservés.</span>
                 <a
                   href="https://automoto.ci"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-white/60 transition-colors"
+                  className="text-xs hover:opacity-70 transition-opacity opacity-40"
+                  style={ftStyle}
                 >
                   Propulsé par AutoMoto
                 </a>
