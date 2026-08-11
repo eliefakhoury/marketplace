@@ -133,6 +133,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                   <div className="flex flex-col justify-center p-6">
                     {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
                     {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                    {card.cta && card.ctaUrl && <a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors bg-accent text-accent-foreground hover:bg-accent/90">{card.cta}</a>}
                   </div>
                 </div>
               </div>
@@ -152,6 +153,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                   <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-3/5' : 'w-full'}`}>
                     {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
                     {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                    {card.cta && card.ctaUrl && <a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors bg-accent text-accent-foreground hover:bg-accent/90">{card.cta}</a>}
                   </div>
                 </div>
               </div>
@@ -188,6 +190,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
               <div className="bg-card border border-border rounded-2xl p-5">
                 {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${_h3Cls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
                 {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                {card.cta && card.ctaUrl && <a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors bg-accent text-accent-foreground hover:bg-accent/90">{card.cta}</a>}
               </div>
             </div>
           );
@@ -1636,6 +1639,7 @@ export default function DealerPage() {
                         <div className="flex flex-col justify-center p-6">
                           {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
                           {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                          {card.cta && card.ctaUrl && <a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors bg-accent text-accent-foreground hover:bg-accent/90">{card.cta}</a>}
                         </div>
                       </div>
                     </div>
@@ -1650,6 +1654,7 @@ export default function DealerPage() {
                         <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-3/5' : 'w-full'}`}>
                           {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
                           {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                          {card.cta && card.ctaUrl && <a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors bg-accent text-accent-foreground hover:bg-accent/90">{card.cta}</a>}
                         </div>
                       </div>
                     </div>
@@ -1664,6 +1669,7 @@ export default function DealerPage() {
                         <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
                           {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
                           {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                          {card.cta && card.ctaUrl && <a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors bg-accent text-accent-foreground hover:bg-accent/90">{card.cta}</a>}
                         </div>
                       </div>
                     </div>
@@ -1678,6 +1684,7 @@ export default function DealerPage() {
                       <div>
                         {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${h3AlignCls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
                         {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                        {card.cta && card.ctaUrl && <a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors bg-accent text-accent-foreground hover:bg-accent/90">{card.cta}</a>}
                       </div>
                     </div>
                   </div>

@@ -3195,10 +3195,10 @@ const INFO_TEXT_SIZES = [
 ];
 
 function InfoPageBlockEditor({
-  pageId, initialContent = '', pageTitle = '', onSaved, onCancel,
+  pageId, dealerId, initialContent = '', pageTitle = '', onSaved, onCancel,
   displayOptions, primaryColor,
 }: {
-  pageId?: number; initialContent?: string; pageTitle?: string;
+  pageId?: number; dealerId: number; initialContent?: string; pageTitle?: string;
   onSaved: () => void; onCancel: () => void;
   displayOptions?: string | null;
   primaryColor?: string | null;
@@ -3227,7 +3227,7 @@ function InfoPageBlockEditor({
   const [descFont, setDescFont] = useState<string>(parsed.descFont ?? '');
 
   // Info cards
-  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
+  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
   const [cards, setCards] = useState<PageInfoCard[]>(() =>
     (parsed.infoCards ?? []).map((x: any, i: number) => ({ ...x, _id: i }))
   );
@@ -3243,6 +3243,11 @@ function InfoPageBlockEditor({
   const subtitleIconUploadRef = useRef<HTMLInputElement>(null);
   const uploadingSubtitleIconTarget = useRef<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const [cardCtaLinkModes, setCardCtaLinkModes] = useState<Record<number, 'page' | 'external'>>({});
+  const { data: customPages } = useQuery<any[]>({
+    queryKey: ['myDealerPages'],
+    queryFn: () => customFetch('/api/dealers/my/pages'),
+  });
 
   // Compute global icon preview style so the editor matches the storefront appearance
   const icoPreview = React.useMemo(() => {
@@ -3261,7 +3266,7 @@ function InfoPageBlockEditor({
     }
   }, [displayOptions, primaryColor]);
 
-  const addCard    = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', size: 'lg',      titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
+  const addCard    = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', size: 'lg',      titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
   const addDivider = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '',     subtitleIcon: '', title: '', subtitle: '', text: '', size: 'divider', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
   const updateCard = (id: number, field: string, value: string | boolean) => setCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
   const removeCard = (id: number) => setCards(prev => prev.filter(c => c._id !== id));
@@ -3599,6 +3604,55 @@ function InfoPageBlockEditor({
                     </div>
                   );
                 })()}
+                {card.size !== 'sm' && (
+                  <div className="flex items-start gap-1.5 pt-0.5">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mt-2 shrink-0">CTA</span>
+                    <div className="flex-1 space-y-1 min-w-0">
+                      <Input value={card.cta ?? ''} onChange={e => updateCard(card._id, 'cta', e.target.value)}
+                        placeholder="Texte du bouton (optionnel)" className="text-sm h-8" maxLength={50} />
+                      {!!(card.cta ?? '') && (
+                        <div className="flex items-center gap-1 flex-wrap">
+                          <div className="inline-flex rounded-md border border-border bg-muted p-0.5 gap-0.5">
+                            {(['page', 'external'] as const).map(mode => {
+                              const curMode = cardCtaLinkModes[card._id] ?? (/^https?:\/\//.test(card.ctaUrl ?? '') ? 'external' : 'page');
+                              return (
+                                <button key={mode} type="button"
+                                  onClick={() => { setCardCtaLinkModes(prev => ({ ...prev, [card._id]: mode })); updateCard(card._id, 'ctaUrl', ''); }}
+                                  className={`px-2 py-0.5 text-[10px] font-medium rounded transition-colors focus:outline-none ${curMode === mode ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+                                  {mode === 'page' ? 'Page interne' : 'Lien externe'}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {(() => {
+                            const curMode = cardCtaLinkModes[card._id] ?? (/^https?:\/\//.test(card.ctaUrl ?? '') ? 'external' : 'page');
+                            return curMode === 'page' ? (
+                              <select value={card.ctaUrl ?? ''} onChange={e => updateCard(card._id, 'ctaUrl', e.target.value)}
+                                className="flex-1 min-w-0 text-[11px] rounded border border-border bg-background px-2 py-1 focus:outline-none focus:ring-1 focus:ring-ring h-7">
+                                <option value="">— Choisir une page —</option>
+                                <option value={`/dealers/${dealerId}`}>Vitrine principale</option>
+                                <option value={`/dealers/${dealerId}?tab=annonces`}>Annonces</option>
+                                <option value={`/dealers/${dealerId}?tab=apropos`}>À propos</option>
+                                <option value={`/dealers/${dealerId}?tab=contact`}>Contact</option>
+                                <option value={`/dealers/${dealerId}?tab=avis`}>Avis</option>
+                                {customPages && customPages.length > 0 && (
+                                  <optgroup label="Pages personnalisées">
+                                    {customPages.filter((p: any) => p.id !== pageId).map((p: any) => (
+                                      <option key={p.id} value={`/dealers/${dealerId}?tab=${p.slug}`}>{p.title}</option>
+                                    ))}
+                                  </optgroup>
+                                )}
+                              </select>
+                            ) : (
+                              <Input value={card.ctaUrl ?? ''} onChange={e => updateCard(card._id, 'ctaUrl', e.target.value)}
+                                placeholder="https://... ou /listings?..." className="flex-1 text-xs h-7 min-w-0" />
+                            );
+                          })()}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center">
                   <div className="flex gap-1">
                     {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière'],['vertical-lg','Verticale G'],['vertical-md','Verticale M']] as const).map(([s, label]) => (
@@ -5361,6 +5415,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
         {creatingType === 'info' && (
           <div className="mb-4">
             <InfoPageBlockEditor
+              dealerId={dealerId}
               onSaved={() => setCreatingType(null)}
               onCancel={() => setCreatingType(null)}
               displayOptions={dealer?.displayOptions}
@@ -5444,7 +5499,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     const isTagPage = (() => { try { return JSON.parse(p.content || '{}')['__tagPage'] === true; } catch { return false; } })();
                     if (!isTagPage) {
                       return (
-                        <InfoPageBlockEditor key={p.id} pageId={p.id} pageTitle={editTitle} initialContent={p.content ?? ''}
+                        <InfoPageBlockEditor key={p.id} pageId={p.id} dealerId={dealerId} pageTitle={editTitle} initialContent={p.content ?? ''}
                           onSaved={() => setEditingId(null)} onCancel={() => setEditingId(null)}
                           displayOptions={dealer?.displayOptions} primaryColor={(dealer as any)?.primaryColor} />
                       );
