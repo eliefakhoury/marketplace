@@ -4004,7 +4004,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
+  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
   const INFO_FONT_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
@@ -4085,6 +4085,9 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
   const addInfoCard = () => {
     setInfoCards(prev => [...prev, { _id: nextInfoId.current++, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', size: 'lg', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
+  };
+  const addInfoDivider = () => {
+    setInfoCards(prev => [...prev, { _id: nextInfoId.current++, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', size: 'divider', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
   };
   const updateInfoCard = (id: number, field: keyof Omit<InfoCard, '_id'>, value: string | boolean) =>
     setInfoCards(prev => prev.map(x => x._id === id ? { ...x, [field]: value } : x));
@@ -5063,16 +5066,46 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       <p className="text-sm font-medium flex items-center gap-2">
                         <LayoutDashboard className="w-4 h-4 text-muted-foreground" />Fiches informatives
                       </p>
-                      <button type="button" onClick={addInfoCard}
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
-                        <Plus className="w-3.5 h-3.5" />Ajouter une fiche
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button type="button" onClick={addInfoDivider}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                          — Séparateur
+                        </button>
+                        <button type="button" onClick={addInfoCard}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                          <Plus className="w-3.5 h-3.5" />Ajouter une fiche
+                        </button>
+                      </div>
                     </div>
                     {infoCards.length === 0 && (
                       <p className="text-xs text-muted-foreground italic">Aucune fiche. Cliquez sur « Ajouter une fiche » pour en créer une.</p>
                     )}
                     <div className="space-y-2">
-                      {infoCards.map((card, cardIdx) => (
+                      {infoCards.map((card, cardIdx) => {
+                        if (card.size === 'divider') return (
+                          <div key={card._id} className="flex gap-2 items-center bg-card border border-border rounded-xl px-3 py-2">
+                            <div className="flex flex-col gap-0.5 flex-shrink-0">
+                              <button type="button" onClick={() => moveInfoCard(card._id, 'up')} disabled={cardIdx === 0}
+                                className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
+                                <ChevronUp className="w-4 h-4" />
+                              </button>
+                              <button type="button" onClick={() => moveInfoCard(card._id, 'down')} disabled={cardIdx === infoCards.length - 1}
+                                className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
+                                <ChevronDown className="w-4 h-4" />
+                              </button>
+                            </div>
+                            <div className="flex-1 flex items-center gap-2">
+                              <hr className="flex-1 border-border/60" />
+                              <span className="text-[10px] text-muted-foreground whitespace-nowrap">Séparateur</span>
+                              <hr className="flex-1 border-border/60" />
+                            </div>
+                            <button type="button" onClick={() => removeInfoCard(card._id)}
+                              className="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none">
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        );
+                        return (
                         <div key={card._id} className={`flex gap-2 items-start bg-card border border-border rounded-xl p-3 ${card.size === 'banner' || card.size === 'banner-md' || card.size === 'vertical-lg' || card.size === 'vertical-md' ? 'flex-col' : ''}`}>
                           <div className="flex flex-col gap-0.5 flex-shrink-0 self-center">
                             <button type="button" onClick={() => moveInfoCard(card._id, 'up')} disabled={cardIdx === 0}
@@ -5343,7 +5376,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
-                      ))}
+                      ); })}
                     </div>
                     {infoCards.length > 0 && (
                       <button onClick={saveInfoCards} disabled={savingInfoCards}
