@@ -1180,7 +1180,7 @@ export default function DealerPage() {
       {/* ── Sub-hero band — carousel (hero position) or reserved white space ── */}
       {_brandPosition === 'hero' && _brandCarouselEl
         ? _brandCarouselEl
-        : <div className="bg-card border-b border-border"><div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-16" /></div>
+        : <div className="bg-card border-b border-border"><div className={`max-w-[1200px] mx-auto px-4 sm:px-6 ${_brandPosition === 'hero' ? 'py-16' : 'py-6'}`} /></div>
       }
       {/* ── Avis badge — bandeau position ── */}
       {avisBadgePos === 'bandeau' && avgRating != null && (
