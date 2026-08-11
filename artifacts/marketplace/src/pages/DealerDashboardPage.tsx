@@ -6243,6 +6243,15 @@ export default function DealerDashboardPage() {
                 })()}
               </div>
 
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-muted-foreground" />Couleur d'accent
+                </h2>
+                <p className="text-sm text-muted-foreground mb-3">Couleur utilisée pour les onglets actifs, badges et éléments de navigation de votre vitrine.</p>
+                {dealerId && <AccentColorPicker dealerId={dealerId} primaryColor={(d as any)?.primaryColor} />}
+              </div>
+
+
 
 
 
@@ -6380,14 +6389,6 @@ export default function DealerDashboardPage() {
                 })()}
                 </div>
               </div>
-              <div>
-                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <Palette className="w-4 h-4 text-muted-foreground" />Couleur d'accent
-                </h2>
-                <p className="text-sm text-muted-foreground mb-3">Couleur utilisée pour les onglets actifs, badges et éléments de navigation de votre vitrine.</p>
-                {dealerId && <AccentColorPicker dealerId={dealerId} primaryColor={(d as any)?.primaryColor} />}
-              </div>
-
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
                   <Palette className="w-4 h-4 text-muted-foreground" />Thème des boutons
