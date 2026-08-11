@@ -360,9 +360,9 @@ function BrandLogoCarouselManager({
 // ── Cover uploader (multi-photo carousel) ────────────────────────────────────
 
 const MAX_COVERS = 5;
-// Storefront cover dimensions — h-80 mobile (320px) / sm:h-[30rem] desktop (480px), full viewport width.
+// Storefront cover dimensions — h-[24rem] mobile (384px) / sm:h-[42rem] desktop (672px), full viewport width.
 // Update these two constants whenever the storefront cover height changes.
-const COVER_HEIGHT_PX = 736;   // matches sm:h-[46rem] in DealerPage CoverCarousel
+const COVER_HEIGHT_PX = 672;   // matches sm:h-[42rem] in DealerPage CoverCarousel
 const COVER_WIDTH_PX  = 1920;  // recommended minimum width for full-bleed quality
 
 function normalizeHeroCfg(p: Partial<HeroTextConfig>): HeroTextConfig {
