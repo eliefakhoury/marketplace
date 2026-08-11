@@ -1892,7 +1892,7 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
   const isCustomActive = !PAIRS.some(activePair);
 
   return (
-    <div className="space-y-4">
+    <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
       {/* Color pairs */}
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Couleur</p>
