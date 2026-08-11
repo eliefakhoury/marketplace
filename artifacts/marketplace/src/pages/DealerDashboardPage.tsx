@@ -5907,7 +5907,26 @@ export default function DealerDashboardPage() {
                 <h2 className="text-lg font-bold mb-1">Logo &amp; accroche</h2>
                 <p className="text-sm text-muted-foreground mb-3">Votre logo dans la barre de navigation et la phrase d'accroche affichée à côté.</p>
                 <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
-                <LogoUploader dealerId={dealerId!} logoUrl={d?.logoUrl} name={d?.name ?? 'C'} />
+                <div className="flex items-start gap-5">
+                  <LogoUploader dealerId={dealerId!} logoUrl={d?.logoUrl} name={d?.name ?? 'C'} />
+                  <div className="flex-1 min-w-0 pt-1">
+                    <p className="text-sm font-semibold mb-2 text-foreground">Conseils pour un logo net</p>
+                    <ul className="space-y-1.5 text-xs text-muted-foreground">
+                      <li className="flex items-start gap-1.5">
+                        <span className="mt-0.5 text-accent font-bold leading-none">✓</span>
+                        <span><strong className="text-foreground">Format recommandé&nbsp;: PNG ou SVG</strong> — fond transparent, pas de marge blanche autour du logo.</span>
+                      </li>
+                      <li className="flex items-start gap-1.5">
+                        <span className="mt-0.5 text-accent font-bold leading-none">✓</span>
+                        <span><strong className="text-foreground">Résolution&nbsp;: 400 × 400 px minimum</strong> — le logo est automatiquement optimisé pour tous les écrans.</span>
+                      </li>
+                      <li className="flex items-start gap-1.5">
+                        <span className="mt-0.5 text-muted-foreground/50 font-bold leading-none">✗</span>
+                        <span>Évitez les JPEG et les logos très petits (&lt; 100 px) — ils perdent en netteté à l'affichage.</span>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
                 <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">Taille dans le bandeau</p>
                 {(() => {
                   const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).bannerLogoSize ?? 'md' : 'md'; } catch { return 'md'; } })();
