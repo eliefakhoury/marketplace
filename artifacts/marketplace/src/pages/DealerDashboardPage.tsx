@@ -5574,6 +5574,53 @@ export default function DealerDashboardPage() {
                 />
               </div>
 
+              {/* ── Compact banner (internal pages) ── */}
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <ImageIcon className="w-4 h-4 text-muted-foreground" />Bannière pages internes
+                </h2>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Image affichée en bandeau lorsque le visiteur navigue vers À propos, Avis ou Contact.
+                  Utilisez une image large et peu haute (format banner 5:1 recommandé).
+                </p>
+                {(() => {
+                  const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                  const bannerUrl: string | null = cur.compactBannerUrl ?? null;
+                  const saveCompactBanner = async (url: string | null) => {
+                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, compactBannerUrl: url }) }) });
+                    qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                  };
+                  return (
+                    <div className="space-y-3">
+                      {bannerUrl ? (
+                        <div className="relative rounded-xl overflow-hidden border border-border group h-24">
+                          <img src={bannerUrl} alt="Bannière" className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() => saveCompactBanner(null)}
+                            className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/70 text-white text-xs flex items-center justify-center hover:bg-red-600 transition-colors opacity-0 group-hover:opacity-100"
+                          >×</button>
+                        </div>
+                      ) : (
+                        <label className="flex flex-col items-center justify-center gap-2 h-24 rounded-xl border-2 border-dashed border-border hover:border-accent cursor-pointer transition-colors text-muted-foreground hover:text-accent">
+                          <Camera className="w-5 h-5" />
+                          <span className="text-xs font-medium">Ajouter une bannière</span>
+                          <input type="file" accept="image/*" className="hidden" onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const token = localStorage.getItem('automoto_token');
+                            const url = await uploadImage(file, token);
+                            await saveCompactBanner(url);
+                            e.target.value = '';
+                          }} />
+                        </label>
+                      )}
+                      <p className="text-[11px] text-muted-foreground">Dimensions recommandées : <strong>1400 × 280 px</strong> · ratio 5:1 · JPG ou PNG</p>
+                    </div>
+                  );
+                })()}
+              </div>
+
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
                   <ExternalLink className="w-4 h-4 text-muted-foreground" />Bouton d'appel à l'action

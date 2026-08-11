@@ -335,7 +335,7 @@ function ctaRadius(shape?: string | null) {
   return shape === 'pill' ? '999px' : shape === 'square' ? '0px' : '8px';
 }
 
-function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, compact }: { photos: string[]; heroText?: string | null; cta?: CtaProps; coverDisplayMode?: string; coverDarken?: number; compact?: boolean }) {
+function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, compact, compactBannerUrl }: { photos: string[]; heroText?: string | null; cta?: CtaProps; coverDisplayMode?: string; coverDarken?: number; compact?: boolean; compactBannerUrl?: string | null }) {
   const isRandom = coverDisplayMode === 'random';
   const [idx, setIdx] = useState(() => isRandom && photos.length > 1 ? Math.floor(Math.random() * photos.length) : 0);
   const [paused, setPaused] = useState(false);
@@ -404,15 +404,18 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      {/* Slides */}
-      {photos.map((url, i) => (
-        <img
-          key={url}
-          src={url}
-          alt="Couverture"
-          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${i === idx ? 'opacity-100' : 'opacity-0'}`}
-        />
-      ))}
+      {/* Compact banner (internal pages) — replaces slides when present */}
+      {compact && compactBannerUrl
+        ? <img src={compactBannerUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
+        : photos.map((url, i) => (
+            <img
+              key={url}
+              src={url}
+              alt="Couverture"
+              className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${i === idx ? 'opacity-100' : 'opacity-0'}`}
+            />
+          ))
+      }
 
       {/* Darken overlay */}
       {coverDarken != null && coverDarken > 0 && (
@@ -959,6 +962,7 @@ export default function DealerPage() {
           coverDisplayMode={disp.coverDisplayMode}
           coverDarken={typeof disp.coverDarken === 'number' ? disp.coverDarken : 0}
           compact={tab !== 'annonces'}
+          compactBannerUrl={(disp.compactBannerUrl as string | null | undefined) ?? null}
         />
 
         {/* ── Identity + tagline + stars + address — all overlaid on the hero bottom ── */}
