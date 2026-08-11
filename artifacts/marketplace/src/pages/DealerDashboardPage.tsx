@@ -5911,11 +5911,15 @@ export default function DealerDashboardPage() {
                     save('displayOptions', JSON.stringify({ ...cur, menuStyle: v }));
                   };
                   const TABS_P = ['Home', 'Véhicules', 'À propos'];
-                  const menuFontSize: number = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuFontSize ?? 14 : 14; } catch { return 14; } })();
-                  const menuBold: boolean    = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuBold    ?? false : false; } catch { return false; } })();
-                  const menuItalic: boolean  = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuItalic  ?? false : false; } catch { return false; } })();
-                  const menuCaps: boolean    = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuCaps    ?? false : false; } catch { return false; } })();
-                  const menuSpacing: number  = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuSpacing ?? 0     : 0;     } catch { return 0;     } })();
+                  const menuFontSize: number   = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuFontSize  ?? 14   : 14;   } catch { return 14;   } })();
+                  const menuBold: boolean      = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuBold     ?? false : false; } catch { return false; } })();
+                  const menuItalic: boolean    = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuItalic   ?? false : false; } catch { return false; } })();
+                  const menuCaps: boolean      = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuCaps     ?? false : false; } catch { return false; } })();
+                  const menuSpacing: number    = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuSpacing  ?? 0     : 0;     } catch { return 0;     } })();
+                  const menuFont: string       = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuFont     ?? ''    : '';    } catch { return '';    } })();
+                  const menuTextColor: string  = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuTextColor ?? ''   : '';    } catch { return '';    } })();
+                  // Pre-load selected Google font
+                  if (menuFont) { const mf = HERO_FONTS.find(f => f.value === menuFont); if (mf?.google) loadGoogleFont(menuFont); }
                   const saveMenuTypo = (patch: Record<string, unknown>) => {
                     const cur2 = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
                     save('displayOptions', JSON.stringify({ ...cur2, ...patch }));
@@ -6094,6 +6098,55 @@ export default function DealerDashboardPage() {
                               className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors focus:outline-none ${menuSpacing === value ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}
                             >{label}</button>
                           ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* ── Row 2: font family + text color ── */}
+                    <div className="flex flex-wrap items-start gap-4">
+                      {/* Font family */}
+                      <div>
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Police</p>
+                        <select
+                          value={menuFont}
+                          onChange={e => {
+                            const v = e.target.value;
+                            const mf = HERO_FONTS.find(f => f.value === v);
+                            if (mf?.google) loadGoogleFont(v);
+                            saveMenuTypo({ menuFont: v });
+                          }}
+                          className="h-9 rounded-lg border border-border bg-background text-sm px-2 focus:outline-none focus:border-accent cursor-pointer"
+                          style={{ fontFamily: menuFont || undefined }}
+                        >
+                          <option value="">Défaut (Inter)</option>
+                          {HERO_FONTS.filter(f => f.value !== 'Inter').map(f => (
+                            <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>{f.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                      {/* Base text color */}
+                      <div>
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Couleur du texte</p>
+                        <div className="flex items-center gap-1.5">
+                          {(['#ffffff', '#e5e7eb', '#9ca3af', '#374151', '#111827'] as const).map(c => (
+                            <button key={c} type="button"
+                              onClick={() => saveMenuTypo({ menuTextColor: menuTextColor === c ? '' : c })}
+                              className={`w-7 h-7 rounded-md border-2 transition-all focus:outline-none ${menuTextColor === c ? 'border-accent scale-110' : 'border-transparent hover:border-border'}`}
+                              style={{ backgroundColor: c, boxShadow: c === '#ffffff' ? 'inset 0 0 0 1px #e5e7eb' : undefined }}
+                            />
+                          ))}
+                          <label className="relative w-7 h-7 rounded-md border border-border overflow-hidden cursor-pointer" title="Couleur personnalisée">
+                            <span className="absolute inset-0 flex items-center justify-center text-[10px] text-muted-foreground font-bold select-none">+</span>
+                            <input type="color" className="absolute opacity-0 inset-0 w-full h-full cursor-pointer"
+                              value={menuTextColor || '#ffffff'}
+                              onChange={e => saveMenuTypo({ menuTextColor: e.target.value })} />
+                          </label>
+                          {menuTextColor && (
+                            <button type="button" onClick={() => saveMenuTypo({ menuTextColor: '' })}
+                              className="text-[10px] text-muted-foreground hover:text-destructive transition-colors focus:outline-none">
+                              ✕
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
