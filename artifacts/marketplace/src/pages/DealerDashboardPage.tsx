@@ -3812,6 +3812,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [descriptionTitleFont, setDescriptionTitleFont] = useState<string>(currentDispOpts.descriptionTitleFont ?? '');
   const [descriptionSize, setDescriptionSize] = useState<string>((currentDispOpts.descriptionSize === 'base' || currentDispOpts.descriptionSize === 'sm' ? '' : currentDispOpts.descriptionSize) ?? '');
   const [descriptionFont, setDescriptionFont] = useState<string>(currentDispOpts.descriptionFont ?? '');
+  const [descriptionCardShadow, setDescriptionCardShadow] = useState<boolean>(currentDispOpts.descriptionCardShadow ?? false);
   const [descriptionTitleIcon, setDescriptionTitleIcon] = useState<string>(currentDispOpts.descriptionTitleIcon ?? '');
   const [descriptionSubtitleIcon, setDescriptionSubtitleIcon] = useState<string>(currentDispOpts.descriptionSubtitleIcon ?? '');
   const [openDescTitleIconPicker, setOpenDescTitleIconPicker] = useState(false);
@@ -3838,7 +3839,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const saveAbout = async () => {
     setSavingAbout(true);
     try {
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), descriptionSize, descriptionTitleSize, descriptionFont, descriptionTitleFont, descriptionTitleBold, descriptionTitleCaps, descriptionSubtitleBold, descriptionSubtitleCaps, descriptionTitle: descriptionTitle.trim() || 'À propos', descriptionSubtitle: descriptionSubtitle.trim(), descriptionTitleIcon: descriptionTitleIcon.trim(), descriptionSubtitleIcon: descriptionSubtitleIcon.trim() });
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), descriptionSize, descriptionTitleSize, descriptionFont, descriptionTitleFont, descriptionTitleBold, descriptionTitleCaps, descriptionSubtitleBold, descriptionSubtitleCaps, descriptionTitle: descriptionTitle.trim() || 'À propos', descriptionSubtitle: descriptionSubtitle.trim(), descriptionTitleIcon: descriptionTitleIcon.trim(), descriptionSubtitleIcon: descriptionSubtitleIcon.trim(), descriptionCardShadow });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ description: aboutText.trim() || null, displayOptions: newOpts }) });
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
@@ -3972,10 +3973,12 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [contactPhone,   setContactPhone]   = useState<string>(dealer?.phone   ?? '');
   const [contactEmail,   setContactEmail]   = useState<string>(dealer?.email   ?? '');
   const [savingContact, setSavingContact] = useState(false);
+  const [contactCardShadow, setContactCardShadow] = useState<boolean>(currentDispOpts.contactCardShadow ?? false);
   const saveContact = async () => {
     setSavingContact(true);
     try {
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ city: contactCity.trim() || null, address: contactAddress.trim() || null, phone: contactPhone.trim() || null, email: contactEmail.trim() || null }) });
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), contactCardShadow });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ city: contactCity.trim() || null, address: contactAddress.trim() || null, phone: contactPhone.trim() || null, email: contactEmail.trim() || null, displayOptions: newOpts }) });
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
@@ -4976,14 +4979,20 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       </select>
                     </div>
                   </div>
-                  <button
-                    onClick={saveAbout}
-                    disabled={savingAbout}
-                    className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none"
-                  >
-                    {savingAbout ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-                    Enregistrer
-                  </button>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button type="button" title="Ombre portée sur la carte de description" onClick={() => setDescriptionCardShadow(!descriptionCardShadow)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${descriptionCardShadow ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                      Ombre sur la carte
+                    </button>
+                    <button
+                      onClick={saveAbout}
+                      disabled={savingAbout}
+                      className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none"
+                    >
+                      {savingAbout ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                      Enregistrer
+                    </button>
+                  </div>
 
                   {/* Promo video */}
                   <div className="border-t border-border/60 pt-4 space-y-2">
@@ -5472,14 +5481,20 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       <input type="email" className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" value={contactEmail} onChange={e => setContactEmail(e.target.value)} placeholder="Ex : contact@maconcession.ci" />
                     </div>
                   </div>
-                  <button
-                    onClick={saveContact}
-                    disabled={savingContact}
-                    className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none"
-                  >
-                    {savingContact ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-                    Enregistrer
-                  </button>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button type="button" title="Ombre portée sur la carte de contact" onClick={() => setContactCardShadow(!contactCardShadow)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${contactCardShadow ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                      Ombre sur la carte
+                    </button>
+                    <button
+                      onClick={saveContact}
+                      disabled={savingContact}
+                      className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none"
+                    >
+                      {savingContact ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                      Enregistrer
+                    </button>
+                  </div>
                 </div>
               )}
 

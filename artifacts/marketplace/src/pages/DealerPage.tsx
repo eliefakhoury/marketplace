@@ -1738,7 +1738,7 @@ export default function DealerPage() {
                         {disp.descriptionSubtitle && (
                           <h3 className={`text-lg mb-4 tracking-wide ${h3AlignCls} flex items-center ${h3JustifyCls} gap-1.5 ${disp.descriptionSubtitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionSubtitleCaps ? 'uppercase' : ''}`}>{disp.descriptionSubtitleIcon && <span className={`${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(disp.descriptionSubtitleIcon as string, icoH3IcnCls)}</span>}{disp.descriptionSubtitle as string}</h3>
                         )}
-                        <div className="bg-card border border-border rounded-2xl p-6">
+                        <div className={`bg-card border border-border rounded-2xl p-6${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
                           {hasVideo
                             ? <div className="flex flex-col sm:flex-row gap-6 items-center">
                                 <p className={`flex-1 ${disp.descriptionSize ? `text-${disp.descriptionSize}` : ''} text-gray-700 leading-relaxed`} style={{ fontFamily: (disp.descriptionFont as string) || undefined }}>{d.description}</p>
@@ -1808,7 +1808,7 @@ export default function DealerPage() {
                 <h2 className={`text-xl font-bold mb-6 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
                   <BarChart2 className="w-5 h-5" />Statistiques
                 </h2>
-                <div className="bg-card border border-border rounded-2xl p-6">
+                <div className={`bg-card border border-border rounded-2xl p-6${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                     <div>
                       <p className="text-2xl font-bold text-green-600">{liveCount}</p>
@@ -1836,7 +1836,7 @@ export default function DealerPage() {
         {tab === 'contact' && (
           <div className="space-y-4">
             {((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours) || (disp.showLicense && d.licenseNumber)) ? (
-              <div className="bg-card border border-border rounded-2xl divide-y divide-border overflow-hidden">
+              <div className={`bg-card border border-border rounded-2xl divide-y divide-border overflow-hidden${disp.contactCardShadow ? ' shadow-md' : ''}`}>
                 {disp.showPhone && d.phone && (
                   <div className="flex items-center gap-2 px-6 py-4">
                     <a href={`tel:${d.phone}`} className="flex items-center gap-4 flex-1 hover:bg-muted/40 rounded-xl transition-colors -mx-2 px-2">
@@ -1937,7 +1937,7 @@ export default function DealerPage() {
             )}
 
             {/* ── Inline booking form ── */}
-            <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
+            <div className={`bg-card border border-border rounded-2xl p-5 space-y-4${disp.contactCardShadow ? ' shadow-md' : ''}`}>
               <div className="flex items-center gap-2 pb-1 border-b border-border">
                 <CalendarDays className="w-5 h-5 text-primary" />
                 <h3 className="font-bold text-base">Prendre un rendez-vous</h3>
