@@ -5931,20 +5931,22 @@ export default function DealerDashboardPage() {
                 {(() => {
                   const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).bannerLogoSize ?? 'md' : 'md'; } catch { return 'md'; } })();
                   const sizes = [
-                    { value: 'sm', label: 'Petit',  desc: '28 px' },
-                    { value: 'md', label: 'Moyen',  desc: '40 px' },
-                    { value: 'lg', label: 'Grand',  desc: '56 px' },
-                  ] as const;
+                    { value: 'xs', label: 'Mini',        desc: '20 px', aa: 10 },
+                    { value: 'sm', label: 'Petit',       desc: '28 px', aa: 14 },
+                    { value: 'md', label: 'Moyen',       desc: '40 px', aa: 18 },
+                    { value: 'lg', label: 'Grand',       desc: '56 px', aa: 24 },
+                    { value: 'xl', label: 'Très grand',  desc: '72 px', aa: 30 },
+                  ];
                   const saveSz = (v: string) => {
                     const prev = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
                     save('displayOptions', JSON.stringify({ ...prev, bannerLogoSize: v }));
                   };
                   return (
-                    <div className="flex gap-2">
+                    <div className="grid grid-cols-5 gap-2">
                       {sizes.map(s => (
                         <button key={s.value} type="button" onClick={() => saveSz(s.value)}
-                          className={`flex-1 flex flex-col items-center gap-1 px-3 py-2.5 rounded-xl border-2 text-sm transition-all focus:outline-none ${cur === s.value ? 'border-accent bg-accent/8 text-accent font-semibold' : 'border-border hover:border-accent/50 text-muted-foreground'}`}>
-                          <span style={{ fontSize: s.value === 'sm' ? 14 : s.value === 'md' ? 18 : 24 }}>Aa</span>
+                          className={`flex flex-col items-center gap-1 px-2 py-2.5 rounded-xl border-2 text-sm transition-all focus:outline-none ${cur === s.value ? 'border-accent bg-accent/8 text-accent font-semibold' : 'border-border hover:border-accent/50 text-muted-foreground'}`}>
+                          <span style={{ fontSize: s.aa, lineHeight: 1 }}>Aa</span>
                           <span className="font-medium text-xs">{s.label}</span>
                           <span className="text-[10px] opacity-60">{s.desc}</span>
                         </button>

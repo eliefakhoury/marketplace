@@ -1003,7 +1003,7 @@ export default function DealerPage() {
                 {/* Logo + tagline — side by side in top nav */}
                 <div className="flex items-center gap-2.5 flex-shrink-0 min-w-0">
                   {(() => {
-                    const szMap: Record<string, string> = { sm: 'h-7', md: 'h-10', lg: 'h-14' };
+                    const szMap: Record<string, string> = { xs: 'h-5', sm: 'h-7', md: 'h-10', lg: 'h-14', xl: 'h-[72px]' };
                     const hCls = szMap[(disp.bannerLogoSize as string) ?? 'md'] ?? 'h-10';
                     return d.logoUrl
                       ? <img src={d.logoUrl} alt={d.name} className={`${hCls} w-auto object-contain flex-shrink-0`} />
