@@ -78,6 +78,42 @@ async function uploadImage(file: File, token: string | null): Promise<string> {
   return `/api/storage${objectPath}`;
 }
 
+// ── Logo image sharpener ──────────────────────────────────────────────────────
+// Converts any raster logo to a crisp PNG at a pixel density that guarantees
+// sharpness at the 112 px (w-28) display size up to 3.5× device pixel ratios.
+// SVGs are returned unchanged — they are already vector-crisp.
+async function sharpLogoFile(original: File): Promise<File> {
+  if (original.type === 'image/svg+xml') return original;
+  const MAX = 600; // px — enough for 5× DPR headroom at the 112 px preview
+  return new Promise<File>((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(original);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      // Only downscale — never upscale a small logo (upscaling = blurry)
+      const scale = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.round(img.naturalWidth  * scale);
+      const h = Math.round(img.naturalHeight * scale);
+      const canvas = document.createElement('canvas');
+      canvas.width  = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d')!;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      canvas.toBlob(blob => {
+        if (!blob) { reject(new Error('canvas-toBlob')); return; }
+        // Always output PNG — lossless + supports transparency
+        const name = original.name.replace(/\.(jpe?g|gif|bmp|webp|avif)$/i, '.png');
+        resolve(new File([blob], name, { type: 'image/png' }));
+      }, 'image/png');
+    };
+    img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('img-load')); };
+    img.src = objectUrl;
+  });
+}
+
 // ── Logo uploader ─────────────────────────────────────────────────────────────
 
 function LogoUploader({
@@ -111,7 +147,8 @@ function LogoUploader({
     setUploading(true);
     try {
       const token = localStorage.getItem('automoto_token');
-      const url = await uploadImage(file, token);
+      const crispFile = await sharpLogoFile(file);
+      const url = await uploadImage(crispFile, token);
       const updated = await update.mutateAsync({ dealerId, data: { logoUrl: url } });
       // Write the fresh dealer directly into both caches — avoids a re-fetch
       // that the HTTP 304 layer would serve stale anyway.
