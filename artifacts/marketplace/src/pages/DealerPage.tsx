@@ -864,7 +864,7 @@ export default function DealerPage() {
   const loopedListings = isCarousel && listings?.items ? [...listings.items, ...listings.items] : [];
 
   return (
-    <div data-dealer-content className="min-h-screen bg-background" style={(() => {
+    <div data-dealer-content className="min-h-screen bg-background flex flex-col" style={(() => {
       // Preset map: neutral gray swatches → exact HSL pairs for --background / --muted
       const presets: Record<string, [string, string]> = {
         '#ffffff': ['0 0% 100%',   '0 0% 95%'],
@@ -2344,7 +2344,7 @@ export default function DealerPage() {
         const logoUrl = d.logoUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(d.name)}&background=ffffff&color=000000&size=200`;
         const year    = new Date().getFullYear();
         return (
-          <footer style={{ backgroundColor: footerBg }} className="mt-16 text-white/80">
+          <footer style={{ backgroundColor: footerBg }} className="mt-auto text-white/80">
             <div className="max-w-6xl mx-auto px-6 py-12">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-10">
 
