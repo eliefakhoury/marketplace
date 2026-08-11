@@ -1103,15 +1103,19 @@ export default function DealerPage() {
 
         {/* ── Avis badge — hero, absolutely positioned ── */}
         {avisBadgePos === 'hero' && avgRating != null && (() => {
+          // Dots render at bottom-3 (12px) and are h-1.5 (6px), topping out at 18px.
+          // When multiple cover photos are present the dots appear; lift bottom badges above them.
+          const hasCoverDots = (d.coverPhotos?.length ?? 0) > 1;
+          const bottomBase = hasCoverDots ? 38 : 20;
           const posStyle: React.CSSProperties = (() => {
             switch (avisBadgeHeroPos) {
-              case 'bottom-left':   return { bottom: 20, left: 24 };
-              case 'bottom-center': return { bottom: 20, left: '50%', transform: 'translateX(-50%)' };
-              case 'bottom-right':  return { bottom: 20, right: 24 };
+              case 'bottom-left':   return { bottom: bottomBase, left: 24 };
+              case 'bottom-center': return { bottom: bottomBase, left: '50%', transform: 'translateX(-50%)' };
+              case 'bottom-right':  return { bottom: bottomBase, right: 24 };
               case 'top-left':      return { top: 72, left: 24 };
               case 'top-center':    return { top: 72, left: '50%', transform: 'translateX(-50%)' };
               case 'top-right':     return { top: 72, right: 24 };
-              default:              return { bottom: 20, left: 24 };
+              default:              return { bottom: bottomBase, left: 24 };
             }
           })();
           return (
