@@ -5942,6 +5942,15 @@ export default function DealerDashboardPage() {
                 </div>
               </div>
 
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-muted-foreground" />Bandeau supérieur
+                </h2>
+                <p className="text-sm text-muted-foreground mb-3">Bande colorée qui se superpose en haut de la photo de couverture. Choisissez la couleur et l'opacité.</p>
+                {dealerId && <BannerColorPicker dealerId={dealerId} displayOptions={d?.displayOptions} />}
+              </div>
+
+
 
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
@@ -6083,14 +6092,6 @@ export default function DealerDashboardPage() {
                 </h2>
                 <p className="text-sm text-muted-foreground mb-3">Couleur utilisée pour les onglets actifs, badges et éléments de navigation de votre vitrine.</p>
                 {dealerId && <AccentColorPicker dealerId={dealerId} primaryColor={(d as any)?.primaryColor} />}
-              </div>
-
-              <div>
-                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <Palette className="w-4 h-4 text-muted-foreground" />Bandeau supérieur
-                </h2>
-                <p className="text-sm text-muted-foreground mb-3">Bande colorée qui se superpose en haut de la photo de couverture. Choisissez la couleur et l'opacité.</p>
-                {dealerId && <BannerColorPicker dealerId={dealerId} displayOptions={d?.displayOptions} />}
               </div>
 
               <div>
