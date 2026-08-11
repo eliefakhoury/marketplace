@@ -1316,7 +1316,7 @@ export default function DealerPage() {
           `}} />
         );
       })()}
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-8 pb-0">
 
         {/* Annonces */}
         {tab === 'annonces' && (
