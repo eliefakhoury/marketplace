@@ -5847,6 +5847,7 @@ export default function DealerDashboardPage() {
                     { value: '#fbbf24', label: 'Or',             color: '#fbbf24' },
                     { value: '#6ee7b7', label: 'Menthe',         color: '#6ee7b7' },
                     { value: '#93c5fd', label: 'Ciel',           color: '#93c5fd' },
+                    { value: '#000000', label: 'Noir',           color: '#000000' },
                   ];
                   const saveAvisColor = (v: string) => {
                     const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
