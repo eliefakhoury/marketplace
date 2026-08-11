@@ -3373,7 +3373,7 @@ function InfoPageBlockEditor({
           {cards.map((card, cardIdx) => {
             if (card.size === 'divider') {
               return (
-                <div key={card._id} className="flex items-center gap-2 px-3 py-2.5 border border-dashed border-border/60 rounded-xl bg-muted/20">
+                <div key={card._id} className="flex items-center gap-2 py-1">
                   <div className="flex flex-col gap-0.5 flex-shrink-0">
                     <button type="button" onClick={() => moveCard(card._id, 'up')} disabled={cardIdx === 0}
                       className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
@@ -3384,10 +3384,10 @@ function InfoPageBlockEditor({
                       <ChevronDown className="w-4 h-4" />
                     </button>
                   </div>
-                  <div className="flex-1 flex items-center gap-3 mx-1">
-                    <div className="flex-1 h-px bg-border/50" />
-                    <span className="text-xs text-destructive shrink-0 select-none">Séparateur de section</span>
-                    <div className="flex-1 h-px bg-border/50" />
+                  <div className="flex-1 flex items-center gap-2">
+                    <div className="flex-1 h-0.5 bg-red-500 rounded-full" />
+                    <span className="text-[10px] text-red-500 font-semibold whitespace-nowrap shrink-0 select-none">Séparateur</span>
+                    <div className="flex-1 h-0.5 bg-red-500 rounded-full" />
                   </div>
                   <button type="button" onClick={() => removeCard(card._id)}
                     className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus:outline-none transition-colors">
@@ -5096,7 +5096,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     <div className="space-y-2">
                       {infoCards.map((card, cardIdx) => {
                         if (card.size === 'divider') return (
-                          <div key={card._id} data-info-card-id={card._id} className="flex gap-2 items-center bg-muted/20 border border-dashed border-border/60 rounded-xl px-3 py-2">
+                          <div key={card._id} data-info-card-id={card._id} className="flex gap-2 items-center py-1">
                             <div className="flex flex-col gap-0.5 flex-shrink-0">
                               <button type="button" onClick={() => moveInfoCard(card._id, 'up')} disabled={cardIdx === 0}
                                 className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
@@ -5108,9 +5108,9 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                               </button>
                             </div>
                             <div className="flex-1 flex items-center gap-2">
-                              <hr className="flex-1 border-border/60" />
-                              <span className="text-[10px] text-destructive font-medium whitespace-nowrap">Séparateur</span>
-                              <hr className="flex-1 border-border/60" />
+                              <div className="flex-1 h-0.5 bg-red-500 rounded-full" />
+                              <span className="text-[10px] text-red-500 font-semibold whitespace-nowrap shrink-0 select-none">Séparateur</span>
+                              <div className="flex-1 h-0.5 bg-red-500 rounded-full" />
                             </div>
                             <button type="button" onClick={() => removeInfoCard(card._id)}
                               className="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none">
