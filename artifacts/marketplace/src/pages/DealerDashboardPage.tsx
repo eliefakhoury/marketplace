@@ -5877,7 +5877,8 @@ export default function DealerDashboardPage() {
                 {/* ── Avis badge placement ── */}
                 {(() => {
                   const pos: string      = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisBadgePos    ?? 'hero'         : 'hero';         } catch { return 'hero';         } })();
-                  const heroPos: string  = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisBadgeHeroPos ?? 'bottom-left'   : 'bottom-left';  } catch { return 'bottom-left';  } })();
+                  const heroPos: string     = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisBadgeHeroPos     ?? 'bottom-left' : 'bottom-left'; } catch { return 'bottom-left'; } })();
+                  const bandeauAlign: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisBadgeBandeauAlign ?? 'left'        : 'left';        } catch { return 'left';        } })();
                   const MAIN_OPT = [
                     { value: 'hero',         label: 'Sur la photo',   desc: 'Positionné sur votre photo de couverture' },
                     { value: 'bandeau',      label: 'Sous la photo',  desc: 'Dans la bande blanche sous le hero' },
@@ -5919,6 +5920,21 @@ export default function DealerDashboardPage() {
                                     <button key={p.value} type="button"
                                       onClick={() => save_('avisBadgeHeroPos', p.value)}
                                       className={`flex flex-col items-center gap-0.5 py-2 rounded-lg border-2 text-xs transition-all focus:outline-none ${heroPos === p.value ? 'border-accent bg-accent/8 text-accent font-semibold' : 'border-border hover:border-accent/40 text-muted-foreground'}`}>
+                                      <span className="text-base leading-none">{p.icon}</span>
+                                      <span>{p.label}</span>
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                            {pos === 'bandeau' && o.value === 'bandeau' && (
+                              <div className="mt-2 px-1">
+                                <p className="text-xs text-muted-foreground mb-1.5">Alignement dans la bande</p>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                  {([{ value: 'left', icon: '←', label: 'Gauche' }, { value: 'center', icon: '↔', label: 'Centre' }, { value: 'right', icon: '→', label: 'Droite' }] as const).map(p => (
+                                    <button key={p.value} type="button"
+                                      onClick={() => save_('avisBadgeBandeauAlign', p.value)}
+                                      className={`flex flex-col items-center gap-0.5 py-2 rounded-lg border-2 text-xs transition-all focus:outline-none ${bandeauAlign === p.value ? 'border-accent bg-accent/8 text-accent font-semibold' : 'border-border hover:border-accent/40 text-muted-foreground'}`}>
                                       <span className="text-base leading-none">{p.icon}</span>
                                       <span>{p.label}</span>
                                     </button>
