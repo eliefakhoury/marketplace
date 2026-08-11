@@ -689,20 +689,34 @@ export default function DealerPage() {
   const reviewCount = (d.reviewCount as number) ?? (reviewsData as any)?.reviewCount ?? 0;
   const avgRating   = d.avgRating != null ? Number(d.avgRating) : null;
 
-  const TABS: { id: string; label: string; icon: React.ElementType; count?: number }[] = [
-    { id: 'annonces',  label: 'Home',          icon: Car,        count: liveCount },
-    { id: 'vehicules', label: 'Nos véhicules', icon: LayoutGrid, count: liveCount > 0 ? liveCount : undefined },
-    { id: 'apropos',   label: 'À propos',      icon: Info },
-    { id: 'contact',   label: 'Contact',       icon: Phone },
-    { id: 'avis',      label: 'Avis',          icon: Star,       count: reviewCount > 0 ? reviewCount : undefined },
-    ...(customPages as any[]).map(p => ({ id: p.slug, label: p.title, icon: FileText })),
-  ];
-
   // Parse display options (default all visible)
   const disp = (() => {
     const def = { showDescription: true, showPhone: true, showEmail: true, showAddress: true, showOpeningHours: true, showLicense: false, listingsLayout: '4' as string };
     try { return (d as any).displayOptions ? { ...def, ...JSON.parse((d as any).displayOptions) } : def; } catch { return def; }
   })();
+
+  // Build tab list, honouring the drag order saved in the dashboard
+  const _sysTabs: { id: string; label: string; icon: React.ElementType; count?: number }[] = [
+    { id: 'annonces',  label: 'Home',          icon: Car,        count: liveCount },
+    { id: 'vehicules', label: 'Nos véhicules', icon: LayoutGrid, count: liveCount > 0 ? liveCount : undefined },
+    { id: 'apropos',   label: 'À propos',      icon: Info },
+    { id: 'contact',   label: 'Contact',       icon: Phone },
+    { id: 'avis',      label: 'Avis',          icon: Star,       count: reviewCount > 0 ? reviewCount : undefined },
+  ];
+  const _savedSysOrder: string[] = (() => {
+    try {
+      const o = (disp as any).systemPageOrder;
+      return Array.isArray(o) && o.length > 0 ? o : [];
+    } catch { return []; }
+  })();
+  const _orderedSysTabs = _savedSysOrder.length > 0
+    ? [..._savedSysOrder.map(id => _sysTabs.find(t => t.id === id)).filter(Boolean) as typeof _sysTabs,
+       ..._sysTabs.filter(t => !_savedSysOrder.includes(t.id))]
+    : _sysTabs;
+  const TABS: { id: string; label: string; icon: React.ElementType; count?: number }[] = [
+    ..._orderedSysTabs,
+    ...(customPages as any[]).map(p => ({ id: p.slug, label: p.title, icon: FileText })),
+  ];
 
   // ── Brand carousel config (computed once, rendered at chosen position) ──────
   const _brandLogos: string[]  = (disp.brandLogos as string[]) ?? [];
