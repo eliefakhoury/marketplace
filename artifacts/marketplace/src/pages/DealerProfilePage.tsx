@@ -342,7 +342,7 @@ export default function DealerProfilePage() {
 
         {/* Contact tab */}
         {tab === 'contact' && (
-          <div className="max-w-md space-y-4">
+          <div className="space-y-4">
             {d.phone && (
               <a href={`tel:${d.phone}`}
                 className="flex items-center gap-4 p-5 rounded-2xl bg-card border border-border hover:border-primary/40 hover:shadow-sm transition-all">
