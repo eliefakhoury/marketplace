@@ -1840,8 +1840,8 @@ export default function DealerPage() {
                 {disp.showPhone && d.phone && (
                   <div className="flex items-center gap-2 px-6 py-4">
                     <a href={`tel:${d.phone}`} className="flex items-center gap-4 flex-1 hover:bg-muted/40 rounded-xl transition-colors -mx-2 px-2">
-                      <div className="w-9 h-9 rounded-full bg-green-50 flex items-center justify-center flex-shrink-0">
-                        <Phone className="w-4 h-4 text-green-600" />
+                      <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${!_resolvedBg && !_resolvedFg ? 'bg-green-50' : ''}`} style={_icoColorSt}>
+                        <Phone className={`w-4 h-4 ${!_resolvedBg && !_resolvedFg ? 'text-green-600' : ''}`} />
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">Téléphone</p>
@@ -1870,8 +1870,8 @@ export default function DealerPage() {
                 )}
                 {disp.showEmail && d.email && (
                   <a href={`mailto:${d.email}`} className="flex items-center gap-4 px-6 py-4 hover:bg-muted/40 transition-colors">
-                    <div className="w-9 h-9 rounded-full bg-blue-50 flex items-center justify-center flex-shrink-0">
-                      <Mail className="w-4 h-4 text-blue-600" />
+                    <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${!_resolvedBg && !_resolvedFg ? 'bg-blue-50' : ''}`} style={_icoColorSt}>
+                      <Mail className={`w-4 h-4 ${!_resolvedBg && !_resolvedFg ? 'text-blue-600' : ''}`} />
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Email</p>
@@ -1881,8 +1881,8 @@ export default function DealerPage() {
                 )}
                 {disp.showAddress && (d.address || d.city) && (
                   <div className="flex items-center gap-4 px-6 py-4">
-                    <div className="w-9 h-9 rounded-full bg-orange-50 flex items-center justify-center flex-shrink-0">
-                      <MapPin className="w-4 h-4 text-orange-500" />
+                    <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${!_resolvedBg && !_resolvedFg ? 'bg-orange-50' : ''}`} style={_icoColorSt}>
+                      <MapPin className={`w-4 h-4 ${!_resolvedBg && !_resolvedFg ? 'text-orange-500' : ''}`} />
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Adresse</p>
@@ -1898,8 +1898,8 @@ export default function DealerPage() {
                   return (
                     <div className="px-6 py-4">
                       <div className="flex items-center gap-3 mb-3">
-                        <div className="w-9 h-9 rounded-full bg-purple-50 flex items-center justify-center flex-shrink-0">
-                          <Clock className="w-4 h-4 text-purple-600" />
+                        <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${!_resolvedBg && !_resolvedFg ? 'bg-purple-50' : ''}`} style={_icoColorSt}>
+                          <Clock className={`w-4 h-4 ${!_resolvedBg && !_resolvedFg ? 'text-purple-600' : ''}`} />
                         </div>
                         <p className="text-xs text-muted-foreground">Horaires d'ouverture</p>
                       </div>
@@ -1919,8 +1919,8 @@ export default function DealerPage() {
                 })()}
                 {disp.showLicense && d.licenseNumber && (
                   <div className="flex items-center gap-4 px-6 py-4">
-                    <div className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
-                      <FileText className="w-4 h-4 text-gray-500" />
+                    <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${!_resolvedBg && !_resolvedFg ? 'bg-gray-100' : ''}`} style={_icoColorSt}>
+                      <FileText className={`w-4 h-4 ${!_resolvedBg && !_resolvedFg ? 'text-gray-500' : ''}`} />
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Numéro de licence</p>
@@ -2128,7 +2128,7 @@ export default function DealerPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
                 {whyChooseUs.map((item, i) => (
                   <div key={i} className="flex gap-5 px-6 py-8 rounded-2xl border border-border bg-background">
-                    <div className="flex-shrink-0 w-14 h-14 flex items-center justify-center rounded-2xl bg-gray-100 text-gray-400">
+                    <div className={`flex-shrink-0 w-14 h-14 flex items-center justify-center rounded-2xl ${!_resolvedBg && !_resolvedFg ? 'bg-gray-100 text-gray-400' : ''}`} style={_icoColorSt}>
                       {renderWhyIcon(item.icon || 'Star', 'w-7 h-7')}
                     </div>
                     <div className="pt-1">
