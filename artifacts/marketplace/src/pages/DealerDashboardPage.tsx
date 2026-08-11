@@ -5389,7 +5389,20 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                   </button>
                                 ))}
                                 <span className="w-px h-3 bg-border self-center mx-0.5 shrink-0" />
-                                <button type="button" title="Ombre portée sous la carte" onClick={() => updateInfoCard(card._id, 'shadow', !card.shadow)}
+                                <button type="button" title="Ombre portée sous la carte" onClick={async () => {
+                                  const newCards = infoCards.map(c => c._id === card._id ? { ...c, shadow: !card.shadow } : c);
+                                  setInfoCards(newCards);
+                                  try {
+                                    const clean = newCards.map(({ _id, ...rest }) => rest);
+                                    const newOpts = JSON.stringify({ ...getLatestDispOpts(), infoCards: clean, infoCardsTitle: infoCardsTitle.trim() });
+                                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                                    const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
+                                    qc.setQueryData(['/api/dealers/my'], _upd);
+                                    qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+                                    await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                                    await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+                                  } catch {}
+                                }}
                                   className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.shadow ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                                   Ombre
                                 </button>
