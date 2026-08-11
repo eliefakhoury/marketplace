@@ -5870,6 +5870,51 @@ export default function DealerDashboardPage() {
                     </div>
                   </div>
                 </div>
+                <div className="mt-4">
+                  <p className="text-xs text-muted-foreground font-medium mb-1.5">Phrase d'accroche <span className="font-normal">(visible sur votre vitrine, utile pour le référencement)</span></p>
+                  <EditableField
+                    label="Phrase d'accroche"
+                    value={(d as any)?.tagline}
+                    placeholder="Ex : Spécialiste des véhicules japonais depuis 2010"
+                    icon={Type}
+                    onSave={v => save('tagline', v)}
+                  />
+
+                  {/* Tagline style controls */}
+                  {(() => {
+                    const ts = (() => { try { return d?.displayOptions ? (JSON.parse(d.displayOptions).taglineStyle ?? {}) : {}; } catch { return {}; } })();
+                    const saveTs = async (patch: Record<string, unknown>) => {
+                      const prev = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                      await save('displayOptions', JSON.stringify({ ...prev, taglineStyle: { ...ts, ...patch } }));
+                      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId }); } catch {}
+                    };
+                    const preview: React.CSSProperties = {
+                      color:      ts.color      || undefined,
+                      fontWeight: ts.bold       ? 700 : 400,
+                      fontStyle:  ts.italic     ? 'italic' : 'normal',
+                      textTransform: ts.caps    ? 'uppercase' : 'none',
+                      fontFamily: ts.font       || undefined,
+                      fontSize:   ts.size       ? `${ts.size}px` : undefined,
+                    };
+                    return (
+                      <div className="mt-3 bg-muted/40 border border-border rounded-xl p-4 space-y-3">
+                        {/* Live preview — split light/dark so any colour is visible */}
+                        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-1">Style de l'accroche</p>
+                        <div className="rounded-lg overflow-hidden border border-border flex">
+                          <div className="flex-1 bg-white px-3 py-2">
+                            <span style={preview} className="text-sm">{(d as any)?.tagline || 'Aperçu'}</span>
+                          </div>
+                          <div className="flex-1 bg-slate-900 px-3 py-2">
+                            <span style={preview} className="text-sm">{(d as any)?.tagline || 'Aperçu'}</span>
+                          </div>
+                        </div>
+
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <Star className="w-4 h-4 text-muted-foreground" />Badge d'avis clients
+                </h2>
+                <p className="text-sm text-muted-foreground mb-3">Personnalisez la couleur du texte et choisissez où afficher le badge d'avis sur votre vitrine.</p>
+                <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
                 {/* ── Avis colour ── */}
                 {(() => {
                   const avisColor: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisColor ?? '' : ''; } catch { return ''; } })();
@@ -5996,44 +6041,8 @@ export default function DealerDashboardPage() {
                     </div>
                   );
                 })()}
-                <div className="mt-4">
-                  <p className="text-xs text-muted-foreground font-medium mb-1.5">Phrase d'accroche <span className="font-normal">(visible sur votre vitrine, utile pour le référencement)</span></p>
-                  <EditableField
-                    label="Phrase d'accroche"
-                    value={(d as any)?.tagline}
-                    placeholder="Ex : Spécialiste des véhicules japonais depuis 2010"
-                    icon={Type}
-                    onSave={v => save('tagline', v)}
-                  />
-
-                  {/* Tagline style controls */}
-                  {(() => {
-                    const ts = (() => { try { return d?.displayOptions ? (JSON.parse(d.displayOptions).taglineStyle ?? {}) : {}; } catch { return {}; } })();
-                    const saveTs = async (patch: Record<string, unknown>) => {
-                      const prev = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
-                      await save('displayOptions', JSON.stringify({ ...prev, taglineStyle: { ...ts, ...patch } }));
-                      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId }); } catch {}
-                    };
-                    const preview: React.CSSProperties = {
-                      color:      ts.color      || undefined,
-                      fontWeight: ts.bold       ? 700 : 400,
-                      fontStyle:  ts.italic     ? 'italic' : 'normal',
-                      textTransform: ts.caps    ? 'uppercase' : 'none',
-                      fontFamily: ts.font       || undefined,
-                      fontSize:   ts.size       ? `${ts.size}px` : undefined,
-                    };
-                    return (
-                      <div className="mt-3 bg-muted/40 border border-border rounded-xl p-4 space-y-3">
-                        {/* Live preview — split light/dark so any colour is visible */}
-                        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-1">Style de l'accroche</p>
-                        <div className="rounded-lg overflow-hidden border border-border flex">
-                          <div className="flex-1 bg-white px-3 py-2">
-                            <span style={preview} className="text-sm">{(d as any)?.tagline || 'Aperçu'}</span>
-                          </div>
-                          <div className="flex-1 bg-slate-900 px-3 py-2">
-                            <span style={preview} className="text-sm">{(d as any)?.tagline || 'Aperçu'}</span>
-                          </div>
-                        </div>
+                </div>
+              </div>
 
                         {/* Toggles row */}
                         <div className="flex items-center gap-2 flex-wrap">
