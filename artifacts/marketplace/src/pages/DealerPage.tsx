@@ -1555,15 +1555,13 @@ export default function DealerPage() {
               const hasVideo = !!(disp.promoVideoUrl && disp.showPromoVideo !== false);
               const hasCards = !!(disp.infoCards && (disp.infoCards as any[]).length > 0);
 
-              // Build card groups: consecutive sm → grid, lg/banner → individual, divider → break
-              const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
+              // Build card groups: consecutive sm → grid, lg/banner → individual
+              const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'single'; card: any }> = [];
               if (hasCards) {
                 let ci = 0;
                 const allCards: any[] = disp.infoCards as any[];
                 while (ci < allCards.length) {
-                  if (allCards[ci].size === 'divider') {
-                    cardGroups.push({ kind: 'divider' }); ci++;
-                  } else if (allCards[ci].size === 'sm') {
+                  if (allCards[ci].size === 'sm') {
                     const grp: any[] = [];
                     while (ci < allCards.length && allCards[ci].size === 'sm') { grp.push(allCards[ci]); ci++; }
                     cardGroups.push({ kind: 'sm-grid', cards: grp });
@@ -1571,13 +1569,6 @@ export default function DealerPage() {
                     cardGroups.push({ kind: 'single', card: allCards[ci] }); ci++;
                   }
                 }
-              }
-
-              // Split into sections at dividers for alternating section backgrounds
-              const _aprSec: any[][] = [[]];
-              for (const _g of cardGroups) {
-                if (_g.kind === 'divider') _aprSec.push([]);
-                else _aprSec[_aprSec.length - 1].push(_g);
               }
 
               // Shared YouTube embed helper
@@ -1754,13 +1745,7 @@ export default function DealerPage() {
                   })()}
 
                   {/* ── Info cards ── */}
-                  {hasCards && _aprSec.map((sec, si) =>
-                    sec.length === 0 ? null : (
-                      <div key={si} className={`space-y-8 ${si > 0 ? 'mt-10 pt-10 border-t border-border/40' : ''}`}>
-                        {sec.map(_renderAprGrp)}
-                      </div>
-                    )
-                  )}
+                  {hasCards && <div className="space-y-8">{cardGroups.map(_renderAprGrp)}</div>}
                 </>
               );
             })()}
