@@ -5109,7 +5109,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                             </div>
                             <div className="flex-1 flex items-center gap-2">
                               <hr className="flex-1 border-border/60" />
-                              <span className="text-[10px] text-muted-foreground whitespace-nowrap">Séparateur</span>
+                              <span className="text-[10px] text-destructive font-medium whitespace-nowrap">Séparateur</span>
                               <hr className="flex-1 border-border/60" />
                             </div>
                             <button type="button" onClick={() => removeInfoCard(card._id)}
