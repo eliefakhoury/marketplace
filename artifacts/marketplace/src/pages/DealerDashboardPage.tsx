@@ -3227,7 +3227,7 @@ function InfoPageBlockEditor({
   const [descFont, setDescFont] = useState<string>(parsed.descFont ?? '');
 
   // Info cards
-  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
+  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaBtnSize: string; ctaBg: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
   const [cards, setCards] = useState<PageInfoCard[]>(() =>
     (parsed.infoCards ?? []).map((x: any, i: number) => ({ ...x, _id: i }))
   );
@@ -3266,8 +3266,8 @@ function InfoPageBlockEditor({
     }
   }, [displayOptions, primaryColor]);
 
-  const addCard    = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', size: 'lg',      titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
-  const addDivider = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '',     subtitleIcon: '', title: '', subtitle: '', text: '', size: 'divider', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
+  const addCard    = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'lg',      titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
+  const addDivider = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '',     subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', size: 'divider', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
   const updateCard = (id: number, field: string, value: string | boolean) => setCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
   const removeCard = (id: number) => setCards(prev => prev.filter(c => c._id !== id));
   const moveCard = (id: number, dir: 'up' | 'down') => setCards(prev => {
@@ -3611,43 +3611,79 @@ function InfoPageBlockEditor({
                       <Input value={card.cta ?? ''} onChange={e => updateCard(card._id, 'cta', e.target.value)}
                         placeholder="Texte du bouton (optionnel)" className="text-sm h-8" maxLength={50} />
                       {!!(card.cta ?? '') && (
-                        <div className="flex items-center gap-1 flex-wrap">
-                          <div className="inline-flex rounded-md border border-border bg-muted p-0.5 gap-0.5">
-                            {(['page', 'external'] as const).map(mode => {
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1 flex-wrap">
+                            <div className="inline-flex rounded-md border border-border bg-muted p-0.5 gap-0.5">
+                              {(['page', 'external'] as const).map(mode => {
+                                const curMode = cardCtaLinkModes[card._id] ?? (/^https?:\/\//.test(card.ctaUrl ?? '') ? 'external' : 'page');
+                                return (
+                                  <button key={mode} type="button"
+                                    onClick={() => { setCardCtaLinkModes(prev => ({ ...prev, [card._id]: mode })); updateCard(card._id, 'ctaUrl', ''); }}
+                                    className={`px-2 py-0.5 text-[10px] font-medium rounded transition-colors focus:outline-none ${curMode === mode ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+                                    {mode === 'page' ? 'Page interne' : 'Lien externe'}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {(() => {
                               const curMode = cardCtaLinkModes[card._id] ?? (/^https?:\/\//.test(card.ctaUrl ?? '') ? 'external' : 'page');
-                              return (
-                                <button key={mode} type="button"
-                                  onClick={() => { setCardCtaLinkModes(prev => ({ ...prev, [card._id]: mode })); updateCard(card._id, 'ctaUrl', ''); }}
-                                  className={`px-2 py-0.5 text-[10px] font-medium rounded transition-colors focus:outline-none ${curMode === mode ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
-                                  {mode === 'page' ? 'Page interne' : 'Lien externe'}
-                                </button>
+                              return curMode === 'page' ? (
+                                <select value={card.ctaUrl ?? ''} onChange={e => updateCard(card._id, 'ctaUrl', e.target.value)}
+                                  className="flex-1 min-w-0 text-[11px] rounded border border-border bg-background px-2 py-1 focus:outline-none focus:ring-1 focus:ring-ring h-7">
+                                  <option value="">— Choisir une page —</option>
+                                  <option value={`/dealers/${dealerId}`}>Vitrine principale</option>
+                                  <option value={`/dealers/${dealerId}?tab=annonces`}>Annonces</option>
+                                  <option value={`/dealers/${dealerId}?tab=apropos`}>À propos</option>
+                                  <option value={`/dealers/${dealerId}?tab=contact`}>Contact</option>
+                                  <option value={`/dealers/${dealerId}?tab=avis`}>Avis</option>
+                                  {customPages && customPages.length > 0 && (
+                                    <optgroup label="Pages personnalisées">
+                                      {customPages.filter((p: any) => p.id !== pageId).map((p: any) => (
+                                        <option key={p.id} value={`/dealers/${dealerId}?tab=${p.slug}`}>{p.title}</option>
+                                      ))}
+                                    </optgroup>
+                                  )}
+                                </select>
+                              ) : (
+                                <Input value={card.ctaUrl ?? ''} onChange={e => updateCard(card._id, 'ctaUrl', e.target.value)}
+                                  placeholder="https://... ou /listings?..." className="flex-1 text-xs h-7 min-w-0" />
                               );
-                            })}
+                            })()}
                           </div>
-                          {(() => {
-                            const curMode = cardCtaLinkModes[card._id] ?? (/^https?:\/\//.test(card.ctaUrl ?? '') ? 'external' : 'page');
-                            return curMode === 'page' ? (
-                              <select value={card.ctaUrl ?? ''} onChange={e => updateCard(card._id, 'ctaUrl', e.target.value)}
-                                className="flex-1 min-w-0 text-[11px] rounded border border-border bg-background px-2 py-1 focus:outline-none focus:ring-1 focus:ring-ring h-7">
-                                <option value="">— Choisir une page —</option>
-                                <option value={`/dealers/${dealerId}`}>Vitrine principale</option>
-                                <option value={`/dealers/${dealerId}?tab=annonces`}>Annonces</option>
-                                <option value={`/dealers/${dealerId}?tab=apropos`}>À propos</option>
-                                <option value={`/dealers/${dealerId}?tab=contact`}>Contact</option>
-                                <option value={`/dealers/${dealerId}?tab=avis`}>Avis</option>
-                                {customPages && customPages.length > 0 && (
-                                  <optgroup label="Pages personnalisées">
-                                    {customPages.filter((p: any) => p.id !== pageId).map((p: any) => (
-                                      <option key={p.id} value={`/dealers/${dealerId}?tab=${p.slug}`}>{p.title}</option>
-                                    ))}
-                                  </optgroup>
-                                )}
-                              </select>
-                            ) : (
-                              <Input value={card.ctaUrl ?? ''} onChange={e => updateCard(card._id, 'ctaUrl', e.target.value)}
-                                placeholder="https://... ou /listings?..." className="flex-1 text-xs h-7 min-w-0" />
-                            );
-                          })()}
+                          {/* Size + colour */}
+                          <div className="flex items-center gap-3 flex-wrap">
+                            <div className="flex items-center gap-0.5">
+                              <span className="text-[10px] text-muted-foreground mr-0.5">Taille</span>
+                              {([['sm','S'],['md','M'],['lg','L']] as const).map(([s, lbl]) => (
+                                <button key={s} type="button" onClick={() => updateCard(card._id, 'ctaBtnSize', s)}
+                                  className={`w-5 h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(card.ctaBtnSize || 'md') === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                                  {lbl}
+                                </button>
+                              ))}
+                            </div>
+                            <div className="flex items-center gap-0.5">
+                              <span className="text-[10px] text-muted-foreground mr-0.5">Align.</span>
+                              {([['left','←'],['center','↔'],['right','→']] as const).map(([a, lbl]) => (
+                                <button key={a} type="button" onClick={() => updateCard(card._id, 'ctaAlign', a)}
+                                  className={`w-5 h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(card.ctaAlign || 'left') === a ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                                  {lbl}
+                                </button>
+                              ))}
+                            </div>
+                            <div className="flex items-center gap-0.5">
+                              <span className="text-[10px] text-muted-foreground mr-0.5">Couleur</span>
+                              {(['', '#0f172a', '#ffffff', '#2563eb', '#dc2626', '#16a34a', '#f59e0b'] as const).map(col => (
+                                <button key={col} type="button" title={col || 'Thème'} onClick={() => updateCard(card._id, 'ctaBg', col)}
+                                  className={`w-4 h-4 rounded-full border-2 transition-all focus:outline-none ${(card.ctaBg || '') === col ? 'border-foreground scale-110' : 'border-transparent hover:border-muted-foreground'}`}
+                                  style={col ? { backgroundColor: col } : { background: 'linear-gradient(135deg,#f59e0b 50%,#2563eb 50%)' }} />
+                              ))}
+                              <input type="color"
+                                value={card.ctaBg && !['','#0f172a','#ffffff','#2563eb','#dc2626','#16a34a','#f59e0b'].includes(card.ctaBg) ? card.ctaBg : '#888888'}
+                                onChange={e => updateCard(card._id, 'ctaBg', e.target.value)}
+                                title="Couleur personnalisée"
+                                className="w-4 h-4 rounded cursor-pointer p-0 border border-border opacity-70 hover:opacity-100" />
+                            </div>
+                          </div>
                         </div>
                       )}
                     </div>
