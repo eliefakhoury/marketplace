@@ -5854,7 +5854,7 @@ export default function DealerDashboardPage() {
                   };
                   return (
                     <div>
-                      <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Couleur des étoiles &amp; avis</p>
+                      <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Couleur du texte des avis clients</p>
                       <div className="flex items-center gap-2 flex-wrap">
                         {AVIS_PRESETS.map(c => (
                           <button key={c.value} type="button" title={c.label}

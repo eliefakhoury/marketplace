@@ -1033,14 +1033,11 @@ export default function DealerPage() {
                 <div className="flex items-center gap-1">
                   <div className="flex items-center gap-0.5">
                     {[1,2,3,4,5].map(i => (
-                      <Star key={i} className={`w-3 h-3 drop-shadow`}
-                        style={avgRating != null && i <= Math.round(avgRating)
-                          ? { color: avisColor || '#f59e0b', fill: avisColor || '#f59e0b' }
-                          : { color: 'rgba(255,255,255,0.25)', fill: 'rgba(255,255,255,0.1)' }} />
+                      <Star key={i} className={`w-3 h-3 drop-shadow ${avgRating != null && i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-white/25 fill-white/10'}`} />
                     ))}
                   </div>
                   {avgRating != null
-                    ? <span className="text-xs drop-shadow ml-1" style={{ color: avisColor || 'rgba(255,255,255,0.8)' }}>{avgRating.toFixed(1)} <span style={{ color: avisColor ? avisColor+'99' : 'rgba(255,255,255,0.6)' }}>({reviewCount})</span></span>
+                    ? <span className="text-xs drop-shadow ml-1" style={{ color: avisColor || 'rgba(255,255,255,0.8)' }}>{avgRating.toFixed(1)} <span style={{ color: avisColor ? avisColor + 'bb' : 'rgba(255,255,255,0.6)' }}>({reviewCount})</span></span>
                     : <span className="text-xs text-white/50 italic">Aucun avis</span>
                   }
                 </div>
