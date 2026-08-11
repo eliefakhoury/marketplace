@@ -5805,8 +5805,8 @@ export default function DealerDashboardPage() {
           {section === 'logo' && hasDealer && (
             <div className="space-y-8">
               <div>
-                <h2 className="text-lg font-bold mb-1">Logo</h2>
-                <p className="text-sm text-muted-foreground mb-3">Uploadez votre logo et définissez sa taille dans la barre de navigation.</p>
+                <h2 className="text-lg font-bold mb-1">Logo &amp; accroche</h2>
+                <p className="text-sm text-muted-foreground mb-3">Votre logo dans la barre de navigation et la phrase d'accroche affichée à côté.</p>
                 <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
                 <LogoUploader dealerId={dealerId!} logoUrl={d?.logoUrl} name={d?.name ?? 'C'} />
                 <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">Taille dans le bandeau</p>
@@ -5834,14 +5834,8 @@ export default function DealerDashboardPage() {
                     </div>
                   );
                 })()}
-                </div>
-              </div>
-
-              <div>
-                <h2 className="text-lg font-bold mb-1">Accroche</h2>
-                <p className="text-sm text-muted-foreground mb-3">Une phrase d'accroche visible sur votre vitrine publique, utile pour le référencement.</p>
-                <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
-                <div className="mt-4">
+                <div className="border-t border-border pt-4">
+                  <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Phrase d'accroche</p>
                   <p className="text-xs text-muted-foreground font-medium mb-1.5">Phrase d'accroche <span className="font-normal">(visible sur votre vitrine, utile pour le référencement)</span></p>
                   <EditableField
                     label="Phrase d'accroche"
@@ -5947,6 +5941,7 @@ export default function DealerDashboardPage() {
                 </div>
                 </div>
               </div>
+
 
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">

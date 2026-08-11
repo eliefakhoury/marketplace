@@ -944,14 +944,32 @@ export default function DealerPage() {
               {/* Constrain to body width so logo aligns with page content */}
               <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-full flex items-center relative">
 
-                {/* Logo — no container, PNG-transparent, size controlled by bannerLogoSize */}
-                {(() => {
-                  const szMap: Record<string, string> = { sm: 'h-7', md: 'h-10', lg: 'h-14' };
-                  const hCls = szMap[(disp.bannerLogoSize as string) ?? 'md'] ?? 'h-10';
-                  return d.logoUrl
-                    ? <img src={d.logoUrl} alt={d.name} className={`${hCls} w-auto object-contain flex-shrink-0`} />
-                    : <span className={`font-bold text-sm flex-shrink-0 ${textCls}`}>{d.name}</span>;
-                })()}
+                {/* Logo + tagline — side by side in top nav */}
+                <div className="flex items-center gap-2.5 flex-shrink-0 min-w-0">
+                  {(() => {
+                    const szMap: Record<string, string> = { sm: 'h-7', md: 'h-10', lg: 'h-14' };
+                    const hCls = szMap[(disp.bannerLogoSize as string) ?? 'md'] ?? 'h-10';
+                    return d.logoUrl
+                      ? <img src={d.logoUrl} alt={d.name} className={`${hCls} w-auto object-contain flex-shrink-0`} />
+                      : <span className={`font-bold text-sm flex-shrink-0 ${textCls}`}>{d.name}</span>;
+                  })()}
+                  {(d as any).tagline && (() => {
+                    const ts = (disp.taglineStyle ?? {}) as Record<string, unknown>;
+                    const tagSt: React.CSSProperties = {
+                      color:         (ts.color as string) || (isDark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.55)'),
+                      fontWeight:    ts.bold   ? 700       : undefined,
+                      fontStyle:     ts.italic ? 'italic'  : undefined,
+                      textTransform: ts.caps   ? 'uppercase' as const : undefined,
+                      fontFamily:    (ts.font  as string)  || undefined,
+                      fontSize:      ts.size   ? `${ts.size}px` : '0.7rem',
+                    };
+                    return (
+                      <span className="hidden sm:block truncate max-w-[180px] leading-tight" style={tagSt}>
+                        {(d as any).tagline}
+                      </span>
+                    );
+                  })()}
+                </div>
 
                 {/* Nav — absolutely centered, style driven by menuStyle setting */}
                 <nav className={`absolute left-1/2 -translate-x-1/2 overflow-x-auto scrollbar-none ${navCfg.wrap}`} style={menuSpacing > 0 ? { gap: menuSpacing + 'px' } : undefined}>
