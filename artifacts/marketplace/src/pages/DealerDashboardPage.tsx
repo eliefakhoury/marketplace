@@ -5577,7 +5577,7 @@ export default function DealerDashboardPage() {
               {/* ── Compact banner (internal pages) ── */}
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <ImageIcon className="w-4 h-4 text-muted-foreground" />Bannière pages internes
+                  <Image className="w-4 h-4 text-muted-foreground" />Bannière pages internes
                 </h2>
                 <p className="text-sm text-muted-foreground mb-4">
                   Image affichée en bandeau lorsque le visiteur navigue vers À propos, Avis ou Contact.
