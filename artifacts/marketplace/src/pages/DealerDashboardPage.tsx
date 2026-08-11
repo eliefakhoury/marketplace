@@ -5673,7 +5673,7 @@ export default function DealerDashboardPage() {
               <div>
                 <h2 className="text-lg font-bold mb-1">Photos de couverture</h2>
                 <p className="text-sm text-muted-foreground mb-3">Ajoutez jusqu'à 5 photos. Elles s'affichent en carousel sur votre vitrine publique.</p>
-                <div className="bg-card border border-border rounded-2xl overflow-hidden">
+                <div className="bg-card border border-border rounded-2xl p-5">
                 <CoverUploader
                   dealerId={dealerId!}
                   coverPhotos={d?.coverPhotos}
