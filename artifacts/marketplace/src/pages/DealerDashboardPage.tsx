@@ -4004,7 +4004,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
+  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
   const INFO_FONT_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
@@ -4014,7 +4014,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [infoCardsTitle, setInfoCardsTitle] = useState<string>(currentDispOpts.infoCardsTitle ?? '');
   const [infoCards, setInfoCards] = useState<InfoCard[]>(
     (currentDispOpts.infoCards ?? []).map((x: any, i: number) => ({
-      _id: i, icon: x.icon ?? 'Star', subtitleIcon: x.subtitleIcon ?? '', title: x.title ?? '', subtitle: x.subtitle ?? '', text: x.text ?? '', size: x.size ?? 'lg',
+      _id: i, icon: x.icon ?? 'Star', subtitleIcon: x.subtitleIcon ?? '', title: x.title ?? '', subtitle: x.subtitle ?? '', text: x.text ?? '', cta: x.cta ?? '', ctaUrl: x.ctaUrl ?? '', ctaAlign: x.ctaAlign ?? 'left', size: x.size ?? 'lg',
       titleSize: (x.titleSize === 'base' || x.titleSize === 'sm' ? '' : x.titleSize) ?? '', textSize: (x.textSize === 'sm' ? '' : x.textSize) ?? '', titleFont: x.titleFont ?? '', textFont: x.textFont ?? '', titleBold: x.titleBold ?? true, titleCaps: x.titleCaps ?? (x.size === 'lg' || x.size === 'banner' ? true : false), subtitleBold: x.subtitleBold ?? true, subtitleCaps: x.subtitleCaps ?? (x.size === 'sm' ? true : false), image: x.image ?? '',
     }))
   );
@@ -4028,6 +4028,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const bannerImageUploadRef = React.useRef<HTMLInputElement>(null);
   const nextInfoId = React.useRef(infoCards.length);
   const [lastAddedInfoId, setLastAddedInfoId] = useState<number | null>(null);
+  const [infoCtaLinkModes, setInfoCtaLinkModes] = useState<Record<number, 'page' | 'external'>>({});
   const [savingInfoCards, setSavingInfoCards] = useState(false);
 
   // Scroll newly-added card into view
@@ -4093,12 +4094,12 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
   const addInfoCard = () => {
     const id = nextInfoId.current++;
-    setInfoCards(prev => [...prev, { _id: id, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', size: 'lg', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
+    setInfoCards(prev => [...prev, { _id: id, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
     setLastAddedInfoId(id);
   };
   const addInfoDivider = () => {
     const id = nextInfoId.current++;
-    setInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', size: 'divider', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
+    setInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'divider', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
     setLastAddedInfoId(id);
   };
   const updateInfoCard = (id: number, field: keyof Omit<InfoCard, '_id'>, value: string | boolean) =>
@@ -5331,6 +5332,58 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                 </div>
                               );
                             })()}
+                            {/* CTA button */}
+                            {card.size !== 'divider' && (
+                              <div className="space-y-1">
+                                <Input value={card.cta ?? ''} onChange={e => updateInfoCard(card._id, 'cta', e.target.value)}
+                                  placeholder="Bouton (optionnel)" className="text-sm h-8" />
+                                {!!(card.cta ?? '') && (
+                                  <div className="space-y-1">
+                                    <div className="flex items-center gap-1 flex-wrap">
+                                      <div className="inline-flex rounded-md border border-border bg-muted p-0.5 gap-0.5">
+                                        {(['page', 'external'] as const).map(mode => {
+                                          const curMode = infoCtaLinkModes[card._id] ?? (/^https?:\/\//.test(card.ctaUrl ?? '') ? 'external' : 'page');
+                                          return (
+                                            <button key={mode} type="button"
+                                              onClick={() => { setInfoCtaLinkModes(prev => ({ ...prev, [card._id]: mode })); updateInfoCard(card._id, 'ctaUrl', ''); }}
+                                              className={`px-2 py-0.5 text-[10px] font-medium rounded transition-colors focus:outline-none ${curMode === mode ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+                                              {mode === 'page' ? 'Page interne' : 'Lien externe'}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                      {(() => {
+                                        const curMode = infoCtaLinkModes[card._id] ?? (/^https?:\/\//.test(card.ctaUrl ?? '') ? 'external' : 'page');
+                                        return curMode === 'page' ? (
+                                          <select value={card.ctaUrl ?? ''} onChange={e => updateInfoCard(card._id, 'ctaUrl', e.target.value)}
+                                            className="flex-1 min-w-0 text-[11px] rounded border border-border bg-background px-2 py-1 focus:outline-none focus:ring-1 focus:ring-ring h-7">
+                                            <option value="">— Choisir une page —</option>
+                                            <option value={`/dealers/${dealerId}`}>Vitrine principale</option>
+                                            <option value={`/dealers/${dealerId}?tab=annonces`}>Annonces</option>
+                                            <option value={`/dealers/${dealerId}?tab=apropos`}>À propos</option>
+                                            <option value={`/dealers/${dealerId}?tab=contact`}>Contact</option>
+                                            <option value={`/dealers/${dealerId}?tab=avis`}>Avis</option>
+                                          </select>
+                                        ) : (
+                                          <Input value={card.ctaUrl ?? ''} onChange={e => updateInfoCard(card._id, 'ctaUrl', e.target.value)}
+                                            placeholder="https://... ou /listings?..." className="flex-1 text-xs h-7 min-w-0" />
+                                        );
+                                      })()}
+                                    </div>
+                                    <div className="flex items-center gap-2 pt-0.5 border-t border-border/50 mt-0.5">
+                                      <span className="text-[10px] font-semibold text-accent uppercase tracking-wide shrink-0">Bouton</span>
+                                      <span className="text-[10px] text-muted-foreground">Align.</span>
+                                      {([['left','←'],['center','↔'],['right','→']] as const).map(([a, lbl]) => (
+                                        <button key={a} type="button" onClick={() => updateInfoCard(card._id, 'ctaAlign', a)}
+                                          className={`w-5 h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(card.ctaAlign || 'left') === a ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                                          {lbl}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
                             {/* Card display + font size controls */}
                             <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center">
                               {/* Compacte / Grande / Bannière */}
