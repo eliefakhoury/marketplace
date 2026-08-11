@@ -1021,7 +1021,7 @@ export default function DealerPage() {
 
           return (
             <div
-              className="absolute inset-x-0 top-0 h-16 z-30"
+              className="absolute inset-x-0 top-0 h-20 z-30"
               style={{ backgroundColor: bgRgba }}
             >
               {/* Constrain to body width so logo aligns with page content */}
