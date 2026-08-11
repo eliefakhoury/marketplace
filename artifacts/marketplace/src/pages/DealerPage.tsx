@@ -80,7 +80,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
     }
 
     const _renderGrp = (grp: any, gi: number): React.ReactNode => {
-      if (grp.kind === 'divider') return <hr key={gi} className="border-border/40 my-2" />;
+      if (grp.kind === 'divider') return <div key={gi} className="flex items-center gap-3 my-8"><div className="flex-1 h-px bg-border/50" /></div>;
           if (grp.kind === 'sm-grid') {
             type SmGroup = { h2: string | null; cards: any[] };
             const smGroups: SmGroup[] = [];
@@ -1574,7 +1574,7 @@ export default function DealerPage() {
               };
 
               const _renderAprGrp = (grp: any, gi: number): React.ReactNode => {
-                if (grp.kind === 'divider') return <hr key={gi} className="border-border/40 my-2" />;
+                if (grp.kind === 'divider') return <div key={gi} className="flex items-center gap-3 my-8"><div className="flex-1 h-px bg-border/50" /></div>;
                 if (grp.kind === 'sm-grid') {
                   type SmGroup = { h2: string | null; cards: any[] };
                   const smGroups: SmGroup[] = [];
