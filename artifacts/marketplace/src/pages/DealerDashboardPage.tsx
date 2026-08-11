@@ -3227,7 +3227,7 @@ function InfoPageBlockEditor({
   const [descFont, setDescFont] = useState<string>(parsed.descFont ?? '');
 
   // Info cards
-  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaBtnSize: string; ctaBg: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
+  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaBtnSize: string; ctaBg: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean };
   const [cards, setCards] = useState<PageInfoCard[]>(() =>
     (parsed.infoCards ?? []).map((x: any, i: number) => ({ ...x, _id: i }))
   );
@@ -3266,8 +3266,8 @@ function InfoPageBlockEditor({
     }
   }, [displayOptions, primaryColor]);
 
-  const addCard    = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'lg',      titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
-  const addDivider = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '',     subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'divider', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
+  const addCard    = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'lg',      titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
+  const addDivider = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '',     subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'divider', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
   const updateCard = (id: number, field: string, value: string | boolean) => setCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
   const removeCard = (id: number) => setCards(prev => prev.filter(c => c._id !== id));
   const cardSensors = useSensors(
@@ -3666,6 +3666,11 @@ function InfoPageBlockEditor({
                         {label}
                       </button>
                     ))}
+                    <span className="w-px h-3 bg-border self-center mx-0.5 shrink-0" />
+                    <button type="button" title="Ombre portée sous la carte" onClick={() => updateCard(card._id, 'shadow', !card.shadow)}
+                      className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.shadow ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                      Ombre
+                    </button>
                   </div>
                   <div className="flex items-center gap-1">
                     <span className="text-[10px] text-muted-foreground">Titre</span>
@@ -3999,7 +4004,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string };
+  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean };
   const INFO_FONT_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
@@ -4089,12 +4094,12 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
   const addInfoCard = () => {
     const id = nextInfoId.current++;
-    setInfoCards(prev => [...prev, { _id: id, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
+    setInfoCards(prev => [...prev, { _id: id, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
     setLastAddedInfoId(id);
   };
   const addInfoDivider = () => {
     const id = nextInfoId.current++;
-    setInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'divider', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
+    setInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'divider', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
     setLastAddedInfoId(id);
   };
   const updateInfoCard = (id: number, field: keyof Omit<InfoCard, '_id'>, value: string | boolean) =>
@@ -5374,6 +5379,11 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                     {label}
                                   </button>
                                 ))}
+                                <span className="w-px h-3 bg-border self-center mx-0.5 shrink-0" />
+                                <button type="button" title="Ombre portée sous la carte" onClick={() => updateInfoCard(card._id, 'shadow', !card.shadow)}
+                                  className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.shadow ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                                  Ombre
+                                </button>
                               </div>
                               {/* Title size */}
                               <div className="flex items-center gap-1">

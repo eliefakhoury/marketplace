@@ -101,7 +101,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                     {group.h2 && <h2 className={`text-lg tracking-wide ${_h2Cls} ${group.cards[0]?.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${group.cards[0]?.subtitleCaps !== false ? 'uppercase' : ''}`}>{group.h2}</h2>}
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                       {group.cards.map((card: any, i: number) => (
-                        <div key={i} className="bg-card border border-border rounded-2xl p-4 flex items-start gap-3">
+                        <div key={i} className={`bg-card border border-border rounded-2xl p-4 flex items-start gap-3${card.shadow ? ' shadow-md' : ''}`}>
                           <div className={`rounded-xl ${_H2C}`} style={{ ..._H2S, marginTop: '0.125rem' }}>
                             {renderWhyIcon(card.icon, _H2I)}
                           </div>
@@ -128,7 +128,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                     {card.title && <h2 className={`text-xl tracking-wide ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
                   </div>
                 )}
-                <div className="bg-card border border-border rounded-2xl overflow-hidden">
+                <div className={`bg-card border border-border rounded-2xl overflow-hidden${card.shadow ? ' shadow-md' : ''}`}>
                   {card.image && <div className="relative w-full" style={{ height: imgH }}><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
                   <div className="flex flex-col justify-center p-6">
                     {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
@@ -148,7 +148,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                     {card.title && <h2 className={`text-xl tracking-wide ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
                   </div>
                 )}
-                <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '280px' }}>
+                <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '280px' }}>
                   {card.image && <div className="w-2/5 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
                   <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-3/5' : 'w-full'}`}>
                     {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
@@ -168,7 +168,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                     {card.title && <h2 className={`text-xl tracking-wide ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
                   </div>
                 )}
-                <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '520px' }}>
+                <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '520px' }}>
                   {card.image && <div className="w-1/2 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
                   <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
                     {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
@@ -187,7 +187,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                   {card.title && <h2 className={`text-xl tracking-wide ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
                 </div>
               )}
-              <div className="bg-card border border-border rounded-2xl p-5">
+              <div className={`bg-card border border-border rounded-2xl p-5${card.shadow ? ' shadow-md' : ''}`}>
                 {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${_h3Cls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
                 {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                 {card.cta && card.ctaUrl && <div className={`mt-4 flex ${{ center: 'justify-center', right: 'justify-end' }[(card as any).ctaAlign as string] ?? 'justify-start'}`}><a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors">{card.cta}</a></div>}
@@ -1635,7 +1635,7 @@ export default function DealerPage() {
                           )}
                           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                             {group.cards.map((card: any, i: number) => (
-                              <div key={i} className="bg-card border border-border rounded-2xl p-4 flex items-start gap-3">
+                              <div key={i} className={`bg-card border border-border rounded-2xl p-4 flex items-start gap-3${card.shadow ? ' shadow-md' : ''}`}>
                                 <div className={`rounded-xl ${icoH2Cls}`} style={{ ...icoH2BoxStyle, marginTop: '0.125rem' }}>
                                   {renderWhyIcon(card.icon, icoH2IcnCls)}
                                 </div>
@@ -1657,7 +1657,7 @@ export default function DealerPage() {
                   return (
                     <div key={gi}>
                       {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
-                      <div className="bg-card border border-border rounded-2xl overflow-hidden">
+                      <div className={`bg-card border border-border rounded-2xl overflow-hidden${card.shadow ? ' shadow-md' : ''}`}>
                         {card.image && <div className="relative w-full" style={{ height: imgH }}><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
                         <div className="flex flex-col justify-center p-6">
                           {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
@@ -1672,7 +1672,7 @@ export default function DealerPage() {
                   return (
                     <div key={gi}>
                       {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
-                      <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '280px' }}>
+                      <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '280px' }}>
                         {card.image && (<div className="w-2/5 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>)}
                         <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-3/5' : 'w-full'}`}>
                           {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
@@ -1687,7 +1687,7 @@ export default function DealerPage() {
                   return (
                     <div key={gi}>
                       {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
-                      <div className="bg-card border border-border rounded-2xl overflow-hidden flex" style={{ minHeight: '520px' }}>
+                      <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '520px' }}>
                         {card.image && (<div className="w-1/2 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>)}
                         <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
                           {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
@@ -1702,7 +1702,7 @@ export default function DealerPage() {
                 return (
                   <div key={gi}>
                     {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
-                    <div className="bg-card border border-border rounded-2xl p-5 flex items-start gap-4">
+                    <div className={`bg-card border border-border rounded-2xl p-5 flex items-start gap-4${card.shadow ? ' shadow-md' : ''}`}>
                       <div className={`rounded-xl ${icoH2Cls}`} style={icoH2BoxStyle}>{renderWhyIcon(card.icon, icoH2IcnCls)}</div>
                       <div>
                         {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${h3AlignCls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
