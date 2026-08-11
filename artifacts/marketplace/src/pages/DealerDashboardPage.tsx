@@ -5805,10 +5805,11 @@ export default function DealerDashboardPage() {
           {section === 'logo' && hasDealer && (
             <div className="space-y-8">
               <div>
-                <h2 className="text-lg font-bold mb-1">Taille du logo dans le bandeau</h2>
-                <p className="text-sm text-muted-foreground mb-3">Définissez la taille d'affichage de votre logo dans la barre de navigation de votre vitrine.</p>
-                <div className="bg-card border border-border rounded-2xl p-5">
-                <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Taille du logo dans le bandeau</p>
+                <h2 className="text-lg font-bold mb-1">Logo</h2>
+                <p className="text-sm text-muted-foreground mb-3">Uploadez votre logo et définissez sa taille dans la barre de navigation.</p>
+                <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
+                <LogoUploader dealerId={dealerId!} logoUrl={d?.logoUrl} name={d?.name ?? 'C'} />
+                <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">Taille dans le bandeau</p>
                 {(() => {
                   const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).bannerLogoSize ?? 'md' : 'md'; } catch { return 'md'; } })();
                   const sizes = [
@@ -5837,39 +5838,9 @@ export default function DealerDashboardPage() {
               </div>
 
               <div>
-                <h2 className="text-lg font-bold mb-1">Logo &amp; accroche</h2>
-                <p className="text-sm text-muted-foreground mb-3">Votre logo et une phrase d'accroche apparaissent sur votre vitrine publique.</p>
+                <h2 className="text-lg font-bold mb-1">Accroche</h2>
+                <p className="text-sm text-muted-foreground mb-3">Une phrase d'accroche visible sur votre vitrine publique, utile pour le référencement.</p>
                 <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
-                <div className="flex items-start gap-4">
-                  <LogoUploader dealerId={dealerId!} logoUrl={d?.logoUrl} name={d?.name ?? 'C'} />
-                  <div>
-                    <p className="text-sm font-medium">{d?.name}</p>
-                    <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                      {d?.status === 'approved' && (
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700 bg-green-100 px-2 py-0.5 rounded-full">
-                          <CheckCircle className="w-3 h-3" />Approuvé
-                        </span>
-                      )}
-                      {d?.plan === 'premium' && (
-                        <span className="inline-block text-xs font-semibold text-accent bg-accent/10 px-2 py-0.5 rounded-full">Premium</span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1.5 mt-2">
-                      <div className="flex items-center gap-0.5">
-                        {[1,2,3,4,5].map(i => (
-                          <Star key={i} className={`w-3.5 h-3.5 ${d?.avgRating != null && i <= Math.round(d.avgRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
-                        ))}
-                      </div>
-                      {d?.avgRating != null ? (
-                        <span className="text-sm text-muted-foreground">
-                          {Number(d.avgRating).toFixed(1)} <span className="text-xs">({d?.reviewCount ?? 0} avis)</span>
-                        </span>
-                      ) : (
-                        <span className="text-xs text-muted-foreground italic">Aucun avis pour l'instant</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
                 <div className="mt-4">
                   <p className="text-xs text-muted-foreground font-medium mb-1.5">Phrase d'accroche <span className="font-normal">(visible sur votre vitrine, utile pour le référencement)</span></p>
                   <EditableField
