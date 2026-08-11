@@ -3650,40 +3650,16 @@ function InfoPageBlockEditor({
                               );
                             })()}
                           </div>
-                          {/* Size + colour */}
-                          <div className="flex items-center gap-3 flex-wrap pt-0.5 border-t border-border/50 mt-0.5">
+                          {/* Alignment only — size & colour follow global button theme */}
+                          <div className="flex items-center gap-2 pt-0.5 border-t border-border/50 mt-0.5">
                             <span className="text-[10px] font-semibold text-accent uppercase tracking-wide shrink-0">Bouton</span>
-                            <div className="flex items-center gap-0.5">
-                              <span className="text-[10px] text-muted-foreground mr-0.5">Taille</span>
-                              {([['sm','S'],['md','M'],['lg','L']] as const).map(([s, lbl]) => (
-                                <button key={s} type="button" onClick={() => updateCard(card._id, 'ctaBtnSize', s)}
-                                  className={`w-5 h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(card.ctaBtnSize || 'md') === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
-                                  {lbl}
-                                </button>
-                              ))}
-                            </div>
-                            <div className="flex items-center gap-0.5">
-                              <span className="text-[10px] text-muted-foreground mr-0.5">Align.</span>
-                              {([['left','←'],['center','↔'],['right','→']] as const).map(([a, lbl]) => (
-                                <button key={a} type="button" onClick={() => updateCard(card._id, 'ctaAlign', a)}
-                                  className={`w-5 h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(card.ctaAlign || 'left') === a ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
-                                  {lbl}
-                                </button>
-                              ))}
-                            </div>
-                            <div className="flex items-center gap-0.5">
-                              <span className="text-[10px] text-muted-foreground mr-0.5">Couleur</span>
-                              {(['', '#0f172a', '#ffffff', '#2563eb', '#dc2626', '#16a34a', '#f59e0b'] as const).map(col => (
-                                <button key={col} type="button" title={col || 'Thème'} onClick={() => updateCard(card._id, 'ctaBg', col)}
-                                  className={`w-4 h-4 rounded-full border-2 transition-all focus:outline-none ${(card.ctaBg || '') === col ? 'border-foreground scale-110' : 'border-transparent hover:border-muted-foreground'}`}
-                                  style={col ? { backgroundColor: col } : { background: 'linear-gradient(135deg,#f59e0b 50%,#2563eb 50%)' }} />
-                              ))}
-                              <input type="color"
-                                value={card.ctaBg && !['','#0f172a','#ffffff','#2563eb','#dc2626','#16a34a','#f59e0b'].includes(card.ctaBg) ? card.ctaBg : '#888888'}
-                                onChange={e => updateCard(card._id, 'ctaBg', e.target.value)}
-                                title="Couleur personnalisée"
-                                className="w-4 h-4 rounded cursor-pointer p-0 border border-border opacity-70 hover:opacity-100" />
-                            </div>
+                            <span className="text-[10px] text-muted-foreground">Align.</span>
+                            {([['left','←'],['center','↔'],['right','→']] as const).map(([a, lbl]) => (
+                              <button key={a} type="button" onClick={() => updateCard(card._id, 'ctaAlign', a)}
+                                className={`w-5 h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(card.ctaAlign || 'left') === a ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                                {lbl}
+                              </button>
+                            ))}
                           </div>
                         </div>
                       )}
