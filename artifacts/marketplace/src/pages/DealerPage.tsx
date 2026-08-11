@@ -2171,7 +2171,8 @@ export default function DealerPage() {
         const ftBold: boolean = (disp as any).footerBold      ?? false;
         const ftItalic        = (disp as any).footerItalic    ?? false;
         const ftCaps          = (disp as any).footerCaps      ?? false;
-        const ftColor: string = (disp as any).footerTextColor ?? '';
+        const ftColor: string    = (disp as any).footerTextColor ?? '';
+        const ftTagline: string  = (disp as any).footerTagline   ?? '';
         const ftStyle: React.CSSProperties = {
           fontFamily:    ftFont   || undefined,
           fontSize:      ftSize + 'px',
@@ -2193,6 +2194,9 @@ export default function DealerPage() {
                     <img src={logoUrl} alt={d.name} className="w-10 h-10 rounded-lg object-cover bg-white" />
                     <span className="font-bold text-lg leading-tight" style={{ ...ftStyle, fontWeight: ftBold ? 700 : 700 }}>{d.name}</span>
                   </div>
+                  {ftTagline && (
+                    <p className="leading-relaxed" style={{ ...ftStyle, opacity: 0.85 }}>{ftTagline}</p>
+                  )}
                   {d.description && (
                     <p className="leading-relaxed line-clamp-4" style={{ ...ftStyle, opacity: 0.7 }}>{d.description}</p>
                   )}

@@ -2116,15 +2116,33 @@ const FOOTER_COLOR_PRESETS = [
 ];
 
 function FooterColorPicker({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
-  const init = (() => { try { return displayOptions ? JSON.parse(displayOptions).footerColor ?? '#0f172a' : '#0f172a'; } catch { return '#0f172a'; } })();
-  const [color,  setColor]  = useState<string>(init);
-  const [saving, setSaving] = useState(false);
+  const parse = (key: string, fallback: unknown) => { try { return displayOptions ? (JSON.parse(displayOptions)[key] ?? fallback) : fallback; } catch { return fallback; } };
+  const [color,    setColor]    = useState<string>(() => parse('footerColor',    '#0f172a') as string);
+  const [tagline,  setTagline]  = useState<string>(() => parse('footerTagline',  '')        as string);
+  const [ftSize,   setFtSize]   = useState<number>(() => parse('footerFontSize', 14)        as number);
+  const [ftBold,   setFtBold]   = useState<boolean>(() => parse('footerBold',   false)      as boolean);
+  const [ftItalic, setFtItalic] = useState<boolean>(() => parse('footerItalic', false)      as boolean);
+  const [ftCaps,   setFtCaps]   = useState<boolean>(() => parse('footerCaps',   false)      as boolean);
+  const [ftFont,   setFtFont]   = useState<string>(() => parse('footerFont',    '')         as string);
+  const [ftColor,  setFtColor]  = useState<string>(() => parse('footerTextColor', '')       as string);
+  const [saving,   setSaving]   = useState(false);
   const { toast } = useToast();
   const qc = useQueryClient();
 
   useEffect(() => {
-    try { const c = displayOptions ? JSON.parse(displayOptions).footerColor : undefined; if (c) setColor(c); } catch {}
+    setColor(parse('footerColor',     '#0f172a') as string);
+    setTagline(parse('footerTagline', '')        as string);
+    setFtSize(parse('footerFontSize', 14)        as number);
+    setFtBold(parse('footerBold',     false)     as boolean);
+    setFtItalic(parse('footerItalic', false)     as boolean);
+    setFtCaps(parse('footerCaps',     false)     as boolean);
+    setFtFont(parse('footerFont',     '')        as string);
+    setFtColor(parse('footerTextColor', '')      as string);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [displayOptions]);
+
+  // Pre-load Google font
+  useEffect(() => { if (ftFont) { const f = HERO_FONTS.find(f => f.value === ftFont); if (f?.google) loadGoogleFont(ftFont); } }, [ftFont]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -2132,29 +2150,39 @@ function FooterColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
       const cur = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
       await customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, footerColor: color }) }),
+        body: JSON.stringify({ displayOptions: JSON.stringify({
+          ...cur,
+          footerColor: color, footerTagline: tagline,
+          footerFontSize: ftSize, footerBold: ftBold, footerItalic: ftItalic, footerCaps: ftCaps,
+          footerFont: ftFont, footerTextColor: ftColor,
+        }) }),
       });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
-      toast({ title: 'Couleur du pied de page enregistrée ✓' });
+      toast({ title: 'Pied de page enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     finally { setSaving(false); }
   };
 
+  const ftStyle: React.CSSProperties = {
+    fontFamily: ftFont || undefined, fontSize: ftSize + 'px',
+    fontWeight: ftBold ? 700 : undefined, fontStyle: ftItalic ? 'italic' : undefined,
+    textTransform: ftCaps ? 'uppercase' : undefined, color: ftColor || undefined,
+  };
+
   return (
     <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
+
+      {/* ── Background colour ── */}
       <div>
-        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Couleur rapide</p>
-        <div className="flex flex-wrap gap-2">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Couleur de fond</p>
+        <div className="flex flex-wrap gap-2 mb-3">
           {FOOTER_COLOR_PRESETS.map(c => (
             <button key={c} type="button" onClick={() => setColor(c)} title={c}
               className={`w-8 h-8 rounded-lg border-2 transition-all focus:outline-none ${color === c ? 'border-foreground scale-110 shadow-md' : 'border-border hover:scale-105'}`}
               style={{ backgroundColor: c }} />
           ))}
         </div>
-      </div>
-      <div>
-        <p className="text-sm font-semibold mb-2">Couleur personnalisée</p>
         <div className="flex items-center gap-2">
           <input type="color" value={color} onChange={e => setColor(e.target.value)}
             className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
@@ -2162,22 +2190,98 @@ function FooterColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
             className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
         </div>
       </div>
-      {/* Preview */}
-      <div className="rounded-xl overflow-hidden border border-border text-xs" style={{ backgroundColor: color }}>
-        <div className="px-4 py-3 flex gap-6 text-white/70">
-          <span className="font-bold text-white">Nom du concessionnaire</span>
-          <span>Navigation</span>
-          <span>Contact</span>
+
+      {/* ── Footer text (tagline) ── */}
+      <div>
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Texte du footer</p>
+        <p className="text-xs text-muted-foreground mb-2">Courte accroche ou slogan affiché sous le nom de votre concession.</p>
+        <textarea
+          value={tagline}
+          onChange={e => setTagline(e.target.value)}
+          rows={2}
+          placeholder="Ex : Votre partenaire mobilité de confiance depuis 2010"
+          className="w-full text-sm rounded-lg border border-border bg-background px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-accent"
+        />
+      </div>
+
+      {/* ── Typography ── */}
+      <div className="space-y-3">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Style du texte</p>
+        {/* Row 1: size + style toggles */}
+        <div className="flex flex-wrap items-start gap-4">
+          <div>
+            <p className="text-xs text-muted-foreground mb-1.5">Taille</p>
+            <div className="flex gap-1">
+              {([{ value: 12, label: 'Petit' }, { value: 14, label: 'Normal' }, { value: 16, label: 'Grand' }] as const).map(({ value, label }) => (
+                <button key={value} type="button" onClick={() => setFtSize(value)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors focus:outline-none ${ftSize === value ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}
+                >{label}</button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground mb-1.5">Style</p>
+            <div className="flex gap-1">
+              <button type="button" onClick={() => setFtBold(v => !v)}
+                className={`w-9 h-9 rounded-lg border text-sm font-bold transition-colors focus:outline-none ${ftBold ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}>B</button>
+              <button type="button" onClick={() => setFtItalic(v => !v)}
+                className={`w-9 h-9 rounded-lg border text-sm italic transition-colors focus:outline-none ${ftItalic ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}>I</button>
+              <button type="button" onClick={() => setFtCaps(v => !v)}
+                className={`w-9 h-9 rounded-lg border text-[11px] font-bold tracking-wide transition-colors focus:outline-none ${ftCaps ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}>AA</button>
+            </div>
+          </div>
         </div>
-        <div className="px-4 py-2 flex justify-between text-white/40" style={{ backgroundColor: 'rgba(0,0,0,0.25)' }}>
+        {/* Row 2: font + text colour */}
+        <div className="flex flex-wrap items-start gap-4">
+          <div>
+            <p className="text-xs text-muted-foreground mb-1.5">Police</p>
+            <select value={ftFont} onChange={e => { const v = e.target.value; const f = HERO_FONTS.find(f => f.value === v); if (f?.google) loadGoogleFont(v); setFtFont(v); }}
+              className="h-9 rounded-lg border border-border bg-background text-sm px-2 focus:outline-none focus:border-accent cursor-pointer"
+              style={{ fontFamily: ftFont || undefined }}>
+              <option value="">Défaut (Inter)</option>
+              {HERO_FONTS.filter(f => f.value !== 'Inter').map(f => (
+                <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>{f.label}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground mb-1.5">Couleur du texte</p>
+            <div className="flex items-center gap-1.5">
+              {(['#ffffff', '#e5e7eb', '#9ca3af', '#374151', '#111827'] as const).map(c => (
+                <button key={c} type="button" onClick={() => setFtColor(prev => prev === c ? '' : c)}
+                  className={`w-7 h-7 rounded-md border-2 transition-all focus:outline-none ${ftColor === c ? 'border-accent scale-110' : 'border-transparent hover:border-border'}`}
+                  style={{ backgroundColor: c, boxShadow: c === '#ffffff' ? 'inset 0 0 0 1px #e5e7eb' : undefined }} />
+              ))}
+              <label className="relative w-7 h-7 rounded-md border border-border overflow-hidden cursor-pointer" title="Couleur personnalisée">
+                <span className="absolute inset-0 flex items-center justify-center text-[10px] text-muted-foreground font-bold select-none">+</span>
+                <input type="color" className="absolute opacity-0 inset-0 w-full h-full cursor-pointer"
+                  value={ftColor || '#ffffff'} onChange={e => setFtColor(e.target.value)} />
+              </label>
+              {ftColor && <button type="button" onClick={() => setFtColor('')}
+                className="text-[10px] text-muted-foreground hover:text-destructive transition-colors focus:outline-none">✕</button>}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Live preview ── */}
+      <div className="rounded-xl overflow-hidden border border-border text-xs" style={{ backgroundColor: color }}>
+        <div className="px-4 py-3 flex gap-6" style={{ ...ftStyle, opacity: 1 }}>
+          <span style={{ ...ftStyle, fontWeight: 700, opacity: 1 }}>Nom du concessionnaire</span>
+          <span style={{ ...ftStyle, opacity: 0.7 }}>Navigation</span>
+          <span style={{ ...ftStyle, opacity: 0.7 }}>Contact</span>
+        </div>
+        {tagline && <div className="px-4 pb-2" style={{ ...ftStyle, opacity: 0.6, fontSize: '11px' }}>{tagline}</div>}
+        <div className="px-4 py-2 flex justify-between" style={{ backgroundColor: 'rgba(0,0,0,0.25)', ...ftStyle, opacity: 0.5, fontSize: '11px' }}>
           <span>© 2026 Nom du concessionnaire</span>
           <span>Propulsé par AutoMoto</span>
         </div>
       </div>
+
       <button onClick={handleSave} disabled={saving}
         className="flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-xl bg-accent text-accent-foreground hover:opacity-90 disabled:opacity-50 transition-opacity">
         {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-        Enregistrer la couleur
+        Enregistrer le pied de page
       </button>
     </div>
   );
@@ -6230,107 +6334,6 @@ export default function DealerDashboardPage() {
                 </h2>
                 <p className="text-sm text-muted-foreground mb-3">Couleur de fond et style du texte du footer sur votre vitrine.</p>
                 {dealerId && <FooterColorPicker dealerId={dealerId} displayOptions={d?.displayOptions} />}
-                {/* Footer typography controls */}
-                {(() => {
-                  const ftSize: number    = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).footerFontSize  ?? 14    : 14;    } catch { return 14;    } })();
-                  const ftBold: boolean   = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).footerBold       ?? false : false; } catch { return false; } })();
-                  const ftItalic: boolean = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).footerItalic     ?? false : false; } catch { return false; } })();
-                  const ftCaps: boolean   = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).footerCaps       ?? false : false; } catch { return false; } })();
-                  const ftFont: string    = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).footerFont       ?? ''    : '';    } catch { return '';    } })();
-                  const ftColor: string   = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).footerTextColor  ?? ''    : '';    } catch { return '';    } })();
-                  if (ftFont) { const mf = HERO_FONTS.find(f => f.value === ftFont); if (mf?.google) loadGoogleFont(ftFont); }
-
-                  const saveFooterTypo = async (patch: Record<string, unknown>) => {
-                    if (!dealerId) return;
-                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
-                    await fetch(`/api/dealers/${dealerId}`, {
-                      method: 'PATCH', credentials: 'include',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, ...patch }) }),
-                    });
-                    await refetchDealer();
-                  };
-
-                  return (
-                    <div className="mt-4 bg-card border border-border rounded-2xl p-5 space-y-4">
-                      {/* Row 1: size + style */}
-                      <div className="flex flex-wrap items-start gap-4">
-                        <div>
-                          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Taille</p>
-                          <div className="flex gap-1">
-                            {([{ value: 12, label: 'Petit' }, { value: 14, label: 'Normal' }, { value: 16, label: 'Grand' }] as const).map(({ value, label }) => (
-                              <button key={value} type="button"
-                                onClick={() => saveFooterTypo({ footerFontSize: value })}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors focus:outline-none ${ftSize === value ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}
-                              >{label}</button>
-                            ))}
-                          </div>
-                        </div>
-                        <div>
-                          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Style</p>
-                          <div className="flex gap-1">
-                            <button type="button"
-                              onClick={() => saveFooterTypo({ footerBold: !ftBold })}
-                              className={`w-9 h-9 rounded-lg border text-sm font-bold transition-colors focus:outline-none ${ftBold ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}
-                            >B</button>
-                            <button type="button"
-                              onClick={() => saveFooterTypo({ footerItalic: !ftItalic })}
-                              className={`w-9 h-9 rounded-lg border text-sm italic transition-colors focus:outline-none ${ftItalic ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}
-                            >I</button>
-                            <button type="button"
-                              onClick={() => saveFooterTypo({ footerCaps: !ftCaps })}
-                              className={`w-9 h-9 rounded-lg border text-[11px] font-bold tracking-wide transition-colors focus:outline-none ${ftCaps ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}
-                            >AA</button>
-                          </div>
-                        </div>
-                      </div>
-                      {/* Row 2: font + color */}
-                      <div className="flex flex-wrap items-start gap-4">
-                        <div>
-                          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Police</p>
-                          <select
-                            value={ftFont}
-                            onChange={e => {
-                              const v = e.target.value;
-                              const mf = HERO_FONTS.find(f => f.value === v);
-                              if (mf?.google) loadGoogleFont(v);
-                              saveFooterTypo({ footerFont: v });
-                            }}
-                            className="h-9 rounded-lg border border-border bg-background text-sm px-2 focus:outline-none focus:border-accent cursor-pointer"
-                            style={{ fontFamily: ftFont || undefined }}
-                          >
-                            <option value="">Défaut (Inter)</option>
-                            {HERO_FONTS.filter(f => f.value !== 'Inter').map(f => (
-                              <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>{f.label}</option>
-                            ))}
-                          </select>
-                        </div>
-                        <div>
-                          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Couleur du texte</p>
-                          <div className="flex items-center gap-1.5">
-                            {(['#ffffff', '#e5e7eb', '#9ca3af', '#374151', '#111827'] as const).map(c => (
-                              <button key={c} type="button"
-                                onClick={() => saveFooterTypo({ footerTextColor: ftColor === c ? '' : c })}
-                                className={`w-7 h-7 rounded-md border-2 transition-all focus:outline-none ${ftColor === c ? 'border-accent scale-110' : 'border-transparent hover:border-border'}`}
-                                style={{ backgroundColor: c, boxShadow: c === '#ffffff' ? 'inset 0 0 0 1px #e5e7eb' : undefined }}
-                              />
-                            ))}
-                            <label className="relative w-7 h-7 rounded-md border border-border overflow-hidden cursor-pointer" title="Couleur personnalisée">
-                              <span className="absolute inset-0 flex items-center justify-center text-[10px] text-muted-foreground font-bold select-none">+</span>
-                              <input type="color" className="absolute opacity-0 inset-0 w-full h-full cursor-pointer"
-                                value={ftColor || '#ffffff'}
-                                onChange={e => saveFooterTypo({ footerTextColor: e.target.value })} />
-                            </label>
-                            {ftColor && (
-                              <button type="button" onClick={() => saveFooterTypo({ footerTextColor: '' })}
-                                className="text-[10px] text-muted-foreground hover:text-destructive transition-colors focus:outline-none">✕</button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })()}
               </div>
             </div>
           )}
