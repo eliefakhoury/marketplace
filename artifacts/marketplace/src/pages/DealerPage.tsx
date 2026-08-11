@@ -1829,13 +1829,6 @@ export default function DealerPage() {
               </div>
             )}
 
-            {/* Member since */}
-            {d.createdAt && (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground px-1">
-                <Clock className="w-4 h-4" />
-                Membre depuis {new Date(d.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
-              </div>
-            )}
           </div>
         )}
 
