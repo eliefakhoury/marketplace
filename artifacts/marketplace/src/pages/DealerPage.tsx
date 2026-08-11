@@ -767,10 +767,13 @@ export default function DealerPage() {
   const menuFontSize: number = (disp as any).menuFontSize ?? 14;
   const menuBold: boolean    = (disp as any).menuBold     ?? false;
   const menuItalic: boolean  = (disp as any).menuItalic   ?? false;
+  const menuCaps: boolean    = (disp as any).menuCaps     ?? false;
+  const menuSpacing: number  = (disp as any).menuSpacing  ?? 0;
   const navTextStyle: React.CSSProperties = {
-    fontSize:   menuFontSize + 'px',
-    fontWeight: menuBold   ? 700        : undefined,
-    fontStyle:  menuItalic ? 'italic'   : undefined,
+    fontSize:      menuFontSize + 'px',
+    fontWeight:    menuBold   ? 700         : undefined,
+    fontStyle:     menuItalic ? 'italic'    : undefined,
+    textTransform: menuCaps   ? 'uppercase' : undefined,
   };
   const activeTabStyle = brandPrimary ? { borderColor: brandPrimary, color: brandPrimary } : undefined;
   const activeTabBadgeStyle = brandPrimary ? { backgroundColor: brandPrimary + '22', color: brandPrimary } : undefined;
@@ -941,7 +944,7 @@ export default function DealerPage() {
                 })()}
 
                 {/* Nav — absolutely centered, style driven by menuStyle setting */}
-                <nav className={`absolute left-1/2 -translate-x-1/2 overflow-x-auto scrollbar-none ${navCfg.wrap}`}>
+                <nav className={`absolute left-1/2 -translate-x-1/2 overflow-x-auto scrollbar-none ${navCfg.wrap}`} style={menuSpacing > 0 ? { gap: menuSpacing + 'px' } : undefined}>
                   {TABS.map(({ id, label }) => (
                     <button
                       key={id}

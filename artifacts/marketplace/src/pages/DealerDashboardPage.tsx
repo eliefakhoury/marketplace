@@ -5912,8 +5912,10 @@ export default function DealerDashboardPage() {
                   };
                   const TABS_P = ['Home', 'Véhicules', 'À propos'];
                   const menuFontSize: number = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuFontSize ?? 14 : 14; } catch { return 14; } })();
-                  const menuBold: boolean    = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuBold ?? false : false; } catch { return false; } })();
-                  const menuItalic: boolean  = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuItalic ?? false : false; } catch { return false; } })();
+                  const menuBold: boolean    = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuBold    ?? false : false; } catch { return false; } })();
+                  const menuItalic: boolean  = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuItalic  ?? false : false; } catch { return false; } })();
+                  const menuCaps: boolean    = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuCaps    ?? false : false; } catch { return false; } })();
+                  const menuSpacing: number  = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuSpacing ?? 0     : 0;     } catch { return 0;     } })();
                   const saveMenuTypo = (patch: Record<string, unknown>) => {
                     const cur2 = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
                     save('displayOptions', JSON.stringify({ ...cur2, ...patch }));
@@ -6064,7 +6066,7 @@ export default function DealerDashboardPage() {
                           ))}
                         </div>
                       </div>
-                      {/* Bold + Italic toggles */}
+                      {/* Bold / Italic / Caps toggles */}
                       <div>
                         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Style</p>
                         <div className="flex gap-1">
@@ -6076,6 +6078,22 @@ export default function DealerDashboardPage() {
                             onClick={() => saveMenuTypo({ menuItalic: !menuItalic })}
                             className={`w-9 h-9 rounded-lg border text-sm italic transition-colors focus:outline-none ${menuItalic ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}
                           >I</button>
+                          <button type="button"
+                            onClick={() => saveMenuTypo({ menuCaps: !menuCaps })}
+                            className={`w-9 h-9 rounded-lg border text-[11px] font-bold tracking-wide transition-colors focus:outline-none ${menuCaps ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}
+                          >AA</button>
+                        </div>
+                      </div>
+                      {/* Link spacing */}
+                      <div>
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Espacement</p>
+                        <div className="flex gap-1">
+                          {([{ value: 0, label: 'Serré' }, { value: 8, label: 'Normal' }, { value: 16, label: 'Espacé' }, { value: 32, label: 'Large' }] as const).map(({ value, label }) => (
+                            <button key={value} type="button"
+                              onClick={() => saveMenuTypo({ menuSpacing: value })}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors focus:outline-none ${menuSpacing === value ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}
+                            >{label}</button>
+                          ))}
                         </div>
                       </div>
                     </div>
