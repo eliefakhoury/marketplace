@@ -3651,7 +3651,8 @@ function InfoPageBlockEditor({
                             })()}
                           </div>
                           {/* Size + colour */}
-                          <div className="flex items-center gap-3 flex-wrap">
+                          <div className="flex items-center gap-3 flex-wrap pt-0.5 border-t border-border/50 mt-0.5">
+                            <span className="text-[10px] font-semibold text-accent uppercase tracking-wide shrink-0">Bouton</span>
                             <div className="flex items-center gap-0.5">
                               <span className="text-[10px] text-muted-foreground mr-0.5">Taille</span>
                               {([['sm','S'],['md','M'],['lg','L']] as const).map(([s, lbl]) => (
