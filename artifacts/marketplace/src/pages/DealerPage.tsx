@@ -767,6 +767,7 @@ export default function DealerPage() {
   const avisBadgePos: string         = (disp as any).avisBadgePos         ?? 'hero';
   const avisBadgeHeroPos: string     = (disp as any).avisBadgeHeroPos     ?? 'bottom-left';
   const avisBadgeBandeauAlign: string = (disp as any).avisBadgeBandeauAlign ?? 'left';
+  const avisBadgePiedAlign: string    = (disp as any).avisBadgePiedAlign    ?? 'left';
 
   // Helpers for inline brand styling
   const menuStyle: string    = (disp as any).menuStyle    ?? 'underline';
@@ -2199,7 +2200,7 @@ export default function DealerPage() {
       {/* ── Avis badge — pied-de-page position ── */}
       {avisBadgePos === 'pied-de-page' && avgRating != null && (
         <div className="bg-card border-t border-border">
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-4 flex items-center gap-2">
+          <div className={`max-w-[1200px] mx-auto px-4 sm:px-6 py-4 flex items-center gap-2 ${avisBadgePiedAlign === 'center' ? 'justify-center' : avisBadgePiedAlign === 'right' ? 'justify-end' : 'justify-start'}`}>
             <div className="flex items-center gap-0.5">
               {[1,2,3,4,5].map(i => (
                 <Star key={i} className={`w-4 h-4 ${i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
