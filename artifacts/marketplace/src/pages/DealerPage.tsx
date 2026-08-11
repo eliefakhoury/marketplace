@@ -962,7 +962,10 @@ export default function DealerPage() {
           coverDisplayMode={disp.coverDisplayMode}
           coverDarken={typeof disp.coverDarken === 'number' ? disp.coverDarken : 0}
           compact={tab !== 'annonces'}
-          compactBannerUrl={(disp.compactBannerUrl as string | null | undefined) ?? null}
+          compactBannerUrl={(() => {
+            const banners = (disp.pageBanners as Record<string, string> | undefined) ?? {};
+            return banners[tab] ?? (disp.compactBannerUrl as string | null | undefined) ?? null;
+          })()}
         />
 
         {/* ── Identity + tagline + stars + address — all overlaid on the hero bottom ── */}

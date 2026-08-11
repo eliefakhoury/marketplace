@@ -5574,48 +5574,58 @@ export default function DealerDashboardPage() {
                 />
               </div>
 
-              {/* ── Compact banner (internal pages) ── */}
+              {/* ── Per-page banners (internal pages) ── */}
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <Image className="w-4 h-4 text-muted-foreground" />Bannière pages internes
+                  <Image className="w-4 h-4 text-muted-foreground" />Bannières pages internes
                 </h2>
                 <p className="text-sm text-muted-foreground mb-4">
-                  Image affichée en bandeau lorsque le visiteur navigue vers À propos, Avis ou Contact.
-                  Utilisez une image large et peu haute (format banner 5:1 recommandé).
+                  Chaque page interne peut avoir sa propre bannière affichée en bandeau sous le hero réduit.
+                  Format recommandé : <strong>1400 × 280 px</strong> · ratio 5:1.
                 </p>
                 {(() => {
                   const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
-                  const bannerUrl: string | null = cur.compactBannerUrl ?? null;
-                  const saveCompactBanner = async (url: string | null) => {
-                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, compactBannerUrl: url }) }) });
+                  const pageBanners: Record<string, string | null> = cur.pageBanners ?? {};
+                  const savePageBanner = async (pageKey: string, url: string | null) => {
+                    const next = { ...pageBanners, [pageKey]: url };
+                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, pageBanners: next }) }) });
                     qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                   };
+                  const PAGE_SLOTS = [
+                    { key: 'apropos', label: 'À propos' },
+                    { key: 'avis',    label: 'Avis clients' },
+                    { key: 'contact', label: 'Contact' },
+                  ];
                   return (
-                    <div className="space-y-3">
-                      {bannerUrl ? (
-                        <div className="relative rounded-xl overflow-hidden border border-border group h-24">
-                          <img src={bannerUrl} alt="Bannière" className="w-full h-full object-cover" />
-                          <button
-                            type="button"
-                            onClick={() => saveCompactBanner(null)}
-                            className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/70 text-white text-xs flex items-center justify-center hover:bg-red-600 transition-colors opacity-0 group-hover:opacity-100"
-                          >×</button>
-                        </div>
-                      ) : (
-                        <label className="flex flex-col items-center justify-center gap-2 h-24 rounded-xl border-2 border-dashed border-border hover:border-accent cursor-pointer transition-colors text-muted-foreground hover:text-accent">
-                          <Camera className="w-5 h-5" />
-                          <span className="text-xs font-medium">Ajouter une bannière</span>
-                          <input type="file" accept="image/*" className="hidden" onChange={async (e) => {
-                            const file = e.target.files?.[0];
-                            if (!file) return;
-                            const token = localStorage.getItem('automoto_token');
-                            const url = await uploadImage(file, token);
-                            await saveCompactBanner(url);
-                            e.target.value = '';
-                          }} />
-                        </label>
-                      )}
-                      <p className="text-[11px] text-muted-foreground">Dimensions recommandées : <strong>1400 × 280 px</strong> · ratio 5:1 · JPG ou PNG</p>
+                    <div className="space-y-4">
+                      {PAGE_SLOTS.map(({ key, label }) => {
+                        const url = pageBanners[key] ?? null;
+                        return (
+                          <div key={key}>
+                            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{label}</p>
+                            {url ? (
+                              <div className="relative rounded-xl overflow-hidden border border-border group h-20">
+                                <img src={url} alt={label} className="w-full h-full object-cover" />
+                                <button type="button" onClick={() => savePageBanner(key, null)}
+                                  className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 text-white text-xs flex items-center justify-center hover:bg-red-600 transition-colors opacity-0 group-hover:opacity-100">×</button>
+                              </div>
+                            ) : (
+                              <label className="flex items-center justify-center gap-2 h-20 rounded-xl border-2 border-dashed border-border hover:border-accent cursor-pointer transition-colors text-muted-foreground hover:text-accent">
+                                <Camera className="w-4 h-4" />
+                                <span className="text-xs font-medium">Ajouter — {label}</span>
+                                <input type="file" accept="image/*" className="hidden" onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  if (!file) return;
+                                  const token = localStorage.getItem('automoto_token');
+                                  const uploaded = await uploadImage(file, token);
+                                  await savePageBanner(key, uploaded);
+                                  e.target.value = '';
+                                }} />
+                              </label>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   );
                 })()}
