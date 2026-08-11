@@ -855,13 +855,20 @@ export default function DealerPage() {
           const textCls = isDark ? 'text-white' : 'text-gray-900';
 
           // Per-style nav config — active/inactive button classes + optional wrapper class
-          type NavCfg = { wrap: string; active: string; inactive: string; btnBase: string };
+          type NavCfg = { wrap: string; active: string; inactive: string; btnBase: string; activeStyle?: React.CSSProperties };
           const navCfg = ((): NavCfg => {
             const d_ = isDark;
             const HL  = d_ ? 'bg-white/25'     : 'bg-black/15';
             const HLT = d_ ? 'text-white'       : 'text-gray-900';
             const MT  = d_ ? 'text-white/65'    : 'text-gray-600';
             const HV  = d_ ? 'hover:text-white hover:bg-white/15' : 'hover:text-gray-900 hover:bg-black/10';
+            // When dealer has set a custom accent colour, override the active indicator
+            const AP = brandPrimary;
+            const accentFg = AP ? (hexBrightness(AP) < 160 ? '#ffffff' : '#111111') : null;
+            // text-only active styles (underline, minimal, chip)
+            const textActiveStyle: React.CSSProperties | undefined = AP ? { color: AP } : undefined;
+            // bg-fill active styles (pills, boxed, card-nav, solid-bar, segmented, tab-folder)
+            const bgActiveStyle: React.CSSProperties | undefined  = AP ? { backgroundColor: AP, color: accentFg! } : undefined;
             switch (menuStyle) {
               case 'underline':
                 return {
@@ -869,6 +876,7 @@ export default function DealerPage() {
                   active:   `border-b-2 ${d_ ? 'border-white text-white' : 'border-gray-900 text-gray-900'} font-semibold`,
                   inactive: `border-b-2 border-transparent ${MT} ${HV}`,
                   btnBase:  'px-3 py-2 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                  activeStyle: AP ? { color: AP, borderBottomColor: AP } : undefined,
                 };
               case 'pills':
                 return {
@@ -876,6 +884,7 @@ export default function DealerPage() {
                   active:   `${HL} ${HLT} font-semibold rounded-full`,
                   inactive: `${MT} ${HV} rounded-full`,
                   btnBase:  'px-3.5 py-1.5 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                  activeStyle: bgActiveStyle,
                 };
               case 'boxed':
                 return {
@@ -883,6 +892,7 @@ export default function DealerPage() {
                   active:   `${HL} ${HLT} font-semibold rounded-md`,
                   inactive: `${MT} ${HV} rounded-md`,
                   btnBase:  'px-3 py-1.5 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                  activeStyle: bgActiveStyle,
                 };
               case 'solid-bar':
                 return {
@@ -890,6 +900,7 @@ export default function DealerPage() {
                   active:   `${d_ ? 'bg-white text-gray-900' : 'bg-gray-900 text-white'} font-semibold`,
                   inactive: `${MT} ${HV}`,
                   btnBase:  'px-4 py-2 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                  activeStyle: bgActiveStyle,
                 };
               case 'card-nav':
                 return {
@@ -897,6 +908,7 @@ export default function DealerPage() {
                   active:   `${HL} ${HLT} font-semibold rounded-lg shadow-sm`,
                   inactive: `${MT} ${HV} rounded-lg`,
                   btnBase:  'px-3 py-1.5 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                  activeStyle: bgActiveStyle,
                 };
               case 'minimal':
                 return {
@@ -904,6 +916,7 @@ export default function DealerPage() {
                   active:   `${HLT} font-bold`,
                   inactive: `${MT} hover:${HLT}`,
                   btnBase:  'px-3 py-1.5 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                  activeStyle: textActiveStyle,
                 };
               case 'segmented':
                 return {
@@ -911,6 +924,7 @@ export default function DealerPage() {
                   active:   `${d_ ? 'bg-white/30' : 'bg-black/20'} ${HLT} font-semibold rounded-lg shadow-sm`,
                   inactive: `${MT} hover:${HLT}`,
                   btnBase:  'px-3 py-1 text-sm transition-all focus:outline-none whitespace-nowrap flex-shrink-0',
+                  activeStyle: bgActiveStyle,
                 };
               case 'tab-folder':
                 return {
@@ -918,6 +932,7 @@ export default function DealerPage() {
                   active:   `${d_ ? 'bg-white/20 border-white/30 text-white' : 'bg-black/15 border-black/20 text-gray-900'} font-semibold border border-b-0 rounded-t-lg`,
                   inactive: `${MT} ${HV} border border-b-0 border-transparent rounded-t-lg`,
                   btnBase:  'px-3 py-2 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                  activeStyle: AP ? { backgroundColor: AP, borderColor: AP, color: accentFg! } : undefined,
                 };
               case 'chip':
                 return {
@@ -925,6 +940,7 @@ export default function DealerPage() {
                   active:   `${d_ ? 'border-white text-white' : 'border-gray-900 text-gray-900'} font-semibold border-2 rounded-full`,
                   inactive: `${d_ ? 'border-white/35' : 'border-gray-900/35'} ${MT} ${HV} border-2 rounded-full`,
                   btnBase:  'px-3 py-1 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                  activeStyle: AP ? { color: AP, borderColor: AP } : undefined,
                 };
               default: // pills fallback
                 return {
@@ -932,6 +948,7 @@ export default function DealerPage() {
                   active:   `${HL} ${HLT} font-semibold rounded-lg`,
                   inactive: `${MT} ${HV} rounded-lg`,
                   btnBase:  'px-3 py-1.5 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                  activeStyle: bgActiveStyle,
                 };
             }
           })();
@@ -987,7 +1004,7 @@ export default function DealerPage() {
                       type="button"
                       onClick={() => setTab(id)}
                       className={`${navCfg.btnBase} ${tab === id ? navCfg.active : navCfg.inactive}`}
-                      style={{ ...navTextStyle, ...(tab !== id && menuTextColor ? { color: menuTextColor } : {}) }}
+                      style={{ ...navTextStyle, ...(tab !== id && menuTextColor ? { color: menuTextColor } : {}), ...(tab === id && navCfg.activeStyle ? navCfg.activeStyle : {}) }}
                     >
                       {label}
                     </button>
