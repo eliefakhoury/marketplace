@@ -3973,10 +3973,9 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     setSavingEdit(false);
   };
 
-  const deletePage = async (id: number) => {
+  const deletePage = async (id: number, slug?: string) => {
     try {
-      // Find the slug before deleting so we can clean up its banner entry
-      const pageSlug: string | undefined = (customPages as any[])?.find((p: any) => p.id === id)?.slug;
+      const pageSlug: string | undefined = slug;
 
       await customFetch(`/api/dealers/my/pages/${id}`, { method: 'DELETE' });
 
@@ -5253,7 +5252,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                           <button onClick={() => startEdit(p)} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
                             <Edit2 className="w-4 h-4" />
                           </button>
-                          <button onClick={() => deletePage(p.id)} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none">
+                          <button onClick={() => deletePage(p.id, p.slug)} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none">
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
@@ -5417,6 +5416,11 @@ export default function DealerDashboardPage() {
   const { data: dealer, isLoading } = useGetMyDealer();
   const dealerId = (dealer as any)?.id as number | undefined;
   const { data: stats } = useGetDealerStats(dealerId!, { query: { enabled: !!dealerId } });
+  const { data: customPages } = useQuery<any[]>({
+    queryKey: ['myDealerPages'],
+    queryFn: () => customFetch('/api/dealers/my/pages'),
+    enabled: !!dealerId,
+  });
 
   const isAdmin  = user?.role === 'admin';
   const hasDealer = !!dealer;
