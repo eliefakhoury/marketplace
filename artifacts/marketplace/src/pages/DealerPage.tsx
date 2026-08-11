@@ -79,13 +79,8 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
       }
     }
 
-    // Split card groups into sections at dividers for alternating backgrounds
-    const _sections: any[][] = [[]];
-    for (const _g of cardGroups) {
-      if (_g.kind === 'divider') _sections.push([]);
-      else _sections[_sections.length - 1].push(_g);
-    }
     const _renderGrp = (grp: any, gi: number): React.ReactNode => {
+      if (grp.kind === 'divider') return <hr key={gi} className="border-border/40 my-2" />;
           if (grp.kind === 'sm-grid') {
             type SmGroup = { h2: string | null; cards: any[] };
             const smGroups: SmGroup[] = [];
@@ -197,17 +192,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
     };
     return (
       <div>
-        {hasCards && _sections.map((sec, si) =>
-          sec.length === 0 ? null : si === 0 ? (
-            <div key={si} className="space-y-8">{sec.map(_renderGrp)}</div>
-          ) : (
-            <div key={si} className={`${si === 1 ? 'mt-10' : ''} py-10 ${si % 2 === 1 ? 'bg-white dark:bg-zinc-900' : 'bg-muted'}`} style={{ width: '100vw', marginLeft: 'calc(-50vw + 50%)' }}>
-              <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-                <div className="space-y-8">{sec.map(_renderGrp)}</div>
-              </div>
-            </div>
-          )
-        )}
+        {hasCards && <div className="space-y-8">{cardGroups.map(_renderGrp)}</div>}
         {!parsed.descTitle && !hasDesc && !hasCards && (
           <p className="text-sm text-muted-foreground italic">Aucun contenu pour le moment.</p>
         )}
@@ -1555,13 +1540,15 @@ export default function DealerPage() {
               const hasVideo = !!(disp.promoVideoUrl && disp.showPromoVideo !== false);
               const hasCards = !!(disp.infoCards && (disp.infoCards as any[]).length > 0);
 
-              // Build card groups: consecutive sm → grid, lg/banner → individual
-              const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'single'; card: any }> = [];
+              // Build card groups: consecutive sm → grid, lg/banner → individual, divider → hr separator
+              const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
               if (hasCards) {
                 let ci = 0;
                 const allCards: any[] = disp.infoCards as any[];
                 while (ci < allCards.length) {
-                  if (allCards[ci].size === 'sm') {
+                  if (allCards[ci].size === 'divider') {
+                    cardGroups.push({ kind: 'divider' }); ci++;
+                  } else if (allCards[ci].size === 'sm') {
                     const grp: any[] = [];
                     while (ci < allCards.length && allCards[ci].size === 'sm') { grp.push(allCards[ci]); ci++; }
                     cardGroups.push({ kind: 'sm-grid', cards: grp });
@@ -1587,6 +1574,7 @@ export default function DealerPage() {
               };
 
               const _renderAprGrp = (grp: any, gi: number): React.ReactNode => {
+                if (grp.kind === 'divider') return <hr key={gi} className="border-border/40 my-2" />;
                 if (grp.kind === 'sm-grid') {
                   type SmGroup = { h2: string | null; cards: any[] };
                   const smGroups: SmGroup[] = [];
