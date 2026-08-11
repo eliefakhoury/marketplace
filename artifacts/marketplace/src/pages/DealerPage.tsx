@@ -1755,13 +1755,9 @@ export default function DealerPage() {
 
                   {/* ── Info cards ── */}
                   {hasCards && _aprSec.map((sec, si) =>
-                    sec.length === 0 ? null : si === 0 ? (
-                      <div key={si} className="space-y-8">{sec.map(_renderAprGrp)}</div>
-                    ) : (
-                      <div key={si} className={`${si === 1 ? 'mt-10' : ''} py-10 ${si % 2 === 1 ? 'bg-white dark:bg-zinc-900' : 'bg-muted'}`} style={{ width: '100vw', marginLeft: 'calc(-50vw + 50%)' }}>
-                        <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-                          <div className="space-y-8">{sec.map(_renderAprGrp)}</div>
-                        </div>
+                    sec.length === 0 ? null : (
+                      <div key={si} className={`space-y-8 ${si > 0 ? 'mt-10 pt-10 border-t border-border/40' : ''}`}>
+                        {sec.map(_renderAprGrp)}
                       </div>
                     )
                   )}
