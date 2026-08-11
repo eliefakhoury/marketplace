@@ -5096,7 +5096,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     <div className="space-y-2">
                       {infoCards.map((card, cardIdx) => {
                         if (card.size === 'divider') return (
-                          <div key={card._id} data-info-card-id={card._id} className="flex gap-2 items-center bg-card border border-border rounded-xl px-3 py-2">
+                          <div key={card._id} data-info-card-id={card._id} className="flex gap-2 items-center bg-muted/20 border border-dashed border-border/60 rounded-xl px-3 py-2">
                             <div className="flex flex-col gap-0.5 flex-shrink-0">
                               <button type="button" onClick={() => moveInfoCard(card._id, 'up')} disabled={cardIdx === 0}
                                 className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
