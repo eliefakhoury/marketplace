@@ -163,6 +163,20 @@ function LogoUploader({
     }
   };
 
+  const handleRemove = async () => {
+    setUploading(true);
+    try {
+      const updated = await update.mutateAsync({ dealerId, data: { logoUrl: null } as any });
+      qc.setQueryData(['/api/dealers/my'], updated);
+      qc.setQueryData([`/api/dealers/${dealerId}`], updated);
+      toast({ title: 'Logo supprimé ✓' });
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible de supprimer le logo.', variant: 'destructive' });
+    } finally {
+      setUploading(false);
+    }
+  };
+
   return (
     <div className="relative group flex-shrink-0">
       <div className="w-28 h-28 rounded-2xl border-4 border-white shadow-lg overflow-hidden flex items-center justify-center text-primary-foreground font-bold text-3xl"
@@ -182,6 +196,16 @@ function LogoUploader({
           ? <Loader2 className="w-7 h-7 text-white animate-spin" />
           : <Camera className="w-7 h-7 text-white" />}
       </button>
+      {logoUrl && !uploading && (
+        <button
+          type="button"
+          onClick={e => { e.stopPropagation(); handleRemove(); }}
+          aria-label="Supprimer le logo"
+          className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow-md opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-destructive/90 focus:outline-none z-10"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      )}
       <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
     </div>
   );
