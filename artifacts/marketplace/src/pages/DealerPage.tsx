@@ -667,7 +667,7 @@ export default function DealerPage() {
           display: flex; width: max-content;
           animation: dealer-marquee ${_brandSpeed}s linear infinite;
         }
-        .dealer-marquee-inner:hover { animation-play-state: paused; }
+
       `}</style>
       <div className="overflow-hidden">
         <div className="dealer-marquee-inner items-center">
