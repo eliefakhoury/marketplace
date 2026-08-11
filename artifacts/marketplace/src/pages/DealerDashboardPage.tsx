@@ -3975,10 +3975,26 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
   const deletePage = async (id: number) => {
     try {
+      // Find the slug before deleting so we can clean up its banner entry
+      const pageSlug: string | undefined = (customPages as any[])?.find((p: any) => p.id === id)?.slug;
+
       await customFetch(`/api/dealers/my/pages/${id}`, { method: 'DELETE' });
+
+      // Remove the deleted page's banner from displayOptions.pageBanners
+      if (pageSlug && dealerId) {
+        try {
+          const cur = dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {};
+          if (cur.pageBanners && pageSlug in cur.pageBanners) {
+            const { [pageSlug]: _removed, ...rest } = cur.pageBanners;
+            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, pageBanners: rest }) }) });
+          }
+        } catch { /* non-critical — banner entry cleanup is best-effort */ }
+      }
+
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['myDealerPages'] }),
         qc.invalidateQueries({ queryKey: ['dealerCustomPages'] }),
+        qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }),
       ]);
       toast({ title: 'Page supprimée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
