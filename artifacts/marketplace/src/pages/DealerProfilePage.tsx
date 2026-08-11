@@ -167,7 +167,7 @@ export default function DealerProfilePage() {
 
       {/* ── Quick stats bar ── */}
       <div className="bg-card border-b border-border">
-        <div className="container mx-auto px-4 sm:px-6 max-w-5xl">
+        <div className="container mx-auto px-4 sm:px-6">
           <div className="flex items-center gap-6 py-3 overflow-x-auto text-sm text-muted-foreground">
             {liveCount > 0 && (
               <span className="flex items-center gap-1.5 flex-shrink-0">
@@ -201,7 +201,7 @@ export default function DealerProfilePage() {
 
       {/* ── Tab bar ── */}
       <div className="sticky top-0 z-20 bg-background border-b border-border shadow-sm">
-        <div className="container mx-auto px-4 sm:px-6 max-w-5xl">
+        <div className="container mx-auto px-4 sm:px-6">
           <div className="flex gap-1 overflow-x-auto">
             {TABS.map(t => {
               const count = t === 'annonces' ? liveCount : t === 'avis' ? reviewCount : undefined;
@@ -230,7 +230,7 @@ export default function DealerProfilePage() {
       </div>
 
       {/* ── Page body ── */}
-      <div className="container mx-auto px-4 sm:px-6 py-8 max-w-5xl">
+      <div className="container mx-auto px-4 sm:px-6 py-8">
 
         {/* Annonces tab */}
         {tab === 'annonces' && (
