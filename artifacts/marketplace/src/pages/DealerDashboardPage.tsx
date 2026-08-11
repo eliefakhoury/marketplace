@@ -5876,31 +5876,57 @@ export default function DealerDashboardPage() {
                 })()}
                 {/* ── Avis badge placement ── */}
                 {(() => {
-                  const pos: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisBadgePos ?? 'hero' : 'hero'; } catch { return 'hero'; } })();
-                  const OPT = [
-                    { value: 'hero',       label: 'Sur la photo',   desc: 'Par-dessus votre photo de couverture' },
-                    { value: 'bandeau',    label: 'Sous la photo',  desc: 'Dans la bande blanche sous le hero' },
+                  const pos: string      = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisBadgePos    ?? 'hero'         : 'hero';         } catch { return 'hero';         } })();
+                  const heroPos: string  = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisBadgeHeroPos ?? 'bottom-left'   : 'bottom-left';  } catch { return 'bottom-left';  } })();
+                  const MAIN_OPT = [
+                    { value: 'hero',         label: 'Sur la photo',   desc: 'Positionné sur votre photo de couverture' },
+                    { value: 'bandeau',      label: 'Sous la photo',  desc: 'Dans la bande blanche sous le hero' },
                     { value: 'pied-de-page', label: 'En bas de page', desc: 'Juste avant le pied de page' },
                   ] as const;
-                  const saveBadgePos = (v: string) => {
+                  const HERO_POS = [
+                    { value: 'top-left',     icon: '↖', label: 'Haut gauche' },
+                    { value: 'top-center',   icon: '↑', label: 'Haut centre' },
+                    { value: 'top-right',    icon: '↗', label: 'Haut droite' },
+                    { value: 'bottom-left',  icon: '↙', label: 'Bas gauche' },
+                    { value: 'bottom-center',icon: '↓', label: 'Bas centre' },
+                    { value: 'bottom-right', icon: '↘', label: 'Bas droite' },
+                  ] as const;
+                  const save_ = (key: string, v: string) => {
                     const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
-                    save('displayOptions', JSON.stringify({ ...cur, avisBadgePos: v }));
+                    save('displayOptions', JSON.stringify({ ...cur, [key]: v }));
                   };
                   return (
                     <div>
                       <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Emplacement du badge d'avis</p>
                       <div className="flex flex-col gap-2">
-                        {OPT.map(o => (
-                          <button key={o.value} type="button" onClick={() => saveBadgePos(o.value)}
-                            className={`flex items-start gap-3 px-3 py-2.5 rounded-xl border-2 text-left transition-all focus:outline-none ${pos === o.value ? 'border-accent bg-accent/8' : 'border-border hover:border-accent/40'}`}>
-                            <span className={`mt-0.5 w-4 h-4 rounded-full border-2 flex-shrink-0 flex items-center justify-center ${pos === o.value ? 'border-accent' : 'border-muted-foreground/40'}`}>
-                              {pos === o.value && <span className="w-2 h-2 rounded-full bg-accent" />}
-                            </span>
-                            <span>
-                              <span className={`block text-sm font-medium ${pos === o.value ? 'text-accent' : 'text-foreground'}`}>{o.label}</span>
-                              <span className="block text-xs text-muted-foreground">{o.desc}</span>
-                            </span>
-                          </button>
+                        {MAIN_OPT.map(o => (
+                          <div key={o.value}>
+                            <button type="button" onClick={() => save_('avisBadgePos', o.value)}
+                              className={`w-full flex items-start gap-3 px-3 py-2.5 rounded-xl border-2 text-left transition-all focus:outline-none ${pos === o.value ? 'border-accent bg-accent/8' : 'border-border hover:border-accent/40'}`}>
+                              <span className={`mt-0.5 w-4 h-4 rounded-full border-2 flex-shrink-0 flex items-center justify-center ${pos === o.value ? 'border-accent' : 'border-muted-foreground/40'}`}>
+                                {pos === o.value && <span className="w-2 h-2 rounded-full bg-accent" />}
+                              </span>
+                              <span>
+                                <span className={`block text-sm font-medium ${pos === o.value ? 'text-accent' : 'text-foreground'}`}>{o.label}</span>
+                                <span className="block text-xs text-muted-foreground">{o.desc}</span>
+                              </span>
+                            </button>
+                            {pos === 'hero' && o.value === 'hero' && (
+                              <div className="mt-2 px-1">
+                                <p className="text-xs text-muted-foreground mb-1.5">Position sur la photo</p>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                  {HERO_POS.map(p => (
+                                    <button key={p.value} type="button"
+                                      onClick={() => save_('avisBadgeHeroPos', p.value)}
+                                      className={`flex flex-col items-center gap-0.5 py-2 rounded-lg border-2 text-xs transition-all focus:outline-none ${heroPos === p.value ? 'border-accent bg-accent/8 text-accent font-semibold' : 'border-border hover:border-accent/40 text-muted-foreground'}`}>
+                                      <span className="text-base leading-none">{p.icon}</span>
+                                      <span>{p.label}</span>
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
                         ))}
                       </div>
                     </div>

@@ -763,8 +763,9 @@ export default function DealerPage() {
   const icoH3IcnCls: string = String(_h3d[1]);
 
   // Avis (star rating) colour + badge placement
-  const avisColor: string    = (disp as any).avisColor    ?? '';
-  const avisBadgePos: string = (disp as any).avisBadgePos ?? 'hero';
+  const avisColor: string       = (disp as any).avisColor       ?? '';
+  const avisBadgePos: string    = (disp as any).avisBadgePos    ?? 'hero';
+  const avisBadgeHeroPos: string = (disp as any).avisBadgeHeroPos ?? 'bottom-left';
 
   // Helpers for inline brand styling
   const menuStyle: string    = (disp as any).menuStyle    ?? 'underline';
@@ -987,6 +988,33 @@ export default function DealerPage() {
           })()}
         />
 
+        {/* ── Avis badge — hero, absolutely positioned ── */}
+        {avisBadgePos === 'hero' && avgRating != null && (() => {
+          const posStyle: React.CSSProperties = (() => {
+            switch (avisBadgeHeroPos) {
+              case 'bottom-left':   return { bottom: 20, left: 24 };
+              case 'bottom-center': return { bottom: 20, left: '50%', transform: 'translateX(-50%)' };
+              case 'bottom-right':  return { bottom: 20, right: 24 };
+              case 'top-left':      return { top: 72, left: 24 };
+              case 'top-center':    return { top: 72, left: '50%', transform: 'translateX(-50%)' };
+              case 'top-right':     return { top: 72, right: 24 };
+              default:              return { bottom: 20, left: 24 };
+            }
+          })();
+          return (
+            <div className="absolute pointer-events-none" style={{ ...posStyle, zIndex: 25 }}>
+              <div className="flex items-center gap-1.5 bg-black/50 backdrop-blur-sm rounded-full px-3 py-1.5">
+                {[1,2,3,4,5].map(i => (
+                  <Star key={i} className={`w-3 h-3 flex-shrink-0 ${i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-white/25 fill-white/10'}`} />
+                ))}
+                <span className="text-xs font-medium ml-0.5 whitespace-nowrap" style={{ color: avisColor || 'rgba(255,255,255,0.9)' }}>
+                  {avgRating.toFixed(1)} <span style={{ color: avisColor ? avisColor + 'bb' : 'rgba(255,255,255,0.6)' }}>({reviewCount} avis)</span>
+                </span>
+              </div>
+            </div>
+          );
+        })()}
+
         {/* ── Identity + tagline + stars + address — all overlaid on the hero bottom ── */}
         <div className="absolute inset-x-0 bottom-0 z-20"
           style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.3) 60%, transparent 100%)' }}>
@@ -1030,19 +1058,6 @@ export default function DealerPage() {
                     <MapPin className="w-3 h-3 flex-shrink-0" />
                     {[d.address, d.city].filter(Boolean).join(', ')}
                   </p>
-                )}
-                {avisBadgePos === 'hero' && (
-                <div className="flex items-center gap-1">
-                  <div className="flex items-center gap-0.5">
-                    {[1,2,3,4,5].map(i => (
-                      <Star key={i} className={`w-3 h-3 drop-shadow ${avgRating != null && i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-white/25 fill-white/10'}`} />
-                    ))}
-                  </div>
-                  {avgRating != null
-                    ? <span className="text-xs drop-shadow ml-1" style={{ color: avisColor || 'rgba(255,255,255,0.8)' }}>{avgRating.toFixed(1)} <span style={{ color: avisColor ? avisColor + 'bb' : 'rgba(255,255,255,0.6)' }}>({reviewCount})</span></span>
-                    : <span className="text-xs text-white/50 italic">Aucun avis</span>
-                  }
-                </div>
                 )}
               </div>
             </div>
