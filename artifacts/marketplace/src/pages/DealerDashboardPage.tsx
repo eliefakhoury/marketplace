@@ -5339,51 +5339,47 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                 <div className="flex-1 space-y-1 min-w-0">
                                   <Input value={card.cta ?? ''} onChange={e => updateInfoCard(card._id, 'cta', e.target.value)}
                                     placeholder="Texte du bouton (optionnel)" className="text-sm h-8" maxLength={50} />
-                                  {!!(card.cta ?? '') && (
-                                    <div className="space-y-1">
-                                      <div className="flex items-center gap-1 flex-wrap">
-                                        <div className="inline-flex rounded-md border border-border bg-muted p-0.5 gap-0.5">
-                                          {(['page', 'external'] as const).map(mode => {
-                                            const curMode = infoCtaLinkModes[card._id] ?? (/^https?:\/\//.test(card.ctaUrl ?? '') ? 'external' : 'page');
-                                            return (
-                                              <button key={mode} type="button"
-                                                onClick={() => { setInfoCtaLinkModes(prev => ({ ...prev, [card._id]: mode })); updateInfoCard(card._id, 'ctaUrl', ''); }}
-                                                className={`px-2 py-0.5 text-[10px] font-medium rounded transition-colors focus:outline-none ${curMode === mode ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
-                                                {mode === 'page' ? 'Page interne' : 'Lien externe'}
-                                              </button>
-                                            );
-                                          })}
-                                        </div>
-                                        {(() => {
-                                          const curMode = infoCtaLinkModes[card._id] ?? (/^https?:\/\//.test(card.ctaUrl ?? '') ? 'external' : 'page');
-                                          return curMode === 'page' ? (
-                                            <select value={card.ctaUrl ?? ''} onChange={e => updateInfoCard(card._id, 'ctaUrl', e.target.value)}
-                                              className="flex-1 min-w-0 text-[11px] rounded border border-border bg-background px-2 py-1 focus:outline-none focus:ring-1 focus:ring-ring h-7">
-                                              <option value="">— Choisir une page —</option>
-                                              <option value={`/dealers/${dealerId}`}>Vitrine principale</option>
-                                              <option value={`/dealers/${dealerId}?tab=annonces`}>Annonces</option>
-                                              <option value={`/dealers/${dealerId}?tab=apropos`}>À propos</option>
-                                              <option value={`/dealers/${dealerId}?tab=contact`}>Contact</option>
-                                              <option value={`/dealers/${dealerId}?tab=avis`}>Avis</option>
-                                            </select>
-                                          ) : (
-                                            <Input value={card.ctaUrl ?? ''} onChange={e => updateInfoCard(card._id, 'ctaUrl', e.target.value)}
-                                              placeholder="https://... ou /listings?..." className="flex-1 text-xs h-7 min-w-0" />
-                                          );
-                                        })()}
-                                      </div>
-                                      <div className="flex items-center gap-2 pt-0.5 border-t border-border/50 mt-0.5">
-                                        <span className="text-[10px] font-semibold text-accent uppercase tracking-wide shrink-0">Bouton</span>
-                                        <span className="text-[10px] text-muted-foreground">Align.</span>
-                                        {([['left','←'],['center','↔'],['right','→']] as const).map(([a, lbl]) => (
-                                          <button key={a} type="button" onClick={() => updateInfoCard(card._id, 'ctaAlign', a)}
-                                            className={`w-5 h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(card.ctaAlign || 'left') === a ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
-                                            {lbl}
+                                  <div className="flex items-center gap-1 flex-wrap">
+                                    <div className="inline-flex rounded-md border border-border bg-muted p-0.5 gap-0.5">
+                                      {(['page', 'external'] as const).map(mode => {
+                                        const curMode = infoCtaLinkModes[card._id] ?? (/^https?:\/\//.test(card.ctaUrl ?? '') ? 'external' : 'page');
+                                        return (
+                                          <button key={mode} type="button"
+                                            onClick={() => { setInfoCtaLinkModes(prev => ({ ...prev, [card._id]: mode })); updateInfoCard(card._id, 'ctaUrl', ''); }}
+                                            className={`px-2 py-0.5 text-[10px] font-medium rounded transition-colors focus:outline-none ${curMode === mode ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+                                            {mode === 'page' ? 'Page interne' : 'Lien externe'}
                                           </button>
-                                        ))}
-                                      </div>
+                                        );
+                                      })}
                                     </div>
-                                  )}
+                                    {(() => {
+                                      const curMode = infoCtaLinkModes[card._id] ?? (/^https?:\/\//.test(card.ctaUrl ?? '') ? 'external' : 'page');
+                                      return curMode === 'page' ? (
+                                        <select value={card.ctaUrl ?? ''} onChange={e => updateInfoCard(card._id, 'ctaUrl', e.target.value)}
+                                          className="flex-1 min-w-0 text-[11px] rounded border border-border bg-background px-2 py-1 focus:outline-none focus:ring-1 focus:ring-ring h-7">
+                                          <option value="">— Choisir une page —</option>
+                                          <option value={`/dealers/${dealerId}`}>Vitrine principale</option>
+                                          <option value={`/dealers/${dealerId}?tab=annonces`}>Annonces</option>
+                                          <option value={`/dealers/${dealerId}?tab=apropos`}>À propos</option>
+                                          <option value={`/dealers/${dealerId}?tab=contact`}>Contact</option>
+                                          <option value={`/dealers/${dealerId}?tab=avis`}>Avis</option>
+                                        </select>
+                                      ) : (
+                                        <Input value={card.ctaUrl ?? ''} onChange={e => updateInfoCard(card._id, 'ctaUrl', e.target.value)}
+                                          placeholder="https://... ou /listings?..." className="flex-1 text-xs h-7 min-w-0" />
+                                      );
+                                    })()}
+                                  </div>
+                                  <div className="flex items-center gap-2 pt-0.5 border-t border-border/50 mt-0.5">
+                                    <span className="text-[10px] font-semibold text-accent uppercase tracking-wide shrink-0">Bouton</span>
+                                    <span className="text-[10px] text-muted-foreground">Align.</span>
+                                    {([['left','←'],['center','↔'],['right','→']] as const).map(([a, lbl]) => (
+                                      <button key={a} type="button" onClick={() => updateInfoCard(card._id, 'ctaAlign', a)}
+                                        className={`w-5 h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(card.ctaAlign || 'left') === a ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                                        {lbl}
+                                      </button>
+                                    ))}
+                                  </div>
                                 </div>
                               </div>
                             )}
