@@ -5874,6 +5874,38 @@ export default function DealerDashboardPage() {
                     </div>
                   );
                 })()}
+                {/* ── Avis badge placement ── */}
+                {(() => {
+                  const pos: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisBadgePos ?? 'hero' : 'hero'; } catch { return 'hero'; } })();
+                  const OPT = [
+                    { value: 'hero',       label: 'Sur la photo',   desc: 'Par-dessus votre photo de couverture' },
+                    { value: 'bandeau',    label: 'Sous la photo',  desc: 'Dans la bande blanche sous le hero' },
+                    { value: 'pied-de-page', label: 'En bas de page', desc: 'Juste avant le pied de page' },
+                  ] as const;
+                  const saveBadgePos = (v: string) => {
+                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    save('displayOptions', JSON.stringify({ ...cur, avisBadgePos: v }));
+                  };
+                  return (
+                    <div>
+                      <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Emplacement du badge d'avis</p>
+                      <div className="flex flex-col gap-2">
+                        {OPT.map(o => (
+                          <button key={o.value} type="button" onClick={() => saveBadgePos(o.value)}
+                            className={`flex items-start gap-3 px-3 py-2.5 rounded-xl border-2 text-left transition-all focus:outline-none ${pos === o.value ? 'border-accent bg-accent/8' : 'border-border hover:border-accent/40'}`}>
+                            <span className={`mt-0.5 w-4 h-4 rounded-full border-2 flex-shrink-0 flex items-center justify-center ${pos === o.value ? 'border-accent' : 'border-muted-foreground/40'}`}>
+                              {pos === o.value && <span className="w-2 h-2 rounded-full bg-accent" />}
+                            </span>
+                            <span>
+                              <span className={`block text-sm font-medium ${pos === o.value ? 'text-accent' : 'text-foreground'}`}>{o.label}</span>
+                              <span className="block text-xs text-muted-foreground">{o.desc}</span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
                 {/* Logo size for the banner */}
                 <div className="mt-5">
                   <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Taille du logo dans le bandeau</p>

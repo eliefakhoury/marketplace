@@ -762,8 +762,9 @@ export default function DealerPage() {
   const icoH2IcnCls: string = String(_h2d[1]);
   const icoH3IcnCls: string = String(_h3d[1]);
 
-  // Avis (star rating) colour on hero overlay
-  const avisColor: string = (disp as any).avisColor ?? '';
+  // Avis (star rating) colour + badge placement
+  const avisColor: string    = (disp as any).avisColor    ?? '';
+  const avisBadgePos: string = (disp as any).avisBadgePos ?? 'hero';
 
   // Helpers for inline brand styling
   const menuStyle: string    = (disp as any).menuStyle    ?? 'underline';
@@ -1030,6 +1031,7 @@ export default function DealerPage() {
                     {[d.address, d.city].filter(Boolean).join(', ')}
                   </p>
                 )}
+                {avisBadgePos === 'hero' && (
                 <div className="flex items-center gap-1">
                   <div className="flex items-center gap-0.5">
                     {[1,2,3,4,5].map(i => (
@@ -1041,6 +1043,7 @@ export default function DealerPage() {
                     : <span className="text-xs text-white/50 italic">Aucun avis</span>
                   }
                 </div>
+                )}
               </div>
             </div>
 
@@ -1070,6 +1073,20 @@ export default function DealerPage() {
         ? _brandCarouselEl
         : <div className="bg-card border-b border-border"><div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-16" /></div>
       }
+      {/* ── Avis badge — bandeau position ── */}
+      {avisBadgePos === 'bandeau' && avgRating != null && (
+        <div className="bg-card border-b border-border">
+          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-3 flex items-center gap-2">
+            <div className="flex items-center gap-0.5">
+              {[1,2,3,4,5].map(i => (
+                <Star key={i} className={`w-4 h-4 ${i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
+              ))}
+            </div>
+            <span className="text-sm font-semibold" style={{ color: avisColor || undefined }}>{avgRating.toFixed(1)}</span>
+            <span className="text-sm text-muted-foreground" style={{ color: avisColor ? avisColor + 'bb' : undefined }}>({reviewCount} avis)</span>
+          </div>
+        </div>
+      )}
 
       {/* ── Button theme — scoped to [data-dealer-cta] only ── */}
       {(disp.buttonColor || disp.buttonTextColor || disp.buttonShape) && (() => {
@@ -2159,6 +2176,21 @@ export default function DealerPage() {
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Avis badge — pied-de-page position ── */}
+      {avisBadgePos === 'pied-de-page' && avgRating != null && (
+        <div className="bg-card border-t border-border">
+          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-4 flex items-center gap-2">
+            <div className="flex items-center gap-0.5">
+              {[1,2,3,4,5].map(i => (
+                <Star key={i} className={`w-4 h-4 ${i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
+              ))}
+            </div>
+            <span className="text-sm font-semibold" style={{ color: avisColor || undefined }}>{avgRating.toFixed(1)}</span>
+            <span className="text-sm text-muted-foreground" style={{ color: avisColor ? avisColor + 'bb' : undefined }}>({reviewCount} avis)</span>
           </div>
         </div>
       )}
