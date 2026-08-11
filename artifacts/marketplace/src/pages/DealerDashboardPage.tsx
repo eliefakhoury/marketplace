@@ -27,7 +27,7 @@ import {
   Search, Link2, Server, Info,
 } from 'lucide-react';
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
-import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
+import { SortableContext, useSortable, verticalListSortingStrategy, horizontalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
 // Icon picker options for "Pourquoi nous choisir ?"
@@ -332,6 +332,37 @@ function parseHeroArr(raw?: string | null): (HeroTextConfig | null)[] {
   } catch { return []; }
 }
 
+function SortableCoverThumb({ url, isActive, hasText, onSelect, onRemove }: {
+  url: string; isActive: boolean; hasText: boolean;
+  onSelect: () => void; onRemove: (e: React.MouseEvent) => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
+    useSortable({ id: url });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1, zIndex: isDragging ? 50 : undefined }}
+      className={`relative flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 transition-all touch-none select-none cursor-grab active:cursor-grabbing ${isActive ? 'border-accent' : 'border-transparent'}`}
+      onClick={onSelect}
+      {...attributes}
+      {...listeners}
+    >
+      <img src={url} alt="" className="w-full h-full object-cover pointer-events-none" draggable={false} />
+      {hasText && (
+        <div className="absolute bottom-0.5 left-0.5 bg-black/70 rounded px-1 py-px pointer-events-none">
+          <Type className="w-2.5 h-2.5 text-white" />
+        </div>
+      )}
+      <button
+        type="button"
+        onPointerDown={e => e.stopPropagation()}
+        onClick={onRemove}
+        className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white text-[10px] flex items-center justify-center hover:bg-red-600 transition-colors z-10"
+      >×</button>
+    </div>
+  );
+}
+
 function CoverUploader({
   dealerId,
   coverPhotos,
@@ -382,7 +413,33 @@ function CoverUploader({
   // Normalise: prefer coverPhotos array, fall back to legacy coverUrl
   const photos: string[] = (coverPhotos && coverPhotos.length > 0)
     ? coverPhotos : (coverUrl ? [coverUrl] : []);
-  const safeIdx = photos.length > 0 ? Math.min(activeIdx, photos.length - 1) : 0;
+
+  // Local copy for drag-to-reorder (optimistic)
+  const [localPhotos, setLocalPhotos] = useState<string[]>(photos);
+  const photosKey = photos.join('\n');
+  useEffect(() => { setLocalPhotos(photos); }, [photosKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const coverSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor,   { activationConstraint: { delay: 150, tolerance: 5 } }),
+  );
+
+  const handleCoverDragEnd = async (event: any) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIdx = localPhotos.indexOf(active.id as string);
+    const newIdx = localPhotos.indexOf(over.id as string);
+    if (oldIdx === -1 || newIdx === -1) return;
+    const reorderedPhotos = arrayMove(localPhotos, oldIdx, newIdx);
+    const reorderedTexts  = arrayMove(heroTexts,   oldIdx, newIdx);
+    setLocalPhotos(reorderedPhotos);
+    setHeroTexts(reorderedTexts);
+    changeActive(reorderedPhotos.indexOf(localPhotos[safeIdx]));
+    try { await savePhotos(reorderedPhotos, reorderedTexts); }
+    catch { setLocalPhotos(photos); setHeroTexts(parseHeroArr(heroText)); }
+  };
+
+  const safeIdx = localPhotos.length > 0 ? Math.min(activeIdx, localPhotos.length - 1) : 0;
 
   const activeCfg = heroTexts[safeIdx] ?? null;
 
@@ -576,31 +633,30 @@ function CoverUploader({
         </span>
       </div>
 
-      {/* Thumbnail strip */}
-      {photos.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {photos.map((url, i) => (
-            <div key={url}
-              className={`relative flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden cursor-pointer border-2 transition-all ${i === safeIdx ? 'border-accent' : 'border-transparent'}`}
-              onClick={() => changeActive(i)}>
-              <img src={url} alt="" className="w-full h-full object-cover" />
-              {/* Text indicator badge */}
-              {heroTexts[i]?.text && (
-                <div className="absolute bottom-0.5 left-0.5 bg-black/70 rounded px-1 py-px">
-                  <Type className="w-2.5 h-2.5 text-white" />
-                </div>
+      {/* Thumbnail strip — drag to reorder */}
+      {localPhotos.length > 0 && (
+        <DndContext sensors={coverSensors} collisionDetection={closestCenter} onDragEnd={handleCoverDragEnd}>
+          <SortableContext items={localPhotos} strategy={horizontalListSortingStrategy}>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {localPhotos.map((url, i) => (
+                <SortableCoverThumb
+                  key={url}
+                  url={url}
+                  isActive={i === safeIdx}
+                  hasText={!!heroTexts[i]?.text}
+                  onSelect={() => changeActive(i)}
+                  onRemove={e => { e.stopPropagation(); removePhoto(localPhotos.indexOf(url)); }}
+                />
+              ))}
+              {localPhotos.length < MAX_COVERS && (
+                <button type="button" onClick={() => inputRef.current?.click()} disabled={uploading}
+                  className="flex-shrink-0 w-16 h-16 rounded-xl border-2 border-dashed border-border flex items-center justify-center text-muted-foreground hover:border-accent hover:text-accent transition-colors">
+                  <Camera className="w-5 h-5" />
+                </button>
               )}
-              <button type="button" onClick={e => { e.stopPropagation(); removePhoto(i); }}
-                className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white text-[10px] flex items-center justify-center hover:bg-red-600 transition-colors">×</button>
             </div>
-          ))}
-          {photos.length < MAX_COVERS && (
-            <button type="button" onClick={() => inputRef.current?.click()} disabled={uploading}
-              className="flex-shrink-0 w-16 h-16 rounded-xl border-2 border-dashed border-border flex items-center justify-center text-muted-foreground hover:border-accent hover:text-accent transition-colors">
-              <Camera className="w-5 h-5" />
-            </button>
-          )}
-        </div>
+          </SortableContext>
+        </DndContext>
       )}
 
       <input ref={inputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFile} />
