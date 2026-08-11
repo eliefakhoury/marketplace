@@ -5412,6 +5412,7 @@ export default function DealerDashboardPage() {
   const qc = useQueryClient();
   const [section, setSection] = useState<Section>('vitrine');
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
+  const [uploadingBannerKey, setUploadingBannerKey] = useState<string | null>(null);
 
   const { data: dealer, isLoading } = useGetMyDealer();
   const dealerId = (dealer as any)?.id as number | undefined;
@@ -5630,17 +5631,27 @@ export default function DealerDashboardPage() {
                                 <button type="button" onClick={() => savePageBanner(key, null)}
                                   className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 text-white text-xs flex items-center justify-center hover:bg-red-600 transition-colors opacity-0 group-hover:opacity-100">×</button>
                               </div>
+                            ) : uploadingBannerKey === key ? (
+                              <div className="flex items-center justify-center gap-2 h-20 rounded-xl border-2 border-dashed border-accent/50 bg-accent/5 text-accent">
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                                <span className="text-xs font-medium">Téléchargement…</span>
+                              </div>
                             ) : (
-                              <label className="flex items-center justify-center gap-2 h-20 rounded-xl border-2 border-dashed border-border hover:border-accent cursor-pointer transition-colors text-muted-foreground hover:text-accent">
+                              <label className={`flex items-center justify-center gap-2 h-20 rounded-xl border-2 border-dashed border-border hover:border-accent cursor-pointer transition-colors text-muted-foreground hover:text-accent ${uploadingBannerKey ? 'pointer-events-none opacity-50' : ''}`}>
                                 <Camera className="w-4 h-4" />
                                 <span className="text-xs font-medium">Ajouter — {label}</span>
                                 <input type="file" accept="image/*" className="hidden" onChange={async (e) => {
                                   const file = e.target.files?.[0];
                                   if (!file) return;
-                                  const token = localStorage.getItem('automoto_token');
-                                  const uploaded = await uploadImage(file, token);
-                                  await savePageBanner(key, uploaded);
-                                  e.target.value = '';
+                                  setUploadingBannerKey(key);
+                                  try {
+                                    const token = localStorage.getItem('automoto_token');
+                                    const uploaded = await uploadImage(file, token);
+                                    await savePageBanner(key, uploaded);
+                                  } finally {
+                                    setUploadingBannerKey(null);
+                                    e.target.value = '';
+                                  }
                                 }} />
                               </label>
                             )}
