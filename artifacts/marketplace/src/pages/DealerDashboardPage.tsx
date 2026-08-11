@@ -5842,12 +5842,11 @@ export default function DealerDashboardPage() {
                 {(() => {
                   const avisColor: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisColor ?? '' : ''; } catch { return ''; } })();
                   const AVIS_PRESETS = [
-                    { value: '',        label: 'Défaut (ambre)', color: '#f59e0b' },
-                    { value: '#ffffff', label: 'Blanc',          color: '#ffffff' },
-                    { value: '#fbbf24', label: 'Or',             color: '#fbbf24' },
-                    { value: '#6ee7b7', label: 'Menthe',         color: '#6ee7b7' },
-                    { value: '#93c5fd', label: 'Ciel',           color: '#93c5fd' },
-                    { value: '#000000', label: 'Noir',           color: '#000000' },
+                    { value: '#000000', label: 'Noir',   color: '#000000' },
+                    { value: '#ffffff', label: 'Blanc',  color: '#ffffff' },
+                    { value: '#2563eb', label: 'Bleu',   color: '#2563eb' },
+                    { value: '#ef4444', label: 'Rouge',  color: '#ef4444' },
+                    { value: '#eab308', label: 'Jaune',  color: '#eab308' },
                   ];
                   const saveAvisColor = (v: string) => {
                     const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
