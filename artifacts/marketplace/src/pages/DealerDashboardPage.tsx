@@ -3270,12 +3270,19 @@ function InfoPageBlockEditor({
   const addDivider = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '',     subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'divider', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '' }]);
   const updateCard = (id: number, field: string, value: string | boolean) => setCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
   const removeCard = (id: number) => setCards(prev => prev.filter(c => c._id !== id));
-  const moveCard = (id: number, dir: 'up' | 'down') => setCards(prev => {
-    const arr = [...prev]; const i = arr.findIndex(c => c._id === id);
-    if (dir === 'up' && i > 0) { [arr[i-1], arr[i]] = [arr[i], arr[i-1]]; }
-    else if (dir === 'down' && i < arr.length - 1) { [arr[i], arr[i+1]] = [arr[i+1], arr[i]]; }
-    return arr;
-  });
+  const cardSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor,   { activationConstraint: { delay: 200, tolerance: 8 } })
+  );
+  const handleCardDragEnd = (event: any) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    setCards(prev => {
+      const oldIdx = prev.findIndex(c => c._id === (active.id as number));
+      const newIdx = prev.findIndex(c => c._id === (over.id  as number));
+      return oldIdx >= 0 && newIdx >= 0 ? arrayMove(prev, oldIdx, newIdx) : prev;
+    });
+  };
 
   const handleIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; e.target.value = '';
@@ -3369,45 +3376,30 @@ function InfoPageBlockEditor({
             </button>
           </div>
         </div>
-        <div className="space-y-2">
-          {cards.map((card, cardIdx) => {
-            if (card.size === 'divider') {
-              return (
-                <div key={card._id} className="flex items-center gap-2 py-1">
-                  <div className="flex flex-col gap-0.5 flex-shrink-0">
-                    <button type="button" onClick={() => moveCard(card._id, 'up')} disabled={cardIdx === 0}
-                      className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
-                      <ChevronUp className="w-4 h-4" />
-                    </button>
-                    <button type="button" onClick={() => moveCard(card._id, 'down')} disabled={cardIdx === cards.length - 1}
-                      className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
-                      <ChevronDown className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <div className="flex-1 flex items-center gap-2">
-                    <div className="flex-1 h-0.5 bg-red-500 rounded-full" />
-                    <span className="text-[10px] text-red-500 font-semibold whitespace-nowrap shrink-0 select-none">Séparateur</span>
-                    <div className="flex-1 h-0.5 bg-red-500 rounded-full" />
-                  </div>
-                  <button type="button" onClick={() => removeCard(card._id)}
-                    className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus:outline-none transition-colors">
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              );
-            }
-            return (
-            <div key={card._id} className={`flex gap-2 items-start bg-card border border-border rounded-xl p-3 ${card.size === 'banner' || card.size === 'banner-md' || card.size === 'vertical-lg' || card.size === 'vertical-md' ? 'flex-col' : ''}`}>
-              <div className="flex flex-col gap-0.5 flex-shrink-0 self-center">
-                <button type="button" onClick={() => moveCard(card._id, 'up')} disabled={cardIdx === 0}
-                  className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
-                  <ChevronUp className="w-4 h-4" />
-                </button>
-                <button type="button" onClick={() => moveCard(card._id, 'down')} disabled={cardIdx === cards.length - 1}
-                  className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
-                  <ChevronDown className="w-4 h-4" />
-                </button>
-              </div>
+        <DndContext sensors={cardSensors} collisionDetection={closestCenter} onDragEnd={handleCardDragEnd}>
+          <SortableContext items={cards.map(c => c._id)} strategy={verticalListSortingStrategy}>
+            <div className="space-y-2">
+              {cards.map((card) => {
+                if (card.size === 'divider') {
+                  return (
+                    <SortablePageWrapper key={card._id} id={card._id}>
+                      <div className="flex items-center gap-2 py-1">
+                        <div className="flex-1 flex items-center gap-2">
+                          <div className="flex-1 h-0.5 bg-red-500 rounded-full" />
+                          <span className="text-[10px] text-red-500 font-semibold whitespace-nowrap shrink-0 select-none">Séparateur</span>
+                          <div className="flex-1 h-0.5 bg-red-500 rounded-full" />
+                        </div>
+                        <button type="button" onClick={() => removeCard(card._id)}
+                          className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus:outline-none transition-colors">
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </SortablePageWrapper>
+                  );
+                }
+                return (
+                <SortablePageWrapper key={card._id} id={card._id}>
+                <div className={`flex gap-2 items-start bg-card border border-border rounded-xl p-3 ${card.size === 'banner' || card.size === 'banner-md' || card.size === 'vertical-lg' || card.size === 'vertical-md' ? 'flex-col' : ''}`}>
               {(card.size === 'banner' || card.size === 'banner-md' || card.size === 'vertical-lg' || card.size === 'vertical-md') && (
                 <div className="w-full">
                   <div className="relative w-full h-28 rounded-lg overflow-hidden border border-dashed border-border bg-muted/40 flex items-center justify-center cursor-pointer group"
@@ -3716,9 +3708,12 @@ function InfoPageBlockEditor({
                 <Trash2 className="w-4 h-4" />
               </button>
             </div>
+            </SortablePageWrapper>
             );
-          })}
-        </div>
+              })}
+            </div>
+          </SortableContext>
+        </DndContext>
       </div>
 
       <div className="flex gap-2 pt-1 border-t border-border/60">
@@ -4037,14 +4032,14 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     const el = document.querySelector(`[data-info-card-id="${lastAddedInfoId}"]`);
     if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); setLastAddedInfoId(null); }
   }, [lastAddedInfoId, infoCards]);
-  const moveInfoCard = async (id: number, dir: 'up' | 'down') => {
+  const handleInfoCardDragEnd = (event: any) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
     setInfoCards(prev => {
-      const idx = prev.findIndex(c => c._id === id);
-      const next = [...prev];
-      const swap = dir === 'up' ? idx - 1 : idx + 1;
-      if (swap < 0 || swap >= next.length) return prev;
-      [next[idx], next[swap]] = [next[swap], next[idx]];
-      // auto-save
+      const oldIdx = prev.findIndex(c => c._id === (active.id as number));
+      const newIdx = prev.findIndex(c => c._id === (over.id  as number));
+      if (oldIdx < 0 || newIdx < 0) return prev;
+      const next = arrayMove(prev, oldIdx, newIdx);
       const clean = next.map(({ _id, ...rest }) => rest);
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), infoCards: clean });
       customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) })
@@ -5093,43 +5088,28 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     {infoCards.length === 0 && (
                       <p className="text-xs text-muted-foreground italic">Aucune fiche. Cliquez sur « Ajouter une fiche » pour en créer une.</p>
                     )}
-                    <div className="space-y-2">
-                      {infoCards.map((card, cardIdx) => {
-                        if (card.size === 'divider') return (
-                          <div key={card._id} data-info-card-id={card._id} className="flex gap-2 items-center py-1">
-                            <div className="flex flex-col gap-0.5 flex-shrink-0">
-                              <button type="button" onClick={() => moveInfoCard(card._id, 'up')} disabled={cardIdx === 0}
-                                className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
-                                <ChevronUp className="w-4 h-4" />
-                              </button>
-                              <button type="button" onClick={() => moveInfoCard(card._id, 'down')} disabled={cardIdx === infoCards.length - 1}
-                                className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
-                                <ChevronDown className="w-4 h-4" />
-                              </button>
-                            </div>
-                            <div className="flex-1 flex items-center gap-2">
-                              <div className="flex-1 h-0.5 bg-red-500 rounded-full" />
-                              <span className="text-[10px] text-red-500 font-semibold whitespace-nowrap shrink-0 select-none">Séparateur</span>
-                              <div className="flex-1 h-0.5 bg-red-500 rounded-full" />
-                            </div>
-                            <button type="button" onClick={() => removeInfoCard(card._id)}
-                              className="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none">
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        );
-                        return (
-                        <div key={card._id} data-info-card-id={card._id} className={`flex gap-2 items-start bg-card border border-border rounded-xl p-3 ${card.size === 'banner' || card.size === 'banner-md' || card.size === 'vertical-lg' || card.size === 'vertical-md' ? 'flex-col' : ''}`}>
-                          <div className="flex flex-col gap-0.5 flex-shrink-0 self-center">
-                            <button type="button" onClick={() => moveInfoCard(card._id, 'up')} disabled={cardIdx === 0}
-                              className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
-                              <ChevronUp className="w-4 h-4" />
-                            </button>
-                            <button type="button" onClick={() => moveInfoCard(card._id, 'down')} disabled={cardIdx === infoCards.length - 1}
-                              className="w-6 h-6 flex items-center justify-center rounded bg-muted text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-25 focus:outline-none transition-colors">
-                              <ChevronDown className="w-4 h-4" />
-                            </button>
-                          </div>
+                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleInfoCardDragEnd}>
+                      <SortableContext items={infoCards.map(c => c._id)} strategy={verticalListSortingStrategy}>
+                        <div className="space-y-2">
+                          {infoCards.map((card) => {
+                            if (card.size === 'divider') return (
+                              <SortablePageWrapper key={card._id} id={card._id}>
+                                <div data-info-card-id={card._id} className="flex items-center gap-2 py-1">
+                                  <div className="flex-1 flex items-center gap-2">
+                                    <div className="flex-1 h-0.5 bg-red-500 rounded-full" />
+                                    <span className="text-[10px] text-red-500 font-semibold whitespace-nowrap shrink-0 select-none">Séparateur</span>
+                                    <div className="flex-1 h-0.5 bg-red-500 rounded-full" />
+                                  </div>
+                                  <button type="button" onClick={() => removeInfoCard(card._id)}
+                                    className="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none">
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </SortablePageWrapper>
+                            );
+                            return (
+                            <SortablePageWrapper key={card._id} id={card._id}>
+                            <div data-info-card-id={card._id} className={`flex gap-2 items-start bg-card border border-border rounded-xl p-3 ${card.size === 'banner' || card.size === 'banner-md' || card.size === 'vertical-lg' || card.size === 'vertical-md' ? 'flex-col' : ''}`}>
                           {(card.size === 'banner' || card.size === 'banner-md' || card.size === 'vertical-lg' || card.size === 'vertical-md') && (
                             <div className="w-full">
                               <div className="relative w-full h-28 rounded-lg overflow-hidden border border-dashed border-border bg-muted/40 flex items-center justify-center cursor-pointer group"
@@ -5440,8 +5420,11 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
+                        </SortablePageWrapper>
                       ); })}
-                    </div>
+                        </div>
+                      </SortableContext>
+                    </DndContext>
                     {infoCards.length > 0 && (
                       <button onClick={saveInfoCards} disabled={savingInfoCards}
                         className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
