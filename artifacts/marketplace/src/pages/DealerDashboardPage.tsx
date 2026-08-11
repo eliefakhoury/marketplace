@@ -5672,7 +5672,8 @@ export default function DealerDashboardPage() {
             <div className="space-y-8">
               <div>
                 <h2 className="text-lg font-bold mb-1">Photos de couverture</h2>
-                <p className="text-sm text-muted-foreground mb-4">Ajoutez jusqu'à 5 photos. Elles s'affichent en carousel sur votre vitrine publique.</p>
+                <p className="text-sm text-muted-foreground mb-3">Ajoutez jusqu'à 5 photos. Elles s'affichent en carousel sur votre vitrine publique.</p>
+                <div className="bg-card border border-border rounded-2xl overflow-hidden">
                 <CoverUploader
                   dealerId={dealerId!}
                   coverPhotos={d?.coverPhotos}
@@ -5697,6 +5698,7 @@ export default function DealerDashboardPage() {
                     qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                   }}
                 />
+              </div>
               </div>
 
               {/* ── Per-page banners (internal pages) ── */}
@@ -5723,7 +5725,7 @@ export default function DealerDashboardPage() {
                     ...((customPages ?? []) as any[]).map((p: any) => ({ key: p.slug, label: p.title })),
                   ];
                   return (
-                    <div className="space-y-4">
+                    <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
                       {PAGE_SLOTS.map(({ key, label }) => {
                         const url = pageBanners[key] ?? null;
                         return (
@@ -5771,7 +5773,8 @@ export default function DealerDashboardPage() {
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
                   <ExternalLink className="w-4 h-4 text-muted-foreground" />Bouton d'appel à l'action
                 </h2>
-                <p className="text-sm text-muted-foreground mb-4">Ajoutez un bouton visible sur votre vitrine qui renvoie les acheteurs vers une page ou une offre.</p>
+                <p className="text-sm text-muted-foreground mb-3">Ajoutez un bouton visible sur votre vitrine qui renvoie les acheteurs vers une page ou une offre.</p>
+                <div className="bg-card border border-border rounded-2xl p-5">
                 <CtaEditor
                   dealerId={dealerId!}
                   ctaEnabled={(d as any)?.ctaEnabled ?? false}
@@ -5784,6 +5787,7 @@ export default function DealerDashboardPage() {
                   activePhotoIdx={activePhotoIdx}
                 />
               </div>
+              </div>
 
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
@@ -5792,7 +5796,9 @@ export default function DealerDashboardPage() {
                 <p className="text-sm text-muted-foreground mb-4">
                   Logos qui défilent automatiquement dans la bande blanche sous votre photo de couverture. Ajoutez autant de marques que vous souhaitez.
                 </p>
+                <div className="bg-card border border-border rounded-2xl p-5">
                 {dealerId && <BrandLogoCarouselManager dealerId={dealerId} displayOptions={d?.displayOptions} />}
+                </div>
               </div>
             </div>
           )}
@@ -5802,7 +5808,8 @@ export default function DealerDashboardPage() {
             <div className="space-y-8">
               <div>
                 <h2 className="text-lg font-bold mb-1">Logo &amp; accroche</h2>
-                <p className="text-sm text-muted-foreground mb-4">Votre logo et une phrase d'accroche apparaissent sur votre vitrine publique.</p>
+                <p className="text-sm text-muted-foreground mb-3">Votre logo et une phrase d'accroche apparaissent sur votre vitrine publique.</p>
+                <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
                 <div className="flex items-start gap-4">
                   <LogoUploader dealerId={dealerId!} logoUrl={d?.logoUrl} name={d?.name ?? 'C'} />
                   <div>
@@ -5965,6 +5972,7 @@ export default function DealerDashboardPage() {
                     );
                   })()}
                 </div>
+                </div>
               </div>
 
               <div>
@@ -6021,7 +6029,7 @@ export default function DealerDashboardPage() {
                     save('displayOptions', JSON.stringify({ ...cur2, ...patch }));
                   };
                   return (
-                    <div className="space-y-4 max-w-xl">
+                    <div className="bg-card border border-border rounded-2xl p-5 space-y-4 max-w-xl">
                     <div className="grid grid-cols-3 gap-3">
                       {MENU_STYLES.map(ms => {
                         const isActive = currentMenuStyle === ms.value;
@@ -6263,6 +6271,7 @@ export default function DealerDashboardPage() {
               <div>
                 <h2 className="text-lg font-bold mb-1">Fond des pages</h2>
                 <p className="text-sm text-muted-foreground mb-3">Couleur de fond affichée sur toutes les pages de votre vitrine.</p>
+                <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
                 {(() => {
                   const currentPageBg: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).pageBackground ?? '' : ''; } catch { return ''; } })();
                   const BG_OPTIONS: { value: string; label: string; color: string }[] = [
@@ -6297,9 +6306,10 @@ export default function DealerDashboardPage() {
                     </div>
                   );
                 })()}
-                <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Globe className="w-3.5 h-3.5 flex-shrink-0" />
                   <span>Couleur sur domaine personnalisé → <button type="button" onClick={() => setSection('domaine')} className="underline text-accent hover:opacity-80 focus:outline-none">section Domaine</button></span>
+                </div>
                 </div>
               </div>
 
@@ -6319,13 +6329,15 @@ export default function DealerDashboardPage() {
 
               <div>
                 <h2 className="text-lg font-bold mb-1">Affichage sur la vitrine</h2>
-                <p className="text-sm text-muted-foreground mb-4">Choisissez quelles informations sont visibles par les acheteurs sur votre page publique.</p>
+                <p className="text-sm text-muted-foreground mb-3">Choisissez quelles informations sont visibles par les acheteurs sur votre page publique.</p>
+                <div className="bg-card border border-border rounded-2xl p-5">
                 <DisplayOptionsEditor value={d?.displayOptions} onSave={v => {
                   // Merge editor output back with fields DisplayOptionsEditor doesn't manage (e.g. pageBackground)
                   const preserved = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
                   const incoming  = (() => { try { return v ? JSON.parse(v) : {}; } catch { return {}; } })();
                   save('displayOptions', JSON.stringify({ ...preserved, ...incoming }));
                 }} />
+                </div>
               </div>
 
               <div>
