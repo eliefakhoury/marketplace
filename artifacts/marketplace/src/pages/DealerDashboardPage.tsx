@@ -5805,6 +5805,38 @@ export default function DealerDashboardPage() {
           {section === 'logo' && hasDealer && (
             <div className="space-y-8">
               <div>
+                <h2 className="text-lg font-bold mb-1">Taille du logo dans le bandeau</h2>
+                <p className="text-sm text-muted-foreground mb-3">Définissez la taille d'affichage de votre logo dans la barre de navigation de votre vitrine.</p>
+                <div className="bg-card border border-border rounded-2xl p-5">
+                <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Taille du logo dans le bandeau</p>
+                {(() => {
+                  const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).bannerLogoSize ?? 'md' : 'md'; } catch { return 'md'; } })();
+                  const sizes = [
+                    { value: 'sm', label: 'Petit',  desc: '28 px' },
+                    { value: 'md', label: 'Moyen',  desc: '40 px' },
+                    { value: 'lg', label: 'Grand',  desc: '56 px' },
+                  ] as const;
+                  const saveSz = (v: string) => {
+                    const prev = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    save('displayOptions', JSON.stringify({ ...prev, bannerLogoSize: v }));
+                  };
+                  return (
+                    <div className="flex gap-2">
+                      {sizes.map(s => (
+                        <button key={s.value} type="button" onClick={() => saveSz(s.value)}
+                          className={`flex-1 flex flex-col items-center gap-1 px-3 py-2.5 rounded-xl border-2 text-sm transition-all focus:outline-none ${cur === s.value ? 'border-accent bg-accent/8 text-accent font-semibold' : 'border-border hover:border-accent/50 text-muted-foreground'}`}>
+                          <span style={{ fontSize: s.value === 'sm' ? 14 : s.value === 'md' ? 18 : 24 }}>Aa</span>
+                          <span className="font-medium text-xs">{s.label}</span>
+                          <span className="text-[10px] opacity-60">{s.desc}</span>
+                        </button>
+                      ))}
+                    </div>
+                  );
+                })()}
+                </div>
+              </div>
+
+              <div>
                 <h2 className="text-lg font-bold mb-1">Logo &amp; accroche</h2>
                 <p className="text-sm text-muted-foreground mb-3">Votre logo et une phrase d'accroche apparaissent sur votre vitrine publique.</p>
                 <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
@@ -5964,35 +5996,6 @@ export default function DealerDashboardPage() {
                     </div>
                   );
                 })()}
-                {/* Logo size for the banner */}
-                <div className="mt-5">
-                  <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Taille du logo dans le bandeau</p>
-                  {(() => {
-                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).bannerLogoSize ?? 'md' : 'md'; } catch { return 'md'; } })();
-                    const sizes = [
-                      { value: 'sm', label: 'Petit',  desc: '28 px' },
-                      { value: 'md', label: 'Moyen',  desc: '40 px' },
-                      { value: 'lg', label: 'Grand',  desc: '56 px' },
-                    ] as const;
-                    const saveSz = (v: string) => {
-                      const prev = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
-                      save('displayOptions', JSON.stringify({ ...prev, bannerLogoSize: v }));
-                    };
-                    return (
-                      <div className="flex gap-2">
-                        {sizes.map(s => (
-                          <button key={s.value} type="button" onClick={() => saveSz(s.value)}
-                            className={`flex-1 flex flex-col items-center gap-1 px-3 py-2.5 rounded-xl border-2 text-sm transition-all focus:outline-none ${cur === s.value ? 'border-accent bg-accent/8 text-accent font-semibold' : 'border-border hover:border-accent/50 text-muted-foreground'}`}>
-                            <span style={{ fontSize: s.value === 'sm' ? 14 : s.value === 'md' ? 18 : 24 }}>Aa</span>
-                            <span className="font-medium text-xs">{s.label}</span>
-                            <span className="text-[10px] opacity-60">{s.desc}</span>
-                          </button>
-                        ))}
-                      </div>
-                    );
-                  })()}
-                </div>
-
                 <div className="mt-4">
                   <p className="text-xs text-muted-foreground font-medium mb-1.5">Phrase d'accroche <span className="font-normal">(visible sur votre vitrine, utile pour le référencement)</span></p>
                   <EditableField
