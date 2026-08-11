@@ -971,8 +971,15 @@ export default function DealerPage() {
                   })()}
                 </div>
 
-                {/* Nav — absolutely centered, style driven by menuStyle setting */}
-                <nav className={`absolute left-1/2 -translate-x-1/2 overflow-x-auto scrollbar-none ${navCfg.wrap}`} style={menuSpacing > 0 ? { gap: menuSpacing + 'px' } : undefined}>
+                {/* Nav — position driven by menuAlign setting */}
+                {(() => {
+                  const menuAlign: string = (disp as any).menuAlign ?? 'center';
+                  const navPos =
+                    menuAlign === 'beside-logo' ? 'ml-6 overflow-x-auto scrollbar-none' :
+                    menuAlign === 'right'       ? 'ml-auto overflow-x-auto scrollbar-none' :
+                    /* center default */          'absolute left-1/2 -translate-x-1/2 overflow-x-auto scrollbar-none';
+                  return (
+                <nav className={`${navPos} ${navCfg.wrap}`} style={menuSpacing > 0 ? { gap: menuSpacing + 'px' } : undefined}>
                   {TABS.map(({ id, label }) => (
                     <button
                       key={id}
@@ -985,6 +992,8 @@ export default function DealerPage() {
                     </button>
                   ))}
                 </nav>
+                  );
+                })()}
               </div>
             </div>
           );

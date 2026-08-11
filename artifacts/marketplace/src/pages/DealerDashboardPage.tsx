@@ -6262,6 +6262,31 @@ export default function DealerDashboardPage() {
                       })}
                     </div>
 
+                    {/* ── Menu alignment ── */}
+                    {(() => {
+                      const menuAlign: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuAlign ?? 'center' : 'center'; } catch { return 'center'; } })();
+                      const ALIGN_OPTS = [
+                        { value: 'beside-logo', label: 'À côté du logo', icon: '←|' },
+                        { value: 'center',      label: 'Centré',          icon: '⬡'  },
+                        { value: 'right',       label: 'À droite',        icon: '|→' },
+                      ] as const;
+                      return (
+                        <div>
+                          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Position du menu</p>
+                          <div className="flex gap-2">
+                            {ALIGN_OPTS.map(opt => (
+                              <button key={opt.value} type="button"
+                                onClick={() => { const cur2 = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })(); save('displayOptions', JSON.stringify({ ...cur2, menuAlign: opt.value })); }}
+                                className={`flex-1 flex flex-col items-center gap-1 px-2 py-2 rounded-xl border-2 text-xs transition-all focus:outline-none ${menuAlign === opt.value ? 'border-accent bg-accent/8 text-accent font-semibold' : 'border-border hover:border-accent/50 text-muted-foreground'}`}>
+                                <span className="text-base font-mono leading-none">{opt.icon}</span>
+                                <span>{opt.label}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
                     {/* ── Menu typography ── */}
                     <div className="mt-4 flex flex-wrap items-center gap-4">
                       {/* Font size */}
