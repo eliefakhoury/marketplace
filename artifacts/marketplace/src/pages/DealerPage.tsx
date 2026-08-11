@@ -970,7 +970,7 @@ export default function DealerPage() {
                       ? <img src={d.logoUrl} alt={d.name} className={`${hCls} w-auto object-contain flex-shrink-0`} />
                       : <span className={`font-bold text-sm flex-shrink-0 ${textCls}`}>{d.name}</span>;
                   })()}
-                  {(d as any).tagline && (() => {
+                  {(d as any).tagline && (disp as any).showTagline !== false && (() => {
                     const ts = (disp.taglineStyle ?? {}) as Record<string, unknown>;
                     const tagSt: React.CSSProperties = {
                       color:         (ts.color as string) || (isDark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.55)'),
@@ -1024,7 +1024,7 @@ export default function DealerPage() {
               ? [d.coverUrl]
               : []
           }
-          heroText={(d as any).tagline ? null : (d as any).heroText}
+          heroText={(d as any).tagline && (disp as any).showTagline !== false ? null : (d as any).heroText}
           cta={{ enabled: (d as any).ctaEnabled, text: (d as any).ctaText, url: (d as any).ctaUrl, color: (d as any).ctaColor, shape: (d as any).ctaShape, slideIndex: (d as any).ctaSlideIndex ?? 0 }}
           coverDisplayMode={disp.coverDisplayMode}
           coverDarken={typeof disp.coverDarken === 'number' ? disp.coverDarken : 0}
@@ -1087,7 +1087,7 @@ export default function DealerPage() {
                   <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-500/80 text-white backdrop-blur-sm">Premium</span>
                 )}
               </div>
-              {(d as any).tagline && (() => {
+              {(d as any).tagline && (disp as any).showTagline !== false && (() => {
                 const ts = (disp.taglineStyle ?? {}) as Record<string, unknown>;
                 const st: React.CSSProperties = {
                   color:         (ts.color as string) || 'rgba(255,255,255,0.85)',

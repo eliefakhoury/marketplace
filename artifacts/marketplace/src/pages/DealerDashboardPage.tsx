@@ -5835,7 +5835,26 @@ export default function DealerDashboardPage() {
                   );
                 })()}
                 <div className="border-t border-border pt-4">
-                  <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Phrase d'accroche</p>
+                  {(() => {
+                    const showTagline: boolean = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).showTagline !== false : true; } catch { return true; } })();
+                    const toggleTagline = () => {
+                      const prev = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                      save('displayOptions', JSON.stringify({ ...prev, showTagline: !showTagline }));
+                    };
+                    return (
+                      <>
+                        <div className="flex items-center justify-between mb-3">
+                          <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">Phrase d'accroche</p>
+                          <button
+                            type="button"
+                            onClick={toggleTagline}
+                            className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${showTagline ? 'bg-accent' : 'bg-muted-foreground/30'}`}
+                            role="switch" aria-checked={showTagline}
+                          >
+                            <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 ${showTagline ? 'translate-x-4' : 'translate-x-0'}`} />
+                          </button>
+                        </div>
+                        <div className={`transition-opacity ${showTagline ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
                   <p className="text-xs text-muted-foreground font-medium mb-1.5">Phrase d'accroche <span className="font-normal">(visible sur votre vitrine, utile pour le référencement)</span></p>
                   <EditableField
                     label="Phrase d'accroche"
@@ -5936,6 +5955,10 @@ export default function DealerDashboardPage() {
                           </div>
                         </div>
                       </div>
+                    );
+                  })()}
+                        </div>
+                      </>
                     );
                   })()}
                 </div>
