@@ -335,7 +335,7 @@ function ctaRadius(shape?: string | null) {
   return shape === 'pill' ? '999px' : shape === 'square' ? '0px' : '8px';
 }
 
-function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken }: { photos: string[]; heroText?: string | null; cta?: CtaProps; coverDisplayMode?: string; coverDarken?: number }) {
+function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, compact }: { photos: string[]; heroText?: string | null; cta?: CtaProps; coverDisplayMode?: string; coverDarken?: number; compact?: boolean }) {
   const isRandom = coverDisplayMode === 'random';
   const [idx, setIdx] = useState(() => isRandom && photos.length > 1 ? Math.floor(Math.random() * photos.length) : 0);
   const [paused, setPaused] = useState(false);
@@ -367,7 +367,7 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken }:
 
   if (photos.length === 0) {
     return (
-      <div className={`relative w-full bg-gradient-to-br from-slate-700 to-slate-900 flex items-center transition-all duration-500 ${tab === 'annonces' ? 'h-[26rem] sm:h-[46rem]' : 'h-[12rem] sm:h-[18rem]'}`}>
+      <div className={`relative w-full bg-gradient-to-br from-slate-700 to-slate-900 flex items-center transition-all duration-500 ${compact ? 'h-[12rem] sm:h-[18rem]' : 'h-[26rem] sm:h-[46rem]'}`}>
         {(firstCfg || showCta) && (
           <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6" style={{ textAlign: firstCfg?.align ?? 'left' }}>
             {firstCfg && (
@@ -400,7 +400,7 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken }:
 
   return (
     <div
-      className={`relative w-full overflow-hidden group transition-all duration-500 ${tab === 'annonces' ? 'h-[26rem] sm:h-[46rem]' : 'h-[12rem] sm:h-[18rem]'}`}
+      className={`relative w-full overflow-hidden group transition-all duration-500 ${compact ? 'h-[12rem] sm:h-[18rem]' : 'h-[26rem] sm:h-[46rem]'}`}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
@@ -958,6 +958,7 @@ export default function DealerPage() {
           cta={{ enabled: (d as any).ctaEnabled, text: (d as any).ctaText, url: (d as any).ctaUrl, color: (d as any).ctaColor, shape: (d as any).ctaShape, slideIndex: (d as any).ctaSlideIndex ?? 0 }}
           coverDisplayMode={disp.coverDisplayMode}
           coverDarken={typeof disp.coverDarken === 'number' ? disp.coverDarken : 0}
+          compact={tab !== 'annonces'}
         />
 
         {/* ── Identity + tagline + stars + address — all overlaid on the hero bottom ── */}
