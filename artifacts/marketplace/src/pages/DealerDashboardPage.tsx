@@ -5988,7 +5988,7 @@ export default function DealerDashboardPage() {
                     save('displayOptions', JSON.stringify({ ...cur2, ...patch }));
                   };
                   return (
-                    <div className="bg-card border border-border rounded-2xl p-5 space-y-4 max-w-xl">
+                    <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
                     <div className="grid grid-cols-3 gap-3">
                       {MENU_STYLES.map(ms => {
                         const isActive = currentMenuStyle === ms.value;
