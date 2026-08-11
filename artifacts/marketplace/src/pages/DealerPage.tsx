@@ -1156,10 +1156,11 @@ export default function DealerPage() {
       )}
 
       {/* ── Button theme — scoped to [data-dealer-cta] only ── */}
-      {(disp.buttonColor || disp.buttonTextColor || disp.buttonShape) && (() => {
+      {(disp.buttonColor || disp.buttonTextColor || disp.buttonShape || (disp as any).buttonSize) && (() => {
         const bc  = disp.buttonColor     as string | undefined;
         const btc = disp.buttonTextColor as string | undefined;
         const bsh = disp.buttonShape     as string | undefined;
+        const bsz = (disp as any).buttonSize as string | undefined;
         const sel = `[data-dealer-cta]`;
         let css = '';
         if (bsh === 'text-arrow') {
@@ -1181,6 +1182,14 @@ export default function DealerPage() {
           const radMap: Record<string,string> = { square:'0', rounded:'0.625rem', pill:'9999px' };
           const radius = bsh ? (radMap[bsh] ?? '0.625rem') : undefined;
           css = `${sel} { ${bc ? `background-color:${bc} !important;` : ''} ${btc ? `color:${btc} !important;` : ''} ${radius ? `border-radius:${radius} !important;` : ''} }`;
+        }
+        // Size override — only when not the default 'md'
+        if (bsz && bsz !== 'md') {
+          const szMap: Record<string, string> = {
+            sm: 'padding:0.375rem 0.75rem !important; font-size:0.75rem !important;',
+            lg: 'padding:0.75rem 1.5rem !important; font-size:1rem !important;',
+          };
+          if (szMap[bsz]) css += ` ${sel} { ${szMap[bsz]} }`;
         }
         return <style dangerouslySetInnerHTML={{ __html: css }} />;
       })()}

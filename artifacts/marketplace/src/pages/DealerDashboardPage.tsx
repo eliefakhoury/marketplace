@@ -2892,6 +2892,7 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
   const [btnColor,    setBtnColor]    = useState<string>(parsed.buttonColor     ?? '#2563EB');
   const [btnText,     setBtnText]     = useState<string>(parsed.buttonTextColor ?? '#ffffff');
   const [btnShape,    setBtnShape]    = useState<string>(parsed.buttonShape     ?? 'rounded');
+  const [btnSize,     setBtnSize]     = useState<string>(parsed.buttonSize      ?? 'md');
   const [saving,      setSaving]      = useState(false);
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -2901,6 +2902,7 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
     setBtnColor(p.buttonColor     ?? '#2563EB');
     setBtnText(p.buttonTextColor  ?? '#ffffff');
     setBtnShape(p.buttonShape     ?? 'rounded');
+    setBtnSize(p.buttonSize       ?? 'md');
   }, [displayOptions]);
 
   const handleSave = async () => {
@@ -2910,7 +2912,7 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
       await customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
         body: JSON.stringify({
-          displayOptions: JSON.stringify({ ...current, buttonColor: btnColor, buttonTextColor: btnText, buttonShape: btnShape }),
+          displayOptions: JSON.stringify({ ...current, buttonColor: btnColor, buttonTextColor: btnText, buttonShape: btnShape, buttonSize: btnSize }),
         }),
       });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
@@ -2996,40 +2998,59 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
         </div>
       </div>
 
-      {/* Live preview */}
-      <div className="p-4 rounded-xl border border-border/50 bg-muted/20 flex items-center gap-5 flex-wrap">
-        {isGhost ? (
-          <>
-            <button type="button" style={{ color: btnColor }} className="text-sm font-semibold flex items-center gap-1.5 bg-transparent border-none p-0">
-              Voir les annonces <span className="text-base leading-none">→</span>
+      {/* Size picker */}
+      <div>
+        <p className="text-sm font-semibold mb-2">Taille</p>
+        <div className="flex gap-2">
+          {([{ v: 'sm', label: 'Petit' }, { v: 'md', label: 'Moyen' }, { v: 'lg', label: 'Grand' }] as const).map(({ v, label }) => (
+            <button key={v} type="button" onClick={() => setBtnSize(v)}
+              className={`px-3 py-1.5 text-xs font-medium border rounded-lg transition-colors focus:outline-none ${btnSize === v ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40'}`}>
+              {label}
             </button>
-            <button type="button" style={{ color: btnColor }} className="text-sm font-medium flex items-center gap-1.5 bg-transparent border-none p-0 opacity-75">
-              Prendre RDV <span className="text-base leading-none">→</span>
-            </button>
-          </>
-        ) : isModern ? (
-          <>
-            <button type="button" style={{ color: btnColor, borderColor: btnColor, borderRadius: '9999px' }} className="px-5 py-2.5 text-sm font-semibold border-2 bg-transparent flex items-center gap-2">
-              Voir les annonces
-              <span className="w-5 h-5 rounded-full border border-current flex items-center justify-center text-[11px]">↗</span>
-            </button>
-            <button type="button" style={{ color: btnColor, borderColor: btnColor, borderRadius: '9999px' }} className="px-4 py-2 text-sm font-medium border-2 bg-transparent flex items-center gap-1.5 opacity-75">
-              Prendre RDV
-              <span className="w-4 h-4 rounded-full border border-current flex items-center justify-center text-[10px]">↗</span>
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" style={{ backgroundColor: btnColor, color: btnText, borderRadius: shapeRadius }} className="px-5 py-2.5 text-sm font-semibold shadow-sm">
-              Voir les annonces
-            </button>
-            <button type="button" style={{ backgroundColor: btnColor, color: btnText, borderRadius: shapeRadius, opacity: 0.75 }} className="px-4 py-2 text-sm font-medium shadow-sm">
-              Prendre RDV
-            </button>
-          </>
-        )}
-        <span className="text-xs text-muted-foreground ml-auto italic">Aperçu</span>
+          ))}
+        </div>
       </div>
+
+      {/* Live preview */}
+      {(() => {
+        const szCls = btnSize === 'sm' ? 'px-3 py-1.5 text-xs' : btnSize === 'lg' ? 'px-6 py-3 text-base' : 'px-4 py-2 text-sm';
+        const szClsSec = btnSize === 'sm' ? 'px-2.5 py-1 text-xs' : btnSize === 'lg' ? 'px-5 py-2.5 text-sm' : 'px-3.5 py-1.5 text-sm';
+        return (
+          <div className="p-4 rounded-xl border border-border/50 bg-muted/20 flex items-center gap-5 flex-wrap">
+            {isGhost ? (
+              <>
+                <button type="button" style={{ color: btnColor }} className={`${szCls} font-semibold flex items-center gap-1.5 bg-transparent border-none p-0`}>
+                  Voir les annonces <span className="leading-none">→</span>
+                </button>
+                <button type="button" style={{ color: btnColor }} className={`${szClsSec} font-medium flex items-center gap-1.5 bg-transparent border-none p-0 opacity-75`}>
+                  Prendre RDV <span className="leading-none">→</span>
+                </button>
+              </>
+            ) : isModern ? (
+              <>
+                <button type="button" style={{ color: btnColor, borderColor: btnColor, borderRadius: '9999px' }} className={`${szCls} font-semibold border-2 bg-transparent flex items-center gap-2`}>
+                  Voir les annonces
+                  <span className="w-5 h-5 rounded-full border border-current flex items-center justify-center text-[11px]">↗</span>
+                </button>
+                <button type="button" style={{ color: btnColor, borderColor: btnColor, borderRadius: '9999px' }} className={`${szClsSec} font-medium border-2 bg-transparent flex items-center gap-1.5 opacity-75`}>
+                  Prendre RDV
+                  <span className="w-4 h-4 rounded-full border border-current flex items-center justify-center text-[10px]">↗</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" style={{ backgroundColor: btnColor, color: btnText, borderRadius: shapeRadius }} className={`${szCls} font-semibold shadow-sm`}>
+                  Voir les annonces
+                </button>
+                <button type="button" style={{ backgroundColor: btnColor, color: btnText, borderRadius: shapeRadius, opacity: 0.75 }} className={`${szClsSec} font-medium shadow-sm`}>
+                  Prendre RDV
+                </button>
+              </>
+            )}
+            <span className="text-xs text-muted-foreground ml-auto italic">Aperçu</span>
+          </div>
+        );
+      })()}
 
       <button type="button" onClick={handleSave} disabled={saving}
         className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-accent text-accent-foreground rounded-xl hover:opacity-90 disabled:opacity-50 transition-opacity focus:outline-none">
