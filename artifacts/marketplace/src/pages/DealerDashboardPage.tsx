@@ -147,7 +147,8 @@ function LogoUploader({
     setUploading(true);
     try {
       const token = localStorage.getItem('automoto_token');
-      const crispFile = await sharpLogoFile(file);
+      // sharpLogoFile can reject on canvas/image-load errors — fall back to original
+      const crispFile = await sharpLogoFile(file).catch(() => file);
       const url = await uploadImage(crispFile, token);
       const updated = await update.mutateAsync({ dealerId, data: { logoUrl: url } });
       // Write the fresh dealer directly into both caches — avoids a re-fetch
