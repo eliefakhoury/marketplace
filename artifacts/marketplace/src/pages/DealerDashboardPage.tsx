@@ -5911,8 +5911,16 @@ export default function DealerDashboardPage() {
                     save('displayOptions', JSON.stringify({ ...cur, menuStyle: v }));
                   };
                   const TABS_P = ['Home', 'Véhicules', 'À propos'];
+                  const menuFontSize: number = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuFontSize ?? 14 : 14; } catch { return 14; } })();
+                  const menuBold: boolean    = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuBold ?? false : false; } catch { return false; } })();
+                  const menuItalic: boolean  = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuItalic ?? false : false; } catch { return false; } })();
+                  const saveMenuTypo = (patch: Record<string, unknown>) => {
+                    const cur2 = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    save('displayOptions', JSON.stringify({ ...cur2, ...patch }));
+                  };
                   return (
-                    <div className="grid grid-cols-3 gap-3 max-w-xl">
+                    <div className="space-y-4 max-w-xl">
+                    <div className="grid grid-cols-3 gap-3">
                       {MENU_STYLES.map(ms => {
                         const isActive = currentMenuStyle === ms.value;
                         return (
@@ -6040,6 +6048,37 @@ export default function DealerDashboardPage() {
                           </button>
                         );
                       })}
+                    </div>
+
+                    {/* ── Menu typography ── */}
+                    <div className="mt-4 flex flex-wrap items-center gap-4">
+                      {/* Font size */}
+                      <div>
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Taille du texte</p>
+                        <div className="flex gap-1">
+                          {([{ size: 12, label: 'Petit' }, { size: 14, label: 'Normal' }, { size: 16, label: 'Grand' }] as const).map(({ size, label }) => (
+                            <button key={size} type="button"
+                              onClick={() => saveMenuTypo({ menuFontSize: size })}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors focus:outline-none ${menuFontSize === size ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}
+                            >{label}</button>
+                          ))}
+                        </div>
+                      </div>
+                      {/* Bold + Italic toggles */}
+                      <div>
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Style</p>
+                        <div className="flex gap-1">
+                          <button type="button"
+                            onClick={() => saveMenuTypo({ menuBold: !menuBold })}
+                            className={`w-9 h-9 rounded-lg border text-sm font-bold transition-colors focus:outline-none ${menuBold ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}
+                          >B</button>
+                          <button type="button"
+                            onClick={() => saveMenuTypo({ menuItalic: !menuItalic })}
+                            className={`w-9 h-9 rounded-lg border text-sm italic transition-colors focus:outline-none ${menuItalic ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}
+                          >I</button>
+                        </div>
+                      </div>
+                    </div>
                     </div>
                   );
                 })()}
