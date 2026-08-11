@@ -5509,7 +5509,7 @@ export default function DealerDashboardPage() {
           {d && (
             <div className="mt-auto p-3 pb-6">
               <a
-                href={`/dealers/${dealerId}`}
+                href={`/dealers/${dealerId}/storefront`}
                 target="_blank"
                 rel="noreferrer"
                 className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs text-white/40 hover:text-white/70 hover:bg-white/5 transition-colors"
@@ -6145,7 +6145,7 @@ export default function DealerDashboardPage() {
                   </div>
                 </button>
                 <a
-                  href={`/dealers/${dealerId}`}
+                  href={`/dealers/${dealerId}/storefront`}
                   target="_blank"
                   rel="noreferrer"
                   className="flex items-center gap-4 bg-muted/40 border border-border rounded-2xl px-5 py-4 hover:bg-muted/60 transition-colors focus:outline-none"
