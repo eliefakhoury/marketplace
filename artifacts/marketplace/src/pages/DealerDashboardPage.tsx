@@ -5880,6 +5880,74 @@ export default function DealerDashboardPage() {
                           </div>
                         </div>
 
+
+                        {/* Toggles row */}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {/* Bold */}
+                          <button type="button" onClick={() => saveTs({ bold: !ts.bold })}
+                            className={`px-3 py-1.5 rounded-lg border text-sm font-bold transition-colors focus:outline-none ${ts.bold ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+                            B
+                          </button>
+                          {/* Italic */}
+                          <button type="button" onClick={() => saveTs({ italic: !ts.italic })}
+                            className={`px-3 py-1.5 rounded-lg border text-sm italic transition-colors focus:outline-none ${ts.italic ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+                            I
+                          </button>
+                          {/* Caps */}
+                          <button type="button" onClick={() => saveTs({ caps: !ts.caps })}
+                            className={`px-3 py-1.5 rounded-lg border text-xs font-semibold tracking-widest transition-colors focus:outline-none ${ts.caps ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+                            AA
+                          </button>
+                          {/* Color swatch + hex */}
+                          <div className="flex items-center gap-1.5 ml-auto">
+                            <input type="color" value={ts.color || '#374151'}
+                              onChange={e => saveTs({ color: e.target.value })}
+                              className="w-8 h-8 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
+                            <input type="text" value={ts.color || ''}
+                              placeholder="#374151"
+                              onChange={e => saveTs({ color: e.target.value })}
+                              className="w-20 text-xs rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
+                          </div>
+                        </div>
+                        {/* Low-contrast warning */}
+                        {(() => {
+                          if (!ts.color) return null;
+                          const h = (ts.color as string).replace('#', '');
+                          if (h.length < 6) return null;
+                          const r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
+                          const lum = (r*299 + g*587 + b*114) / 1000;
+                          if (lum <= 210) return null;
+                          return (
+                            <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
+                              ⚠️ Cette couleur est trop claire pour être visible sur fond blanc. Elle sera ignorée sur la vitrine.
+                            </p>
+                          );
+                        })()}
+                        {/* Font + size row */}
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1">
+                            <p className="text-[10px] text-muted-foreground mb-1">Police (Google Fonts)</p>
+                            <input type="text" value={ts.font || ''}
+                              placeholder="Ex: Roboto, Playfair Display"
+                              onChange={e => saveTs({ font: e.target.value })}
+                              className="w-full text-xs rounded-lg border border-border bg-background px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent" />
+                          </div>
+                          <div className="w-20 flex-shrink-0">
+                            <p className="text-[10px] text-muted-foreground mb-1">Taille (px)</p>
+                            <input type="number" value={ts.size || ''}
+                              placeholder="14"
+                              min={10} max={48}
+                              onChange={e => saveTs({ size: e.target.value ? Number(e.target.value) : undefined })}
+                              className="w-full text-xs rounded-lg border border-border bg-background px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent" />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+                </div>
+              </div>
+
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
                   <Star className="w-4 h-4 text-muted-foreground" />Badge d'avis clients
@@ -6014,74 +6082,6 @@ export default function DealerDashboardPage() {
                 })()}
                 </div>
               </div>
-
-                        {/* Toggles row */}
-                        <div className="flex items-center gap-2 flex-wrap">
-                          {/* Bold */}
-                          <button type="button" onClick={() => saveTs({ bold: !ts.bold })}
-                            className={`px-3 py-1.5 rounded-lg border text-sm font-bold transition-colors focus:outline-none ${ts.bold ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
-                            B
-                          </button>
-                          {/* Italic */}
-                          <button type="button" onClick={() => saveTs({ italic: !ts.italic })}
-                            className={`px-3 py-1.5 rounded-lg border text-sm italic transition-colors focus:outline-none ${ts.italic ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
-                            I
-                          </button>
-                          {/* Caps */}
-                          <button type="button" onClick={() => saveTs({ caps: !ts.caps })}
-                            className={`px-3 py-1.5 rounded-lg border text-xs font-semibold tracking-widest transition-colors focus:outline-none ${ts.caps ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
-                            AA
-                          </button>
-                          {/* Color swatch + hex */}
-                          <div className="flex items-center gap-1.5 ml-auto">
-                            <input type="color" value={ts.color || '#374151'}
-                              onChange={e => saveTs({ color: e.target.value })}
-                              className="w-8 h-8 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
-                            <input type="text" value={ts.color || ''}
-                              placeholder="#374151"
-                              onChange={e => saveTs({ color: e.target.value })}
-                              className="w-20 text-xs rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
-                          </div>
-                        </div>
-                        {/* Low-contrast warning */}
-                        {(() => {
-                          if (!ts.color) return null;
-                          const h = (ts.color as string).replace('#', '');
-                          if (h.length < 6) return null;
-                          const r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
-                          const lum = (r*299 + g*587 + b*114) / 1000;
-                          if (lum <= 210) return null;
-                          return (
-                            <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
-                              ⚠️ Cette couleur est trop claire pour être visible sur fond blanc. Elle sera ignorée sur la vitrine.
-                            </p>
-                          );
-                        })()}
-                        {/* Font + size row */}
-                        <div className="flex items-center gap-2">
-                          <div className="flex-1">
-                            <p className="text-[10px] text-muted-foreground mb-1">Police (Google Fonts)</p>
-                            <input type="text" value={ts.font || ''}
-                              placeholder="Ex: Roboto, Playfair Display"
-                              onChange={e => saveTs({ font: e.target.value })}
-                              className="w-full text-xs rounded-lg border border-border bg-background px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent" />
-                          </div>
-                          <div className="w-20 flex-shrink-0">
-                            <p className="text-[10px] text-muted-foreground mb-1">Taille (px)</p>
-                            <input type="number" value={ts.size || ''}
-                              placeholder="14"
-                              min={10} max={48}
-                              onChange={e => saveTs({ size: e.target.value ? Number(e.target.value) : undefined })}
-                              className="w-full text-xs rounded-lg border border-border bg-background px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent" />
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </div>
-                </div>
-              </div>
-
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
                   <Palette className="w-4 h-4 text-muted-foreground" />Couleur d'accent
