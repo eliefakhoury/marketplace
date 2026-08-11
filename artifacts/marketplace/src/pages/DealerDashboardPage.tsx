@@ -5881,14 +5881,6 @@ export default function DealerDashboardPage() {
 
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <Palette className="w-4 h-4 text-muted-foreground" />Couleur du pied de page
-                </h2>
-                <p className="text-sm text-muted-foreground mb-3">Couleur de fond du footer sur votre vitrine.</p>
-                {dealerId && <FooterColorPicker dealerId={dealerId} displayOptions={d?.displayOptions} />}
-              </div>
-
-              <div>
-                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
                   <LayoutDashboard className="w-4 h-4 text-muted-foreground" />Style du menu
                 </h2>
                 <p className="text-sm text-muted-foreground mb-3">Apparence de la barre de navigation sur votre vitrine.</p>
@@ -6230,6 +6222,14 @@ export default function DealerDashboardPage() {
                   const incoming  = (() => { try { return v ? JSON.parse(v) : {}; } catch { return {}; } })();
                   save('displayOptions', JSON.stringify({ ...preserved, ...incoming }));
                 }} />
+              </div>
+
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-muted-foreground" />Couleur du pied de page
+                </h2>
+                <p className="text-sm text-muted-foreground mb-3">Couleur de fond du footer sur votre vitrine.</p>
+                {dealerId && <FooterColorPicker dealerId={dealerId} displayOptions={d?.displayOptions} />}
               </div>
             </div>
           )}
