@@ -5838,6 +5838,42 @@ export default function DealerDashboardPage() {
                     </div>
                   </div>
                 </div>
+                {/* ── Avis colour ── */}
+                {(() => {
+                  const avisColor: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisColor ?? '' : ''; } catch { return ''; } })();
+                  const AVIS_PRESETS = [
+                    { value: '',        label: 'Défaut (ambre)', color: '#f59e0b' },
+                    { value: '#ffffff', label: 'Blanc',          color: '#ffffff' },
+                    { value: '#fbbf24', label: 'Or',             color: '#fbbf24' },
+                    { value: '#6ee7b7', label: 'Menthe',         color: '#6ee7b7' },
+                    { value: '#93c5fd', label: 'Ciel',           color: '#93c5fd' },
+                  ];
+                  const saveAvisColor = (v: string) => {
+                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    save('displayOptions', JSON.stringify({ ...cur, avisColor: v }));
+                  };
+                  return (
+                    <div>
+                      <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Couleur des étoiles &amp; avis</p>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {AVIS_PRESETS.map(c => (
+                          <button key={c.value} type="button" title={c.label}
+                            onClick={() => saveAvisColor(c.value)}
+                            className={`w-7 h-7 rounded-lg border-2 transition-all focus:outline-none flex-shrink-0 ${avisColor === c.value ? 'border-accent scale-110 shadow-md' : 'border-border hover:scale-105'}`}
+                            style={{ backgroundColor: c.color }} />
+                        ))}
+                        <input type="color" value={avisColor || '#f59e0b'}
+                          onChange={e => saveAvisColor(e.target.value)}
+                          className="w-7 h-7 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0"
+                          title="Couleur personnalisée" />
+                        {avisColor && (
+                          <button type="button" onClick={() => saveAvisColor('')}
+                            className="text-xs text-muted-foreground hover:text-destructive transition-colors underline">Réinitialiser</button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
                 {/* Logo size for the banner */}
                 <div className="mt-5">
                   <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Taille du logo dans le bandeau</p>

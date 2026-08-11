@@ -762,6 +762,9 @@ export default function DealerPage() {
   const icoH2IcnCls: string = String(_h2d[1]);
   const icoH3IcnCls: string = String(_h3d[1]);
 
+  // Avis (star rating) colour on hero overlay
+  const avisColor: string = (disp as any).avisColor ?? '';
+
   // Helpers for inline brand styling
   const menuStyle: string    = (disp as any).menuStyle    ?? 'underline';
   const menuFontSize: number = (disp as any).menuFontSize ?? 14;
@@ -1030,11 +1033,14 @@ export default function DealerPage() {
                 <div className="flex items-center gap-1">
                   <div className="flex items-center gap-0.5">
                     {[1,2,3,4,5].map(i => (
-                      <Star key={i} className={`w-3 h-3 drop-shadow ${avgRating != null && i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-white/25 fill-white/10'}`} />
+                      <Star key={i} className={`w-3 h-3 drop-shadow`}
+                        style={avgRating != null && i <= Math.round(avgRating)
+                          ? { color: avisColor || '#f59e0b', fill: avisColor || '#f59e0b' }
+                          : { color: 'rgba(255,255,255,0.25)', fill: 'rgba(255,255,255,0.1)' }} />
                     ))}
                   </div>
                   {avgRating != null
-                    ? <span className="text-xs text-white/80 drop-shadow ml-1">{avgRating.toFixed(1)} <span className="text-white/60">({reviewCount})</span></span>
+                    ? <span className="text-xs drop-shadow ml-1" style={{ color: avisColor || 'rgba(255,255,255,0.8)' }}>{avgRating.toFixed(1)} <span style={{ color: avisColor ? avisColor+'99' : 'rgba(255,255,255,0.6)' }}>({reviewCount})</span></span>
                     : <span className="text-xs text-white/50 italic">Aucun avis</span>
                   }
                 </div>
