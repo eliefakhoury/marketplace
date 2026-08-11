@@ -865,10 +865,10 @@ export default function DealerPage() {
             switch (menuStyle) {
               case 'underline':
                 return {
-                  wrap: 'flex items-end h-full gap-0',
+                  wrap: 'flex items-center gap-0',
                   active:   `border-b-2 ${d_ ? 'border-white text-white' : 'border-gray-900 text-gray-900'} font-semibold`,
                   inactive: `border-b-2 border-transparent ${MT} ${HV}`,
-                  btnBase:  'px-3 pb-2.5 pt-2 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                  btnBase:  'px-3 py-2 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
                 };
               case 'pills':
                 return {
@@ -914,10 +914,10 @@ export default function DealerPage() {
                 };
               case 'tab-folder':
                 return {
-                  wrap: 'flex items-end h-full gap-1',
-                  active:   `${d_ ? 'bg-white/20 border-white/30 text-white' : 'bg-black/15 border-black/20 text-gray-900'} font-semibold border-t border-l border-r rounded-t-lg`,
-                  inactive: `${MT} ${HV} border-t border-l border-r border-transparent rounded-t-lg`,
-                  btnBase:  'px-3 pt-2 pb-2 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
+                  wrap: 'flex items-center gap-1',
+                  active:   `${d_ ? 'bg-white/20 border-white/30 text-white' : 'bg-black/15 border-black/20 text-gray-900'} font-semibold border border-b-0 rounded-t-lg`,
+                  inactive: `${MT} ${HV} border border-b-0 border-transparent rounded-t-lg`,
+                  btnBase:  'px-3 py-2 text-sm transition-colors focus:outline-none whitespace-nowrap flex-shrink-0',
                 };
               case 'chip':
                 return {
