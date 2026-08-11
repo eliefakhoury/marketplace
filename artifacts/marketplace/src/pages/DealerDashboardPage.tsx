@@ -5950,150 +5950,6 @@ export default function DealerDashboardPage() {
                 {dealerId && <BannerColorPicker dealerId={dealerId} displayOptions={d?.displayOptions} />}
               </div>
 
-
-
-              <div>
-                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <Star className="w-4 h-4 text-muted-foreground" />Badge d'avis clients
-                </h2>
-                <p className="text-sm text-muted-foreground mb-3">Personnalisez la couleur du texte et choisissez où afficher le badge d'avis sur votre vitrine.</p>
-                <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
-                {/* ── Avis colour ── */}
-                {(() => {
-                  const avisColor: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisColor ?? '' : ''; } catch { return ''; } })();
-                  const AVIS_PRESETS = [
-                    { value: '#000000', label: 'Noir',   color: '#000000' },
-                    { value: '#ffffff', label: 'Blanc',  color: '#ffffff' },
-                    { value: '#2563eb', label: 'Bleu',   color: '#2563eb' },
-                    { value: '#ef4444', label: 'Rouge',  color: '#ef4444' },
-                    { value: '#eab308', label: 'Jaune',  color: '#eab308' },
-                  ];
-                  const saveAvisColor = (v: string) => {
-                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
-                    save('displayOptions', JSON.stringify({ ...cur, avisColor: v }));
-                  };
-                  return (
-                    <div>
-                      <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Couleur du texte des avis clients</p>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {AVIS_PRESETS.map(c => (
-                          <button key={c.value} type="button" title={c.label}
-                            onClick={() => saveAvisColor(c.value)}
-                            className={`w-7 h-7 rounded-lg border-2 transition-all focus:outline-none flex-shrink-0 ${avisColor === c.value ? 'border-accent scale-110 shadow-md' : 'border-border hover:scale-105'}`}
-                            style={{ backgroundColor: c.color }} />
-                        ))}
-                        <input type="color" value={avisColor || '#f59e0b'}
-                          onChange={e => saveAvisColor(e.target.value)}
-                          className="w-7 h-7 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0"
-                          title="Couleur personnalisée" />
-                        {avisColor && (
-                          <button type="button" onClick={() => saveAvisColor('')}
-                            className="text-xs text-muted-foreground hover:text-destructive transition-colors underline">Réinitialiser</button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })()}
-                {/* ── Avis badge placement ── */}
-                {(() => {
-                  const pos: string      = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisBadgePos    ?? 'hero'         : 'hero';         } catch { return 'hero';         } })();
-                  const heroPos: string     = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisBadgeHeroPos     ?? 'bottom-left' : 'bottom-left'; } catch { return 'bottom-left'; } })();
-                  const bandeauAlign: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisBadgeBandeauAlign ?? 'left' : 'left'; } catch { return 'left'; } })();
-                  const piedAlign: string    = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisBadgePiedAlign    ?? 'left' : 'left'; } catch { return 'left'; } })();
-                  const MAIN_OPT = [
-                    { value: 'hero',         label: 'Sur la photo',   desc: 'Positionné sur votre photo de couverture' },
-                    { value: 'bandeau',      label: 'Sous la photo',  desc: 'Dans la bande blanche sous le hero' },
-                    { value: 'pied-de-page', label: 'En bas de page', desc: 'Juste avant le pied de page' },
-                  ] as const;
-                  const HERO_POS = [
-                    { value: 'top-left',     icon: '↖', label: 'Haut gauche' },
-                    { value: 'top-center',   icon: '↑', label: 'Haut centre' },
-                    { value: 'top-right',    icon: '↗', label: 'Haut droite' },
-                    { value: 'bottom-left',  icon: '↙', label: 'Bas gauche' },
-                    { value: 'bottom-center',icon: '↓', label: 'Bas centre' },
-                    { value: 'bottom-right', icon: '↘', label: 'Bas droite' },
-                  ] as const;
-                  const save_ = (key: string, v: string) => {
-                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
-                    save('displayOptions', JSON.stringify({ ...cur, [key]: v }));
-                  };
-                  return (
-                    <div>
-                      <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Emplacement du badge d'avis</p>
-                      <div className="flex flex-col gap-2">
-                        {MAIN_OPT.map(o => (
-                          <div key={o.value}>
-                            <button type="button" onClick={() => save_('avisBadgePos', o.value)}
-                              className={`w-full flex items-start gap-3 px-3 py-2.5 rounded-xl border-2 text-left transition-all focus:outline-none ${pos === o.value ? 'border-accent bg-accent/8' : 'border-border hover:border-accent/40'}`}>
-                              <span className={`mt-0.5 w-4 h-4 rounded-full border-2 flex-shrink-0 flex items-center justify-center ${pos === o.value ? 'border-accent' : 'border-muted-foreground/40'}`}>
-                                {pos === o.value && <span className="w-2 h-2 rounded-full bg-accent" />}
-                              </span>
-                              <span>
-                                <span className={`block text-sm font-medium ${pos === o.value ? 'text-accent' : 'text-foreground'}`}>{o.label}</span>
-                                <span className="block text-xs text-muted-foreground">{o.desc}</span>
-                              </span>
-                            </button>
-                            {pos === 'hero' && o.value === 'hero' && (
-                              <div className="mt-2 px-1">
-                                <p className="text-xs text-muted-foreground mb-1.5">Position sur la photo</p>
-                                <div className="grid grid-cols-3 gap-1.5">
-                                  {HERO_POS.map(p => (
-                                    <button key={p.value} type="button"
-                                      onClick={() => save_('avisBadgeHeroPos', p.value)}
-                                      className={`flex flex-col items-center gap-0.5 py-2 rounded-lg border-2 text-xs transition-all focus:outline-none ${heroPos === p.value ? 'border-accent bg-accent/8 text-accent font-semibold' : 'border-border hover:border-accent/40 text-muted-foreground'}`}>
-                                      <span className="text-base leading-none">{p.icon}</span>
-                                      <span>{p.label}</span>
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-                            {pos === 'pied-de-page' && o.value === 'pied-de-page' && (
-                              <div className="mt-2 px-1">
-                                <p className="text-xs text-muted-foreground mb-1.5">Alignement en bas de page</p>
-                                <div className="grid grid-cols-3 gap-1.5">
-                                  {([{ value: 'left', icon: '←', label: 'Gauche' }, { value: 'center', icon: '↔', label: 'Centre' }, { value: 'right', icon: '→', label: 'Droite' }] as const).map(p => (
-                                    <button key={p.value} type="button"
-                                      onClick={() => save_('avisBadgePiedAlign', p.value)}
-                                      className={`flex flex-col items-center gap-0.5 py-2 rounded-lg border-2 text-xs transition-all focus:outline-none ${piedAlign === p.value ? 'border-accent bg-accent/8 text-accent font-semibold' : 'border-border hover:border-accent/40 text-muted-foreground'}`}>
-                                      <span className="text-base leading-none">{p.icon}</span>
-                                      <span>{p.label}</span>
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-                            {pos === 'bandeau' && o.value === 'bandeau' && (
-                              <div className="mt-2 px-1">
-                                <p className="text-xs text-muted-foreground mb-1.5">Alignement dans la bande</p>
-                                <div className="grid grid-cols-3 gap-1.5">
-                                  {([{ value: 'left', icon: '←', label: 'Gauche' }, { value: 'center', icon: '↔', label: 'Centre' }, { value: 'right', icon: '→', label: 'Droite' }] as const).map(p => (
-                                    <button key={p.value} type="button"
-                                      onClick={() => save_('avisBadgeBandeauAlign', p.value)}
-                                      className={`flex flex-col items-center gap-0.5 py-2 rounded-lg border-2 text-xs transition-all focus:outline-none ${bandeauAlign === p.value ? 'border-accent bg-accent/8 text-accent font-semibold' : 'border-border hover:border-accent/40 text-muted-foreground'}`}>
-                                      <span className="text-base leading-none">{p.icon}</span>
-                                      <span>{p.label}</span>
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })()}
-                </div>
-              </div>
-              <div>
-                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <Palette className="w-4 h-4 text-muted-foreground" />Couleur d'accent
-                </h2>
-                <p className="text-sm text-muted-foreground mb-3">Couleur utilisée pour les onglets actifs, badges et éléments de navigation de votre vitrine.</p>
-                {dealerId && <AccentColorPicker dealerId={dealerId} primaryColor={(d as any)?.primaryColor} />}
-              </div>
-
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
                   <LayoutDashboard className="w-4 h-4 text-muted-foreground" />Style du menu
@@ -6385,6 +6241,151 @@ export default function DealerDashboardPage() {
                     </div>
                   );
                 })()}
+              </div>
+
+
+
+
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <Star className="w-4 h-4 text-muted-foreground" />Badge d'avis clients
+                </h2>
+                <p className="text-sm text-muted-foreground mb-3">Personnalisez la couleur du texte et choisissez où afficher le badge d'avis sur votre vitrine.</p>
+                <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
+                {/* ── Avis colour ── */}
+                {(() => {
+                  const avisColor: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisColor ?? '' : ''; } catch { return ''; } })();
+                  const AVIS_PRESETS = [
+                    { value: '#000000', label: 'Noir',   color: '#000000' },
+                    { value: '#ffffff', label: 'Blanc',  color: '#ffffff' },
+                    { value: '#2563eb', label: 'Bleu',   color: '#2563eb' },
+                    { value: '#ef4444', label: 'Rouge',  color: '#ef4444' },
+                    { value: '#eab308', label: 'Jaune',  color: '#eab308' },
+                  ];
+                  const saveAvisColor = (v: string) => {
+                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    save('displayOptions', JSON.stringify({ ...cur, avisColor: v }));
+                  };
+                  return (
+                    <div>
+                      <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Couleur du texte des avis clients</p>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {AVIS_PRESETS.map(c => (
+                          <button key={c.value} type="button" title={c.label}
+                            onClick={() => saveAvisColor(c.value)}
+                            className={`w-7 h-7 rounded-lg border-2 transition-all focus:outline-none flex-shrink-0 ${avisColor === c.value ? 'border-accent scale-110 shadow-md' : 'border-border hover:scale-105'}`}
+                            style={{ backgroundColor: c.color }} />
+                        ))}
+                        <input type="color" value={avisColor || '#f59e0b'}
+                          onChange={e => saveAvisColor(e.target.value)}
+                          className="w-7 h-7 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0"
+                          title="Couleur personnalisée" />
+                        {avisColor && (
+                          <button type="button" onClick={() => saveAvisColor('')}
+                            className="text-xs text-muted-foreground hover:text-destructive transition-colors underline">Réinitialiser</button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+                {/* ── Avis badge placement ── */}
+                {(() => {
+                  const pos: string      = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisBadgePos    ?? 'hero'         : 'hero';         } catch { return 'hero';         } })();
+                  const heroPos: string     = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisBadgeHeroPos     ?? 'bottom-left' : 'bottom-left'; } catch { return 'bottom-left'; } })();
+                  const bandeauAlign: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisBadgeBandeauAlign ?? 'left' : 'left'; } catch { return 'left'; } })();
+                  const piedAlign: string    = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).avisBadgePiedAlign    ?? 'left' : 'left'; } catch { return 'left'; } })();
+                  const MAIN_OPT = [
+                    { value: 'hero',         label: 'Sur la photo',   desc: 'Positionné sur votre photo de couverture' },
+                    { value: 'bandeau',      label: 'Sous la photo',  desc: 'Dans la bande blanche sous le hero' },
+                    { value: 'pied-de-page', label: 'En bas de page', desc: 'Juste avant le pied de page' },
+                  ] as const;
+                  const HERO_POS = [
+                    { value: 'top-left',     icon: '↖', label: 'Haut gauche' },
+                    { value: 'top-center',   icon: '↑', label: 'Haut centre' },
+                    { value: 'top-right',    icon: '↗', label: 'Haut droite' },
+                    { value: 'bottom-left',  icon: '↙', label: 'Bas gauche' },
+                    { value: 'bottom-center',icon: '↓', label: 'Bas centre' },
+                    { value: 'bottom-right', icon: '↘', label: 'Bas droite' },
+                  ] as const;
+                  const save_ = (key: string, v: string) => {
+                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    save('displayOptions', JSON.stringify({ ...cur, [key]: v }));
+                  };
+                  return (
+                    <div>
+                      <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-2">Emplacement du badge d'avis</p>
+                      <div className="flex flex-col gap-2">
+                        {MAIN_OPT.map(o => (
+                          <div key={o.value}>
+                            <button type="button" onClick={() => save_('avisBadgePos', o.value)}
+                              className={`w-full flex items-start gap-3 px-3 py-2.5 rounded-xl border-2 text-left transition-all focus:outline-none ${pos === o.value ? 'border-accent bg-accent/8' : 'border-border hover:border-accent/40'}`}>
+                              <span className={`mt-0.5 w-4 h-4 rounded-full border-2 flex-shrink-0 flex items-center justify-center ${pos === o.value ? 'border-accent' : 'border-muted-foreground/40'}`}>
+                                {pos === o.value && <span className="w-2 h-2 rounded-full bg-accent" />}
+                              </span>
+                              <span>
+                                <span className={`block text-sm font-medium ${pos === o.value ? 'text-accent' : 'text-foreground'}`}>{o.label}</span>
+                                <span className="block text-xs text-muted-foreground">{o.desc}</span>
+                              </span>
+                            </button>
+                            {pos === 'hero' && o.value === 'hero' && (
+                              <div className="mt-2 px-1">
+                                <p className="text-xs text-muted-foreground mb-1.5">Position sur la photo</p>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                  {HERO_POS.map(p => (
+                                    <button key={p.value} type="button"
+                                      onClick={() => save_('avisBadgeHeroPos', p.value)}
+                                      className={`flex flex-col items-center gap-0.5 py-2 rounded-lg border-2 text-xs transition-all focus:outline-none ${heroPos === p.value ? 'border-accent bg-accent/8 text-accent font-semibold' : 'border-border hover:border-accent/40 text-muted-foreground'}`}>
+                                      <span className="text-base leading-none">{p.icon}</span>
+                                      <span>{p.label}</span>
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                            {pos === 'pied-de-page' && o.value === 'pied-de-page' && (
+                              <div className="mt-2 px-1">
+                                <p className="text-xs text-muted-foreground mb-1.5">Alignement en bas de page</p>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                  {([{ value: 'left', icon: '←', label: 'Gauche' }, { value: 'center', icon: '↔', label: 'Centre' }, { value: 'right', icon: '→', label: 'Droite' }] as const).map(p => (
+                                    <button key={p.value} type="button"
+                                      onClick={() => save_('avisBadgePiedAlign', p.value)}
+                                      className={`flex flex-col items-center gap-0.5 py-2 rounded-lg border-2 text-xs transition-all focus:outline-none ${piedAlign === p.value ? 'border-accent bg-accent/8 text-accent font-semibold' : 'border-border hover:border-accent/40 text-muted-foreground'}`}>
+                                      <span className="text-base leading-none">{p.icon}</span>
+                                      <span>{p.label}</span>
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                            {pos === 'bandeau' && o.value === 'bandeau' && (
+                              <div className="mt-2 px-1">
+                                <p className="text-xs text-muted-foreground mb-1.5">Alignement dans la bande</p>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                  {([{ value: 'left', icon: '←', label: 'Gauche' }, { value: 'center', icon: '↔', label: 'Centre' }, { value: 'right', icon: '→', label: 'Droite' }] as const).map(p => (
+                                    <button key={p.value} type="button"
+                                      onClick={() => save_('avisBadgeBandeauAlign', p.value)}
+                                      className={`flex flex-col items-center gap-0.5 py-2 rounded-lg border-2 text-xs transition-all focus:outline-none ${bandeauAlign === p.value ? 'border-accent bg-accent/8 text-accent font-semibold' : 'border-border hover:border-accent/40 text-muted-foreground'}`}>
+                                      <span className="text-base leading-none">{p.icon}</span>
+                                      <span>{p.label}</span>
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+                </div>
+              </div>
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-muted-foreground" />Couleur d'accent
+                </h2>
+                <p className="text-sm text-muted-foreground mb-3">Couleur utilisée pour les onglets actifs, badges et éléments de navigation de votre vitrine.</p>
+                {dealerId && <AccentColorPicker dealerId={dealerId} primaryColor={(d as any)?.primaryColor} />}
               </div>
 
               <div>
