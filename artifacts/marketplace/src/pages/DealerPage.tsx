@@ -79,8 +79,13 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
       }
     }
 
+    // Split card groups into sections at dividers for alternating backgrounds
+    const _sections: any[][] = [[]];
+    for (const _g of cardGroups) {
+      if (_g.kind === 'divider') _sections.push([]);
+      else _sections[_sections.length - 1].push(_g);
+    }
     const _renderGrp = (grp: any, gi: number): React.ReactNode => {
-      if (grp.kind === 'divider') return <div key={gi} className="flex items-center gap-3 my-8"><div className="flex-1 h-px bg-border/50" /></div>;
           if (grp.kind === 'sm-grid') {
             type SmGroup = { h2: string | null; cards: any[] };
             const smGroups: SmGroup[] = [];
@@ -192,7 +197,17 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
     };
     return (
       <div>
-        {hasCards && <div className="space-y-8">{cardGroups.map(_renderGrp)}</div>}
+        {hasCards && _sections.map((sec, si) =>
+          sec.length === 0 ? null : si === 0 ? (
+            <div key={si} className="space-y-8">{sec.map(_renderGrp)}</div>
+          ) : (
+            <div key={si} className={`${si === 1 ? 'mt-10' : ''} py-10 ${si % 2 === 1 ? 'bg-white dark:bg-zinc-900' : 'bg-muted'}`} style={{ width: '100vw', marginLeft: 'calc(-50vw + 50%)' }}>
+              <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+                <div className="space-y-8">{sec.map(_renderGrp)}</div>
+              </div>
+            </div>
+          )
+        )}
         {!parsed.descTitle && !hasDesc && !hasCards && (
           <p className="text-sm text-muted-foreground italic">Aucun contenu pour le moment.</p>
         )}
@@ -1573,8 +1588,13 @@ export default function DealerPage() {
                 return null;
               };
 
+              // Split into sections at dividers for alternating section backgrounds
+              const _aprSec: any[][] = [[]];
+              for (const _g of cardGroups) {
+                if (_g.kind === 'divider') _aprSec.push([]);
+                else _aprSec[_aprSec.length - 1].push(_g);
+              }
               const _renderAprGrp = (grp: any, gi: number): React.ReactNode => {
-                if (grp.kind === 'divider') return <div key={gi} className="flex items-center gap-3 my-8"><div className="flex-1 h-px bg-border/50" /></div>;
                 if (grp.kind === 'sm-grid') {
                   type SmGroup = { h2: string | null; cards: any[] };
                   const smGroups: SmGroup[] = [];
@@ -1733,7 +1753,17 @@ export default function DealerPage() {
                   })()}
 
                   {/* ── Info cards ── */}
-                  {hasCards && <div className="space-y-8">{cardGroups.map(_renderAprGrp)}</div>}
+                  {hasCards && _aprSec.map((sec, si) =>
+                    sec.length === 0 ? null : si === 0 ? (
+                      <div key={si} className="space-y-8">{sec.map(_renderAprGrp)}</div>
+                    ) : (
+                      <div key={si} className={`${si === 1 ? 'mt-10' : ''} py-10 ${si % 2 === 1 ? 'bg-white dark:bg-zinc-900' : 'bg-muted'}`} style={{ width: '100vw', marginLeft: 'calc(-50vw + 50%)' }}>
+                        <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+                          <div className="space-y-8">{sec.map(_renderAprGrp)}</div>
+                        </div>
+                      </div>
+                    )
+                  )}
                 </>
               );
             })()}
