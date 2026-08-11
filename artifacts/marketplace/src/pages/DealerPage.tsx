@@ -197,16 +197,25 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
     };
     return (
       <div>
-        {hasCards && _sections.map((sec, si) =>
-          sec.length === 0 ? null : si === 0 ? (
-            <div key={si} className="space-y-8">{sec.map(_renderGrp)}</div>
-          ) : (
-            <div key={si} className={`${si === 1 ? 'mt-10' : ''} py-10 ${si % 2 === 1 ? 'bg-white dark:bg-zinc-900' : 'bg-muted'}`} style={{ width: '100vw', marginLeft: 'calc(-50vw + 50%)' }}>
-              <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-                <div className="space-y-8">{sec.map(_renderGrp)}</div>
+        {hasCards && (
+          <>
+            {_sections[0] && _sections[0].length > 0 && (
+              <div className="space-y-8">{_sections[0].map(_renderGrp)}</div>
+            )}
+            {_sections.length > 1 && _sections.slice(1).some(s => s.length > 0) && (
+              <div style={{ width: '100vw', marginLeft: 'calc(-50vw + 50%)' }}>
+                {_sections.slice(1).map((sec, i) =>
+                  sec.length === 0 ? null : (
+                    <div key={i} className={`py-10 ${i % 2 === 0 ? 'bg-white dark:bg-zinc-900' : 'bg-muted'}`}>
+                      <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+                        <div className="space-y-8">{sec.map(_renderGrp)}</div>
+                      </div>
+                    </div>
+                  )
+                )}
               </div>
-            </div>
-          )
+            )}
+          </>
         )}
         {!parsed.descTitle && !hasDesc && !hasCards && (
           <p className="text-sm text-muted-foreground italic">Aucun contenu pour le moment.</p>
@@ -1753,16 +1762,27 @@ export default function DealerPage() {
                   })()}
 
                   {/* ── Info cards ── */}
-                  {hasCards && _aprSec.map((sec, si) =>
-                    sec.length === 0 ? null : si === 0 ? (
-                      <div key={si} className="space-y-8">{sec.map(_renderAprGrp)}</div>
-                    ) : (
-                      <div key={si} className={`${si === 1 ? 'mt-10' : ''} py-10 ${si % 2 === 1 ? 'bg-white dark:bg-zinc-900' : 'bg-muted'}`} style={{ width: '100vw', marginLeft: 'calc(-50vw + 50%)' }}>
-                        <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-                          <div className="space-y-8">{sec.map(_renderAprGrp)}</div>
+                  {hasCards && (
+                    <>
+                      {/* Section 0 — no band background, sits in normal page flow */}
+                      {_aprSec[0] && _aprSec[0].length > 0 && (
+                        <div className="space-y-8">{_aprSec[0].map(_renderAprGrp)}</div>
+                      )}
+                      {/* Sections 1+ — wrapped in one 100vw container so bands are gapless */}
+                      {_aprSec.length > 1 && _aprSec.slice(1).some(s => s.length > 0) && (
+                        <div style={{ width: '100vw', marginLeft: 'calc(-50vw + 50%)' }}>
+                          {_aprSec.slice(1).map((sec, i) =>
+                            sec.length === 0 ? null : (
+                              <div key={i} className={`py-10 ${i % 2 === 0 ? 'bg-white dark:bg-zinc-900' : 'bg-muted'}`}>
+                                <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+                                  <div className="space-y-8">{sec.map(_renderAprGrp)}</div>
+                                </div>
+                              </div>
+                            )
+                          )}
                         </div>
-                      </div>
-                    )
+                      )}
+                    </>
                   )}
                 </>
               );
