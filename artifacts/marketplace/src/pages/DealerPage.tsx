@@ -1105,27 +1105,8 @@ export default function DealerPage() {
         <div className="absolute inset-x-0 bottom-0 z-20"
           style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.3) 60%, transparent 100%)' }}>
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-5 pt-16 flex items-end gap-4">
-            {/* Logo avatar */}
-            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-white/20 shadow-xl bg-white overflow-hidden flex-shrink-0 flex items-center justify-center text-slate-800 font-bold text-2xl">
-              {d.logoUrl
-                ? <img src={d.logoUrl} alt={d.name} className="w-full h-full object-contain" />
-                : d.name?.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2)
-              }
-            </div>
-
-            {/* Name + badges + tagline + meta */}
+            {/* Tagline + address */}
             <div className="min-w-0 flex-1 flex flex-col gap-1 pb-0.5">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-xl sm:text-2xl font-bold text-white drop-shadow">{d.name}</h1>
-                {d.status === 'approved' && (
-                  <span className="flex items-center gap-1 text-xs font-medium text-white bg-green-600/80 px-2 py-0.5 rounded-full backdrop-blur-sm">
-                    <CheckCircle className="w-3 h-3" />Vérifié
-                  </span>
-                )}
-                {d.plan === 'premium' && (
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-500/80 text-white backdrop-blur-sm">Premium</span>
-                )}
-              </div>
               {(d as any).tagline && (disp as any).showTagline !== false && (() => {
                 const ts = (disp.taglineStyle ?? {}) as Record<string, unknown>;
                 const st: React.CSSProperties = {
