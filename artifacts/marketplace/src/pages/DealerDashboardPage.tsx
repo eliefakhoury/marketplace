@@ -1312,17 +1312,19 @@ const CTA_SHAPES: { id: string; label: string; radius: string }[] = [
 function CtaEditor({
   dealerId, ctaEnabled: initEnabled, ctaText: initText, ctaUrl: initUrl,
   ctaColor: initColor, ctaShape: initShape, ctaSlideIndex: initSlideIndex,
+  initSize, displayOptions,
   coverPhotosCount, activePhotoIdx,
 }: {
   dealerId: number; ctaEnabled: boolean; ctaText: string; ctaUrl: string;
   ctaColor: string; ctaShape: string; ctaSlideIndex: number; coverPhotosCount: number;
-  activePhotoIdx: number;
+  activePhotoIdx: number; initSize: string; displayOptions?: string | null;
 }) {
   const [enabled, setEnabled] = useState(initEnabled);
   const [text, setText] = useState(initText);
   const [url, setUrl] = useState(initUrl);
   const [color, setColor] = useState(initColor || '#f59e0b');
   const [shape, setShape] = useState(initShape || 'rounded');
+  const [size, setSize] = useState(initSize || 'md');
   const [slideIndex, setSlideIndex] = useState(initSlideIndex);
   const [saving, setSaving] = useState(false);
   const [linkMode, setLinkMode] = useState<'page' | 'external'>(() =>
@@ -1343,6 +1345,9 @@ function CtaEditor({
         dealerId,
         data: { ctaEnabled: enabled, ctaText: text || null, ctaUrl: url || null, ctaColor: color, ctaShape: shape, ctaSlideIndex: slideIndex } as any,
       });
+      // Save ctaSize into displayOptions (no DB column needed)
+      const prevDisp = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...prevDisp, ctaSize: size }) }) });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId }); } catch {}
@@ -1515,12 +1520,25 @@ function CtaEditor({
             </div>
           </div>
 
+          {/* Size picker */}
+          <div>
+            <p className="text-xs text-muted-foreground font-medium mb-1.5">Taille</p>
+            <div className="flex gap-2">
+              {([{ v: 'sm', label: 'Petit' }, { v: 'md', label: 'Moyen' }, { v: 'lg', label: 'Grand' }] as const).map(({ v, label }) => (
+                <button key={v} type="button" onClick={() => setSize(v)}
+                  className={`px-3 py-1.5 text-xs font-medium border rounded-lg transition-colors focus:outline-none ${size === v ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Live preview */}
           {text && (
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground">Aperçu :</span>
               <span
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-sm font-semibold text-white"
+                className={`inline-flex items-center gap-1.5 font-semibold text-white ${size === 'sm' ? 'px-3 py-1.5 text-xs' : size === 'lg' ? 'px-6 py-3 text-base' : 'px-4 py-1.5 text-sm'}`}
                 style={{ backgroundColor: color, borderRadius: previewRadius }}
               >
                 {text}
@@ -5712,6 +5730,8 @@ export default function DealerDashboardPage() {
                      ctaColor={(d as any)?.ctaColor ?? ''}
                      ctaShape={(d as any)?.ctaShape ?? ''}
                      ctaSlideIndex={(d as any)?.ctaSlideIndex ?? 0}
+                     initSize={(() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).ctaSize ?? 'md' : 'md'; } catch { return 'md'; } })()}
+                     displayOptions={d?.displayOptions}
                      coverPhotosCount={d?.coverPhotos?.length ?? (d?.coverUrl ? 1 : 0)}
                      activePhotoIdx={activePhotoIdx}
                    />
