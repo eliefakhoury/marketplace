@@ -6252,8 +6252,8 @@ export default function DealerDashboardPage() {
                   };
 
                   return (
-                    <div className="mt-4 space-y-4">
-                      {/* Row 1: size + style + spacing */}
+                    <div className="mt-4 bg-card border border-border rounded-2xl p-5 space-y-4">
+                      {/* Row 1: size + style */}
                       <div className="flex flex-wrap items-start gap-4">
                         <div>
                           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Taille</p>
