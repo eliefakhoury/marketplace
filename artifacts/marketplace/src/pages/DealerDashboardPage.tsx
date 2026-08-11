@@ -5673,7 +5673,7 @@ export default function DealerDashboardPage() {
               <div>
                 <h2 className="text-lg font-bold mb-1">Photos de couverture</h2>
                 <p className="text-sm text-muted-foreground mb-3">Ajoutez jusqu'à 5 photos. Elles s'affichent en carousel sur votre vitrine publique.</p>
-                <div className="bg-card border border-border rounded-2xl p-5">
+                <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
                 <CoverUploader
                   dealerId={dealerId!}
                   coverPhotos={d?.coverPhotos}
@@ -5698,6 +5698,24 @@ export default function DealerDashboardPage() {
                     qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                   }}
                 />
+                 {/* ── CTA button — lives on the hero ── */}
+                 <div className="border-t border-border pt-5">
+                   <h3 className="text-sm font-semibold mb-1 flex items-center gap-1.5">
+                     <ExternalLink className="w-3.5 h-3.5 text-muted-foreground" />Bouton d'appel à l'action
+                   </h3>
+                   <p className="text-xs text-muted-foreground mb-3">Un bouton affiché sur votre photo de couverture — renvoie les visiteurs vers une page ou une offre.</p>
+                   <CtaEditor
+                     dealerId={dealerId!}
+                     ctaEnabled={(d as any)?.ctaEnabled ?? false}
+                     ctaText={(d as any)?.ctaText ?? ''}
+                     ctaUrl={(d as any)?.ctaUrl ?? ''}
+                     ctaColor={(d as any)?.ctaColor ?? ''}
+                     ctaShape={(d as any)?.ctaShape ?? ''}
+                     ctaSlideIndex={(d as any)?.ctaSlideIndex ?? 0}
+                     coverPhotosCount={d?.coverPhotos?.length ?? (d?.coverUrl ? 1 : 0)}
+                     activePhotoIdx={activePhotoIdx}
+                   />
+                 </div>
               </div>
               </div>
 
@@ -5767,26 +5785,6 @@ export default function DealerDashboardPage() {
                     </div>
                   );
                 })()}
-              </div>
-
-              <div>
-                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <ExternalLink className="w-4 h-4 text-muted-foreground" />Bouton d'appel à l'action
-                </h2>
-                <p className="text-sm text-muted-foreground mb-3">Ajoutez un bouton visible sur votre vitrine qui renvoie les acheteurs vers une page ou une offre.</p>
-                <div className="bg-card border border-border rounded-2xl p-5">
-                <CtaEditor
-                  dealerId={dealerId!}
-                  ctaEnabled={(d as any)?.ctaEnabled ?? false}
-                  ctaText={(d as any)?.ctaText ?? ''}
-                  ctaUrl={(d as any)?.ctaUrl ?? ''}
-                  ctaColor={(d as any)?.ctaColor ?? ''}
-                  ctaShape={(d as any)?.ctaShape ?? ''}
-                  ctaSlideIndex={(d as any)?.ctaSlideIndex ?? 0}
-                  coverPhotosCount={d?.coverPhotos?.length ?? (d?.coverUrl ? 1 : 0)}
-                  activePhotoIdx={activePhotoIdx}
-                />
-              </div>
               </div>
 
               <div>
