@@ -2176,8 +2176,8 @@ export default function DealerPage() {
                 {disp.showPhone && d.phone && (
                   <div className="flex items-center gap-2 px-6 py-4">
                     <a href={`tel:${d.phone}`} className="flex items-center gap-4 flex-1 hover:bg-muted/40 rounded-xl transition-colors -mx-2 px-2">
-                      <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${!_resolvedBg && !_resolvedFg ? 'bg-green-50' : ''}`} style={_icoColorSt}>
-                        <Phone className={`w-4 h-4 ${!_resolvedBg && !_resolvedFg ? 'text-green-600' : ''}`} />
+                      <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
+                        <Phone className="w-4 h-4" />
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground">Téléphone</p>
@@ -2206,8 +2206,8 @@ export default function DealerPage() {
                 )}
                 {disp.showEmail && d.email && (
                   <a href={`mailto:${d.email}`} className="flex items-center gap-4 px-6 py-4 hover:bg-muted/40 transition-colors">
-                    <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${!_resolvedBg && !_resolvedFg ? 'bg-blue-50' : ''}`} style={_icoColorSt}>
-                      <Mail className={`w-4 h-4 ${!_resolvedBg && !_resolvedFg ? 'text-blue-600' : ''}`} />
+                    <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
+                      <Mail className="w-4 h-4" />
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Email</p>
@@ -2217,8 +2217,8 @@ export default function DealerPage() {
                 )}
                 {disp.showAddress && (d.address || d.city) && (
                   <div className="flex items-center gap-4 px-6 py-4">
-                    <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${!_resolvedBg && !_resolvedFg ? 'bg-orange-50' : ''}`} style={_icoColorSt}>
-                      <MapPin className={`w-4 h-4 ${!_resolvedBg && !_resolvedFg ? 'text-orange-500' : ''}`} />
+                    <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
+                      <MapPin className="w-4 h-4" />
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Adresse</p>
@@ -2234,8 +2234,8 @@ export default function DealerPage() {
                   return (
                     <div className="px-6 py-4">
                       <div className="flex items-center gap-3 mb-3">
-                        <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${!_resolvedBg && !_resolvedFg ? 'bg-purple-50' : ''}`} style={_icoColorSt}>
-                          <Clock className={`w-4 h-4 ${!_resolvedBg && !_resolvedFg ? 'text-purple-600' : ''}`} />
+                        <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
+                          <Clock className="w-4 h-4" />
                         </div>
                         <p className="text-xs text-muted-foreground">Horaires d'ouverture</p>
                       </div>
@@ -2255,8 +2255,8 @@ export default function DealerPage() {
                 })()}
                 {disp.showLicense && d.licenseNumber && (
                   <div className="flex items-center gap-4 px-6 py-4">
-                    <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${!_resolvedBg && !_resolvedFg ? 'bg-gray-100' : ''}`} style={_icoColorSt}>
-                      <FileText className={`w-4 h-4 ${!_resolvedBg && !_resolvedFg ? 'text-gray-500' : ''}`} />
+                    <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
+                      <FileText className="w-4 h-4" />
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Numéro de licence</p>
@@ -2400,7 +2400,7 @@ export default function DealerPage() {
                       <div key={b.id} className={`bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border${disp.contactCardShadow ? ' shadow-md' : ''}`}>
                         {/* Header */}
                         <div className="flex items-center gap-3 px-5 py-4">
-                          <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0" style={_icoColorSt}>
+                          <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
                             <MapPin className="w-4 h-4" />
                           </div>
                           <div>
@@ -2949,8 +2949,8 @@ export default function DealerPage() {
                     const displayPhone = (locations[locationIndex]?.phone) || d.phone;
                     return (
                       <a href={`tel:${displayPhone}`} className="flex flex-col items-center gap-1 group">
-                        <div className="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center group-hover:bg-green-100 transition-colors">
-                          <Phone className="w-4 h-4 text-green-600" />
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${icoH2Cls}`} style={_icoColorSt}>
+                          <Phone className="w-4 h-4" />
                         </div>
                         <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Téléphone</p>
                         <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{displayPhone}</p>
@@ -2959,8 +2959,8 @@ export default function DealerPage() {
                   })()}
                   {disp.showEmail && d.email && (
                     <a href={`mailto:${d.email}`} className="flex flex-col items-center gap-1 group">
-                      <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center group-hover:bg-blue-100 transition-colors">
-                        <Mail className="w-4 h-4 text-blue-600" />
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${icoH2Cls}`} style={_icoColorSt}>
+                        <Mail className="w-4 h-4" />
                       </div>
                       <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Email</p>
                       <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{d.email}</p>
@@ -2973,8 +2973,8 @@ export default function DealerPage() {
                     const next = () => setLocationIndex(i => (i + 1) % total);
                     return (
                       <div className="flex flex-col items-center gap-1 w-full">
-                        <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center">
-                          <MapPin className="w-4 h-4 text-orange-500" />
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${icoH2Cls}`} style={_icoColorSt}>
+                          <MapPin className="w-4 h-4" />
                         </div>
                         <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
                           {total > 1 ? (locationIndex === 0 ? 'Siège principal' : 'Succursale') : 'Adresse'}
