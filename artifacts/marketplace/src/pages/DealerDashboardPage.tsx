@@ -5724,39 +5724,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                   </div>
 
                   <PageBottomSectionsEditor dealerId={dealerId} pageKey="annonces" displayOptions={dealer?.displayOptions} />
-                  <div className="border-t border-border/60 pt-4 space-y-3">
-                    <p className="text-base font-semibold">Section complémentaire</p>
-                    <div className="grid grid-cols-2 gap-3">
-                      {([
-                        { key: 'avis',     Icon: Star,      label: 'Avis clients',       desc: "Les derniers avis s'affichent sous les points forts" },
-                        { key: 'horaires', Icon: Clock,     label: 'Horaires & Contact', desc: "Coordonnées et heures d'ouverture du concessionnaire" },
-                        { key: 'contenus', Icon: Newspaper, label: 'Actualités & Guides', desc: "La carte blog & guides s'affiche sur la page d'accueil" },
-                      ] as const).map(({ key, Icon, label, desc }) => {
-                        const on = bottomSections.includes(key);
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            onClick={() => toggleBottomSection(key)}
-                            className={`relative flex flex-col items-center gap-2 p-4 rounded-xl border-2 text-center transition-colors focus:outline-none ${on ? 'border-accent bg-accent/8' : 'border-border bg-background hover:border-accent/40'}`}
-                          >
-                            {on && <Check className="absolute top-2 right-2 w-3.5 h-3.5 text-accent" />}
-                            <Icon className={`w-5 h-5 ${on ? 'text-accent' : 'text-muted-foreground'}`} />
-                            <span className={`text-sm font-medium ${on ? 'text-accent' : ''}`}>{label}</span>
-                            <span className="text-[11px] text-muted-foreground leading-tight">{desc}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <button
-                      onClick={saveBottomSection}
-                      disabled={savingBottom}
-                      className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none"
-                    >
-                      {savingBottom ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-                      Enregistrer
-                    </button>
-                  </div>
                   </div>
                 </div>
               )}
