@@ -4494,8 +4494,9 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   // ── Blog / Guide posts ──
-  const [blogPosts,  setBlogPosts]  = useState<Post[]>(() => { try { const r = currentDispOpts.blogPosts;  return Array.isArray(r) ? r : []; } catch { return []; } });
-  const [guidePosts, setGuidePosts] = useState<Post[]>(() => { try { const r = currentDispOpts.guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } });
+  // Derived from dealer prop directly — never stale on remount
+  const blogPosts:  Post[] = (() => { try { const r = currentDispOpts.blogPosts;  return Array.isArray(r) ? r : []; } catch { return []; } })();
+  const guidePosts: Post[] = (() => { try { const r = currentDispOpts.guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
   const [addingPost,        setAddingPost]        = useState<'blog' | 'guide' | null>(null);
   const [newPostTitle,      setNewPostTitle]       = useState('');
   const [newPostImage,      setNewPostImage]       = useState('');
@@ -4522,8 +4523,6 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     if (!dealer?.displayOptions) return;
     try {
       const opts = JSON.parse(dealer.displayOptions);
-      if (Array.isArray(opts.blogPosts))  setBlogPosts(opts.blogPosts);
-      if (Array.isArray(opts.guidePosts)) setGuidePosts(opts.guidePosts);
       setBlogTitle(opts.blogTitle    ?? '');
       setBlogSubtitle(opts.blogSubtitle ?? '');
       setGuideTitle(opts.guideTitle    ?? '');
@@ -4550,10 +4549,11 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     setSavingPosts(type);
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), [key]: posts });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      // Optimistic update first so the UI reflects the change immediately
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       toast({ title: 'Enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingPosts(null);
@@ -6319,7 +6319,6 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                     const next = editingPostId
                                       ? blogPosts.map(p => p.id === editingPostId ? post : p)
                                       : [post, ...blogPosts];
-                                    setBlogPosts(next);
                                     await savePostList('blog', next);
                                     setAddingPost(null);
                                     setEditingPostId(null);
@@ -6360,7 +6359,6 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                           </button>
                           <button type="button" onClick={async () => {
                             const next = blogPosts.filter(pp => pp.id !== post.id);
-                            setBlogPosts(next);
                             await savePostList('blog', next);
                           }} className="w-7 h-7 flex items-center justify-center text-muted-foreground hover:text-destructive rounded-lg flex-shrink-0 transition-colors">
                             <Trash2 className="w-4 h-4" />
@@ -6596,7 +6594,6 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                     const next = editingPostId
                                       ? guidePosts.map(p => p.id === editingPostId ? post : p)
                                       : [post, ...guidePosts];
-                                    setGuidePosts(next);
                                     await savePostList('guide', next);
                                     setAddingPost(null);
                                     setEditingPostId(null);
@@ -6637,7 +6634,6 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                           </button>
                           <button type="button" onClick={async () => {
                             const next = guidePosts.filter(pp => pp.id !== post.id);
-                            setGuidePosts(next);
                             await savePostList('guide', next);
                           }} className="w-7 h-7 flex items-center justify-center text-muted-foreground hover:text-destructive rounded-lg flex-shrink-0 transition-colors">
                             <Trash2 className="w-4 h-4" />
