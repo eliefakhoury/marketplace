@@ -1366,6 +1366,43 @@ export default function DealerPage() {
                 </nav>
                   );
                 })()}
+
+                {/* ── Quick-action icons — always flush right ── */}
+                <div className="ml-auto flex-shrink-0 flex items-center gap-0.5 pl-2">
+                  {/* Messages → contact tab */}
+                  <button
+                    type="button"
+                    onClick={() => setTab('contact')}
+                    aria-label="Messagerie"
+                    className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors focus:outline-none ${isDark ? 'text-white/75 hover:text-white hover:bg-white/20 active:bg-white/30' : 'text-gray-700 hover:text-gray-900 hover:bg-black/10 active:bg-black/15'}`}
+                  >
+                    <MessageCircle className="w-5 h-5" />
+                  </button>
+
+                  {/* Call us */}
+                  {d.phone && (
+                    <a
+                      href={`tel:${d.phone}`}
+                      aria-label={`Appeler ${d.name}`}
+                      className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors focus:outline-none ${isDark ? 'text-white/75 hover:text-white hover:bg-white/20 active:bg-white/30' : 'text-gray-700 hover:text-gray-900 hover:bg-black/10 active:bg-black/15'}`}
+                    >
+                      <Phone className="w-5 h-5" />
+                    </a>
+                  )}
+
+                  {/* Find us */}
+                  {(d.address || d.city) && (
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([d.address, d.city].filter(Boolean).join(', '))}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Nous trouver sur la carte"
+                      className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors focus:outline-none ${isDark ? 'text-white/75 hover:text-white hover:bg-white/20 active:bg-white/30' : 'text-gray-700 hover:text-gray-900 hover:bg-black/10 active:bg-black/15'}`}
+                    >
+                      <MapPin className="w-5 h-5" />
+                    </a>
+                  )}
+                </div>
               </div>
             </div>
           );
