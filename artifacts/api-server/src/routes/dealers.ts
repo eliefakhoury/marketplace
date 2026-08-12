@@ -60,8 +60,9 @@ async function generateUniqueSlug(name: string, city?: string | null, excludeId?
   }
 }
 
-// GET /guides — aggregate recent guides across all approved dealers (public)
+// GET /guides — aggregate recent guides across all approved dealers (public, no-cache)
 router.get("/guides", async (req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store");
   try {
     const limit = Math.min(12, Math.max(1, parseInt(String(req.query.limit ?? "6"), 10)));
     const dealers = await db

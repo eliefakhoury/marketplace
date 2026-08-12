@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLocation } from 'wouter';
-import { useQuery } from '@tanstack/react-query';
 import SeoHead from '@/components/SeoHead';
-import { useGetFeaturedListings, useGetListingsSummary, useGetRecentListings, useGetFeaturedDealers, customFetch } from '@workspace/api-client-react';
+import { useGetFeaturedListings, useGetListingsSummary, useGetRecentListings, useGetFeaturedDealers } from '@workspace/api-client-react';
 import ListingCard from '@/components/ListingCard';
 import DealerCard from '@/components/DealerCard';
 import { Button } from '@/components/ui/button';
@@ -21,11 +20,14 @@ export default function HomePage() {
   const { data: recentListings, isLoading: isRecentLoading } = useGetRecentListings({ limit: 12 });
   const { data: summary } = useGetListingsSummary();
   const { data: featuredDealers, isLoading: isDealersLoading } = useGetFeaturedDealers();
-  const { data: recentGuides, isLoading: isGuidesLoading } = useQuery<any[]>({
-    queryKey: ['/api/guides'],
-    queryFn: () => customFetch('/api/guides') as Promise<any[]>,
-    staleTime: 5 * 60 * 1000,
-  });
+  const [recentGuides, setRecentGuides] = useState<any[] | null>(null);
+  const [isGuidesLoading, setIsGuidesLoading] = useState(true);
+  useEffect(() => {
+    fetch('/api/guides')
+      .then(r => r.json())
+      .then(data => { setRecentGuides(Array.isArray(data) ? data : []); setIsGuidesLoading(false); })
+      .catch(err => { console.error('[guides fetch]', err); setRecentGuides([]); setIsGuidesLoading(false); });
+  }, []);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
