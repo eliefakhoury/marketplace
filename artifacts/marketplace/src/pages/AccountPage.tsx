@@ -2162,6 +2162,7 @@ function Parametres() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [email, setEmail] = useState(user?.email ?? '');
+  const [expandedPost, setExpandedPost] = useState<'blog' | 'guide' | null>(null);
 
   // ── Phone-change OTP flow ─────────────────────────────────────────────────
   type PhonePhase = 'locked' | 'entering' | 'requesting' | 'otp-sent' | 'verifying';
