@@ -586,7 +586,20 @@ function renderLinkedText(text: string): React.ReactNode {
         target={internal ? undefined : '_blank'}
         rel={internal ? undefined : 'noopener noreferrer'}
         className="text-accent underline underline-offset-2 hover:text-accent/80 transition-colors"
-        onClick={e => e.stopPropagation()}>
+        onClick={e => {
+          e.stopPropagation();
+          if (internal) {
+            e.preventDefault();
+            if (url.startsWith('#')) {
+              document.querySelector(url)?.scrollIntoView({ behavior: 'smooth' });
+            } else {
+              window.location.href = url;
+            }
+          } else {
+            e.preventDefault();
+            window.open(url, '_blank', 'noopener,noreferrer');
+          }
+        }}>
         {linkText}
       </a>
     );
