@@ -763,6 +763,24 @@ export default function SellPage() {
   };
   const handleImgDragEnd = () => { dragIndexRef.current = null; setDragOverIdx(null); };
 
+  // ── Touch-drag handlers (mobile reordering) ─────────────────────────────
+  // touch-action:none on each card lets the browser hand all touch events to JS.
+  const touchDragFrom    = useRef<number | null>(null);
+  const handleImgTouchStart = (i: number) => { touchDragFrom.current = i; };
+  const handleImgTouchMove  = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    const el    = document.elementFromPoint(touch.clientX, touch.clientY);
+    const cell  = el?.closest('[data-photo-index]') as HTMLElement | null;
+    if (cell?.dataset.photoIndex !== undefined) setDragOverIdx(Number(cell.dataset.photoIndex));
+  };
+  const handleImgTouchEnd = () => {
+    if (touchDragFrom.current !== null && dragOverIdx !== null && touchDragFrom.current !== dragOverIdx) {
+      moveImage(touchDragFrom.current, dragOverIdx);
+    }
+    touchDragFrom.current = null;
+    setDragOverIdx(null);
+  };
+
   const handleVideoPick = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -1547,12 +1565,17 @@ export default function SellPage() {
                       const isMain = img.id === mainImageId;
                       return (
                         <div key={img.id}
+                          data-photo-index={i}
                           draggable
                           onDragStart={e => handleImgDragStart(e, i)}
                           onDragOver={e => handleImgDragOver(e, i)}
                           onDragLeave={handleImgDragLeave}
                           onDrop={e => handleImgDrop(e, i)}
                           onDragEnd={handleImgDragEnd}
+                          onTouchStart={() => handleImgTouchStart(i)}
+                          onTouchMove={handleImgTouchMove}
+                          onTouchEnd={handleImgTouchEnd}
+                          style={{ touchAction: 'none' }}
                           className={`relative aspect-square rounded-xl overflow-hidden bg-muted group border-2 cursor-grab active:cursor-grabbing transition-all
                             ${isMain ? 'border-accent' : 'border-border'}
                             ${dragOverIdx === i ? 'ring-2 ring-primary ring-offset-1 scale-105' : ''}`}>

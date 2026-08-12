@@ -7,7 +7,7 @@
  * Also hard-deletes sold/expired listings older than 90 days to keep the DB clean.
  */
 import { lt, and, isNotNull, eq, gte, lte, inArray } from "drizzle-orm";
-import { db, listingsTable, usersTable } from "@workspace/db";
+import { db, listingsTable, usersTable, siteSettingsTable } from "@workspace/db";
 import { sendWhatsAppMessage } from "./twilio";
 import { sendPushToUser } from "./pushNotifications";
 import { logger } from "./logger";
@@ -21,6 +21,26 @@ const WARNING_DAYS      = 3;              // send warning this many days before 
 async function runExpiryCheck(): Promise<void> {
   try {
     const now = new Date();
+
+    // ── 0. Auto-expire renewal discount campaign ──────────────────────────
+    // If admin set an expiry date and it has passed, reset the discount to 0
+    // so they don't have to remember to turn it off manually.
+    const [expirySetting] = await db
+      .select({ value: siteSettingsTable.value })
+      .from(siteSettingsTable)
+      .where(eq(siteSettingsTable.key, "renewal_discount_expires_at"))
+      .limit(1);
+    const expiresAt = expirySetting?.value ? new Date(expirySetting.value) : null;
+    if (expiresAt && !isNaN(expiresAt.getTime()) && expiresAt <= now) {
+      await db.insert(siteSettingsTable)
+        .values({ key: "renewal_discount_percent", value: "0", updatedAt: new Date() })
+        .onConflictDoUpdate({ target: siteSettingsTable.key, set: { value: "0", updatedAt: new Date() } });
+      // Clear the expiry so subsequent runs don't repeat the log
+      await db.insert(siteSettingsTable)
+        .values({ key: "renewal_discount_expires_at", value: "", updatedAt: new Date() })
+        .onConflictDoUpdate({ target: siteSettingsTable.key, set: { value: "", updatedAt: new Date() } });
+      logger.info({ expiresAt }, "Renewal discount campaign auto-expired and reset to 0");
+    }
 
     // ── 0. Expire boosts whose featuredUntil has passed ──────────────────
     const expiredBoosts = await db

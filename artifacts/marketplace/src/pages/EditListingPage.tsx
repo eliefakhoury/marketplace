@@ -388,8 +388,9 @@ export default function EditListingPage() {
   }, [listing, seeded]);
 
   // ── Photo management ────────────────────────────────────────────────────
-  const imageInputRef = useRef<HTMLInputElement>(null);
-  const dragIndexRef  = useRef<number | null>(null);
+  const imageInputRef  = useRef<HTMLInputElement>(null);
+  const dragIndexRef   = useRef<number | null>(null);
+  const touchDragFrom  = useRef<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
   const uploadMedia = useCallback(async (mf: MediaFile, update: (u: Partial<MediaFile>) => void) => {
@@ -453,6 +454,24 @@ export default function EditListingPage() {
     dragIndexRef.current = null;
   };
   const handleDragEnd    = () => { dragIndexRef.current = null; setDragOverIdx(null); };
+
+  // ── Touch-drag handlers (mobile reordering) ─────────────────────────────
+  // touch-action:none on each card lets the browser hand all touch events to JS,
+  // so we can track the finger position without fighting passive-listener restrictions.
+  const handleTouchStart = (i: number) => { touchDragFrom.current = i; };
+  const handleTouchMove  = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    const el    = document.elementFromPoint(touch.clientX, touch.clientY);
+    const cell  = el?.closest('[data-photo-index]') as HTMLElement | null;
+    if (cell?.dataset.photoIndex !== undefined) setDragOverIdx(Number(cell.dataset.photoIndex));
+  };
+  const handleTouchEnd   = () => {
+    if (touchDragFrom.current !== null && dragOverIdx !== null && touchDragFrom.current !== dragOverIdx) {
+      movePhoto(touchDragFrom.current, dragOverIdx);
+    }
+    touchDragFrom.current = null;
+    setDragOverIdx(null);
+  };
 
   const anyUploading = photos.some(s => s.kind === 'new' && (s.mf.status === 'uploading' || s.mf.status === 'pending'));
 
@@ -772,12 +791,17 @@ export default function EditListingPage() {
                   const prog      = photo.kind === 'new' ? photo.mf.progress : 100;
                   return (
                     <div key={photo.kind === 'existing' ? photo.url : photo.mf.id}
+                      data-photo-index={i}
                       draggable
                       onDragStart={e => handleDragStart(e, i)}
                       onDragOver={e => handleDragOver(e, i)}
                       onDragLeave={handleDragLeave}
                       onDrop={e => handleDrop(e, i)}
                       onDragEnd={handleDragEnd}
+                      onTouchStart={() => handleTouchStart(i)}
+                      onTouchMove={handleTouchMove}
+                      onTouchEnd={handleTouchEnd}
+                      style={{ touchAction: 'none' }}
                       className={`relative aspect-square rounded-xl overflow-hidden bg-muted group border-2 cursor-grab active:cursor-grabbing transition-all
                         ${isMain ? 'border-accent' : 'border-border'}
                         ${dragOverIdx === i ? 'ring-2 ring-primary ring-offset-1 scale-105' : ''}`}>
@@ -843,12 +867,17 @@ export default function EditListingPage() {
                 const uploading = photo.kind === 'new' && (photo.mf.status === 'uploading' || photo.mf.status === 'pending');
                 return (
                   <div key={photo.kind === 'existing' ? photo.url : photo.mf.id}
+                    data-photo-index={realIdx}
                     draggable
                     onDragStart={e => handleDragStart(e, realIdx)}
                     onDragOver={e => handleDragOver(e, realIdx)}
                     onDragLeave={handleDragLeave}
                     onDrop={e => handleDrop(e, realIdx)}
                     onDragEnd={handleDragEnd}
+                    onTouchStart={() => handleTouchStart(realIdx)}
+                    onTouchMove={handleTouchMove}
+                    onTouchEnd={handleTouchEnd}
+                    style={{ touchAction: 'none' }}
                     className={`relative aspect-square rounded-xl overflow-hidden bg-muted group border-2 cursor-grab active:cursor-grabbing border-border ${dragOverIdx === realIdx ? 'ring-2 ring-primary ring-offset-1 scale-105' : ''}`}>
                     <img src={pUrl} alt="" className="w-full h-full object-cover" />
                     {uploading && (

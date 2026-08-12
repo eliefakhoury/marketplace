@@ -279,7 +279,7 @@ router.get("/admin/stats", requireAdmin, async (req, res): Promise<void> => {
   });
 });
 
-// POST /admin/listing-fees/renewal-discount — save discount % + push all sellers with live listings
+// POST /admin/listing-fees/renewal-discount — save discount % + optional expiry + push all sellers with live listings
 router.post("/admin/listing-fees/renewal-discount", requireAdmin, async (req, res): Promise<void> => {
   const percent = Number(req.body?.percent);
   if (isNaN(percent) || percent < 0 || percent > 100) {
@@ -287,10 +287,22 @@ router.post("/admin/listing-fees/renewal-discount", requireAdmin, async (req, re
   }
   const rounded = Math.round(percent);
 
-  // Persist setting
+  // Optional campaign expiry — ISO 8601 datetime string
+  const expiresAtRaw = req.body?.expiresAt;
+  const expiresAt = expiresAtRaw ? new Date(expiresAtRaw) : null;
+  if (expiresAtRaw && isNaN(expiresAt!.getTime())) {
+    res.status(400).json({ error: "expiresAt must be a valid ISO 8601 datetime" }); return;
+  }
+
+  // Persist discount percent
   await db.insert(siteSettingsTable)
     .values({ key: "renewal_discount_percent", value: String(rounded), updatedAt: new Date() })
     .onConflictDoUpdate({ target: siteSettingsTable.key, set: { value: String(rounded), updatedAt: new Date() } });
+
+  // Persist (or clear) the expiry
+  await db.insert(siteSettingsTable)
+    .values({ key: "renewal_discount_expires_at", value: expiresAt ? expiresAt.toISOString() : "", updatedAt: new Date() })
+    .onConflictDoUpdate({ target: siteSettingsTable.key, set: { value: expiresAt ? expiresAt.toISOString() : "", updatedAt: new Date() } });
 
   let notified = 0;
   if (rounded > 0) {
@@ -316,7 +328,7 @@ router.post("/admin/listing-fees/renewal-discount", requireAdmin, async (req, re
     notified = rows.length;
   }
 
-  res.json({ percent: rounded, notified });
+  res.json({ percent: rounded, notified, expiresAt: expiresAt ? expiresAt.toISOString() : null });
 });
 
 // GET /admin/listing-fees — admin view (same data, behind auth)

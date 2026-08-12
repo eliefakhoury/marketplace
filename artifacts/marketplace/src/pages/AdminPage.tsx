@@ -517,18 +517,36 @@ function DealerNetworkCardSettings() {
 
 function RenewalDiscountPanel() {
   const { toast } = useToast();
-  const { data: current } = useGetSiteSetting('renewal_discount_percent', { query: { retry: false } as any });
-  const [pct, setPct] = React.useState('');
+  const { data: current }  = useGetSiteSetting('renewal_discount_percent',   { query: { retry: false } as any });
+  const { data: expirySetting } = useGetSiteSetting('renewal_discount_expires_at', { query: { retry: false } as any });
+  const [pct, setPct]           = React.useState('');
+  const [expiresAt, setExpiresAt] = React.useState(''); // datetime-local value
   const setDiscount = useAdminSetRenewalDiscount();
 
-  // Pre-fill from saved value once loaded
+  // Pre-fill from saved values once loaded
   React.useEffect(() => {
     const val = (current as any)?.value;
     if (val !== undefined && pct === '') setPct(val === '0' ? '' : val);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [(current as any)?.value]);
 
-  const currentPct = Number((current as any)?.value ?? 0);
+  React.useEffect(() => {
+    const raw = (expirySetting as any)?.value;
+    if (raw && expiresAt === '') {
+      // Convert ISO string to datetime-local format (YYYY-MM-DDTHH:MM)
+      const d = new Date(raw);
+      if (!isNaN(d.getTime())) {
+        const pad = (n: number) => String(n).padStart(2, '0');
+        setExpiresAt(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [(expirySetting as any)?.value]);
+
+  const currentPct     = Number((current as any)?.value ?? 0);
+  const currentExpiry  = (expirySetting as any)?.value;
+  const expiryDate     = currentExpiry ? new Date(currentExpiry) : null;
+  const expired        = expiryDate && expiryDate <= new Date();
 
   function apply() {
     const percent = pct === '' ? 0 : Number(pct);
@@ -536,13 +554,14 @@ function RenewalDiscountPanel() {
       toast({ title: 'Valeur invalide', description: 'Entrez un pourcentage entre 0 et 100.', variant: 'destructive' });
       return;
     }
-    setDiscount.mutate({ data: { percent } }, {
+    const expiresAtIso = expiresAt ? new Date(expiresAt).toISOString() : undefined;
+    setDiscount.mutate({ data: { percent, ...(expiresAtIso ? { expiresAt: expiresAtIso } : {}) } as any }, {
       onSuccess: (res) => {
         const r = res as any;
         toast({
           title: percent > 0 ? `🏷️ Remise de ${r.percent}% activée` : 'Remise désactivée',
           description: percent > 0
-            ? `${r.notified} vendeur${r.notified !== 1 ? 's' : ''} notifié${r.notified !== 1 ? 's' : ''} par push.`
+            ? `${r.notified} vendeur${r.notified !== 1 ? 's' : ''} notifié${r.notified !== 1 ? 's' : ''} par push.${r.expiresAt ? ` Expiration automatique le ${new Date(r.expiresAt).toLocaleString('fr-FR')}.` : ''}`
             : 'Les frais de renouvellement sont de nouveau au tarif standard.',
         });
       },
@@ -556,23 +575,36 @@ function RenewalDiscountPanel() {
         <h2 className="text-base font-semibold">Remise sur le renouvellement</h2>
         <p className="text-sm text-muted-foreground mt-0.5">
           Fixez un pourcentage de réduction sur tous les frais de prolongation. Les vendeurs ayant une annonce en ligne seront notifiés par push.
-          {currentPct > 0 && (
-            <span className="ml-1.5 font-medium text-accent">Actuelle : {currentPct}%</span>
+          {currentPct > 0 && !expired && (
+            <span className="ml-1.5 font-medium text-accent">Actuelle : {currentPct}%{expiryDate && ` · expire le ${expiryDate.toLocaleString('fr-FR')}`}</span>
           )}
+          {expired && <span className="ml-1.5 font-medium text-muted-foreground">Expirée</span>}
         </p>
       </div>
-      <div className="flex items-center gap-3 max-w-xs">
-        <div className="relative flex-1">
+      <div className="flex flex-wrap items-end gap-3">
+        <div>
+          <label className="text-xs text-muted-foreground mb-1 block">Remise (%)</label>
+          <div className="relative w-28">
+            <input
+              type="number"
+              min="0"
+              max="100"
+              value={pct}
+              onChange={e => setPct(e.target.value)}
+              placeholder="0"
+              className="w-full h-10 rounded-lg border border-gray-200 px-3 pr-7 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">%</span>
+          </div>
+        </div>
+        <div>
+          <label className="text-xs text-muted-foreground mb-1 block">Expiration automatique <span className="opacity-60">(optionnel)</span></label>
           <input
-            type="number"
-            min="0"
-            max="100"
-            value={pct}
-            onChange={e => setPct(e.target.value)}
-            placeholder="0"
-            className="w-full h-10 rounded-lg border border-gray-200 px-3 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            type="datetime-local"
+            value={expiresAt}
+            onChange={e => setExpiresAt(e.target.value)}
+            className="h-10 rounded-lg border border-gray-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
           />
-          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">%</span>
         </div>
         <Button onClick={apply} disabled={setDiscount.isPending} className="gap-2 shrink-0">
           {setDiscount.isPending
@@ -580,17 +612,22 @@ function RenewalDiscountPanel() {
             : (pct === '' || pct === '0') ? 'Désactiver' : 'Appliquer + Notifier'}
         </Button>
       </div>
+      {expiresAt && (
+        <p className="text-xs text-muted-foreground">
+          La remise s'éteindra automatiquement le <strong>{new Date(expiresAt).toLocaleString('fr-FR')}</strong> sans intervention manuelle.
+        </p>
+      )}
       {currentPct > 0 && (
         <button
           type="button"
           className="text-sm text-muted-foreground hover:text-destructive underline underline-offset-2"
           disabled={setDiscount.isPending}
-          onClick={() => { setPct(''); setDiscount.mutate({ data: { percent: 0 } }, {
+          onClick={() => { setPct(''); setExpiresAt(''); setDiscount.mutate({ data: { percent: 0 } } as any, {
             onSuccess: () => toast({ title: 'Remise désactivée' }),
             onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
           }); }}
         >
-          Retirer la remise
+          Retirer la remise maintenant
         </button>
       )}
     </div>

@@ -431,7 +431,18 @@ router.post("/payments/mobile-money/webhook", webhookRateLimiter, async (req, re
           { paymentId, listingId: payment.listingId, listingStatus: currentListing?.status },
           "Boost activation skipped — listing is no longer live",
         );
-        // Payment is completed (money received) but boost not applied; admin review needed
+        // Flag the payment so admins can identify it for review / refund
+        await db.update(paymentsTable)
+          .set({ reference: [payment.reference, "boost_skipped:listing_not_live"].filter(Boolean).join("|") })
+          .where(eq(paymentsTable.id, paymentId));
+        // Notify the seller so they are not left wondering why their boost never appeared
+        createNotification({
+          userId: payment.userId,
+          type: "boost_activated",
+          title: "⚠️ Boost non appliqué",
+          body: "Votre paiement de boost a bien été reçu, mais votre annonce n'était plus active au moment de son traitement. Contactez le support pour un remboursement ou republiez votre annonce.",
+          url: "/account",
+        });
         res.json({ ok: true });
         return;
       }
