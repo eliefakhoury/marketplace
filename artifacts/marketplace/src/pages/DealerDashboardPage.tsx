@@ -4115,6 +4115,9 @@ function SortablePageWrapper({ id, children }: { id: string | number; children: 
   );
 }
 
+type FooterLink    = { id: string; label: string; url: string };
+type FooterSection = { id: string; title: string; links: FooterLink[] };
+
 function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; dealer: any; onNavigate: (s: Section) => void }) {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -4353,6 +4356,38 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   const getLatestDispOpts = () => { try { return dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {}; } catch { return {}; } };
+
+  // ── Footer link sections ──
+  const parseFooterSections = (raw: unknown): FooterSection[] => {
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter(s => s !== null && typeof s === 'object' && typeof s.title === 'string' && Array.isArray(s.links))
+      .map(s => ({
+        id:    typeof s.id === 'string' ? s.id : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        title: s.title as string,
+        links: (s.links as unknown[]).filter(
+          l => l !== null && typeof l === 'object' && typeof (l as any).label === 'string' && typeof (l as any).url === 'string'
+        ).map(l => ({
+          id:    typeof (l as any).id === 'string' ? (l as any).id : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          label: (l as any).label as string,
+          url:   (l as any).url   as string,
+        })),
+      }));
+  };
+  const [footerSections, setFooterSections] = useState<FooterSection[]>(() => parseFooterSections(currentDispOpts.footerSections));
+  const [savingFooter, setSavingFooter] = useState(false);
+  const saveFooterSections = async (sections: FooterSection[]) => {
+    setSavingFooter(true);
+    try {
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), footerSections: sections });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
+      qc.setQueryData(['/api/dealers/my'], _upd);
+      qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      toast({ title: 'Footer mis à jour ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingFooter(false);
+  };
 
   const saveLayoutOptions = async (cols: ListingsColumns, mode: ListingsMode, rows: ListingsRows) => {
     setSavingLayout(true);
@@ -6050,6 +6085,109 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
           </DndContext>
         )}
       </div>
+
+      {/* ── Liens dans le footer ── */}
+      <div>
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h2 className="text-lg font-bold flex items-center gap-2">
+              <Link2 className="w-4 h-4 text-muted-foreground" />Liens dans le footer
+            </h2>
+            <p className="text-sm text-muted-foreground mt-0.5">Ajoutez des colonnes de liens personnalisés dans le footer de votre vitrine.</p>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          {footerSections.map((section, sIdx) => (
+            <div key={section.id} className="bg-card border border-border rounded-2xl p-4 space-y-3">
+              {/* Section title + delete */}
+              <div className="flex items-center gap-2">
+                <input
+                  value={section.title}
+                  onChange={e => setFooterSections(prev => prev.map((s, i) => i === sIdx ? { ...s, title: e.target.value } : s))}
+                  placeholder="Titre de la colonne (ex : Nos services)"
+                  className="flex-1 px-3 py-2 text-sm font-semibold rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent"
+                />
+                <button
+                  type="button"
+                  onClick={() => setFooterSections(prev => prev.filter((_, i) => i !== sIdx))}
+                  className="w-8 h-8 flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors flex-shrink-0"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Link rows */}
+              <div className="space-y-2 pl-1">
+                {section.links.map((link, lIdx) => (
+                  <div key={link.id} className="flex items-center gap-2">
+                    <input
+                      value={link.label}
+                      onChange={e => setFooterSections(prev => prev.map((s, si) => si !== sIdx ? s : {
+                        ...s, links: s.links.map((l, li) => li === lIdx ? { ...l, label: e.target.value } : l)
+                      }))}
+                      placeholder="Label"
+                      className="w-32 flex-shrink-0 px-3 py-1.5 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent"
+                    />
+                    <input
+                      value={link.url}
+                      onChange={e => setFooterSections(prev => prev.map((s, si) => si !== sIdx ? s : {
+                        ...s, links: s.links.map((l, li) => li === lIdx ? { ...l, url: e.target.value } : l)
+                      }))}
+                      placeholder="https://..."
+                      className="flex-1 px-3 py-1.5 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setFooterSections(prev => prev.map((s, si) => si !== sIdx ? s : {
+                        ...s, links: s.links.filter((_, li) => li !== lIdx)
+                      }))}
+                      className="w-7 h-7 flex items-center justify-center text-muted-foreground hover:text-destructive rounded-lg flex-shrink-0 transition-colors"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setFooterSections(prev => prev.map((s, i) => i !== sIdx ? s : {
+                    ...s, links: [...s.links, { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, label: '', url: '' }]
+                  }))}
+                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors pt-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />Ajouter un lien
+                </button>
+              </div>
+            </div>
+          ))}
+
+          <button
+            type="button"
+            onClick={() => setFooterSections(prev => [...prev, {
+              id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+              title: '', links: [],
+            }])}
+            className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground border border-dashed border-border rounded-xl px-4 py-3 w-full hover:border-accent/50 transition-colors"
+          >
+            <Plus className="w-4 h-4" />Ajouter une colonne footer
+          </button>
+
+          {footerSections.length > 0 && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                disabled={savingFooter}
+                onClick={() => saveFooterSections(footerSections)}
+                className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none"
+              >
+                {savingFooter ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                Enregistrer le footer
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
     </div>
   );
 }

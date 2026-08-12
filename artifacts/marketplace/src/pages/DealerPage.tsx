@@ -2538,6 +2538,45 @@ export default function DealerPage() {
               </div>
             </div>
 
+            {/* Custom footer link columns */}
+            {(() => {
+              type FtLink = { id: string; label: string; url: string };
+              type FtSect = { id: string; title: string; links: FtLink[] };
+              const raw = (disp as any).footerSections;
+              if (!Array.isArray(raw) || raw.length === 0) return null;
+              const sections: FtSect[] = raw.filter(
+                (s: unknown): s is FtSect =>
+                  s !== null && typeof s === 'object' && typeof (s as any).title === 'string' && Array.isArray((s as any).links)
+              );
+              if (!sections.length) return null;
+              return (
+                <div className="mt-10 pt-8 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+                  {sections.map(section => (
+                    <div key={section.id} className="space-y-3">
+                      <p className="text-xs font-semibold uppercase tracking-widest" style={{ ...ftStyle, opacity: 0.5 }}>
+                        {section.title}
+                      </p>
+                      <ul className="space-y-2">
+                        {section.links.filter(l => l.label?.trim()).map(link => (
+                          <li key={link.id}>
+                            <a
+                              href={link.url || '#'}
+                              target={link.url?.startsWith('http') ? '_blank' : undefined}
+                              rel="noopener noreferrer"
+                              className="hover:opacity-100 transition-opacity opacity-80"
+                              style={ftStyle}
+                            >
+                              {link.label}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+
             {/* Bottom bar */}
             <div style={{ backgroundColor: 'rgba(0,0,0,0.25)' }} className="px-6 py-4">
               <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
