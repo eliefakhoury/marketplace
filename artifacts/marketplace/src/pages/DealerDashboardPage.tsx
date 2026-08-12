@@ -24,7 +24,7 @@ import {
   Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
   AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe, Upload, Play, ChevronUp, ChevronDown, Pencil,
   CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
-  Search, Link2, Server, Info, Share2,
+  Search, Link2, Server, Info, Share2, Newspaper,
 } from 'lucide-react';
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, horizontalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
@@ -6992,13 +6992,14 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'vitrine' | 'logo' | 'pages' | 'profil' | 'stats' | 'annonces' | 'rendez-vous' | 'domaine' | 'seo' | 'admin';
+type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'stats' | 'annonces' | 'rendez-vous' | 'domaine' | 'seo' | 'admin';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean }[] = [
   { id: 'profil',    label: 'Profil',             icon: User },
   { id: 'vitrine',   label: 'Vitrine hero',       icon: Image },
   { id: 'logo',      label: 'Logo et thème',      icon: Palette },
   { id: 'pages',     label: 'Pages',              icon: LayoutDashboard },
+  { id: 'content',   label: 'Contenu',            icon: Newspaper },
   { id: 'stats',     label: 'Statistiques',       icon: BarChart2 },
   { id: 'annonces',  label: 'Annonces',           icon: Car },
   { id: 'rendez-vous', label: 'Rendez-vous',      icon: CalendarCheck },
@@ -7006,6 +7007,113 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
   { id: 'seo',       label: 'SEO',               icon: Search },
   { id: 'admin',     label: 'Administration',     icon: ShieldCheck, adminOnly: true },
 ];
+
+// ── Content Management section ────────────────────────────────────────────────
+function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [deleting, setDeleting] = React.useState<string | null>(null);
+
+  const parseOpts = () => { try { return JSON.parse(dealer?.displayOptions ?? '{}'); } catch { return {}; } };
+
+  const blogPosts: any[] = (() => { try { const r = parseOpts().blogPosts;  return Array.isArray(r) ? r : []; } catch { return []; } })();
+  const guidePosts: any[] = (() => { try { const r = parseOpts().guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
+
+  const allPosts = [
+    ...blogPosts.map(p => ({ ...p, _type: 'blog'  as const })),
+    ...guidePosts.map(p => ({ ...p, _type: 'guide' as const })),
+  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  const deletePost = async (id: string, type: 'blog' | 'guide') => {
+    setDeleting(id);
+    try {
+      const cur = parseOpts();
+      const key = type === 'blog' ? 'blogPosts' : 'guidePosts';
+      const updated = (Array.isArray(cur[key]) ? cur[key] : []).filter((p: any) => p.id !== id);
+      await customFetch(`/api/dealers/${dealerId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, [key]: updated }) }),
+      });
+      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      toast({ title: type === 'blog' ? 'Article supprimé ✓' : 'Guide supprimé ✓' });
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible de supprimer ce contenu.', variant: 'destructive' });
+    } finally {
+      setDeleting(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+          <Newspaper className="w-4 h-4 text-muted-foreground" />Gestion du contenu
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Articles de blog et guides publiés sur votre vitrine. Supprimez un contenu pour le retirer
+          immédiatement du site et de l'indexation Google.
+        </p>
+      </div>
+
+      {allPosts.length === 0 ? (
+        <div className="py-16 text-center text-muted-foreground border border-dashed border-border rounded-2xl">
+          <Newspaper className="w-8 h-8 mx-auto mb-3 opacity-20" />
+          <p className="text-sm font-medium">Aucun contenu publié.</p>
+          <p className="text-xs mt-1 opacity-60">
+            Vos articles de blog et guides apparaîtront ici une fois créés depuis la section Pages.
+          </p>
+        </div>
+      ) : (
+        <div className="bg-card border border-border rounded-2xl divide-y divide-border/60 overflow-hidden">
+          {allPosts.map(post => (
+            <div key={post.id} className="flex items-center gap-4 p-4">
+              {post.coverImage ? (
+                <img src={post.coverImage} alt="" className="w-14 h-10 object-cover rounded-lg flex-shrink-0" loading="lazy" />
+              ) : (
+                <div className="w-14 h-10 rounded-lg bg-muted flex items-center justify-center flex-shrink-0">
+                  <FileText className="w-4 h-4 text-muted-foreground/40" />
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 mb-0.5">
+                  <span className={`text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full ${post._type === 'blog' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'}`}>
+                    {post._type === 'blog' ? 'Blog' : 'Guide'}
+                  </span>
+                  <p className="text-xs text-muted-foreground">
+                    {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } })()}
+                  </p>
+                </div>
+                <p className="text-sm font-semibold text-foreground leading-snug truncate">{post.title}</p>
+                {post.intro && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{post.intro}</p>}
+              </div>
+              <button
+                type="button"
+                disabled={deleting === post.id}
+                onClick={async () => {
+                  if (!window.confirm(`Supprimer « ${post.title} » ?\n\nCette action est irréversible. Google retirera le contenu de son index lors de sa prochaine exploration.`)) return;
+                  await deletePost(post.id, post._type);
+                }}
+                className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-destructive border border-destructive/30 hover:bg-destructive hover:text-white transition-colors disabled:opacity-50 focus:outline-none"
+              >
+                {deleting === post.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                Supprimer
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="bg-muted/40 border border-border/60 rounded-xl p-4 flex gap-3">
+        <Info className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          La suppression retire le contenu immédiatement de votre vitrine. Google le retirera de son index
+          lors de sa prochaine exploration (généralement 24–72 h). Pour accélérer, utilisez{' '}
+          <span className="font-medium text-foreground">Google Search Console → Suppressions d'URL</span>.
+        </p>
+      </div>
+    </div>
+  );
+}
 
 // ── Tab: Rendez-vous (dealer admin) ──────────────────────────────────────────
 function DealerRendezVous({ dealerId, sellerId }: { dealerId: number; sellerId?: number }) {
@@ -8538,6 +8646,11 @@ export default function DealerDashboardPage() {
                 </p>
               </div>
             </div>
+          )}
+
+          {/* ── CONTENT MANAGEMENT ── */}
+          {section === 'content' && hasDealer && (
+            <ContentSection dealerId={dealerId!} dealer={d} />
           )}
 
           {/* ── SEO ── */}
