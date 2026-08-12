@@ -2887,9 +2887,6 @@ export default function DealerPage() {
                             {total > 1 && <p className="text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-wide truncate">{loc.name}</p>}
                             {loc.address && <p className="text-sm font-semibold text-foreground leading-snug">{loc.address}</p>}
                             {loc.city   && <p className="text-sm text-muted-foreground">{loc.city}</p>}
-                            {loc.phone && loc.phone !== d.phone && (
-                              <a href={`tel:${loc.phone}`} className="text-xs text-primary hover:underline">{loc.phone}</a>
-                            )}
                           </div>
                           {total > 1 && (
                             <button type="button" onClick={next} aria-label="Localisation suivante"
