@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import { useLocation } from 'wouter';
 import {
@@ -15,17 +16,18 @@ import {
   useGetSiteSetting,
   useGetListingFees,
   useAdminUpdateListingFees,
+  customFetch,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import {
-  Shield, Flag, Ban, CheckCircle, XCircle, User, AlertTriangle,
+  Shield, Flag, Ban, CheckCircle, XCircle, User, AlertTriangle, ShieldAlert,
   Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush, Building2, Wrench, MapPin, Handshake, Power, DollarSign, FileText, Send,
 } from 'lucide-react';
 
 type ReportStatus = 'pending' | 'reviewed' | 'dismissed';
-type AdminTab = 'boosts' | 'reports' | 'appearance' | 'dealers' | 'services' | 'conciergerie' | 'users';
+type AdminTab = 'boosts' | 'reports' | 'appearance' | 'dealers' | 'services' | 'conciergerie' | 'users' | 'verification';
 
 const PROVIDER_LABELS: Record<string, string> = {
   wave:         'Wave',
@@ -764,6 +766,108 @@ function BoostsPanel() {
 }
 
 // ── Reports tab ───────────────────────────────────────────────────────────────
+// ── Verification review tab ───────────────────────────────────────────────────
+function VerificationReviewPanel() {
+  const { toast } = useToast();
+  const [filterCg, setFilterCg] = useState(false);
+
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: ['admin-pending-review', filterCg],
+    queryFn: () => customFetch<{ items: any[] }>(
+      `/api/admin/users/pending-review${filterCg ? '?reason=carte_grise_unreadable' : ''}`
+    ),
+  });
+  const users: any[] = data?.items ?? [];
+
+  const handleResubmit = async (userId: number) => {
+    try {
+      await customFetch(`/api/admin/users/${userId}/request-resubmit`, { method: 'POST' } as any);
+      toast({ title: 'Demande envoyée au vendeur' });
+    } catch {
+      toast({ title: 'Erreur lors de l\'envoi', variant: 'destructive' });
+    }
+  };
+
+  const handleClear = async (userId: number) => {
+    try {
+      await customFetch(`/api/admin/users/${userId}/clear-review`, { method: 'POST' } as any);
+      toast({ title: 'Marqué comme résolu' });
+      refetch();
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Filter bar */}
+      <div className="flex gap-3 flex-wrap items-center">
+        <p className="text-sm text-muted-foreground flex-1">
+          {isLoading ? 'Chargement…' : `${users.length} vérification${users.length !== 1 ? 's' : ''} en attente de révision`}
+        </p>
+        <button
+          onClick={() => setFilterCg(v => !v)}
+          className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors flex items-center gap-1.5 ${
+            filterCg ? 'bg-orange-100 text-orange-700' : 'bg-muted text-muted-foreground hover:bg-muted/80'
+          }`}
+        >
+          <AlertTriangle className="w-3.5 h-3.5" />
+          Carte grise illisible seulement
+        </button>
+      </div>
+
+      {!isLoading && users.length === 0 ? (
+        <div className="text-center py-16 text-muted-foreground">
+          <ShieldAlert className="w-10 h-10 mx-auto mb-3 opacity-30" />
+          <p>Aucune vérification en attente de révision.</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {users.map((u: any) => {
+            const isCg = (u.verificationReviewReason ?? '').includes('carte_grise_unreadable');
+            const reasons = (u.verificationReviewReason ?? '').split('\n').filter(Boolean);
+            return (
+              <div key={u.id} className={`bg-card rounded-xl border p-4 flex flex-col sm:flex-row sm:items-start gap-4 ${isCg ? 'border-orange-200 bg-orange-50/30' : ''}`}>
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-semibold text-sm">{u.name ?? <span className="text-muted-foreground italic">Sans nom</span>}</span>
+                    {isCg && (
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 flex items-center gap-1">
+                        <AlertTriangle className="w-3 h-3" />Carte grise illisible
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground font-mono">{u.phone}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Inscrit le {new Date(u.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                  </p>
+                  {reasons.length > 0 && (
+                    <div className="space-y-0.5 mt-1">
+                      {reasons.map((r: string, i: number) => (
+                        <p key={i} className="text-xs text-amber-700 bg-amber-50 rounded px-2 py-0.5 font-mono break-all">{r}</p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
+                  {isCg && (
+                    <Button size="sm" variant="outline" className="gap-1.5 text-blue-600 border-blue-200 hover:bg-blue-50" onClick={() => handleResubmit(u.id)}>
+                      <Send className="w-3.5 h-3.5" />Demander resoumission
+                    </Button>
+                  )}
+                  <Button size="sm" variant="outline" className="gap-1.5 text-green-600 border-green-200 hover:bg-green-50" onClick={() => handleClear(u.id)}>
+                    <CheckCircle className="w-3.5 h-3.5" />Résolu
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Users tab ─────────────────────────────────────────────────────────────────
 function UsersPanel() {
   const { toast } = useToast();
@@ -2022,6 +2126,16 @@ export default function AdminPage() {
         >
           <User className="w-4 h-4" />Utilisateurs
         </button>
+        <button
+          onClick={() => setTab('verification')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
+            tab === 'verification'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <ShieldAlert className="w-4 h-4" />Vérification
+        </button>
       </div>
 
       {tab === 'boosts'       && <BoostsPanel />}
@@ -2031,6 +2145,7 @@ export default function AdminPage() {
       {tab === 'services'     && <ServicesPanel />}
       {tab === 'conciergerie' && <ConciergeriePanel />}
       {tab === 'users'        && <UsersPanel />}
+      {tab === 'verification' && <VerificationReviewPanel />}
     </div>
   );
 }

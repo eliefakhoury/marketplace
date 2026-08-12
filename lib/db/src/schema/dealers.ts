@@ -34,6 +34,7 @@ export const dealersTable = pgTable("dealers", {
   isFeatured:        boolean("is_featured").notNull().default(false),
   notifyNewListings: boolean("notify_new_listings").notNull().default(true),
   notifyRadiusKm:    integer("notify_radius_km"),
+  slug:              text("slug").unique(),
   createdAt:         timestamp("created_at").notNull().defaultNow(),
 }, (t) => [
   index("idx_dealers_user_id").on(t.userId),

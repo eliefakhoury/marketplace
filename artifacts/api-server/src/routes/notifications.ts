@@ -4,27 +4,9 @@ import { db, notificationsTable, usersTable } from "@workspace/db";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 
 // ── Notification preference types ────────────────────────────────────────────
-export interface NotificationPrefs {
-  listing_expiry: boolean;   // Warning when listing is about to expire
-  boost_expiry: boolean;     // Warning when boost expires in ~24 h
-  messages: boolean;         // New conversation messages
-  offers: boolean;           // New dealer offers received
-  availability: boolean;     // Availability alerts on watched listings
-}
-
-const DEFAULT_PREFS: NotificationPrefs = {
-  listing_expiry: true,
-  boost_expiry: true,
-  messages: true,
-  offers: true,
-  availability: true,
-};
-
-export function parseNotifPrefs(raw: string | null | undefined): NotificationPrefs {
-  if (!raw) return { ...DEFAULT_PREFS };
-  try { return { ...DEFAULT_PREFS, ...JSON.parse(raw) }; }
-  catch { return { ...DEFAULT_PREFS }; }
-}
+// Re-exported from lib so background jobs can import without circular deps.
+export type { NotificationPrefs } from "../lib/notificationPrefs";
+export { parseNotifPrefs } from "../lib/notificationPrefs";
 
 const router: IRouter = Router();
 

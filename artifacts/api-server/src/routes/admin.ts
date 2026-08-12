@@ -184,6 +184,25 @@ router.get("/admin/users", requireAdmin, async (req, res): Promise<void> => {
   res.json({ items: users, total: Number(cnt), page, limit });
 });
 
+// GET /admin/users/pending-review — MUST come before /:userId to avoid param clash
+router.get("/admin/users/pending-review", requireAdmin, async (req, res): Promise<void> => {
+  const reason = req.query.reason as string | undefined; // e.g. 'carte_grise_unreadable'
+
+  const where = and(
+    eq(usersTable.verificationPendingReview, true),
+    reason ? ilike(usersTable.verificationReviewReason, `%${reason}%`) : undefined,
+  );
+
+  const users = await db
+    .select()
+    .from(usersTable)
+    .where(where)
+    .orderBy(desc(usersTable.createdAt))
+    .limit(200);
+
+  res.json({ items: users, total: users.length });
+});
+
 // PATCH /admin/users/:id
 router.patch("/admin/users/:userId", requireAdmin, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.userId) ? req.params.userId[0] : req.params.userId;
@@ -202,6 +221,43 @@ router.patch("/admin/users/:userId", requireAdmin, async (req, res): Promise<voi
   if (!updated) { res.status(404).json({ error: "User not found" }); return; }
 
   res.json(updated);
+});
+
+// POST /admin/users/:userId/request-resubmit — send push asking user to re-upload their carte grise
+router.post("/admin/users/:userId/request-resubmit", requireAdmin, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.userId) ? req.params.userId[0] : req.params.userId;
+  const userId = parseInt(raw, 10);
+  if (isNaN(userId)) { res.status(400).json({ error: "Invalid userId" }); return; }
+
+  await createNotification(
+    userId,
+    "system",
+    "Action requise — Vérification",
+    "Votre photo de carte grise n'a pas pu être lue automatiquement. Veuillez soumettre une photo plus nette depuis vos paramètres.",
+  );
+  await sendPushToUser(userId, {
+    title: "Action requise — Vérification",
+    body: "Votre photo de carte grise est illisible. Veuillez en soumettre une plus nette depuis Paramètres.",
+    data: { screen: "Account" },
+  }).catch(() => {});
+
+  res.json({ ok: true });
+});
+
+// POST /admin/users/:userId/clear-review — mark verification review as resolved
+router.post("/admin/users/:userId/clear-review", requireAdmin, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.userId) ? req.params.userId[0] : req.params.userId;
+  const userId = parseInt(raw, 10);
+  if (isNaN(userId)) { res.status(400).json({ error: "Invalid userId" }); return; }
+
+  const [result] = await db
+    .update(usersTable)
+    .set({ verificationPendingReview: false, verificationReviewReason: null })
+    .where(eq(usersTable.id, userId))
+    .returning();
+  if (!result) { res.status(404).json({ error: "User not found" }); return; }
+
+  res.json(result);
 });
 
 // GET /admin/dealers

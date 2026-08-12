@@ -18,7 +18,7 @@ export default function DealerCard({ dealer }: DealerCardProps) {
   const count      = dealer.listingsCount ?? dealer.totalListings;
 
   return (
-    <Link href={`/dealers/${dealer.id}`}>
+    <Link href={`/dealers/${(dealer as any).slug ?? dealer.id}`}>
       <div className="group bg-card rounded-2xl border border-border overflow-hidden hover:shadow-xl transition-all duration-300 hover:-translate-y-0.5 cursor-pointer h-full flex flex-col">
 
         {/* ── Cover banner ── */}

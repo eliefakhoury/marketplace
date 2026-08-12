@@ -44,7 +44,15 @@ const TAB_LABELS: Record<Tab, string> = {
 
 export default function DealerProfilePage() {
   const { id } = useParams<{ id: string }>();
-  const dealerId = Number(id);
+  // Support slug-based URLs: if id is not a pure integer, resolve via API first
+  const numericId = Number(id);
+  const isSlug = isNaN(numericId) || String(numericId) !== id;
+  const { data: slugDealer } = useQuery({
+    queryKey: ['dealer-by-slug', id],
+    queryFn: () => customFetch<any>(`/api/dealers/${id}`),
+    enabled: isSlug,
+  });
+  const dealerId = isSlug ? (slugDealer?.id ?? 0) : numericId;
   const { user } = useAuth();
   const startConversation = useStartConversation();
   const [tab, setTab] = useState<Tab>('annonces');

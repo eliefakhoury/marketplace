@@ -11,6 +11,7 @@ import { db, listingsTable, usersTable, siteSettingsTable } from "@workspace/db"
 import { sendWhatsAppMessage } from "./twilio";
 import { sendPushToUser } from "./pushNotifications";
 import { logger } from "./logger";
+import { parseNotifPrefs } from "./notificationPrefs";
 import { ObjectStorageService } from "./objectStorage";
 
 const objectStorage = new ObjectStorageService();
@@ -44,7 +45,7 @@ async function runExpiryCheck(): Promise<void> {
 
     // ── 0. Expire boosts whose featuredUntil has passed ──────────────────
     const expiredBoosts = await db
-      .select({ id: listingsTable.id, title: listingsTable.title, userId: listingsTable.userId, phone: usersTable.phone })
+      .select({ id: listingsTable.id, title: listingsTable.title, userId: listingsTable.userId, phone: usersTable.phone, notificationPrefs: usersTable.notificationPrefs })
       .from(listingsTable)
       .innerJoin(usersTable, eq(listingsTable.userId, usersTable.id))
       .where(and(
@@ -69,13 +70,15 @@ async function runExpiryCheck(): Promise<void> {
           logger.warn({ err, listingId: listing.id }, "Failed to send boost-expiry WhatsApp"),
         );
 
-        await sendPushToUser(listing.userId, {
-          title: "Boost expiré",
-          body: `La mise en avant de "${listing.title}" a pris fin. Boostez-la à nouveau pour plus de visibilité.`,
-          data: { screen: "Account", listingId: listing.id, action: "boost" },
-        }).catch((err) =>
-          logger.warn({ err, listingId: listing.id }, "Failed to send boost-expiry push"),
-        );
+        if (parseNotifPrefs(listing.notificationPrefs).boost_expiry) {
+          await sendPushToUser(listing.userId, {
+            title: "Boost expiré",
+            body: `La mise en avant de "${listing.title}" a pris fin. Boostez-la à nouveau pour plus de visibilité.`,
+            data: { screen: "Account", listingId: listing.id, action: "boost" },
+          }).catch((err) =>
+            logger.warn({ err, listingId: listing.id }, "Failed to send boost-expiry push"),
+          );
+        }
       }
     }
 
@@ -86,7 +89,7 @@ async function runExpiryCheck(): Promise<void> {
     const boostWarnTo   = new Date(now.getTime() + 24 * 60 * 60 * 1000);
 
     const boostExpiringSoon = await db
-      .select({ id: listingsTable.id, title: listingsTable.title, userId: listingsTable.userId, phone: usersTable.phone, featuredUntil: listingsTable.featuredUntil })
+      .select({ id: listingsTable.id, title: listingsTable.title, userId: listingsTable.userId, phone: usersTable.phone, featuredUntil: listingsTable.featuredUntil, notificationPrefs: usersTable.notificationPrefs })
       .from(listingsTable)
       .innerJoin(usersTable, eq(listingsTable.userId, usersTable.id))
       .where(and(
@@ -113,19 +116,21 @@ async function runExpiryCheck(): Promise<void> {
           logger.warn({ err, listingId: listing.id }, "Failed to send boost-warning WhatsApp"),
         );
 
-        await sendPushToUser(listing.userId, {
-          title: "⏰ Boost expire bientôt",
-          body: `"${listing.title}" — votre mise en avant expire dans ~${hoursLeft}h. Renouvelez-la maintenant.`,
-          data: { screen: "Account", listingId: listing.id, action: "boost" },
-        }).catch((err) =>
-          logger.warn({ err, listingId: listing.id }, "Failed to send boost-warning push"),
-        );
+        if (parseNotifPrefs(listing.notificationPrefs).boost_expiry) {
+          await sendPushToUser(listing.userId, {
+            title: "⏰ Boost expire bientôt",
+            body: `"${listing.title}" — votre mise en avant expire dans ~${hoursLeft}h. Renouvelez-la maintenant.`,
+            data: { screen: "Account", listingId: listing.id, action: "boost" },
+          }).catch((err) =>
+            logger.warn({ err, listingId: listing.id }, "Failed to send boost-warning push"),
+          );
+        }
       }
     }
 
     // ── 1. Expire listings whose time has passed ──────────────────────────
     const expired = await db
-      .select({ id: listingsTable.id, title: listingsTable.title, userId: listingsTable.userId, phone: usersTable.phone })
+      .select({ id: listingsTable.id, title: listingsTable.title, userId: listingsTable.userId, phone: usersTable.phone, notificationPrefs: usersTable.notificationPrefs })
       .from(listingsTable)
       .innerJoin(usersTable, eq(listingsTable.userId, usersTable.id))
       .where(and(
@@ -150,14 +155,16 @@ async function runExpiryCheck(): Promise<void> {
           logger.warn({ err, listingId: listing.id }, "Failed to send expiry WhatsApp"),
         );
 
-        await sendPushToUser(listing.userId, {
-          title: "Annonce expirée",
-          body: `Votre annonce "${listing.title}" n'est plus visible. Renouvelez-la maintenant.`,
-          data: { screen: "Account", listingId: listing.id, action: "renew" },
-          badge: 1,
-        }).catch((err) =>
-          logger.warn({ err, listingId: listing.id }, "Failed to send expiry push"),
-        );
+        if (parseNotifPrefs(listing.notificationPrefs).listing_expiry) {
+          await sendPushToUser(listing.userId, {
+            title: "Annonce expirée",
+            body: `Votre annonce "${listing.title}" n'est plus visible. Renouvelez-la maintenant.`,
+            data: { screen: "Account", listingId: listing.id, action: "renew" },
+            badge: 1,
+          }).catch((err) =>
+            logger.warn({ err, listingId: listing.id }, "Failed to send expiry push"),
+          );
+        }
       }
     }
 
@@ -165,7 +172,7 @@ async function runExpiryCheck(): Promise<void> {
     const warningCutoff = new Date(now.getTime() + WARNING_DAYS * 24 * 60 * 60 * 1000);
 
     const expiringSoon = await db
-      .select({ id: listingsTable.id, title: listingsTable.title, userId: listingsTable.userId, phone: usersTable.phone, expiresAt: listingsTable.expiresAt })
+      .select({ id: listingsTable.id, title: listingsTable.title, userId: listingsTable.userId, phone: usersTable.phone, expiresAt: listingsTable.expiresAt, notificationPrefs: usersTable.notificationPrefs })
       .from(listingsTable)
       .innerJoin(usersTable, eq(listingsTable.userId, usersTable.id))
       .where(and(
@@ -193,13 +200,15 @@ async function runExpiryCheck(): Promise<void> {
           logger.warn({ err, listingId: listing.id }, "Failed to send warning WhatsApp"),
         );
 
-        await sendPushToUser(listing.userId, {
-          title: `Annonce expire ${dayWord}`,
-          body: `"${listing.title}" — pensez à la renouveler avant qu'elle disparaisse.`,
-          data: { screen: "Account", listingId: listing.id, action: "renew" },
-        }).catch((err) =>
-          logger.warn({ err, listingId: listing.id }, "Failed to send warning push"),
-        );
+        if (parseNotifPrefs(listing.notificationPrefs).listing_expiry) {
+          await sendPushToUser(listing.userId, {
+            title: `Annonce expire ${dayWord}`,
+            body: `"${listing.title}" — pensez à la renouveler avant qu'elle disparaisse.`,
+            data: { screen: "Account", listingId: listing.id, action: "renew" },
+          }).catch((err) =>
+            logger.warn({ err, listingId: listing.id }, "Failed to send warning push"),
+          );
+        }
 
         // Mark warning sent so we don't repeat it every hour
         await db.update(listingsTable)

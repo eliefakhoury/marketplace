@@ -12,6 +12,7 @@ import { sendWhatsAppMessage } from "./twilio";
 import { sendPushToUser } from "./pushNotifications";
 import { sendWebPushToUser } from "./webPush";
 import { logger } from "./logger";
+import { parseNotifPrefs } from "./notificationPrefs";
 
 const CHECK_INTERVAL_MS  = 60 * 60 * 1000; // run every hour
 const LIVE_THRESHOLD_DAYS = 7;              // days live before first check
@@ -31,6 +32,7 @@ async function runAvailabilityCheck(): Promise<void> {
         title: listingsTable.title,
         userId: listingsTable.userId,
         phone: usersTable.phone,
+        notificationPrefs: usersTable.notificationPrefs,
       })
       .from(listingsTable)
       .innerJoin(usersTable, eq(listingsTable.userId, usersTable.id))
@@ -82,11 +84,16 @@ async function runAvailabilityCheck(): Promise<void> {
         `Le véhicule est-il toujours disponible ?\n\n` +
         `➡️ Connectez-vous sur AutoMoto pour confirmer ou retirer l'annonce.`;
 
+      const wantsPush = parseNotifPrefs(listing.notificationPrefs).availability;
       await Promise.all([
-        sendPushToUser(listing.userId, { ...pushPayload, data: { url: "/account" }, badge: 1 })
-          .catch(err => logger.warn({ err, listingId: listing.id }, "expo push failed (availability check)")),
-        sendWebPushToUser(listing.userId, pushPayload)
-          .catch(err => logger.warn({ err, listingId: listing.id }, "web push failed (availability check)")),
+        wantsPush
+          ? sendPushToUser(listing.userId, { ...pushPayload, data: { url: "/account" }, badge: 1 })
+              .catch(err => logger.warn({ err, listingId: listing.id }, "expo push failed (availability check)"))
+          : Promise.resolve(),
+        wantsPush
+          ? sendWebPushToUser(listing.userId, pushPayload)
+              .catch(err => logger.warn({ err, listingId: listing.id }, "web push failed (availability check)"))
+          : Promise.resolve(),
         sendWhatsAppMessage(listing.phone, whatsappMsg)
           .catch(err => logger.warn({ err, listingId: listing.id }, "whatsapp failed (availability check)")),
       ]);

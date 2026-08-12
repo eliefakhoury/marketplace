@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, desc, count, avg, sum, inArray } from "drizzle-orm";
+import { eq, and, ne, desc, count, avg, sum, inArray } from "drizzle-orm";
 import { db, dealersTable, listingsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
@@ -33,6 +33,31 @@ async function formatDealerFull(dealer: typeof dealersTable.$inferSelect) {
     getDealerRating(dealer.id),
   ]);
   return formatDealer(dealer, total, rating);
+}
+
+// ── Slug helpers ─────────────────────────────────────────────────────────────
+
+function slugify(str: string): string {
+  return str
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")  // strip accents
+    .replace(/[^a-z0-9]+/g, "-")      // non-alnum → dash
+    .replace(/^-+|-+$/g, "");          // trim leading/trailing dashes
+}
+
+async function generateUniqueSlug(name: string, city?: string | null, excludeId?: number): Promise<string> {
+  const base = slugify([name, city].filter(Boolean).join("-")) || `dealer-${Date.now()}`;
+  let candidate = base;
+  let n = 2;
+  for (;;) {
+    const where = excludeId
+      ? and(eq(dealersTable.slug, candidate), ne(dealersTable.id, excludeId))
+      : eq(dealersTable.slug, candidate);
+    const [existing] = await db.select({ id: dealersTable.id }).from(dealersTable).where(where).limit(1);
+    if (!existing) return candidate;
+    candidate = `${base}-${n++}`;
+  }
 }
 
 // GET /dealers/featured — MUST come before /:id
@@ -119,17 +144,21 @@ router.post("/dealers", requireAuth, async (req, res): Promise<void> => {
   const existing = await db.select().from(dealersTable).where(eq(dealersTable.userId, user.id)).limit(1);
   if (existing.length > 0) { res.status(409).json({ error: "You already have a dealership registered" }); return; }
 
-  const [dealer] = await db.insert(dealersTable).values({ userId: user.id, ...parsed.data }).returning();
+  const slug = await generateUniqueSlug(parsed.data.name, (parsed.data as any).city);
+  const [dealer] = await db.insert(dealersTable).values({ userId: user.id, ...parsed.data, slug }).returning();
   res.status(201).json(formatDealer(dealer, 0));
 });
 
-// GET /dealers/:id
+// GET /dealers/:id  — accepts either a numeric id or a human-readable slug
 router.get("/dealers/:dealerId", async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
-  const dealerId = parseInt(raw, 10);
-  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+  const numId = parseInt(raw, 10);
+  // Pure integer → lookup by id; anything else → lookup by slug
+  const where = (!isNaN(numId) && String(numId) === raw)
+    ? eq(dealersTable.id, numId)
+    : eq(dealersTable.slug, raw);
 
-  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  const [dealer] = await db.select().from(dealersTable).where(where).limit(1);
   if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
 
   res.json(await formatDealerFull(dealer));
