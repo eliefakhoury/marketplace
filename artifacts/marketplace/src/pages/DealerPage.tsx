@@ -933,17 +933,13 @@ export default function DealerPage() {
   const brandCta: string | null = (disp as any).buttonColor || (d as any).ctaColor || brandSecondary;
 
   // Alternating bottom-section backgrounds — fixed display order: horaires → avis → contenus
-  // idx=0 (first active) → brand color so it contrasts the white "Pourquoi nous choisir" band above it
+  // Even index → muted gray, odd index → white background
   const _activeBottom = (['horaires', 'avis', 'contenus'] as const).filter(k => tabBottomSecs.includes(k));
-  const _bottomSectionProps = (key: 'horaires' | 'avis' | 'contenus'): { cls: string; style?: React.CSSProperties } => {
+  const _bottomSectionProps = (key: 'horaires' | 'avis' | 'contenus'): { cls: string } => {
     const idx = _activeBottom.indexOf(key);
     const base = 'w-full border-t border-border/40 py-12';
-    if (idx < 0 || idx % 2 === 1) return { cls: `${base} bg-background` };  // odd → plain white
-    if (brandPrimary) {
-      const dark = _hexBrightness(brandPrimary) < 160;
-      return { cls: base, style: { backgroundColor: brandPrimary, color: dark ? '#fff' : '#111' } };
-    }
-    return { cls: `${base} bg-muted/40` };  // no brand color → muted
+    if (idx < 0 || idx % 2 === 1) return { cls: `${base} bg-background` };
+    return { cls: `${base} bg-muted/40` };
   };
 
   // ── Global heading alignment helpers (default: h2 = center, h3/h4 = left) ──
@@ -2654,7 +2650,7 @@ export default function DealerPage() {
 
       {/* ── Horaires & Contact — split map / details card ── */}
       {tabBottomSecs.includes('horaires') && ((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours)) && (
-        <div className={_bottomSectionProps('horaires').cls} style={_bottomSectionProps('horaires').style}>
+        <div className={_bottomSectionProps('horaires').cls}>
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
             <h2 className={`text-lg font-bold mb-6 ${h2AlignCls} uppercase tracking-wide`}>
               Horaires & Contact
@@ -2756,7 +2752,7 @@ export default function DealerPage() {
       )}
 
       {tabBottomSecs.includes('avis') && (reviewsData as any)?.items?.length > 0 && (
-        <div className={_bottomSectionProps('avis').cls} style={_bottomSectionProps('avis').style}>
+        <div className={_bottomSectionProps('avis').cls}>
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
             <h2 className={`text-lg mb-2 ${h2AlignCls} tracking-wide`}>
               Avis clients
@@ -2827,7 +2823,7 @@ export default function DealerPage() {
         };
 
         return (
-          <div className={_bottomSectionProps('contenus').cls.replace('py-12', 'py-10')} style={_bottomSectionProps('contenus').style}>
+          <div className={_bottomSectionProps('contenus').cls.replace('py-12', 'py-10')}>
             <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
               <div className="bg-card border border-border rounded-3xl overflow-hidden shadow-sm">
                 <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-border">
