@@ -2851,7 +2851,7 @@ function PageSeoEditor({ dealerId, tab, displayOptions, pageLabel, dealerName, d
       <button type="button" onClick={() => setOpen(v => !v)}
         className="flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors w-full focus:outline-none">
         <Search className="w-3.5 h-3.5 flex-shrink-0" />
-        SEO de cette page
+        SEO — Page <span className="text-foreground font-bold">{pageLabel}</span>
         <span className={`ml-1 text-[10px] font-medium ${statusText}`}>{statusLabel}</span>
         <span className={`w-2 h-2 rounded-full flex-shrink-0 ${dotColor} transition-colors`} />
         <ChevronDown className={`w-3.5 h-3.5 ml-auto flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
