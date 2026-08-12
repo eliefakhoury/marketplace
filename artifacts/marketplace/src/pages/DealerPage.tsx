@@ -760,6 +760,7 @@ export default function DealerPage() {
   const [annoncesPage, setAnnoncesPage] = useState(0);
   const [blogPage,     setBlogPage]     = useState(0);
   const [guidePage,    setGuidePage]    = useState(0);
+  const [contenusPage, setContenusPage] = useState(0);
   // Reset to page 0 whenever any filter changes
   useEffect(() => { setVehPage(0); }, [vehMake, vehType, vehEngine, vehYear, vehMaxPrice]);
   // Reset annonces page when switching tabs
@@ -3023,12 +3024,16 @@ export default function DealerPage() {
         const guidePosts: any[] = (() => { try { const r = disp.guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
         const recentBlogs  = [...blogPosts ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 1);
         const recentGuides = [...guidePosts].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 1);
-        // Up to 3 most recent across both types for the 3-column grid
-        const recentAll = [
+        // All posts across both types, sorted by date
+        const allContenus = [
           ...blogPosts.map((p: any)  => ({ ...p, _kind: 'blog'  as const })),
           ...guidePosts.map((p: any) => ({ ...p, _kind: 'guide' as const })),
-        ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 3);
-        if (recentBlogs.length === 0 && recentGuides.length === 0) return null;
+        ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        const PAGE_SIZE = 3;
+        const totalContenusPages = Math.ceil(allContenus.length / PAGE_SIZE);
+        const safeCPage = Math.min(contenusPage, Math.max(0, totalContenusPages - 1));
+        const pageContenus = allContenus.slice(safeCPage * PAGE_SIZE, (safeCPage + 1) * PAGE_SIZE);
+        if (allContenus.length === 0) return null;
 
         const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
 
@@ -3074,14 +3079,13 @@ export default function DealerPage() {
 
               {/* 3-column card grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {recentAll.map((post: any) => {
+                {pageContenus.map((post: any) => {
                   const isBlog = post._kind === 'blog';
                   const Icon   = isBlog ? FileText : BookOpen;
                   return (
                     <button key={post.id} type="button"
                       onClick={() => { setTab(post._kind); setSelectedPostId(post.id); }}
                       className="group flex flex-col bg-card border border-border rounded-3xl overflow-hidden shadow-sm hover:shadow-md hover:border-accent/30 transition-all text-left focus:outline-none w-full">
-                      {/* Cover — taller */}
                       {post.coverImage ? (
                         <div className="overflow-hidden flex-shrink-0">
                           <img src={post.coverImage} alt="" className="w-full h-64 object-cover group-hover:scale-[1.02] transition-transform duration-300" />
@@ -3091,9 +3095,7 @@ export default function DealerPage() {
                           <Icon className="w-10 h-10 text-muted-foreground/20" />
                         </div>
                       )}
-                      {/* Body */}
                       <div className="flex flex-col flex-1 px-5 pt-4 pb-5 gap-2">
-                        {/* Type badge + date */}
                         <div className="flex items-center gap-2">
                           <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${icoH2Cls}`} style={_icoColorSt}>
                             <Icon className="w-2.5 h-2.5" />
@@ -3108,6 +3110,36 @@ export default function DealerPage() {
                   );
                 })}
               </div>
+
+              {/* Pagination arrows */}
+              {totalContenusPages > 1 && (
+                <div className="flex items-center justify-center gap-3 mt-7">
+                  <button
+                    type="button"
+                    disabled={safeCPage === 0}
+                    onClick={() => setContenusPage(safeCPage - 1)}
+                    className="w-10 h-10 rounded-full border border-border bg-card flex items-center justify-center text-foreground hover:bg-muted hover:border-accent/40 disabled:opacity-30 disabled:cursor-not-allowed transition-all focus:outline-none"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {Array.from({ length: totalContenusPages }, (_, i) => (
+                      <button key={i} type="button"
+                        onClick={() => setContenusPage(i)}
+                        className={`transition-all focus:outline-none rounded-full ${safeCPage === i ? 'w-6 h-2.5 bg-accent' : 'w-2.5 h-2.5 bg-border hover:bg-accent/50'}`}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={safeCPage >= totalContenusPages - 1}
+                    onClick={() => setContenusPage(safeCPage + 1)}
+                    className="w-10 h-10 rounded-full border border-border bg-card flex items-center justify-center text-foreground hover:bg-muted hover:border-accent/40 disabled:opacity-30 disabled:cursor-not-allowed transition-all focus:outline-none"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         );
