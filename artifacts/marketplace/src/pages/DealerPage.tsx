@@ -11,7 +11,7 @@ import {
   AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2,
   FileText, Car, Info, Clock, ChevronLeft, ChevronRight, Star, Send, Loader2, ExternalLink,
   ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap, CalendarCheck, CalendarDays, Play, BookOpen,
-  LayoutGrid, SlidersHorizontal, X, MessageCircle, Eye, Link2, Check,
+  LayoutGrid, SlidersHorizontal, X, MessageCircle, Eye, Link2, Check, Building2,
 } from 'lucide-react';
 
 // ── Social platform definitions (shared with storefront footer) ───────────────
@@ -2382,6 +2382,86 @@ export default function DealerPage() {
                 </form>
               )}
             </div>
+
+            {/* ── Branch locations ── */}
+            {branches.length > 0 && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
+                    <Building2 className="w-3.5 h-3.5" />
+                  </div>
+                  <h3 className="font-bold text-base">Nos autres points de vente</h3>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {branches.map(b => {
+                    let hoursRows: { day: string; open: boolean; from: string; to: string }[] = [];
+                    try { if (b.openingHours) hoursRows = JSON.parse(b.openingHours); } catch {}
+                    return (
+                      <div key={b.id} className={`bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border${disp.contactCardShadow ? ' shadow-md' : ''}`}>
+                        {/* Header */}
+                        <div className="flex items-center gap-3 px-5 py-4">
+                          <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0" style={_icoColorSt}>
+                            <MapPin className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <p className="font-semibold text-foreground leading-tight">{b.name}</p>
+                            {b.city && <p className="text-xs text-muted-foreground">{b.city}</p>}
+                          </div>
+                        </div>
+                        {/* Address */}
+                        {b.address && (
+                          <div className="flex items-start gap-3 px-5 py-3">
+                            <MapPin className="w-3.5 h-3.5 text-muted-foreground mt-0.5 flex-shrink-0" />
+                            <p className="text-sm text-muted-foreground leading-snug">{b.address}{b.city ? `, ${b.city}` : ''}</p>
+                          </div>
+                        )}
+                        {/* Phone */}
+                        {b.phone && (
+                          <div className="flex items-center gap-3 px-5 py-3">
+                            <Phone className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+                            <a href={`tel:${b.phone}`} className="text-sm font-medium hover:underline"
+                              style={{ color: brandPrimary || undefined }}>
+                              {b.phone}
+                            </a>
+                          </div>
+                        )}
+                        {/* Opening hours */}
+                        {hoursRows.length > 0 && (
+                          <div className="px-5 py-3">
+                            <div className="flex items-center gap-2 mb-2">
+                              <Clock className="w-3.5 h-3.5 text-muted-foreground" />
+                              <p className="text-xs text-muted-foreground">Horaires</p>
+                            </div>
+                            <div className="grid grid-cols-1 gap-y-1 pl-5">
+                              {hoursRows.map(r => (
+                                <div key={r.day} className="flex items-center justify-between gap-2 text-xs">
+                                  <span className="font-medium text-foreground w-7">{r.day}</span>
+                                  {r.open
+                                    ? <span className="text-muted-foreground">{r.from} – {r.to}</span>
+                                    : <span className="text-muted-foreground italic">Fermé</span>}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {/* Google Maps link */}
+                        {(b.lat && b.lng) && (
+                          <div className="px-5 py-3">
+                            <a
+                              href={`https://www.google.com/maps?q=${b.lat},${b.lng}`}
+                              target="_blank" rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 text-xs font-medium hover:underline"
+                              style={{ color: brandPrimary || undefined }}>
+                              <MapPin className="w-3 h-3" />Voir sur la carte
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
