@@ -618,7 +618,7 @@ export default function DealerPage() {
   // Clear preview override once the real refetch lands (avoids stale preview in long sessions)
   useEffect(() => {
     setPreviewDisplayOptions(null);
-  }, [(d as any)?.displayOptions]);
+  }, [(dealer as any)?.displayOptions]);
   const { data: customPages = [] } = useQuery<any[]>({
     queryKey: ['dealerCustomPages', dealerId],
     queryFn: () => customFetch<any[]>(`/api/dealers/${dealerId}/pages`),
