@@ -3044,85 +3044,68 @@ export default function DealerPage() {
           color: (disp.globalTextColor as string | undefined) ?? undefined,
         };
 
+        const PostCard = ({ post, tabTarget, icon: Icon }: { post: any; tabTarget: 'blog' | 'guide'; icon: React.ElementType }) => (
+          <button type="button"
+            onClick={() => { setTab(tabTarget); setSelectedPostId(post.id); }}
+            className="group flex flex-col bg-card border border-border rounded-3xl overflow-hidden shadow-sm hover:shadow-md hover:border-accent/30 transition-all text-left focus:outline-none w-full">
+            {/* Cover */}
+            {post.coverImage ? (
+              <div className="overflow-hidden">
+                <img src={post.coverImage} alt="" className="w-full h-52 object-cover group-hover:scale-[1.02] transition-transform duration-300" />
+              </div>
+            ) : (
+              <div className="w-full h-52 bg-muted flex items-center justify-center">
+                <Icon className="w-10 h-10 text-muted-foreground/20" />
+              </div>
+            )}
+            {/* Body */}
+            <div className="flex flex-col flex-1 px-5 pt-4 pb-5 gap-1.5">
+              <p className="text-[10px] text-muted-foreground">{fmt(post.createdAt)}</p>
+              <p className="font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug" style={titleStyle}>{post.title}</p>
+              {post.intro && <p className="text-muted-foreground text-sm line-clamp-2 leading-relaxed" style={introStyle}>{post.intro}</p>}
+            </div>
+          </button>
+        );
+
         return (
           <div className={_bottomSectionProps('contenus').cls.replace('py-12', 'py-10')} style={_bottomSectionProps('contenus').style}>
             <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-              <div className="bg-card border border-border rounded-3xl overflow-hidden shadow-sm">
-                <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-border">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
 
-                  {/* LEFT — Guides */}
-                  {recentGuides.length > 0 && (
-                    <div className="flex flex-col">
-                      <div className="flex items-center justify-between px-5 pt-5 pb-3">
-                        <div className="flex items-center gap-2">
-                          <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
-                            <BookOpen className="w-3.5 h-3.5" />
-                          </div>
-                          <span className="font-bold uppercase tracking-widest" style={labelStyle}>Guides</span>
+                {/* Guides card */}
+                {recentGuides.length > 0 && (
+                  <div className="flex flex-col gap-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
+                          <BookOpen className="w-3.5 h-3.5" />
                         </div>
-                        <button type="button" onClick={() => setTab('guide')}
-                          className="text-xs font-medium text-accent hover:underline focus:outline-none">Voir tout →</button>
+                        <span className="font-bold uppercase tracking-widest text-sm" style={labelStyle}>Guides</span>
                       </div>
-                      <div className="divide-y divide-border/50 flex-1">
-                        {recentGuides.map((post: any) => (
-                          <button key={post.id} type="button"
-                            onClick={() => { setTab('guide'); setSelectedPostId(post.id); }}
-                            className="group w-full text-left focus:outline-none hover:bg-muted/30 transition-colors">
-                            {post.coverImage ? (
-                              <img src={post.coverImage} alt="" className="w-full h-56 object-cover" />
-                            ) : (
-                              <div className="w-full h-56 bg-muted flex items-center justify-center">
-                                <BookOpen className="w-8 h-8 text-muted-foreground/20" />
-                              </div>
-                            )}
-                            <div className="px-5 py-3">
-                              <p className="text-[9px] text-muted-foreground mb-0.5">{fmt(post.createdAt)}</p>
-                              <p className="font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug" style={titleStyle}>{post.title}</p>
-                              {post.intro && <p className="text-muted-foreground mt-1 line-clamp-1" style={introStyle}>{post.intro}</p>}
-                            </div>
-                          </button>
-                        ))}
-                      </div>
+                      <button type="button" onClick={() => setTab('guide')}
+                        className="text-xs font-medium text-accent hover:underline focus:outline-none">Voir tout →</button>
                     </div>
-                  )}
+                    <PostCard post={recentGuides[0]} tabTarget="guide" icon={BookOpen} />
+                  </div>
+                )}
 
-                  {/* RIGHT — Blog */}
-                  {recentBlogs.length > 0 && (
-                    <div className="flex flex-col">
-                      <div className="flex items-center justify-between px-5 pt-5 pb-3">
-                        <div className="flex items-center gap-2">
-                          <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
-                            <FileText className="w-3.5 h-3.5" />
-                          </div>
-                          <span className="font-bold uppercase tracking-widest" style={labelStyle}>Actualités</span>
+                {/* Blog card */}
+                {recentBlogs.length > 0 && (
+                  <div className="flex flex-col gap-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
+                          <FileText className="w-3.5 h-3.5" />
                         </div>
-                        <button type="button" onClick={() => setTab('blog')}
-                          className="text-xs font-medium text-accent hover:underline focus:outline-none">Voir tout →</button>
+                        <span className="font-bold uppercase tracking-widest text-sm" style={labelStyle}>Actualités</span>
                       </div>
-                      <div className="divide-y divide-border/50 flex-1">
-                        {recentBlogs.map((post: any) => (
-                          <button key={post.id} type="button"
-                            onClick={() => { setTab('blog'); setSelectedPostId(post.id); }}
-                            className="group w-full text-left focus:outline-none hover:bg-muted/30 transition-colors">
-                            {post.coverImage ? (
-                              <img src={post.coverImage} alt="" className="w-full h-56 object-cover" />
-                            ) : (
-                              <div className="w-full h-56 bg-muted flex items-center justify-center">
-                                <FileText className="w-8 h-8 text-muted-foreground/20" />
-                              </div>
-                            )}
-                            <div className="px-5 py-3">
-                              <p className="text-[10px] text-muted-foreground mb-0.5">{fmt(post.createdAt)}</p>
-                              <p className="font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug" style={titleStyle}>{post.title}</p>
-                              {post.intro && <p className="text-muted-foreground mt-1 line-clamp-1" style={introStyle}>{post.intro}</p>}
-                            </div>
-                          </button>
-                        ))}
-                      </div>
+                      <button type="button" onClick={() => setTab('blog')}
+                        className="text-xs font-medium text-accent hover:underline focus:outline-none">Voir tout →</button>
                     </div>
-                  )}
+                    <PostCard post={recentBlogs[0]} tabTarget="blog" icon={FileText} />
+                  </div>
+                )}
 
-                </div>
               </div>
             </div>
           </div>
