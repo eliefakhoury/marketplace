@@ -3530,6 +3530,8 @@ const SYSTEM_PAGES: { label: string; tab: string; desc: string; editSection: Sec
   { label: 'À propos',      tab: 'apropos',   desc: 'Présentation de votre concession.',                  editSection: null, inlineEdit: true },
   { label: 'Contact',  tab: 'contact',  desc: 'Coordonnées et formulaire de contact.',     editSection: null, inlineEdit: true },
   { label: 'Avis',     tab: 'avis',     desc: 'Avis clients laissés sur votre vitrine.',   editSection: null, inlineEdit: true },
+  { label: 'Blog',     tab: 'blog',     desc: 'Articles publiés sur votre vitrine.',          editSection: null, inlineEdit: true },
+  { label: 'Guide',    tab: 'guide',    desc: 'Guides et conseils pour vos acheteurs.',       editSection: null, inlineEdit: true },
 ];
 
 function slugify(s: string) {
@@ -4115,6 +4117,7 @@ function SortablePageWrapper({ id, children }: { id: string | number; children: 
   );
 }
 
+type Post          = { id: string; title: string; coverImage: string; body: string; createdAt: string };
 type FooterLink    = { id: string; label: string; url: string };
 type FooterSection = { id: string; title: string; links: FooterLink[] };
 
@@ -4387,6 +4390,30 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
       toast({ title: 'Footer mis à jour ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingFooter(false);
+  };
+
+  // ── Blog / Guide posts ──
+  const [blogPosts,  setBlogPosts]  = useState<Post[]>(() => { try { const r = currentDispOpts.blogPosts;  return Array.isArray(r) ? r : []; } catch { return []; } });
+  const [guidePosts, setGuidePosts] = useState<Post[]>(() => { try { const r = currentDispOpts.guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } });
+  const [addingPost,        setAddingPost]        = useState<'blog' | 'guide' | null>(null);
+  const [newPostTitle,      setNewPostTitle]       = useState('');
+  const [newPostImage,      setNewPostImage]       = useState('');
+  const [newPostBody,       setNewPostBody]        = useState('');
+  const [uploadingPostImg,  setUploadingPostImg]   = useState(false);
+  const [savingPosts,       setSavingPosts]        = useState<'blog' | 'guide' | null>(null);
+  const postImgRef = React.useRef<HTMLInputElement>(null);
+  const savePostList = async (type: 'blog' | 'guide', posts: Post[]) => {
+    const key = type === 'blog' ? 'blogPosts' : 'guidePosts';
+    setSavingPosts(type);
+    try {
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), [key]: posts });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
+      qc.setQueryData(['/api/dealers/my'], _upd);
+      qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      toast({ title: 'Enregistré ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingPosts(null);
   };
 
   const saveLayoutOptions = async (cols: ListingsColumns, mode: ListingsMode, rows: ListingsRows) => {
@@ -4717,7 +4744,13 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const savedSysOrder: string[] = (() => {
     try {
       const s = getDispOpts().systemPageOrder;
-      return Array.isArray(s) && s.length === SYSTEM_PAGES.length ? s : SYSTEM_PAGES.map(p => p.tab);
+      if (Array.isArray(s) && s.length > 0) {
+        const knownTabs = SYSTEM_PAGES.map(p => p.tab);
+        const filtered  = s.filter((t: string) => knownTabs.includes(t));
+        const missing   = knownTabs.filter(t => !filtered.includes(t));
+        return [...filtered, ...missing];
+      }
+      return SYSTEM_PAGES.map(p => p.tab);
     } catch { return SYSTEM_PAGES.map(p => p.tab); }
   })();
   const [sysOrder, setSysOrder] = useState<string[]>(savedSysOrder);
@@ -5919,6 +5952,186 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                 </div>
               )}
 
+              {/* ── Blog inline editor ── */}
+              {p.tab === 'blog' && editingSystem === 'blog' && (
+                <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-semibold">Articles publiés</p>
+                    {addingPost !== 'blog' && (
+                      <button type="button"
+                        onClick={() => { setAddingPost('blog'); setNewPostTitle(''); setNewPostImage(''); setNewPostBody(''); }}
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 focus:outline-none">
+                        <Plus className="w-3.5 h-3.5" />Nouvel article
+                      </button>
+                    )}
+                  </div>
+                  {addingPost === 'blog' && (
+                    <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nouvel article</p>
+                      <input ref={postImgRef} type="file" accept="image/*" className="hidden" onChange={async e => {
+                        const f = e.target.files?.[0]; e.target.value = '';
+                        if (!f) return;
+                        setUploadingPostImg(true);
+                        try { const url = await uploadImage(f, localStorage.getItem('automoto_token')); setNewPostImage(url); }
+                        catch { toast({ title: 'Erreur upload', variant: 'destructive' }); }
+                        setUploadingPostImg(false);
+                      }} />
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1.5">Image de couverture</p>
+                        {newPostImage ? (
+                          <div className="relative">
+                            <img src={newPostImage} alt="" className="w-full h-36 object-cover rounded-xl" />
+                            <button type="button" onClick={() => setNewPostImage('')}
+                              className="absolute top-2 right-2 w-6 h-6 bg-black/50 rounded-full flex items-center justify-center text-white hover:bg-black/70">
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button type="button" onClick={() => postImgRef.current?.click()} disabled={uploadingPostImg}
+                            className="flex items-center justify-center gap-2 w-full h-24 border-2 border-dashed border-border rounded-xl text-sm text-muted-foreground hover:border-accent/50 transition-colors">
+                            {uploadingPostImg ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Image className="w-4 h-4" />Ajouter une image</>}
+                          </button>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1.5">Titre</p>
+                        <Input value={newPostTitle} onChange={e => setNewPostTitle(e.target.value)} placeholder="Ex : Les meilleurs SUV de 2025" autoCapitalize="sentences" className="text-sm" />
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1.5">Contenu</p>
+                        <Textarea value={newPostBody} onChange={e => setNewPostBody(e.target.value)} placeholder="Rédigez votre article ici…" rows={4} className="text-sm" autoCapitalize="sentences" />
+                      </div>
+                      <div className="flex gap-2">
+                        <button type="button" disabled={!newPostTitle.trim() || savingPosts === 'blog'}
+                          onClick={async () => {
+                            const post: Post = { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, title: newPostTitle.trim(), coverImage: newPostImage, body: newPostBody.trim(), createdAt: new Date().toISOString() };
+                            const next = [post, ...blogPosts];
+                            setBlogPosts(next);
+                            await savePostList('blog', next);
+                            setAddingPost(null);
+                          }}
+                          className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                          {savingPosts === 'blog' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Publier
+                        </button>
+                        <button type="button" onClick={() => setAddingPost(null)} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
+                      </div>
+                    </div>
+                  )}
+                  {blogPosts.length === 0 && addingPost !== 'blog' ? (
+                    <p className="text-sm text-muted-foreground text-center py-6 border border-dashed border-border rounded-xl">Aucun article. Cliquez sur « Nouvel article » pour commencer.</p>
+                  ) : blogPosts.length > 0 ? (
+                    <div className="space-y-2">
+                      {blogPosts.map(post => (
+                        <div key={post.id} className="flex items-center gap-3 bg-card border border-border rounded-xl p-3">
+                          {post.coverImage && <img src={post.coverImage} alt="" className="w-14 h-10 object-cover rounded-lg flex-shrink-0" />}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold truncate">{post.title}</p>
+                            {post.body && <p className="text-xs text-muted-foreground truncate">{post.body.slice(0, 70)}</p>}
+                          </div>
+                          <button type="button" onClick={async () => {
+                            const next = blogPosts.filter(pp => pp.id !== post.id);
+                            setBlogPosts(next);
+                            await savePostList('blog', next);
+                          }} className="w-7 h-7 flex items-center justify-center text-muted-foreground hover:text-destructive rounded-lg flex-shrink-0 transition-colors">
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              )}
+
+              {/* ── Guide inline editor ── */}
+              {p.tab === 'guide' && editingSystem === 'guide' && (
+                <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-semibold">Guides publiés</p>
+                    {addingPost !== 'guide' && (
+                      <button type="button"
+                        onClick={() => { setAddingPost('guide'); setNewPostTitle(''); setNewPostImage(''); setNewPostBody(''); }}
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 focus:outline-none">
+                        <Plus className="w-3.5 h-3.5" />Nouveau guide
+                      </button>
+                    )}
+                  </div>
+                  {addingPost === 'guide' && (
+                    <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nouveau guide</p>
+                      <input ref={postImgRef} type="file" accept="image/*" className="hidden" onChange={async e => {
+                        const f = e.target.files?.[0]; e.target.value = '';
+                        if (!f) return;
+                        setUploadingPostImg(true);
+                        try { const url = await uploadImage(f, localStorage.getItem('automoto_token')); setNewPostImage(url); }
+                        catch { toast({ title: 'Erreur upload', variant: 'destructive' }); }
+                        setUploadingPostImg(false);
+                      }} />
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1.5">Image de couverture</p>
+                        {newPostImage ? (
+                          <div className="relative">
+                            <img src={newPostImage} alt="" className="w-full h-36 object-cover rounded-xl" />
+                            <button type="button" onClick={() => setNewPostImage('')}
+                              className="absolute top-2 right-2 w-6 h-6 bg-black/50 rounded-full flex items-center justify-center text-white hover:bg-black/70">
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button type="button" onClick={() => postImgRef.current?.click()} disabled={uploadingPostImg}
+                            className="flex items-center justify-center gap-2 w-full h-24 border-2 border-dashed border-border rounded-xl text-sm text-muted-foreground hover:border-accent/50 transition-colors">
+                            {uploadingPostImg ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Image className="w-4 h-4" />Ajouter une image</>}
+                          </button>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1.5">Titre</p>
+                        <Input value={newPostTitle} onChange={e => setNewPostTitle(e.target.value)} placeholder="Ex : Comment entretenir votre véhicule" autoCapitalize="sentences" className="text-sm" />
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1.5">Contenu</p>
+                        <Textarea value={newPostBody} onChange={e => setNewPostBody(e.target.value)} placeholder="Rédigez votre guide ici…" rows={4} className="text-sm" autoCapitalize="sentences" />
+                      </div>
+                      <div className="flex gap-2">
+                        <button type="button" disabled={!newPostTitle.trim() || savingPosts === 'guide'}
+                          onClick={async () => {
+                            const post: Post = { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, title: newPostTitle.trim(), coverImage: newPostImage, body: newPostBody.trim(), createdAt: new Date().toISOString() };
+                            const next = [post, ...guidePosts];
+                            setGuidePosts(next);
+                            await savePostList('guide', next);
+                            setAddingPost(null);
+                          }}
+                          className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                          {savingPosts === 'guide' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Publier
+                        </button>
+                        <button type="button" onClick={() => setAddingPost(null)} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
+                      </div>
+                    </div>
+                  )}
+                  {guidePosts.length === 0 && addingPost !== 'guide' ? (
+                    <p className="text-sm text-muted-foreground text-center py-6 border border-dashed border-border rounded-xl">Aucun guide. Cliquez sur « Nouveau guide » pour commencer.</p>
+                  ) : guidePosts.length > 0 ? (
+                    <div className="space-y-2">
+                      {guidePosts.map(post => (
+                        <div key={post.id} className="flex items-center gap-3 bg-card border border-border rounded-xl p-3">
+                          {post.coverImage && <img src={post.coverImage} alt="" className="w-14 h-10 object-cover rounded-lg flex-shrink-0" />}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold truncate">{post.title}</p>
+                            {post.body && <p className="text-xs text-muted-foreground truncate">{post.body.slice(0, 70)}</p>}
+                          </div>
+                          <button type="button" onClick={async () => {
+                            const next = guidePosts.filter(pp => pp.id !== post.id);
+                            setGuidePosts(next);
+                            await savePostList('guide', next);
+                          }} className="w-7 h-7 flex items-center justify-center text-muted-foreground hover:text-destructive rounded-lg flex-shrink-0 transition-colors">
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              )}
+
             </SortablePageWrapper>
           ))}
             </div>
@@ -6163,10 +6376,14 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
           <button
             type="button"
-            onClick={() => setFooterSections(prev => [...prev, {
-              id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-              title: '', links: [],
-            }])}
+            onClick={() => setFooterSections(prev => {
+            const isFirst = prev.length === 0;
+            return [...prev, {
+              id:    `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+              title: isFirst ? 'Informations utiles' : '',
+              links: isFirst ? [{ id: `${Date.now() + 1}-${Math.random().toString(36).slice(2)}`, label: 'Blog', url: '?tab=blog' }] : [],
+            }];
+          })}
             className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground border border-dashed border-border rounded-xl px-4 py-3 w-full hover:border-accent/50 transition-colors"
           >
             <Plus className="w-4 h-4" />Ajouter une colonne footer

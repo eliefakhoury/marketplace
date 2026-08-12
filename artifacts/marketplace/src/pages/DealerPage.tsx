@@ -10,7 +10,7 @@ import SeoHead from '@/components/SeoHead';
 import {
   AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2,
   FileText, Car, Info, Clock, ChevronLeft, ChevronRight, Star, Send, Loader2, ExternalLink,
-  ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap, CalendarCheck, CalendarDays, Play,
+  ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap, CalendarCheck, CalendarDays, Play, BookOpen,
   LayoutGrid, SlidersHorizontal, X, MessageCircle,
 } from 'lucide-react';
 
@@ -751,6 +751,8 @@ export default function DealerPage() {
     { id: 'apropos',   label: 'À propos',      icon: Info },
     { id: 'contact',   label: 'Contact',       icon: Phone },
     { id: 'avis',      label: 'Avis',          icon: Star,       count: reviewCount > 0 ? reviewCount : undefined },
+    { id: 'blog',      label: 'Blog',          icon: FileText },
+    { id: 'guide',     label: 'Guide',         icon: BookOpen },
   ];
   const _savedSysOrder: string[] = (() => {
     try {
@@ -2203,6 +2205,76 @@ export default function DealerPage() {
             )}
           </div>
         )}
+
+        {/* ── Blog tab ── */}
+        {tab === 'blog' && (() => {
+          type FtPost = { id: string; title: string; coverImage: string; body: string; createdAt: string };
+          const posts: FtPost[] = (() => { try { const r = (disp as any).blogPosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
+          if (posts.length === 0) return (
+            <div className="py-20 text-center text-muted-foreground">
+              <FileText className="w-10 h-10 mx-auto mb-3 opacity-20" />
+              <p className="text-sm font-medium">Aucun article pour le moment.</p>
+              <p className="text-xs mt-1 opacity-60">Les articles de blog apparaîtront ici dès leur publication.</p>
+            </div>
+          );
+          return (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {posts.map(post => (
+                <article key={post.id} className="border border-border rounded-2xl bg-card overflow-hidden flex flex-col">
+                  {post.coverImage && (
+                    <div className="aspect-video w-full overflow-hidden">
+                      <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover" loading="lazy" />
+                    </div>
+                  )}
+                  <div className="p-5 flex flex-col flex-1">
+                    <h3 className="font-semibold text-foreground leading-snug mb-2">{post.title}</h3>
+                    {post.body && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-4 flex-1 whitespace-pre-wrap">{post.body}</p>}
+                    <p className="text-xs text-muted-foreground mt-4 opacity-60">
+                      {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
+                    </p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          );
+        })()}
+
+        {/* ── Guide tab ── */}
+        {tab === 'guide' && (() => {
+          type FtPost = { id: string; title: string; coverImage: string; body: string; createdAt: string };
+          const posts: FtPost[] = (() => { try { const r = (disp as any).guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
+          if (posts.length === 0) return (
+            <div className="py-20 text-center text-muted-foreground">
+              <BookOpen className="w-10 h-10 mx-auto mb-3 opacity-20" />
+              <p className="text-sm font-medium">Aucun guide pour le moment.</p>
+              <p className="text-xs mt-1 opacity-60">Les guides et conseils apparaîtront ici dès leur publication.</p>
+            </div>
+          );
+          return (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {posts.map(post => (
+                <article key={post.id} className="border border-border rounded-2xl bg-card overflow-hidden flex flex-col">
+                  {post.coverImage && (
+                    <div className="aspect-video w-full overflow-hidden">
+                      <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover" loading="lazy" />
+                    </div>
+                  )}
+                  <div className="p-5 flex flex-col flex-1">
+                    <div className="flex items-center gap-1.5 mb-2">
+                      <BookOpen className="w-3.5 h-3.5 text-muted-foreground opacity-60" />
+                      <span className="text-xs text-muted-foreground uppercase tracking-wide font-medium opacity-60">Guide</span>
+                    </div>
+                    <h3 className="font-semibold text-foreground leading-snug mb-2">{post.title}</h3>
+                    {post.body && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-4 flex-1 whitespace-pre-wrap">{post.body}</p>}
+                    <p className="text-xs text-muted-foreground mt-4 opacity-60">
+                      {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
+                    </p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          );
+        })()}
 
         {/* ── Custom pages ── */}
         {(customPages as any[]).map(p => tab === p.slug && (
