@@ -760,7 +760,6 @@ export default function DealerPage() {
   const [annoncesPage, setAnnoncesPage] = useState(0);
   const [blogPage,     setBlogPage]     = useState(0);
   const [guidePage,    setGuidePage]    = useState(0);
-  const [contenusPage, setContenusPage] = useState(0);
   // Reset to page 0 whenever any filter changes
   useEffect(() => { setVehPage(0); }, [vehMake, vehType, vehEngine, vehYear, vehMaxPrice]);
   // Reset annonces page when switching tabs
@@ -3111,27 +3110,6 @@ export default function DealerPage() {
                 })}
               </div>
 
-              {/* Prev / Next arrows */}
-              {totalContenusPages > 1 && (
-                <div className="flex items-center justify-center gap-3 mt-6">
-                  <button type="button" disabled={safeCPage === 0}
-                    onClick={() => setContenusPage(safeCPage - 1)}
-                    className="w-10 h-10 rounded-full border border-border bg-card flex items-center justify-center text-foreground hover:bg-muted hover:border-accent/40 disabled:opacity-30 disabled:cursor-not-allowed transition-all focus:outline-none">
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <div className="flex items-center gap-1.5">
-                    {Array.from({ length: totalContenusPages }, (_, i) => (
-                      <button key={i} type="button" onClick={() => setContenusPage(i)}
-                        className={`rounded-full transition-all focus:outline-none ${safeCPage === i ? 'w-6 h-2.5 bg-accent' : 'w-2.5 h-2.5 bg-border hover:bg-accent/50'}`} />
-                    ))}
-                  </div>
-                  <button type="button" disabled={safeCPage >= totalContenusPages - 1}
-                    onClick={() => setContenusPage(safeCPage + 1)}
-                    className="w-10 h-10 rounded-full border border-border bg-card flex items-center justify-center text-foreground hover:bg-muted hover:border-accent/40 disabled:opacity-30 disabled:cursor-not-allowed transition-all focus:outline-none">
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
             </div>
           </div>
         );
