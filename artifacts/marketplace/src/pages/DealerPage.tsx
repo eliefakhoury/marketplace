@@ -380,7 +380,7 @@ function ctaHoverCls(hover?: string | null) {
   return 'hover:opacity-80 transition-opacity duration-200'; // lighten (default)
 }
 
-function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, compact, compactBannerUrl }: { photos: string[]; heroText?: string | null; cta?: CtaProps; coverDisplayMode?: string; coverDarken?: number; compact?: boolean; compactBannerUrl?: string | null }) {
+function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, compact, compactBannerUrl, dealerName, dealerCity }: { photos: string[]; heroText?: string | null; cta?: CtaProps; coverDisplayMode?: string; coverDarken?: number; compact?: boolean; compactBannerUrl?: string | null; dealerName?: string; dealerCity?: string }) {
   const isRandom = coverDisplayMode === 'random';
   const [idx, setIdx] = useState(() => isRandom && photos.length > 1 ? Math.floor(Math.random() * photos.length) : 0);
   const [paused, setPaused] = useState(false);
@@ -473,7 +473,7 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
             <img
               key={url}
               src={url}
-              alt="Couverture"
+              alt={[dealerName, dealerCity, `photo ${i + 1}`].filter(Boolean).join(' — ')}
               className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${i === idx ? 'opacity-100' : 'opacity-0'}`}
             />
           ))
@@ -1148,6 +1148,8 @@ export default function DealerPage() {
           cta={{ enabled: (d as any).ctaEnabled, text: (d as any).ctaText, url: (d as any).ctaUrl, color: (d as any).ctaColor, shape: (d as any).ctaShape, slideIndex: (d as any).ctaSlideIndex ?? 0, size: (disp as any).ctaSize ?? 'md', hover: (disp as any).ctaHover ?? 'lighten' }}
           coverDisplayMode={disp.coverDisplayMode}
           coverDarken={typeof disp.coverDarken === 'number' ? disp.coverDarken : 0}
+          dealerName={d.name}
+          dealerCity={d.city ?? undefined}
           compact={tab !== 'annonces'}
           compactBannerUrl={(() => {
             const banners = (disp.pageBanners as Record<string, string> | undefined) ?? {};
