@@ -751,8 +751,6 @@ export default function DealerPage() {
     { id: 'apropos',   label: 'À propos',      icon: Info },
     { id: 'contact',   label: 'Contact',       icon: Phone },
     { id: 'avis',      label: 'Avis',          icon: Star,       count: reviewCount > 0 ? reviewCount : undefined },
-    { id: 'blog',      label: 'Blog',          icon: FileText },
-    { id: 'guide',     label: 'Guide',         icon: BookOpen },
   ];
   const _savedSysOrder: string[] = (() => {
     try {
