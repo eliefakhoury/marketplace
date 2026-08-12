@@ -2995,6 +2995,7 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
   const [btnText,     setBtnText]     = useState<string>(parsed.buttonTextColor ?? '#ffffff');
   const [btnShape,    setBtnShape]    = useState<string>(parsed.buttonShape     ?? 'rounded');
   const [btnSize,     setBtnSize]     = useState<string>(parsed.buttonSize      ?? 'md');
+  const [btnHover,    setBtnHover]    = useState<string>(parsed.buttonHover     ?? 'lighten');
   const [saving,      setSaving]      = useState(false);
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -3005,6 +3006,7 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
     setBtnText(p.buttonTextColor  ?? '#ffffff');
     setBtnShape(p.buttonShape     ?? 'rounded');
     setBtnSize(p.buttonSize       ?? 'md');
+    setBtnHover(p.buttonHover     ?? 'lighten');
   }, [displayOptions]);
 
   const handleSave = async () => {
@@ -3014,7 +3016,7 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
       await customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
         body: JSON.stringify({
-          displayOptions: JSON.stringify({ ...current, buttonColor: btnColor, buttonTextColor: btnText, buttonShape: btnShape, buttonSize: btnSize }),
+          displayOptions: JSON.stringify({ ...current, buttonColor: btnColor, buttonTextColor: btnText, buttonShape: btnShape, buttonSize: btnSize, buttonHover: btnHover }),
         }),
       });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
@@ -3113,38 +3115,59 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
         </div>
       </div>
 
+      {/* Hover effect picker — each button demonstrates its own effect */}
+      <div>
+        <p className="text-sm font-semibold mb-2">Effet au survol</p>
+        <div className="flex flex-wrap gap-2">
+          {([
+            { v: 'lighten', label: 'Éclaircir', desc: 'S\'estompe légèrement',  selfHover: 'hover:opacity-75 transition-opacity duration-200' },
+            { v: 'lift',    label: 'Élever',    desc: 'Monte avec une ombre',   selfHover: 'hover:-translate-y-1 hover:shadow-md transition-all duration-200' },
+            { v: 'grow',    label: 'Grossir',   desc: 'S\'agrandit légèrement', selfHover: 'hover:scale-105 transition-transform duration-200' },
+          ] as const).map(({ v, label, desc, selfHover }) => (
+            <button key={v} type="button" onClick={() => setBtnHover(v)}
+              className={`px-3 py-1.5 text-xs font-medium border rounded-lg focus:outline-none flex flex-col items-start ${selfHover} ${btnHover === v ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground'}`}>
+              <span>{label}</span>
+              <span className={`text-[10px] mt-0.5 ${btnHover === v ? 'opacity-60' : 'opacity-50'}`}>{desc}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Live preview */}
       {(() => {
         const szCls = btnSize === 'sm' ? 'px-3 py-1.5 text-xs' : btnSize === 'lg' ? 'px-6 py-3 text-base' : 'px-4 py-2 text-sm';
         const szClsSec = btnSize === 'sm' ? 'px-2.5 py-1 text-xs' : btnSize === 'lg' ? 'px-5 py-2.5 text-sm' : 'px-3.5 py-1.5 text-sm';
+        const hov = btnHover === 'lift' ? 'hover:-translate-y-1 hover:shadow-md transition-all duration-200'
+                  : btnHover === 'grow' ? 'hover:scale-105 transition-transform duration-200'
+                  : 'hover:opacity-75 transition-opacity duration-200';
         return (
           <div className="p-4 rounded-xl border border-border/50 bg-muted/20 flex items-center gap-5 flex-wrap">
             {isGhost ? (
               <>
-                <button type="button" style={{ color: btnColor }} className={`${szCls} font-semibold flex items-center gap-1.5 bg-transparent border-none p-0`}>
+                <button type="button" style={{ color: btnColor }} className={`${szCls} ${hov} font-semibold flex items-center gap-1.5 bg-transparent border-none p-0`}>
                   Voir les annonces <span className="leading-none">→</span>
                 </button>
-                <button type="button" style={{ color: btnColor }} className={`${szClsSec} font-medium flex items-center gap-1.5 bg-transparent border-none p-0 opacity-75`}>
+                <button type="button" style={{ color: btnColor }} className={`${szClsSec} ${hov} font-medium flex items-center gap-1.5 bg-transparent border-none p-0 opacity-75`}>
                   Prendre RDV <span className="leading-none">→</span>
                 </button>
               </>
             ) : isModern ? (
               <>
-                <button type="button" style={{ color: btnColor, borderColor: btnColor, borderRadius: '9999px' }} className={`${szCls} font-semibold border-2 bg-transparent flex items-center gap-2`}>
+                <button type="button" style={{ color: btnColor, borderColor: btnColor, borderRadius: '9999px' }} className={`${szCls} ${hov} font-semibold border-2 bg-transparent flex items-center gap-2`}>
                   Voir les annonces
                   <span className="w-5 h-5 rounded-full border border-current flex items-center justify-center text-[11px]">↗</span>
                 </button>
-                <button type="button" style={{ color: btnColor, borderColor: btnColor, borderRadius: '9999px' }} className={`${szClsSec} font-medium border-2 bg-transparent flex items-center gap-1.5 opacity-75`}>
+                <button type="button" style={{ color: btnColor, borderColor: btnColor, borderRadius: '9999px' }} className={`${szClsSec} ${hov} font-medium border-2 bg-transparent flex items-center gap-1.5 opacity-75`}>
                   Prendre RDV
                   <span className="w-4 h-4 rounded-full border border-current flex items-center justify-center text-[10px]">↗</span>
                 </button>
               </>
             ) : (
               <>
-                <button type="button" style={{ backgroundColor: btnColor, color: btnText, borderRadius: shapeRadius }} className={`${szCls} font-semibold shadow-sm`}>
+                <button type="button" style={{ backgroundColor: btnColor, color: btnText, borderRadius: shapeRadius }} className={`${szCls} ${hov} font-semibold shadow-sm`}>
                   Voir les annonces
                 </button>
-                <button type="button" style={{ backgroundColor: btnColor, color: btnText, borderRadius: shapeRadius, opacity: 0.75 }} className={`${szClsSec} font-medium shadow-sm`}>
+                <button type="button" style={{ backgroundColor: btnColor, color: btnText, borderRadius: shapeRadius, opacity: 0.75 }} className={`${szClsSec} ${hov} font-medium shadow-sm`}>
                   Prendre RDV
                 </button>
               </>

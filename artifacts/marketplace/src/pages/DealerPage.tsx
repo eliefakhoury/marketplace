@@ -1210,11 +1210,12 @@ export default function DealerPage() {
       )}
 
       {/* ── Button theme — scoped to [data-dealer-cta] only ── */}
-      {(disp.buttonColor || disp.buttonTextColor || disp.buttonShape || (disp as any).buttonSize) && (() => {
+      {(disp.buttonColor || disp.buttonTextColor || disp.buttonShape || (disp as any).buttonSize || (disp as any).buttonHover) && (() => {
         const bc  = disp.buttonColor     as string | undefined;
         const btc = disp.buttonTextColor as string | undefined;
         const bsh = disp.buttonShape     as string | undefined;
-        const bsz = (disp as any).buttonSize as string | undefined;
+        const bsz = (disp as any).buttonSize  as string | undefined;
+        const bh  = (disp as any).buttonHover as string | undefined;
         const sel = `[data-dealer-cta]`;
         let css = '';
         if (bsh === 'text-arrow') {
@@ -1244,6 +1245,14 @@ export default function DealerPage() {
             lg: 'padding:0.75rem 1.5rem !important; font-size:1rem !important;',
           };
           if (szMap[bsz]) css += ` ${sel} { ${szMap[bsz]} }`;
+        }
+        // Hover effect
+        if (bh === 'lift') {
+          css += ` ${sel} { transition:transform 0.2s ease,box-shadow 0.2s ease !important; } ${sel}:hover { transform:translateY(-3px) !important; box-shadow:0 6px 16px rgba(0,0,0,0.2) !important; }`;
+        } else if (bh === 'grow') {
+          css += ` ${sel} { transition:transform 0.2s ease !important; } ${sel}:hover { transform:scale(1.05) !important; }`;
+        } else {
+          css += ` ${sel} { transition:opacity 0.2s ease !important; } ${sel}:hover { opacity:0.82 !important; }`;
         }
         return <style dangerouslySetInnerHTML={{ __html: css }} />;
       })()}
