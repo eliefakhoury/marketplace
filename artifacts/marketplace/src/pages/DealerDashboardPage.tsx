@@ -7708,6 +7708,91 @@ function parseBranches(raw?: string | null): Branch[] {
  * `saveBranchWith(id, patch)` merges an optional patch before saving so the
  * OpeningHoursEditor can persist hours in one click without reading stale state.
  */
+
+function BranchLocator({ branch, onLocated }: {
+  branch: Branch;
+  onLocated: (lat: string, lng: string) => void;
+}) {
+  const [status, setStatus] = useState<'idle' | 'loading' | 'ok' | 'err'>('idle');
+
+  async function autoGeocode() {
+    const query = [branch.address, branch.city].filter(Boolean).join(', ');
+    if (!query) { setStatus('err'); return; }
+    setStatus('loading');
+    try {
+      const key = import.meta.env.VITE_OPENCAGE_API_KEY as string | undefined;
+      if (!key) throw new Error('no key');
+      const res = await fetch(
+        `https://api.opencagedata.com/geocode/v1/json?q=${encodeURIComponent(query)}&key=${key}&limit=1`
+      );
+      const data = await res.json();
+      const result = data?.results?.[0];
+      if (!result) throw new Error('not found');
+      const lat = String(result.geometry.lat);
+      const lng = String(result.geometry.lng);
+      onLocated(lat, lng);
+      setStatus('ok');
+    } catch {
+      setStatus('err');
+    }
+  }
+
+  const hasCoords = branch.lat && branch.lng;
+
+  return (
+    <div className="border-t border-border pt-3">
+      <p className="text-xs text-muted-foreground font-medium mb-2 flex items-center gap-1.5">
+        <MapPin className="w-3.5 h-3.5" />Localisation sur la carte <span className="opacity-50">(optionnel)</span>
+      </p>
+
+      {/* Auto-locate button */}
+      <button
+        type="button"
+        onClick={autoGeocode}
+        disabled={status === 'loading'}
+        className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-dashed border-border bg-muted/30 hover:bg-muted/60 transition-colors text-sm text-muted-foreground disabled:opacity-50 mb-3"
+      >
+        {status === 'loading' ? (
+          <><Loader2 className="w-3.5 h-3.5 animate-spin" />Localisation en cours…</>
+        ) : status === 'ok' ? (
+          <><CheckCircle className="w-3.5 h-3.5 text-green-500" />Coordonnées mises à jour — Enregistrer pour confirmer</>
+        ) : status === 'err' ? (
+          <><AlertTriangle className="w-3.5 h-3.5 text-amber-500" />Adresse introuvable — saisissez manuellement</>
+        ) : (
+          <><MapPin className="w-3.5 h-3.5" />Localiser automatiquement depuis l'adresse</>
+        )}
+      </button>
+
+      {/* Manual override inputs */}
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <p className="text-xs text-muted-foreground mb-1">Latitude</p>
+          <input
+            value={branch.lat ?? ''}
+            onChange={e => onLocated(e.target.value, branch.lng ?? '')}
+            placeholder="Ex : 5.3364"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent font-mono"
+          />
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground mb-1">Longitude</p>
+          <input
+            value={branch.lng ?? ''}
+            onChange={e => onLocated(branch.lat ?? '', e.target.value)}
+            placeholder="Ex : -4.0267"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent font-mono"
+          />
+        </div>
+      </div>
+      {hasCoords && (
+        <p className="text-[10px] text-green-600/80 mt-1.5 flex items-center gap-1">
+          <CheckCircle className="w-3 h-3" />Coordonnées enregistrées : {branch.lat}, {branch.lng}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function BranchesEditor({ raw, onSave }: { raw?: string | null; onSave: (v: string | null) => Promise<void> }) {
   const { toast } = useToast();
 
@@ -7814,26 +7899,10 @@ function BranchesEditor({ raw, onSave }: { raw?: string | null; onSave: (v: stri
           </div>
 
           {/* ── Map position ── */}
-          <div className="border-t border-border pt-3">
-            <p className="text-xs text-muted-foreground font-medium mb-2 flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5" />Localisation sur la carte <span className="opacity-50">(optionnel)</span>
-            </p>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <p className="text-xs text-muted-foreground mb-1">Latitude</p>
-                <input value={b.lat ?? ''} onChange={e => updateField(b.id, 'lat', e.target.value)}
-                  placeholder="Ex : 5.3364"
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent font-mono" />
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground mb-1">Longitude</p>
-                <input value={b.lng ?? ''} onChange={e => updateField(b.id, 'lng', e.target.value)}
-                  placeholder="Ex : -4.0267"
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent font-mono" />
-              </div>
-            </div>
-            <p className="text-[10px] text-muted-foreground/60 mt-1.5">Cliquez-droit sur Google Maps → "Plus d'infos sur cet endroit" pour copier les coordonnées.</p>
-          </div>
+          <BranchLocator branch={b} onLocated={(lat, lng) => {
+            updateField(b.id, 'lat', lat);
+            updateField(b.id, 'lng', lng);
+          }} />
 
           {/* ── Opening hours ── */}
           <div className="border-t border-border pt-3">
