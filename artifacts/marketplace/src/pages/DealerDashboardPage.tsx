@@ -362,7 +362,7 @@ function BrandLogoCarouselManager({
 const MAX_COVERS = 5;
 // Storefront cover dimensions — h-[24rem] mobile (384px) / sm:h-[42rem] desktop (672px), full viewport width.
 // Update these two constants whenever the storefront cover height changes.
-const COVER_HEIGHT_PX = 672;   // matches sm:h-[42rem] in DealerPage CoverCarousel
+const COVER_HEIGHT_PX = 670;   // matches .hero-standard in index.css
 const COVER_WIDTH_PX  = 1920;  // recommended minimum width for full-bleed quality
 const HERO_SIZE_OPTIONS = [
   { value: 'small',   label: 'Compact',     dims: '1 920 × 470 px', ratio: '4 : 1' },
