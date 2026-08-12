@@ -586,19 +586,7 @@ function renderLinkedText(text: string, accentColor?: string | null): React.Reac
         target={internal ? undefined : '_blank'}
         rel={internal ? undefined : 'noopener noreferrer'}
         className="underline underline-offset-2 transition-colors"
-        style={{ color: accentColor ?? 'var(--accent)' }}
-        onClick={e => {
-          e.stopPropagation();
-          if (internal) {
-            e.preventDefault();
-            if (url.startsWith('#')) {
-              document.querySelector(url)?.scrollIntoView({ behavior: 'smooth' });
-            } else {
-              window.location.href = url;
-            }
-          }
-          // External links: no preventDefault — let the browser follow href + target="_blank" natively
-        }}>
+        style={{ color: accentColor ?? 'var(--accent)' }}>
         {linkText}
       </a>
     );
