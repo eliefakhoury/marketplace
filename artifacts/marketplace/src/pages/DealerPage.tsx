@@ -341,7 +341,7 @@ function loadGoogleFontOnce(family: string) {
 
 const SYSTEM_FONTS = new Set(['Inter', 'Georgia']);
 
-interface CtaProps { enabled?: boolean; text?: string | null; url?: string | null; color?: string | null; shape?: string | null; slideIndex?: number | null; size?: string | null }
+interface CtaProps { enabled?: boolean; text?: string | null; url?: string | null; color?: string | null; shape?: string | null; slideIndex?: number | null; size?: string | null; hover?: string | null }
 function ctaSizeCls(size?: string | null) {
   if (size === 'sm') return 'px-3 py-1.5 text-xs';
   if (size === 'lg') return 'px-6 py-3 text-base';
@@ -353,6 +353,12 @@ function ctaRadius(shape?: string | null) {
   if (shape === 'pill' || shape === 'arrow-modern') return '999px';
   if (shape === 'square') return '0px';
   return '8px';
+}
+
+function ctaHoverCls(hover?: string | null) {
+  if (hover === 'lift') return 'hover:-translate-y-0.5 hover:shadow-lg transition-all duration-200';
+  if (hover === 'grow') return 'hover:scale-105 transition-transform duration-200';
+  return 'hover:opacity-80 transition-opacity duration-200'; // lighten (default)
 }
 
 function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, compact, compactBannerUrl }: { photos: string[]; heroText?: string | null; cta?: CtaProps; coverDisplayMode?: string; coverDarken?: number; compact?: boolean; compactBannerUrl?: string | null }) {
@@ -406,22 +412,23 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
               const tgt = /^https?:\/\//.test(cta!.url!) ? '_blank' : undefined;
               const rel = tgt ? 'noopener noreferrer' : undefined;
               const sz = ctaSizeCls(cta!.size);
+              const hov = ctaHoverCls(cta!.hover);
               if (cta!.shape === 'text-arrow') return (
                 <a href={cta!.url!} target={tgt} rel={rel} style={{ color: col, marginTop: mt }}
-                  className={`${sz} font-semibold flex items-center gap-1.5 bg-transparent hover:opacity-80 transition-opacity`}>
+                  className={`${sz} ${hov} font-semibold flex items-center gap-1.5 bg-transparent`}>
                   {cta!.text} <span>→</span>
                 </a>
               );
               if (cta!.shape === 'arrow-modern') return (
                 <a href={cta!.url!} target={tgt} rel={rel} style={{ color: col, borderColor: col, borderRadius: '9999px', marginTop: mt }}
-                  className={`${sz} font-semibold border-2 bg-transparent inline-flex items-center gap-1.5 hover:opacity-80 transition-opacity`}>
+                  className={`${sz} ${hov} font-semibold border-2 bg-transparent inline-flex items-center gap-1.5`}>
                   {cta!.text}
                   <span className="w-4 h-4 rounded-full border border-current inline-flex items-center justify-center text-[10px]">↗</span>
                 </a>
               );
               return (
                 <a href={cta!.url!} target={tgt} rel={rel}
-                  className={`inline-flex items-center gap-1.5 font-semibold text-white transition-opacity hover:opacity-90 ${sz}`}
+                  className={`inline-flex items-center gap-1.5 font-semibold text-white ${hov} ${sz}`}
                   style={{ backgroundColor: col, borderRadius: ctaRadius(cta!.shape), marginTop: mt }}>
                   {cta!.text}
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -481,22 +488,23 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
               const tgt = /^https?:\/\//.test(cta!.url!) ? '_blank' : undefined;
               const rel = tgt ? 'noopener noreferrer' : undefined;
               const sz = ctaSizeCls(cta!.size);
+              const hov = ctaHoverCls(cta!.hover);
               if (cta!.shape === 'text-arrow') return (
                 <a href={cta!.url!} target={tgt} rel={rel} style={{ color: col, marginTop: mt }}
-                  className={`pointer-events-auto ${sz} font-semibold flex items-center gap-1.5 bg-transparent hover:opacity-80 transition-opacity`}>
+                  className={`pointer-events-auto ${sz} ${hov} font-semibold flex items-center gap-1.5 bg-transparent`}>
                   {cta!.text} <span>→</span>
                 </a>
               );
               if (cta!.shape === 'arrow-modern') return (
                 <a href={cta!.url!} target={tgt} rel={rel} style={{ color: col, borderColor: col, borderRadius: '9999px', marginTop: mt }}
-                  className={`pointer-events-auto ${sz} font-semibold border-2 bg-transparent inline-flex items-center gap-1.5 hover:opacity-80 transition-opacity`}>
+                  className={`pointer-events-auto ${sz} ${hov} font-semibold border-2 bg-transparent inline-flex items-center gap-1.5`}>
                   {cta!.text}
                   <span className="w-4 h-4 rounded-full border border-current inline-flex items-center justify-center text-[10px]">↗</span>
                 </a>
               );
               return (
                 <a href={cta!.url!} target={tgt} rel={rel}
-                  className={`pointer-events-auto inline-flex items-center gap-1.5 font-semibold text-white transition-opacity hover:opacity-90 ${sz}`}
+                  className={`pointer-events-auto inline-flex items-center gap-1.5 font-semibold text-white ${hov} ${sz}`}
                   style={{ backgroundColor: col, borderRadius: ctaRadius(cta!.shape), marginTop: mt }}>
                   {cta!.text}
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -1091,7 +1099,7 @@ export default function DealerPage() {
               : []
           }
           heroText={(d as any).tagline && (disp as any).showTagline !== false ? null : (d as any).heroText}
-          cta={{ enabled: (d as any).ctaEnabled, text: (d as any).ctaText, url: (d as any).ctaUrl, color: (d as any).ctaColor, shape: (d as any).ctaShape, slideIndex: (d as any).ctaSlideIndex ?? 0, size: (disp as any).ctaSize ?? 'md' }}
+          cta={{ enabled: (d as any).ctaEnabled, text: (d as any).ctaText, url: (d as any).ctaUrl, color: (d as any).ctaColor, shape: (d as any).ctaShape, slideIndex: (d as any).ctaSlideIndex ?? 0, size: (disp as any).ctaSize ?? 'md', hover: (disp as any).ctaHover ?? 'lighten' }}
           coverDisplayMode={disp.coverDisplayMode}
           coverDarken={typeof disp.coverDarken === 'number' ? disp.coverDarken : 0}
           compact={tab !== 'annonces'}

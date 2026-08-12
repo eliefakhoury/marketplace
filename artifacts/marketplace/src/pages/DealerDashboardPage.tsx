@@ -1376,12 +1376,12 @@ const CTA_SHAPES = [
 function CtaEditor({
   dealerId, ctaEnabled: initEnabled, ctaText: initText, ctaUrl: initUrl,
   ctaColor: initColor, ctaShape: initShape, ctaSlideIndex: initSlideIndex,
-  initSize, displayOptions,
+  initSize, initHover, displayOptions,
   coverPhotosCount, activePhotoIdx,
 }: {
   dealerId: number; ctaEnabled: boolean; ctaText: string; ctaUrl: string;
   ctaColor: string; ctaShape: string; ctaSlideIndex: number; coverPhotosCount: number;
-  activePhotoIdx: number; initSize: string; displayOptions?: string | null;
+  activePhotoIdx: number; initSize: string; initHover: string; displayOptions?: string | null;
 }) {
   const [enabled, setEnabled] = useState(initEnabled);
   const [text, setText] = useState(initText);
@@ -1389,6 +1389,7 @@ function CtaEditor({
   const [color, setColor] = useState(initColor || '#f59e0b');
   const [shape, setShape] = useState(initShape || 'rounded');
   const [size, setSize] = useState(initSize || 'md');
+  const [hoverEffect, setHoverEffect] = useState(initHover || 'lighten');
   const [slideIndex, setSlideIndex] = useState(initSlideIndex);
   const [saving, setSaving] = useState(false);
   const [linkMode, setLinkMode] = useState<'page' | 'external'>(() =>
@@ -1409,9 +1410,9 @@ function CtaEditor({
         dealerId,
         data: { ctaEnabled: enabled, ctaText: text || null, ctaUrl: url || null, ctaColor: color, ctaShape: shape, ctaSlideIndex: slideIndex } as any,
       });
-      // Save ctaSize into displayOptions (no DB column needed)
+      // Save ctaSize + ctaHover into displayOptions (no DB column needed)
       const prevDisp = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...prevDisp, ctaSize: size }) }) });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...prevDisp, ctaSize: size, ctaHover: hoverEffect }) }) });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId }); } catch {}
@@ -1599,6 +1600,24 @@ function CtaEditor({
                 <button key={v} type="button" onClick={() => setSize(v)}
                   className={`px-3 py-1.5 text-xs font-medium border rounded-lg transition-colors focus:outline-none ${size === v ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40'}`}>
                   {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Hover effect picker */}
+          <div>
+            <p className="text-xs text-muted-foreground font-medium mb-1.5">Effet au survol</p>
+            <div className="flex flex-wrap gap-2">
+              {([
+                { v: 'lighten', label: 'Éclaircir',  desc: 'S\'estompe légèrement' },
+                { v: 'lift',    label: 'Élever',     desc: 'Monte avec une ombre' },
+                { v: 'grow',    label: 'Grossir',    desc: 'S\'agrandit légèrement' },
+              ] as const).map(({ v, label, desc }) => (
+                <button key={v} type="button" onClick={() => setHoverEffect(v)}
+                  className={`px-3 py-1.5 text-xs font-medium border rounded-lg transition-colors focus:outline-none flex flex-col items-start ${hoverEffect === v ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40'}`}>
+                  <span>{label}</span>
+                  <span className={`text-[10px] mt-0.5 ${hoverEffect === v ? 'opacity-60' : 'opacity-50'}`}>{desc}</span>
                 </button>
               ))}
             </div>
@@ -6021,6 +6040,7 @@ export default function DealerDashboardPage() {
                      ctaShape={(d as any)?.ctaShape ?? ''}
                      ctaSlideIndex={(d as any)?.ctaSlideIndex ?? 0}
                      initSize={(() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).ctaSize ?? 'md' : 'md'; } catch { return 'md'; } })()}
+                     initHover={(() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).ctaHover ?? 'lighten' : 'lighten'; } catch { return 'lighten'; } })()}
                      displayOptions={d?.displayOptions}
                      coverPhotosCount={d?.coverPhotos?.length ?? (d?.coverUrl ? 1 : 0)}
                      activePhotoIdx={activePhotoIdx}
