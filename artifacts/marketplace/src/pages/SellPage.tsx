@@ -648,6 +648,9 @@ export default function SellPage() {
   // ── Phone warning banner ─────────────────────────────────────────────────
   const [phoneBannerDismissed, setPhoneBannerDismissed] = useState(false);
 
+  // ── Storefront tag (dealer only) ────────────────────────────────────────
+  const [storefrontTag, setStorefrontTag] = useState<string>('');
+
   // ── Dealer broadcast state (step 3) ─────────────────────────────────────
   const [broadcastDealers, setBroadcastDealers] = useState(false);
   const [dealerRadius,     setDealerRadius]     = useState<0 | 25 | 50 | 100>(0);
@@ -845,6 +848,7 @@ export default function SellPage() {
     setFormData({ make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', color: '', description: '', durationDays: 0 });
     setFeatures([]);
     setPaymentMethods([]);
+    setStorefrontTag('');
     setImages([]); setVideo(null); setMainImageId(null);
     setStep(1);
   };
@@ -965,6 +969,7 @@ export default function SellPage() {
             paymentMethods,
             ...(broadcastDealers ? { dealerRadiusKm: dealerRadius } : {}),
             ...(wantsManagedService === true ? { wantsManagedService: true } : {}),
+            ...(myDealerProfile && storefrontTag ? { storefrontTag } : {}),
           }
         }, { onSuccess: resolve, onError: reject });
       });
@@ -1322,6 +1327,30 @@ export default function SellPage() {
                 </Field>
               </div>
             </SectionCard>
+
+            {myDealerProfile && (
+              <SectionCard title="Étiquette vitrine" subtitle="Permet de filtrer vos annonces par catégorie sur votre page concessionnaire">
+                <div className="flex flex-wrap gap-2">
+                  {([
+                    { value: '',               label: 'Aucune' },
+                    { value: 'new-arrival',     label: '🆕 Nouvelle arrivée' },
+                    { value: 'limited-edition', label: '💎 Édition limitée' },
+                    { value: 'offer',           label: '🏷️ Offre spéciale' },
+                    { value: 'certified',       label: '✅ Certifié' },
+                    { value: 'exclusive',       label: '⭐ Exclusivité' },
+                  ]).map(tag => (
+                    <button key={tag.value} type="button"
+                      onClick={() => setStorefrontTag(tag.value)}
+                      className={`px-4 py-2 rounded-xl border-2 text-sm font-medium transition-all focus:outline-none ${
+                        storefrontTag === tag.value
+                          ? 'border-accent bg-accent/10 text-accent'
+                          : 'border-border bg-card text-muted-foreground hover:border-accent/40'
+                      }`}
+                    >{tag.label}</button>
+                  ))}
+                </div>
+              </SectionCard>
+            )}
 
             <SectionCard title="Description">
               <Field label="Décrivez votre véhicule">

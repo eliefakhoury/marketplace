@@ -972,8 +972,10 @@ export default function DealerPage() {
   // backward-compat: old data stored 'carousel' in listingsColumns
   const listingsColumns: string = (disp.listingsColumns && disp.listingsColumns !== 'carousel') ? disp.listingsColumns : '4';
   const listingsRows:    string = disp.listingsRows ?? 'all';
-  const vehiculesColumns: string = disp.vehiculesColumns ?? '4';
-  const vehiculesRows:   string = disp.vehiculesRows ?? '3';
+  const vehiculesColumns:  string = disp.vehiculesColumns  ?? '4';
+  const vehiculesRows:     string = disp.vehiculesRows     ?? '3';
+  const vehiculeShowBy:    string = disp.vehiculeShowBy    ?? 'none';
+  const vehiculeShowTag:   string = disp.vehiculeShowTag   ?? '';
   const vehiculesGridClass = (() => {
     switch (vehiculesColumns) {
       case '1': return 'grid grid-cols-1 gap-4';
@@ -1699,7 +1701,13 @@ export default function DealerPage() {
 
         {/* Nos véhicules — full catalogue with filters */}
         {tab === 'vehicules' && (() => {
-          const allItems = (listings?.items ?? []) as any[];
+          let allItems = (listings?.items ?? []) as any[];
+          // Apply storefront show-by setting
+          if (vehiculeShowBy === 'tag' && vehiculeShowTag) {
+            allItems = allItems.filter((l: any) => l.storefrontTag === vehiculeShowTag);
+          } else if (vehiculeShowBy === 'random') {
+            allItems = [...allItems].sort(() => Math.random() - 0.5);
+          }
 
           // ── Derive available filter options from stock only ──
           const makes       = [...new Set(allItems.map((l:any) => l.make).filter(Boolean))].sort() as string[];

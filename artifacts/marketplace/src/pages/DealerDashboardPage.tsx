@@ -4389,6 +4389,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const [vehRows, setVehRows] = useState<ListingsRows>(
     (currentDispOpts.vehiculesRows ?? '3') as ListingsRows
   );
+  const [vehiculeShowBy,  setVehiculeShowBy]  = useState<string>(currentDispOpts.vehiculeShowBy  ?? 'none');
+  const [vehiculeShowTag, setVehiculeShowTag] = useState<string>(currentDispOpts.vehiculeShowTag ?? 'new-arrival');
   const [savingVehLayout, setSavingVehLayout] = useState(false);
   const saveVehiculesLayout = async (cols: ListingsColumns, rows: ListingsRows) => {
     setSavingVehLayout(true);
@@ -4403,6 +4405,16 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       toast({ title: 'Mise en page enregistrée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingVehLayout(false);
+  };
+  const saveVehiculesShowBy = async (showBy: string, showTag: string) => {
+    try {
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), vehiculeShowBy: showBy, vehiculeShowTag: showTag });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
+      qc.setQueryData(['/api/dealers/my'], _upd);
+      qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      toast({ title: 'Mise en page enregistrée ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
 
   // ── À propos inline editor ──
@@ -5248,6 +5260,53 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                         </button>
                       ))}
                     </div>
+                  </div>
+
+                  {/* Afficher les véhicules par */}
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-2">Afficher les véhicules par</p>
+                    <div className="flex gap-2 flex-wrap mb-3">
+                      {([
+                        { value: 'none',   label: 'Tous' },
+                        { value: 'random', label: 'Aléatoire' },
+                        { value: 'tag',    label: 'Par étiquette' },
+                      ] as const).map(opt => (
+                        <button key={opt.value}
+                          onClick={() => {
+                            setVehiculeShowBy(opt.value);
+                            saveVehiculesShowBy(opt.value, vehiculeShowTag);
+                          }}
+                          className={`px-4 py-2 rounded-xl border-2 text-sm font-medium transition-all focus:outline-none ${
+                            vehiculeShowBy === opt.value
+                              ? 'border-accent bg-accent/10 text-accent'
+                              : 'border-border bg-card text-muted-foreground hover:border-accent/40'
+                          }`}
+                        >{opt.label}</button>
+                      ))}
+                    </div>
+                    {vehiculeShowBy === 'tag' && (
+                      <div className="flex gap-2 flex-wrap">
+                        {([
+                          { value: 'new-arrival',     label: 'Nouvelle arrivée' },
+                          { value: 'limited-edition', label: 'Édition limitée' },
+                          { value: 'offer',           label: 'Offre spéciale' },
+                          { value: 'certified',       label: 'Certifié' },
+                          { value: 'exclusive',       label: 'Exclusivité' },
+                        ] as const).map(tag => (
+                          <button key={tag.value}
+                            onClick={() => {
+                              setVehiculeShowTag(tag.value);
+                              saveVehiculesShowBy(vehiculeShowBy, tag.value);
+                            }}
+                            className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-all focus:outline-none ${
+                              vehiculeShowTag === tag.value
+                                ? 'border-accent bg-accent/10 text-accent'
+                                : 'border-border bg-card text-muted-foreground hover:border-accent/40'
+                            }`}
+                          >{tag.label}</button>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   <PageBottomSectionsEditor dealerId={dealerId} pageKey="vehicules" displayOptions={dealer?.displayOptions} />

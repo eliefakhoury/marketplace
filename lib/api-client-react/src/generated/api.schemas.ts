@@ -203,6 +203,11 @@ export interface Listing {
      * @nullable
      */
   engineSize?: string | null;
+  /**
+     * Exterior color of the vehicle
+     * @nullable
+     */
+  color?: string | null;
   /** @nullable */
   description?: string | null;
   images?: string[];
@@ -240,6 +245,11 @@ export interface Listing {
      * @nullable
      */
   dealerRadiusKm?: number | null;
+  /**
+     * Dealer storefront display tag for catalog filtering (e.g. new-arrival, limited-edition, offer)
+     * @nullable
+     */
+  storefrontTag?: string | null;
   createdAt: string;
   seller?: ListingSeller;
   /** @nullable */
@@ -334,6 +344,8 @@ export interface ListingInput {
      * @minimum 0
      */
   dealerRadiusKm?: number | null;
+  /** Dealer storefront display tag for catalog filtering (e.g. new-arrival, limited-edition, offer) */
+  storefrontTag?: string | null;
 }
 
 export type ListingUpdateVehicleType = typeof ListingUpdateVehicleType[keyof typeof ListingUpdateVehicleType];
@@ -399,6 +411,8 @@ export interface ListingUpdate {
      * @minimum 0
      */
   dealerRadiusKm?: number | null;
+  /** Dealer storefront display tag for catalog filtering (e.g. new-arrival, limited-edition, offer) */
+  storefrontTag?: string | null;
 }
 
 /**
@@ -507,7 +521,10 @@ export interface Dealer {
   notifyNewListings?: boolean;
   /** @nullable */
   notifyRadiusKm?: number | null;
-  /** @nullable */
+  /**
+     * JSON-encoded array of Branch objects ({id, name, city, address?, phone?})
+     * @nullable
+     */
   branches?: string | null;
   totalListings?: number;
   createdAt: string;
@@ -539,7 +556,10 @@ export interface DealerUpdate {
   notifyNewListings?: boolean;
   /** @nullable */
   notifyRadiusKm?: number | null;
-  /** @nullable */
+  /**
+     * JSON-encoded array of Branch objects ({id, name, city, address?, phone?})
+     * @nullable
+     */
   branches?: string | null;
 }
 
@@ -557,7 +577,7 @@ export const MobileMoneyInitiateInputProvider = {
 } as const;
 
 /**
- * Boost type. Omit for a generic listing-fee payment. Use dealer_radius for dealer broadcast payments.
+ * Payment type. Omit for a generic listing-fee payment. Use dealer_radius for dealer broadcast payments. Use inspection_fee for standalone 18-point inspection payments.
  */
 export type MobileMoneyInitiateInputFeatureType = typeof MobileMoneyInitiateInputFeatureType[keyof typeof MobileMoneyInitiateInputFeatureType];
 
@@ -567,6 +587,7 @@ export const MobileMoneyInitiateInputFeatureType = {
   top_category: 'top_category',
   both_boosts: 'both_boosts',
   dealer_radius: 'dealer_radius',
+  inspection_fee: 'inspection_fee',
 } as const;
 
 /**
@@ -600,7 +621,7 @@ export interface MobileMoneyInitiateInput {
   phone: string;
   /** Amount in XOF — ignored by the server for boost payments (server derives price from featureType + durationDays). Pass 0 or omit when featureType is set. */
   amount?: number;
-  /** Boost type. Omit for a generic listing-fee payment. Use dealer_radius for dealer broadcast payments. */
+  /** Payment type. Omit for a generic listing-fee payment. Use dealer_radius for dealer broadcast payments. Use inspection_fee for standalone 18-point inspection payments. */
   featureType?: MobileMoneyInitiateInputFeatureType;
   /** Boost duration in days. Required when featureType is sponsored_banner/top_category/both_boosts. */
   durationDays?: MobileMoneyInitiateInputDurationDays;
@@ -694,7 +715,6 @@ export type ConversationListItemListing = {
 export type ConversationListItemOtherUser = {
   id?: number;
   name?: string | null;
-  avatarUrl?: string | null;
   createdAt?: string;
 } | null;
 
@@ -780,6 +800,7 @@ export const PaymentType = {
   top_category: 'top_category',
   both_boosts: 'both_boosts',
   dealer_radius: 'dealer_radius',
+  inspection_fee: 'inspection_fee',
 } as const;
 
 export type PaymentStatus = typeof PaymentStatus[keyof typeof PaymentStatus];

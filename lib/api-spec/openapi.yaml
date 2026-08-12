@@ -2036,6 +2036,9 @@ components:
         dealerRadiusKm:
           type: ["integer", "null"]
           description: "Dealer broadcast radius in km (25, 50, 100). 0 = national broadcast. null = not broadcast."
+        storefrontTag:
+          type: ["string", "null"]
+          description: "Dealer storefront display tag for catalog filtering (e.g. new-arrival, limited-edition, offer)"
         createdAt:
           type: string
           format: date-time
@@ -2140,6 +2143,10 @@ components:
           minimum: 0
           nullable: true
           description: "Dealer broadcast radius in km (25, 50, 100). Use 0 for national broadcast. Omit to not broadcast."
+        storefrontTag:
+          type: string
+          nullable: true
+          description: "Dealer storefront display tag for catalog filtering (e.g. new-arrival, limited-edition, offer)"
 
     ListingUpdate:
       type: object
@@ -2206,6 +2213,10 @@ components:
           minimum: 0
           nullable: true
           description: "Dealer broadcast radius in km (25, 50, 100). 0 = national. null = stop broadcasting."
+        storefrontTag:
+          type: string
+          nullable: true
+          description: "Dealer storefront display tag for catalog filtering (e.g. new-arrival, limited-edition, offer)"
 
     RenewListingBody:
       type: object

@@ -59,6 +59,8 @@ export const listingsTable = pgTable("listings", {
   availabilityCheckSentAt: timestamp("availability_check_sent_at"),
   /** Radius in km for dealer broadcast; null = national (no limit). Set after dealer_radius payment completes. */
   dealerRadiusKm: integer("dealer_radius_km"),
+  /** Dealer-assigned storefront display tag used to filter the catalog (e.g. 'new-arrival', 'limited-edition'). */
+  storefrontTag: text("storefront_tag"),
   /** True when the seller opted into the concierge (managed) service for this listing. */
   wantsManagedService: boolean("wants_managed_service").notNull().default(false),
   /** Admin user assigned to manage this listing when wantsManagedService is true. */
