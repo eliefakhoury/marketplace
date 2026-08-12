@@ -2543,7 +2543,7 @@ export default function DealerPage() {
         return (
           <footer style={{ backgroundColor: footerBg }} className="mt-auto text-white/80">
             <div className="max-w-6xl mx-auto px-6 py-12">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-10 items-start">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-10 items-start">
 
                 {/* Brand column */}
                 <div className="space-y-4">
@@ -2575,6 +2575,13 @@ export default function DealerPage() {
                         </button>
                       </li>
                     ))}
+                  </ul>
+                </div>
+
+                {/* Pages column */}
+                <div className="space-y-3">
+                  <p className="text-xs font-semibold uppercase tracking-widest" style={{ ...ftStyle, opacity: 0.5 }}>Pages</p>
+                  <ul className="space-y-2">
                     <li>
                       <button type="button" onClick={() => setTab('blog')} className="block text-left hover:opacity-100 transition-opacity opacity-80" style={ftStyle}>Blog</button>
                     </li>
