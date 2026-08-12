@@ -573,18 +573,36 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
 }
 
 // ── Render markdown-style links [text](url) as <a> tags ──
-function renderLinkedText(text: string, accentColor?: string | null): React.ReactNode {
-  const regex = /\[([^\]]+)\]\(([^)]+)\)/g;
+// Maps the LinkedTextarea quick-pick chip hashes → storefront tab IDs
+const TAB_HASH_MAP: Record<string, string> = {
+  '#vehicles': 'vehicules',
+  '#blog':     'blog',
+  '#guide':    'guide',
+  '#about':    'apropos',
+  '#contact':  'contact',
+};
+
+function renderLinkedText(
+  text: string,
+  accentColor?: string | null,
+  onTabSwitch?: (tabId: string) => void,
+): React.ReactNode {
+  // Match [text](url) markdown links OR bare https?:// URLs
+  const regex = /\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>\[\]()\'"]+)/g;
   const nodes: React.ReactNode[] = [];
   let last = 0; let m; let k = 0;
   while ((m = regex.exec(text)) !== null) {
     if (m.index > last) nodes.push(<React.Fragment key={k++}>{text.slice(last, m.index)}</React.Fragment>);
-    const [, linkText, url] = m;
-    const internal = url.startsWith('/') || url.startsWith('#');
+    const linkText = m[1] ?? m[3];
+    const url      = m[2] ?? m[3];
+    const targetTab = TAB_HASH_MAP[url];
     nodes.push(
-      <a key={k++} href={url}
-        className="underline underline-offset-2 transition-colors"
-        style={{ color: accentColor ?? 'var(--accent)' }}>
+      <a key={k++}
+        href={targetTab ? undefined : url}
+        className="underline underline-offset-2 transition-colors cursor-pointer"
+        style={{ color: accentColor ?? 'var(--accent)' }}
+        onClick={targetTab ? (e => { e.preventDefault(); onTabSwitch?.(targetTab); }) : undefined}
+      >
         {linkText}
       </a>
     );
@@ -2309,12 +2327,12 @@ export default function DealerPage() {
                           <p className="text-xs text-muted-foreground mb-6 opacity-60">
                             {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
                           </p>
-                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro, brandPrimary)}</p>}
-                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body, brandPrimary)}</p>}
+                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro, brandPrimary, setTab)}</p>}
+                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body, brandPrimary, setTab)}</p>}
                           {(post.sections ?? []).map(section => (
                             <div key={section.id} className="mb-8">
                               {section.image && <div className="w-full rounded-xl overflow-hidden mb-4"><img src={section.image} alt="" className="w-full object-cover max-h-96" loading="lazy" /></div>}
-                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text, brandPrimary)}</p>}
+                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text, brandPrimary, setTab)}</p>}
                             </div>
                           ))}
                         </div>
@@ -2421,12 +2439,12 @@ export default function DealerPage() {
                           <p className="text-xs text-muted-foreground mb-6 opacity-60">
                             {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
                           </p>
-                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro, brandPrimary)}</p>}
-                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body, brandPrimary)}</p>}
+                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro, brandPrimary, setTab)}</p>}
+                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body, brandPrimary, setTab)}</p>}
                           {(post.sections ?? []).map(section => (
                             <div key={section.id} className="mb-8">
                               {section.image && <div className="w-full rounded-xl overflow-hidden mb-4"><img src={section.image} alt="" className="w-full object-cover max-h-96" loading="lazy" /></div>}
-                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text, brandPrimary)}</p>}
+                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text, brandPrimary, setTab)}</p>}
                             </div>
                           ))}
                         </div>
