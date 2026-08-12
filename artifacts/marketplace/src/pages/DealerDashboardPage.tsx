@@ -5130,7 +5130,6 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       <Loader2 className="w-3 h-3 animate-spin" />Enregistrement…
                     </p>
                   )}
-                  <PageSeoEditor dealerId={dealerId} tab="vehicules" displayOptions={dealer?.displayOptions} pageLabel="Nos véhicules" dealerName={dealer?.name} dealerCity={dealer?.city} />
                 </div>
               )}
 
@@ -5474,7 +5473,6 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       Enregistrer
                     </button>
                   </div>
-                  <PageSeoEditor dealerId={dealerId} tab="annonces" displayOptions={dealer?.displayOptions} pageLabel="Home" dealerName={dealer?.name} dealerCity={dealer?.city} />
                   </div>
                 </div>
               )}
@@ -8876,11 +8874,13 @@ export default function DealerDashboardPage() {
                   <div className="px-6 py-4 border-b flex items-center gap-3">
                     <Search className="w-5 h-5 text-muted-foreground flex-shrink-0" />
                     <div>
-                      <h3 className="font-semibold text-foreground">SEO des pages Blog &amp; Guide</h3>
+                      <h3 className="font-semibold text-foreground">SEO des pages</h3>
                       <p className="text-xs text-muted-foreground mt-0.5">Titre et méta-description affichés par Google pour chaque page.</p>
                     </div>
                   </div>
                   <div className="px-6 py-4 space-y-1">
+                    <PageSeoEditor dealerId={dealerId!} tab="annonces" displayOptions={d?.displayOptions} pageLabel="Home" dealerName={d?.name} dealerCity={d?.city} />
+                    <PageSeoEditor dealerId={dealerId!} tab="vehicules" displayOptions={d?.displayOptions} pageLabel="Nos véhicules" dealerName={d?.name} dealerCity={d?.city} />
                     <PageSeoEditor dealerId={dealerId!} tab="blog" displayOptions={d?.displayOptions} pageLabel="Blog" dealerName={d?.name} dealerCity={d?.city} />
                     <PageSeoEditor dealerId={dealerId!} tab="guide" displayOptions={d?.displayOptions} pageLabel="Guide" dealerName={d?.name} dealerCity={d?.city} />
                   </div>
