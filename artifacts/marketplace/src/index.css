@@ -461,4 +461,4 @@
 
 /* Hero size — compact (370 px desktop, 14 rem mobile) */
 .hero-compact { height: 14rem; }
-@media (min-width: 640px) { .hero-compact { height: 370px; } }
+@media (min-width: 640px) { .hero-compact { height: 470px; } }
