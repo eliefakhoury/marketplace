@@ -913,19 +913,6 @@ export default function DealerPage() {
       : tab === 'annonces'
         ? (bottomSections as ('avis' | 'horaires' | 'contenus')[])
         : [];
-  // Alternating bottom-section backgrounds — fixed display order: horaires → avis → contenus
-  const _bottomDisplayOrder: ('horaires' | 'avis' | 'contenus')[] = ['horaires', 'avis', 'contenus'];
-  const _activeBottom = _bottomDisplayOrder.filter(k => tabBottomSecs.includes(k));
-  const _bottomSectionProps = (key: 'horaires' | 'avis' | 'contenus'): { cls: string; style?: React.CSSProperties } => {
-    const idx = _activeBottom.indexOf(key);
-    const base = 'w-full border-t border-border/40 py-12';
-    if (idx < 0 || idx % 2 === 0) return { cls: `${base} bg-background` };
-    if (brandPrimary) {
-      const dark = _hexBrightness(brandPrimary) < 160;
-      return { cls: base, style: { backgroundColor: brandPrimary, color: dark ? '#fff' : '#111' } };
-    }
-    return { cls: `${base} bg-muted/40` };
-  };
   const isCarousel = disp.listingsMode === 'carousel' || disp.listingsColumns === 'carousel';
   const listingsGridClass = (() => {
     switch (listingsColumns) {
@@ -944,6 +931,20 @@ export default function DealerPage() {
   const brandSecondary: string | null = (d as any).secondaryColor || null;
   // Button colour for listing cards: global buttonColor (display options) → hero ctaColor → secondaryColor
   const brandCta: string | null = (disp as any).buttonColor || (d as any).ctaColor || brandSecondary;
+
+  // Alternating bottom-section backgrounds — fixed display order: horaires → avis → contenus
+  // idx=0 (first active) → brand color so it contrasts the white "Pourquoi nous choisir" band above it
+  const _activeBottom = (['horaires', 'avis', 'contenus'] as const).filter(k => tabBottomSecs.includes(k));
+  const _bottomSectionProps = (key: 'horaires' | 'avis' | 'contenus'): { cls: string; style?: React.CSSProperties } => {
+    const idx = _activeBottom.indexOf(key);
+    const base = 'w-full border-t border-border/40 py-12';
+    if (idx < 0 || idx % 2 === 1) return { cls: `${base} bg-background` };  // odd → plain white
+    if (brandPrimary) {
+      const dark = _hexBrightness(brandPrimary) < 160;
+      return { cls: base, style: { backgroundColor: brandPrimary, color: dark ? '#fff' : '#111' } };
+    }
+    return { cls: `${base} bg-muted/40` };  // no brand color → muted
+  };
 
   // ── Global heading alignment helpers (default: h2 = center, h3/h4 = left) ──
   const _h2a: string = (disp as any).h2Align ?? 'center';
