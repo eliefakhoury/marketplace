@@ -775,6 +775,7 @@ export default function DealerPage() {
   const [inlineBookingDone, setInlineBookingDone] = useState(false);
   const [inlineBookingBranchId, setInlineBookingBranchId] = useState('');
   const [selectedBranch, setSelectedBranch] = useState(''); // branch id selected on horaires card
+  const [locationIndex, setLocationIndex] = useState(0);   // which location is shown in the horaires address slider
 
   // ── Parse branches (multi-outlet dealers) — must be before early returns ───
   type BranchDef = { id: string; name: string; city: string; address?: string; phone?: string };
@@ -793,6 +794,13 @@ export default function DealerPage() {
     } catch { return []; }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [(dealer as any)?.branches]);
+
+  // Sync locationIndex → selectedBranch (0 = main dealer, 1+ = branch index)
+  useEffect(() => {
+    if (locationIndex === 0) setSelectedBranch('');
+    else setSelectedBranch(branches[locationIndex - 1]?.id ?? '');
+  }, [locationIndex, branches]);
+
   const carouselRef = useRef<HTMLDivElement>(null);
   const carouselPaused = useRef(false);
   const carouselItemCount = useRef(0); // original (non-duplicated) item count
@@ -887,6 +895,12 @@ export default function DealerPage() {
   const d = dealer as any;
   const isAuthenticated = !!user;
   const isOwnDealer = !!user && user.id === d.userId;
+
+  // Ordered list of locations for the address slider (main + branches)
+  const locations = [
+    { id: '', name: d.name || '', address: d.address || '', city: d.city || '', phone: d.phone || '' },
+    ...branches,
+  ];
   const liveCount = (stats as any)?.liveListings ?? 0;
   const totalViews = (stats as any)?.totalViews ?? 0;
 
@@ -2797,20 +2811,25 @@ export default function DealerPage() {
             </h2>
             <div className="rounded-3xl overflow-hidden shadow-lg border border-border bg-white grid grid-cols-1 lg:grid-cols-2 min-h-[560px]">
 
-              {/* Left — map */}
+              {/* Left — map (tracks selected location) */}
               <div className="relative min-h-[320px] lg:min-h-0 bg-muted">
-                {disp.mapLat != null && disp.mapLng != null ? (
-                  <DealerMap lat={Number(disp.mapLat)} lng={Number(disp.mapLng)} />
-                ) : (d.address || d.city) ? (
-                  <DealerMapGeocoded address={[d.address, d.city].filter(Boolean).join(', ')} />
-                ) : (
-                  <div className="absolute inset-0 flex items-center justify-center bg-muted/60">
-                    <div className="text-center text-muted-foreground">
-                      <MapPin className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                      <p className="text-sm">Adresse non renseignée</p>
+                {(() => {
+                  const loc = locations[locationIndex] ?? locations[0];
+                  const locAddr = [loc.address, loc.city].filter(Boolean).join(', ');
+                  // Only use fixed coords for the main location when locationIndex === 0
+                  if (locationIndex === 0 && disp.mapLat != null && disp.mapLng != null)
+                    return <DealerMap lat={Number(disp.mapLat)} lng={Number(disp.mapLng)} />;
+                  if (locAddr)
+                    return <DealerMapGeocoded address={locAddr} />;
+                  return (
+                    <div className="absolute inset-0 flex items-center justify-center bg-muted/60">
+                      <div className="text-center text-muted-foreground">
+                        <MapPin className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                        <p className="text-sm">Adresse non renseignée</p>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
 
               {/* Right — details */}
@@ -2836,16 +2855,54 @@ export default function DealerPage() {
                       <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{d.email}</p>
                     </a>
                   )}
-                  {disp.showAddress && (d.address || d.city) && (
-                    <div className="flex flex-col items-center gap-1">
-                      <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center">
-                        <MapPin className="w-4 h-4 text-orange-500" />
+                  {disp.showAddress && (d.address || d.city || branches.length > 0) && (() => {
+                    const loc = locations[locationIndex] ?? locations[0];
+                    const total = locations.length;
+                    const prev = () => setLocationIndex(i => (i - 1 + total) % total);
+                    const next = () => setLocationIndex(i => (i + 1) % total);
+                    return (
+                      <div className="flex flex-col items-center gap-1 w-full">
+                        <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center">
+                          <MapPin className="w-4 h-4 text-orange-500" />
+                        </div>
+                        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                          {total > 1 ? (locationIndex === 0 ? 'Siège principal' : 'Succursale') : 'Adresse'}
+                        </p>
+                        {/* Slider row */}
+                        <div className="flex items-center justify-center gap-2 w-full">
+                          {total > 1 && (
+                            <button type="button" onClick={prev} aria-label="Localisation précédente"
+                              className="w-7 h-7 flex items-center justify-center rounded-full border border-border bg-white hover:bg-muted transition-colors flex-shrink-0">
+                              <ChevronLeft className="w-4 h-4 text-muted-foreground" />
+                            </button>
+                          )}
+                          <div className="flex-1 text-center min-w-0">
+                            {total > 1 && <p className="text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-wide truncate">{loc.name}</p>}
+                            {loc.address && <p className="text-sm font-semibold text-foreground leading-snug">{loc.address}</p>}
+                            {loc.city   && <p className="text-sm text-muted-foreground">{loc.city}</p>}
+                            {loc.phone && loc.phone !== d.phone && (
+                              <a href={`tel:${loc.phone}`} className="text-xs text-primary hover:underline">{loc.phone}</a>
+                            )}
+                          </div>
+                          {total > 1 && (
+                            <button type="button" onClick={next} aria-label="Localisation suivante"
+                              className="w-7 h-7 flex items-center justify-center rounded-full border border-border bg-white hover:bg-muted transition-colors flex-shrink-0">
+                              <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                            </button>
+                          )}
+                        </div>
+                        {/* Dot indicators */}
+                        {total > 1 && (
+                          <div className="flex items-center gap-1 mt-1">
+                            {locations.map((_, i) => (
+                              <button key={i} type="button" onClick={() => setLocationIndex(i)} aria-label={`Localisation ${i + 1}`}
+                                className={`rounded-full transition-all ${i === locationIndex ? 'w-4 h-1.5 bg-primary' : 'w-1.5 h-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/50'}`} />
+                            ))}
+                          </div>
+                        )}
                       </div>
-                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Adresse</p>
-                      {d.address && <p className="text-sm font-semibold text-foreground leading-snug">{d.address}</p>}
-                      {d.city  && <p className="text-sm text-muted-foreground">{d.city}</p>}
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
 
                 {/* Opening hours */}
@@ -2873,32 +2930,6 @@ export default function DealerPage() {
                     </div>
                   );
                 })()}
-
-                {/* Branch picker — multi-outlet dealers */}
-                {branches.length > 1 && (
-                  <div className="w-full space-y-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center justify-center gap-1">
-                      <MapPin className="w-3 h-3" />Choisir une succursale
-                    </p>
-                    <div className="space-y-1.5">
-                      {branches.map(b => (
-                        <button key={b.id} type="button"
-                          onClick={() => setSelectedBranch(prev => prev === b.id ? '' : b.id)}
-                          className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border text-left transition-all focus:outline-none ${
-                            selectedBranch === b.id
-                              ? 'border-primary bg-primary/5'
-                              : 'border-border hover:border-primary/40 hover:bg-muted/50'
-                          }`}>
-                          <div className="min-w-0">
-                            <p className="font-semibold text-sm text-foreground leading-tight truncate">{b.name}</p>
-                            <p className="text-xs text-muted-foreground truncate">{b.city}{b.address ? ` · ${b.address}` : ''}</p>
-                          </div>
-                          <ChevronRight className={`w-4 h-4 flex-shrink-0 transition-colors ${selectedBranch === b.id ? 'text-primary' : 'text-muted-foreground/40'}`} />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
 
                 {/* Book a meeting */}
                 <button
