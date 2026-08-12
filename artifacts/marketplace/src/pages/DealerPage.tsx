@@ -2220,6 +2220,11 @@ export default function DealerPage() {
           );
           // ── Card grid with inline reader ──
           return (
+            <div className="space-y-6">
+            <div>
+              <h2 className="text-2xl font-bold text-foreground">Tout sur le monde du moteur</h2>
+              <p className="text-sm text-muted-foreground mt-1">Articles, actualités et conseils de nos experts.</p>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {posts.map(post => {
                 const isOpen = post.id === selectedPostId;
@@ -2302,6 +2307,7 @@ export default function DealerPage() {
                   </article>
                 );
               })}
+            </div>
             </div>
           );
         })()}
