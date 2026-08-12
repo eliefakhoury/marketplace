@@ -2629,30 +2629,41 @@ export default function DealerPage() {
               </div>
             </div>
 
-            {/* Custom footer link columns */}
+            {/* Footer link columns — built-in Pages + dealer custom columns */}
             {(() => {
               type FtLink = { id: string; label: string; url: string };
               type FtSect = { id: string; title: string; links: FtLink[] };
               const raw = (disp as any).footerSections;
-              if (!Array.isArray(raw) || raw.length === 0) return null;
-              const sections: FtSect[] = raw.filter(
-                (s: unknown): s is FtSect =>
-                  s !== null && typeof s === 'object' && typeof (s as any).title === 'string' && Array.isArray((s as any).links)
-              );
-              if (!sections.length) return null;
+              const customSections: FtSect[] = Array.isArray(raw)
+                ? raw.filter(
+                    (s: unknown): s is FtSect =>
+                      s !== null && typeof s === 'object' && typeof (s as any).title === 'string' && Array.isArray((s as any).links)
+                  )
+                : [];
+              const allColumns: Array<{ id: string; title: string; links: Array<{ id: string; label: string; url: string; external?: boolean }> }> = [
+                {
+                  id: '__pages',
+                  title: 'Pages',
+                  links: [
+                    { id: '__blog',  label: 'Blog',  url: '?tab=blog' },
+                    { id: '__guide', label: 'Guide', url: '?tab=guide' },
+                  ],
+                },
+                ...customSections.map(s => ({ ...s, links: s.links.map(l => ({ ...l, external: l.url?.startsWith('http') })) })),
+              ];
               return (
                 <div className="mt-10 pt-8 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-                  {sections.map(section => (
-                    <div key={section.id} className="space-y-3">
+                  {allColumns.map(col => (
+                    <div key={col.id} className="space-y-3">
                       <p className="text-xs font-semibold uppercase tracking-widest" style={{ ...ftStyle, opacity: 0.5 }}>
-                        {section.title}
+                        {col.title}
                       </p>
                       <ul className="space-y-2">
-                        {section.links.filter(l => l.label?.trim()).map(link => (
+                        {col.links.filter(l => l.label?.trim()).map(link => (
                           <li key={link.id}>
                             <a
                               href={link.url || '#'}
-                              target={link.url?.startsWith('http') ? '_blank' : undefined}
+                              target={(link as any).external ? '_blank' : undefined}
                               rel="noopener noreferrer"
                               className="hover:opacity-100 transition-opacity opacity-80"
                               style={ftStyle}
