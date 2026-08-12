@@ -601,7 +601,7 @@ function renderLinkedText(
         href={targetTab ? undefined : url}
         className="underline underline-offset-2 transition-colors cursor-pointer"
         style={{ color: accentColor ?? 'var(--accent)' }}
-        onClick={targetTab ? (e => { e.preventDefault(); onTabSwitch?.(targetTab); }) : undefined}
+        onClick={targetTab ? (e => { e.preventDefault(); onTabSwitch?.(targetTab); window.scrollTo({ top: 0, behavior: 'smooth' }); }) : undefined}
       >
         {linkText}
       </a>
