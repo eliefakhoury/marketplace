@@ -2296,12 +2296,12 @@ export default function DealerPage() {
           const pagePosts      = posts.slice(safeBlogPage * BLOG_PAGE_SIZE, (safeBlogPage + 1) * BLOG_PAGE_SIZE);
           return (
             <div className="space-y-6">
-            <div className="flex items-start justify-between gap-4 flex-wrap">
-              <div>
-                <h2 className={`text-2xl font-bold ${h2AlignCls}`}>{_tabSeo.h1 || (disp as any).blogTitle || 'Blog'}</h2>
-                {(disp as any).blogSubtitle && <p className={`text-sm text-muted-foreground mt-1 ${h2AlignCls}`}>{(disp as any).blogSubtitle}</p>}
-              </div>
-              {posts.length > 0 && <p className="text-xs text-muted-foreground self-end pb-0.5">{posts.length} article{posts.length > 1 ? 's' : ''}</p>}
+            <div>
+              <h2 className={`text-2xl font-bold ${h2AlignCls}`}>
+                {_tabSeo.h1 || (disp as any).blogTitle || 'Blog'}
+                {posts.length > 0 && <span className="ml-2 text-sm font-normal text-muted-foreground">({posts.length})</span>}
+              </h2>
+              {(disp as any).blogSubtitle && <p className={`text-sm text-muted-foreground mt-1 ${h2AlignCls}`}>{(disp as any).blogSubtitle}</p>}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {pagePosts.map(post => {
@@ -2433,12 +2433,12 @@ export default function DealerPage() {
           const pagePosts        = posts.slice(safeGuidePage * GUIDE_PAGE_SIZE, (safeGuidePage + 1) * GUIDE_PAGE_SIZE);
           return (
             <div className="space-y-6">
-            <div className="flex items-start justify-between gap-4 flex-wrap">
-              <div>
-                <h2 className={`text-2xl font-bold ${h2AlignCls}`}>{_tabSeo.h1 || (disp as any).guideTitle || 'Guide'}</h2>
-                {(disp as any).guideSubtitle && <p className={`text-sm text-muted-foreground mt-1 ${h2AlignCls}`}>{(disp as any).guideSubtitle}</p>}
-              </div>
-              {posts.length > 0 && <p className="text-xs text-muted-foreground self-end pb-0.5">{posts.length} guide{posts.length > 1 ? 's' : ''}</p>}
+            <div>
+              <h2 className={`text-2xl font-bold ${h2AlignCls}`}>
+                {_tabSeo.h1 || (disp as any).guideTitle || 'Guide'}
+                {posts.length > 0 && <span className="ml-2 text-sm font-normal text-muted-foreground">({posts.length})</span>}
+              </h2>
+              {(disp as any).guideSubtitle && <p className={`text-sm text-muted-foreground mt-1 ${h2AlignCls}`}>{(disp as any).guideSubtitle}</p>}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {pagePosts.map(post => {
