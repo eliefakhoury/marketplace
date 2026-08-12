@@ -4290,6 +4290,73 @@ function PageBannerUploader({ dealerId, slug, label, displayOptions }: {
   );
 }
 
+// ── Per-page supplementary section toggles ────────────────────────────────
+function PageBottomSectionsEditor({ dealerId, pageKey, displayOptions }: {
+  dealerId: number; pageKey: string; displayOptions?: string | null;
+}) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const _parse = (o: string | null | undefined) => { try { return JSON.parse(o ?? '{}'); } catch { return {}; } };
+  const getInitial = (opts: string | null | undefined, key: string): ('avis' | 'horaires' | 'contenus')[] => {
+    const d = _parse(opts);
+    const pbs = d.pageBottomSections as Record<string, string[]> | undefined;
+    if (pbs && key in pbs) return pbs[key] as ('avis' | 'horaires' | 'contenus')[];
+    if (key === 'annonces') {
+      const old = d.bottomSections;
+      if (Array.isArray(old)) return old as ('avis' | 'horaires' | 'contenus')[];
+      const s = d.bottomSection as string | undefined;
+      return s ? [s as 'avis' | 'horaires'] : ['avis'];
+    }
+    return [];
+  };
+  const [sections, setSections] = React.useState<('avis' | 'horaires' | 'contenus')[]>(() => getInitial(displayOptions, pageKey));
+  const [saving, setSaving] = React.useState(false);
+  React.useEffect(() => { setSections(getInitial(displayOptions, pageKey)); }, [displayOptions, pageKey]);
+  const toggle = (key: 'avis' | 'horaires' | 'contenus') =>
+    setSections(prev => prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]);
+  const save = async () => {
+    setSaving(true);
+    try {
+      const cur = _parse(displayOptions);
+      const pageBottomSections = { ...(cur.pageBottomSections ?? {}), [pageKey]: sections };
+      const newOpts = JSON.stringify({ ...cur, pageBottomSections });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+      toast({ title: 'Section mise à jour ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    finally { setSaving(false); }
+  };
+  return (
+    <div className="border-t border-border/60 pt-4 space-y-3">
+      <p className="text-sm font-semibold">Section complémentaire</p>
+      <div className="grid grid-cols-2 gap-3">
+        {([
+          { key: 'avis',     Icon: Star,      label: 'Avis clients',        desc: "Avis clients au bas de la page" },
+          { key: 'horaires', Icon: Clock,     label: 'Horaires & Contact',  desc: "Coordonnées et heures d'ouverture" },
+          { key: 'contenus', Icon: Newspaper, label: 'Actualités & Guides', desc: "La carte blog & guides" },
+        ] as const).map(({ key, Icon, label, desc }) => {
+          const on = sections.includes(key);
+          return (
+            <button key={key} type="button" onClick={() => toggle(key)}
+              className={`relative flex flex-col items-center gap-2 p-4 rounded-xl border-2 text-center transition-colors focus:outline-none ${on ? 'border-accent bg-accent/8' : 'border-border bg-background hover:border-accent/40'}`}>
+              {on && <Check className="absolute top-2 right-2 w-3.5 h-3.5 text-accent" />}
+              <Icon className={`w-5 h-5 ${on ? 'text-accent' : 'text-muted-foreground'}`} />
+              <span className={`text-sm font-medium ${on ? 'text-accent' : ''}`}>{label}</span>
+              <span className="text-[11px] text-muted-foreground leading-tight">{desc}</span>
+            </button>
+          );
+        })}
+      </div>
+      <button onClick={save} disabled={saving}
+        className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+        {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+        Enregistrer
+      </button>
+    </div>
+  );
+}
+
 function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; dealer: any; onNavigate: (s: Section) => void }) {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -5131,6 +5198,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     </div>
                   </div>
 
+                  <PageBottomSectionsEditor dealerId={dealerId} pageKey="vehicules" displayOptions={dealer?.displayOptions} />
                   {savingVehLayout && (
                     <p className="text-xs text-muted-foreground flex items-center gap-1.5">
                       <Loader2 className="w-3 h-3 animate-spin" />Enregistrement…
@@ -5445,7 +5513,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     )}
                   </div>
 
-                  {/* ── Section complémentaire (Avis / Carte) ── */}
+                  <PageBottomSectionsEditor dealerId={dealerId} pageKey="annonces" displayOptions={dealer?.displayOptions} />
                   <div className="border-t border-border/60 pt-4 space-y-3">
                     <p className="text-base font-semibold">Section complémentaire</p>
                     <div className="grid grid-cols-2 gap-3">
@@ -6112,6 +6180,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     <input ref={bannerImageUploadRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleBannerImageUpload} />
                     <input ref={infoSubtitleIconUploadRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={handleInfoSubtitleIconUpload} />
                   </div>
+                  <PageBottomSectionsEditor dealerId={dealerId} pageKey="apropos" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
 
@@ -6150,10 +6219,18 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       {savingContact ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                       Enregistrer
                     </button>
+                  <PageBottomSectionsEditor dealerId={dealerId} pageKey="contact" displayOptions={dealer?.displayOptions} />
                   </div>
                 </div>
               )}
 
+
+              {/* Avis inline editor */}
+              {p.tab === 'avis' && editingSystem === 'avis' && (
+                <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4">
+                  <PageBottomSectionsEditor dealerId={dealerId} pageKey="avis" displayOptions={dealer?.displayOptions} />
+                </div>
+              )}
 
               {/* ── Blog inline editor ── */}
               {p.tab === 'blog' && editingSystem === 'blog' && (
@@ -6427,6 +6504,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       ))}
                     </div>
                   ) : null}
+                  <PageBottomSectionsEditor dealerId={dealerId} pageKey="blog" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
 
@@ -6700,6 +6778,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       ))}
                     </div>
                   ) : null}
+                  <PageBottomSectionsEditor dealerId={dealerId} pageKey="guide" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
 
@@ -6862,6 +6941,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                         </div>
                       </div>
                       <PageBannerUploader dealerId={dealerId} slug={p.slug} label={p.title} displayOptions={dealer?.displayOptions} />
+                      <PageBottomSectionsEditor dealerId={dealerId} pageKey={p.slug} displayOptions={dealer?.displayOptions} />
                     </SortablePageWrapper>
                   );
                 })}

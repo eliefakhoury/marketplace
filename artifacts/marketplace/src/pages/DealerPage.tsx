@@ -905,6 +905,14 @@ export default function DealerPage() {
   const bottomSections: ('avis' | 'horaires' | 'blog' | 'guide' | 'contenus')[] = Array.isArray(disp.bottomSections)
     ? disp.bottomSections
     : disp.bottomSection ? [disp.bottomSection] : ['avis'];
+  const _pageBottomSections: Record<string, string[]> =
+    (disp.pageBottomSections as Record<string, string[]> | undefined) ?? {};
+  const tabBottomSecs: ('avis' | 'horaires' | 'contenus')[] =
+    tab in _pageBottomSections
+      ? (_pageBottomSections[tab] as ('avis' | 'horaires' | 'contenus')[])
+      : tab === 'annonces'
+        ? (bottomSections as ('avis' | 'horaires' | 'contenus')[])
+        : [];
   const isCarousel = disp.listingsMode === 'carousel' || disp.listingsColumns === 'carousel';
   const listingsGridClass = (() => {
     switch (listingsColumns) {
@@ -2631,7 +2639,7 @@ export default function DealerPage() {
       )}
 
       {/* ── Horaires & Contact — split map / details card ── */}
-      {tab === 'annonces' && bottomSections.includes('horaires') && ((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours)) && (
+      {tabBottomSecs.includes('horaires') && ((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours)) && (
         <div className="w-full bg-background border-t border-border/40 py-12">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
             <h2 className={`text-lg font-bold mb-6 ${h2AlignCls} uppercase tracking-wide`}>
@@ -2733,7 +2741,7 @@ export default function DealerPage() {
         </div>
       )}
 
-      {tab === 'annonces' && bottomSections.includes('avis') && (reviewsData as any)?.items?.length > 0 && (
+      {tabBottomSecs.includes('avis') && (reviewsData as any)?.items?.length > 0 && (
         <div className="w-full bg-white dark:bg-card border-t border-border/40 py-12">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
             <h2 className={`text-lg mb-2 ${h2AlignCls} tracking-wide`}>
@@ -2778,7 +2786,7 @@ export default function DealerPage() {
       )}
 
       {/* ── Blog & Guide combined preview card ── */}
-      {tab === 'annonces' && bottomSections.includes('contenus') && (() => {
+      {tabBottomSecs.includes('contenus') && (() => {
         const blogPosts: any[]  = (() => { try { const r = disp.blogPosts;  return Array.isArray(r) ? r : []; } catch { return []; } })();
         const guidePosts: any[] = (() => { try { const r = disp.guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
         const recentBlogs  = [...blogPosts ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 3);
