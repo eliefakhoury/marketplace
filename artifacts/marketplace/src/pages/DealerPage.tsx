@@ -1765,7 +1765,7 @@ export default function DealerPage() {
             <div className="space-y-6">
               {/* Filter bar */}
               {allItems.length > 0 && (
-                <div className="flex flex-wrap gap-2 items-center">
+                <div className="bg-card border border-border rounded-2xl px-4 py-3 flex flex-wrap gap-2 items-center">
                   <span className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium shrink-0">
                     <SlidersHorizontal className="w-3.5 h-3.5" /> Filtrer
                   </span>
