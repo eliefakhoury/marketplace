@@ -306,6 +306,25 @@ router.post(
         logger.warn({ ocrErr, userId: user.id }, "OCR timed out or failed during listing check — skipping name match");
       }
 
+      // ── Flag unreadable carte grise for admin review ────────────────────
+      // When OCR returns nothing for the carte grise, it means the document
+      // image is too blurry/dark to read. We flag the user for manual review
+      // rather than silently passing, so admins can spot fabricated documents.
+      if (!cgName) {
+        logger.warn({ userId: user.id }, "Carte grise OCR returned empty — flagging for admin review");
+        await db
+          .update(usersTable)
+          .set({
+            verificationPendingReview: true,
+            verificationReviewReason: [
+              user.verificationReviewReason,
+              `carte_grise_unreadable: listing-check at ${new Date().toISOString()}`,
+            ].filter(Boolean).join(" | "),
+          })
+          .where(eq(usersTable.id, user.id))
+          .catch((err) => logger.warn({ err, userId: user.id }, "Failed to flag carte-grise-unreadable"));
+      }
+
       if (idName && cgName && !fuzzyNameMatch(idName, cgName)) {
         logger.warn({ userId: user.id, idName, cgName }, "Listing check: owner name mismatch");
         res.json({
@@ -321,13 +340,14 @@ router.post(
       }
 
       logger.info(
-        { userId: user.id, selfieSimilarity: selfieVsStored.similarity, idSimilarity: idVsStored.similarity, idName, cgName },
+        { userId: user.id, selfieSimilarity: selfieVsStored.similarity, idSimilarity: idVsStored.similarity, idName, cgName, carteGriseFlagged: !cgName },
         "Listing check passed"
       );
       res.json({
         passed: true,
         selfieSimilarity: selfieVsStored.similarity,
         idSimilarity: idVsStored.similarity,
+        carteGriseFlagged: !cgName,
       });
     } catch (err: unknown) {
       const isTimeout = err instanceof Error && err.message === "timeout";

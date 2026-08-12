@@ -79,6 +79,50 @@ async function runExpiryCheck(): Promise<void> {
       }
     }
 
+    // ── 0b. Warn about boosts expiring in the next ~24 h ─────────────────
+    // Window [now+23h, now+24h) — with an hourly job each listing enters this
+    // window exactly once, so no dedupe field is needed.
+    const boostWarnFrom = new Date(now.getTime() + 23 * 60 * 60 * 1000);
+    const boostWarnTo   = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+
+    const boostExpiringSoon = await db
+      .select({ id: listingsTable.id, title: listingsTable.title, userId: listingsTable.userId, phone: usersTable.phone, featuredUntil: listingsTable.featuredUntil })
+      .from(listingsTable)
+      .innerJoin(usersTable, eq(listingsTable.userId, usersTable.id))
+      .where(and(
+        eq(listingsTable.status, "live"),
+        eq(listingsTable.isFeatured, true),
+        isNotNull(listingsTable.featuredUntil),
+        gte(listingsTable.featuredUntil, boostWarnFrom),
+        lt(listingsTable.featuredUntil, boostWarnTo),
+      ));
+
+    if (boostExpiringSoon.length > 0) {
+      logger.info({ count: boostExpiringSoon.length }, "Sending boost-expiry warnings (24 h advance)");
+
+      for (const listing of boostExpiringSoon) {
+        const hoursLeft = Math.round(
+          (listing.featuredUntil!.getTime() - now.getTime()) / (60 * 60 * 1000),
+        );
+
+        const whatsappMsg =
+          `⏰ Le boost de votre annonce AutoMoto *"${listing.title}"* expire dans environ *${hoursLeft}h*.\n\n` +
+          `Renouvelez-le dès maintenant depuis votre espace vendeur pour rester en tête des résultats.`;
+
+        await sendWhatsAppMessage(listing.phone, whatsappMsg).catch((err) =>
+          logger.warn({ err, listingId: listing.id }, "Failed to send boost-warning WhatsApp"),
+        );
+
+        await sendPushToUser(listing.userId, {
+          title: "⏰ Boost expire bientôt",
+          body: `"${listing.title}" — votre mise en avant expire dans ~${hoursLeft}h. Renouvelez-la maintenant.`,
+          data: { screen: "Account", listingId: listing.id, action: "boost" },
+        }).catch((err) =>
+          logger.warn({ err, listingId: listing.id }, "Failed to send boost-warning push"),
+        );
+      }
+    }
+
     // ── 1. Expire listings whose time has passed ──────────────────────────
     const expired = await db
       .select({ id: listingsTable.id, title: listingsTable.title, userId: listingsTable.userId, phone: usersTable.phone })

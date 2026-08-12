@@ -1914,6 +1914,68 @@ function VerificationSection() {
   );
 }
 
+// ── Notification preferences panel ───────────────────────────────────────────
+const NOTIF_PREF_LABELS = [
+  { key: 'listing_expiry', label: "Expiration d'annonce",   desc: "Alerte quand votre annonce est sur le point d'expirer" },
+  { key: 'boost_expiry',   label: 'Expiration de boost',    desc: 'Alerte 24 h avant la fin de votre mise en avant' },
+  { key: 'messages',       label: 'Nouveaux messages',      desc: 'Notifications pour les conversations acheteurs' },
+  { key: 'offers',         label: 'Offres reçues',          desc: 'Quand un concessionnaire vous fait une offre' },
+  { key: 'availability',   label: 'Alertes disponibilité',  desc: 'Véhicules suivis qui redeviennent disponibles' },
+] as const;
+
+function NotifPrefsPanel() {
+  const [prefs, setPrefs]       = React.useState<Record<string, boolean> | null>(null);
+  const [saving, setSaving]     = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    fetch('/api/notifications/prefs')
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (data) setPrefs(data); })
+      .catch(() => {});
+  }, []);
+
+  const toggle = async (key: string, val: boolean) => {
+    setSaving(key);
+    setPrefs(prev => prev ? { ...prev, [key]: val } : prev);
+    await fetch('/api/notifications/prefs', {
+      method:  'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ [key]: val }),
+    }).catch(() => {});
+    setSaving(null);
+  };
+
+  if (!prefs) return null;
+
+  return (
+    <div className="border-t pt-6 space-y-4">
+      <div>
+        <p className="text-sm font-medium text-foreground">Notifications push</p>
+        <p className="text-xs text-muted-foreground mt-0.5">Choisissez les alertes que vous souhaitez recevoir.</p>
+      </div>
+      {NOTIF_PREF_LABELS.map(({ key, label, desc }) => (
+        <div key={key} className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-sm text-foreground">{label}</p>
+            <p className="text-xs text-muted-foreground">{desc}</p>
+          </div>
+          <button
+            type="button"
+            aria-label={label}
+            onClick={() => toggle(key, !prefs[key])}
+            disabled={saving === key}
+            className={`relative w-11 h-6 rounded-full transition-colors flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-primary/30 ${prefs[key] ? 'bg-accent' : 'bg-gray-200'}`}
+          >
+            <span
+              className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white shadow transition-transform duration-200 ${prefs[key] ? 'translate-x-5' : 'translate-x-0'}`}
+            />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ── Tab: Paramètres ───────────────────────────────────────────────────────────
 function Parametres() {
   const { user, logout } = useAuth();
@@ -2116,6 +2178,9 @@ function Parametres() {
           </Button>
         </form>
       )}
+
+      {/* ── Push notification preferences ── */}
+      <NotifPrefsPanel />
 
       <div className="border-t pt-6 space-y-3">
         <p className="text-sm font-medium text-foreground">Espace professionnel</p>

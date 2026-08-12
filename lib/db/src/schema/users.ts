@@ -20,6 +20,7 @@ export const usersTable = pgTable("users", {
   phoneNameMatched: boolean("phone_name_matched"),         // null = not checked, true = matched, false = mismatch
   phoneNameCheckedAt: timestamp("phone_name_checked_at"),  // when the mobile registry was queried
   phoneRegisteredName: text("phone_registered_name"),      // name returned by mobile registry
+  notificationPrefs: text("notification_prefs"),           // JSON: NotificationPrefs
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
