@@ -2222,8 +2222,10 @@ export default function DealerPage() {
           return (
             <div className="space-y-6">
             <div>
-              <h2 className="text-2xl font-bold text-foreground">Tout sur le monde du moteur</h2>
-              <p className="text-sm text-muted-foreground mt-1">Articles, actualités et conseils de nos experts.</p>
+              <h2 className="text-2xl font-bold text-foreground">{(disp as any).blogTitle || 'Tout sur le monde du moteur'}</h2>
+              {((disp as any).blogSubtitle || 'Articles, actualités et conseils de nos experts.') && (
+                <p className="text-sm text-muted-foreground mt-1">{(disp as any).blogSubtitle || 'Articles, actualités et conseils de nos experts.'}</p>
+              )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {posts.map(post => {

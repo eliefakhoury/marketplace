@@ -4409,6 +4409,26 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const sectionImgRef         = React.useRef<HTMLInputElement>(null);
   const uploadingSectionIdxRef = React.useRef<number>(-1);
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
+  // ── Blog / Guide page meta (title, subtitle) ──
+  const [blogTitle,    setBlogTitle]    = useState<string>(() => currentDispOpts.blogTitle    ?? '');
+  const [blogSubtitle, setBlogSubtitle] = useState<string>(() => currentDispOpts.blogSubtitle ?? '');
+  const [guideTitle,    setGuideTitle]    = useState<string>(() => currentDispOpts.guideTitle    ?? '');
+  const [guideSubtitle, setGuideSubtitle] = useState<string>(() => currentDispOpts.guideSubtitle ?? '');
+  const [savingPageMeta, setSavingPageMeta] = useState<'blog' | 'guide' | null>(null);
+  const savePageMeta = async (type: 'blog' | 'guide', title: string, subtitle: string) => {
+    setSavingPageMeta(type);
+    const titleKey    = type === 'blog' ? 'blogTitle'    : 'guideTitle';
+    const subtitleKey = type === 'blog' ? 'blogSubtitle' : 'guideSubtitle';
+    try {
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), [titleKey]: title.trim() || undefined, [subtitleKey]: subtitle.trim() || undefined });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
+      qc.setQueryData(['/api/dealers/my'], _upd);
+      qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      toast({ title: 'Enregistré ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingPageMeta(null);
+  };
   const savePostList = async (type: 'blog' | 'guide', posts: Post[]) => {
     const key = type === 'blog' ? 'blogPosts' : 'guidePosts';
     setSavingPosts(type);
@@ -5962,7 +5982,26 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
               {/* ── Blog inline editor ── */}
               {p.tab === 'blog' && editingSystem === 'blog' && (
                 <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-3">
-                  <div className="flex items-center justify-between">
+                  {/* Page title & subtitle */}
+                  <div className="space-y-2 pb-3 border-b border-border/40">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Titre de la page Blog</p>
+                    <input
+                      type="text" value={blogTitle} onChange={e => setBlogTitle(e.target.value)}
+                      placeholder="Tout sur le monde du moteur"
+                      className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent"
+                    />
+                    <input
+                      type="text" value={blogSubtitle} onChange={e => setBlogSubtitle(e.target.value)}
+                      placeholder="Articles, actualités et conseils de nos experts."
+                      className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent"
+                    />
+                    <button type="button" disabled={savingPageMeta === 'blog'} onClick={() => savePageMeta('blog', blogTitle, blogSubtitle)}
+                      className="flex items-center gap-1.5 px-4 py-1.5 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                      {savingPageMeta === 'blog' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}Enregistrer le titre
+                    </button>
+                  </div>
+                  <PageSeoEditor dealerId={dealerId} tab="blog" displayOptions={dealer?.displayOptions} pageLabel="Blog" dealerName={dealer?.name} dealerCity={dealer?.city} />
+                  <div className="flex items-center justify-between pt-1">
                     <p className="text-sm font-semibold">Articles publiés</p>
                     {addingPost !== 'blog' && (
                       <button type="button"
@@ -6182,7 +6221,26 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
               {/* ── Guide inline editor ── */}
               {p.tab === 'guide' && editingSystem === 'guide' && (
                 <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-3">
-                  <div className="flex items-center justify-between">
+                  {/* Page title & subtitle */}
+                  <div className="space-y-2 pb-3 border-b border-border/40">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Titre de la page Guide</p>
+                    <input
+                      type="text" value={guideTitle} onChange={e => setGuideTitle(e.target.value)}
+                      placeholder="Nos guides automobiles"
+                      className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent"
+                    />
+                    <input
+                      type="text" value={guideSubtitle} onChange={e => setGuideSubtitle(e.target.value)}
+                      placeholder="Conseils, comparatifs et guides d'achat de nos experts."
+                      className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent"
+                    />
+                    <button type="button" disabled={savingPageMeta === 'guide'} onClick={() => savePageMeta('guide', guideTitle, guideSubtitle)}
+                      className="flex items-center gap-1.5 px-4 py-1.5 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                      {savingPageMeta === 'guide' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}Enregistrer le titre
+                    </button>
+                  </div>
+                  <PageSeoEditor dealerId={dealerId} tab="guide" displayOptions={dealer?.displayOptions} pageLabel="Guide" dealerName={dealer?.name} dealerCity={dealer?.city} />
+                  <div className="flex items-center justify-between pt-1">
                     <p className="text-sm font-semibold">Guides publiés</p>
                     {addingPost !== 'guide' && (
                       <button type="button"
