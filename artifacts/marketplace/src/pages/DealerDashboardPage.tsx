@@ -7009,15 +7009,26 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
 ];
 
 // ── Content Management section ────────────────────────────────────────────────
+// Time-based: keep content published within the last N days; older posts are deleted.
 const RETENTION_OPTIONS = [
-  { value: 'never', label: 'Jamais — conserver indéfiniment' },
-  { value: '30d',   label: 'Supprimer après 30 jours' },
-  { value: '90d',   label: 'Supprimer après 3 mois' },
-  { value: '180d',  label: 'Supprimer après 6 mois' },
-  { value: '365d',  label: 'Supprimer après 1 an' },
+  { value: 'never', label: 'Aucune limite de durée' },
+  { value: '30d',   label: 'Garder les 30 derniers jours seulement' },
+  { value: '90d',   label: 'Garder les 3 derniers mois seulement' },
+  { value: '180d',  label: 'Garder les 6 derniers mois seulement' },
+  { value: '365d',  label: 'Garder la dernière année seulement' },
 ] as const;
 
-type RetentionValue = typeof RETENTION_OPTIONS[number]['value'];
+// Count-based: keep only the N most recent posts of each type.
+const COUNT_OPTIONS = [
+  { value: '0',  label: 'Aucune limite de nombre' },
+  { value: '5',  label: 'Garder les 5 plus récents' },
+  { value: '10', label: 'Garder les 10 plus récents' },
+  { value: '20', label: 'Garder les 20 plus récents' },
+  { value: '50', label: 'Garder les 50 plus récents' },
+] as const;
+
+type RetentionValue  = typeof RETENTION_OPTIONS[number]['value'];
+type CountValue      = typeof COUNT_OPTIONS[number]['value'];
 
 function retentionDays(val: RetentionValue): number | null {
   if (val === 'never') return null;
@@ -7027,8 +7038,10 @@ function retentionDays(val: RetentionValue): number | null {
 function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any }) {
   const { toast } = useToast();
   const qc = useQueryClient();
-  const [deleting, setDeleting] = React.useState<string | null>(null);
-  const [savingRetention, setSavingRetention] = React.useState(false);
+  const [deleting, setDeleting]           = React.useState<string | null>(null);
+  const [savingTime,  setSavingTime]      = React.useState(false);
+  const [savingBlogC, setSavingBlogC]     = React.useState(false);
+  const [savingGuideC, setSavingGuideC]   = React.useState(false);
   const autoCleanedRef = React.useRef(false);
 
   const parseOpts = React.useCallback(
@@ -7038,38 +7051,59 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
 
   const opts = React.useMemo(parseOpts, [parseOpts]);
 
-  const blogPosts:  any[] = React.useMemo(() => Array.isArray(opts.blogPosts)  ? opts.blogPosts  : [], [opts]);
-  const guidePosts: any[] = React.useMemo(() => Array.isArray(opts.guidePosts) ? opts.guidePosts : [], [opts]);
+  // Posts sorted newest-first (used for count-based trimming)
+  const blogPosts:  any[] = React.useMemo(
+    () => (Array.isArray(opts.blogPosts)  ? [...opts.blogPosts]  : []).sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+    [opts],
+  );
+  const guidePosts: any[] = React.useMemo(
+    () => (Array.isArray(opts.guidePosts) ? [...opts.guidePosts] : []).sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+    [opts],
+  );
 
   const allPosts = React.useMemo(() => [
-    ...blogPosts.map(p  => ({ ...p,  _type: 'blog'  as const })),
-    ...guidePosts.map(p => ({ ...p,  _type: 'guide' as const })),
+    ...blogPosts.map(p  => ({ ...p, _type: 'blog'  as const })),
+    ...guidePosts.map(p => ({ ...p, _type: 'guide' as const })),
   ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()), [blogPosts, guidePosts]);
 
-  const retention: RetentionValue = (opts.contentRetention as RetentionValue) ?? 'never';
+  const retention:   RetentionValue = (opts.contentRetention   as RetentionValue) ?? 'never';
+  const blogCount:   CountValue     = (opts.blogRetentionCount  as CountValue)     ?? '0';
+  const guideCount:  CountValue     = (opts.guideRetentionCount as CountValue)     ?? '0';
 
-  /* ── auto-clean expired posts on mount ── */
+  /* ── auto-clean on mount: apply both time and count rules ── */
   React.useEffect(() => {
     if (autoCleanedRef.current) return;
-    const days = retentionDays(retention);
-    if (days === null) return;
-    const cutoff = Date.now() - days * 86_400_000;
-    const expiredBlog  = blogPosts.filter(p  => new Date(p.createdAt).getTime()  < cutoff);
-    const expiredGuide = guidePosts.filter(p => new Date(p.createdAt).getTime() < cutoff);
-    if (expiredBlog.length === 0 && expiredGuide.length === 0) return;
+
+    // time-based: delete posts older than N days
+    const days   = retentionDays(retention);
+    const cutoff = days !== null ? Date.now() - days * 86_400_000 : null;
+
+    // count-based: keep only the N most recent (already sorted newest-first)
+    const maxBlog  = parseInt(blogCount,  10);
+    const maxGuide = parseInt(guideCount, 10);
+
+    const keepBlog  = cutoff !== null
+      ? blogPosts.filter(p => new Date(p.createdAt).getTime() >= cutoff)
+      : [...blogPosts];
+    const keepGuide = cutoff !== null
+      ? guidePosts.filter(p => new Date(p.createdAt).getTime() >= cutoff)
+      : [...guidePosts];
+
+    const newBlog  = maxBlog  > 0 ? keepBlog.slice(0,  maxBlog)  : keepBlog;
+    const newGuide = maxGuide > 0 ? keepGuide.slice(0, maxGuide) : keepGuide;
+
+    const removed = (blogPosts.length - newBlog.length) + (guidePosts.length - newGuide.length);
+    if (removed === 0) return;
+
     autoCleanedRef.current = true;
-    const expiredIds = new Set([...expiredBlog, ...expiredGuide].map(p => p.id));
-    const newBlog  = blogPosts.filter(p  => !expiredIds.has(p.id));
-    const newGuide = guidePosts.filter(p => !expiredIds.has(p.id));
     const cur = parseOpts();
     customFetch(`/api/dealers/${dealerId}`, {
       method: 'PATCH',
       body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, blogPosts: newBlog, guidePosts: newGuide }) }),
     }).then(() => {
       qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      const n = expiredBlog.length + expiredGuide.length;
-      toast({ title: `${n} contenu${n > 1 ? 's' : ''} expiré${n > 1 ? 's' : ''} supprimé${n > 1 ? 's' : ''} automatiquement` });
-    }).catch(() => { /* silent — will retry next mount */ autoCleanedRef.current = false; });
+      toast({ title: `${removed} contenu${removed > 1 ? 's' : ''} supprimé${removed > 1 ? 's' : ''} automatiquement` });
+    }).catch(() => { autoCleanedRef.current = false; });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -7093,32 +7127,34 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
     }
   };
 
-  /* ── save retention setting ── */
-  const saveRetention = async (val: RetentionValue) => {
-    setSavingRetention(true);
+  /* ── save helpers ── */
+  const patchOpts = async (patch: Record<string, unknown>, setSaving: (v: boolean) => void) => {
+    setSaving(true);
     try {
       const cur = parseOpts();
       await customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, contentRetention: val }) }),
+        body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, ...patch }) }),
       });
       qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      toast({ title: 'Rétention enregistrée ✓' });
+      toast({ title: 'Paramètre enregistré ✓' });
     } catch {
       toast({ title: 'Erreur', description: 'Impossible de sauvegarder le paramètre.', variant: 'destructive' });
     } finally {
-      setSavingRetention(false);
+      setSaving(false);
     }
   };
 
   /* ── derived stats ── */
-  const oldest = allPosts.length > 0 ? allPosts[allPosts.length - 1] : null;
   const newest = allPosts.length > 0 ? allPosts[0] : null;
 
   const fmtDate = (iso: string) => {
     try { return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); }
     catch { return '—'; }
   };
+
+  /* shared select style */
+  const selCls = "w-full text-sm border border-border rounded-lg px-3 py-2 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50";
 
   return (
     <div className="space-y-6">
@@ -7137,9 +7173,9 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
       {/* ── stats cards ── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { label: 'Total',  value: allPosts.length,  color: 'text-foreground' },
-          { label: 'Blog',   value: blogPosts.length,  color: 'text-blue-600 dark:text-blue-400' },
-          { label: 'Guides', value: guidePosts.length, color: 'text-emerald-600 dark:text-emerald-400' },
+          { label: 'Total',       value: allPosts.length,   color: 'text-foreground' },
+          { label: 'Blog',        value: blogPosts.length,  color: 'text-blue-600 dark:text-blue-400' },
+          { label: 'Guides',      value: guidePosts.length, color: 'text-emerald-600 dark:text-emerald-400' },
           { label: 'Plus récent', value: newest ? fmtDate(newest.createdAt) : '—', color: 'text-foreground', small: true },
         ].map(({ label, value, color, small }) => (
           <div key={label} className="bg-card border border-border rounded-xl p-3">
@@ -7153,28 +7189,68 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
       <div className="bg-card border border-border rounded-2xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-border/60 flex items-center gap-3">
           <Clock className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-          <div className="flex-1 min-w-0">
+          <div>
             <p className="text-sm font-semibold">Suppression automatique</p>
-            <p className="text-xs text-muted-foreground mt-0.5">Le contenu plus ancien que le délai choisi sera supprimé automatiquement au prochain chargement du tableau de bord.</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Le contenu hors limites sera supprimé au prochain chargement du tableau de bord.
+              Les deux règles s'appliquent ensemble si elles sont activées.
+            </p>
           </div>
         </div>
-        <div className="px-5 py-4 flex flex-wrap items-center gap-3">
+
+        {/* row: time-based */}
+        <div className="px-5 py-4 border-b border-border/60 grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] items-center gap-3">
+          <div>
+            <p className="text-xs font-medium text-foreground mb-1">Durée maximale</p>
+            <p className="text-[11px] text-muted-foreground">Les articles publiés avant ce délai seront supprimés.</p>
+          </div>
           <select
             value={retention}
-            onChange={e => saveRetention(e.target.value as RetentionValue)}
-            disabled={savingRetention}
-            className="flex-1 min-w-[200px] text-sm border border-border rounded-lg px-3 py-2 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+            onChange={e => patchOpts({ contentRetention: e.target.value }, setSavingTime)}
+            disabled={savingTime}
+            className={`${selCls} sm:w-64`}
           >
-            {RETENTION_OPTIONS.map(o => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
+            {RETENTION_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
-          {savingRetention && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
-          {retention !== 'never' && oldest && (
-            <p className="text-xs text-muted-foreground">
-              Article le plus ancien : <span className="font-medium text-foreground">{fmtDate(oldest.createdAt)}</span>
+          {savingTime && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
+        </div>
+
+        {/* row: blog count */}
+        <div className="px-5 py-4 border-b border-border/60 grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] items-center gap-3">
+          <div>
+            <p className="text-xs font-medium text-foreground mb-1">Nombre maximal d'articles Blog</p>
+            <p className="text-[11px] text-muted-foreground">
+              Seuls les N articles Blog les plus récents sont conservés ({blogPosts.length} actuellement).
             </p>
-          )}
+          </div>
+          <select
+            value={blogCount}
+            onChange={e => patchOpts({ blogRetentionCount: e.target.value }, setSavingBlogC)}
+            disabled={savingBlogC}
+            className={`${selCls} sm:w-64`}
+          >
+            {COUNT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          {savingBlogC && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
+        </div>
+
+        {/* row: guide count */}
+        <div className="px-5 py-4 grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] items-center gap-3">
+          <div>
+            <p className="text-xs font-medium text-foreground mb-1">Nombre maximal de Guides</p>
+            <p className="text-[11px] text-muted-foreground">
+              Seuls les N guides les plus récents sont conservés ({guidePosts.length} actuellement).
+            </p>
+          </div>
+          <select
+            value={guideCount}
+            onChange={e => patchOpts({ guideRetentionCount: e.target.value }, setSavingGuideC)}
+            disabled={savingGuideC}
+            className={`${selCls} sm:w-64`}
+          >
+            {COUNT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          {savingGuideC && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
         </div>
       </div>
 
