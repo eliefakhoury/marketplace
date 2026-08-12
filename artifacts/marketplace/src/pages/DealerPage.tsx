@@ -3029,7 +3029,7 @@ export default function DealerPage() {
           ...blogPosts.map((p: any)  => ({ ...p, _kind: 'blog'  as const })),
           ...guidePosts.map((p: any) => ({ ...p, _kind: 'guide' as const })),
         ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        const PAGE_SIZE = 3;
+        const PAGE_SIZE = 6;
         const totalContenusPages = Math.ceil(allContenus.length / PAGE_SIZE);
         const safeCPage = Math.min(contenusPage, Math.max(0, totalContenusPages - 1));
         const pageContenus = allContenus.slice(safeCPage * PAGE_SIZE, (safeCPage + 1) * PAGE_SIZE);
@@ -3088,10 +3088,10 @@ export default function DealerPage() {
                       className="group flex flex-col bg-card border border-border rounded-3xl overflow-hidden shadow-sm hover:shadow-md hover:border-accent/30 transition-all text-left focus:outline-none w-full">
                       {post.coverImage ? (
                         <div className="overflow-hidden flex-shrink-0">
-                          <img src={post.coverImage} alt="" className="w-full h-64 object-cover group-hover:scale-[1.02] transition-transform duration-300" />
+                          <img src={post.coverImage} alt="" className="w-full h-52 object-cover group-hover:scale-[1.02] transition-transform duration-300" />
                         </div>
                       ) : (
-                        <div className="w-full h-64 bg-muted flex items-center justify-center flex-shrink-0">
+                        <div className="w-full h-52 bg-muted flex items-center justify-center flex-shrink-0">
                           <Icon className="w-10 h-10 text-muted-foreground/20" />
                         </div>
                       )}
