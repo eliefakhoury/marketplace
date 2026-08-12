@@ -6479,14 +6479,14 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                         <p className="text-xs text-muted-foreground font-medium">{editingPostId ? "Modification du guide" : "Gabarit de guide — structure fixe"}</p>
                       </div>
 
-                      {/* Section 1 — Hero image */}
+                      {/* Section 1 — Thumbnail (optional, small) */}
                       <div className="border-b border-border">
-                        <div className="flex items-center gap-2 px-4 py-2 bg-accent/5">
-                          <span className="w-5 h-5 rounded-full bg-accent text-accent-foreground text-[10px] font-bold flex items-center justify-center flex-shrink-0">1</span>
-                          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Image principale</p>
-                          <span className="ml-auto text-[10px] text-accent font-semibold">Requis</span>
+                        <div className="flex items-center gap-2 px-4 py-2 bg-muted/30">
+                          <span className="w-5 h-5 rounded-full border border-border bg-background text-muted-foreground text-[10px] font-bold flex items-center justify-center flex-shrink-0">1</span>
+                          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Vignette (miniature de liste)</p>
+                          <span className="ml-auto text-[10px] text-muted-foreground/60">Optionnel</span>
                         </div>
-                        <div className="p-4">
+                        <div className="p-4 flex items-center gap-4">
                           <input ref={postImgRef} type="file" accept="image/*" className="hidden" onChange={async e => {
                             const f = e.target.files?.[0]; e.target.value = '';
                             if (!f) return;
@@ -6496,27 +6496,25 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                             setUploadingPostImg(false);
                           }} />
                           {newPostImage ? (
-                            <div className="relative rounded-xl overflow-hidden">
-                              <img src={newPostImage} alt="" className="w-full h-52 object-cover" />
+                            <div className="relative flex-shrink-0">
+                              <img src={newPostImage} alt="" className="w-24 h-16 object-cover rounded-lg border border-border" />
                               <button type="button" onClick={() => setNewPostImage('')}
-                                className="absolute top-3 right-3 w-7 h-7 bg-black/60 rounded-full flex items-center justify-center text-white hover:bg-black/80 transition-colors">
-                                <X className="w-4 h-4" />
+                                className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-black/60 rounded-full flex items-center justify-center text-white hover:bg-black/80 transition-colors">
+                                <X className="w-3 h-3" />
                               </button>
                             </div>
                           ) : (
                             <button type="button" onClick={() => postImgRef.current?.click()} disabled={uploadingPostImg}
-                              className="flex flex-col items-center justify-center gap-2.5 w-full h-44 border-2 border-dashed border-border rounded-xl text-muted-foreground hover:border-accent/40 hover:bg-accent/5 transition-all">
-                              {uploadingPostImg ? <Loader2 className="w-7 h-7 animate-spin opacity-40" /> : <>
-                                <div className="w-12 h-12 rounded-xl border-2 border-dashed border-border/60 flex items-center justify-center">
-                                  <Image className="w-5 h-5 opacity-30" />
-                                </div>
-                                <div className="text-center">
-                                  <p className="text-sm font-medium">Cliquer pour uploader la bannière</p>
-                                  <p className="text-xs opacity-50 mt-0.5">Format 16:9 recommandé · JPG, PNG, WebP</p>
-                                </div>
+                              className="flex flex-col items-center justify-center gap-1.5 w-24 h-16 flex-shrink-0 border-2 border-dashed border-border rounded-lg text-muted-foreground hover:border-accent/40 hover:bg-accent/5 transition-all">
+                              {uploadingPostImg ? <Loader2 className="w-4 h-4 animate-spin opacity-40" /> : <>
+                                <Image className="w-4 h-4 opacity-30" />
+                                <span className="text-[10px]">Vignette</span>
                               </>}
                             </button>
                           )}
+                          <p className="text-xs text-muted-foreground leading-relaxed">
+                            Petite image affichée dans la liste des guides. Pour illustrer votre contenu, ajoutez des images directement dans les sections photo ci-dessous.
+                          </p>
                         </div>
                       </div>
 
@@ -6623,20 +6621,20 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       {(() => {
                         const countW = (t: string) => t.trim() ? t.trim().split(/\s+/).length : 0;
                         const guideWc = countW(newPostIntro) + countW(newPostBody) + newPostSections.reduce((a, s) => a + countW(s.text), 0);
-                        const overLimit = guideWc > 800;
+                        const overLimit = guideWc > 600;
                         return (
                           <div className="space-y-0">
                             <div className="px-4 pt-2 pb-1 flex items-center gap-2">
                               <div className="flex-1 h-1.5 rounded-full bg-border overflow-hidden">
-                                <div className={`h-full rounded-full transition-all ${overLimit ? 'bg-destructive' : guideWc > 640 ? 'bg-amber-400' : 'bg-green-500'}`}
-                                  style={{ width: `${Math.min(100, (guideWc / 800) * 100)}%` }} />
+                                <div className={`h-full rounded-full transition-all ${overLimit ? 'bg-destructive' : guideWc > 480 ? 'bg-amber-400' : 'bg-green-500'}`}
+                                  style={{ width: `${Math.min(100, (guideWc / 600) * 100)}%` }} />
                               </div>
-                              <span className={`text-[11px] tabular-nums font-medium flex-shrink-0 ${overLimit ? 'text-destructive' : guideWc > 640 ? 'text-amber-500' : 'text-muted-foreground'}`}>
-                                {guideWc} / 800 mots
+                              <span className={`text-[11px] tabular-nums font-medium flex-shrink-0 ${overLimit ? 'text-destructive' : guideWc > 480 ? 'text-amber-500' : 'text-muted-foreground'}`}>
+                                {guideWc} / 600 mots
                               </span>
                             </div>
                             <div className="flex items-center justify-between px-4 py-3 bg-muted/20">
-                              {newPostSections.length < 4 ? (
+                              {newPostSections.length < 8 ? (
                                 <button type="button"
                                   onClick={() => setNewPostSections(prev => [...prev, {id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, image: '', text: ''}])}
                                   className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
@@ -6645,7 +6643,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                               ) : <span />}
                               <div className="flex gap-2">
                                 <button type="button" onClick={() => { setAddingPost(null); setEditingPostId(null); }} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
-                                <button type="button" disabled={!newPostTitle.trim() || (!newPostImage && !editingPostId) || savingPosts === 'guide' || overLimit}
+                                <button type="button" disabled={!newPostTitle.trim() || savingPosts === 'guide' || overLimit}
                                   onClick={async () => {
                                     const existing = editingPostId ? guidePosts.find(p => p.id === editingPostId) : undefined;
                                     const post: Post = {
