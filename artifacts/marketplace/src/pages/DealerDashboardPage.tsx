@@ -1605,17 +1605,17 @@ function CtaEditor({
             </div>
           </div>
 
-          {/* Hover effect picker */}
+          {/* Hover effect picker — each button demonstrates its own effect on hover */}
           <div>
             <p className="text-xs text-muted-foreground font-medium mb-1.5">Effet au survol</p>
             <div className="flex flex-wrap gap-2">
               {([
-                { v: 'lighten', label: 'Éclaircir',  desc: 'S\'estompe légèrement' },
-                { v: 'lift',    label: 'Élever',     desc: 'Monte avec une ombre' },
-                { v: 'grow',    label: 'Grossir',    desc: 'S\'agrandit légèrement' },
-              ] as const).map(({ v, label, desc }) => (
+                { v: 'lighten', label: 'Éclaircir', desc: 'S\'estompe légèrement', selfHover: 'hover:opacity-75 transition-opacity duration-200' },
+                { v: 'lift',    label: 'Élever',    desc: 'Monte avec une ombre',  selfHover: 'hover:-translate-y-1 hover:shadow-md transition-all duration-200' },
+                { v: 'grow',    label: 'Grossir',   desc: 'S\'agrandit légèrement', selfHover: 'hover:scale-105 transition-transform duration-200' },
+              ] as const).map(({ v, label, desc, selfHover }) => (
                 <button key={v} type="button" onClick={() => setHoverEffect(v)}
-                  className={`px-3 py-1.5 text-xs font-medium border rounded-lg transition-colors focus:outline-none flex flex-col items-start ${hoverEffect === v ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40'}`}>
+                  className={`px-3 py-1.5 text-xs font-medium border rounded-lg focus:outline-none flex flex-col items-start ${selfHover} ${hoverEffect === v ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground'}`}>
                   <span>{label}</span>
                   <span className={`text-[10px] mt-0.5 ${hoverEffect === v ? 'opacity-60' : 'opacity-50'}`}>{desc}</span>
                 </button>
