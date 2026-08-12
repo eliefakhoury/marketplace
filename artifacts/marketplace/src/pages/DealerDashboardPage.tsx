@@ -4117,7 +4117,8 @@ function SortablePageWrapper({ id, children }: { id: string | number; children: 
   );
 }
 
-type Post          = { id: string; title: string; coverImage: string; body: string; createdAt: string };
+type PostSection   = { id: string; image: string; text: string };
+type Post          = { id: string; title: string; coverImage: string; intro: string; body: string; sections: PostSection[]; createdAt: string };
 type FooterLink    = { id: string; label: string; url: string };
 type FooterSection = { id: string; title: string; links: FooterLink[] };
 
@@ -4402,6 +4403,11 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [uploadingPostImg,  setUploadingPostImg]   = useState(false);
   const [savingPosts,       setSavingPosts]        = useState<'blog' | 'guide' | null>(null);
   const postImgRef = React.useRef<HTMLInputElement>(null);
+  const [newPostIntro,        setNewPostIntro]       = useState('');
+  const [newPostSections,     setNewPostSections]    = useState<PostSection[]>([]);
+  const [uploadingSectionImg, setUploadingSectionImg]= useState(false);
+  const sectionImgRef         = React.useRef<HTMLInputElement>(null);
+  const uploadingSectionIdxRef = React.useRef<number>(-1);
   const savePostList = async (type: 'blog' | 'guide', posts: Post[]) => {
     const key = type === 'blog' ? 'blogPosts' : 'guidePosts';
     setSavingPosts(type);
@@ -5959,61 +5965,176 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     <p className="text-sm font-semibold">Articles publiés</p>
                     {addingPost !== 'blog' && (
                       <button type="button"
-                        onClick={() => { setAddingPost('blog'); setNewPostTitle(''); setNewPostImage(''); setNewPostBody(''); }}
+                        onClick={() => { setAddingPost('blog'); setNewPostTitle(''); setNewPostImage(''); setNewPostIntro(''); setNewPostBody(''); setNewPostSections([]); }}
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 focus:outline-none">
                         <Plus className="w-3.5 h-3.5" />Nouvel article
                       </button>
                     )}
                   </div>
                   {addingPost === 'blog' && (
-                    <div className="bg-card border border-border rounded-xl p-4 space-y-3">
-                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nouvel article</p>
-                      <input ref={postImgRef} type="file" accept="image/*" className="hidden" onChange={async e => {
+                    <div className="bg-card border border-border rounded-xl overflow-hidden">
+                      {/* Template header */}
+                      <div className="bg-muted/50 border-b border-border px-4 py-2.5 flex items-center gap-2.5">
+                        <div className="flex gap-1.5">
+                          <div className="w-2.5 h-2.5 rounded-full bg-rose-400/70" />
+                          <div className="w-2.5 h-2.5 rounded-full bg-amber-400/70" />
+                          <div className="w-2.5 h-2.5 rounded-full bg-emerald-400/70" />
+                        </div>
+                        <p className="text-xs text-muted-foreground font-medium">Gabarit d'article — structure fixe</p>
+                      </div>
+
+                      {/* Section 1 — Hero image */}
+                      <div className="border-b border-border">
+                        <div className="flex items-center gap-2 px-4 py-2 bg-accent/5">
+                          <span className="w-5 h-5 rounded-full bg-accent text-accent-foreground text-[10px] font-bold flex items-center justify-center flex-shrink-0">1</span>
+                          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Image principale</p>
+                          <span className="ml-auto text-[10px] text-accent font-semibold">Requis</span>
+                        </div>
+                        <div className="p-4">
+                          <input ref={postImgRef} type="file" accept="image/*" className="hidden" onChange={async e => {
+                            const f = e.target.files?.[0]; e.target.value = '';
+                            if (!f) return;
+                            setUploadingPostImg(true);
+                            try { const url = await uploadImage(f, localStorage.getItem('automoto_token')); setNewPostImage(url); }
+                            catch { toast({ title: 'Erreur upload', variant: 'destructive' }); }
+                            setUploadingPostImg(false);
+                          }} />
+                          {newPostImage ? (
+                            <div className="relative rounded-xl overflow-hidden">
+                              <img src={newPostImage} alt="" className="w-full h-52 object-cover" />
+                              <button type="button" onClick={() => setNewPostImage('')}
+                                className="absolute top-3 right-3 w-7 h-7 bg-black/60 rounded-full flex items-center justify-center text-white hover:bg-black/80 transition-colors">
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ) : (
+                            <button type="button" onClick={() => postImgRef.current?.click()} disabled={uploadingPostImg}
+                              className="flex flex-col items-center justify-center gap-2.5 w-full h-44 border-2 border-dashed border-border rounded-xl text-muted-foreground hover:border-accent/40 hover:bg-accent/5 transition-all">
+                              {uploadingPostImg ? <Loader2 className="w-7 h-7 animate-spin opacity-40" /> : <>
+                                <div className="w-12 h-12 rounded-xl border-2 border-dashed border-border/60 flex items-center justify-center">
+                                  <Image className="w-5 h-5 opacity-30" />
+                                </div>
+                                <div className="text-center">
+                                  <p className="text-sm font-medium">Cliquer pour uploader la bannière</p>
+                                  <p className="text-xs opacity-50 mt-0.5">Format 16:9 recommandé · JPG, PNG, WebP</p>
+                                </div>
+                              </>}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Section 2 — Title */}
+                      <div className="border-b border-border">
+                        <div className="flex items-center gap-2 px-4 py-2 bg-accent/5">
+                          <span className="w-5 h-5 rounded-full bg-accent text-accent-foreground text-[10px] font-bold flex items-center justify-center flex-shrink-0">2</span>
+                          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Titre</p>
+                          <span className="ml-auto text-[10px] text-accent font-semibold">Requis</span>
+                        </div>
+                        <div className="p-4">
+                          <Input value={newPostTitle} onChange={e => setNewPostTitle(e.target.value)} placeholder="Ex : Les meilleurs SUV de 2025" autoCapitalize="sentences" className="text-sm font-medium" />
+                        </div>
+                      </div>
+
+                      {/* Section 3 — Intro */}
+                      <div className="border-b border-border">
+                        <div className="flex items-center gap-2 px-4 py-2 bg-muted/30">
+                          <span className="w-5 h-5 rounded-full border border-border bg-background text-muted-foreground text-[10px] font-bold flex items-center justify-center flex-shrink-0">3</span>
+                          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Introduction</p>
+                          <span className="ml-auto text-[10px] text-muted-foreground/60">Optionnel</span>
+                        </div>
+                        <div className="p-4">
+                          <Textarea value={newPostIntro} onChange={e => setNewPostIntro(e.target.value)} placeholder="Une phrase d'accroche pour introduire l'article…" rows={2} className="text-sm resize-none" autoCapitalize="sentences" />
+                        </div>
+                      </div>
+
+                      {/* Section 4 — Body */}
+                      <div className="border-b border-border">
+                        <div className="flex items-center gap-2 px-4 py-2 bg-muted/30">
+                          <span className="w-5 h-5 rounded-full border border-border bg-background text-muted-foreground text-[10px] font-bold flex items-center justify-center flex-shrink-0">4</span>
+                          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Contenu principal</p>
+                          <span className="ml-auto text-[10px] text-muted-foreground/60">Optionnel</span>
+                        </div>
+                        <div className="p-4">
+                          <Textarea value={newPostBody} onChange={e => setNewPostBody(e.target.value)} placeholder="Rédigez le corps de l'article ici…" rows={5} className="text-sm" autoCapitalize="sentences" />
+                        </div>
+                      </div>
+
+                      {/* Extra sections — image + text */}
+                      <input ref={sectionImgRef} type="file" accept="image/*" className="hidden" onChange={async e => {
                         const f = e.target.files?.[0]; e.target.value = '';
-                        if (!f) return;
-                        setUploadingPostImg(true);
-                        try { const url = await uploadImage(f, localStorage.getItem('automoto_token')); setNewPostImage(url); }
+                        const idx = uploadingSectionIdxRef.current;
+                        if (!f || idx < 0) return;
+                        setUploadingSectionImg(true);
+                        try { const url = await uploadImage(f, localStorage.getItem('automoto_token')); setNewPostSections(prev => prev.map((s, i) => i === idx ? {...s, image: url} : s)); }
                         catch { toast({ title: 'Erreur upload', variant: 'destructive' }); }
-                        setUploadingPostImg(false);
+                        setUploadingSectionImg(false);
+                        uploadingSectionIdxRef.current = -1;
                       }} />
-                      <div>
-                        <p className="text-xs text-muted-foreground mb-1.5">Image de couverture</p>
-                        {newPostImage ? (
-                          <div className="relative">
-                            <img src={newPostImage} alt="" className="w-full h-36 object-cover rounded-xl" />
-                            <button type="button" onClick={() => setNewPostImage('')}
-                              className="absolute top-2 right-2 w-6 h-6 bg-black/50 rounded-full flex items-center justify-center text-white hover:bg-black/70">
-                              <X className="w-3.5 h-3.5" />
+                      {newPostSections.map((sec, idx) => (
+                        <div key={sec.id} className="border-b border-border">
+                          <div className="flex items-center justify-between px-4 py-2 bg-muted/30">
+                            <div className="flex items-center gap-2">
+                              <span className="w-5 h-5 rounded-full border border-border bg-background text-muted-foreground text-[10px] font-bold flex items-center justify-center flex-shrink-0">{5 + idx}</span>
+                              <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Section photo + texte</p>
+                            </div>
+                            <button type="button" onClick={() => setNewPostSections(prev => prev.filter(s => s.id !== sec.id))} className="text-muted-foreground hover:text-destructive transition-colors">
+                              <X className="w-4 h-4" />
                             </button>
                           </div>
-                        ) : (
-                          <button type="button" onClick={() => postImgRef.current?.click()} disabled={uploadingPostImg}
-                            className="flex items-center justify-center gap-2 w-full h-24 border-2 border-dashed border-border rounded-xl text-sm text-muted-foreground hover:border-accent/50 transition-colors">
-                            {uploadingPostImg ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Image className="w-4 h-4" />Ajouter une image</>}
+                          <div className="p-4 flex gap-3">
+                            <div className="w-28 flex-shrink-0">
+                              {sec.image ? (
+                                <div className="relative">
+                                  <img src={sec.image} alt="" className="w-full h-24 object-cover rounded-lg" />
+                                  <button type="button" onClick={() => setNewPostSections(prev => prev.map(s => s.id === sec.id ? {...s, image: ''} : s))}
+                                    className="absolute top-1 right-1 w-5 h-5 bg-black/60 rounded-full flex items-center justify-center text-white hover:bg-black/80">
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <button type="button"
+                                  onClick={() => { uploadingSectionIdxRef.current = idx; sectionImgRef.current?.click(); }}
+                                  className="flex flex-col items-center justify-center gap-1 w-full h-24 border-2 border-dashed border-border rounded-lg text-muted-foreground hover:border-accent/40 transition-colors">
+                                  {uploadingSectionImg && uploadingSectionIdxRef.current === idx ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Image className="w-4 h-4 opacity-40" /><span className="text-[10px]">Photo</span></>}
+                                </button>
+                              )}
+                            </div>
+                            <Textarea value={sec.text} onChange={e => setNewPostSections(prev => prev.map(s => s.id === sec.id ? {...s, text: e.target.value} : s))}
+                              placeholder="Légende ou texte de la section…" rows={4} className="text-sm flex-1 resize-none" autoCapitalize="sentences" />
+                          </div>
+                        </div>
+                      ))}
+
+                      {/* Footer: add section + actions */}
+                      <div className="flex items-center justify-between px-4 py-3 bg-muted/20">
+                        {newPostSections.length < 4 ? (
+                          <button type="button"
+                            onClick={() => setNewPostSections(prev => [...prev, {id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, image: '', text: ''}])}
+                            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
+                            <Plus className="w-3.5 h-3.5" />Ajouter une section photo + texte
                           </button>
-                        )}
-                      </div>
-                      <div>
-                        <p className="text-xs text-muted-foreground mb-1.5">Titre</p>
-                        <Input value={newPostTitle} onChange={e => setNewPostTitle(e.target.value)} placeholder="Ex : Les meilleurs SUV de 2025" autoCapitalize="sentences" className="text-sm" />
-                      </div>
-                      <div>
-                        <p className="text-xs text-muted-foreground mb-1.5">Contenu</p>
-                        <Textarea value={newPostBody} onChange={e => setNewPostBody(e.target.value)} placeholder="Rédigez votre article ici…" rows={4} className="text-sm" autoCapitalize="sentences" />
-                      </div>
-                      <div className="flex gap-2">
-                        <button type="button" disabled={!newPostTitle.trim() || savingPosts === 'blog'}
-                          onClick={async () => {
-                            const post: Post = { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, title: newPostTitle.trim(), coverImage: newPostImage, body: newPostBody.trim(), createdAt: new Date().toISOString() };
-                            const next = [post, ...blogPosts];
-                            setBlogPosts(next);
-                            await savePostList('blog', next);
-                            setAddingPost(null);
-                          }}
-                          className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
-                          {savingPosts === 'blog' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Publier
-                        </button>
-                        <button type="button" onClick={() => setAddingPost(null)} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
+                        ) : <span />}
+                        <div className="flex gap-2">
+                          <button type="button" onClick={() => setAddingPost(null)} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
+                          <button type="button" disabled={!newPostTitle.trim() || !newPostImage || savingPosts === 'blog'}
+                            onClick={async () => {
+                              const post: Post = {
+                                id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+                                title: newPostTitle.trim(), coverImage: newPostImage,
+                                intro: newPostIntro.trim(), body: newPostBody.trim(),
+                                sections: newPostSections.filter(s => s.image || s.text.trim()),
+                                createdAt: new Date().toISOString(),
+                              };
+                              const next = [post, ...blogPosts];
+                              setBlogPosts(next);
+                              await savePostList('blog', next);
+                              setAddingPost(null);
+                            }}
+                            className="flex items-center gap-1.5 px-5 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                            {savingPosts === 'blog' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Publier l'article
+                          </button>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -6049,61 +6170,176 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     <p className="text-sm font-semibold">Guides publiés</p>
                     {addingPost !== 'guide' && (
                       <button type="button"
-                        onClick={() => { setAddingPost('guide'); setNewPostTitle(''); setNewPostImage(''); setNewPostBody(''); }}
+                        onClick={() => { setAddingPost('guide'); setNewPostTitle(''); setNewPostImage(''); setNewPostIntro(''); setNewPostBody(''); setNewPostSections([]); }}
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 focus:outline-none">
                         <Plus className="w-3.5 h-3.5" />Nouveau guide
                       </button>
                     )}
                   </div>
                   {addingPost === 'guide' && (
-                    <div className="bg-card border border-border rounded-xl p-4 space-y-3">
-                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nouveau guide</p>
-                      <input ref={postImgRef} type="file" accept="image/*" className="hidden" onChange={async e => {
+                    <div className="bg-card border border-border rounded-xl overflow-hidden">
+                      {/* Template header */}
+                      <div className="bg-muted/50 border-b border-border px-4 py-2.5 flex items-center gap-2.5">
+                        <div className="flex gap-1.5">
+                          <div className="w-2.5 h-2.5 rounded-full bg-rose-400/70" />
+                          <div className="w-2.5 h-2.5 rounded-full bg-amber-400/70" />
+                          <div className="w-2.5 h-2.5 rounded-full bg-emerald-400/70" />
+                        </div>
+                        <p className="text-xs text-muted-foreground font-medium">Gabarit de guide — structure fixe</p>
+                      </div>
+
+                      {/* Section 1 — Hero image */}
+                      <div className="border-b border-border">
+                        <div className="flex items-center gap-2 px-4 py-2 bg-accent/5">
+                          <span className="w-5 h-5 rounded-full bg-accent text-accent-foreground text-[10px] font-bold flex items-center justify-center flex-shrink-0">1</span>
+                          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Image principale</p>
+                          <span className="ml-auto text-[10px] text-accent font-semibold">Requis</span>
+                        </div>
+                        <div className="p-4">
+                          <input ref={postImgRef} type="file" accept="image/*" className="hidden" onChange={async e => {
+                            const f = e.target.files?.[0]; e.target.value = '';
+                            if (!f) return;
+                            setUploadingPostImg(true);
+                            try { const url = await uploadImage(f, localStorage.getItem('automoto_token')); setNewPostImage(url); }
+                            catch { toast({ title: 'Erreur upload', variant: 'destructive' }); }
+                            setUploadingPostImg(false);
+                          }} />
+                          {newPostImage ? (
+                            <div className="relative rounded-xl overflow-hidden">
+                              <img src={newPostImage} alt="" className="w-full h-52 object-cover" />
+                              <button type="button" onClick={() => setNewPostImage('')}
+                                className="absolute top-3 right-3 w-7 h-7 bg-black/60 rounded-full flex items-center justify-center text-white hover:bg-black/80 transition-colors">
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ) : (
+                            <button type="button" onClick={() => postImgRef.current?.click()} disabled={uploadingPostImg}
+                              className="flex flex-col items-center justify-center gap-2.5 w-full h-44 border-2 border-dashed border-border rounded-xl text-muted-foreground hover:border-accent/40 hover:bg-accent/5 transition-all">
+                              {uploadingPostImg ? <Loader2 className="w-7 h-7 animate-spin opacity-40" /> : <>
+                                <div className="w-12 h-12 rounded-xl border-2 border-dashed border-border/60 flex items-center justify-center">
+                                  <Image className="w-5 h-5 opacity-30" />
+                                </div>
+                                <div className="text-center">
+                                  <p className="text-sm font-medium">Cliquer pour uploader la bannière</p>
+                                  <p className="text-xs opacity-50 mt-0.5">Format 16:9 recommandé · JPG, PNG, WebP</p>
+                                </div>
+                              </>}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Section 2 — Title */}
+                      <div className="border-b border-border">
+                        <div className="flex items-center gap-2 px-4 py-2 bg-accent/5">
+                          <span className="w-5 h-5 rounded-full bg-accent text-accent-foreground text-[10px] font-bold flex items-center justify-center flex-shrink-0">2</span>
+                          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Titre du guide</p>
+                          <span className="ml-auto text-[10px] text-accent font-semibold">Requis</span>
+                        </div>
+                        <div className="p-4">
+                          <Input value={newPostTitle} onChange={e => setNewPostTitle(e.target.value)} placeholder="Ex : Comment entretenir votre véhicule" autoCapitalize="sentences" className="text-sm font-medium" />
+                        </div>
+                      </div>
+
+                      {/* Section 3 — Intro */}
+                      <div className="border-b border-border">
+                        <div className="flex items-center gap-2 px-4 py-2 bg-muted/30">
+                          <span className="w-5 h-5 rounded-full border border-border bg-background text-muted-foreground text-[10px] font-bold flex items-center justify-center flex-shrink-0">3</span>
+                          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Introduction</p>
+                          <span className="ml-auto text-[10px] text-muted-foreground/60">Optionnel</span>
+                        </div>
+                        <div className="p-4">
+                          <Textarea value={newPostIntro} onChange={e => setNewPostIntro(e.target.value)} placeholder="Résumé du guide en une phrase…" rows={2} className="text-sm resize-none" autoCapitalize="sentences" />
+                        </div>
+                      </div>
+
+                      {/* Section 4 — Body */}
+                      <div className="border-b border-border">
+                        <div className="flex items-center gap-2 px-4 py-2 bg-muted/30">
+                          <span className="w-5 h-5 rounded-full border border-border bg-background text-muted-foreground text-[10px] font-bold flex items-center justify-center flex-shrink-0">4</span>
+                          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Contenu principal</p>
+                          <span className="ml-auto text-[10px] text-muted-foreground/60">Optionnel</span>
+                        </div>
+                        <div className="p-4">
+                          <Textarea value={newPostBody} onChange={e => setNewPostBody(e.target.value)} placeholder="Rédigez le contenu du guide ici…" rows={5} className="text-sm" autoCapitalize="sentences" />
+                        </div>
+                      </div>
+
+                      {/* Extra sections — image + text */}
+                      <input ref={sectionImgRef} type="file" accept="image/*" className="hidden" onChange={async e => {
                         const f = e.target.files?.[0]; e.target.value = '';
-                        if (!f) return;
-                        setUploadingPostImg(true);
-                        try { const url = await uploadImage(f, localStorage.getItem('automoto_token')); setNewPostImage(url); }
+                        const idx = uploadingSectionIdxRef.current;
+                        if (!f || idx < 0) return;
+                        setUploadingSectionImg(true);
+                        try { const url = await uploadImage(f, localStorage.getItem('automoto_token')); setNewPostSections(prev => prev.map((s, i) => i === idx ? {...s, image: url} : s)); }
                         catch { toast({ title: 'Erreur upload', variant: 'destructive' }); }
-                        setUploadingPostImg(false);
+                        setUploadingSectionImg(false);
+                        uploadingSectionIdxRef.current = -1;
                       }} />
-                      <div>
-                        <p className="text-xs text-muted-foreground mb-1.5">Image de couverture</p>
-                        {newPostImage ? (
-                          <div className="relative">
-                            <img src={newPostImage} alt="" className="w-full h-36 object-cover rounded-xl" />
-                            <button type="button" onClick={() => setNewPostImage('')}
-                              className="absolute top-2 right-2 w-6 h-6 bg-black/50 rounded-full flex items-center justify-center text-white hover:bg-black/70">
-                              <X className="w-3.5 h-3.5" />
+                      {newPostSections.map((sec, idx) => (
+                        <div key={sec.id} className="border-b border-border">
+                          <div className="flex items-center justify-between px-4 py-2 bg-muted/30">
+                            <div className="flex items-center gap-2">
+                              <span className="w-5 h-5 rounded-full border border-border bg-background text-muted-foreground text-[10px] font-bold flex items-center justify-center flex-shrink-0">{5 + idx}</span>
+                              <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Section photo + texte</p>
+                            </div>
+                            <button type="button" onClick={() => setNewPostSections(prev => prev.filter(s => s.id !== sec.id))} className="text-muted-foreground hover:text-destructive transition-colors">
+                              <X className="w-4 h-4" />
                             </button>
                           </div>
-                        ) : (
-                          <button type="button" onClick={() => postImgRef.current?.click()} disabled={uploadingPostImg}
-                            className="flex items-center justify-center gap-2 w-full h-24 border-2 border-dashed border-border rounded-xl text-sm text-muted-foreground hover:border-accent/50 transition-colors">
-                            {uploadingPostImg ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Image className="w-4 h-4" />Ajouter une image</>}
+                          <div className="p-4 flex gap-3">
+                            <div className="w-28 flex-shrink-0">
+                              {sec.image ? (
+                                <div className="relative">
+                                  <img src={sec.image} alt="" className="w-full h-24 object-cover rounded-lg" />
+                                  <button type="button" onClick={() => setNewPostSections(prev => prev.map(s => s.id === sec.id ? {...s, image: ''} : s))}
+                                    className="absolute top-1 right-1 w-5 h-5 bg-black/60 rounded-full flex items-center justify-center text-white hover:bg-black/80">
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <button type="button"
+                                  onClick={() => { uploadingSectionIdxRef.current = idx; sectionImgRef.current?.click(); }}
+                                  className="flex flex-col items-center justify-center gap-1 w-full h-24 border-2 border-dashed border-border rounded-lg text-muted-foreground hover:border-accent/40 transition-colors">
+                                  {uploadingSectionImg && uploadingSectionIdxRef.current === idx ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Image className="w-4 h-4 opacity-40" /><span className="text-[10px]">Photo</span></>}
+                                </button>
+                              )}
+                            </div>
+                            <Textarea value={sec.text} onChange={e => setNewPostSections(prev => prev.map(s => s.id === sec.id ? {...s, text: e.target.value} : s))}
+                              placeholder="Légende ou texte de la section…" rows={4} className="text-sm flex-1 resize-none" autoCapitalize="sentences" />
+                          </div>
+                        </div>
+                      ))}
+
+                      {/* Footer: add section + actions */}
+                      <div className="flex items-center justify-between px-4 py-3 bg-muted/20">
+                        {newPostSections.length < 4 ? (
+                          <button type="button"
+                            onClick={() => setNewPostSections(prev => [...prev, {id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, image: '', text: ''}])}
+                            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
+                            <Plus className="w-3.5 h-3.5" />Ajouter une section photo + texte
                           </button>
-                        )}
-                      </div>
-                      <div>
-                        <p className="text-xs text-muted-foreground mb-1.5">Titre</p>
-                        <Input value={newPostTitle} onChange={e => setNewPostTitle(e.target.value)} placeholder="Ex : Comment entretenir votre véhicule" autoCapitalize="sentences" className="text-sm" />
-                      </div>
-                      <div>
-                        <p className="text-xs text-muted-foreground mb-1.5">Contenu</p>
-                        <Textarea value={newPostBody} onChange={e => setNewPostBody(e.target.value)} placeholder="Rédigez votre guide ici…" rows={4} className="text-sm" autoCapitalize="sentences" />
-                      </div>
-                      <div className="flex gap-2">
-                        <button type="button" disabled={!newPostTitle.trim() || savingPosts === 'guide'}
-                          onClick={async () => {
-                            const post: Post = { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, title: newPostTitle.trim(), coverImage: newPostImage, body: newPostBody.trim(), createdAt: new Date().toISOString() };
-                            const next = [post, ...guidePosts];
-                            setGuidePosts(next);
-                            await savePostList('guide', next);
-                            setAddingPost(null);
-                          }}
-                          className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
-                          {savingPosts === 'guide' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Publier
-                        </button>
-                        <button type="button" onClick={() => setAddingPost(null)} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
+                        ) : <span />}
+                        <div className="flex gap-2">
+                          <button type="button" onClick={() => setAddingPost(null)} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
+                          <button type="button" disabled={!newPostTitle.trim() || !newPostImage || savingPosts === 'guide'}
+                            onClick={async () => {
+                              const post: Post = {
+                                id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+                                title: newPostTitle.trim(), coverImage: newPostImage,
+                                intro: newPostIntro.trim(), body: newPostBody.trim(),
+                                sections: newPostSections.filter(s => s.image || s.text.trim()),
+                                createdAt: new Date().toISOString(),
+                              };
+                              const next = [post, ...guidePosts];
+                              setGuidePosts(next);
+                              await savePostList('guide', next);
+                              setAddingPost(null);
+                            }}
+                            className="flex items-center gap-1.5 px-5 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                            {savingPosts === 'guide' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Publier le guide
+                          </button>
+                        </div>
                       </div>
                     </div>
                   )}

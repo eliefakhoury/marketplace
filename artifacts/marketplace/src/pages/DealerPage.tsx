@@ -2208,7 +2208,8 @@ export default function DealerPage() {
 
         {/* ── Blog tab ── */}
         {tab === 'blog' && (() => {
-          type FtPost = { id: string; title: string; coverImage: string; body: string; createdAt: string };
+          type FtSection = { id: string; image: string; text: string };
+          type FtPost = { id: string; title: string; coverImage: string; intro?: string; body: string; sections?: FtSection[]; createdAt: string };
           const posts: FtPost[] = (() => { try { const r = (disp as any).blogPosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
           if (posts.length === 0) return (
             <div className="py-20 text-center text-muted-foreground">
@@ -2220,16 +2221,25 @@ export default function DealerPage() {
           return (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {posts.map(post => (
-                <article key={post.id} className="border border-border rounded-2xl bg-card overflow-hidden flex flex-col">
+                <article key={post.id} className="border border-border rounded-2xl bg-card overflow-hidden flex flex-col group">
                   {post.coverImage && (
                     <div className="aspect-video w-full overflow-hidden">
-                      <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover" loading="lazy" />
+                      <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
                     </div>
                   )}
                   <div className="p-5 flex flex-col flex-1">
                     <h3 className="font-semibold text-foreground leading-snug mb-2">{post.title}</h3>
-                    {post.body && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-4 flex-1 whitespace-pre-wrap">{post.body}</p>}
-                    <p className="text-xs text-muted-foreground mt-4 opacity-60">
+                    {post.intro && <p className="text-sm font-medium text-foreground/70 leading-relaxed mb-2 line-clamp-2">{post.intro}</p>}
+                    {post.body && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 flex-1 whitespace-pre-wrap">{post.body}</p>}
+                    {(post.sections ?? []).length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 mt-3">
+                        {(post.sections ?? []).filter(s => s.image).slice(0, 3).map(s => (
+                          <img key={s.id} src={s.image} alt="" className="w-10 h-8 object-cover rounded" loading="lazy" />
+                        ))}
+                        {(post.sections ?? []).length > 3 && <span className="text-xs text-muted-foreground self-center">+{(post.sections ?? []).length - 3} photo{(post.sections ?? []).length - 3 > 1 ? 's' : ''}</span>}
+                      </div>
+                    )}
+                    <p className="text-xs text-muted-foreground mt-3 opacity-60">
                       {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
                     </p>
                   </div>
@@ -2241,7 +2251,8 @@ export default function DealerPage() {
 
         {/* ── Guide tab ── */}
         {tab === 'guide' && (() => {
-          type FtPost = { id: string; title: string; coverImage: string; body: string; createdAt: string };
+          type FtSection = { id: string; image: string; text: string };
+          type FtPost = { id: string; title: string; coverImage: string; intro?: string; body: string; sections?: FtSection[]; createdAt: string };
           const posts: FtPost[] = (() => { try { const r = (disp as any).guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
           if (posts.length === 0) return (
             <div className="py-20 text-center text-muted-foreground">
@@ -2253,20 +2264,30 @@ export default function DealerPage() {
           return (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {posts.map(post => (
-                <article key={post.id} className="border border-border rounded-2xl bg-card overflow-hidden flex flex-col">
+                <article key={post.id} className="border border-border rounded-2xl bg-card overflow-hidden flex flex-col group">
                   {post.coverImage && (
-                    <div className="aspect-video w-full overflow-hidden">
-                      <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover" loading="lazy" />
+                    <div className="aspect-video w-full overflow-hidden relative">
+                      <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+                      <div className="absolute bottom-3 left-3">
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-black/50 backdrop-blur-sm text-white text-[10px] font-semibold uppercase tracking-wide">
+                          <BookOpen className="w-2.5 h-2.5" />Guide
+                        </span>
+                      </div>
                     </div>
                   )}
                   <div className="p-5 flex flex-col flex-1">
-                    <div className="flex items-center gap-1.5 mb-2">
-                      <BookOpen className="w-3.5 h-3.5 text-muted-foreground opacity-60" />
-                      <span className="text-xs text-muted-foreground uppercase tracking-wide font-medium opacity-60">Guide</span>
-                    </div>
                     <h3 className="font-semibold text-foreground leading-snug mb-2">{post.title}</h3>
-                    {post.body && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-4 flex-1 whitespace-pre-wrap">{post.body}</p>}
-                    <p className="text-xs text-muted-foreground mt-4 opacity-60">
+                    {post.intro && <p className="text-sm font-medium text-foreground/70 leading-relaxed mb-2 line-clamp-2">{post.intro}</p>}
+                    {post.body && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 flex-1 whitespace-pre-wrap">{post.body}</p>}
+                    {(post.sections ?? []).length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 mt-3">
+                        {(post.sections ?? []).filter(s => s.image).slice(0, 3).map(s => (
+                          <img key={s.id} src={s.image} alt="" className="w-10 h-8 object-cover rounded" loading="lazy" />
+                        ))}
+                        {(post.sections ?? []).length > 3 && <span className="text-xs text-muted-foreground self-center">+{(post.sections ?? []).length - 3} photo{(post.sections ?? []).length - 3 > 1 ? 's' : ''}</span>}
+                      </div>
+                    )}
+                    <p className="text-xs text-muted-foreground mt-3 opacity-60">
                       {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
                     </p>
                   </div>
