@@ -573,7 +573,7 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
 }
 
 // ── Render markdown-style links [text](url) as <a> tags ──
-function renderLinkedText(text: string): React.ReactNode {
+function renderLinkedText(text: string, accentColor?: string | null): React.ReactNode {
   const regex = /\[([^\]]+)\]\(([^)]+)\)/g;
   const nodes: React.ReactNode[] = [];
   let last = 0; let m; let k = 0;
@@ -585,7 +585,8 @@ function renderLinkedText(text: string): React.ReactNode {
       <a key={k++} href={url}
         target={internal ? undefined : '_blank'}
         rel={internal ? undefined : 'noopener noreferrer'}
-        className="text-accent underline underline-offset-2 hover:text-accent/80 transition-colors"
+        className="underline underline-offset-2 transition-colors"
+        style={{ color: accentColor ?? 'var(--accent)' }}
         onClick={e => {
           e.stopPropagation();
           if (internal) {
@@ -2002,6 +2003,9 @@ export default function DealerPage() {
         {/* Contact */}
         {tab === 'contact' && (
           <div className="space-y-4">
+            {(_tabSeo.h1 || TABS.find(t => t.id === 'contact')?.label) && (
+              <h2 className={`text-2xl font-bold ${h2AlignCls}`}>{_tabSeo.h1 || TABS.find(t => t.id === 'contact')?.label}</h2>
+            )}
             {((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours) || (disp.showLicense && d.licenseNumber)) ? (
               <div className={`bg-card border border-border rounded-2xl divide-y divide-border overflow-hidden${disp.contactCardShadow ? ' shadow-md' : ''}`}>
                 {disp.showPhone && d.phone && (
@@ -2183,6 +2187,9 @@ export default function DealerPage() {
         {/* ── AVIS ── */}
         {tab === 'avis' && (
           <div className="space-y-6">
+            {(_tabSeo.h1 || TABS.find(t => t.id === 'avis')?.label) && (
+              <h2 className={`text-2xl font-bold ${h2AlignCls}`}>{_tabSeo.h1 || TABS.find(t => t.id === 'avis')?.label}</h2>
+            )}
             {/* Submit form */}
             {user ? (
               <div className="bg-card border border-border rounded-2xl p-5">
@@ -2282,10 +2289,8 @@ export default function DealerPage() {
           return (
             <div className="space-y-6">
             <div>
-              <h2 className="text-2xl font-bold text-foreground">{(disp as any).blogTitle || 'Tout sur le monde du moteur'}</h2>
-              {((disp as any).blogSubtitle || 'Articles, actualités et conseils de nos experts.') && (
-                <p className="text-sm text-muted-foreground mt-1">{(disp as any).blogSubtitle || 'Articles, actualités et conseils de nos experts.'}</p>
-              )}
+              <h2 className={`text-2xl font-bold ${h2AlignCls}`}>{_tabSeo.h1 || (disp as any).blogTitle || 'Blog'}</h2>
+              {(disp as any).blogSubtitle && <p className={`text-sm text-muted-foreground mt-1 ${h2AlignCls}`}>{(disp as any).blogSubtitle}</p>}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {posts.map(post => {
@@ -2320,12 +2325,12 @@ export default function DealerPage() {
                           <p className="text-xs text-muted-foreground mb-6 opacity-60">
                             {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
                           </p>
-                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro)}</p>}
-                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body)}</p>}
+                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro, brandCta)}</p>}
+                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body, brandCta)}</p>}
                           {(post.sections ?? []).map(section => (
                             <div key={section.id} className="mb-8">
                               {section.image && <div className="w-full rounded-xl overflow-hidden mb-4"><img src={section.image} alt="" className="w-full object-cover max-h-96" loading="lazy" /></div>}
-                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text)}</p>}
+                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text, brandCta)}</p>}
                             </div>
                           ))}
                         </div>
@@ -2389,6 +2394,11 @@ export default function DealerPage() {
           );
           // ── Card grid with inline reader ──
           return (
+            <div className="space-y-6">
+            <div>
+              <h2 className={`text-2xl font-bold ${h2AlignCls}`}>{_tabSeo.h1 || (disp as any).guideTitle || 'Guide'}</h2>
+              {(disp as any).guideSubtitle && <p className={`text-sm text-muted-foreground mt-1 ${h2AlignCls}`}>{(disp as any).guideSubtitle}</p>}
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {posts.map(post => {
                 const isOpen = post.id === selectedPostId;
@@ -2427,12 +2437,12 @@ export default function DealerPage() {
                           <p className="text-xs text-muted-foreground mb-6 opacity-60">
                             {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
                           </p>
-                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro)}</p>}
-                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body)}</p>}
+                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro, brandCta)}</p>}
+                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body, brandCta)}</p>}
                           {(post.sections ?? []).map(section => (
                             <div key={section.id} className="mb-8">
                               {section.image && <div className="w-full rounded-xl overflow-hidden mb-4"><img src={section.image} alt="" className="w-full object-cover max-h-96" loading="lazy" /></div>}
-                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text)}</p>}
+                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text, brandCta)}</p>}
                             </div>
                           ))}
                         </div>
@@ -2481,6 +2491,7 @@ export default function DealerPage() {
                   </article>
                 );
               })}
+            </div>
             </div>
           );
         })()}
