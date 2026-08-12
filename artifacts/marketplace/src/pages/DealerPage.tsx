@@ -11,7 +11,7 @@ import {
   AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2,
   FileText, Car, Info, Clock, ChevronLeft, ChevronRight, Star, Send, Loader2, ExternalLink,
   ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap, CalendarCheck, CalendarDays, Play, BookOpen,
-  LayoutGrid, SlidersHorizontal, X, MessageCircle,
+  LayoutGrid, SlidersHorizontal, X, MessageCircle, Eye, ArrowLeft,
 } from 'lucide-react';
 
 // ── Social platform definitions (shared with storefront footer) ───────────────
@@ -587,6 +587,7 @@ export default function DealerPage() {
   const search = useSearch();
   const initialTab = new URLSearchParams(search).get('tab') ?? 'annonces';
   const [tab, setTab] = useState<string>(initialTab);
+  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const { user } = useAuth();
   const qc = useQueryClient();
 
@@ -2209,6 +2210,7 @@ export default function DealerPage() {
           type FtSection = { id: string; image: string; text: string };
           type FtPost = { id: string; title: string; coverImage: string; intro?: string; body: string; sections?: FtSection[]; createdAt: string };
           const posts: FtPost[] = (() => { try { const r = (disp as any).blogPosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
+          const openPost = posts.find(p => p.id === selectedPostId) ?? null;
           if (posts.length === 0) return (
             <div className="py-20 text-center text-muted-foreground">
               <FileText className="w-10 h-10 mx-auto mb-3 opacity-20" />
@@ -2216,13 +2218,53 @@ export default function DealerPage() {
               <p className="text-xs mt-1 opacity-60">Les articles de blog apparaîtront ici dès leur publication.</p>
             </div>
           );
+          // ── Full article reader ──
+          if (openPost) return (
+            <div>
+              <button type="button" onClick={() => setSelectedPostId(null)} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors mb-8 group">
+                <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
+                Retour aux articles
+              </button>
+              {openPost.coverImage && (
+                <div className="w-full rounded-2xl overflow-hidden mb-8" style={{ maxHeight: 480 }}>
+                  <img src={openPost.coverImage} alt={openPost.title} className="w-full object-cover" style={{ maxHeight: 480 }} />
+                </div>
+              )}
+              <h1 className="text-3xl font-bold text-foreground leading-tight mb-2">{openPost.title}</h1>
+              <p className="text-xs text-muted-foreground mb-6 opacity-60">
+                {(() => { try { return new Date(openPost.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
+              </p>
+              {openPost.intro && (
+                <p className="text-lg font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{openPost.intro}</p>
+              )}
+              {openPost.body && (
+                <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-10">{openPost.body}</p>
+              )}
+              {(openPost.sections ?? []).map(section => (
+                <div key={section.id} className="mb-10">
+                  {section.image && (
+                    <div className="w-full rounded-xl overflow-hidden mb-4" style={{ maxHeight: 420 }}>
+                      <img src={section.image} alt="" className="w-full object-cover" style={{ maxHeight: 420 }} loading="lazy" />
+                    </div>
+                  )}
+                  {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{section.text}</p>}
+                </div>
+              ))}
+            </div>
+          );
+          // ── Card grid ──
           return (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {posts.map(post => (
-                <article key={post.id} className="border border-border rounded-2xl bg-card overflow-hidden flex flex-col group">
+                <article key={post.id} onClick={() => setSelectedPostId(post.id)} className="border border-border rounded-2xl bg-card overflow-hidden flex flex-col group cursor-pointer hover:shadow-md transition-shadow">
                   {post.coverImage && (
-                    <div className="aspect-video w-full overflow-hidden">
+                    <div className="aspect-video w-full overflow-hidden relative">
                       <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
+                        <span className="w-10 h-10 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
+                          <Eye className="w-5 h-5 text-foreground" />
+                        </span>
+                      </div>
                     </div>
                   )}
                   <div className="p-5 flex flex-col flex-1">
@@ -2237,9 +2279,15 @@ export default function DealerPage() {
                         {(post.sections ?? []).length > 3 && <span className="text-xs text-muted-foreground self-center">+{(post.sections ?? []).length - 3} photo{(post.sections ?? []).length - 3 > 1 ? 's' : ''}</span>}
                       </div>
                     )}
-                    <p className="text-xs text-muted-foreground mt-3 opacity-60">
-                      {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
-                    </p>
+                    <div className="flex items-center justify-between mt-3">
+                      <p className="text-xs text-muted-foreground opacity-60">
+                        {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
+                      </p>
+                      <button type="button" onClick={e => { e.stopPropagation(); setSelectedPostId(post.id); }} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-lg hover:bg-muted">
+                        <Eye className="w-3.5 h-3.5" />
+                        Lire
+                      </button>
+                    </div>
                   </div>
                 </article>
               ))}
@@ -2252,6 +2300,7 @@ export default function DealerPage() {
           type FtSection = { id: string; image: string; text: string };
           type FtPost = { id: string; title: string; coverImage: string; intro?: string; body: string; sections?: FtSection[]; createdAt: string };
           const posts: FtPost[] = (() => { try { const r = (disp as any).guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
+          const openPost = posts.find(p => p.id === selectedPostId) ?? null;
           if (posts.length === 0) return (
             <div className="py-20 text-center text-muted-foreground">
               <BookOpen className="w-10 h-10 mx-auto mb-3 opacity-20" />
@@ -2259,13 +2308,58 @@ export default function DealerPage() {
               <p className="text-xs mt-1 opacity-60">Les guides et conseils apparaîtront ici dès leur publication.</p>
             </div>
           );
+          // ── Full guide reader ──
+          if (openPost) return (
+            <div>
+              <button type="button" onClick={() => setSelectedPostId(null)} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors mb-8 group">
+                <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
+                Retour aux guides
+              </button>
+              {openPost.coverImage && (
+                <div className="w-full rounded-2xl overflow-hidden mb-8" style={{ maxHeight: 480 }}>
+                  <img src={openPost.coverImage} alt={openPost.title} className="w-full object-cover" style={{ maxHeight: 480 }} />
+                </div>
+              )}
+              <div className="flex items-center gap-2 mb-3">
+                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-muted text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <BookOpen className="w-3 h-3" />Guide
+                </span>
+              </div>
+              <h1 className="text-3xl font-bold text-foreground leading-tight mb-2">{openPost.title}</h1>
+              <p className="text-xs text-muted-foreground mb-6 opacity-60">
+                {(() => { try { return new Date(openPost.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
+              </p>
+              {openPost.intro && (
+                <p className="text-lg font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{openPost.intro}</p>
+              )}
+              {openPost.body && (
+                <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-10">{openPost.body}</p>
+              )}
+              {(openPost.sections ?? []).map(section => (
+                <div key={section.id} className="mb-10">
+                  {section.image && (
+                    <div className="w-full rounded-xl overflow-hidden mb-4" style={{ maxHeight: 420 }}>
+                      <img src={section.image} alt="" className="w-full object-cover" style={{ maxHeight: 420 }} loading="lazy" />
+                    </div>
+                  )}
+                  {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{section.text}</p>}
+                </div>
+              ))}
+            </div>
+          );
+          // ── Card grid ──
           return (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {posts.map(post => (
-                <article key={post.id} className="border border-border rounded-2xl bg-card overflow-hidden flex flex-col group">
+                <article key={post.id} onClick={() => setSelectedPostId(post.id)} className="border border-border rounded-2xl bg-card overflow-hidden flex flex-col group cursor-pointer hover:shadow-md transition-shadow">
                   {post.coverImage && (
                     <div className="aspect-video w-full overflow-hidden relative">
                       <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
+                        <span className="w-10 h-10 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
+                          <Eye className="w-5 h-5 text-foreground" />
+                        </span>
+                      </div>
                       <div className="absolute bottom-3 left-3">
                         <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-black/50 backdrop-blur-sm text-white text-[10px] font-semibold uppercase tracking-wide">
                           <BookOpen className="w-2.5 h-2.5" />Guide
@@ -2285,9 +2379,15 @@ export default function DealerPage() {
                         {(post.sections ?? []).length > 3 && <span className="text-xs text-muted-foreground self-center">+{(post.sections ?? []).length - 3} photo{(post.sections ?? []).length - 3 > 1 ? 's' : ''}</span>}
                       </div>
                     )}
-                    <p className="text-xs text-muted-foreground mt-3 opacity-60">
-                      {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
-                    </p>
+                    <div className="flex items-center justify-between mt-3">
+                      <p className="text-xs text-muted-foreground opacity-60">
+                        {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
+                      </p>
+                      <button type="button" onClick={e => { e.stopPropagation(); setSelectedPostId(post.id); }} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-lg hover:bg-muted">
+                        <Eye className="w-3.5 h-3.5" />
+                        Lire
+                      </button>
+                    </div>
                   </div>
                 </article>
               ))}
