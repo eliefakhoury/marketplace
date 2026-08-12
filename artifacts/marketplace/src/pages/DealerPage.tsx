@@ -3056,7 +3056,7 @@ export default function DealerPage() {
 
         return (
           <div className={_bottomSectionProps('contenus').cls.replace('py-12', 'py-10')} style={_bottomSectionProps('contenus').style}>
-            <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+            <div className="w-full px-4 sm:px-6">
               {/* Section header */}
               <div className="flex items-center justify-between mb-5">
                 <div className="flex items-center gap-2">
