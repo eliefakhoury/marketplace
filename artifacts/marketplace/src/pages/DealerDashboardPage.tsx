@@ -6112,7 +6112,6 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     <input ref={bannerImageUploadRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleBannerImageUpload} />
                     <input ref={infoSubtitleIconUploadRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={handleInfoSubtitleIconUpload} />
                   </div>
-                  <PageSeoEditor dealerId={dealerId} tab="apropos" displayOptions={dealer?.displayOptions} pageLabel="À propos" dealerName={dealer?.name} dealerCity={dealer?.city} />
                 <PageBannerUploader dealerId={dealerId} slug="apropos" label="À propos" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
@@ -6153,16 +6152,14 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       Enregistrer
                     </button>
                   </div>
-                  <PageSeoEditor dealerId={dealerId} tab="contact" displayOptions={dealer?.displayOptions} pageLabel="Contact" dealerName={dealer?.name} dealerCity={dealer?.city} />
                 <PageBannerUploader dealerId={dealerId} slug="contact" label="Contact" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
 
-              {/* Avis inline editor — SEO only */}
+              {/* Avis inline editor — banner only */}
               {p.tab === 'avis' && editingSystem === 'avis' && (
                 <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4">
-                  <PageSeoEditor dealerId={dealerId} tab="avis" displayOptions={dealer?.displayOptions} pageLabel="Avis" dealerName={dealer?.name} dealerCity={dealer?.city} />
-                <PageBannerUploader dealerId={dealerId} slug="avis" label="Avis clients" displayOptions={dealer?.displayOptions} />
+                  <PageBannerUploader dealerId={dealerId} slug="avis" label="Avis clients" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
 
@@ -8887,6 +8884,9 @@ export default function DealerDashboardPage() {
                   <div className="px-6 py-4 space-y-1">
                     <PageSeoEditor dealerId={dealerId!} tab="annonces" displayOptions={d?.displayOptions} pageLabel="Home" dealerName={d?.name} dealerCity={d?.city} />
                     <PageSeoEditor dealerId={dealerId!} tab="vehicules" displayOptions={d?.displayOptions} pageLabel="Nos véhicules" dealerName={d?.name} dealerCity={d?.city} />
+                    <PageSeoEditor dealerId={dealerId!} tab="apropos" displayOptions={d?.displayOptions} pageLabel="À propos" dealerName={d?.name} dealerCity={d?.city} />
+                    <PageSeoEditor dealerId={dealerId!} tab="contact" displayOptions={d?.displayOptions} pageLabel="Contact" dealerName={d?.name} dealerCity={d?.city} />
+                    <PageSeoEditor dealerId={dealerId!} tab="avis" displayOptions={d?.displayOptions} pageLabel="Avis" dealerName={d?.name} dealerCity={d?.city} />
                     <PageSeoEditor dealerId={dealerId!} tab="blog" displayOptions={d?.displayOptions} pageLabel="Blog" dealerName={d?.name} dealerCity={d?.city} />
                     <PageSeoEditor dealerId={dealerId!} tab="guide" displayOptions={d?.displayOptions} pageLabel="Guide" dealerName={d?.name} dealerCity={d?.city} />
                   </div>
