@@ -430,10 +430,13 @@ function loadGoogleFontOnce(family: string) {
 
 const SYSTEM_FONTS = new Set(['Inter', 'Georgia']);
 
-interface CtaProps { enabled?: boolean; text?: string | null; url?: string | null; color?: string | null; shape?: string | null; slideIndex?: number | null; size?: string | null; hover?: string | null }
+interface CtaProps { enabled?: boolean; text?: string | null; url?: string | null; color?: string | null; textColor?: string | null; shape?: string | null; slideIndex?: number | null; size?: string | null; hover?: string | null }
 function ctaSizeCls(size?: string | null) {
-  if (size === 'sm') return 'px-3 py-1.5 text-xs';
-  if (size === 'lg') return 'px-6 py-3 text-base';
+  if (size === 'xs')  return 'px-2.5 py-1 text-[11px]';
+  if (size === 'sm')  return 'px-3 py-1.5 text-xs';
+  if (size === 'lg')  return 'px-6 py-3 text-base';
+  if (size === 'xl')  return 'px-8 py-4 text-lg';
+  if (size === '2xl') return 'px-10 py-5 text-xl';
   return 'px-4 py-2 text-sm'; // md default
 }
 
@@ -518,8 +521,8 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
               );
               return (
                 <a href={cta!.url!} target={tgt} rel={rel}
-                  className={`inline-flex items-center gap-1.5 font-semibold text-white ${hov} ${sz}`}
-                  style={{ backgroundColor: col, borderRadius: ctaRadius(cta!.shape), marginTop: mt }}>
+                  className={`inline-flex items-center gap-1.5 font-semibold ${hov} ${sz}`}
+                  style={{ backgroundColor: col, borderRadius: ctaRadius(cta!.shape), marginTop: mt, color: cta!.textColor ?? '#ffffff' }}>
                   {cta!.text}
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
@@ -594,8 +597,8 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
               );
               return (
                 <a href={cta!.url!} target={tgt} rel={rel}
-                  className={`pointer-events-auto inline-flex items-center gap-1.5 font-semibold text-white ${hov} ${sz}`}
-                  style={{ backgroundColor: col, borderRadius: ctaRadius(cta!.shape), marginTop: mt }}>
+                  className={`pointer-events-auto inline-flex items-center gap-1.5 font-semibold ${hov} ${sz}`}
+                  style={{ backgroundColor: col, borderRadius: ctaRadius(cta!.shape), marginTop: mt, color: cta!.textColor ?? '#ffffff' }}>
                   {cta!.text}
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
@@ -1376,7 +1379,7 @@ export default function DealerPage() {
               : []
           }
           heroText={(d as any).tagline && (disp as any).showTagline !== false ? null : (d as any).heroText}
-          cta={{ enabled: (d as any).ctaEnabled, text: (d as any).ctaText, url: (d as any).ctaUrl, color: (d as any).ctaColor, shape: (d as any).ctaShape, slideIndex: (d as any).ctaSlideIndex ?? 0, size: (disp as any).ctaSize ?? 'md', hover: (disp as any).ctaHover ?? 'lighten' }}
+          cta={{ enabled: (d as any).ctaEnabled, text: (d as any).ctaText, url: (d as any).ctaUrl, color: (d as any).ctaColor, textColor: (disp as any).ctaTextColor ?? '#ffffff', shape: (d as any).ctaShape, slideIndex: (d as any).ctaSlideIndex ?? 0, size: (disp as any).ctaSize ?? 'md', hover: (disp as any).ctaHover ?? 'lighten' }}
           coverDisplayMode={disp.coverDisplayMode}
           coverDarken={typeof disp.coverDarken === 'number' ? disp.coverDarken : 0}
           dealerName={d.name}

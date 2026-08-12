@@ -1399,17 +1399,18 @@ const CTA_SHAPES = [
 function CtaEditor({
   dealerId, ctaEnabled: initEnabled, ctaText: initText, ctaUrl: initUrl,
   ctaColor: initColor, ctaShape: initShape, ctaSlideIndex: initSlideIndex,
-  initSize, initHover, displayOptions,
+  initSize, initHover, initTextColor, displayOptions,
   coverPhotosCount, activePhotoIdx,
 }: {
   dealerId: number; ctaEnabled: boolean; ctaText: string; ctaUrl: string;
   ctaColor: string; ctaShape: string; ctaSlideIndex: number; coverPhotosCount: number;
-  activePhotoIdx: number; initSize: string; initHover: string; displayOptions?: string | null;
+  activePhotoIdx: number; initSize: string; initHover: string; initTextColor: string; displayOptions?: string | null;
 }) {
   const [enabled, setEnabled] = useState(initEnabled);
   const [text, setText] = useState(initText);
   const [url, setUrl] = useState(initUrl);
   const [color, setColor] = useState(initColor || '#f59e0b');
+  const [textColor, setTextColor] = useState(initTextColor || '#ffffff');
   const [shape, setShape] = useState(initShape || 'rounded');
   const [size, setSize] = useState(initSize || 'md');
   const [hoverEffect, setHoverEffect] = useState(initHover || 'lighten');
@@ -1433,9 +1434,9 @@ function CtaEditor({
         dealerId,
         data: { ctaEnabled: enabled, ctaText: text || null, ctaUrl: url || null, ctaColor: color, ctaShape: shape, ctaSlideIndex: slideIndex } as any,
       });
-      // Save ctaSize + ctaHover into displayOptions (no DB column needed)
+      // Save ctaSize + ctaHover + ctaTextColor into displayOptions (no DB column needed)
       const prevDisp = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
-      const newCtaDisp = JSON.stringify({ ...prevDisp, ctaSize: size, ctaHover: hoverEffect });
+      const newCtaDisp = JSON.stringify({ ...prevDisp, ctaSize: size, ctaHover: hoverEffect, ctaTextColor: textColor });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newCtaDisp }); } catch {}
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newCtaDisp }) });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
@@ -1570,7 +1571,7 @@ function CtaEditor({
           {/* Color + Shape row */}
           <div className="flex flex-wrap items-end gap-6">
             <div>
-              <p className="text-xs text-muted-foreground font-medium mb-1.5">Couleur</p>
+              <p className="text-xs text-muted-foreground font-medium mb-1.5">Couleur du fond</p>
               <div className="flex items-center gap-2">
                 <label className="relative cursor-pointer">
                   <span
@@ -1585,6 +1586,24 @@ function CtaEditor({
                   />
                 </label>
                 <span className="text-sm font-mono text-muted-foreground">{color}</span>
+              </div>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground font-medium mb-1.5">Couleur du texte</p>
+              <div className="flex items-center gap-2">
+                <label className="relative cursor-pointer">
+                  <span
+                    className="block w-10 h-10 rounded-xl border-2 border-border shadow-sm"
+                    style={{ backgroundColor: textColor }}
+                  />
+                  <input
+                    type="color"
+                    value={textColor}
+                    onChange={e => setTextColor(e.target.value)}
+                    className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                  />
+                </label>
+                <span className="text-sm font-mono text-muted-foreground">{textColor}</span>
               </div>
             </div>
             <div>
@@ -1619,8 +1638,15 @@ function CtaEditor({
           {/* Size picker */}
           <div>
             <p className="text-xs text-muted-foreground font-medium mb-1.5">Taille</p>
-            <div className="flex gap-2">
-              {([{ v: 'sm', label: 'Petit' }, { v: 'md', label: 'Moyen' }, { v: 'lg', label: 'Grand' }] as const).map(({ v, label }) => (
+            <div className="flex flex-wrap gap-2">
+              {([
+                { v: 'xs',  label: 'Micro'      },
+                { v: 'sm',  label: 'Petit'      },
+                { v: 'md',  label: 'Moyen'      },
+                { v: 'lg',  label: 'Grand'      },
+                { v: 'xl',  label: 'Très grand' },
+                { v: '2xl', label: 'Géant'      },
+              ] as const).map(({ v, label }) => (
                 <button key={v} type="button" onClick={() => setSize(v)}
                   className={`px-3 py-1.5 text-xs font-medium border rounded-lg transition-colors focus:outline-none ${size === v ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40'}`}>
                   {label}
@@ -1664,7 +1690,7 @@ function CtaEditor({
                     <span className="w-4 h-4 rounded-full border border-current inline-flex items-center justify-center text-[10px]">↗</span>
                   </span>
                 ) : (
-                  <span style={{ backgroundColor: color, borderRadius: previewRadius }} className={`${szCls} font-semibold text-white inline-flex items-center gap-1.5`}>
+                  <span style={{ backgroundColor: color, borderRadius: previewRadius, color: textColor }} className={`${szCls} font-semibold inline-flex items-center gap-1.5`}>
                     {text}
                     <ExternalLink className="w-3.5 h-3.5" />
                   </span>
@@ -8278,6 +8304,7 @@ export default function DealerDashboardPage() {
                      ctaSlideIndex={(d as any)?.ctaSlideIndex ?? 0}
                      initSize={(() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).ctaSize ?? 'md' : 'md'; } catch { return 'md'; } })()}
                      initHover={(() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).ctaHover ?? 'lighten' : 'lighten'; } catch { return 'lighten'; } })()}
+                     initTextColor={(() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).ctaTextColor ?? '#ffffff' : '#ffffff'; } catch { return '#ffffff'; } })()}
                      displayOptions={d?.displayOptions}
                      coverPhotosCount={d?.coverPhotos?.length ?? (d?.coverUrl ? 1 : 0)}
                      activePhotoIdx={activePhotoIdx}
