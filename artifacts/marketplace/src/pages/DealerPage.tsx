@@ -3029,7 +3029,7 @@ export default function DealerPage() {
           ...blogPosts.map((p: any)  => ({ ...p, _kind: 'blog'  as const })),
           ...guidePosts.map((p: any) => ({ ...p, _kind: 'guide' as const })),
         ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        const PAGE_SIZE = 6;
+        const PAGE_SIZE = 9;
         const totalContenusPages = Math.ceil(allContenus.length / PAGE_SIZE);
         const safeCPage = Math.min(contenusPage, Math.max(0, totalContenusPages - 1));
         const pageContenus = allContenus.slice(safeCPage * PAGE_SIZE, (safeCPage + 1) * PAGE_SIZE);
@@ -3077,65 +3077,62 @@ export default function DealerPage() {
                 </div>
               </div>
 
-              {/* 3-column card grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {pageContenus.map((post: any) => {
-                  const isBlog = post._kind === 'blog';
-                  const Icon   = isBlog ? FileText : BookOpen;
-                  return (
-                    <button key={post.id} type="button"
-                      onClick={() => { setTab(post._kind); setSelectedPostId(post.id); }}
-                      className="group flex flex-col bg-card border border-border rounded-3xl overflow-hidden shadow-sm hover:shadow-md hover:border-accent/30 transition-all text-left focus:outline-none w-full">
-                      {post.coverImage ? (
-                        <div className="overflow-hidden flex-shrink-0">
-                          <img src={post.coverImage} alt="" className="w-full h-52 object-cover group-hover:scale-[1.02] transition-transform duration-300" />
+              {/* Horizontal scroll row */}
+              <div className="relative">
+                <div
+                  className="flex gap-4 overflow-x-auto pb-3"
+                  style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' } as React.CSSProperties}
+                >
+                  {pageContenus.map((post: any) => {
+                    const isBlog = post._kind === 'blog';
+                    const Icon   = isBlog ? FileText : BookOpen;
+                    return (
+                      <button key={post.id} type="button"
+                        onClick={() => { setTab(post._kind); setSelectedPostId(post.id); }}
+                        className="group flex flex-col bg-card border border-border rounded-2xl overflow-hidden shadow-sm hover:shadow-md hover:border-accent/30 transition-all text-left focus:outline-none flex-shrink-0 w-56">
+                        {post.coverImage ? (
+                          <div className="overflow-hidden flex-shrink-0">
+                            <img src={post.coverImage} alt="" className="w-full h-36 object-cover group-hover:scale-[1.02] transition-transform duration-300" />
+                          </div>
+                        ) : (
+                          <div className="w-full h-36 bg-muted flex items-center justify-center flex-shrink-0">
+                            <Icon className="w-8 h-8 text-muted-foreground/20" />
+                          </div>
+                        )}
+                        <div className="flex flex-col flex-1 px-3.5 pt-3 pb-3.5 gap-1.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-semibold ${icoH2Cls}`} style={_icoColorSt}>
+                              <Icon className="w-2 h-2" />
+                              {isBlog ? 'Actualité' : 'Guide'}
+                            </span>
+                            <span className="text-[9px] text-muted-foreground">{fmt(post.createdAt)}</span>
+                          </div>
+                          <p className="font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug text-sm" style={titleStyle}>{post.title}</p>
+                          {post.intro && <p className="text-muted-foreground text-xs line-clamp-2 leading-relaxed" style={introStyle}>{post.intro}</p>}
                         </div>
-                      ) : (
-                        <div className="w-full h-52 bg-muted flex items-center justify-center flex-shrink-0">
-                          <Icon className="w-10 h-10 text-muted-foreground/20" />
-                        </div>
-                      )}
-                      <div className="flex flex-col flex-1 px-5 pt-4 pb-5 gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${icoH2Cls}`} style={_icoColorSt}>
-                            <Icon className="w-2.5 h-2.5" />
-                            {isBlog ? 'Actualité' : 'Guide'}
-                          </span>
-                          <span className="text-[10px] text-muted-foreground">{fmt(post.createdAt)}</span>
-                        </div>
-                        <p className="font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug" style={titleStyle}>{post.title}</p>
-                        {post.intro && <p className="text-muted-foreground text-sm line-clamp-3 leading-relaxed" style={introStyle}>{post.intro}</p>}
-                      </div>
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* Pagination arrows */}
               {totalContenusPages > 1 && (
-                <div className="flex items-center justify-center gap-3 mt-7">
-                  <button
-                    type="button"
-                    disabled={safeCPage === 0}
+                <div className="flex items-center justify-center gap-3 mt-4">
+                  <button type="button" disabled={safeCPage === 0}
                     onClick={() => setContenusPage(safeCPage - 1)}
-                    className="w-10 h-10 rounded-full border border-border bg-card flex items-center justify-center text-foreground hover:bg-muted hover:border-accent/40 disabled:opacity-30 disabled:cursor-not-allowed transition-all focus:outline-none"
-                  >
+                    className="w-9 h-9 rounded-full border border-border bg-card flex items-center justify-center text-foreground hover:bg-muted hover:border-accent/40 disabled:opacity-30 disabled:cursor-not-allowed transition-all focus:outline-none">
                     <ChevronLeft className="w-4 h-4" />
                   </button>
                   <div className="flex items-center gap-1.5">
                     {Array.from({ length: totalContenusPages }, (_, i) => (
-                      <button key={i} type="button"
-                        onClick={() => setContenusPage(i)}
-                        className={`transition-all focus:outline-none rounded-full ${safeCPage === i ? 'w-6 h-2.5 bg-accent' : 'w-2.5 h-2.5 bg-border hover:bg-accent/50'}`}
-                      />
+                      <button key={i} type="button" onClick={() => setContenusPage(i)}
+                        className={`transition-all focus:outline-none rounded-full ${safeCPage === i ? 'w-6 h-2 bg-accent' : 'w-2 h-2 bg-border hover:bg-accent/50'}`} />
                     ))}
                   </div>
-                  <button
-                    type="button"
-                    disabled={safeCPage >= totalContenusPages - 1}
+                  <button type="button" disabled={safeCPage >= totalContenusPages - 1}
                     onClick={() => setContenusPage(safeCPage + 1)}
-                    className="w-10 h-10 rounded-full border border-border bg-card flex items-center justify-center text-foreground hover:bg-muted hover:border-accent/40 disabled:opacity-30 disabled:cursor-not-allowed transition-all focus:outline-none"
-                  >
+                    className="w-9 h-9 rounded-full border border-border bg-card flex items-center justify-center text-foreground hover:bg-muted hover:border-accent/40 disabled:opacity-30 disabled:cursor-not-allowed transition-all focus:outline-none">
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
