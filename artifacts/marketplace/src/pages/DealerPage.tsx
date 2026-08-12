@@ -3103,7 +3103,7 @@ export default function DealerPage() {
                           </span>
                           <span className="text-[10px] text-muted-foreground">{fmt(post.createdAt)}</span>
                         </div>
-                        <p className="font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug" style={titleStyle}>{post.title}</p>
+                        <p className="font-bold text-lg text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug" style={titleStyle}>{post.title}</p>
                         {post.intro && <p className="text-muted-foreground text-sm line-clamp-2 leading-relaxed" style={introStyle}>{post.intro}</p>}
                       </div>
                     </button>
