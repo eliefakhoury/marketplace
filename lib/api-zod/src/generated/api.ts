@@ -1091,7 +1091,11 @@ export const UpdateDealerBody = zod.object({
   "licenseNumber": zod.string().optional(),
   "notifyNewListings": zod.boolean().optional(),
   "notifyRadiusKm": zod.number().nullish(),
-  "branches": zod.string().nullish().describe('JSON-encoded array of Branch objects ({id, name, city, address?, phone?})')
+  "branches": zod.string().nullish().describe('JSON-encoded array of Branch objects ({id, name, city, address?, phone?})'),
+  "displayOptions": zod.string().optional(),
+  "primaryColor": zod.string().optional(),
+  "secondaryColor": zod.string().optional(),
+  "slug": zod.string().optional(),
 })
 
 export const UpdateDealerResponse = zod.object({
