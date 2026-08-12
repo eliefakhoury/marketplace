@@ -6434,7 +6434,6 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       ))}
                     </div>
                   ) : null}
-                  <PageBannerUploader dealerId={dealerId} slug="blog" label="Blog" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
 
@@ -6708,7 +6707,6 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       ))}
                     </div>
                   ) : null}
-                  <PageBannerUploader dealerId={dealerId} slug="guide" label="Guide" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
 
