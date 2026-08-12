@@ -4606,6 +4606,31 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [contactEmail,   setContactEmail]   = useState<string>(dealer?.email   ?? '');
   const [savingContact, setSavingContact] = useState(false);
   const [contactCardShadow, setContactCardShadow] = useState<boolean>(currentDispOpts.contactCardShadow ?? false);
+  // ── Contact typography ──
+  const [contactPageTitle,        setContactPageTitle]        = useState<string>(currentDispOpts.contactPageTitle        ?? '');
+  const [contactTitleBold,        setContactTitleBold]        = useState<boolean>(currentDispOpts.contactTitleBold        ?? true);
+  const [contactTitleCaps,        setContactTitleCaps]        = useState<boolean>(currentDispOpts.contactTitleCaps        ?? false);
+  const [contactTitleSize,        setContactTitleSize]        = useState<string>(currentDispOpts.contactTitleSize         ?? '');
+  const [contactTitleFont,        setContactTitleFont]        = useState<string>(currentDispOpts.contactTitleFont         ?? '');
+  const [contactBookingTitle,     setContactBookingTitle]     = useState<string>(currentDispOpts.contactBookingTitle      ?? '');
+  const [contactBookingTitleBold, setContactBookingTitleBold] = useState<boolean>(currentDispOpts.contactBookingTitleBold ?? true);
+  const [contactBookingTitleCaps, setContactBookingTitleCaps] = useState<boolean>(currentDispOpts.contactBookingTitleCaps ?? false);
+  const [savingContactTypo, setSavingContactTypo] = useState(false);
+  const saveContactTypography = async () => {
+    setSavingContactTypo(true);
+    try {
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), contactPageTitle: contactPageTitle.trim(), contactTitleBold, contactTitleCaps, contactTitleSize, contactTitleFont, contactBookingTitle: contactBookingTitle.trim(), contactBookingTitleBold, contactBookingTitleCaps });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
+      qc.setQueryData(['/api/dealers/my'], _upd);
+      qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+      toast({ title: 'Contact enregistré ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingContactTypo(false);
+  };
   const saveContact = async () => {
     setSavingContact(true);
     try {
@@ -6213,7 +6238,57 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
               {/* Contact inline editor */}
               {p.tab === 'contact' && editingSystem === 'contact' && (
-                <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-3">
+                <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-4">
+                  {/* H2 — page title */}
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
+                      <button type="button" title="Gras" onClick={() => setContactTitleBold(v => !v)}
+                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${contactTitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                      <button type="button" title="Majuscules" onClick={() => setContactTitleCaps(v => !v)}
+                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${contactTitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                      <input type="text" value={contactPageTitle} onChange={e => setContactPageTitle(e.target.value)}
+                        autoCapitalize="sentences" spellCheck={true} autoCorrect="on"
+                        placeholder="Titre de la page (ex : Nous contacter)"
+                        className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-accent/40" />
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap pl-9">
+                      <span className="text-xs text-muted-foreground w-10 shrink-0">Taille</span>
+                      {DESCRIPTION_SIZES.map(opt => (
+                        <button key={opt.value} type="button" onClick={() => setContactTitleSize(opt.value)}
+                          className={`${opt.value === '' ? 'px-2' : 'w-7'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${contactTitleSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                          {opt.label}
+                        </button>
+                      ))}
+                      <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
+                      <select value={contactTitleFont} onChange={e => setContactTitleFont(e.target.value)}
+                        className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                        <option value="">Défaut</option>
+                        <option value="serif">Serif</option>
+                        <option value="monospace">Mono</option>
+                        <option value="cursive">Déco</option>
+                      </select>
+                    </div>
+                  </div>
+                  {/* H3 — booking section title */}
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                    <button type="button" title="Gras" onClick={() => setContactBookingTitleBold(v => !v)}
+                      className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${contactBookingTitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                    <button type="button" title="Majuscules" onClick={() => setContactBookingTitleCaps(v => !v)}
+                      className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${contactBookingTitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                    <input type="text" value={contactBookingTitle} onChange={e => setContactBookingTitle(e.target.value)}
+                      autoCapitalize="sentences" spellCheck={true} autoCorrect="on"
+                      placeholder="Titre formulaire (ex : Prendre un rendez-vous)"
+                      className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" />
+                  </div>
+                  <div className="flex items-center gap-2 pb-3 border-b border-border/40">
+                    <button type="button" disabled={savingContactTypo} onClick={saveContactTypography}
+                      className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                      {savingContactTypo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                      Enregistrer
+                    </button>
+                  </div>
                   <p className="text-sm font-medium">Coordonnées de contact</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>

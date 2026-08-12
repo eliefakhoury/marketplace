@@ -2111,8 +2111,13 @@ export default function DealerPage() {
         {/* Contact */}
         {tab === 'contact' && (
           <div className="space-y-4">
-            {(_tabSeo.h1 || TABS.find(t => t.id === 'contact')?.label) && (
-              <h2 className={`text-2xl font-bold ${h2AlignCls}`}>{_tabSeo.h1 || TABS.find(t => t.id === 'contact')?.label}</h2>
+            {((disp as any).contactPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'contact')?.label) && (
+              <h2
+                className={`${(disp as any).contactTitleSize ? `text-${(disp as any).contactTitleSize}` : 'text-2xl'} ${(disp as any).contactTitleBold !== false ? 'font-bold' : 'font-normal'} ${(disp as any).contactTitleCaps ? 'uppercase tracking-wide' : ''} ${h2AlignCls}`}
+                style={{ fontFamily: (disp as any).contactTitleFont || undefined }}
+              >
+                {(disp as any).contactPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'contact')?.label}
+              </h2>
             )}
             {((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours) || (disp.showLicense && d.licenseNumber)) ? (
               <div className={`bg-card border border-border rounded-2xl divide-y divide-border overflow-hidden${disp.contactCardShadow ? ' shadow-md' : ''}`}>
@@ -2219,7 +2224,9 @@ export default function DealerPage() {
             <div className={`bg-card border border-border rounded-2xl p-5 space-y-4${disp.contactCardShadow ? ' shadow-md' : ''}`}>
               <div className="flex items-center gap-2 pb-1 border-b border-border">
                 <CalendarDays className="w-5 h-5 text-primary" />
-                <h3 className="font-bold text-base">Prendre un rendez-vous</h3>
+                <h3 className={`text-base ${(disp as any).contactBookingTitleBold !== false ? 'font-bold' : 'font-normal'} ${(disp as any).contactBookingTitleCaps ? 'uppercase tracking-wide' : ''}`}>
+                  {(disp as any).contactBookingTitle || 'Prendre un rendez-vous'}
+                </h3>
               </div>
 
               {inlineBookingDone ? (
