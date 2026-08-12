@@ -2571,11 +2571,12 @@ function CustomDomainBgSection({ dealerId, displayOptions }: { dealerId: number;
   );
 }
 
-function SeoSection({ dealerId, displayOptions, dealerName }: { dealerId: number; displayOptions?: string | null; dealerName?: string | null }) {
+function SeoSection({ dealerId, displayOptions, dealerName, dealerCity }: { dealerId: number; displayOptions?: string | null; dealerName?: string | null; dealerCity?: string | null }) {
   const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
   const [title,    setTitle]    = useState<string>(parsed.seoTitle       ?? '');
   const [desc,     setDesc]     = useState<string>(parsed.seoDescription ?? '');
   const [keywords, setKeywords] = useState<string>(parsed.seoKeywords    ?? '');
+  const [h1,       setH1]       = useState<string>(parsed.seoH1          ?? '');
   const [saving,   setSaving]   = useState(false);
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -2585,13 +2586,20 @@ function SeoSection({ dealerId, displayOptions, dealerName }: { dealerId: number
     setTitle(p.seoTitle ?? '');
     setDesc(p.seoDescription ?? '');
     setKeywords(p.seoKeywords ?? '');
+    setH1(p.seoH1 ?? '');
   }, [displayOptions]);
 
   const handleSave = async () => {
     setSaving(true);
     try {
       const current = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
-      const newOpts = JSON.stringify({ ...current, seoTitle: title.trim() || undefined, seoDescription: desc.trim() || undefined, seoKeywords: keywords.trim() || undefined });
+      const newOpts = JSON.stringify({
+        ...current,
+        seoTitle:       title.trim()    || undefined,
+        seoDescription: desc.trim()     || undefined,
+        seoKeywords:    keywords.trim() || undefined,
+        seoH1:          h1.trim()       || undefined,
+      });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
@@ -2612,17 +2620,26 @@ function SeoSection({ dealerId, displayOptions, dealerName }: { dealerId: number
     );
   };
 
+  // Live previews
+  const previewTitle = title || (dealerName ? `${dealerName} — Concessionnaire automobile${dealerCity ? ` à ${dealerCity}` : ''}` : 'Titre de votre vitrine');
+  const previewDesc  = desc  || 'Aucune méta-description définie. Ajoutez-en une pour améliorer votre référencement et le taux de clic.';
+  const altParts     = [dealerName, dealerCity, 'photo 1'].filter(Boolean);
+  const altPreview   = altParts.join(' — ');
+
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-bold mb-1 flex items-center gap-2"><Search className="w-4 h-4 text-muted-foreground" />SEO — Référencement</h2>
-        <p className="text-sm text-muted-foreground">Ces informations apparaissent dans les résultats de recherche Google et sur les partages réseaux sociaux.</p>
+        <p className="text-sm text-muted-foreground">Ces informations sont lues par Google. Remplissez chaque champ pour maximiser votre visibilité dans les résultats de recherche.</p>
       </div>
 
+      {/* ── Core metadata ── */}
       <div className="bg-card border border-border rounded-2xl p-5 space-y-5">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Métadonnées de la page</p>
+
         {/* Title */}
         <div>
-          <div className="flex items-center justify-between mb-1.5">
+          <div className="flex items-center justify-between mb-1">
             <label className="text-sm font-semibold">Titre de la page</label>
             {charBadge(title.length, 60)}
           </div>
@@ -2632,14 +2649,14 @@ function SeoSection({ dealerId, displayOptions, dealerName }: { dealerId: number
             value={title}
             onChange={e => setTitle(e.target.value)}
             maxLength={60}
-            placeholder={dealerName ? `${dealerName} — Concessionnaire automobile` : 'Titre de votre vitrine'}
+            placeholder={dealerName ? `${dealerName} — Concessionnaire automobile${dealerCity ? ` à ${dealerCity}` : ''}` : 'Titre de votre vitrine'}
             className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent"
           />
         </div>
 
         {/* Description */}
         <div>
-          <div className="flex items-center justify-between mb-1.5">
+          <div className="flex items-center justify-between mb-1">
             <label className="text-sm font-semibold">Méta-description</label>
             {charBadge(desc.length, 160)}
           </div>
@@ -2654,9 +2671,26 @@ function SeoSection({ dealerId, displayOptions, dealerName }: { dealerId: number
           />
         </div>
 
+        {/* H1 */}
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <label className="text-sm font-semibold">Titre principal (H1)</label>
+            {charBadge(h1.length, 70)}
+          </div>
+          <p className="text-xs text-muted-foreground mb-2">Titre invisible à l'écran mais lu par Google comme le sujet principal de la page. Si vide, le nom du concessionnaire est utilisé.</p>
+          <input
+            type="text"
+            value={h1}
+            onChange={e => setH1(e.target.value)}
+            maxLength={70}
+            placeholder={dealerName ?? 'Nom du concessionnaire'}
+            className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </div>
+
         {/* Keywords */}
         <div>
-          <div className="flex items-center justify-between mb-1.5">
+          <div className="flex items-center justify-between mb-1">
             <label className="text-sm font-semibold">Mots-clés</label>
             <span className="text-[10px] text-muted-foreground">séparés par des virgules</span>
           </div>
@@ -2681,18 +2715,51 @@ function SeoSection({ dealerId, displayOptions, dealerName }: { dealerId: number
         </button>
       </div>
 
-      {/* Preview card */}
+      {/* ── Cover photo alt text ── */}
       <div className="bg-card border border-border rounded-2xl p-5">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-1.5"><Eye className="w-3.5 h-3.5" />Aperçu Google</p>
-        <div className="space-y-0.5">
-          <p className="text-[#1a0dab] text-base font-medium leading-tight truncate">
-            {title || (dealerName ? `${dealerName} — Concessionnaire automobile` : 'Titre de votre vitrine')}
-          </p>
-          <p className="text-[#006621] text-xs">automoto.ci › concessionnaires › votre-vitrine</p>
-          <p className="text-sm text-gray-600 leading-relaxed line-clamp-2">
-            {desc || 'Aucune méta-description définie. Ajoutez-en une pour améliorer votre référencement et le taux de clic.'}
-          </p>
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-1.5">
+          <Image className="w-3.5 h-3.5" />Texte alternatif des photos de couverture
+        </p>
+        <p className="text-xs text-muted-foreground mb-3">Généré automatiquement à partir du nom et de la ville. Visible par Google Images. Met à jour dès que le profil est modifié.</p>
+        <div className="rounded-xl border border-border bg-muted/40 px-3 py-2.5 font-mono text-xs text-foreground/80 select-all">
+          {altPreview}
         </div>
+        {(!dealerName || !dealerCity) && (
+          <p className="text-xs text-amber-500 mt-2 flex items-center gap-1">
+            <Info className="w-3 h-3 flex-shrink-0" />
+            {!dealerName ? 'Ajoutez un nom dans le profil' : 'Ajoutez une ville dans le profil'} pour compléter le texte alternatif.
+          </p>
+        )}
+      </div>
+
+      {/* ── Google SERP preview ── */}
+      <div className="bg-card border border-border rounded-2xl p-5">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-1.5">
+          <Eye className="w-3.5 h-3.5" />Aperçu dans Google
+        </p>
+        <div className="space-y-0.5">
+          <p className="text-[#1a0dab] text-base font-medium leading-tight truncate">{previewTitle}</p>
+          <p className="text-[#006621] text-xs">automoto.ci › concessionnaires › {dealerName?.toLowerCase().replace(/\s+/g, '-') ?? 'votre-vitrine'}</p>
+          <p className="text-sm text-gray-600 leading-relaxed line-clamp-2">{previewDesc}</p>
+        </div>
+      </div>
+
+      {/* ── Social share preview ── */}
+      <div className="bg-card border border-border rounded-2xl p-5">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-1.5">
+          <Share2 className="w-3.5 h-3.5" />Aperçu partage réseaux sociaux
+        </p>
+        <div className="rounded-xl border border-border overflow-hidden max-w-sm">
+          <div className="h-28 bg-muted flex items-center justify-center text-muted-foreground text-xs">
+            {dealerName ? `Photo de couverture de ${dealerName}` : 'Photo de couverture'}
+          </div>
+          <div className="px-3 py-2.5 bg-background border-t border-border">
+            <p className="text-[10px] text-muted-foreground uppercase tracking-wide">automoto.ci</p>
+            <p className="text-sm font-semibold text-foreground leading-tight truncate mt-0.5">{previewTitle}</p>
+            <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{previewDesc}</p>
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground mt-3">La photo de couverture est utilisée comme image de partage si aucune autre n'est configurée.</p>
       </div>
     </div>
   );
@@ -7166,7 +7233,7 @@ export default function DealerDashboardPage() {
           {/* ── SEO ── */}
           {section === 'seo' && hasDealer && (() => {
             const parsed = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
-            return <SeoSection dealerId={dealerId!} displayOptions={d?.displayOptions} dealerName={d?.name} />;
+            return <SeoSection dealerId={dealerId!} displayOptions={d?.displayOptions} dealerName={d?.name} dealerCity={d?.city} />;
           })()}
 
 

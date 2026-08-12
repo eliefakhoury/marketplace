@@ -918,6 +918,8 @@ export default function DealerPage() {
         ogImage={firstCoverUrl ?? undefined}
       />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      {/* Visually hidden H1 — read by Google as primary heading, invisible to users */}
+      <h1 className="sr-only">{(disp as any).seoH1 || d.name}{d.city ? ` — ${d.city}` : ''}</h1>
     <div data-dealer-content className="min-h-screen bg-background flex flex-col" style={(() => {
       // Preset map: neutral gray swatches → exact HSL pairs for --background / --muted
       const presets: Record<string, [string, string]> = {
