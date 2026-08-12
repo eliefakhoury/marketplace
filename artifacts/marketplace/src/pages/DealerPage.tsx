@@ -2325,12 +2325,12 @@ export default function DealerPage() {
                           <p className="text-xs text-muted-foreground mb-6 opacity-60">
                             {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
                           </p>
-                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro, brandCta)}</p>}
-                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body, brandCta)}</p>}
+                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro, brandPrimary)}</p>}
+                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body, brandPrimary)}</p>}
                           {(post.sections ?? []).map(section => (
                             <div key={section.id} className="mb-8">
                               {section.image && <div className="w-full rounded-xl overflow-hidden mb-4"><img src={section.image} alt="" className="w-full object-cover max-h-96" loading="lazy" /></div>}
-                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text, brandCta)}</p>}
+                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text, brandPrimary)}</p>}
                             </div>
                           ))}
                         </div>
@@ -2437,12 +2437,12 @@ export default function DealerPage() {
                           <p className="text-xs text-muted-foreground mb-6 opacity-60">
                             {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
                           </p>
-                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro, brandCta)}</p>}
-                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body, brandCta)}</p>}
+                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro, brandPrimary)}</p>}
+                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body, brandPrimary)}</p>}
                           {(post.sections ?? []).map(section => (
                             <div key={section.id} className="mb-8">
                               {section.image && <div className="w-full rounded-xl overflow-hidden mb-4"><img src={section.image} alt="" className="w-full object-cover max-h-96" loading="lazy" /></div>}
-                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text, brandCta)}</p>}
+                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text, brandPrimary)}</p>}
                             </div>
                           ))}
                         </div>
