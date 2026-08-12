@@ -579,6 +579,7 @@ function MesAnnonces() {
   );
   const { mutate: deleteListing } = useDeleteListing();
   const { mutate: markAsSold } = useMarkListingAsSold();
+  const { data: myDealer } = useGetMyDealer();
 
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -748,6 +749,13 @@ function MesAnnonces() {
                   <Button size="sm" className="h-9 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent text-sm px-5 gap-1.5"
                     onClick={() => setLocation(`/sell/modifier/${listing.id}`)}>
                     <RefreshCw className="w-3 h-3" />Renouveler
+                  </Button>
+                )}
+                {listing.status === 'live' && myDealer && (
+                  <Button size="sm" variant="outline"
+                    className="h-9 text-sm px-5 gap-1.5"
+                    onClick={() => setLocation('/dealer/dashboard?section=pages')}>
+                    <Tag className="w-3 h-3" />Tags vitrine
                   </Button>
                 )}
                 {listing.status === 'live' && (
@@ -1977,6 +1985,182 @@ function NotifPrefsPanel() {
   );
 }
 
+// ── Inline blog/guide post manager (used inside Paramètres) ──────────────────
+function InlinePostManager({ type, dealer, dealerId }: {
+  type: 'blog' | 'guide';
+  dealer: any;
+  dealerId: number;
+}) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const postsKey = type === 'blog' ? 'blogPosts' : 'guidePosts';
+
+  const posts: any[] = React.useMemo(() => {
+    try {
+      const opts = JSON.parse(dealer?.displayOptions ?? '{}');
+      return Array.isArray(opts[postsKey]) ? opts[postsKey] : [];
+    } catch { return []; }
+  }, [dealer?.displayOptions, postsKey]);
+
+  const [adding,    setAdding]    = useState(false);
+  const [editId,    setEditId]    = useState<string | null>(null);
+  const [newTitle,  setNewTitle]  = useState('');
+  const [newIntro,  setNewIntro]  = useState('');
+  const [newBody,   setNewBody]   = useState('');
+  const [newImage,  setNewImage]  = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [saving,    setSaving]    = useState(false);
+
+  const saveList = async (list: any[]) => {
+    setSaving(true);
+    try {
+      const cur = (() => { try { return JSON.parse(dealer?.displayOptions ?? '{}'); } catch { return {}; } })();
+      await customFetch(`/api/dealers/${dealerId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, [postsKey]: list }) }),
+      });
+      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      toast({ title: 'Sauvegardé ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSaving(false);
+  };
+
+  const resetForm = () => {
+    setAdding(false); setEditId(null);
+    setNewTitle(''); setNewIntro(''); setNewBody(''); setNewImage('');
+  };
+
+  const startEdit = (post: any) => {
+    setEditId(post.id); setNewTitle(post.title ?? ''); setNewIntro(post.intro ?? '');
+    setNewBody(post.body ?? ''); setNewImage(post.coverImage ?? ''); setAdding(true);
+  };
+
+  const submitPost = async () => {
+    if (!newTitle.trim()) return;
+    const post = {
+      id:         editId ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      title:      newTitle.trim(),
+      intro:      newIntro.trim(),
+      body:       newBody.trim(),
+      coverImage: newImage,
+      sections:   [],
+      createdAt:  editId
+        ? (posts.find((p: any) => p.id === editId)?.createdAt ?? new Date().toISOString())
+        : new Date().toISOString(),
+    };
+    const updated = editId
+      ? posts.map((p: any) => p.id === editId ? post : p)
+      : [post, ...posts];
+    await saveList(updated);
+    resetForm();
+  };
+
+  const deletePost = async (id: string, title: string) => {
+    if (!confirm(`Supprimer "${title}" ?`)) return;
+    await saveList(posts.filter((p: any) => p.id !== id));
+  };
+
+  const handleImageUpload = async (file: File) => {
+    setUploading(true);
+    try {
+      const token = localStorage.getItem('automoto_token') ?? '';
+      const { uploadURL, objectPath } = await requestPresignedUrl(file, token);
+      await uploadToPresignedUrl(file, uploadURL);
+      setNewImage(`/api/storage/objects/${objectPath}`);
+    } catch { toast({ title: 'Erreur upload', variant: 'destructive' }); }
+    setUploading(false);
+  };
+
+  const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
+
+  return (
+    <div className="mt-2 space-y-2">
+      {posts.length === 0 && !adding && (
+        <p className="text-xs text-muted-foreground py-2 pl-1">Aucun article pour le moment.</p>
+      )}
+
+      {posts.map((post: any) => (
+        <div key={post.id} className="flex items-start gap-3 p-3 rounded-xl border border-border bg-background">
+          {post.coverImage && (
+            <img src={post.coverImage} alt="" className="w-14 h-10 object-cover rounded-lg flex-shrink-0" />
+          )}
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold text-foreground truncate">{post.title}</p>
+            <p className="text-[10px] text-muted-foreground">{fmt(post.createdAt)}</p>
+            {post.intro && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{post.intro}</p>}
+          </div>
+          <div className="flex items-center gap-1 flex-shrink-0">
+            <button onClick={() => startEdit(post)}
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted transition-colors">
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
+            <button onClick={() => deletePost(post.id, post.title)}
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors">
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      ))}
+
+      {adding ? (
+        <div className="space-y-2.5 p-3 rounded-xl border border-accent/30 bg-accent/5">
+          <p className="text-xs font-semibold text-foreground mb-1">
+            {editId ? "Modifier l'article" : type === 'blog' ? 'Nouvel article de blog' : 'Nouveau guide'}
+          </p>
+
+          {/* Cover image */}
+          {newImage ? (
+            <div className="relative rounded-lg overflow-hidden h-28 mb-1">
+              <img src={newImage} alt="" className="w-full h-full object-cover" />
+              <button onClick={() => setNewImage('')}
+                className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 text-white text-xs flex items-center justify-center hover:bg-red-600 transition-colors">
+                ×
+              </button>
+            </div>
+          ) : (
+            <label className="flex items-center gap-2 h-10 px-3 rounded-lg border border-dashed border-border hover:border-accent cursor-pointer transition-colors text-muted-foreground hover:text-accent text-xs">
+              {uploading
+                ? <><Loader2 className="w-3 h-3 animate-spin" />Téléchargement…</>
+                : <><ImagePlus className="w-3 h-3" />Ajouter une image de couverture</>
+              }
+              <input type="file" accept="image/*" className="hidden" disabled={uploading}
+                onChange={e => { const f = e.target.files?.[0]; if (f) handleImageUpload(f); e.target.value = ''; }} />
+            </label>
+          )}
+
+          <input value={newTitle} onChange={e => setNewTitle(e.target.value)}
+            placeholder="Titre *" autoFocus
+            className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent" />
+          <textarea value={newIntro} onChange={e => setNewIntro(e.target.value)}
+            placeholder="Introduction courte" rows={2}
+            className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent resize-none" />
+          <textarea value={newBody} onChange={e => setNewBody(e.target.value)}
+            placeholder="Corps de l'article" rows={6}
+            className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent resize-none" />
+
+          <div className="flex gap-2 pt-1">
+            <button onClick={submitPost} disabled={saving || !newTitle.trim()}
+              className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 disabled:opacity-50 transition-colors">
+              {saving ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3" />}
+              {editId ? 'Mettre à jour' : 'Publier'}
+            </button>
+            <button onClick={resetForm}
+              className="px-4 py-2 rounded-lg text-xs text-muted-foreground hover:bg-muted transition-colors">
+              Annuler
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button onClick={() => setAdding(true)}
+          className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl border border-dashed border-border hover:border-accent text-muted-foreground hover:text-accent transition-colors text-xs font-medium">
+          <Plus className="w-3.5 h-3.5" />
+          {type === 'blog' ? 'Ajouter un article' : 'Ajouter un guide'}
+        </button>
+      )}
+    </div>
+  );
+}
+
 // ── Tab: Paramètres ───────────────────────────────────────────────────────────
 function Parametres() {
   const { user, logout } = useAuth();
@@ -2205,25 +2389,41 @@ function Parametres() {
               <ChevronRight className="w-4 h-4 text-muted-foreground" />
             </button>
 
-            {/* Blog + Guide side by side */}
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => setLocation('/dealer/dashboard?section=pages&page=blog')}
-                className="flex flex-col items-start gap-1.5 p-4 bg-muted/50 border border-border rounded-xl hover:bg-muted transition-colors"
-              >
-                <Newspaper className="w-5 h-5 text-muted-foreground" />
-                <p className="text-sm font-medium text-foreground">Blog</p>
-                <p className="text-xs text-muted-foreground leading-snug">Articles publiés sur votre vitrine</p>
-              </button>
-              <button
-                onClick={() => setLocation('/dealer/dashboard?section=pages&page=guide')}
-                className="flex flex-col items-start gap-1.5 p-4 bg-muted/50 border border-border rounded-xl hover:bg-muted transition-colors"
-              >
-                <BookOpen className="w-5 h-5 text-muted-foreground" />
-                <p className="text-sm font-medium text-foreground">Guides</p>
-                <p className="text-xs text-muted-foreground leading-snug">Conseils pour vos acheteurs</p>
-              </button>
-            </div>
+            {/* Blog + Guide — expandable inline editors */}
+            {(['blog', 'guide'] as const).map(type => {
+              const isOpen = expandedPost === type;
+              const dealerId = (myDealer as any)?.id as number;
+              return (
+                <div key={type} className={`rounded-xl border transition-colors ${isOpen ? 'border-accent/30 bg-accent/5' : 'border-border bg-muted/50'}`}>
+                  <button
+                    onClick={() => setExpandedPost(isOpen ? null : type)}
+                    className="w-full flex items-center justify-between gap-3 p-4 text-left"
+                  >
+                    <div className="flex items-center gap-3">
+                      {type === 'blog'
+                        ? <Newspaper className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                        : <BookOpen  className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                      }
+                      <div>
+                        <p className="text-sm font-medium text-foreground">{type === 'blog' ? 'Blog' : 'Guides'}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {type === 'blog' ? 'Articles publiés sur votre vitrine' : 'Conseils pour vos acheteurs'}
+                        </p>
+                      </div>
+                    </div>
+                    {isOpen
+                      ? <ChevronUp   className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                      : <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                    }
+                  </button>
+                  {isOpen && dealerId && (
+                    <div className="px-4 pb-4">
+                      <InlinePostManager type={type} dealer={myDealer} dealerId={dealerId} />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         ) : (
           /* ── Non-dealer: register prompt ── */
