@@ -2543,7 +2543,7 @@ export default function DealerPage() {
         return (
           <footer style={{ backgroundColor: footerBg }} className="mt-auto text-white/80">
             <div className="max-w-6xl mx-auto px-6 py-12">
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-10 items-start">
+              <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr] gap-10 items-start">
 
                 {/* Brand column */}
                 <div className="space-y-4">
@@ -2555,7 +2555,7 @@ export default function DealerPage() {
                     <p className="leading-relaxed" style={{ ...ftStyle, opacity: 0.85 }}>{ftTagline}</p>
                   )}
                   {d.description && (
-                    <p className="leading-relaxed line-clamp-4" style={{ ...ftStyle, opacity: 0.7 }}>{d.description}</p>
+                    <p className="leading-relaxed" style={{ ...ftStyle, opacity: 0.7 }}>{d.description}</p>
                   )}
                 </div>
 
