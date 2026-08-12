@@ -3040,7 +3040,9 @@ export default function DealerPage() {
                     <div className="flex flex-col">
                       <div className="flex items-center justify-between px-5 pt-5 pb-3">
                         <div className="flex items-center gap-2">
-                          <BookOpen className="w-4 h-4 text-accent" />
+                          <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
+                            <BookOpen className="w-3.5 h-3.5" />
+                          </div>
                           <span className="font-bold uppercase tracking-widest" style={labelStyle}>Guides</span>
                         </div>
                         <button type="button" onClick={() => setTab('guide')}
@@ -3074,7 +3076,9 @@ export default function DealerPage() {
                     <div className="flex flex-col">
                       <div className="flex items-center justify-between px-5 pt-5 pb-3">
                         <div className="flex items-center gap-2">
-                          <FileText className="w-4 h-4 text-accent" />
+                          <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
+                            <FileText className="w-3.5 h-3.5" />
+                          </div>
                           <span className="font-bold uppercase tracking-widest" style={labelStyle}>Actualités</span>
                         </div>
                         <button type="button" onClick={() => setTab('blog')}
