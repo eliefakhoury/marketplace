@@ -933,14 +933,16 @@ export default function DealerPage() {
   const brandCta: string | null = (disp as any).buttonColor || (d as any).ctaColor || brandSecondary;
 
   // Alternating bottom-section backgrounds — fixed display order: horaires → avis → contenus
-  // Even index (0,2…) → dealer's page background color (the "gray" from global settings)
-  // Odd index  (1,3…) → plain white, so sections visually alternate
+  // Home page (annonces): the white "Pourquoi nous choisir" band sits just above → idx=0 starts gray
+  // All other pages: content sits on the page-background gray → idx=0 starts white to contrast it
   const _pageBackground: string | undefined = (disp.pageBackground as string | undefined) || undefined;
   const _activeBottom = (['horaires', 'avis', 'contenus'] as const).filter(k => tabBottomSecs.includes(k));
+  const _bottomStartsWhite = tab !== 'annonces';
   const _bottomSectionProps = (key: 'horaires' | 'avis' | 'contenus'): { cls: string; style?: React.CSSProperties } => {
     const idx = _activeBottom.indexOf(key);
     const base = 'w-full border-t border-border/40 py-12';
-    if (idx < 0 || idx % 2 === 1) return { cls: `${base} bg-white` };
+    const isWhite = idx < 0 || (_bottomStartsWhite ? idx % 2 === 0 : idx % 2 === 1);
+    if (isWhite) return { cls: `${base} bg-white` };
     if (_pageBackground) return { cls: base, style: { backgroundColor: _pageBackground } };
     return { cls: `${base} bg-muted/30` };
   };
