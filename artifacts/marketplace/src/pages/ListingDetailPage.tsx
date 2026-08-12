@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import PriceDisplay from '@/components/PriceDisplay';
 import VerificationRequiredGate from '@/components/VerificationRequiredGate';
 import BookingModal from '@/components/BookingModal';
-import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Building2, ExternalLink, CalendarCheck } from 'lucide-react';
+import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Zap, Building2, ExternalLink, CalendarCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -178,6 +178,15 @@ export default function ListingDetailPage() {
                       {listing.fuelType === 'gpl' ? 'GPL'
                         : listing.fuelType.charAt(0).toUpperCase() + listing.fuelType.slice(1)}
                     </div>
+                  </div>
+                </div>
+              )}
+              {listing.engineSize && (
+                <div className="flex items-center gap-2 text-sm">
+                  <Zap className="w-4 h-4 text-primary" />
+                  <div>
+                    <div className="text-muted-foreground text-xs">Motorisation</div>
+                    <div className="font-medium">{listing.engineSize}</div>
                   </div>
                 </div>
               )}

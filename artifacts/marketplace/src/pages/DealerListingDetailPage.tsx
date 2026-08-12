@@ -16,7 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import {
   ArrowLeft, MapPin, Calendar, Gauge, MessageCircle, Phone,
-  ShieldCheck, Settings, Loader2, Lock, Fuel, CalendarCheck,
+  ShieldCheck, Settings, Loader2, Lock, Fuel, Zap, CalendarCheck,
 } from 'lucide-react';
 
 export default function DealerListingDetailPage() {
@@ -248,6 +248,15 @@ export default function DealerListingDetailPage() {
                         {listing.fuelType === 'gpl' ? 'GPL'
                           : listing.fuelType.charAt(0).toUpperCase() + listing.fuelType.slice(1)}
                       </div>
+                    </div>
+                  </div>
+                )}
+                {(listing as any).engineSize && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Zap className="w-4 h-4" style={brandIcon ?? { color: 'var(--primary)' }} />
+                    <div>
+                      <div className="text-muted-foreground text-xs">Motorisation</div>
+                      <div className="font-medium">{(listing as any).engineSize}</div>
                     </div>
                   </div>
                 )}

@@ -641,6 +641,13 @@ export default function SellPage() {
   const [video, setVideo] = useState<MediaFile | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // ── Photo drag-and-drop (reorder) ────────────────────────────────────────
+  const dragIndexRef  = useRef<number | null>(null);
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+
+  // ── Phone warning banner ─────────────────────────────────────────────────
+  const [phoneBannerDismissed, setPhoneBannerDismissed] = useState(false);
+
   // ── Dealer broadcast state (step 3) ─────────────────────────────────────
   const [broadcastDealers, setBroadcastDealers] = useState(false);
   const [dealerRadius,     setDealerRadius]     = useState<0 | 25 | 50 | 100>(0);
@@ -725,6 +732,36 @@ export default function SellPage() {
       uploadMedia(mf, u => setImages(prev => prev.map(x => x.id === mf.id ? { ...x, ...u } : x)));
     }
   }, [images.length, uploadMedia, mainImageId]);
+
+  // ── Photo reorder helpers ────────────────────────────────────────────────
+  const moveImage = useCallback((from: number, to: number) => {
+    if (to < 0 || to >= images.length) return;
+    setImages(prev => {
+      const next = [...prev];
+      const [item] = next.splice(from, 1);
+      next.splice(to, 0, item);
+      return next;
+    });
+  }, [images.length]);
+
+  const handleImgDragStart = (e: React.DragEvent, i: number) => {
+    dragIndexRef.current = i;
+    e.dataTransfer.effectAllowed = 'move';
+  };
+  const handleImgDragOver = (e: React.DragEvent, i: number) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    setDragOverIdx(i);
+  };
+  const handleImgDragLeave = () => setDragOverIdx(null);
+  const handleImgDrop = (e: React.DragEvent, i: number) => {
+    e.preventDefault();
+    setDragOverIdx(null);
+    if (dragIndexRef.current === null || dragIndexRef.current === i) return;
+    moveImage(dragIndexRef.current, i);
+    dragIndexRef.current = null;
+  };
+  const handleImgDragEnd = () => { dragIndexRef.current = null; setDragOverIdx(null); };
 
   const handleVideoPick = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1066,6 +1103,26 @@ export default function SellPage() {
 
       {/* Content */}
       <div className="max-w-[1200px] mx-auto px-6 py-8 space-y-5">
+
+        {/* ── No-phone warning banner ───────────────────────────────────────── */}
+        {user && !user.phone && !phoneBannerDismissed && (
+          <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-800">
+            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-amber-500" />
+            <div className="flex-1 min-w-0">
+              <span className="font-semibold">Numéro de téléphone manquant.</span>{' '}
+              Les acheteurs ne pourront pas vous appeler directement.{' '}
+              <button type="button" onClick={() => setLocation('/account?tab=parametres')}
+                className="underline font-medium hover:text-amber-900 transition-colors">
+                Ajouter mon numéro
+              </button>
+            </div>
+            <button type="button" onClick={() => setPhoneBannerDismissed(true)}
+              aria-label="Fermer"
+              className="shrink-0 text-amber-400 hover:text-amber-700 transition-colors">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
         {/* ══ STEP 1 — VÉHICULE ════════════════════════════════════════ */}
         {step === 1 && (
@@ -1489,8 +1546,17 @@ export default function SellPage() {
                     if (img) {
                       const isMain = img.id === mainImageId;
                       return (
-                        <div key={img.id} className={`relative aspect-square rounded-xl overflow-hidden bg-muted group border-2 transition-colors ${isMain ? 'border-accent' : 'border-border'}`}>
-                          <img src={img.previewUrl} alt="" className="w-full h-full object-cover" />
+                        <div key={img.id}
+                          draggable
+                          onDragStart={e => handleImgDragStart(e, i)}
+                          onDragOver={e => handleImgDragOver(e, i)}
+                          onDragLeave={handleImgDragLeave}
+                          onDrop={e => handleImgDrop(e, i)}
+                          onDragEnd={handleImgDragEnd}
+                          className={`relative aspect-square rounded-xl overflow-hidden bg-muted group border-2 cursor-grab active:cursor-grabbing transition-all
+                            ${isMain ? 'border-accent' : 'border-border'}
+                            ${dragOverIdx === i ? 'ring-2 ring-primary ring-offset-1 scale-105' : ''}`}>
+                          <img src={img.previewUrl} alt="" className="w-full h-full object-cover pointer-events-none" />
                           {img.status === 'uploading' && (
                             <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-1">
                               <Loader2 className="w-4 h-4 text-white animate-spin" />
@@ -1502,7 +1568,7 @@ export default function SellPage() {
                               <AlertCircle className="w-4 h-4 text-red-200" />
                             </div>
                           )}
-                          <button type="button" onClick={() => setMainImageId(img.id)} disabled={isMain}
+                          <button type="button" onClick={() => { setMainImageId(img.id); moveImage(i, 0); }} disabled={isMain}
                             className={`absolute bottom-0 left-0 right-0 flex items-center justify-center gap-1 py-1 transition-colors ${
                               isMain ? 'bg-accent/90 text-accent-foreground cursor-default' : 'bg-black/45 text-white hover:bg-black/65 cursor-pointer'
                             }`}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useLocation } from 'wouter';
-import { MapPin, Calendar, Gauge, Heart, MessageCircle, Loader2, Lock, Fuel } from 'lucide-react';
+import { MapPin, Calendar, Gauge, Heart, MessageCircle, Loader2, Lock, Fuel, Zap } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import PriceDisplay from './PriceDisplay';
@@ -25,6 +25,7 @@ interface ListingCardProps {
     location?: string;
     condition: string;
     fuelType?: string | null;
+    engineSize?: string | null;
     vehicleType?: string;
     images?: string[];
     isFeatured?: boolean;
@@ -170,6 +171,12 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
             <div className="flex items-center gap-1.5 min-w-0">
               <Fuel className="w-4 h-4 text-primary/70 shrink-0" />
               <span className="capitalize truncate">{listing.fuelType === 'gpl' ? 'GPL' : listing.fuelType.charAt(0).toUpperCase() + listing.fuelType.slice(1)}</span>
+            </div>
+          )}
+          {listing.engineSize && (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Zap className="w-4 h-4 text-primary/70 shrink-0" />
+              <span className="truncate">{listing.engineSize}</span>
             </div>
           )}
           {listing.location && (
