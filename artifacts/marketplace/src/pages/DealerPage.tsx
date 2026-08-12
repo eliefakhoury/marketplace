@@ -3085,13 +3085,13 @@ export default function DealerPage() {
                   return (
                     <button key={post.id} type="button"
                       onClick={() => { setTab(post._kind); setSelectedPostId(post.id); }}
-                      className="group flex flex-col bg-card border border-border rounded-3xl overflow-hidden shadow-sm hover:shadow-md hover:border-accent/30 transition-all text-left focus:outline-none w-full">
+                      className="group flex flex-col bg-card border border-border rounded-3xl overflow-hidden shadow-sm hover:shadow-md hover:border-accent/30 transition-all text-left focus:outline-none w-full min-h-[520px]">
                       {post.coverImage ? (
                         <div className="overflow-hidden flex-shrink-0">
-                          <img src={post.coverImage} alt="" className="w-full h-80 object-cover group-hover:scale-[1.02] transition-transform duration-300" />
+                          <img src={post.coverImage} alt="" className="w-full h-96 object-cover group-hover:scale-[1.02] transition-transform duration-300" />
                         </div>
                       ) : (
-                        <div className="w-full h-80 bg-muted flex items-center justify-center flex-shrink-0">
+                        <div className="w-full h-96 bg-muted flex items-center justify-center flex-shrink-0">
                           <Icon className="w-10 h-10 text-muted-foreground/20" />
                         </div>
                       )}
