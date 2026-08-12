@@ -3052,9 +3052,9 @@ export default function DealerPage() {
                             onClick={() => { setTab('guide'); setSelectedPostId(post.id); }}
                             className="group w-full text-left focus:outline-none hover:bg-muted/30 transition-colors">
                             {post.coverImage ? (
-                              <img src={post.coverImage} alt="" className="w-full h-28 object-cover" />
+                              <img src={post.coverImage} alt="" className="w-full h-56 object-cover" />
                             ) : (
-                              <div className="w-full h-28 bg-muted flex items-center justify-center">
+                              <div className="w-full h-56 bg-muted flex items-center justify-center">
                                 <BookOpen className="w-8 h-8 text-muted-foreground/20" />
                               </div>
                             )}
@@ -3086,9 +3086,9 @@ export default function DealerPage() {
                             onClick={() => { setTab('blog'); setSelectedPostId(post.id); }}
                             className="group w-full text-left focus:outline-none hover:bg-muted/30 transition-colors">
                             {post.coverImage ? (
-                              <img src={post.coverImage} alt="" className="w-full h-28 object-cover" />
+                              <img src={post.coverImage} alt="" className="w-full h-56 object-cover" />
                             ) : (
-                              <div className="w-full h-28 bg-muted flex items-center justify-center">
+                              <div className="w-full h-56 bg-muted flex items-center justify-center">
                                 <FileText className="w-8 h-8 text-muted-foreground/20" />
                               </div>
                             )}
