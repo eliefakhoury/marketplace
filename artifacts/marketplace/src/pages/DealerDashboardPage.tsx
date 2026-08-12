@@ -6429,14 +6429,6 @@ export default function DealerDashboardPage() {
 
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <Share2 className="w-4 h-4 text-muted-foreground" />Réseaux sociaux
-                </h2>
-                <p className="text-sm text-muted-foreground mb-3">Liens vers vos pages sur les réseaux sociaux — affichés dans le pied de page de votre vitrine.</p>
-                {dealerId && <SocialLinksEditor dealerId={dealerId} displayOptions={d?.displayOptions} />}
-              </div>
-
-              <div>
-                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
                   <Palette className="w-4 h-4 text-muted-foreground" />Bandeau supérieur
                 </h2>
                 <p className="text-sm text-muted-foreground mb-3">Bande colorée qui se superpose en haut de la photo de couverture. Choisissez la couleur et l'opacité.</p>
@@ -6961,6 +6953,14 @@ export default function DealerDashboardPage() {
                   save('displayOptions', JSON.stringify({ ...preserved, ...incoming }));
                 }} />
                 </div>
+              </div>
+
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <Share2 className="w-4 h-4 text-muted-foreground" />Réseaux sociaux
+                </h2>
+                <p className="text-sm text-muted-foreground mb-3">Liens vers vos pages sur les réseaux sociaux — affichés dans le pied de page de votre vitrine.</p>
+                {dealerId && <SocialLinksEditor dealerId={dealerId} displayOptions={d?.displayOptions} />}
               </div>
 
               <div>
