@@ -230,19 +230,36 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
             {_sections[0] && _sections[0].length > 0 && (
               <div className="space-y-8">{_sections[0].map(_renderGrp)}</div>
             )}
-            {_sections.length > 1 && _sections.slice(1).some(s => s.length > 0) && (
-              <div style={{ width: '100vw', marginLeft: 'calc(-50vw + 50%)' }}>
-                {_sections.slice(1).map((sec, i) =>
-                  sec.length === 0 ? null : (
-                    <div key={i} className={`py-10 ${i % 2 === 0 ? 'bg-white dark:bg-zinc-900' : 'bg-muted'}`}>
-                      <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-                        <div className="space-y-8">{sec.map(_renderGrp)}</div>
+            {_sections.length > 1 && _sections.slice(1).some(s => s.length > 0) && (() => {
+              // Filter out empty sections first, then colour from the END so that
+              // inserting a divider before the last section never changes the last
+              // section's background (it is always bg-muted when total > 1).
+              // 1-section  → bg-white  (same as before)
+              // 2-sections → [white, muted]  (same as before)
+              // 4-sections → [white, muted, white, muted]  (same as before)
+              // 3/5-section pages: last section is now muted instead of white,
+              //   which is the stable behaviour the user needs.
+              const nonEmpty = _sections.slice(1).filter(s => s.length > 0);
+              const n = nonEmpty.length;
+              return (
+                <div style={{ width: '100vw', marginLeft: 'calc(-50vw + 50%)' }}>
+                  {nonEmpty.map((sec, ri) => {
+                    const bgCls = n === 1
+                      ? 'bg-white dark:bg-zinc-900'
+                      : (n - 1 - ri) % 2 === 0
+                        ? 'bg-muted'
+                        : 'bg-white dark:bg-zinc-900';
+                    return (
+                      <div key={ri} className={`py-10 ${bgCls}`}>
+                        <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+                          <div className="space-y-8">{sec.map(_renderGrp)}</div>
+                        </div>
                       </div>
-                    </div>
-                  )
-                )}
-              </div>
-            )}
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </>
         )}
         {!parsed.descTitle && !hasDesc && !hasCards && (
