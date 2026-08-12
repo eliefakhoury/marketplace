@@ -2773,6 +2773,23 @@ export default function DealerPage() {
 
         const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
 
+        // Mirror the size maps from the global typography <style> block
+        const _tsMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
+        const _txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
+        const labelStyle: React.CSSProperties = {
+          fontSize: _tsMap[(disp.h3Size || disp.globalTitleSize) as string] ?? undefined,
+          color:    ((disp.h3Color || disp.globalTitleColor) as string | undefined) ?? undefined,
+        };
+        const titleStyle: React.CSSProperties = {
+          fontSize: _txMap[disp.globalTextSize as string] ?? undefined,
+        };
+        const introStyle: React.CSSProperties = {
+          fontSize: _txMap[disp.globalTextSize as string]
+            ? `calc(${_txMap[disp.globalTextSize as string]} - 0.0625rem)`
+            : undefined,
+          color: (disp.globalTextColor as string | undefined) ?? undefined,
+        };
+
         return (
           <div className="w-full bg-muted/30 border-t border-border/40 py-10">
             <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
@@ -2785,7 +2802,7 @@ export default function DealerPage() {
                       <div className="flex items-center justify-between px-5 pt-5 pb-3">
                         <div className="flex items-center gap-2">
                           <BookOpen className="w-4 h-4 text-accent" />
-                          <span className="text-sm font-bold uppercase tracking-widest">Guides</span>
+                          <span className="font-bold uppercase tracking-widest" style={labelStyle}>Guides</span>
                         </div>
                         <button type="button" onClick={() => setTab('guide')}
                           className="text-xs font-medium text-accent hover:underline focus:outline-none">Voir tout →</button>
@@ -2803,9 +2820,9 @@ export default function DealerPage() {
                               </div>
                             )}
                             <div className="px-5 py-3">
-                              <p className="text-[11px] text-muted-foreground mb-0.5">{fmt(post.createdAt)}</p>
-                              <p className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug">{post.title}</p>
-                              {post.intro && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{post.intro}</p>}
+                              <p className="text-[10px] text-muted-foreground mb-0.5">{fmt(post.createdAt)}</p>
+                              <p className="font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug" style={titleStyle}>{post.title}</p>
+                              {post.intro && <p className="text-muted-foreground mt-1 line-clamp-1" style={introStyle}>{post.intro}</p>}
                             </div>
                           </button>
                         ))}
@@ -2819,7 +2836,7 @@ export default function DealerPage() {
                       <div className="flex items-center justify-between px-5 pt-5 pb-3">
                         <div className="flex items-center gap-2">
                           <FileText className="w-4 h-4 text-accent" />
-                          <span className="text-sm font-bold uppercase tracking-widest">Actualités</span>
+                          <span className="font-bold uppercase tracking-widest" style={labelStyle}>Actualités</span>
                         </div>
                         <button type="button" onClick={() => setTab('blog')}
                           className="text-xs font-medium text-accent hover:underline focus:outline-none">Voir tout →</button>
@@ -2837,9 +2854,9 @@ export default function DealerPage() {
                               </div>
                             )}
                             <div className="px-5 py-3">
-                              <p className="text-[11px] text-muted-foreground mb-0.5">{fmt(post.createdAt)}</p>
-                              <p className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug">{post.title}</p>
-                              {post.intro && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{post.intro}</p>}
+                              <p className="text-[10px] text-muted-foreground mb-0.5">{fmt(post.createdAt)}</p>
+                              <p className="font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug" style={titleStyle}>{post.title}</p>
+                              {post.intro && <p className="text-muted-foreground mt-1 line-clamp-1" style={introStyle}>{post.intro}</p>}
                             </div>
                           </button>
                         ))}
