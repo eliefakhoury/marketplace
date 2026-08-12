@@ -293,8 +293,42 @@ export async function removeListingById(
   if (existing.userId !== userId && !isAdmin) {
     throw Object.assign(new Error("Forbidden"), { status: 403 });
   }
+
+  // ── Purge storage images BEFORE deleting the DB row ──────────────────────
+  // DB FK cascades handle all relational cleanup (conversations, saved_listings,
+  // bookings, procurations, dealer_offers, inspection_bookings) automatically.
+  // Payments retain their row with listingId SET NULL for audit purposes.
+  // Image objects in object storage must be removed explicitly — they are not
+  // covered by any DB cascade. This runs synchronously so no orphan is left
+  // even on process restart between the storage call and the DB delete.
+  await purgeListingStorageImages(listingId, existing.images as string[] | null);
+
   await deleteListing(listingId);
   return true;
+}
+
+/**
+ * Deletes all stored image objects for a listing from object storage.
+ * Failures are logged and swallowed — a failed storage delete must never
+ * block the DB delete, but should be visible in logs for manual remediation.
+ */
+async function purgeListingStorageImages(
+  listingId: number,
+  images: string[] | null | undefined,
+): Promise<void> {
+  if (!images?.length) return;
+  const prefix = `/api/storage/objects/listings/${listingId}/`;
+  await Promise.allSettled(
+    images
+      .filter((url: string) => url.startsWith(prefix))
+      .map(async (url: string) => {
+        try {
+          await objectStorage.deleteObjectEntity(url.replace("/api/storage", ""));
+        } catch (err) {
+          log.warn({ err, url, listingId }, "Failed to delete listing image from storage on removal");
+        }
+      }),
+  );
 }
 
 /**

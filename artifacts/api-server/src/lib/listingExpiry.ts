@@ -11,6 +11,9 @@ import { db, listingsTable, usersTable } from "@workspace/db";
 import { sendWhatsAppMessage } from "./twilio";
 import { sendPushToUser } from "./pushNotifications";
 import { logger } from "./logger";
+import { ObjectStorageService } from "./objectStorage";
+
+const objectStorage = new ObjectStorageService();
 
 const CHECK_INTERVAL_MS = 60 * 60 * 1000; // every hour
 const WARNING_DAYS      = 3;              // send warning this many days before expiry
@@ -144,6 +147,9 @@ async function runExpiryCheck(): Promise<void> {
     //   • expired → 90-day window starts from expiresAt, so sellers keep the
     //               full renewal window before the listing is permanently gone.
     //   • sold    → 90-day window starts from createdAt (can't be reactivated).
+    //
+    // Images are fetched BEFORE the DB delete so we can clean up object
+    // storage. DB FK cascades handle all relational cleanup automatically.
     const purgeThreshold = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
 
     const [purgedExpired, purgedSold] = await Promise.all([
@@ -153,19 +159,35 @@ async function runExpiryCheck(): Promise<void> {
           isNotNull(listingsTable.expiresAt),
           lt(listingsTable.expiresAt, purgeThreshold),
         ))
-        .returning({ id: listingsTable.id }),
+        .returning({ id: listingsTable.id, images: listingsTable.images }),
 
       db.delete(listingsTable)
         .where(and(
           eq(listingsTable.status, "sold"),
           lt(listingsTable.createdAt, purgeThreshold),
         ))
-        .returning({ id: listingsTable.id }),
+        .returning({ id: listingsTable.id, images: listingsTable.images }),
     ]);
 
     const totalPurged = purgedExpired.length + purgedSold.length;
     if (totalPurged > 0) {
       logger.info({ purgedExpired: purgedExpired.length, purgedSold: purgedSold.length }, "Purged old sold/expired listings");
+
+      // Purge storage images for all hard-deleted listings (best-effort).
+      const allPurged = [...purgedExpired, ...purgedSold];
+      await Promise.allSettled(
+        allPurged.flatMap(({ id, images }) =>
+          (images as string[] ?? [])
+            .filter((url: string) => url.startsWith(`/api/storage/objects/listings/${id}/`))
+            .map(async (url: string) => {
+              try {
+                await objectStorage.deleteObjectEntity(url.replace("/api/storage", ""));
+              } catch (err) {
+                logger.warn({ err, url, listingId: id }, "Failed to purge listing image from storage during expiry cleanup");
+              }
+            }),
+        ),
+      );
     }
   } catch (err) {
     logger.error({ err }, "Listing expiry check failed");
