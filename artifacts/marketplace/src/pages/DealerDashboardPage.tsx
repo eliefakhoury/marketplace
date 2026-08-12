@@ -7192,66 +7192,83 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
           <div>
             <p className="text-sm font-semibold">Suppression automatique</p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Le contenu hors limites sera supprimé au prochain chargement du tableau de bord.
-              Les deux règles s'appliquent ensemble si elles sont activées.
+              Choisissez une règle : soit une durée maximale, soit des limites par nombre.
+              Les deux options sont mutuellement exclusives.
             </p>
           </div>
         </div>
 
-        {/* row: time-based */}
+        {/* row 1 — time-based */}
         <div className="px-5 py-4 border-b border-border/60 grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] items-center gap-3">
           <div>
-            <p className="text-xs font-medium text-foreground mb-1">Durée maximale</p>
-            <p className="text-[11px] text-muted-foreground">Les articles publiés avant ce délai seront supprimés.</p>
+            <p className="text-xs font-semibold text-foreground mb-1">① Durée maximale</p>
+            <p className="text-[11px] text-muted-foreground">
+              Tous les articles et guides publiés avant ce délai seront supprimés.
+              {retention !== 'never' && <span className="ml-1 text-amber-600 dark:text-amber-400 font-medium">Active — les options par nombre sont désactivées.</span>}
+            </p>
           </div>
           <select
             value={retention}
             onChange={e => patchOpts({ contentRetention: e.target.value }, setSavingTime)}
             disabled={savingTime}
-            className={`${selCls} sm:w-64`}
+            className={`${selCls} sm:w-72`}
           >
             {RETENTION_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
           {savingTime && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
         </div>
 
-        {/* row: blog count */}
-        <div className="px-5 py-4 border-b border-border/60 grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] items-center gap-3">
-          <div>
-            <p className="text-xs font-medium text-foreground mb-1">Nombre maximal d'articles Blog</p>
-            <p className="text-[11px] text-muted-foreground">
-              Seuls les N articles Blog les plus récents sont conservés ({blogPosts.length} actuellement).
-            </p>
-          </div>
-          <select
-            value={blogCount}
-            onChange={e => patchOpts({ blogRetentionCount: e.target.value }, setSavingBlogC)}
-            disabled={savingBlogC}
-            className={`${selCls} sm:w-64`}
-          >
-            {COUNT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-          {savingBlogC && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
-        </div>
+        {/* row 2 — blog count (disabled when time rule is active) */}
+        {(() => {
+          const locked = retention !== 'never';
+          return (
+            <div className={`px-5 py-4 border-b border-border/60 grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] items-center gap-3 transition-opacity ${locked ? 'opacity-40 pointer-events-none select-none' : ''}`}>
+              <div>
+                <p className="text-xs font-semibold text-foreground mb-1">② Nombre maximal d'articles Blog</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {locked
+                    ? 'Désactivé — une règle de durée est déjà active.'
+                    : `Seuls les N articles Blog les plus récents sont conservés (${blogPosts.length} actuellement).`}
+                </p>
+              </div>
+              <select
+                value={blogCount}
+                onChange={e => patchOpts({ blogRetentionCount: e.target.value }, setSavingBlogC)}
+                disabled={savingBlogC || locked}
+                className={`${selCls} sm:w-72`}
+              >
+                {COUNT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+              {savingBlogC && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
+            </div>
+          );
+        })()}
 
-        {/* row: guide count */}
-        <div className="px-5 py-4 grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] items-center gap-3">
-          <div>
-            <p className="text-xs font-medium text-foreground mb-1">Nombre maximal de Guides</p>
-            <p className="text-[11px] text-muted-foreground">
-              Seuls les N guides les plus récents sont conservés ({guidePosts.length} actuellement).
-            </p>
-          </div>
-          <select
-            value={guideCount}
-            onChange={e => patchOpts({ guideRetentionCount: e.target.value }, setSavingGuideC)}
-            disabled={savingGuideC}
-            className={`${selCls} sm:w-64`}
-          >
-            {COUNT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-          {savingGuideC && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
-        </div>
+        {/* row 3 — guide count (disabled when time rule is active) */}
+        {(() => {
+          const locked = retention !== 'never';
+          return (
+            <div className={`px-5 py-4 grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] items-center gap-3 transition-opacity ${locked ? 'opacity-40 pointer-events-none select-none' : ''}`}>
+              <div>
+                <p className="text-xs font-semibold text-foreground mb-1">③ Nombre maximal de Guides</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {locked
+                    ? 'Désactivé — une règle de durée est déjà active.'
+                    : `Seuls les N guides les plus récents sont conservés (${guidePosts.length} actuellement).`}
+                </p>
+              </div>
+              <select
+                value={guideCount}
+                onChange={e => patchOpts({ guideRetentionCount: e.target.value }, setSavingGuideC)}
+                disabled={savingGuideC || locked}
+                className={`${selCls} sm:w-72`}
+              >
+                {COUNT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+              {savingGuideC && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
+            </div>
+          );
+        })()}
       </div>
 
       {/* ── posts list ── */}
