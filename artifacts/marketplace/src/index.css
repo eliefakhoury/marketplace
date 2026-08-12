@@ -464,3 +464,5 @@
 @media (min-width: 640px) { .hero-compact   { height: 470px; } }
 .hero-standard  { height: 24rem; }
 @media (min-width: 640px) { .hero-standard  { height: 670px; } }
+.hero-large     { height: 30rem; }
+@media (min-width: 640px) { .hero-large     { height: 890px; } }

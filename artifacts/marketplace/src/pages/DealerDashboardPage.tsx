@@ -366,8 +366,8 @@ const COVER_HEIGHT_PX = 670;   // matches .hero-standard in index.css
 const COVER_WIDTH_PX  = 1920;  // recommended minimum width for full-bleed quality
 const HERO_SIZE_OPTIONS = [
   { value: 'small',   label: 'Compact',     dims: '1 920 × 470 px', ratio: '4 : 1' },
-  { value: 'default', label: 'Standard',    dims: `${COVER_WIDTH_PX.toLocaleString('fr-FR')} × ${COVER_HEIGHT_PX} px`, ratio: `${Math.round(COVER_WIDTH_PX / COVER_HEIGHT_PX)} : 1` },
-  { value: 'large',   label: 'Panoramique', dims: '1 920 × 896 px', ratio: '2 : 1' },
+  { value: 'default', label: 'Standard',    dims: '1 920 × 670 px', ratio: '3 : 1' },
+  { value: 'large',   label: 'Panoramique', dims: '1 920 × 890 px', ratio: '2 : 1' },
 ];
 
 function normalizeHeroCfg(p: Partial<HeroTextConfig>): HeroTextConfig {
