@@ -6180,41 +6180,59 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       ))}
 
                       {/* Footer: add section + actions */}
-                      <div className="flex items-center justify-between px-4 py-3 bg-muted/20">
-                        {newPostSections.length < 4 ? (
-                          <button type="button"
-                            onClick={() => setNewPostSections(prev => [...prev, {id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, image: '', text: ''}])}
-                            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
-                            <Plus className="w-3.5 h-3.5" />Ajouter une section photo + texte
-                          </button>
-                        ) : <span />}
-                        <div className="flex gap-2">
-                          <button type="button" onClick={() => { setAddingPost(null); setEditingPostId(null); }} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
-                          <button type="button" disabled={!newPostTitle.trim() || (!newPostImage && !editingPostId) || savingPosts === 'blog'}
-                            onClick={async () => {
-                              const existing = editingPostId ? blogPosts.find(p => p.id === editingPostId) : undefined;
-                              const post: Post = {
-                                id: editingPostId ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-                                title: newPostTitle.trim(), coverImage: newPostImage,
-                                intro: newPostIntro.trim(), body: newPostBody.trim(),
-                                sections: newPostSections.filter(s => s.image || s.text.trim()),
-                                createdAt: existing?.createdAt ?? new Date().toISOString(),
-                                seoTitle: newPostSeoTitle.trim() || undefined,
-                                seoDescription: newPostSeoDescription.trim() || undefined,
-                              };
-                              const next = editingPostId
-                                ? blogPosts.map(p => p.id === editingPostId ? post : p)
-                                : [post, ...blogPosts];
-                              setBlogPosts(next);
-                              await savePostList('blog', next);
-                              setAddingPost(null);
-                              setEditingPostId(null);
-                            }}
-                            className="flex items-center gap-1.5 px-5 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
-                            {savingPosts === 'blog' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}{editingPostId ? 'Enregistrer' : "Publier l'article"}
-                          </button>
-                        </div>
-                      </div>
+                      {(() => {
+                        const countW = (t: string) => t.trim() ? t.trim().split(/\s+/).length : 0;
+                        const blogWc = countW(newPostIntro) + countW(newPostBody) + newPostSections.reduce((a, s) => a + countW(s.text), 0);
+                        const overLimit = blogWc > 800;
+                        return (
+                          <div className="space-y-0">
+                            <div className="px-4 pt-2 pb-1 flex items-center gap-2">
+                              <div className="flex-1 h-1.5 rounded-full bg-border overflow-hidden">
+                                <div className={`h-full rounded-full transition-all ${overLimit ? 'bg-destructive' : blogWc > 640 ? 'bg-amber-400' : 'bg-green-500'}`}
+                                  style={{ width: `${Math.min(100, (blogWc / 800) * 100)}%` }} />
+                              </div>
+                              <span className={`text-[11px] tabular-nums font-medium flex-shrink-0 ${overLimit ? 'text-destructive' : blogWc > 640 ? 'text-amber-500' : 'text-muted-foreground'}`}>
+                                {blogWc} / 800 mots
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between px-4 py-3 bg-muted/20">
+                              {newPostSections.length < 4 ? (
+                                <button type="button"
+                                  onClick={() => setNewPostSections(prev => [...prev, {id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, image: '', text: ''}])}
+                                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
+                                  <Plus className="w-3.5 h-3.5" />Ajouter une section photo + texte
+                                </button>
+                              ) : <span />}
+                              <div className="flex gap-2">
+                                <button type="button" onClick={() => { setAddingPost(null); setEditingPostId(null); }} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
+                                <button type="button" disabled={!newPostTitle.trim() || (!newPostImage && !editingPostId) || savingPosts === 'blog' || overLimit}
+                                  onClick={async () => {
+                                    const existing = editingPostId ? blogPosts.find(p => p.id === editingPostId) : undefined;
+                                    const post: Post = {
+                                      id: editingPostId ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+                                      title: newPostTitle.trim(), coverImage: newPostImage,
+                                      intro: newPostIntro.trim(), body: newPostBody.trim(),
+                                      sections: newPostSections.filter(s => s.image || s.text.trim()),
+                                      createdAt: existing?.createdAt ?? new Date().toISOString(),
+                                      seoTitle: newPostSeoTitle.trim() || undefined,
+                                      seoDescription: newPostSeoDescription.trim() || undefined,
+                                    };
+                                    const next = editingPostId
+                                      ? blogPosts.map(p => p.id === editingPostId ? post : p)
+                                      : [post, ...blogPosts];
+                                    setBlogPosts(next);
+                                    await savePostList('blog', next);
+                                    setAddingPost(null);
+                                    setEditingPostId(null);
+                                  }}
+                                  className="flex items-center gap-1.5 px-5 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                                  {savingPosts === 'blog' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}{editingPostId ? 'Enregistrer' : "Publier l'article"}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
                   )}
                   {blogPosts.length === 0 && addingPost !== 'blog' ? (
@@ -6440,41 +6458,59 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       ))}
 
                       {/* Footer: add section + actions */}
-                      <div className="flex items-center justify-between px-4 py-3 bg-muted/20">
-                        {newPostSections.length < 4 ? (
-                          <button type="button"
-                            onClick={() => setNewPostSections(prev => [...prev, {id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, image: '', text: ''}])}
-                            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
-                            <Plus className="w-3.5 h-3.5" />Ajouter une section photo + texte
-                          </button>
-                        ) : <span />}
-                        <div className="flex gap-2">
-                          <button type="button" onClick={() => { setAddingPost(null); setEditingPostId(null); }} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
-                          <button type="button" disabled={!newPostTitle.trim() || (!newPostImage && !editingPostId) || savingPosts === 'guide'}
-                            onClick={async () => {
-                              const existing = editingPostId ? guidePosts.find(p => p.id === editingPostId) : undefined;
-                              const post: Post = {
-                                id: editingPostId ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-                                title: newPostTitle.trim(), coverImage: newPostImage,
-                                intro: newPostIntro.trim(), body: newPostBody.trim(),
-                                sections: newPostSections.filter(s => s.image || s.text.trim()),
-                                createdAt: existing?.createdAt ?? new Date().toISOString(),
-                                seoTitle: newPostSeoTitle.trim() || undefined,
-                                seoDescription: newPostSeoDescription.trim() || undefined,
-                              };
-                              const next = editingPostId
-                                ? guidePosts.map(p => p.id === editingPostId ? post : p)
-                                : [post, ...guidePosts];
-                              setGuidePosts(next);
-                              await savePostList('guide', next);
-                              setAddingPost(null);
-                              setEditingPostId(null);
-                            }}
-                            className="flex items-center gap-1.5 px-5 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
-                            {savingPosts === 'guide' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}{editingPostId ? 'Enregistrer' : 'Publier le guide'}
-                          </button>
-                        </div>
-                      </div>
+                      {(() => {
+                        const countW = (t: string) => t.trim() ? t.trim().split(/\s+/).length : 0;
+                        const guideWc = countW(newPostIntro) + countW(newPostBody) + newPostSections.reduce((a, s) => a + countW(s.text), 0);
+                        const overLimit = guideWc > 800;
+                        return (
+                          <div className="space-y-0">
+                            <div className="px-4 pt-2 pb-1 flex items-center gap-2">
+                              <div className="flex-1 h-1.5 rounded-full bg-border overflow-hidden">
+                                <div className={`h-full rounded-full transition-all ${overLimit ? 'bg-destructive' : guideWc > 640 ? 'bg-amber-400' : 'bg-green-500'}`}
+                                  style={{ width: `${Math.min(100, (guideWc / 800) * 100)}%` }} />
+                              </div>
+                              <span className={`text-[11px] tabular-nums font-medium flex-shrink-0 ${overLimit ? 'text-destructive' : guideWc > 640 ? 'text-amber-500' : 'text-muted-foreground'}`}>
+                                {guideWc} / 800 mots
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between px-4 py-3 bg-muted/20">
+                              {newPostSections.length < 4 ? (
+                                <button type="button"
+                                  onClick={() => setNewPostSections(prev => [...prev, {id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, image: '', text: ''}])}
+                                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
+                                  <Plus className="w-3.5 h-3.5" />Ajouter une section photo + texte
+                                </button>
+                              ) : <span />}
+                              <div className="flex gap-2">
+                                <button type="button" onClick={() => { setAddingPost(null); setEditingPostId(null); }} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
+                                <button type="button" disabled={!newPostTitle.trim() || (!newPostImage && !editingPostId) || savingPosts === 'guide' || overLimit}
+                                  onClick={async () => {
+                                    const existing = editingPostId ? guidePosts.find(p => p.id === editingPostId) : undefined;
+                                    const post: Post = {
+                                      id: editingPostId ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+                                      title: newPostTitle.trim(), coverImage: newPostImage,
+                                      intro: newPostIntro.trim(), body: newPostBody.trim(),
+                                      sections: newPostSections.filter(s => s.image || s.text.trim()),
+                                      createdAt: existing?.createdAt ?? new Date().toISOString(),
+                                      seoTitle: newPostSeoTitle.trim() || undefined,
+                                      seoDescription: newPostSeoDescription.trim() || undefined,
+                                    };
+                                    const next = editingPostId
+                                      ? guidePosts.map(p => p.id === editingPostId ? post : p)
+                                      : [post, ...guidePosts];
+                                    setGuidePosts(next);
+                                    await savePostList('guide', next);
+                                    setAddingPost(null);
+                                    setEditingPostId(null);
+                                  }}
+                                  className="flex items-center gap-1.5 px-5 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                                  {savingPosts === 'guide' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}{editingPostId ? 'Enregistrer' : 'Publier le guide'}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
                   )}
                   {guidePosts.length === 0 && addingPost !== 'guide' ? (
