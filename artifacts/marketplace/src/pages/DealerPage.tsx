@@ -3029,7 +3029,7 @@ export default function DealerPage() {
           ...blogPosts.map((p: any)  => ({ ...p, _kind: 'blog'  as const })),
           ...guidePosts.map((p: any) => ({ ...p, _kind: 'guide' as const })),
         ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        const pageContenus = allContenus.slice(0, 3);
+        const pageContenus = allContenus.slice(0, 4);
         if (pageContenus.length === 0) return null;
 
         const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
@@ -3075,7 +3075,7 @@ export default function DealerPage() {
               </div>
 
               {/* 3-column grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5">
                 {pageContenus.map((post: any) => {
                   const isBlog = post._kind === 'blog';
                   const Icon   = isBlog ? FileText : BookOpen;
