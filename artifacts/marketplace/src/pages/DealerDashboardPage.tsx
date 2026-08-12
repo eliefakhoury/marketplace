@@ -365,7 +365,7 @@ const MAX_COVERS = 5;
 const COVER_HEIGHT_PX = 672;   // matches sm:h-[42rem] in DealerPage CoverCarousel
 const COVER_WIDTH_PX  = 1920;  // recommended minimum width for full-bleed quality
 const HERO_SIZE_OPTIONS = [
-  { value: 'small',   label: 'Compact',     dims: '1 920 × 352 px', ratio: '5 : 1' },
+  { value: 'small',   label: 'Compact',     dims: '1 920 × 370 px', ratio: '5 : 1' },
   { value: 'default', label: 'Standard',    dims: `${COVER_WIDTH_PX.toLocaleString('fr-FR')} × ${COVER_HEIGHT_PX} px`, ratio: `${Math.round(COVER_WIDTH_PX / COVER_HEIGHT_PX)} : 1` },
   { value: 'large',   label: 'Panoramique', dims: '1 920 × 896 px', ratio: '2 : 1' },
 ];

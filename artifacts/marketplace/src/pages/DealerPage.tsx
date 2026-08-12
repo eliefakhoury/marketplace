@@ -409,7 +409,7 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
   const firstAlign = firstCfg?.align === 'center' ? 'text-center' : firstCfg?.align === 'right' ? 'text-right' : 'text-left';
 
   const showCta = cta?.enabled && cta.text && cta.url;
-  const fullHeightCls = heroSize === 'small' ? 'h-[14rem] sm:h-[22rem]' : heroSize === 'large' ? 'h-[32rem] sm:h-[56rem]' : 'h-[24rem] sm:h-[42rem]';
+  const fullHeightCls = heroSize === 'small' ? 'h-[14rem] sm:h-[370px]' : heroSize === 'large' ? 'h-[32rem] sm:h-[56rem]' : 'h-[24rem] sm:h-[42rem]';
 
   if (photos.length === 0) {
     return (
