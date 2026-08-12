@@ -507,6 +507,8 @@ export interface Dealer {
   notifyNewListings?: boolean;
   /** @nullable */
   notifyRadiusKm?: number | null;
+  /** @nullable */
+  branches?: string | null;
   totalListings?: number;
   createdAt: string;
 }
@@ -537,6 +539,8 @@ export interface DealerUpdate {
   notifyNewListings?: boolean;
   /** @nullable */
   notifyRadiusKm?: number | null;
+  /** @nullable */
+  branches?: string | null;
 }
 
 export type MobileMoneyInitiateInputProvider = typeof MobileMoneyInitiateInputProvider[keyof typeof MobileMoneyInitiateInputProvider];

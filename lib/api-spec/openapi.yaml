@@ -2320,6 +2320,9 @@ components:
           type: boolean
         notifyRadiusKm:
           type: ["number", "null"]
+        branches:
+          type: ["string", "null"]
+          description: "JSON-encoded array of Branch objects ({id, name, city, address?, phone?})"
         totalListings:
           type: number
         createdAt:
@@ -2375,6 +2378,9 @@ components:
           type: boolean
         notifyRadiusKm:
           type: ["number", "null"]
+        branches:
+          type: ["string", "null"]
+          description: "JSON-encoded array of Branch objects ({id, name, city, address?, phone?})"
 
     MobileMoneyInitiateInput:
       type: object

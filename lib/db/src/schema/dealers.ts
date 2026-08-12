@@ -34,6 +34,7 @@ export const dealersTable = pgTable("dealers", {
   isFeatured:        boolean("is_featured").notNull().default(false),
   notifyNewListings: boolean("notify_new_listings").notNull().default(true),
   notifyRadiusKm:    integer("notify_radius_km"),
+  branches:          text("branches"),  // JSON: Branch[] — serialised array of branch locations
   slug:              text("slug").unique(),
   createdAt:         timestamp("created_at").notNull().defaultNow(),
 }, (t) => [

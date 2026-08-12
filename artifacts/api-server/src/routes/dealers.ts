@@ -173,6 +173,28 @@ router.patch("/dealers/:dealerId", requireAuth, async (req, res): Promise<void> 
   const parsed = UpdateDealerBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
+  // Validate branches JSON structure when provided
+  if (typeof parsed.data.branches === 'string') {
+    let branchArr: unknown;
+    try { branchArr = JSON.parse(parsed.data.branches); } catch {
+      res.status(400).json({ error: 'branches must be valid JSON' }); return;
+    }
+    if (!Array.isArray(branchArr)) {
+      res.status(400).json({ error: 'branches must be a JSON array' }); return;
+    }
+    for (const b of branchArr) {
+      if (b === null || typeof b !== 'object') {
+        res.status(400).json({ error: 'each branch must be an object' }); return;
+      }
+      if (typeof (b as Record<string, unknown>).name !== 'string' || !(b as Record<string, unknown>).name) {
+        res.status(400).json({ error: 'each branch must have a non-empty name' }); return;
+      }
+      if (typeof (b as Record<string, unknown>).city !== 'string' || !(b as Record<string, unknown>).city) {
+        res.status(400).json({ error: 'each branch must have a non-empty city' }); return;
+      }
+    }
+  }
+
   const user = (req as AuthenticatedRequest).user;
   const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
   if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }

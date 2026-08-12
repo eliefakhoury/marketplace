@@ -1102,7 +1102,8 @@ export const UpdateDealerBody = zod.object({
   "ctaColor": zod.string().nullish(),
   "ctaShape": zod.string().nullish(),
   "ctaSlideIndex": zod.number().int().nullish(),
-  "notifyRadiusKm": zod.number().nullish()
+  "notifyRadiusKm": zod.number().nullish(),
+  "branches": zod.string().nullish()
 })
 
 export const UpdateDealerResponse = zod.object({
@@ -1127,6 +1128,7 @@ export const UpdateDealerResponse = zod.object({
   "ctaColor": zod.string().nullish(),
   "ctaShape": zod.string().nullish(),
   "ctaSlideIndex": zod.number().int().optional(),
+  "branches": zod.string().nullish(),
   "status": zod.enum(['pending', 'approved', 'rejected']),
   "plan": zod.enum(['basic', 'premium']).optional(),
   "isFeatured": zod.boolean().optional(),

@@ -6187,6 +6187,156 @@ function DealerRendezVous({ dealerId, sellerId }: { dealerId: number; sellerId?:
 }
 
 
+// ── Branches editor ───────────────────────────────────────────────────────────
+
+type Branch = { id: string; name: string; city: string; address: string; phone: string };
+
+/** Parse and type-guard a raw branches JSON string into a valid Branch array. */
+function parseBranches(raw?: string | null): Branch[] {
+  try {
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (b): b is Branch =>
+        b !== null && typeof b === 'object' &&
+        typeof b.name === 'string' && b.name.trim() !== '' &&
+        typeof b.city === 'string' && b.city.trim() !== ''
+    ).map(b => ({
+      id:      typeof b.id === 'string' ? b.id : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      name:    b.name,
+      city:    b.city,
+      address: typeof b.address === 'string' ? b.address : '',
+      phone:   typeof b.phone   === 'string' ? b.phone   : '',
+    }));
+  } catch { return []; }
+}
+
+/**
+ * Branch editor with two-state persistence model:
+ * - `committed` = what is currently saved in the DB (updated only after a successful round-trip)
+ * - `drafts`    = local editing state (updated on every keystroke / add)
+ *
+ * Saving row N submits only committed rows + the current draft for row N, so
+ * incomplete drafts for other rows are never sent to the server.
+ */
+function BranchesEditor({ raw, onSave }: { raw?: string | null; onSave: (v: string | null) => Promise<void> }) {
+  const { toast } = useToast();
+
+  const [committed, setCommitted] = useState<Branch[]>(() => parseBranches(raw));
+  const [drafts,    setDrafts]    = useState<Branch[]>(() => parseBranches(raw));
+  const [saving,    setSaving]    = useState<string | null>(null);
+
+  // Sync both states when the server data changes (e.g. after a refetch)
+  useEffect(() => {
+    const parsed = parseBranches(raw);
+    setCommitted(parsed);
+    setDrafts(parsed);
+  }, [raw]);
+
+  const addBranch = () =>
+    setDrafts(prev => [...prev, {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      name: '', city: '', address: '', phone: '',
+    }]);
+
+  const updateField = (id: string, field: keyof Branch, value: string) =>
+    setDrafts(prev => prev.map(b => b.id === id ? { ...b, [field]: value } : b));
+
+  /**
+   * Save a single row. The payload sent to the server is:
+   *   committed rows (already valid) ± the current draft for `id`.
+   * This ensures other incomplete drafts are never submitted.
+   */
+  const saveBranch = async (id: string) => {
+    const draft = drafts.find(b => b.id === id);
+    if (!draft?.name.trim())  { toast({ title: 'Le nom est requis',   variant: 'destructive' }); return; }
+    if (!draft?.city.trim())  { toast({ title: 'La ville est requise', variant: 'destructive' }); return; }
+
+    // Merge: replace committed row with the new draft, or append if it's new
+    const alreadyCommitted = committed.some(b => b.id === id);
+    const nextCommitted: Branch[] = alreadyCommitted
+      ? committed.map(b => b.id === id ? draft : b)
+      : [...committed, draft];
+
+    setSaving(id);
+    try {
+      await onSave(nextCommitted.length > 0 ? JSON.stringify(nextCommitted) : null);
+      setCommitted(nextCommitted);
+      toast({ title: 'Succursale enregistrée ✓' });
+    } catch {
+      toast({ title: 'Erreur lors de l\'enregistrement', variant: 'destructive' });
+    } finally { setSaving(null); }
+  };
+
+  /** Remove a branch. Optimistic UI; rolls back on API failure. */
+  const removeBranch = async (id: string) => {
+    const prevDrafts = drafts;
+    const nextCommitted = committed.filter(b => b.id !== id);
+    setDrafts(prev => prev.filter(b => b.id !== id)); // optimistic
+    setSaving(id);
+    try {
+      await onSave(nextCommitted.length > 0 ? JSON.stringify(nextCommitted) : null);
+      setCommitted(nextCommitted);
+      toast({ title: 'Succursale supprimée' });
+    } catch {
+      setDrafts(prevDrafts); // roll back
+      toast({ title: 'Erreur lors de la suppression', variant: 'destructive' });
+    } finally { setSaving(null); }
+  };
+
+  return (
+    <div className="space-y-3">
+      {drafts.map(b => (
+        <div key={b.id} className="bg-muted/40 rounded-xl p-4 space-y-3 border border-border">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <p className="text-xs text-muted-foreground mb-1">Nom de la succursale *</p>
+              <input value={b.name} onChange={e => updateField(b.id, 'name', e.target.value)}
+                placeholder="Ex : Succursale Zone 4"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent" />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground mb-1">Ville *</p>
+              <input value={b.city} onChange={e => updateField(b.id, 'city', e.target.value)}
+                placeholder="Ex : Abidjan"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent" />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground mb-1">Adresse</p>
+              <input value={b.address} onChange={e => updateField(b.id, 'address', e.target.value)}
+                placeholder="Ex : Rue des Jardins, Zone 4"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent" />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground mb-1">Téléphone</p>
+              <input value={b.phone} onChange={e => updateField(b.id, 'phone', e.target.value)}
+                placeholder="Ex : +225 07 00 00 00 00"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent" />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" disabled={saving === b.id} onClick={() => removeBranch(b.id)}
+              className="text-xs text-destructive hover:text-destructive/80 flex items-center gap-1 px-3 py-1.5 rounded-lg border border-destructive/30 hover:bg-destructive/5 transition-colors disabled:opacity-50">
+              {saving === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+              Supprimer
+            </button>
+            <button type="button" disabled={saving === b.id} onClick={() => saveBranch(b.id)}
+              className="text-xs bg-accent text-accent-foreground px-3 py-1.5 rounded-lg hover:bg-accent/90 transition-colors flex items-center gap-1 disabled:opacity-50">
+              {saving === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
+              Enregistrer
+            </button>
+          </div>
+        </div>
+      ))}
+      <button type="button" onClick={addBranch}
+        className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground border border-dashed border-border rounded-xl px-4 py-3 w-full hover:border-accent/50 transition-colors">
+        <Plus className="w-4 h-4" /> Ajouter une succursale
+      </button>
+    </div>
+  );
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function DealerDashboardPage() {
@@ -7255,6 +7405,21 @@ export default function DealerDashboardPage() {
                   <p className="text-xs text-muted-foreground font-medium mb-2 flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" />Horaires d'ouverture</p>
                   <OpeningHoursEditor value={d?.openingHours} onSave={v => save('openingHours', v)} />
                 </div>
+              </div>
+
+              {/* ── Succursales ── */}
+              <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
+                <div>
+                  <h3 className="text-sm font-semibold flex items-center gap-1.5 mb-0.5">
+                    <MapPin className="w-3.5 h-3.5 text-muted-foreground" />
+                    Succursales
+                  </h3>
+                  <p className="text-xs text-muted-foreground">Ajoutez vos autres points de vente. Ils apparaîtront sur votre fiche concessionnaire.</p>
+                </div>
+                <BranchesEditor
+                  raw={(d as any)?.branches}
+                  onSave={v => save('branches', v ?? '')}
+                />
               </div>
 
               <div>

@@ -1,11 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'wouter';
 import { Dealer } from '@workspace/api-client-react';
-import { MapPin, ShieldCheck, Car, Star } from 'lucide-react';
+import { MapPin, ShieldCheck, Car, Star, ChevronDown } from 'lucide-react';
 
 interface DealerCardProps {
   dealer: Dealer & { listingsCount?: number };
 }
+
+type Branch = { id: string; name: string; city: string; address?: string; phone?: string };
 
 export default function DealerCard({ dealer }: DealerCardProps) {
   const logoUrl = dealer.logoUrl
@@ -17,9 +19,26 @@ export default function DealerCard({ dealer }: DealerCardProps) {
   const isPremium  = dealer.plan   === 'premium';
   const count      = dealer.listingsCount ?? dealer.totalListings;
 
+  const branches: Branch[] = (() => {
+    try {
+      const raw = (dealer as any).branches;
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (b): b is Branch =>
+          b !== null && typeof b === 'object' &&
+          typeof b.name === 'string' && b.name.trim() !== '' &&
+          typeof b.city === 'string' && b.city.trim() !== ''
+      );
+    } catch { return []; }
+  })();
+  const [showBranches, setShowBranches] = useState(false);
+
   return (
-    <Link href={`/dealers/${(dealer as any).slug ?? dealer.id}`}>
-      <div className="group bg-card rounded-2xl border border-border overflow-hidden hover:shadow-xl transition-all duration-300 hover:-translate-y-0.5 cursor-pointer h-full flex flex-col">
+    <div className="group bg-card rounded-2xl border border-border overflow-hidden hover:shadow-xl transition-all duration-300 hover:-translate-y-0.5 cursor-pointer h-full flex flex-col">
+
+      <Link href={`/dealers/${(dealer as any).slug ?? dealer.id}`} className="flex flex-col flex-grow">
 
         {/* ── Cover banner ── */}
         <div className="relative h-36 bg-gradient-to-br from-slate-700 to-slate-900 overflow-hidden flex-shrink-0">
@@ -100,7 +119,36 @@ export default function DealerCard({ dealer }: DealerCardProps) {
             <span className="transition-transform group-hover:translate-x-1 inline-block">→</span>
           </div>
         </div>
-      </div>
-    </Link>
+      </Link>
+
+      {/* Multi-location expand — outside the Link to avoid nested-anchor issues */}
+      {branches.length > 0 && (
+        <div className="px-4 pb-4 -mt-2">
+          <button
+            type="button"
+            onClick={() => setShowBranches(s => !s)}
+            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors w-full text-left"
+          >
+            <MapPin className="w-3 h-3 flex-shrink-0" />
+            <span>+{branches.length} succursale{branches.length > 1 ? 's' : ''}</span>
+            <ChevronDown className={`w-3 h-3 ml-auto transition-transform ${showBranches ? 'rotate-180' : ''}`} />
+          </button>
+          {showBranches && (
+            <div className="mt-2 space-y-1 pl-3 border-l-2 border-border">
+              {dealer.city && (
+                <p className="text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground">Siège</span> — {dealer.city}
+                </p>
+              )}
+              {branches.map(b => (
+                <p key={b.id} className="text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground">{b.name}</span> — {b.city}
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
