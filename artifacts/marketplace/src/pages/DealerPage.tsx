@@ -690,6 +690,27 @@ export default function DealerPage() {
     return () => clearInterval(id);
   }, [(dealer as any)?.displayOptions]);
 
+  // Per-article SEO: update <title> and meta description while a post is open
+  useEffect(() => {
+    if (!selectedPostId) return;
+    const _d = (() => { try { return (dealer as any)?.displayOptions ? JSON.parse((dealer as any).displayOptions) : {}; } catch { return {}; } })();
+    const allPosts: any[] = [...(Array.isArray(_d.blogPosts) ? _d.blogPosts : []), ...(Array.isArray(_d.guidePosts) ? _d.guidePosts : [])];
+    const post = allPosts.find(p => p.id === selectedPostId);
+    if (!post) return;
+
+    const origTitle = document.title;
+    if (post.seoTitle) document.title = post.seoTitle;
+
+    let metaDesc = document.querySelector('meta[name="description"]') as HTMLMetaElement | null;
+    const origDesc = metaDesc?.content ?? '';
+    if (post.seoDescription && metaDesc) metaDesc.content = post.seoDescription;
+
+    return () => {
+      document.title = origTitle;
+      if (metaDesc) metaDesc.content = origDesc;
+    };
+  }, [selectedPostId, (dealer as any)?.displayOptions]);
+
   const startConversation = useStartConversation();
 
   const submitReview = useMutation({

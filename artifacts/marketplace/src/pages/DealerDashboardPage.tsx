@@ -4118,7 +4118,7 @@ function SortablePageWrapper({ id, children }: { id: string | number; children: 
 }
 
 type PostSection   = { id: string; image: string; text: string };
-type Post          = { id: string; title: string; coverImage: string; intro: string; body: string; sections: PostSection[]; createdAt: string };
+type Post          = { id: string; title: string; coverImage: string; intro: string; body: string; sections: PostSection[]; createdAt: string; seoTitle?: string; seoDescription?: string };
 type FooterLink    = { id: string; label: string; url: string };
 type FooterSection = { id: string; title: string; links: FooterLink[] };
 
@@ -4408,6 +4408,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [uploadingSectionImg, setUploadingSectionImg]= useState(false);
   const sectionImgRef         = React.useRef<HTMLInputElement>(null);
   const uploadingSectionIdxRef = React.useRef<number>(-1);
+  const [newPostSeoTitle,       setNewPostSeoTitle]       = useState('');
+  const [newPostSeoDescription, setNewPostSeoDescription] = useState('');
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
   // ── Blog / Guide page meta (title, subtitle) ──
   const [blogTitle,    setBlogTitle]    = useState<string>(() => currentDispOpts.blogTitle    ?? '');
@@ -6014,12 +6016,11 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       {savingPageMeta === 'blog' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}Enregistrer le titre
                     </button>
                   </div>
-                  <PageSeoEditor dealerId={dealerId} tab="blog" displayOptions={dealer?.displayOptions} pageLabel="Blog" dealerName={dealer?.name} dealerCity={dealer?.city} />
                   <div className="flex items-center justify-between pt-1">
                     <p className="text-sm font-semibold">Articles publiés</p>
                     {addingPost !== 'blog' && (
                       <button type="button"
-                        onClick={() => { setAddingPost('blog'); setEditingPostId(null); setNewPostTitle(''); setNewPostImage(''); setNewPostIntro(''); setNewPostBody(''); setNewPostSections([]); }}
+                        onClick={() => { setAddingPost('blog'); setEditingPostId(null); setNewPostTitle(''); setNewPostImage(''); setNewPostIntro(''); setNewPostBody(''); setNewPostSections([]); setNewPostSeoTitle(''); setNewPostSeoDescription(''); }}
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 focus:outline-none">
                         <Plus className="w-3.5 h-3.5" />Nouvel article
                       </button>
@@ -6114,6 +6115,24 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                         </div>
                       </div>
 
+
+                       {/* Section SEO — per article */}
+                       <div className="border-b border-border">
+                         <div className="flex items-center gap-2 px-4 py-2 bg-muted/30">
+                           <Search className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+                           <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">SEO de cet article</p>
+                           <span className="ml-auto text-[10px] text-muted-foreground/60">Optionnel</span>
+                         </div>
+                         <div className="p-4 space-y-2">
+                           <input type="text" value={newPostSeoTitle} onChange={e => setNewPostSeoTitle(e.target.value)} maxLength={60}
+                             placeholder="Titre SEO (60 car. max) — Ex : Les meilleurs SUV 2025 | AutoMoto"
+                             className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
+                           <textarea value={newPostSeoDescription} onChange={e => setNewPostSeoDescription(e.target.value)} maxLength={160} rows={2}
+                             placeholder="Méta-description (160 car. max) — résumé affiché par Google sous le titre."
+                             className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-accent" />
+                         </div>
+                       </div>
+
                       {/* Extra sections — image + text */}
                       <input ref={sectionImgRef} type="file" accept="image/*" className="hidden" onChange={async e => {
                         const f = e.target.files?.[0]; e.target.value = '';
@@ -6180,6 +6199,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                 intro: newPostIntro.trim(), body: newPostBody.trim(),
                                 sections: newPostSections.filter(s => s.image || s.text.trim()),
                                 createdAt: existing?.createdAt ?? new Date().toISOString(),
+                                seoTitle: newPostSeoTitle.trim() || undefined,
+                                seoDescription: newPostSeoDescription.trim() || undefined,
                               };
                               const next = editingPostId
                                 ? blogPosts.map(p => p.id === editingPostId ? post : p)
@@ -6213,6 +6234,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                             setNewPostIntro(post.intro ?? '');
                             setNewPostBody(post.body ?? '');
                             setNewPostSections(post.sections ?? []);
+                            setNewPostSeoTitle(post.seoTitle ?? '');
+                            setNewPostSeoDescription(post.seoDescription ?? '');
                             setEditingPostId(post.id);
                             setAddingPost('blog');
                           }} className="w-7 h-7 flex items-center justify-center text-muted-foreground hover:text-accent rounded-lg flex-shrink-0 transition-colors">
@@ -6253,12 +6276,11 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       {savingPageMeta === 'guide' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}Enregistrer le titre
                     </button>
                   </div>
-                  <PageSeoEditor dealerId={dealerId} tab="guide" displayOptions={dealer?.displayOptions} pageLabel="Guide" dealerName={dealer?.name} dealerCity={dealer?.city} />
                   <div className="flex items-center justify-between pt-1">
                     <p className="text-sm font-semibold">Guides publiés</p>
                     {addingPost !== 'guide' && (
                       <button type="button"
-                        onClick={() => { setAddingPost('guide'); setEditingPostId(null); setNewPostTitle(''); setNewPostImage(''); setNewPostIntro(''); setNewPostBody(''); setNewPostSections([]); }}
+                        onClick={() => { setAddingPost('guide'); setEditingPostId(null); setNewPostTitle(''); setNewPostImage(''); setNewPostIntro(''); setNewPostBody(''); setNewPostSections([]); setNewPostSeoTitle(''); setNewPostSeoDescription(''); }}
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 focus:outline-none">
                         <Plus className="w-3.5 h-3.5" />Nouveau guide
                       </button>
@@ -6353,6 +6375,24 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                         </div>
                       </div>
 
+
+                       {/* Section SEO — per guide */}
+                       <div className="border-b border-border">
+                         <div className="flex items-center gap-2 px-4 py-2 bg-muted/30">
+                           <Search className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+                           <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">SEO de ce guide</p>
+                           <span className="ml-auto text-[10px] text-muted-foreground/60">Optionnel</span>
+                         </div>
+                         <div className="p-4 space-y-2">
+                           <input type="text" value={newPostSeoTitle} onChange={e => setNewPostSeoTitle(e.target.value)} maxLength={60}
+                             placeholder="Titre SEO (60 car. max) — Ex : Guide entretien voiture | AutoMoto"
+                             className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
+                           <textarea value={newPostSeoDescription} onChange={e => setNewPostSeoDescription(e.target.value)} maxLength={160} rows={2}
+                             placeholder="Méta-description (160 car. max) — résumé affiché par Google sous le titre."
+                             className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-accent" />
+                         </div>
+                       </div>
+
                       {/* Extra sections — image + text */}
                       <input ref={sectionImgRef} type="file" accept="image/*" className="hidden" onChange={async e => {
                         const f = e.target.files?.[0]; e.target.value = '';
@@ -6419,6 +6459,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                 intro: newPostIntro.trim(), body: newPostBody.trim(),
                                 sections: newPostSections.filter(s => s.image || s.text.trim()),
                                 createdAt: existing?.createdAt ?? new Date().toISOString(),
+                                seoTitle: newPostSeoTitle.trim() || undefined,
+                                seoDescription: newPostSeoDescription.trim() || undefined,
                               };
                               const next = editingPostId
                                 ? guidePosts.map(p => p.id === editingPostId ? post : p)
@@ -6452,6 +6494,8 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                             setNewPostIntro(post.intro ?? '');
                             setNewPostBody(post.body ?? '');
                             setNewPostSections(post.sections ?? []);
+                            setNewPostSeoTitle(post.seoTitle ?? '');
+                            setNewPostSeoDescription(post.seoDescription ?? '');
                             setEditingPostId(post.id);
                             setAddingPost('guide');
                           }} className="w-7 h-7 flex items-center justify-center text-muted-foreground hover:text-accent rounded-lg flex-shrink-0 transition-colors">
@@ -8298,8 +8342,24 @@ export default function DealerDashboardPage() {
 
           {/* ── SEO ── */}
           {section === 'seo' && hasDealer && (() => {
-            const parsed = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
-            return <SeoSection dealerId={dealerId!} displayOptions={d?.displayOptions} dealerName={d?.name} dealerCity={d?.city} />;
+            return (
+              <>
+                <SeoSection dealerId={dealerId!} displayOptions={d?.displayOptions} dealerName={d?.name} dealerCity={d?.city} />
+                <section className="bg-card border border-border rounded-2xl overflow-hidden">
+                  <div className="px-6 py-4 border-b flex items-center gap-3">
+                    <Search className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+                    <div>
+                      <h3 className="font-semibold text-foreground">SEO des pages Blog &amp; Guide</h3>
+                      <p className="text-xs text-muted-foreground mt-0.5">Titre et méta-description affichés par Google pour chaque page.</p>
+                    </div>
+                  </div>
+                  <div className="px-6 py-4 space-y-1">
+                    <PageSeoEditor dealerId={dealerId!} tab="blog" displayOptions={d?.displayOptions} pageLabel="Blog" dealerName={d?.name} dealerCity={d?.city} />
+                    <PageSeoEditor dealerId={dealerId!} tab="guide" displayOptions={d?.displayOptions} pageLabel="Guide" dealerName={d?.name} dealerCity={d?.city} />
+                  </div>
+                </section>
+              </>
+            );
           })()}
 
 
