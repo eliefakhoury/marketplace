@@ -7821,13 +7821,13 @@ function BranchesEditor({ raw, onSave }: { raw?: string | null; onSave: (v: stri
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <p className="text-xs text-muted-foreground mb-1">Latitude</p>
-                <input value={b.lat} onChange={e => updateField(b.id, 'lat', e.target.value)}
+                <input value={b.lat ?? ''} onChange={e => updateField(b.id, 'lat', e.target.value)}
                   placeholder="Ex : 5.3364"
                   className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent font-mono" />
               </div>
               <div>
                 <p className="text-xs text-muted-foreground mb-1">Longitude</p>
-                <input value={b.lng} onChange={e => updateField(b.id, 'lng', e.target.value)}
+                <input value={b.lng ?? ''} onChange={e => updateField(b.id, 'lng', e.target.value)}
                   placeholder="Ex : -4.0267"
                   className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent font-mono" />
               </div>

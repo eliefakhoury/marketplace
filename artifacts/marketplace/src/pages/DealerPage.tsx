@@ -2841,15 +2841,18 @@ export default function DealerPage() {
 
                 {/* Contact rows */}
                 <div className="space-y-4 w-full">
-                  {disp.showPhone && d.phone && (
-                    <a href={`tel:${d.phone}`} className="flex flex-col items-center gap-1 group">
-                      <div className="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center group-hover:bg-green-100 transition-colors">
-                        <Phone className="w-4 h-4 text-green-600" />
-                      </div>
-                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Téléphone</p>
-                      <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{d.phone}</p>
-                    </a>
-                  )}
+                  {disp.showPhone && (d.phone || (locations[locationIndex]?.phone)) && (() => {
+                    const displayPhone = (locations[locationIndex]?.phone) || d.phone;
+                    return (
+                      <a href={`tel:${displayPhone}`} className="flex flex-col items-center gap-1 group">
+                        <div className="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center group-hover:bg-green-100 transition-colors">
+                          <Phone className="w-4 h-4 text-green-600" />
+                        </div>
+                        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Téléphone</p>
+                        <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{displayPhone}</p>
+                      </a>
+                    );
+                  })()}
                   {disp.showEmail && d.email && (
                     <a href={`mailto:${d.email}`} className="flex flex-col items-center gap-1 group">
                       <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center group-hover:bg-blue-100 transition-colors">
