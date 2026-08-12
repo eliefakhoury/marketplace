@@ -8322,6 +8322,7 @@ export default function DealerDashboardPage() {
                     { key: 'contact', label: 'Contact' },
                     { key: 'blog',    label: 'Blog' },
                     { key: 'guide',   label: 'Guide' },
+                    ...(customPages ?? []).map((p: any) => ({ key: p.slug, label: p.title })),
                   ];
                   return (
                     <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
