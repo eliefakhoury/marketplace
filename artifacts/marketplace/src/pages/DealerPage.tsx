@@ -42,6 +42,14 @@ const INFO_TEXT_SIZE_MAP: Record<string, string> = {
   xs: '0.75rem', sm: '0.875rem', base: '1rem', lg: '1.125rem', xl: '1.25rem',
 };
 
+/** Returns perceived brightness 0–255 for a hex color string. */
+const _hexBrightness = (hex: string): number => {
+  const c = hex.replace('#', '');
+  if (c.length !== 6) return 200;
+  const r = parseInt(c.slice(0, 2), 16), g = parseInt(c.slice(2, 4), 16), b = parseInt(c.slice(4, 6), 16);
+  return 0.299 * r + 0.587 * g + 0.114 * b;
+};
+
 function parseInfoBlocksForView(content: string | null): InfoBlock[] | null {
   if (!content) return null;
   try {
@@ -51,7 +59,7 @@ function parseInfoBlocksForView(content: string | null): InfoBlock[] | null {
   return null;
 }
 
-function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls, h2Align, h3Align }: {
+function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls, h2Align, h3Align, altSectionColor }: {
   content: string | null;
   icoH2BoxStyle?: React.CSSProperties;
   icoH3BoxStyle?: React.CSSProperties;
@@ -61,6 +69,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
   icoH3Cls?: string;
   h2Align?: string;
   h3Align?: string;
+  altSectionColor?: string | null;
 }) {
   const _a2 = h2Align ?? 'center';
   const _a3 = h3Align ?? 'left';
@@ -1957,15 +1966,20 @@ export default function DealerPage() {
                       {/* Sections 1+ — wrapped in one 100vw container so bands are gapless */}
                       {_aprSec.length > 1 && _aprSec.slice(1).some(s => s.length > 0) && (
                         <div style={{ width: '100vw', marginLeft: 'calc(-50vw + 50%)' }}>
-                          {_aprSec.slice(1).map((sec, i) =>
-                            sec.length === 0 ? null : (
-                              <div key={i} className={`py-10 ${i % 2 === 0 ? 'bg-white dark:bg-zinc-900' : 'bg-muted'}`}>
+                          {_aprSec.slice(1).map((sec, i) => {
+                            const _useAlt = i % 2 === 1 && !!brandPrimary;
+                            const _altDark = _useAlt ? _hexBrightness(brandPrimary!) < 160 : false;
+                            return sec.length === 0 ? null : (
+                              <div key={i}
+                                className={`py-10 ${i % 2 === 0 ? 'bg-white dark:bg-zinc-900' : (_useAlt ? '' : 'bg-muted')}`}
+                                style={_useAlt ? { backgroundColor: brandPrimary!, color: _altDark ? '#fff' : '#111' } : undefined}
+                              >
                                 <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
                                   <div className="space-y-8">{sec.map(_renderAprGrp)}</div>
                                 </div>
                               </div>
-                            )
-                          )}
+                            );
+                          })}
                         </div>
                       )}
                     </>
@@ -2560,7 +2574,7 @@ export default function DealerPage() {
         {(customPages as any[]).map(p => tab === p.slug && (
           <div key={p.id} className="max-w-none text-foreground">
             {(() => { let tb = true, tc = false, isInfo = false; try { const c = JSON.parse(p.content || '{}'); tb = c.titleBold ?? true; tc = c.titleCaps ?? false; isInfo = c.__infoPage === true; } catch {} return isInfo ? null : <h2 className={`text-xl mb-6 tracking-wide ${h2AlignCls} ${tb ? 'font-bold' : 'font-normal'} ${tc ? 'uppercase' : ''}`}>{p.title}</h2>; })()}
-            <InfoPageBlocks content={p.content ?? null} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} />
+            <InfoPageBlocks content={p.content ?? null} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} />
           </div>
         ))}
       </div>
