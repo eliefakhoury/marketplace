@@ -2773,110 +2773,81 @@ export default function DealerPage() {
 
         const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
 
-        // Most-recent post across both types drives the hero image
-        const allSorted = [...recentBlogs.map(p => ({ ...p, _type: 'blog' as const })), ...recentGuides.map(p => ({ ...p, _type: 'guide' as const }))]
-          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        const hero = allSorted[0];
-
         return (
           <div className="w-full bg-muted/30 border-t border-border/40 py-10">
             <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
               <div className="bg-card border border-border rounded-3xl overflow-hidden shadow-sm">
+                <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-border">
 
-                {/* Hero image — most recent post */}
-                {hero?.coverImage && (
-                  <button
-                    type="button"
-                    onClick={() => { setTab(hero._type === 'blog' ? 'blog' : 'guide'); setSelectedPostId(hero.id); }}
-                    className="group relative w-full block focus:outline-none"
-                  >
-                    <img src={hero.coverImage} alt="" className="w-full h-56 sm:h-72 object-cover" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-                    <div className="absolute bottom-0 left-0 right-0 px-6 py-5">
-                      <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full mb-2 ${hero._type === 'blog' ? 'bg-accent text-accent-foreground' : 'bg-white/20 text-white backdrop-blur-sm'}`}>
-                        {hero._type === 'blog' ? <FileText className="w-2.5 h-2.5" /> : <BookOpen className="w-2.5 h-2.5" />}
-                        {hero._type === 'blog' ? 'Article' : 'Guide'}
-                      </span>
-                      <p className="text-white font-bold text-lg sm:text-xl leading-snug line-clamp-2 group-hover:underline">{hero.title}</p>
-                      {hero.intro && <p className="text-white/70 text-sm mt-1 line-clamp-1">{hero.intro}</p>}
-                    </div>
-                  </button>
-                )}
-
-                {/* Blog section */}
-                {recentBlogs.length > 0 && (
-                  <div className={recentGuides.length > 0 ? 'border-b border-border' : ''}>
-                    <div className="flex items-center justify-between px-6 pt-5 pb-4">
-                      <div className="flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-accent" />
-                        <span className="text-sm font-bold uppercase tracking-widest text-foreground">Actualités</span>
+                  {/* LEFT — Guides */}
+                  {recentGuides.length > 0 && (
+                    <div className="flex flex-col">
+                      <div className="flex items-center justify-between px-5 pt-5 pb-3">
+                        <div className="flex items-center gap-2">
+                          <BookOpen className="w-4 h-4 text-accent" />
+                          <span className="text-sm font-bold uppercase tracking-widest">Guides</span>
+                        </div>
+                        <button type="button" onClick={() => setTab('guide')}
+                          className="text-xs font-medium text-accent hover:underline focus:outline-none">Voir tout →</button>
                       </div>
-                      <button type="button" onClick={() => setTab('blog')}
-                        className="text-xs font-medium text-accent hover:underline focus:outline-none">
-                        Voir tout →
-                      </button>
-                    </div>
-                    <div className="divide-y divide-border/60">
-                      {recentBlogs.map((post: any) => (
-                        <button key={post.id} type="button"
-                          onClick={() => { setTab('blog'); setSelectedPostId(post.id); }}
-                          className="group w-full text-left flex items-center gap-4 px-6 py-4 hover:bg-muted/40 transition-colors focus:outline-none">
-                          {post.coverImage ? (
-                            <img src={post.coverImage} alt="" className="w-16 h-12 object-cover rounded-lg flex-shrink-0" />
-                          ) : (
-                            <div className="w-16 h-12 rounded-lg bg-muted flex items-center justify-center flex-shrink-0">
-                              <FileText className="w-4 h-4 text-muted-foreground/25" />
+                      <div className="divide-y divide-border/50 flex-1">
+                        {recentGuides.map((post: any) => (
+                          <button key={post.id} type="button"
+                            onClick={() => { setTab('guide'); setSelectedPostId(post.id); }}
+                            className="group w-full text-left focus:outline-none hover:bg-muted/30 transition-colors">
+                            {post.coverImage ? (
+                              <img src={post.coverImage} alt="" className="w-full h-40 object-cover" />
+                            ) : (
+                              <div className="w-full h-40 bg-muted flex items-center justify-center">
+                                <BookOpen className="w-8 h-8 text-muted-foreground/20" />
+                              </div>
+                            )}
+                            <div className="px-5 py-3">
+                              <p className="text-[11px] text-muted-foreground mb-0.5">{fmt(post.createdAt)}</p>
+                              <p className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug">{post.title}</p>
+                              {post.intro && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{post.intro}</p>}
                             </div>
-                          )}
-                          <div className="flex-1 min-w-0">
-                            <p className="text-[11px] text-muted-foreground mb-0.5">{fmt(post.createdAt)}</p>
-                            <p className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-1 leading-snug">{post.title}</p>
-                            {post.intro && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{post.intro}</p>}
-                          </div>
-                          <ChevronRight className="w-4 h-4 text-muted-foreground/40 flex-shrink-0 group-hover:text-accent transition-colors" />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Guide section */}
-                {recentGuides.length > 0 && (
-                  <div>
-                    <div className="flex items-center justify-between px-6 pt-5 pb-4">
-                      <div className="flex items-center gap-2">
-                        <BookOpen className="w-4 h-4 text-accent" />
-                        <span className="text-sm font-bold uppercase tracking-widest text-foreground">Guides</span>
+                          </button>
+                        ))}
                       </div>
-                      <button type="button" onClick={() => setTab('guide')}
-                        className="text-xs font-medium text-accent hover:underline focus:outline-none">
-                        Voir tout →
-                      </button>
                     </div>
-                    <div className="divide-y divide-border/60">
-                      {recentGuides.map((post: any) => (
-                        <button key={post.id} type="button"
-                          onClick={() => { setTab('guide'); setSelectedPostId(post.id); }}
-                          className="group w-full text-left flex items-center gap-4 px-6 py-4 hover:bg-muted/40 transition-colors focus:outline-none">
-                          {post.coverImage ? (
-                            <img src={post.coverImage} alt="" className="w-16 h-12 object-cover rounded-lg flex-shrink-0" />
-                          ) : (
-                            <div className="w-16 h-12 rounded-lg bg-muted flex items-center justify-center flex-shrink-0">
-                              <BookOpen className="w-4 h-4 text-muted-foreground/25" />
-                            </div>
-                          )}
-                          <div className="flex-1 min-w-0">
-                            <p className="text-[11px] text-muted-foreground mb-0.5">{fmt(post.createdAt)}</p>
-                            <p className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-1 leading-snug">{post.title}</p>
-                            {post.intro && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{post.intro}</p>}
-                          </div>
-                          <ChevronRight className="w-4 h-4 text-muted-foreground/40 flex-shrink-0 group-hover:text-accent transition-colors" />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                  )}
 
+                  {/* RIGHT — Blog */}
+                  {recentBlogs.length > 0 && (
+                    <div className="flex flex-col">
+                      <div className="flex items-center justify-between px-5 pt-5 pb-3">
+                        <div className="flex items-center gap-2">
+                          <FileText className="w-4 h-4 text-accent" />
+                          <span className="text-sm font-bold uppercase tracking-widest">Actualités</span>
+                        </div>
+                        <button type="button" onClick={() => setTab('blog')}
+                          className="text-xs font-medium text-accent hover:underline focus:outline-none">Voir tout →</button>
+                      </div>
+                      <div className="divide-y divide-border/50 flex-1">
+                        {recentBlogs.map((post: any) => (
+                          <button key={post.id} type="button"
+                            onClick={() => { setTab('blog'); setSelectedPostId(post.id); }}
+                            className="group w-full text-left focus:outline-none hover:bg-muted/30 transition-colors">
+                            {post.coverImage ? (
+                              <img src={post.coverImage} alt="" className="w-full h-40 object-cover" />
+                            ) : (
+                              <div className="w-full h-40 bg-muted flex items-center justify-center">
+                                <FileText className="w-8 h-8 text-muted-foreground/20" />
+                              </div>
+                            )}
+                            <div className="px-5 py-3">
+                              <p className="text-[11px] text-muted-foreground mb-0.5">{fmt(post.createdAt)}</p>
+                              <p className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug">{post.title}</p>
+                              {post.intro && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{post.intro}</p>}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                </div>
               </div>
             </div>
           </div>
