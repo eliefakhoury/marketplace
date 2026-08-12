@@ -688,6 +688,7 @@ export default function DealerPage() {
   const [vehMaxPrice, setVehMaxPrice] = useState('');
   const [vehPage,      setVehPage]      = useState(0);
   const [annoncesPage, setAnnoncesPage] = useState(0);
+  const [blogPage,     setBlogPage]     = useState(0);
   // Reset to page 0 whenever any filter changes
   useEffect(() => { setVehPage(0); }, [vehMake, vehType, vehEngine, vehYear, vehMaxPrice]);
   // Reset annonces page when switching tabs
@@ -2288,14 +2289,21 @@ export default function DealerPage() {
             </div>
           );
           // ── Card grid with inline reader ──
+          const BLOG_PAGE_SIZE = 6;
+          const totalBlogPages = Math.ceil(posts.length / BLOG_PAGE_SIZE);
+          const safeBlogPage   = Math.min(blogPage, Math.max(0, totalBlogPages - 1));
+          const pagePosts      = posts.slice(safeBlogPage * BLOG_PAGE_SIZE, (safeBlogPage + 1) * BLOG_PAGE_SIZE);
           return (
             <div className="space-y-6">
-            <div>
-              <h2 className={`text-2xl font-bold ${h2AlignCls}`}>{_tabSeo.h1 || (disp as any).blogTitle || 'Blog'}</h2>
-              {(disp as any).blogSubtitle && <p className={`text-sm text-muted-foreground mt-1 ${h2AlignCls}`}>{(disp as any).blogSubtitle}</p>}
+            <div className="flex items-start justify-between gap-4 flex-wrap">
+              <div>
+                <h2 className={`text-2xl font-bold ${h2AlignCls}`}>{_tabSeo.h1 || (disp as any).blogTitle || 'Blog'}</h2>
+                {(disp as any).blogSubtitle && <p className={`text-sm text-muted-foreground mt-1 ${h2AlignCls}`}>{(disp as any).blogSubtitle}</p>}
+              </div>
+              {posts.length > 0 && <p className="text-xs text-muted-foreground self-end pb-0.5">{posts.length} article{posts.length > 1 ? 's' : ''}</p>}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {posts.map(post => {
+              {pagePosts.map(post => {
                 const isOpen = post.id === selectedPostId;
                 return (
                   <article
@@ -2377,6 +2385,29 @@ export default function DealerPage() {
                 );
               })}
             </div>
+            {totalBlogPages > 1 && (
+              <div className="flex items-center justify-center gap-1.5 pt-2">
+                <button
+                  disabled={safeBlogPage === 0}
+                  onClick={() => { setBlogPage(safeBlogPage - 1); setSelectedPostId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                  className="w-8 h-8 flex items-center justify-center rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 transition-colors">
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                {Array.from({ length: totalBlogPages }, (_, i) => (
+                  <button key={i}
+                    onClick={() => { setBlogPage(i); setSelectedPostId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                    className={`w-8 h-8 flex items-center justify-center rounded-lg text-sm font-medium border transition-colors ${safeBlogPage === i ? 'bg-accent text-accent-foreground border-accent' : 'border-border bg-card hover:bg-muted text-foreground'}`}>
+                    {i + 1}
+                  </button>
+                ))}
+                <button
+                  disabled={safeBlogPage >= totalBlogPages - 1}
+                  onClick={() => { setBlogPage(safeBlogPage + 1); setSelectedPostId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                  className="w-8 h-8 flex items-center justify-center rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 transition-colors">
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
             </div>
           );
         })()}
