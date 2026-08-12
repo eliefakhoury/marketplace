@@ -583,8 +583,6 @@ function renderLinkedText(text: string, accentColor?: string | null): React.Reac
     const internal = url.startsWith('/') || url.startsWith('#');
     nodes.push(
       <a key={k++} href={url}
-        target={internal ? undefined : '_blank'}
-        rel={internal ? undefined : 'noopener noreferrer'}
         className="underline underline-offset-2 transition-colors"
         style={{ color: accentColor ?? 'var(--accent)' }}>
         {linkText}
