@@ -7009,21 +7009,71 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
 ];
 
 // ── Content Management section ────────────────────────────────────────────────
+const RETENTION_OPTIONS = [
+  { value: 'never', label: 'Jamais — conserver indéfiniment' },
+  { value: '30d',   label: 'Supprimer après 30 jours' },
+  { value: '90d',   label: 'Supprimer après 3 mois' },
+  { value: '180d',  label: 'Supprimer après 6 mois' },
+  { value: '365d',  label: 'Supprimer après 1 an' },
+] as const;
+
+type RetentionValue = typeof RETENTION_OPTIONS[number]['value'];
+
+function retentionDays(val: RetentionValue): number | null {
+  if (val === 'never') return null;
+  return parseInt(val, 10);
+}
+
 function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any }) {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [deleting, setDeleting] = React.useState<string | null>(null);
+  const [savingRetention, setSavingRetention] = React.useState(false);
+  const autoCleanedRef = React.useRef(false);
 
-  const parseOpts = () => { try { return JSON.parse(dealer?.displayOptions ?? '{}'); } catch { return {}; } };
+  const parseOpts = React.useCallback(
+    () => { try { return JSON.parse(dealer?.displayOptions ?? '{}'); } catch { return {}; } },
+    [dealer?.displayOptions],
+  );
 
-  const blogPosts: any[] = (() => { try { const r = parseOpts().blogPosts;  return Array.isArray(r) ? r : []; } catch { return []; } })();
-  const guidePosts: any[] = (() => { try { const r = parseOpts().guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
+  const opts = React.useMemo(parseOpts, [parseOpts]);
 
-  const allPosts = [
-    ...blogPosts.map(p => ({ ...p, _type: 'blog'  as const })),
-    ...guidePosts.map(p => ({ ...p, _type: 'guide' as const })),
-  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const blogPosts:  any[] = React.useMemo(() => Array.isArray(opts.blogPosts)  ? opts.blogPosts  : [], [opts]);
+  const guidePosts: any[] = React.useMemo(() => Array.isArray(opts.guidePosts) ? opts.guidePosts : [], [opts]);
 
+  const allPosts = React.useMemo(() => [
+    ...blogPosts.map(p  => ({ ...p,  _type: 'blog'  as const })),
+    ...guidePosts.map(p => ({ ...p,  _type: 'guide' as const })),
+  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()), [blogPosts, guidePosts]);
+
+  const retention: RetentionValue = (opts.contentRetention as RetentionValue) ?? 'never';
+
+  /* ── auto-clean expired posts on mount ── */
+  React.useEffect(() => {
+    if (autoCleanedRef.current) return;
+    const days = retentionDays(retention);
+    if (days === null) return;
+    const cutoff = Date.now() - days * 86_400_000;
+    const expiredBlog  = blogPosts.filter(p  => new Date(p.createdAt).getTime()  < cutoff);
+    const expiredGuide = guidePosts.filter(p => new Date(p.createdAt).getTime() < cutoff);
+    if (expiredBlog.length === 0 && expiredGuide.length === 0) return;
+    autoCleanedRef.current = true;
+    const expiredIds = new Set([...expiredBlog, ...expiredGuide].map(p => p.id));
+    const newBlog  = blogPosts.filter(p  => !expiredIds.has(p.id));
+    const newGuide = guidePosts.filter(p => !expiredIds.has(p.id));
+    const cur = parseOpts();
+    customFetch(`/api/dealers/${dealerId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, blogPosts: newBlog, guidePosts: newGuide }) }),
+    }).then(() => {
+      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      const n = expiredBlog.length + expiredGuide.length;
+      toast({ title: `${n} contenu${n > 1 ? 's' : ''} expiré${n > 1 ? 's' : ''} supprimé${n > 1 ? 's' : ''} automatiquement` });
+    }).catch(() => { /* silent — will retry next mount */ autoCleanedRef.current = false; });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* ── delete single post ── */
   const deletePost = async (id: string, type: 'blog' | 'guide') => {
     setDeleting(id);
     try {
@@ -7043,18 +7093,92 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
     }
   };
 
+  /* ── save retention setting ── */
+  const saveRetention = async (val: RetentionValue) => {
+    setSavingRetention(true);
+    try {
+      const cur = parseOpts();
+      await customFetch(`/api/dealers/${dealerId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, contentRetention: val }) }),
+      });
+      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      toast({ title: 'Rétention enregistrée ✓' });
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible de sauvegarder le paramètre.', variant: 'destructive' });
+    } finally {
+      setSavingRetention(false);
+    }
+  };
+
+  /* ── derived stats ── */
+  const oldest = allPosts.length > 0 ? allPosts[allPosts.length - 1] : null;
+  const newest = allPosts.length > 0 ? allPosts[0] : null;
+
+  const fmtDate = (iso: string) => {
+    try { return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); }
+    catch { return '—'; }
+  };
+
   return (
     <div className="space-y-6">
+
+      {/* ── header ── */}
       <div>
         <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
           <Newspaper className="w-4 h-4 text-muted-foreground" />Gestion du contenu
         </h2>
         <p className="text-sm text-muted-foreground">
-          Articles de blog et guides publiés sur votre vitrine. Supprimez un contenu pour le retirer
-          immédiatement du site et de l'indexation Google.
+          Vue d'ensemble de vos articles de blog et guides. Gardez votre contenu à jour pour maintenir
+          un bon référencement Google.
         </p>
       </div>
 
+      {/* ── stats cards ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {[
+          { label: 'Total',  value: allPosts.length,  color: 'text-foreground' },
+          { label: 'Blog',   value: blogPosts.length,  color: 'text-blue-600 dark:text-blue-400' },
+          { label: 'Guides', value: guidePosts.length, color: 'text-emerald-600 dark:text-emerald-400' },
+          { label: 'Plus récent', value: newest ? fmtDate(newest.createdAt) : '—', color: 'text-foreground', small: true },
+        ].map(({ label, value, color, small }) => (
+          <div key={label} className="bg-card border border-border rounded-xl p-3">
+            <p className="text-[11px] text-muted-foreground mb-1">{label}</p>
+            <p className={`font-bold ${small ? 'text-sm' : 'text-2xl'} ${color}`}>{value}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* ── retention settings ── */}
+      <div className="bg-card border border-border rounded-2xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-border/60 flex items-center gap-3">
+          <Clock className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold">Suppression automatique</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Le contenu plus ancien que le délai choisi sera supprimé automatiquement au prochain chargement du tableau de bord.</p>
+          </div>
+        </div>
+        <div className="px-5 py-4 flex flex-wrap items-center gap-3">
+          <select
+            value={retention}
+            onChange={e => saveRetention(e.target.value as RetentionValue)}
+            disabled={savingRetention}
+            className="flex-1 min-w-[200px] text-sm border border-border rounded-lg px-3 py-2 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+          >
+            {RETENTION_OPTIONS.map(o => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+          {savingRetention && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
+          {retention !== 'never' && oldest && (
+            <p className="text-xs text-muted-foreground">
+              Article le plus ancien : <span className="font-medium text-foreground">{fmtDate(oldest.createdAt)}</span>
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* ── posts list ── */}
       {allPosts.length === 0 ? (
         <div className="py-16 text-center text-muted-foreground border border-dashed border-border rounded-2xl">
           <Newspaper className="w-8 h-8 mx-auto mb-3 opacity-20" />
@@ -7079,9 +7203,7 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
                   <span className={`text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full ${post._type === 'blog' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'}`}>
                     {post._type === 'blog' ? 'Blog' : 'Guide'}
                   </span>
-                  <p className="text-xs text-muted-foreground">
-                    {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } })()}
-                  </p>
+                  <p className="text-xs text-muted-foreground">{fmtDate(post.createdAt)}</p>
                 </div>
                 <p className="text-sm font-semibold text-foreground leading-snug truncate">{post.title}</p>
                 {post.intro && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{post.intro}</p>}
@@ -7103,11 +7225,12 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
         </div>
       )}
 
+      {/* ── SEO note ── */}
       <div className="bg-muted/40 border border-border/60 rounded-xl p-4 flex gap-3">
         <Info className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-0.5" />
         <p className="text-xs text-muted-foreground leading-relaxed">
           La suppression retire le contenu immédiatement de votre vitrine. Google le retirera de son index
-          lors de sa prochaine exploration (généralement 24–72 h). Pour accélérer, utilisez{' '}
+          lors de sa prochaine exploration (24–72 h). Pour accélérer, utilisez{' '}
           <span className="font-medium text-foreground">Google Search Console → Suppressions d'URL</span>.
         </p>
       </div>
