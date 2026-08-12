@@ -2804,14 +2804,19 @@ function LinkedTextarea({ value, onChange, placeholder, rows, className, textare
   const [popup, setPopup] = React.useState(false);
   const [url, setUrl] = React.useState('');
   const [noSel, setNoSel] = React.useState(false);
+  // Persist selection before the textarea loses focus (clicking the button clears it)
+  const sel = React.useRef({ start: 0, end: 0 });
   const saved = React.useRef({ start: 0, end: 0, text: '' });
 
-  const openLink = () => {
+  const saveSelection = () => {
     const ta = taRef.current;
     if (!ta) return;
-    const start = ta.selectionStart ?? 0;
-    const end   = ta.selectionEnd   ?? 0;
-    const text  = value.slice(start, end).trim();
+    sel.current = { start: ta.selectionStart ?? 0, end: ta.selectionEnd ?? 0 };
+  };
+
+  const openLink = () => {
+    const { start, end } = sel.current;
+    const text = value.slice(start, end).trim();
     if (!text) { setNoSel(true); setTimeout(() => setNoSel(false), 2000); return; }
     saved.current = { start, end, text };
     setUrl(''); setPopup(true);
@@ -2852,6 +2857,7 @@ function LinkedTextarea({ value, onChange, placeholder, rows, className, textare
         ref={taRef} value={value} onChange={e => onChange(e.target.value)}
         placeholder={placeholder} rows={rows}
         autoCapitalize={autoCapitalize}
+        onSelect={saveSelection} onMouseUp={saveSelection} onKeyUp={saveSelection}
         className={`${BASE_TA} ${textareaClassName ?? 'resize-none'}`}
       />
       {/* URL popup */}
