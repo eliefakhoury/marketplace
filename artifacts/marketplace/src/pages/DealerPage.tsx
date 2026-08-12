@@ -2003,25 +2003,31 @@ export default function DealerPage() {
                       {_aprSec[0] && _aprSec[0].length > 0 && (
                         <div className="space-y-8">{_aprSec[0].map(_renderAprGrp)}</div>
                       )}
-                      {/* Sections 1+ — wrapped in one 100vw container so bands are gapless */}
-                      {_aprSec.length > 1 && _aprSec.slice(1).some(s => s.length > 0) && (
-                        <div style={{ width: '100vw', marginLeft: 'calc(-50vw + 50%)' }}>
-                          {_aprSec.slice(1).map((sec, i) => {
-                            const _useAlt = i % 2 === 1 && !!brandPrimary;
-                            const _altDark = _useAlt ? _hexBrightness(brandPrimary!) < 160 : false;
-                            return sec.length === 0 ? null : (
-                              <div key={i}
-                                className={`py-10 ${i % 2 === 0 ? 'bg-white dark:bg-zinc-900' : (_useAlt ? '' : 'bg-muted')}`}
-                                style={_useAlt ? { backgroundColor: brandPrimary!, color: _altDark ? '#fff' : '#111' } : undefined}
-                              >
-                                <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-                                  <div className="space-y-8">{sec.map(_renderAprGrp)}</div>
+                      {/* Sections 1+ — wrapped in one 100vw container so bands are gapless.
+                          Colour anchored from the END so inserting a divider before the
+                          last section never changes the last section's background.
+                          1-section → bg-white ; 2-sections → [white, muted] (same as before) */}
+                      {_aprSec.length > 1 && _aprSec.slice(1).some(s => s.length > 0) && (() => {
+                        const _ne = _aprSec.slice(1).filter(s => s.length > 0);
+                        const _nt = _ne.length;
+                        return (
+                          <div style={{ width: '100vw', marginLeft: 'calc(-50vw + 50%)' }}>
+                            {_ne.map((sec, ri) => {
+                              const _isWhite = _nt === 1 || (_nt - 1 - ri) % 2 !== 0;
+                              const bgCls = _isWhite ? 'bg-white dark:bg-zinc-900' : '';
+                              const bgStyle = _isWhite ? undefined : _pageBackground ? { backgroundColor: _pageBackground } : undefined;
+                              const finalCls = !_isWhite && !_pageBackground ? 'bg-muted' : bgCls;
+                              return (
+                                <div key={ri} className={`py-10 ${finalCls}`} style={bgStyle}>
+                                  <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+                                    <div className="space-y-8">{sec.map(_renderAprGrp)}</div>
+                                  </div>
                                 </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
                     </>
                   )}
                 </>
