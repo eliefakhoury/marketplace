@@ -3057,22 +3057,12 @@ export default function DealerPage() {
           <div className={_bottomSectionProps('contenus').cls.replace('py-12', 'py-10')} style={_bottomSectionProps('contenus').style}>
             <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
               {/* Section header */}
-              <div className="flex items-center justify-between mb-5">
+              <div className="flex items-center mb-5">
                 <div className="flex items-center gap-2">
                   <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
                     <FileText className="w-3.5 h-3.5" />
                   </div>
                   <span className="font-bold uppercase tracking-widest text-sm" style={labelStyle}>Actualités &amp; Guides</span>
-                </div>
-                <div className="flex items-center gap-4">
-                  {recentGuides.length > 0 && (
-                    <button type="button" onClick={() => setTab('guide')}
-                      className="text-xs font-medium text-accent hover:underline focus:outline-none">Guides →</button>
-                  )}
-                  {recentBlogs.length > 0 && (
-                    <button type="button" onClick={() => setTab('blog')}
-                      className="text-xs font-medium text-accent hover:underline focus:outline-none">Actualités →</button>
-                  )}
                 </div>
               </div>
 
@@ -3104,6 +3094,12 @@ export default function DealerPage() {
                         </div>
                         <p className="font-bold text-lg text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug" style={titleStyle}>{post.title}</p>
                         {post.intro && <p className="text-muted-foreground text-sm line-clamp-2 leading-relaxed" style={introStyle}>{post.intro}</p>}
+                        <div className="mt-auto pt-3">
+                          <span className="inline-flex items-center gap-1 text-sm font-semibold"
+                            style={{ color: brandPrimary || undefined }}>
+                            Lire <ChevronRight className="w-3.5 h-3.5" />
+                          </span>
+                        </div>
                       </div>
                     </button>
                   );
