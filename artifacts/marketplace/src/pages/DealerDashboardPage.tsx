@@ -4810,7 +4810,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     const old = currentDispOpts.bottomSection as string | undefined;
     return old ? [old as 'avis' | 'horaires'] : ['avis'];
   });
-  const toggleBottomSection = (key: 'avis' | 'horaires' | 'blog' | 'guide') =>
+  const toggleBottomSection = (key: 'avis' | 'horaires' | 'blog' | 'guide' | 'contenus') =>
     setBottomSections(prev => prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]);
   const [savingBottom, setSavingBottom] = useState(false);
   const saveBottomSection = async () => {
