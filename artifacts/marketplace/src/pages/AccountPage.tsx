@@ -579,7 +579,6 @@ function MesAnnonces() {
   );
   const { mutate: deleteListing } = useDeleteListing();
   const { mutate: markAsSold } = useMarkListingAsSold();
-  const { data: myDealer } = useGetMyDealer();
 
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -749,13 +748,6 @@ function MesAnnonces() {
                   <Button size="sm" className="h-9 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent text-sm px-5 gap-1.5"
                     onClick={() => setLocation(`/sell/modifier/${listing.id}`)}>
                     <RefreshCw className="w-3 h-3" />Renouveler
-                  </Button>
-                )}
-                {listing.status === 'live' && myDealer && (
-                  <Button size="sm" variant="outline"
-                    className="h-9 text-sm px-5 gap-1.5"
-                    onClick={() => setLocation('/dealer/dashboard?section=pages')}>
-                    <Tag className="w-3 h-3" />Tags vitrine
                   </Button>
                 )}
                 {listing.status === 'live' && (
