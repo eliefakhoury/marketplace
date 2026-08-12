@@ -3023,6 +3023,11 @@ export default function DealerPage() {
         const guidePosts: any[] = (() => { try { const r = disp.guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
         const recentBlogs  = [...blogPosts ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 1);
         const recentGuides = [...guidePosts].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 1);
+        // Up to 3 most recent across both types for the 3-column grid
+        const recentAll = [
+          ...blogPosts.map((p: any)  => ({ ...p, _kind: 'blog'  as const })),
+          ...guidePosts.map((p: any) => ({ ...p, _kind: 'guide' as const })),
+        ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 3);
         if (recentBlogs.length === 0 && recentGuides.length === 0) return null;
 
         const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
@@ -3044,68 +3049,64 @@ export default function DealerPage() {
           color: (disp.globalTextColor as string | undefined) ?? undefined,
         };
 
-        const PostCard = ({ post, tabTarget, icon: Icon }: { post: any; tabTarget: 'blog' | 'guide'; icon: React.ElementType }) => (
-          <button type="button"
-            onClick={() => { setTab(tabTarget); setSelectedPostId(post.id); }}
-            className="group flex flex-col bg-card border border-border rounded-3xl overflow-hidden shadow-sm hover:shadow-md hover:border-accent/30 transition-all text-left focus:outline-none w-full">
-            {/* Cover */}
-            {post.coverImage ? (
-              <div className="overflow-hidden">
-                <img src={post.coverImage} alt="" className="w-full h-52 object-cover group-hover:scale-[1.02] transition-transform duration-300" />
-              </div>
-            ) : (
-              <div className="w-full h-52 bg-muted flex items-center justify-center">
-                <Icon className="w-10 h-10 text-muted-foreground/20" />
-              </div>
-            )}
-            {/* Body */}
-            <div className="flex flex-col flex-1 px-5 pt-4 pb-5 gap-1.5">
-              <p className="text-[10px] text-muted-foreground">{fmt(post.createdAt)}</p>
-              <p className="font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug" style={titleStyle}>{post.title}</p>
-              {post.intro && <p className="text-muted-foreground text-sm line-clamp-2 leading-relaxed" style={introStyle}>{post.intro}</p>}
-            </div>
-          </button>
-        );
-
         return (
           <div className={_bottomSectionProps('contenus').cls.replace('py-12', 'py-10')} style={_bottomSectionProps('contenus').style}>
             <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-
-                {/* Guides card */}
-                {recentGuides.length > 0 && (
-                  <div className="flex flex-col gap-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
-                          <BookOpen className="w-3.5 h-3.5" />
-                        </div>
-                        <span className="font-bold uppercase tracking-widest text-sm" style={labelStyle}>Guides</span>
-                      </div>
-                      <button type="button" onClick={() => setTab('guide')}
-                        className="text-xs font-medium text-accent hover:underline focus:outline-none">Voir tout →</button>
-                    </div>
-                    <PostCard post={recentGuides[0]} tabTarget="guide" icon={BookOpen} />
+              {/* Section header */}
+              <div className="flex items-center justify-between mb-5">
+                <div className="flex items-center gap-2">
+                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
+                    <FileText className="w-3.5 h-3.5" />
                   </div>
-                )}
+                  <span className="font-bold uppercase tracking-widest text-sm" style={labelStyle}>Actualités &amp; Guides</span>
+                </div>
+                <div className="flex items-center gap-4">
+                  {recentGuides.length > 0 && (
+                    <button type="button" onClick={() => setTab('guide')}
+                      className="text-xs font-medium text-accent hover:underline focus:outline-none">Guides →</button>
+                  )}
+                  {recentBlogs.length > 0 && (
+                    <button type="button" onClick={() => setTab('blog')}
+                      className="text-xs font-medium text-accent hover:underline focus:outline-none">Actualités →</button>
+                  )}
+                </div>
+              </div>
 
-                {/* Blog card */}
-                {recentBlogs.length > 0 && (
-                  <div className="flex flex-col gap-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
-                          <FileText className="w-3.5 h-3.5" />
+              {/* 3-column card grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {recentAll.map((post: any) => {
+                  const isBlog = post._kind === 'blog';
+                  const Icon   = isBlog ? FileText : BookOpen;
+                  return (
+                    <button key={post.id} type="button"
+                      onClick={() => { setTab(post._kind); setSelectedPostId(post.id); }}
+                      className="group flex flex-col bg-card border border-border rounded-3xl overflow-hidden shadow-sm hover:shadow-md hover:border-accent/30 transition-all text-left focus:outline-none w-full">
+                      {/* Cover — taller */}
+                      {post.coverImage ? (
+                        <div className="overflow-hidden flex-shrink-0">
+                          <img src={post.coverImage} alt="" className="w-full h-64 object-cover group-hover:scale-[1.02] transition-transform duration-300" />
                         </div>
-                        <span className="font-bold uppercase tracking-widest text-sm" style={labelStyle}>Actualités</span>
+                      ) : (
+                        <div className="w-full h-64 bg-muted flex items-center justify-center flex-shrink-0">
+                          <Icon className="w-10 h-10 text-muted-foreground/20" />
+                        </div>
+                      )}
+                      {/* Body */}
+                      <div className="flex flex-col flex-1 px-5 pt-4 pb-5 gap-2">
+                        {/* Type badge + date */}
+                        <div className="flex items-center gap-2">
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${icoH2Cls}`} style={_icoColorSt}>
+                            <Icon className="w-2.5 h-2.5" />
+                            {isBlog ? 'Actualité' : 'Guide'}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground">{fmt(post.createdAt)}</span>
+                        </div>
+                        <p className="font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug" style={titleStyle}>{post.title}</p>
+                        {post.intro && <p className="text-muted-foreground text-sm line-clamp-3 leading-relaxed" style={introStyle}>{post.intro}</p>}
                       </div>
-                      <button type="button" onClick={() => setTab('blog')}
-                        className="text-xs font-medium text-accent hover:underline focus:outline-none">Voir tout →</button>
-                    </div>
-                    <PostCard post={recentBlogs[0]} tabTarget="blog" icon={FileText} />
-                  </div>
-                )}
-
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
