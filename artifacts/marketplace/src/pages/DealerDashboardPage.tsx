@@ -4803,7 +4803,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   // ── Bottom section (Avis / Carte) ──
-  const [bottomSections, setBottomSections] = useState<('avis' | 'horaires' | 'blog' | 'guide')[]>(() => {
+  const [bottomSections, setBottomSections] = useState<('avis' | 'horaires' | 'blog' | 'guide' | 'contenus')[]>(() => {
     const saved = currentDispOpts.bottomSections;
     if (Array.isArray(saved)) return saved;
     // backward-compat: old single value
@@ -5445,10 +5445,9 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     <p className="text-base font-semibold">Section complémentaire</p>
                     <div className="grid grid-cols-2 gap-3">
                       {([
-                        { key: 'avis',     Icon: Star,     label: 'Avis clients',       desc: "Les derniers avis s'affichent sous les points forts" },
-                        { key: 'horaires', Icon: Clock,    label: 'Horaires & Contact', desc: "Coordonnées et heures d'ouverture du concessionnaire" },
-                        { key: 'blog',     Icon: FileText, label: 'Aperçu Blog',        desc: "Les 3 derniers articles apparaissent sur la page d'accueil" },
-                        { key: 'guide',    Icon: BookOpen, label: 'Aperçu Guides',      desc: "Les 3 derniers guides apparaissent sur la page d'accueil" },
+                        { key: 'avis',     Icon: Star,      label: 'Avis clients',       desc: "Les derniers avis s'affichent sous les points forts" },
+                        { key: 'horaires', Icon: Clock,     label: 'Horaires & Contact', desc: "Coordonnées et heures d'ouverture du concessionnaire" },
+                        { key: 'contenus', Icon: Newspaper, label: 'Actualités & Guides', desc: "La carte blog & guides s'affiche sur la page d'accueil" },
                       ] as const).map(({ key, Icon, label, desc }) => {
                         const on = bottomSections.includes(key);
                         return (

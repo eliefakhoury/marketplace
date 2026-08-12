@@ -893,7 +893,7 @@ export default function DealerPage() {
   const whyTitleStyle = disp.whyTitleStyle ?? { bold: true,  italic: false, size: '', font: '' };
   const whyTextStyle  = disp.whyTextStyle  ?? { bold: false, italic: false, size: '', font: '' };
   const whyParaStyle  = disp.whyParaStyle  ?? { bold: false, italic: false, size: '', font: '' };
-  const bottomSections: ('avis' | 'horaires' | 'blog' | 'guide')[] = Array.isArray(disp.bottomSections)
+  const bottomSections: ('avis' | 'horaires' | 'blog' | 'guide' | 'contenus')[] = Array.isArray(disp.bottomSections)
     ? disp.bottomSections
     : disp.bottomSection ? [disp.bottomSection] : ['avis'];
   const isCarousel = disp.listingsMode === 'carousel' || disp.listingsColumns === 'carousel';
@@ -2764,7 +2764,7 @@ export default function DealerPage() {
       )}
 
       {/* ── Blog & Guide combined preview card ── */}
-      {tab === 'annonces' && (() => {
+      {tab === 'annonces' && bottomSections.includes('contenus') && (() => {
         const blogPosts: any[]  = (() => { try { const r = disp.blogPosts;  return Array.isArray(r) ? r : []; } catch { return []; } })();
         const guidePosts: any[] = (() => { try { const r = disp.guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
         const recentBlogs  = [...blogPosts ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 3);
