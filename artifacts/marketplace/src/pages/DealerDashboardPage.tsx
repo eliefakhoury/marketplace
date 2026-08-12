@@ -4415,6 +4415,19 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [guideTitle,    setGuideTitle]    = useState<string>(() => currentDispOpts.guideTitle    ?? '');
   const [guideSubtitle, setGuideSubtitle] = useState<string>(() => currentDispOpts.guideSubtitle ?? '');
   const [savingPageMeta, setSavingPageMeta] = useState<'blog' | 'guide' | null>(null);
+  // Keep posts + titles in sync when dealer data reloads (e.g. after a PATCH or page focus)
+  useEffect(() => {
+    if (!dealer?.displayOptions) return;
+    try {
+      const opts = JSON.parse(dealer.displayOptions);
+      if (Array.isArray(opts.blogPosts))  setBlogPosts(opts.blogPosts);
+      if (Array.isArray(opts.guidePosts)) setGuidePosts(opts.guidePosts);
+      setBlogTitle(opts.blogTitle    ?? '');
+      setBlogSubtitle(opts.blogSubtitle ?? '');
+      setGuideTitle(opts.guideTitle    ?? '');
+      setGuideSubtitle(opts.guideSubtitle ?? '');
+    } catch {}
+  }, [dealer?.displayOptions]);
   const savePageMeta = async (type: 'blog' | 'guide', title: string, subtitle: string) => {
     setSavingPageMeta(type);
     const titleKey    = type === 'blog' ? 'blogTitle'    : 'guideTitle';
@@ -4422,6 +4435,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), [titleKey]: title.trim() || undefined, [subtitleKey]: subtitle.trim() || undefined });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      // Use setQueryData only (no invalidateQueries) so blogPosts/guidePosts state is not reset by a refetch
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
