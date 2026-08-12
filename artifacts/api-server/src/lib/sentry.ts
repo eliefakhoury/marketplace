@@ -4,7 +4,7 @@ import { logger } from './logger';
 
 const dsn = process.env['SENTRY_DSN'];
 
-export function initSentry(app: Express) {
+export function initSentry() {
   if (!dsn) {
     logger.info('SENTRY_DSN not set — error reporting disabled');
     return;
@@ -16,14 +16,18 @@ export function initSentry(app: Express) {
     tracesSampleRate: process.env['NODE_ENV'] === 'production' ? 0.1 : 1.0,
   });
 
-  // Must be registered before any routes
-  app.use(Sentry.requestHandler());
-  app.use(Sentry.tracingHandler());
-
   logger.info('Sentry initialised');
 }
 
-/** Must be called after all routes, before the custom errorHandler */
-export function sentryErrorHandler() {
-  return Sentry.errorHandler();
+/** Register request/tracing handlers before routes (no-op when DSN absent). */
+export function setupSentryRequestHandlers(app: Express) {
+  if (!dsn) return;
+  app.use(Sentry.Handlers.requestHandler());
+  app.use(Sentry.Handlers.tracingHandler());
+}
+
+/** Must be called after all routes, before the custom errorHandler. */
+export function setupSentryErrorHandler(app: Express) {
+  if (!dsn) return;
+  app.use(Sentry.Handlers.errorHandler());
 }
