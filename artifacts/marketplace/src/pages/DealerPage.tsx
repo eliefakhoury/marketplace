@@ -6,6 +6,7 @@ import ListingCard from '@/components/ListingCard';
 import DealerMap, { DealerMapGeocoded } from '@/components/DealerMap';
 import BookingModal from '@/components/BookingModal';
 import { useAuth } from '@/hooks/useAuth';
+import SeoHead from '@/components/SeoHead';
 import {
   AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2,
   FileText, Car, Info, Clock, ChevronLeft, ChevronRight, Star, Send, Loader2, ExternalLink,
@@ -889,7 +890,34 @@ export default function DealerPage() {
   }
   const loopedListings = isCarousel && listings?.items ? [...listings.items, ...listings.items] : [];
 
+  // ── SEO ──────────────────────────────────────────────────────────────────────
+  const seoTitle       = (disp as any).seoTitle       || `${d.name} — Concessionnaire automobile${d.city ? ` à ${d.city}` : ''}`;
+  const seoDescription = (disp as any).seoDescription || d.description?.slice(0, 160) || `Découvrez les véhicules et offres de ${d.name}${d.city ? ` à ${d.city}` : ''}.`;
+  const firstCoverUrl  = Array.isArray(d.coverPhotos) && d.coverPhotos[0]?.url ? d.coverPhotos[0].url : undefined;
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'AutoDealer',
+    name: d.name,
+    description: d.description ?? undefined,
+    ...(d.address || d.city ? { address: { '@type': 'PostalAddress', streetAddress: d.address ?? undefined, addressLocality: d.city ?? undefined, addressCountry: 'CI' } } : {}),
+    ...(d.phone  ? { telephone: d.phone }  : {}),
+    ...(d.email  ? { email:     d.email }  : {}),
+    ...(d.logoUrl ? { logo: d.logoUrl }    : {}),
+    ...(firstCoverUrl ? { image: firstCoverUrl } : {}),
+    url: `https://automoto.ci/dealers/${d.id}/storefront`,
+    ...(avgRating != null && reviewCount > 0 ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: avgRating.toFixed(1), reviewCount } } : {}),
+  };
+
   return (
+    <>
+      <SeoHead
+        title={seoTitle}
+        description={seoDescription}
+        canonicalPath={`/dealers/${d.id}/storefront`}
+        ogType="website"
+        ogImage={firstCoverUrl ?? undefined}
+      />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
     <div data-dealer-content className="min-h-screen bg-background flex flex-col" style={(() => {
       // Preset map: neutral gray swatches → exact HSL pairs for --background / --muted
       const presets: Record<string, [string, string]> = {
@@ -2498,5 +2526,6 @@ export default function DealerPage() {
         />
       )}
     </div>
+    </>
   );
 }
