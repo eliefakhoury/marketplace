@@ -2218,80 +2218,91 @@ export default function DealerPage() {
               <p className="text-xs mt-1 opacity-60">Les articles de blog apparaîtront ici dès leur publication.</p>
             </div>
           );
-          // ── Card grid + modal reader ──
+          // ── Card grid with inline reader ──
           return (
-            <>
-              {openPost && (
-                <div className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-8 bg-black/60 backdrop-blur-sm overflow-y-auto" onClick={() => setSelectedPostId(null)}>
-                  <div className="relative bg-background rounded-3xl shadow-2xl w-full max-w-4xl my-4" onClick={e => e.stopPropagation()}>
-                    <button type="button" onClick={() => setSelectedPostId(null)} className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-background/80 backdrop-blur-sm flex items-center justify-center hover:bg-muted transition-colors shadow">
-                      <X className="w-4 h-4" />
-                    </button>
-                    {openPost.coverImage && (
-                      <div className="w-full rounded-t-3xl overflow-hidden" style={{ maxHeight: 360 }}>
-                        <img src={openPost.coverImage} alt={openPost.title} className="w-full object-cover" style={{ maxHeight: 360 }} />
-                      </div>
-                    )}
-                    <div className="p-6 sm:p-8">
-                      <h1 className="text-2xl sm:text-3xl font-bold text-foreground leading-tight mb-2">{openPost.title}</h1>
-                      <p className="text-xs text-muted-foreground mb-6 opacity-60">
-                        {(() => { try { return new Date(openPost.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
-                      </p>
-                      {openPost.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{openPost.intro}</p>}
-                      {openPost.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{openPost.body}</p>}
-                      {(openPost.sections ?? []).map(section => (
-                        <div key={section.id} className="mb-8">
-                          {section.image && (
-                            <div className="w-full rounded-xl overflow-hidden mb-4">
-                              <img src={section.image} alt="" className="w-full object-cover max-h-96" loading="lazy" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              {posts.map(post => {
+                const isOpen = post.id === selectedPostId;
+                return (
+                  <article
+                    key={post.id}
+                    className={`border border-border rounded-2xl bg-card overflow-hidden transition-shadow ${isOpen ? 'col-span-full' : 'flex flex-col group cursor-pointer hover:shadow-md'}`}
+                    onClick={isOpen ? undefined : () => setSelectedPostId(post.id)}
+                  >
+                    {isOpen ? (
+                      <>
+                        {post.coverImage ? (
+                          <div className="relative">
+                            <div className="w-full rounded-t-2xl overflow-hidden" style={{ maxHeight: 400 }}>
+                              <img src={post.coverImage} alt={post.title} className="w-full object-cover" style={{ maxHeight: 400 }} />
+                            </div>
+                            <button type="button" onClick={() => setSelectedPostId(null)} className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center hover:bg-black/60 transition-colors text-white">
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ) : null}
+                        <div className="p-6 sm:p-8">
+                          <div className="flex items-start justify-between gap-4 mb-2">
+                            <h2 className="text-2xl font-bold text-foreground leading-tight">{post.title}</h2>
+                            {!post.coverImage && (
+                              <button type="button" onClick={() => setSelectedPostId(null)} className="shrink-0 w-8 h-8 rounded-full bg-muted flex items-center justify-center hover:bg-border transition-colors">
+                                <X className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                          <p className="text-xs text-muted-foreground mb-6 opacity-60">
+                            {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
+                          </p>
+                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{post.intro}</p>}
+                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{post.body}</p>}
+                          {(post.sections ?? []).map(section => (
+                            <div key={section.id} className="mb-8">
+                              {section.image && <div className="w-full rounded-xl overflow-hidden mb-4"><img src={section.image} alt="" className="w-full object-cover max-h-96" loading="lazy" /></div>}
+                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{section.text}</p>}
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        {post.coverImage && (
+                          <div className="aspect-video w-full overflow-hidden relative">
+                            <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
+                              <span className="w-10 h-10 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
+                                <Eye className="w-5 h-5 text-foreground" />
+                              </span>
+                            </div>
+                          </div>
+                        )}
+                        <div className="p-5 flex flex-col flex-1">
+                          <h3 className="font-semibold text-foreground leading-snug mb-2">{post.title}</h3>
+                          {post.intro && <p className="text-sm font-medium text-foreground/70 leading-relaxed mb-2 line-clamp-2">{post.intro}</p>}
+                          {post.body && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 flex-1 whitespace-pre-wrap">{post.body}</p>}
+                          {(post.sections ?? []).length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mt-3">
+                              {(post.sections ?? []).filter(s => s.image).slice(0, 3).map(s => (
+                                <img key={s.id} src={s.image} alt="" className="w-10 h-8 object-cover rounded" loading="lazy" />
+                              ))}
+                              {(post.sections ?? []).length > 3 && <span className="text-xs text-muted-foreground self-center">+{(post.sections ?? []).length - 3} photo{(post.sections ?? []).length - 3 > 1 ? 's' : ''}</span>}
                             </div>
                           )}
-                          {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{section.text}</p>}
+                          <div className="flex items-center justify-between mt-3">
+                            <p className="text-xs text-muted-foreground opacity-60">
+                              {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
+                            </p>
+                            <button type="button" onClick={e => { e.stopPropagation(); setSelectedPostId(post.id); }} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-lg hover:bg-muted">
+                              <Eye className="w-3.5 h-3.5" />
+                              Lire
+                            </button>
+                          </div>
                         </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {posts.map(post => (
-                <article key={post.id} onClick={() => setSelectedPostId(post.id)} className="border border-border rounded-2xl bg-card overflow-hidden flex flex-col group cursor-pointer hover:shadow-md transition-shadow">
-                  {post.coverImage && (
-                    <div className="aspect-video w-full overflow-hidden relative">
-                      <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
-                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
-                        <span className="w-10 h-10 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
-                          <Eye className="w-5 h-5 text-foreground" />
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                  <div className="p-5 flex flex-col flex-1">
-                    <h3 className="font-semibold text-foreground leading-snug mb-2">{post.title}</h3>
-                    {post.intro && <p className="text-sm font-medium text-foreground/70 leading-relaxed mb-2 line-clamp-2">{post.intro}</p>}
-                    {post.body && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 flex-1 whitespace-pre-wrap">{post.body}</p>}
-                    {(post.sections ?? []).length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 mt-3">
-                        {(post.sections ?? []).filter(s => s.image).slice(0, 3).map(s => (
-                          <img key={s.id} src={s.image} alt="" className="w-10 h-8 object-cover rounded" loading="lazy" />
-                        ))}
-                        {(post.sections ?? []).length > 3 && <span className="text-xs text-muted-foreground self-center">+{(post.sections ?? []).length - 3} photo{(post.sections ?? []).length - 3 > 1 ? 's' : ''}</span>}
-                      </div>
+                      </>
                     )}
-                    <div className="flex items-center justify-between mt-3">
-                      <p className="text-xs text-muted-foreground opacity-60">
-                        {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
-                      </p>
-                      <button type="button" onClick={e => { e.stopPropagation(); setSelectedPostId(post.id); }} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-lg hover:bg-muted">
-                        <Eye className="w-3.5 h-3.5" />
-                        Lire
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
-            </>
           );
         })()}
 
@@ -2308,88 +2319,101 @@ export default function DealerPage() {
               <p className="text-xs mt-1 opacity-60">Les guides et conseils apparaîtront ici dès leur publication.</p>
             </div>
           );
-          // ── Card grid + modal reader ──
+          // ── Card grid with inline reader ──
           return (
-            <>
-              {openPost && (
-                <div className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-8 bg-black/60 backdrop-blur-sm overflow-y-auto" onClick={() => setSelectedPostId(null)}>
-                  <div className="relative bg-background rounded-3xl shadow-2xl w-full max-w-4xl my-4" onClick={e => e.stopPropagation()}>
-                    <button type="button" onClick={() => setSelectedPostId(null)} className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-background/80 backdrop-blur-sm flex items-center justify-center hover:bg-muted transition-colors shadow">
-                      <X className="w-4 h-4" />
-                    </button>
-                    {openPost.coverImage && (
-                      <div className="w-full rounded-t-3xl overflow-hidden" style={{ maxHeight: 360 }}>
-                        <img src={openPost.coverImage} alt={openPost.title} className="w-full object-cover" style={{ maxHeight: 360 }} />
-                      </div>
-                    )}
-                    <div className="p-6 sm:p-8">
-                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-muted text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-3">
-                        <BookOpen className="w-3 h-3" />Guide
-                      </span>
-                      <h1 className="text-2xl sm:text-3xl font-bold text-foreground leading-tight mb-2">{openPost.title}</h1>
-                      <p className="text-xs text-muted-foreground mb-6 opacity-60">
-                        {(() => { try { return new Date(openPost.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
-                      </p>
-                      {openPost.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{openPost.intro}</p>}
-                      {openPost.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{openPost.body}</p>}
-                      {(openPost.sections ?? []).map(section => (
-                        <div key={section.id} className="mb-8">
-                          {section.image && (
-                            <div className="w-full rounded-xl overflow-hidden mb-4">
-                              <img src={section.image} alt="" className="w-full object-cover max-h-96" loading="lazy" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              {posts.map(post => {
+                const isOpen = post.id === selectedPostId;
+                return (
+                  <article
+                    key={post.id}
+                    className={`border border-border rounded-2xl bg-card overflow-hidden transition-shadow ${isOpen ? 'col-span-full' : 'flex flex-col group cursor-pointer hover:shadow-md'}`}
+                    onClick={isOpen ? undefined : () => setSelectedPostId(post.id)}
+                  >
+                    {isOpen ? (
+                      <>
+                        {post.coverImage ? (
+                          <div className="relative">
+                            <div className="w-full rounded-t-2xl overflow-hidden" style={{ maxHeight: 400 }}>
+                              <img src={post.coverImage} alt={post.title} className="w-full object-cover" style={{ maxHeight: 400 }} />
+                            </div>
+                            <button type="button" onClick={() => setSelectedPostId(null)} className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center hover:bg-black/60 transition-colors text-white">
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ) : null}
+                        <div className="p-6 sm:p-8">
+                          <div className="flex items-start justify-between gap-4 mb-1">
+                            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-muted text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                              <BookOpen className="w-3 h-3" />Guide
+                            </span>
+                            {!post.coverImage && (
+                              <button type="button" onClick={() => setSelectedPostId(null)} className="shrink-0 w-8 h-8 rounded-full bg-muted flex items-center justify-center hover:bg-border transition-colors">
+                                <X className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                          <div className="flex items-start justify-between gap-4 mb-2">
+                            <h2 className="text-2xl font-bold text-foreground leading-tight">{post.title}</h2>
+                          </div>
+                          <p className="text-xs text-muted-foreground mb-6 opacity-60">
+                            {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
+                          </p>
+                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{post.intro}</p>}
+                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{post.body}</p>}
+                          {(post.sections ?? []).map(section => (
+                            <div key={section.id} className="mb-8">
+                              {section.image && <div className="w-full rounded-xl overflow-hidden mb-4"><img src={section.image} alt="" className="w-full object-cover max-h-96" loading="lazy" /></div>}
+                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{section.text}</p>}
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        {post.coverImage && (
+                          <div className="aspect-video w-full overflow-hidden relative">
+                            <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
+                              <span className="w-10 h-10 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
+                                <Eye className="w-5 h-5 text-foreground" />
+                              </span>
+                            </div>
+                            <div className="absolute bottom-3 left-3">
+                              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-black/50 backdrop-blur-sm text-white text-[10px] font-semibold uppercase tracking-wide">
+                                <BookOpen className="w-2.5 h-2.5" />Guide
+                              </span>
+                            </div>
+                          </div>
+                        )}
+                        <div className="p-5 flex flex-col flex-1">
+                          <h3 className="font-semibold text-foreground leading-snug mb-2">{post.title}</h3>
+                          {post.intro && <p className="text-sm font-medium text-foreground/70 leading-relaxed mb-2 line-clamp-2">{post.intro}</p>}
+                          {post.body && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 flex-1 whitespace-pre-wrap">{post.body}</p>}
+                          {(post.sections ?? []).length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mt-3">
+                              {(post.sections ?? []).filter(s => s.image).slice(0, 3).map(s => (
+                                <img key={s.id} src={s.image} alt="" className="w-10 h-8 object-cover rounded" loading="lazy" />
+                              ))}
+                              {(post.sections ?? []).length > 3 && <span className="text-xs text-muted-foreground self-center">+{(post.sections ?? []).length - 3} photo{(post.sections ?? []).length - 3 > 1 ? 's' : ''}</span>}
                             </div>
                           )}
-                          {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{section.text}</p>}
+                          <div className="flex items-center justify-between mt-3">
+                            <p className="text-xs text-muted-foreground opacity-60">
+                              {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
+                            </p>
+                            <button type="button" onClick={e => { e.stopPropagation(); setSelectedPostId(post.id); }} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-lg hover:bg-muted">
+                              <Eye className="w-3.5 h-3.5" />
+                              Lire
+                            </button>
+                          </div>
                         </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {posts.map(post => (
-                <article key={post.id} onClick={() => setSelectedPostId(post.id)} className="border border-border rounded-2xl bg-card overflow-hidden flex flex-col group cursor-pointer hover:shadow-md transition-shadow">
-                  {post.coverImage && (
-                    <div className="aspect-video w-full overflow-hidden relative">
-                      <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
-                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
-                        <span className="w-10 h-10 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
-                          <Eye className="w-5 h-5 text-foreground" />
-                        </span>
-                      </div>
-                      <div className="absolute bottom-3 left-3">
-                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-black/50 backdrop-blur-sm text-white text-[10px] font-semibold uppercase tracking-wide">
-                          <BookOpen className="w-2.5 h-2.5" />Guide
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                  <div className="p-5 flex flex-col flex-1">
-                    <h3 className="font-semibold text-foreground leading-snug mb-2">{post.title}</h3>
-                    {post.intro && <p className="text-sm font-medium text-foreground/70 leading-relaxed mb-2 line-clamp-2">{post.intro}</p>}
-                    {post.body && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 flex-1 whitespace-pre-wrap">{post.body}</p>}
-                    {(post.sections ?? []).length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 mt-3">
-                        {(post.sections ?? []).filter(s => s.image).slice(0, 3).map(s => (
-                          <img key={s.id} src={s.image} alt="" className="w-10 h-8 object-cover rounded" loading="lazy" />
-                        ))}
-                        {(post.sections ?? []).length > 3 && <span className="text-xs text-muted-foreground self-center">+{(post.sections ?? []).length - 3} photo{(post.sections ?? []).length - 3 > 1 ? 's' : ''}</span>}
-                      </div>
+                      </>
                     )}
-                    <div className="flex items-center justify-between mt-3">
-                      <p className="text-xs text-muted-foreground opacity-60">
-                        {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
-                      </p>
-                      <button type="button" onClick={e => { e.stopPropagation(); setSelectedPostId(post.id); }} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-lg hover:bg-muted">
-                        <Eye className="w-3.5 h-3.5" />
-                        Lire
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
-            </>
           );
         })()}
 
