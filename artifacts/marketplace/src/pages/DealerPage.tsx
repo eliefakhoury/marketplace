@@ -295,7 +295,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                         : 'bg-white dark:bg-zinc-900';
                     return (
                       <div key={ri} className={`py-10 ${bgCls}`}>
-                        <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+                        <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
                           <div className="space-y-8">{sec.map(_renderGrp)}</div>
                         </div>
                       </div>
@@ -485,7 +485,7 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
     return (
       <div className={`relative w-full bg-gradient-to-br from-slate-700 to-slate-900 flex items-center transition-all duration-500 ${compact ? 'h-[12rem] sm:h-[18rem]' : fullHeightCls}`}>
         {(firstCfg || showCta) && (
-          <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6" style={{ textAlign: firstCfg?.align ?? 'left' }}>
+          <div className="w-full max-w-[1320px] mx-auto px-4 sm:px-6" style={{ textAlign: firstCfg?.align ?? 'left' }}>
             {firstCfg && (
               <span style={{ fontFamily: firstCfg.font, fontSize: firstCfg.size, color: firstCfg.color, fontWeight: firstCfg.bold !== false ? 700 : 400, fontStyle: firstCfg.italic ? 'italic' : 'normal', textShadow: firstCfg.shadow !== false ? '0 2px 8px rgba(0,0,0,.7)' : 'none', lineHeight: 1.2, display: 'block' }}>
                 {firstCfg.text}
@@ -561,7 +561,7 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
           className="absolute inset-0 flex items-center z-10 pointer-events-none"
           style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,.35) 0%, rgba(0,0,0,.08) 70%, transparent 100%)' }}
         >
-          <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6" style={{ textAlign: cfg?.align ?? 'left' }}>
+          <div className="w-full max-w-[1320px] mx-auto px-4 sm:px-6" style={{ textAlign: cfg?.align ?? 'left' }}>
             {cfg?.text && (
               <span style={{ fontFamily: cfg.font, fontSize: cfg.size, color: cfg.color, fontWeight: cfg.bold !== false ? 700 : 400, fontStyle: cfg.italic ? 'italic' : 'normal', textShadow: cfg.shadow !== false ? '0 2px 12px rgba(0,0,0,.8)' : 'none', lineHeight: 1.2, display: 'block' }}>
                 {cfg.text}
@@ -1311,7 +1311,7 @@ export default function DealerPage() {
               style={{ backgroundColor: bgRgba }}
             >
               {/* Constrain to body width so logo aligns with page content */}
-              <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-full flex items-center relative">
+              <div className="max-w-[1320px] mx-auto px-4 sm:px-6 h-full flex items-center relative">
 
                 {/* Logo + tagline — side by side in top nav */}
                 <div className="flex items-center gap-2.5 flex-shrink-0 min-w-0">
@@ -1424,7 +1424,7 @@ export default function DealerPage() {
         {/* ── Identity + tagline + stars + address — all overlaid on the hero bottom ── */}
         <div className="absolute inset-x-0 bottom-0 z-20"
           style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.3) 60%, transparent 100%)' }}>
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-5 pt-16 flex items-end gap-4">
+          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 pb-5 pt-16 flex items-end gap-4">
             {/* Tagline + address */}
             <div className="min-w-0 flex-1 flex flex-col gap-1 pb-0.5">
               {(d as any).tagline && (disp as any).showTagline !== false && (() => {
@@ -1473,12 +1473,12 @@ export default function DealerPage() {
       {/* ── Sub-hero band — carousel (hero position) or reserved white space ── */}
       {_brandPosition === 'hero' && _brandCarouselEl
         ? _brandCarouselEl
-        : <div className="bg-card border-b border-border"><div className={`max-w-[1200px] mx-auto px-4 sm:px-6 ${_brandPosition === 'hero' ? 'py-16' : 'py-6'}`} /></div>
+        : <div className="bg-card border-b border-border"><div className={`max-w-[1320px] mx-auto px-4 sm:px-6 ${_brandPosition === 'hero' ? 'py-16' : 'py-6'}`} /></div>
       }
       {/* ── Avis badge — bandeau position ── */}
       {avisBadgePos === 'bandeau' && avgRating != null && (
         <div className="bg-card border-b border-border">
-          <div className={`max-w-[1200px] mx-auto px-4 sm:px-6 py-3 flex items-center gap-2 ${avisBadgeBandeauAlign === 'center' ? 'justify-center' : avisBadgeBandeauAlign === 'right' ? 'justify-end' : 'justify-start'}`}>
+          <div className={`max-w-[1320px] mx-auto px-4 sm:px-6 py-3 flex items-center gap-2 ${avisBadgeBandeauAlign === 'center' ? 'justify-center' : avisBadgeBandeauAlign === 'right' ? 'justify-end' : 'justify-start'}`}>
             <div className="flex items-center gap-0.5">
               {[1,2,3,4,5].map(i => (
                 <Star key={i} className={`w-4 h-4 ${i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
@@ -1620,7 +1620,7 @@ export default function DealerPage() {
           `}} />
         );
       })()}
-      <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 pt-8 pb-12">
+      <div className="w-full max-w-[1320px] mx-auto px-4 sm:px-6 pt-8 pb-12">
 
         {/* Annonces */}
         {tab === 'annonces' && (
@@ -2113,7 +2113,7 @@ export default function DealerPage() {
                               const finalCls = !_isWhite && !_pageBackground ? 'bg-muted' : bgCls;
                               return (
                                 <div key={ri} className={`py-10 ${finalCls}`} style={bgStyle}>
-                                  <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+                                  <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
                                     <div className="space-y-8">{sec.map(_renderAprGrp)}</div>
                                   </div>
                                 </div>
@@ -2770,7 +2770,7 @@ export default function DealerPage() {
       {/* ── Pourquoi nous choisir ? — full-width white band ── */}
       {tab === 'annonces' && (
         <div className="w-full bg-white dark:bg-card border-t border-border/40 py-12">
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+          <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
             <h2 className={`text-lg mb-6 ${h2AlignCls} tracking-wide ${disp.whySectionBold != null ? (disp.whySectionBold !== false ? 'font-bold' : 'font-normal') : ''} ${disp.whySectionCaps ? 'uppercase' : ''}`}>
               Pourquoi nous choisir ?
             </h2>
@@ -2821,7 +2821,7 @@ export default function DealerPage() {
       {/* ── Horaires & Contact — split map / details card ── */}
       {tabBottomSecs.includes('horaires') && ((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours)) && (
         <div className={_bottomSectionProps('horaires').cls} style={_bottomSectionProps('horaires').style}>
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+          <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
             <h2 className={`text-lg font-bold mb-6 ${h2AlignCls} uppercase tracking-wide`}>
               Horaires & Contact
             </h2>
@@ -2976,7 +2976,7 @@ export default function DealerPage() {
 
       {tabBottomSecs.includes('avis') && (reviewsData as any)?.items?.length > 0 && (
         <div className={_bottomSectionProps('avis').cls} style={_bottomSectionProps('avis').style}>
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+          <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
             <h2 className={`text-lg mb-2 ${h2AlignCls} tracking-wide`}>
               Avis clients
             </h2>
@@ -3056,7 +3056,7 @@ export default function DealerPage() {
 
         return (
           <div className={_bottomSectionProps('contenus').cls.replace('py-12', 'py-10')} style={_bottomSectionProps('contenus').style}>
-            <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+            <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
               {/* Section header */}
               <div className="flex items-center justify-between mb-5">
                 <div className="flex items-center gap-2">
@@ -3140,7 +3140,7 @@ export default function DealerPage() {
       {/* ── Avis badge — pied-de-page position ── */}
       {avisBadgePos === 'pied-de-page' && avgRating != null && (
         <div className="bg-card border-t border-border">
-          <div className={`max-w-[1200px] mx-auto px-4 sm:px-6 py-4 flex items-center gap-2 ${avisBadgePiedAlign === 'center' ? 'justify-center' : avisBadgePiedAlign === 'right' ? 'justify-end' : 'justify-start'}`}>
+          <div className={`max-w-[1320px] mx-auto px-4 sm:px-6 py-4 flex items-center gap-2 ${avisBadgePiedAlign === 'center' ? 'justify-center' : avisBadgePiedAlign === 'right' ? 'justify-end' : 'justify-start'}`}>
             <div className="flex items-center gap-0.5">
               {[1,2,3,4,5].map(i => (
                 <Star key={i} className={`w-4 h-4 ${i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />

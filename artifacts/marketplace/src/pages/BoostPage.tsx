@@ -150,7 +150,7 @@ export default function BoostPage() {
 
 
       {/* Content */}
-      <div className="max-w-[1200px] mx-auto px-6 py-8 space-y-5">
+      <div className="max-w-[1320px] mx-auto px-6 py-8 space-y-5">
 
         {/* Boost type */}
         <SectionCard title="Type de mise en avant">
@@ -271,7 +271,7 @@ export default function BoostPage() {
 
       {/* Sticky footer */}
       <div className="sticky bottom-0 bg-white border-t border-gray-200 z-10">
-        <div className="max-w-[1200px] mx-auto px-6 py-4 flex gap-3">
+        <div className="max-w-[1320px] mx-auto px-6 py-4 flex gap-3">
           <Button type="button" variant="outline" onClick={() => window.history.back()}
             className="h-11 px-5 gap-1.5 border-gray-200" disabled={isPending}>
             <ChevronLeft className="w-4 h-4" /> Retour

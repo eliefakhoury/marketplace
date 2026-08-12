@@ -239,7 +239,7 @@ function NotificationSettings({ dealerId }: { dealerId: number }) {
 
   return (
     <div className="border-b border-border bg-white">
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+      <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
         <button
           className="flex items-center gap-2 py-2.5 text-xs text-muted-foreground hover:text-foreground transition-colors w-full text-left"
           onClick={() => setOpen(v => !v)}
@@ -325,7 +325,7 @@ export default function DealerMarketplacePage() {
     <div className="min-h-screen bg-muted/30">
       {/* Header */}
       <div className="bg-white border-b border-border sticky top-0 z-10">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-4 flex items-center gap-3">
+        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-4 flex items-center gap-3">
           <div className="w-9 h-9 rounded-full bg-accent/10 flex items-center justify-center flex-shrink-0">
             <Building2 className="w-5 h-5 text-accent" />
           </div>
@@ -339,7 +339,7 @@ export default function DealerMarketplacePage() {
       {/* Notification preferences — only when dealer is loaded */}
       {(myDealer as any)?.id && <NotificationSettings dealerId={(myDealer as any).id} />}
 
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 space-y-4">
+      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-6 space-y-4">
         {isError && (
           <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-5 py-4 text-sm text-destructive">
             Accès réservé aux concessionnaires approuvés. Assurez-vous que votre espace concessionnaire est validé.

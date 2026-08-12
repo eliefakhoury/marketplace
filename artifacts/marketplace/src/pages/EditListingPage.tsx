@@ -576,7 +576,7 @@ export default function EditListingPage() {
 
       {/* Dark top bar */}
       <div className="bg-[#040e24] text-white">
-        <div className="max-w-[1200px] mx-auto px-6 py-5 flex items-center justify-between">
+        <div className="max-w-[1320px] mx-auto px-6 py-5 flex items-center justify-between">
           <div>
             <h1 className="text-lg font-bold flex items-center gap-2">
               <Pencil className="w-4 h-4" /> Modifier l'annonce
@@ -593,7 +593,7 @@ export default function EditListingPage() {
       </div>
 
       {/* Content */}
-      <div className="max-w-[1200px] mx-auto px-6 py-8 space-y-5">
+      <div className="max-w-[1320px] mx-auto px-6 py-8 space-y-5">
 
         {/* ── Réduire le prix (live only) ───────────────────────────── */}
         {listing?.status === 'live' && (() => {
@@ -1082,7 +1082,7 @@ export default function EditListingPage() {
 
       {/* Sticky nav */}
       <div className="sticky bottom-0 bg-white border-t border-gray-200 z-10">
-        <div className="max-w-[1200px] mx-auto px-6 py-4 flex gap-3">
+        <div className="max-w-[1320px] mx-auto px-6 py-4 flex gap-3">
           <Button type="button" variant="outline" onClick={handleCancel} disabled={isPending} className="h-11 px-6 border-gray-200">
             Annuler
           </Button>
