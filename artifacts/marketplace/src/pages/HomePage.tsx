@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { useLocation } from 'wouter';
+import { useQuery } from '@tanstack/react-query';
 import SeoHead from '@/components/SeoHead';
-import { useGetFeaturedListings, useGetListingsSummary, useGetRecentListings, useGetFeaturedDealers } from '@workspace/api-client-react';
+import { useGetFeaturedListings, useGetListingsSummary, useGetRecentListings, useGetFeaturedDealers, customFetch } from '@workspace/api-client-react';
 import ListingCard from '@/components/ListingCard';
 import DealerCard from '@/components/DealerCard';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, CarFront, Truck, Bike, Zap } from 'lucide-react';
+import { Search, CarFront, Truck, Bike, Zap, BookOpen } from 'lucide-react';
 
 export default function HomePage() {
   const [, setLocation] = useLocation();
@@ -20,6 +21,11 @@ export default function HomePage() {
   const { data: recentListings, isLoading: isRecentLoading } = useGetRecentListings({ limit: 12 });
   const { data: summary } = useGetListingsSummary();
   const { data: featuredDealers, isLoading: isDealersLoading } = useGetFeaturedDealers();
+  const { data: recentGuides, isLoading: isGuidesLoading } = useQuery<any[]>({
+    queryKey: ['/api/guides'],
+    queryFn: () => customFetch('/api/guides') as Promise<any[]>,
+    staleTime: 5 * 60 * 1000,
+  });
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -205,6 +211,60 @@ export default function HomePage() {
           )}
         </div>
       </section>
+
+      {/* Guides preview */}
+      {(isGuidesLoading || (recentGuides && recentGuides.length > 0)) && (
+        <section className="py-10 sm:py-16 bg-muted/30">
+          <div className="container mx-auto px-4">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end mb-8 gap-3">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <BookOpen className="w-5 h-5 text-accent" />
+                  <span className="text-xs font-bold uppercase tracking-widest text-accent">Guides Auto</span>
+                </div>
+                <h2 className="text-3xl font-bold text-foreground">Conseils &amp; Guides</h2>
+                <p className="text-muted-foreground mt-1">Guides pratiques rédigés par nos concessionnaires</p>
+              </div>
+            </div>
+
+            {isGuidesLoading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {[1, 2, 3].map(i => (
+                  <div key={i} className="h-[140px] bg-card animate-pulse rounded-2xl border border-border" />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {recentGuides!.map((guide: any) => (
+                  <button
+                    key={guide.id}
+                    type="button"
+                    onClick={() => setLocation(`/dealers/${guide.dealerSlug ?? guide.dealerId}?tab=guide`)}
+                    className="group text-left bg-card border border-border rounded-2xl overflow-hidden hover:shadow-md hover:border-accent/40 transition-all focus:outline-none"
+                  >
+                    <div className="flex items-center gap-4 p-4 border-b border-border/40">
+                      {guide.coverImage ? (
+                        <img src={guide.coverImage} alt="" className="w-16 h-11 object-cover rounded-lg flex-shrink-0 border border-border" />
+                      ) : (
+                        <div className="w-16 h-11 rounded-lg bg-muted flex items-center justify-center flex-shrink-0 border border-border">
+                          <BookOpen className="w-5 h-5 text-muted-foreground/30" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-[11px] text-muted-foreground mb-0.5">{guide.dealerName}</p>
+                        <p className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors leading-snug line-clamp-2">{guide.title}</p>
+                      </div>
+                    </div>
+                    {guide.intro && (
+                      <p className="text-xs text-muted-foreground px-4 py-3 line-clamp-2 leading-relaxed">{guide.intro}</p>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

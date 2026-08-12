@@ -60,6 +60,43 @@ async function generateUniqueSlug(name: string, city?: string | null, excludeId?
   }
 }
 
+// GET /guides — aggregate recent guides across all approved dealers (public)
+router.get("/guides", async (req, res): Promise<void> => {
+  try {
+    const limit = Math.min(12, Math.max(1, parseInt(String(req.query.limit ?? "6"), 10)));
+    const dealers = await db
+      .select({ id: dealersTable.id, name: dealersTable.name, slug: dealersTable.slug, displayOptions: dealersTable.displayOptions })
+      .from(dealersTable)
+      .where(eq(dealersTable.status, "approved"));
+
+    const guides: any[] = [];
+    for (const dealer of dealers) {
+      try {
+        const opts = JSON.parse(dealer.displayOptions ?? "{}");
+        const posts: any[] = Array.isArray(opts.guidePosts) ? opts.guidePosts : [];
+        for (const post of posts) {
+          if (!post?.id || !post?.title) continue;
+          guides.push({
+            id: post.id,
+            title: post.title,
+            intro: post.intro ?? null,
+            coverImage: post.coverImage ?? null,
+            createdAt: post.createdAt ?? null,
+            dealerId: dealer.id,
+            dealerName: dealer.name,
+            dealerSlug: dealer.slug,
+          });
+        }
+      } catch { /* skip malformed displayOptions */ }
+    }
+
+    guides.sort((a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime());
+    res.json(guides.slice(0, limit));
+  } catch (err) {
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
 // GET /dealers/featured — MUST come before /:id
 router.get("/dealers/featured", async (req, res): Promise<void> => {
   // BEFORE: 1 dealer query + 1 getDealerListingCount() per dealer = 1+N queries.
