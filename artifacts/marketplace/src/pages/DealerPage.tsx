@@ -3029,8 +3029,11 @@ export default function DealerPage() {
           ...blogPosts.map((p: any)  => ({ ...p, _kind: 'blog'  as const })),
           ...guidePosts.map((p: any) => ({ ...p, _kind: 'guide' as const })),
         ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        const pageContenus = allContenus.slice(0, 3);
-        if (pageContenus.length === 0) return null;
+        const PAGE_SIZE = 4;
+        const totalContenusPages = Math.ceil(allContenus.length / PAGE_SIZE);
+        const safeCPage = Math.min(contenusPage, Math.max(0, totalContenusPages - 1));
+        const pageContenus = allContenus.slice(safeCPage * PAGE_SIZE, (safeCPage + 1) * PAGE_SIZE);
+        if (allContenus.length === 0) return null;
 
         const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
 
@@ -3074,8 +3077,8 @@ export default function DealerPage() {
                 </div>
               </div>
 
-              {/* 3-column grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5">
+              {/* 4-column grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-5">
                 {pageContenus.map((post: any) => {
                   const isBlog = post._kind === 'blog';
                   const Icon   = isBlog ? FileText : BookOpen;
@@ -3107,6 +3110,28 @@ export default function DealerPage() {
                   );
                 })}
               </div>
+
+              {/* Prev / Next arrows */}
+              {totalContenusPages > 1 && (
+                <div className="flex items-center justify-center gap-3 mt-6">
+                  <button type="button" disabled={safeCPage === 0}
+                    onClick={() => setContenusPage(safeCPage - 1)}
+                    className="w-10 h-10 rounded-full border border-border bg-card flex items-center justify-center text-foreground hover:bg-muted hover:border-accent/40 disabled:opacity-30 disabled:cursor-not-allowed transition-all focus:outline-none">
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {Array.from({ length: totalContenusPages }, (_, i) => (
+                      <button key={i} type="button" onClick={() => setContenusPage(i)}
+                        className={`rounded-full transition-all focus:outline-none ${safeCPage === i ? 'w-6 h-2.5 bg-accent' : 'w-2.5 h-2.5 bg-border hover:bg-accent/50'}`} />
+                    ))}
+                  </div>
+                  <button type="button" disabled={safeCPage >= totalContenusPages - 1}
+                    onClick={() => setContenusPage(safeCPage + 1)}
+                    className="w-10 h-10 rounded-full border border-border bg-card flex items-center justify-center text-foreground hover:bg-muted hover:border-accent/40 disabled:opacity-30 disabled:cursor-not-allowed transition-all focus:outline-none">
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         );
