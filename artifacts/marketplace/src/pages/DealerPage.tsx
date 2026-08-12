@@ -3177,7 +3177,7 @@ export default function DealerPage() {
         const year    = new Date().getFullYear();
         return (
           <footer style={{ backgroundColor: footerBg }} className="mt-auto text-white/80">
-            <div className="max-w-6xl mx-auto px-6 py-12">
+            <div className="max-w-[1320px] mx-auto px-6 py-12">
               <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr] gap-10 items-start">
 
                 {/* Brand column */}
@@ -3318,7 +3318,7 @@ export default function DealerPage() {
 
             {/* Bottom bar */}
             <div style={{ backgroundColor: 'rgba(0,0,0,0.25)' }} className="px-6 py-4">
-              <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+              <div className="max-w-[1320px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
                 <span className="text-xs" style={{ ...ftStyle, fontSize: '11px', opacity: 0.5 }}>© {year} {d.name}. Tous droits réservés.</span>
                 <a
                   href="https://automoto.ci"
