@@ -7162,19 +7162,6 @@ export default function DealerDashboardPage() {
               </div>
 
               <div>
-                <h2 className="text-lg font-bold mb-1">Affichage sur la vitrine</h2>
-                <p className="text-sm text-muted-foreground mb-3">Choisissez quelles informations sont visibles par les acheteurs sur votre page publique.</p>
-                <div className="bg-card border border-border rounded-2xl p-5">
-                <DisplayOptionsEditor value={d?.displayOptions} onSave={v => {
-                  // Merge editor output back with fields DisplayOptionsEditor doesn't manage (e.g. pageBackground)
-                  const preserved = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
-                  const incoming  = (() => { try { return v ? JSON.parse(v) : {}; } catch { return {}; } })();
-                  save('displayOptions', JSON.stringify({ ...preserved, ...incoming }));
-                }} />
-                </div>
-              </div>
-
-              <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
                   <Share2 className="w-4 h-4 text-muted-foreground" />Réseaux sociaux
                 </h2>
@@ -7236,6 +7223,18 @@ export default function DealerDashboardPage() {
                 <div className="sm:col-span-2">
                   <p className="text-xs text-muted-foreground font-medium mb-2 flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" />Horaires d'ouverture</p>
                   <OpeningHoursEditor value={d?.openingHours} onSave={v => save('openingHours', v)} />
+                </div>
+              </div>
+
+              <div>
+                <h2 className="text-lg font-bold mb-1">Affichage sur la vitrine</h2>
+                <p className="text-sm text-muted-foreground mb-3">Choisissez quelles informations sont visibles par les acheteurs sur votre page publique.</p>
+                <div className="bg-card border border-border rounded-2xl p-5">
+                  <DisplayOptionsEditor value={d?.displayOptions} onSave={v => {
+                    const preserved = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    const incoming  = (() => { try { return v ? JSON.parse(v) : {}; } catch { return {}; } })();
+                    save('displayOptions', JSON.stringify({ ...preserved, ...incoming }));
+                  }} />
                 </div>
               </div>
             </div>
