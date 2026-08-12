@@ -22,7 +22,7 @@ import {
   ExternalLink, Settings2, Zap, ZapOff, Tag, TrendingDown, RotateCcw,
   CheckCircle, XCircle, Clock, Eye, EyeOff, BarChart2, Edit2, Check, X,
   Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
-  AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe, Upload, Play, ChevronUp, ChevronDown,
+  AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe, Upload, Play, ChevronUp, ChevronDown, Pencil,
   CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
   Search, Link2, Server, Info, Share2,
 } from 'lucide-react';
@@ -4408,6 +4408,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const [uploadingSectionImg, setUploadingSectionImg]= useState(false);
   const sectionImgRef         = React.useRef<HTMLInputElement>(null);
   const uploadingSectionIdxRef = React.useRef<number>(-1);
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const savePostList = async (type: 'blog' | 'guide', posts: Post[]) => {
     const key = type === 'blog' ? 'blogPosts' : 'guidePosts';
     setSavingPosts(type);
@@ -5965,7 +5966,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     <p className="text-sm font-semibold">Articles publiés</p>
                     {addingPost !== 'blog' && (
                       <button type="button"
-                        onClick={() => { setAddingPost('blog'); setNewPostTitle(''); setNewPostImage(''); setNewPostIntro(''); setNewPostBody(''); setNewPostSections([]); }}
+                        onClick={() => { setAddingPost('blog'); setEditingPostId(null); setNewPostTitle(''); setNewPostImage(''); setNewPostIntro(''); setNewPostBody(''); setNewPostSections([]); }}
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 focus:outline-none">
                         <Plus className="w-3.5 h-3.5" />Nouvel article
                       </button>
@@ -5980,7 +5981,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                           <div className="w-2.5 h-2.5 rounded-full bg-amber-400/70" />
                           <div className="w-2.5 h-2.5 rounded-full bg-emerald-400/70" />
                         </div>
-                        <p className="text-xs text-muted-foreground font-medium">Gabarit d'article — structure fixe</p>
+                        <p className="text-xs text-muted-foreground font-medium">{editingPostId ? "Modification de l'article" : "Gabarit d'article — structure fixe"}</p>
                       </div>
 
                       {/* Section 1 — Hero image */}
@@ -6116,23 +6117,27 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                           </button>
                         ) : <span />}
                         <div className="flex gap-2">
-                          <button type="button" onClick={() => setAddingPost(null)} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
+                          <button type="button" onClick={() => { setAddingPost(null); setEditingPostId(null); }} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
                           <button type="button" disabled={!newPostTitle.trim() || !newPostImage || savingPosts === 'blog'}
                             onClick={async () => {
+                              const existing = editingPostId ? blogPosts.find(p => p.id === editingPostId) : undefined;
                               const post: Post = {
-                                id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+                                id: editingPostId ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
                                 title: newPostTitle.trim(), coverImage: newPostImage,
                                 intro: newPostIntro.trim(), body: newPostBody.trim(),
                                 sections: newPostSections.filter(s => s.image || s.text.trim()),
-                                createdAt: new Date().toISOString(),
+                                createdAt: existing?.createdAt ?? new Date().toISOString(),
                               };
-                              const next = [post, ...blogPosts];
+                              const next = editingPostId
+                                ? blogPosts.map(p => p.id === editingPostId ? post : p)
+                                : [post, ...blogPosts];
                               setBlogPosts(next);
                               await savePostList('blog', next);
                               setAddingPost(null);
+                              setEditingPostId(null);
                             }}
                             className="flex items-center gap-1.5 px-5 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
-                            {savingPosts === 'blog' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Publier l'article
+                            {savingPosts === 'blog' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}{editingPostId ? 'Enregistrer' : "Publier l'article"}
                           </button>
                         </div>
                       </div>
@@ -6149,6 +6154,17 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                             <p className="text-sm font-semibold truncate">{post.title}</p>
                             {post.body && <p className="text-xs text-muted-foreground truncate">{post.body.slice(0, 70)}</p>}
                           </div>
+                          <button type="button" onClick={() => {
+                            setNewPostTitle(post.title);
+                            setNewPostImage(post.coverImage ?? '');
+                            setNewPostIntro(post.intro ?? '');
+                            setNewPostBody(post.body ?? '');
+                            setNewPostSections(post.sections ?? []);
+                            setEditingPostId(post.id);
+                            setAddingPost('blog');
+                          }} className="w-7 h-7 flex items-center justify-center text-muted-foreground hover:text-accent rounded-lg flex-shrink-0 transition-colors">
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
                           <button type="button" onClick={async () => {
                             const next = blogPosts.filter(pp => pp.id !== post.id);
                             setBlogPosts(next);
@@ -6170,7 +6186,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     <p className="text-sm font-semibold">Guides publiés</p>
                     {addingPost !== 'guide' && (
                       <button type="button"
-                        onClick={() => { setAddingPost('guide'); setNewPostTitle(''); setNewPostImage(''); setNewPostIntro(''); setNewPostBody(''); setNewPostSections([]); }}
+                        onClick={() => { setAddingPost('guide'); setEditingPostId(null); setNewPostTitle(''); setNewPostImage(''); setNewPostIntro(''); setNewPostBody(''); setNewPostSections([]); }}
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 focus:outline-none">
                         <Plus className="w-3.5 h-3.5" />Nouveau guide
                       </button>
@@ -6185,7 +6201,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                           <div className="w-2.5 h-2.5 rounded-full bg-amber-400/70" />
                           <div className="w-2.5 h-2.5 rounded-full bg-emerald-400/70" />
                         </div>
-                        <p className="text-xs text-muted-foreground font-medium">Gabarit de guide — structure fixe</p>
+                        <p className="text-xs text-muted-foreground font-medium">{editingPostId ? "Modification du guide" : "Gabarit de guide — structure fixe"}</p>
                       </div>
 
                       {/* Section 1 — Hero image */}
@@ -6321,23 +6337,27 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                           </button>
                         ) : <span />}
                         <div className="flex gap-2">
-                          <button type="button" onClick={() => setAddingPost(null)} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
+                          <button type="button" onClick={() => { setAddingPost(null); setEditingPostId(null); }} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
                           <button type="button" disabled={!newPostTitle.trim() || !newPostImage || savingPosts === 'guide'}
                             onClick={async () => {
+                              const existing = editingPostId ? guidePosts.find(p => p.id === editingPostId) : undefined;
                               const post: Post = {
-                                id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+                                id: editingPostId ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
                                 title: newPostTitle.trim(), coverImage: newPostImage,
                                 intro: newPostIntro.trim(), body: newPostBody.trim(),
                                 sections: newPostSections.filter(s => s.image || s.text.trim()),
-                                createdAt: new Date().toISOString(),
+                                createdAt: existing?.createdAt ?? new Date().toISOString(),
                               };
-                              const next = [post, ...guidePosts];
+                              const next = editingPostId
+                                ? guidePosts.map(p => p.id === editingPostId ? post : p)
+                                : [post, ...guidePosts];
                               setGuidePosts(next);
                               await savePostList('guide', next);
                               setAddingPost(null);
+                              setEditingPostId(null);
                             }}
                             className="flex items-center gap-1.5 px-5 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
-                            {savingPosts === 'guide' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}Publier le guide
+                            {savingPosts === 'guide' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}{editingPostId ? 'Enregistrer' : 'Publier le guide'}
                           </button>
                         </div>
                       </div>
@@ -6354,6 +6374,17 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                             <p className="text-sm font-semibold truncate">{post.title}</p>
                             {post.body && <p className="text-xs text-muted-foreground truncate">{post.body.slice(0, 70)}</p>}
                           </div>
+                          <button type="button" onClick={() => {
+                            setNewPostTitle(post.title);
+                            setNewPostImage(post.coverImage ?? '');
+                            setNewPostIntro(post.intro ?? '');
+                            setNewPostBody(post.body ?? '');
+                            setNewPostSections(post.sections ?? []);
+                            setEditingPostId(post.id);
+                            setAddingPost('guide');
+                          }} className="w-7 h-7 flex items-center justify-center text-muted-foreground hover:text-accent rounded-lg flex-shrink-0 transition-colors">
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
                           <button type="button" onClick={async () => {
                             const next = guidePosts.filter(pp => pp.id !== post.id);
                             setGuidePosts(next);
