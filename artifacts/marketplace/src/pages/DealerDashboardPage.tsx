@@ -7066,7 +7066,7 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
     ...guidePosts.map(p => ({ ...p, _type: 'guide' as const })),
   ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()), [blogPosts, guidePosts]);
 
-  const retention:   RetentionValue = (opts.contentRetention   as RetentionValue) ?? 'never';
+  const retention:   RetentionValue = (opts.contentRetention   as RetentionValue) ?? '365d';
   const blogCount:   CountValue     = (opts.blogRetentionCount  as CountValue)     ?? '0';
   const guideCount:  CountValue     = (opts.guideRetentionCount as CountValue)     ?? '0';
 
