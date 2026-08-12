@@ -7543,6 +7543,8 @@ export default function DealerDashboardPage() {
                     { key: 'apropos', label: 'À propos' },
                     { key: 'avis',    label: 'Avis clients' },
                     { key: 'contact', label: 'Contact' },
+                    { key: 'blog',    label: 'Blog' },
+                    { key: 'guide',   label: 'Guide' },
                     ...((customPages ?? []) as any[]).map((p: any) => ({ key: p.slug, label: p.title })),
                   ];
                   return (
