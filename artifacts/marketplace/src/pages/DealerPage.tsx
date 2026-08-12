@@ -2820,7 +2820,7 @@ export default function DealerPage() {
                               </div>
                             )}
                             <div className="px-5 py-3">
-                              <p className="text-[10px] text-muted-foreground mb-0.5">{fmt(post.createdAt)}</p>
+                              <p className="text-[9px] text-muted-foreground mb-0.5">{fmt(post.createdAt)}</p>
                               <p className="font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug" style={titleStyle}>{post.title}</p>
                               {post.intro && <p className="text-muted-foreground mt-1 line-clamp-1" style={introStyle}>{post.intro}</p>}
                             </div>
