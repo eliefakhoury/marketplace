@@ -596,10 +596,8 @@ function renderLinkedText(text: string, accentColor?: string | null): React.Reac
             } else {
               window.location.href = url;
             }
-          } else {
-            e.preventDefault();
-            window.open(url, '_blank', 'noopener,noreferrer');
           }
+          // External links: no preventDefault — let the browser follow href + target="_blank" natively
         }}>
         {linkText}
       </a>
