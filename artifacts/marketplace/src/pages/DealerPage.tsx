@@ -2763,102 +2763,94 @@ export default function DealerPage() {
         </div>
       )}
 
-      {/* ── Blog preview — home page section ── */}
-      {tab === 'annonces' && bottomSections.includes('blog') && (() => {
-        const posts: any[] = (() => { try { const r = disp.blogPosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
-        const recent = [...posts].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 3);
-        if (recent.length === 0) return null;
+      {/* ── Blog & Guide combined preview card ── */}
+      {tab === 'annonces' && (() => {
+        const blogPosts: any[] = (() => { try { const r = disp.blogPosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
+        const guidePosts: any[] = (() => { try { const r = disp.guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
+        const recentBlogs  = [...blogPosts ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 3);
+        const recentGuides = [...guidePosts].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 3);
+        if (recentBlogs.length === 0 && recentGuides.length === 0) return null;
         return (
           <div className="w-full bg-muted/30 border-t border-border/40 py-12">
             <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-              <div className={`flex items-end justify-between mb-6 ${h2AlignCls === 'text-center' ? 'flex-col gap-2' : ''}`}>
-                <h2 className={`text-lg font-bold ${h2AlignCls} uppercase tracking-wide`}>
-                  Derniers articles
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setTab('blog')}
-                  className="text-xs font-medium text-accent hover:underline flex-shrink-0"
-                >
-                  Voir tous les articles →
-                </button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {recent.map((post: any) => (
-                  <button
-                    key={post.id}
-                    type="button"
-                    onClick={() => { setTab('blog'); setSelectedPostId(post.id); }}
-                    className="group text-left bg-card border border-border rounded-2xl overflow-hidden hover:shadow-md transition-shadow focus:outline-none"
-                  >
-                    {post.coverImage ? (
-                      <img src={post.coverImage} alt="" className="w-full h-36 object-cover" />
-                    ) : (
-                      <div className="w-full h-36 bg-muted flex items-center justify-center">
-                        <FileText className="w-6 h-6 text-muted-foreground/30" />
-                      </div>
-                    )}
-                    <div className="p-4">
-                      <p className="text-xs text-muted-foreground mb-1">
-                        {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } })()}
-                      </p>
-                      <p className="text-sm font-semibold text-foreground leading-snug group-hover:text-accent transition-colors line-clamp-2">{post.title}</p>
-                      {post.intro && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{post.intro}</p>}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
 
-      {/* ── Guide preview — home page section ── */}
-      {tab === 'annonces' && bottomSections.includes('guide') && (() => {
-        const posts: any[] = (() => { try { const r = disp.guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
-        const recent = [...posts].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 3);
-        if (recent.length === 0) return null;
-        return (
-          <div className="w-full bg-background border-t border-border/40 py-12">
-            <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-              <div className={`flex items-end justify-between mb-6 ${h2AlignCls === 'text-center' ? 'flex-col gap-2' : ''}`}>
-                <h2 className={`text-lg font-bold ${h2AlignCls} uppercase tracking-wide`}>
-                  Derniers guides
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setTab('guide')}
-                  className="text-xs font-medium text-accent hover:underline flex-shrink-0"
-                >
-                  Voir tous les guides →
-                </button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {recent.map((post: any) => (
-                  <button
-                    key={post.id}
-                    type="button"
-                    onClick={() => { setTab('guide'); setSelectedPostId(post.id); }}
-                    className="group text-left bg-card border border-border rounded-2xl overflow-hidden hover:shadow-md transition-shadow focus:outline-none"
-                  >
-                    <div className="flex items-center gap-3 p-4 border-b border-border/40">
-                      {post.coverImage ? (
-                        <img src={post.coverImage} alt="" className="w-14 h-10 object-cover rounded-lg flex-shrink-0 border border-border" />
-                      ) : (
-                        <div className="w-14 h-10 rounded-lg bg-muted flex items-center justify-center flex-shrink-0">
-                          <BookOpen className="w-4 h-4 text-muted-foreground/30" />
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <p className="text-xs text-muted-foreground mb-0.5">
-                          {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } })()}
-                        </p>
-                        <p className="text-sm font-semibold text-foreground leading-snug group-hover:text-accent transition-colors line-clamp-2">{post.title}</p>
+                {/* Blog column */}
+                {recentBlogs.length > 0 && (
+                  <div>
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-accent" />
+                        <h2 className="text-base font-bold uppercase tracking-wide">Actualités</h2>
                       </div>
+                      <button type="button" onClick={() => setTab('blog')}
+                        className="text-xs font-medium text-accent hover:underline">
+                        Voir tout →
+                      </button>
                     </div>
-                    {post.intro && <p className="text-xs text-muted-foreground px-4 py-3 line-clamp-2">{post.intro}</p>}
-                  </button>
-                ))}
+                    <div className="space-y-3">
+                      {recentBlogs.map((post: any) => (
+                        <button key={post.id} type="button"
+                          onClick={() => { setTab('blog'); setSelectedPostId(post.id); }}
+                          className="group w-full text-left bg-card border border-border rounded-2xl overflow-hidden hover:shadow-md hover:border-accent/30 transition-all focus:outline-none flex gap-0">
+                          {post.coverImage ? (
+                            <img src={post.coverImage} alt="" className="w-24 h-20 object-cover flex-shrink-0" />
+                          ) : (
+                            <div className="w-24 h-20 bg-muted flex items-center justify-center flex-shrink-0">
+                              <FileText className="w-5 h-5 text-muted-foreground/20" />
+                            </div>
+                          )}
+                          <div className="flex-1 px-4 py-3 min-w-0">
+                            <p className="text-[11px] text-muted-foreground mb-0.5">
+                              {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } })()}
+                            </p>
+                            <p className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug">{post.title}</p>
+                            {post.intro && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{post.intro}</p>}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Guide column */}
+                {recentGuides.length > 0 && (
+                  <div>
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-2">
+                        <BookOpen className="w-4 h-4 text-accent" />
+                        <h2 className="text-base font-bold uppercase tracking-wide">Guides</h2>
+                      </div>
+                      <button type="button" onClick={() => setTab('guide')}
+                        className="text-xs font-medium text-accent hover:underline">
+                        Voir tout →
+                      </button>
+                    </div>
+                    <div className="space-y-3">
+                      {recentGuides.map((post: any) => (
+                        <button key={post.id} type="button"
+                          onClick={() => { setTab('guide'); setSelectedPostId(post.id); }}
+                          className="group w-full text-left bg-card border border-border rounded-2xl overflow-hidden hover:shadow-md hover:border-accent/30 transition-all focus:outline-none flex gap-0">
+                          {post.coverImage ? (
+                            <img src={post.coverImage} alt="" className="w-24 h-20 object-cover flex-shrink-0" />
+                          ) : (
+                            <div className="w-24 h-20 bg-muted flex items-center justify-center flex-shrink-0">
+                              <BookOpen className="w-5 h-5 text-muted-foreground/20" />
+                            </div>
+                          )}
+                          <div className="flex-1 px-4 py-3 min-w-0">
+                            <p className="text-[11px] text-muted-foreground mb-0.5">
+                              {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } })()}
+                            </p>
+                            <p className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug">{post.title}</p>
+                            {post.intro && <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{post.intro}</p>}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
               </div>
             </div>
           </div>
