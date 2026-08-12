@@ -458,3 +458,7 @@
   100% { transform: translateY(20px); opacity: 0.4; }
 }
 .animate-vin-scan { animation: vin-scan 1.6s ease-in-out infinite; }
+
+/* Hero size — compact (370 px desktop, 14 rem mobile) */
+.hero-compact { height: 14rem; }
+@media (min-width: 640px) { .hero-compact { height: 370px; } }
