@@ -4616,6 +4616,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       toast({ title: 'Enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingPosts(null);
