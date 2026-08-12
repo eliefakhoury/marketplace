@@ -7672,7 +7672,7 @@ function DealerRendezVous({ dealerId, sellerId }: { dealerId: number; sellerId?:
 
 // ── Branches editor ───────────────────────────────────────────────────────────
 
-type Branch = { id: string; name: string; city: string; address: string; phone: string; openingHours: string };
+type Branch = { id: string; name: string; city: string; address: string; phone: string; openingHours: string; lat: string; lng: string };
 
 /** Parse and type-guard a raw branches JSON string into a valid Branch array. */
 function parseBranches(raw?: string | null): Branch[] {
@@ -7692,6 +7692,8 @@ function parseBranches(raw?: string | null): Branch[] {
       address:      typeof b.address      === 'string' ? b.address      : '',
       phone:        typeof b.phone        === 'string' ? b.phone        : '',
       openingHours: typeof b.openingHours === 'string' ? b.openingHours : '',
+      lat:          typeof b.lat          === 'string' ? b.lat          : '',
+      lng:          typeof b.lng          === 'string' ? b.lng          : '',
     }));
   } catch { return []; }
 }
@@ -7723,7 +7725,7 @@ function BranchesEditor({ raw, onSave }: { raw?: string | null; onSave: (v: stri
   const addBranch = () =>
     setDrafts(prev => [...prev, {
       id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      name: '', city: '', address: '', phone: '', openingHours: '',
+      name: '', city: '', address: '', phone: '', openingHours: '', lat: '', lng: '',
     }]);
 
   const updateField = (id: string, field: keyof Branch, value: string) =>
@@ -7809,6 +7811,28 @@ function BranchesEditor({ raw, onSave }: { raw?: string | null; onSave: (v: stri
                 placeholder="Ex : +225 07 00 00 00 00"
                 className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent" />
             </div>
+          </div>
+
+          {/* ── Map position ── */}
+          <div className="border-t border-border pt-3">
+            <p className="text-xs text-muted-foreground font-medium mb-2 flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5" />Localisation sur la carte <span className="opacity-50">(optionnel)</span>
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Latitude</p>
+                <input value={b.lat} onChange={e => updateField(b.id, 'lat', e.target.value)}
+                  placeholder="Ex : 5.3364"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent font-mono" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Longitude</p>
+                <input value={b.lng} onChange={e => updateField(b.id, 'lng', e.target.value)}
+                  placeholder="Ex : -4.0267"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent font-mono" />
+              </div>
+            </div>
+            <p className="text-[10px] text-muted-foreground/60 mt-1.5">Cliquez-droit sur Google Maps → "Plus d'infos sur cet endroit" pour copier les coordonnées.</p>
           </div>
 
           {/* ── Opening hours ── */}

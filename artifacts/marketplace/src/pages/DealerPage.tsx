@@ -778,7 +778,7 @@ export default function DealerPage() {
   const [locationIndex, setLocationIndex] = useState(0);   // which location is shown in the horaires address slider
 
   // ── Parse branches (multi-outlet dealers) — must be before early returns ───
-  type BranchDef = { id: string; name: string; city: string; address?: string; phone?: string };
+  type BranchDef = { id: string; name: string; city: string; address?: string; phone?: string; openingHours?: string; lat?: string; lng?: string };
   const branches: BranchDef[] = React.useMemo(() => {
     try {
       const raw = (dealer as any)?.branches;
@@ -898,7 +898,7 @@ export default function DealerPage() {
 
   // Ordered list of locations for the address slider (main + branches)
   const locations = [
-    { id: '', name: d.name || '', address: d.address || '', city: d.city || '', phone: d.phone || '' },
+    { id: '', name: d.name || '', address: d.address || '', city: d.city || '', phone: d.phone || '', openingHours: d.openingHours || '', lat: '', lng: '' },
     ...branches,
   ];
   const liveCount = (stats as any)?.liveListings ?? 0;
@@ -2816,9 +2816,13 @@ export default function DealerPage() {
                 {(() => {
                   const loc = locations[locationIndex] ?? locations[0];
                   const locAddr = [loc.address, loc.city].filter(Boolean).join(', ');
-                  // Only use fixed coords for the main location when locationIndex === 0
+                  // Branch with explicit coords takes priority
+                  if (loc.lat && loc.lng && !isNaN(Number(loc.lat)) && !isNaN(Number(loc.lng)))
+                    return <DealerMap lat={Number(loc.lat)} lng={Number(loc.lng)} />;
+                  // Main location: use saved map coords if available
                   if (locationIndex === 0 && disp.mapLat != null && disp.mapLng != null)
                     return <DealerMap lat={Number(disp.mapLat)} lng={Number(disp.mapLng)} />;
+                  // Fallback: geocode from address
                   if (locAddr)
                     return <DealerMapGeocoded address={locAddr} />;
                   return (
@@ -2905,10 +2909,13 @@ export default function DealerPage() {
                   })()}
                 </div>
 
-                {/* Opening hours */}
-                {disp.showOpeningHours && d.openingHours && (() => {
+                {/* Opening hours — show branch hours when a branch is selected */}
+                {disp.showOpeningHours && (() => {
+                  const loc = locations[locationIndex] ?? locations[0];
+                  const rawHours = loc.openingHours || '';
+                  if (!rawHours) return null;
                   let rows: { day: string; open: boolean; from: string; to: string }[] = [];
-                  try { rows = JSON.parse(d.openingHours); } catch {}
+                  try { rows = JSON.parse(rawHours); } catch {}
                   if (!rows.length) return null;
                   return (
                     <div className="w-full">
