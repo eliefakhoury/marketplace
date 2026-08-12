@@ -2297,11 +2297,9 @@ export default function DealerPage() {
           return (
             <div className="space-y-6">
             <div>
-              <h2 className={`text-2xl font-bold ${h2AlignCls}`}>
-                {_tabSeo.h1 || (disp as any).blogTitle || 'Blog'}
-                {posts.length > 0 && <span className="ml-2 text-sm font-normal text-muted-foreground">({posts.length})</span>}
-              </h2>
+              <h2 className={`text-2xl font-bold ${h2AlignCls}`}>{_tabSeo.h1 || (disp as any).blogTitle || 'Blog'}</h2>
               {(disp as any).blogSubtitle && <p className={`text-sm text-muted-foreground mt-1 ${h2AlignCls}`}>{(disp as any).blogSubtitle}</p>}
+              {posts.length > 0 && <p className={`text-xs text-muted-foreground mt-1 ${h2AlignCls}`}>{posts.length} article{posts.length > 1 ? 's' : ''}</p>}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {pagePosts.map(post => {
@@ -2434,11 +2432,9 @@ export default function DealerPage() {
           return (
             <div className="space-y-6">
             <div>
-              <h2 className={`text-2xl font-bold ${h2AlignCls}`}>
-                {_tabSeo.h1 || (disp as any).guideTitle || 'Guide'}
-                {posts.length > 0 && <span className="ml-2 text-sm font-normal text-muted-foreground">({posts.length})</span>}
-              </h2>
+              <h2 className={`text-2xl font-bold ${h2AlignCls}`}>{_tabSeo.h1 || (disp as any).guideTitle || 'Guide'}</h2>
               {(disp as any).guideSubtitle && <p className={`text-sm text-muted-foreground mt-1 ${h2AlignCls}`}>{(disp as any).guideSubtitle}</p>}
+              {posts.length > 0 && <p className={`text-xs text-muted-foreground mt-1 ${h2AlignCls}`}>{posts.length} guide{posts.length > 1 ? 's' : ''}</p>}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {pagePosts.map(post => {
