@@ -13,8 +13,12 @@ import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { errorHandler } from "./middlewares/errorHandler";
+import { initSentry, sentryErrorHandler } from "./lib/sentry";
 
 const app: Express = express();
+
+// ── Sentry (must be before routes) ───────────────────────────────────────────
+initSentry(app);
 
 // ── Request logging ───────────────────────────────────────────────────────────
 // pino-http binds a child logger to every request at `req.log`, enabling
@@ -53,8 +57,8 @@ app.use(express.urlencoded({ extended: true }));
 app.use("/api", router);
 
 // ── Centralised error handler ─────────────────────────────────────────────────
-// Must be registered LAST so it catches uncaught route errors.
-// Extracted from app.ts inline closure into its own module for reuse and testing.
+// Sentry must capture the error before our handler formats and sends the response.
+app.use(sentryErrorHandler());
 app.use(errorHandler);
 
 export default app;
