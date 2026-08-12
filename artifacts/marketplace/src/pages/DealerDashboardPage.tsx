@@ -4759,6 +4759,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setSavingPosts(null);
   };
 
+  const [annoncesShowBy,  setAnnoncesShowBy]  = useState<string>(currentDispOpts.annoncesShowBy  ?? 'none');
+  const [annoncesShowTag, setAnnoncesShowTag] = useState<string>(currentDispOpts.annoncesShowTag ?? 'new-arrival');
+
   const saveLayoutOptions = async (cols: ListingsColumns, mode: ListingsMode, rows: ListingsRows) => {
     setSavingLayout(true);
     try {
@@ -4772,6 +4775,16 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       toast({ title: 'Mise en page enregistrée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingLayout(false);
+  };
+  const saveAnnoncesShowBy = async (showBy: string, showTag: string) => {
+    try {
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), annoncesShowBy: showBy, annoncesShowTag: showTag });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
+      qc.setQueryData(['/api/dealers/my'], _upd);
+      qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      toast({ title: 'Mise en page enregistrée ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
 
   // ── Info cards ──
@@ -5389,6 +5402,47 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                       </div>
                     </div>
                   )}
+
+                  {/* Afficher les annonces par */}
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-2">Afficher les annonces par</p>
+                    <div className="flex gap-2 flex-wrap mb-3">
+                      {([
+                        { value: 'none',   label: 'Toutes' },
+                        { value: 'random', label: 'Aléatoire' },
+                        { value: 'tag',    label: 'Par étiquette' },
+                      ] as const).map(opt => (
+                        <button key={opt.value}
+                          onClick={() => { setAnnoncesShowBy(opt.value); saveAnnoncesShowBy(opt.value, annoncesShowTag); }}
+                          className={`px-4 py-2 rounded-xl border-2 text-sm font-medium transition-all focus:outline-none ${
+                            annoncesShowBy === opt.value
+                              ? 'border-accent bg-accent/10 text-accent'
+                              : 'border-border bg-card text-muted-foreground hover:border-accent/40'
+                          }`}
+                        >{opt.label}</button>
+                      ))}
+                    </div>
+                    {annoncesShowBy === 'tag' && (
+                      <div className="flex gap-2 flex-wrap">
+                        {([
+                          { value: 'new-arrival',     label: 'Nouvelle arrivée' },
+                          { value: 'limited-edition', label: 'Édition limitée' },
+                          { value: 'offer',           label: 'Offre spéciale' },
+                          { value: 'certified',       label: 'Certifié' },
+                          { value: 'exclusive',       label: 'Exclusivité' },
+                        ] as const).map(tag => (
+                          <button key={tag.value}
+                            onClick={() => { setAnnoncesShowTag(tag.value); saveAnnoncesShowBy(annoncesShowBy, tag.value); }}
+                            className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-all focus:outline-none ${
+                              annoncesShowTag === tag.value
+                                ? 'border-accent bg-accent/10 text-accent'
+                                : 'border-border bg-card text-muted-foreground hover:border-accent/40'
+                            }`}
+                          >{tag.label}</button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
 
                   {savingLayout && (
                     <p className="text-xs text-muted-foreground flex items-center gap-1.5">

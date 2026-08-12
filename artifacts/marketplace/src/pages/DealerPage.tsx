@@ -970,8 +970,10 @@ export default function DealerPage() {
   ) : null;
 
   // backward-compat: old data stored 'carousel' in listingsColumns
-  const listingsColumns: string = (disp.listingsColumns && disp.listingsColumns !== 'carousel') ? disp.listingsColumns : '4';
-  const listingsRows:    string = disp.listingsRows ?? 'all';
+  const listingsColumns:   string = (disp.listingsColumns && disp.listingsColumns !== 'carousel') ? disp.listingsColumns : '4';
+  const listingsRows:      string = disp.listingsRows    ?? 'all';
+  const annoncesShowBy:    string = disp.annoncesShowBy  ?? 'none';
+  const annoncesShowTag:   string = disp.annoncesShowTag ?? '';
   const vehiculesColumns:  string = disp.vehiculesColumns  ?? '4';
   const vehiculesRows:     string = disp.vehiculesRows     ?? '3';
   const vehiculeShowBy:    string = disp.vehiculeShowBy    ?? 'none';
@@ -1652,7 +1654,12 @@ export default function DealerPage() {
               ) : (
                 <>
                   {(() => {
-                    const allItems  = listings.items;
+                    let allItems: any[] = listings.items;
+                    if (annoncesShowBy === 'tag' && annoncesShowTag) {
+                      allItems = allItems.filter((l: any) => l.storefrontTag === annoncesShowTag);
+                    } else if (annoncesShowBy === 'random') {
+                      allItems = [...allItems].sort(() => Math.random() - 0.5);
+                    }
                     const pageSize  = listingsLimit ?? allItems.length; // null = show all on one page
                     const totalPages = pageSize > 0 ? Math.ceil(allItems.length / pageSize) : 1;
                     const safePage  = Math.min(annoncesPage, Math.max(0, totalPages - 1));
