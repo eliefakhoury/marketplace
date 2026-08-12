@@ -2399,26 +2399,6 @@ export default function DealerPage() {
                   {d.description && (
                     <p className="leading-relaxed line-clamp-4" style={{ ...ftStyle, opacity: 0.7 }}>{d.description}</p>
                   )}
-                  {/* Social links */}
-                  {(() => {
-                    const sl = ((disp as any).socialLinks ?? {}) as Record<string, string>;
-                    const active = SOCIAL_PLATFORMS_FT.filter(p => sl[p.id]?.trim());
-                    if (!active.length) return null;
-                    return (
-                      <div className="flex flex-wrap gap-2 pt-1">
-                        {active.map(p => (
-                          <a key={p.id} href={sl[p.id]} target="_blank" rel="noopener noreferrer"
-                            title={p.label}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:opacity-80 transition-opacity"
-                            style={{ backgroundColor: p.color }}>
-                            <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white" xmlns="http://www.w3.org/2000/svg">
-                              <path d={p.svg} />
-                            </svg>
-                          </a>
-                        ))}
-                      </div>
-                    );
-                  })()}
                 </div>
 
                 {/* Navigation column */}
@@ -2467,6 +2447,26 @@ export default function DealerPage() {
                       </li>
                     )}
                   </ul>
+                  {/* Social icons — below contact details */}
+                  {(() => {
+                    const sl = ((disp as any).socialLinks ?? {}) as Record<string, string>;
+                    const active = SOCIAL_PLATFORMS_FT.filter(p => sl[p.id]?.trim());
+                    if (!active.length) return null;
+                    return (
+                      <div className="flex flex-wrap gap-2 pt-3">
+                        {active.map(p => (
+                          <a key={p.id} href={sl[p.id]} target="_blank" rel="noopener noreferrer"
+                            title={p.label}
+                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:opacity-80 transition-opacity"
+                            style={{ backgroundColor: p.color }}>
+                            <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white" xmlns="http://www.w3.org/2000/svg">
+                              <path d={p.svg} />
+                            </svg>
+                          </a>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             </div>
