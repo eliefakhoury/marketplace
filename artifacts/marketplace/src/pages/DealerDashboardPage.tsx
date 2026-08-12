@@ -6189,7 +6189,7 @@ function DealerRendezVous({ dealerId, sellerId }: { dealerId: number; sellerId?:
 
 // ── Branches editor ───────────────────────────────────────────────────────────
 
-type Branch = { id: string; name: string; city: string; address: string; phone: string };
+type Branch = { id: string; name: string; city: string; address: string; phone: string; openingHours: string };
 
 /** Parse and type-guard a raw branches JSON string into a valid Branch array. */
 function parseBranches(raw?: string | null): Branch[] {
@@ -6203,11 +6203,12 @@ function parseBranches(raw?: string | null): Branch[] {
         typeof b.name === 'string' && b.name.trim() !== '' &&
         typeof b.city === 'string' && b.city.trim() !== ''
     ).map(b => ({
-      id:      typeof b.id === 'string' ? b.id : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      name:    b.name,
-      city:    b.city,
-      address: typeof b.address === 'string' ? b.address : '',
-      phone:   typeof b.phone   === 'string' ? b.phone   : '',
+      id:           typeof b.id           === 'string' ? b.id           : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      name:         b.name,
+      city:         b.city,
+      address:      typeof b.address      === 'string' ? b.address      : '',
+      phone:        typeof b.phone        === 'string' ? b.phone        : '',
+      openingHours: typeof b.openingHours === 'string' ? b.openingHours : '',
     }));
   } catch { return []; }
 }
@@ -6219,6 +6220,8 @@ function parseBranches(raw?: string | null): Branch[] {
  *
  * Saving row N submits only committed rows + the current draft for row N, so
  * incomplete drafts for other rows are never sent to the server.
+ * `saveBranchWith(id, patch)` merges an optional patch before saving so the
+ * OpeningHoursEditor can persist hours in one click without reading stale state.
  */
 function BranchesEditor({ raw, onSave }: { raw?: string | null; onSave: (v: string | null) => Promise<void> }) {
   const { toast } = useToast();
@@ -6237,23 +6240,31 @@ function BranchesEditor({ raw, onSave }: { raw?: string | null; onSave: (v: stri
   const addBranch = () =>
     setDrafts(prev => [...prev, {
       id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      name: '', city: '', address: '', phone: '',
+      name: '', city: '', address: '', phone: '', openingHours: '',
     }]);
 
   const updateField = (id: string, field: keyof Branch, value: string) =>
     setDrafts(prev => prev.map(b => b.id === id ? { ...b, [field]: value } : b));
 
   /**
-   * Save a single row. The payload sent to the server is:
-   *   committed rows (already valid) ± the current draft for `id`.
-   * This ensures other incomplete drafts are never submitted.
+   * Core save: build the server payload from committed rows + the current draft
+   * for `id`, optionally merged with `patch` (e.g. updated openingHours from the
+   * hours editor). Using `patch` avoids the stale-state problem when the hours
+   * editor triggers a save before React has flushed the updateField state change.
    */
-  const saveBranch = async (id: string) => {
-    const draft = drafts.find(b => b.id === id);
-    if (!draft?.name.trim())  { toast({ title: 'Le nom est requis',   variant: 'destructive' }); return; }
-    if (!draft?.city.trim())  { toast({ title: 'La ville est requise', variant: 'destructive' }); return; }
+  const saveBranchWith = async (id: string, patch: Partial<Branch> = {}) => {
+    const currentDraft = drafts.find(b => b.id === id);
+    if (!currentDraft) return;
+    const draft: Branch = { ...currentDraft, ...patch };
 
-    // Merge: replace committed row with the new draft, or append if it's new
+    // Apply the patch to local draft state too (e.g. openingHours update)
+    if (Object.keys(patch).length > 0) {
+      setDrafts(prev => prev.map(b => b.id === id ? draft : b));
+    }
+
+    if (!draft.name.trim()) { toast({ title: 'Le nom est requis',    variant: 'destructive' }); return; }
+    if (!draft.city.trim()) { toast({ title: 'La ville est requise', variant: 'destructive' }); return; }
+
     const alreadyCommitted = committed.some(b => b.id === id);
     const nextCommitted: Branch[] = alreadyCommitted
       ? committed.map(b => b.id === id ? draft : b)
@@ -6288,7 +6299,8 @@ function BranchesEditor({ raw, onSave }: { raw?: string | null; onSave: (v: stri
   return (
     <div className="space-y-3">
       {drafts.map(b => (
-        <div key={b.id} className="bg-muted/40 rounded-xl p-4 space-y-3 border border-border">
+        <div key={b.id} className="bg-muted/40 rounded-xl p-4 space-y-4 border border-border">
+          {/* ── Contact fields ── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <p className="text-xs text-muted-foreground mb-1">Nom de la succursale *</p>
@@ -6315,13 +6327,26 @@ function BranchesEditor({ raw, onSave }: { raw?: string | null; onSave: (v: stri
                 className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent" />
             </div>
           </div>
-          <div className="flex justify-end gap-2">
+
+          {/* ── Opening hours ── */}
+          <div className="border-t border-border pt-3">
+            <p className="text-xs text-muted-foreground font-medium mb-2 flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5" />Horaires d'ouverture de cette succursale
+            </p>
+            <OpeningHoursEditor
+              value={b.openingHours || null}
+              onSave={async v => { await saveBranchWith(b.id, { openingHours: v }); }}
+            />
+          </div>
+
+          {/* ── Row actions ── */}
+          <div className="flex justify-end gap-2 border-t border-border pt-3">
             <button type="button" disabled={saving === b.id} onClick={() => removeBranch(b.id)}
               className="text-xs text-destructive hover:text-destructive/80 flex items-center gap-1 px-3 py-1.5 rounded-lg border border-destructive/30 hover:bg-destructive/5 transition-colors disabled:opacity-50">
               {saving === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
               Supprimer
             </button>
-            <button type="button" disabled={saving === b.id} onClick={() => saveBranch(b.id)}
+            <button type="button" disabled={saving === b.id} onClick={() => saveBranchWith(b.id)}
               className="text-xs bg-accent text-accent-foreground px-3 py-1.5 rounded-lg hover:bg-accent/90 transition-colors flex items-center gap-1 disabled:opacity-50">
               {saving === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
               Enregistrer
