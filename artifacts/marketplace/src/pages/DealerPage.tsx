@@ -775,6 +775,24 @@ export default function DealerPage() {
   const [inlineBookingDone, setInlineBookingDone] = useState(false);
   const [inlineBookingBranchId, setInlineBookingBranchId] = useState('');
   const [selectedBranch, setSelectedBranch] = useState(''); // branch id selected on horaires card
+
+  // ── Parse branches (multi-outlet dealers) — must be before early returns ───
+  type BranchDef = { id: string; name: string; city: string; address?: string; phone?: string };
+  const branches: BranchDef[] = React.useMemo(() => {
+    try {
+      const raw = (dealer as any)?.branches;
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (b): b is BranchDef =>
+          b !== null && typeof b === 'object' &&
+          typeof b.name === 'string' && b.name.trim() !== '' &&
+          typeof b.city === 'string'
+      );
+    } catch { return []; }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [(dealer as any)?.branches]);
   const carouselRef = useRef<HTMLDivElement>(null);
   const carouselPaused = useRef(false);
   const carouselItemCount = useRef(0); // original (non-duplicated) item count
@@ -868,23 +886,6 @@ export default function DealerPage() {
 
   const d = dealer as any;
   const isAuthenticated = !!user;
-  // ── Parse branches (multi-outlet dealers) ──────────────────────────────────
-  type BranchDef = { id: string; name: string; city: string; address?: string; phone?: string };
-  const branches: BranchDef[] = React.useMemo(() => {
-    try {
-      const raw = d?.branches;
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return [];
-      return parsed.filter(
-        (b): b is BranchDef =>
-          b !== null && typeof b === 'object' &&
-          typeof b.name === 'string' && b.name.trim() !== '' &&
-          typeof b.city === 'string'
-      );
-    } catch { return []; }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [d?.branches]);
   const isOwnDealer = !!user && user.id === d.userId;
   const liveCount = (stats as any)?.liveListings ?? 0;
   const totalViews = (stats as any)?.totalViews ?? 0;
@@ -2658,46 +2659,44 @@ export default function DealerPage() {
                         </div>
                       </>
                     ) : (
-                      <>
-                        {post.coverImage && (
-                          <div className="aspect-video w-full overflow-hidden relative">
-                            <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
-                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
-                              <span className="w-10 h-10 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
-                                <Eye className="w-5 h-5 text-foreground" />
-                              </span>
-                            </div>
-                            <div className="absolute bottom-3 left-3">
-                              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-black/50 backdrop-blur-sm text-white text-[10px] font-semibold uppercase tracking-wide">
-                                <BookOpen className="w-2.5 h-2.5" />Guide
-                              </span>
-                            </div>
-                          </div>
-                        )}
-                        <div className="p-5 flex flex-col flex-1">
-                          <h3 className="font-semibold text-foreground leading-snug mb-2">{post.title}</h3>
-                          {post.intro && <p className="text-sm font-medium text-foreground/70 leading-relaxed mb-2 line-clamp-2">{stripLinks(post.intro)}</p>}
-                          {post.body && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 flex-1 whitespace-pre-wrap">{stripLinks(post.body)}</p>}
-                          {(post.sections ?? []).length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 mt-3">
-                              {(post.sections ?? []).filter(s => s.image).slice(0, 3).map(s => (
-                                <img key={s.id} src={s.image} alt="" className="w-10 h-8 object-cover rounded" loading="lazy" />
-                              ))}
-                              {(post.sections ?? []).length > 3 && <span className="text-xs text-muted-foreground self-center">+{(post.sections ?? []).length - 3} photo{(post.sections ?? []).length - 3 > 1 ? 's' : ''}</span>}
-                            </div>
-                          )}
-                          <div className="flex items-center justify-between mt-3">
-                            <p className="text-xs text-muted-foreground opacity-60">
-                              {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
-                            </p>
-                            <button type="button" onClick={e => { e.stopPropagation(); setSelectedPostId(post.id); }} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-lg hover:bg-muted">
-                              <Eye className="w-3.5 h-3.5" />
-                              Lire
-                            </button>
-                          </div>
-                        </div>
-                      </>
-                    )}
+                       <>
+                         {post.coverImage && (
+                           <div className="aspect-video w-full overflow-hidden relative">
+                             <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+                             <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
+                               <span className="w-10 h-10 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
+                                 <Eye className="w-5 h-5 text-foreground" />
+                               </span>
+                             </div>
+                           </div>
+                         )}
+                         <div className="p-5 flex flex-col flex-1">
+                           <span className="inline-flex items-center self-start gap-1 px-2 py-0.5 mb-2 rounded-full bg-muted text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                             <BookOpen className="w-2.5 h-2.5" />Guide
+                           </span>
+                           <h3 className="font-semibold text-foreground leading-snug mb-2">{post.title}</h3>
+                           {post.intro && <p className="text-sm font-medium text-foreground/70 leading-relaxed mb-2 line-clamp-2">{stripLinks(post.intro)}</p>}
+                           {post.body && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 flex-1 whitespace-pre-wrap">{stripLinks(post.body)}</p>}
+                           {(post.sections ?? []).length > 0 && (
+                             <div className="flex flex-wrap gap-1.5 mt-3">
+                               {(post.sections ?? []).filter(s => s.image).slice(0, 3).map(s => (
+                                 <img key={s.id} src={s.image} alt="" className="w-10 h-8 object-cover rounded" loading="lazy" />
+                               ))}
+                               {(post.sections ?? []).length > 3 && <span className="text-xs text-muted-foreground self-center">+{(post.sections ?? []).length - 3} photo{(post.sections ?? []).length - 3 > 1 ? 's' : ''}</span>}
+                             </div>
+                           )}
+                           <div className="flex items-center justify-between mt-auto pt-3">
+                             <p className="text-xs text-muted-foreground opacity-60">
+                               {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
+                             </p>
+                             <button type="button" onClick={e => { e.stopPropagation(); setSelectedPostId(post.id); }} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-lg hover:bg-muted">
+                               <Eye className="w-3.5 h-3.5" />
+                               Lire
+                             </button>
+                           </div>
+                         </div>
+                       </>
+                     )}
                   </article>
                 );
               })}
