@@ -6118,7 +6118,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                         ) : <span />}
                         <div className="flex gap-2">
                           <button type="button" onClick={() => { setAddingPost(null); setEditingPostId(null); }} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
-                          <button type="button" disabled={!newPostTitle.trim() || !newPostImage || savingPosts === 'blog'}
+                          <button type="button" disabled={!newPostTitle.trim() || (!newPostImage && !editingPostId) || savingPosts === 'blog'}
                             onClick={async () => {
                               const existing = editingPostId ? blogPosts.find(p => p.id === editingPostId) : undefined;
                               const post: Post = {
@@ -6145,7 +6145,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                   )}
                   {blogPosts.length === 0 && addingPost !== 'blog' ? (
                     <p className="text-sm text-muted-foreground text-center py-6 border border-dashed border-border rounded-xl">Aucun article. Cliquez sur « Nouvel article » pour commencer.</p>
-                  ) : blogPosts.length > 0 ? (
+                  ) : blogPosts.length > 0 && addingPost !== 'blog' ? (
                     <div className="space-y-2">
                       {blogPosts.map(post => (
                         <div key={post.id} className="flex items-center gap-3 bg-card border border-border rounded-xl p-3">
@@ -6338,7 +6338,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                         ) : <span />}
                         <div className="flex gap-2">
                           <button type="button" onClick={() => { setAddingPost(null); setEditingPostId(null); }} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
-                          <button type="button" disabled={!newPostTitle.trim() || !newPostImage || savingPosts === 'guide'}
+                          <button type="button" disabled={!newPostTitle.trim() || (!newPostImage && !editingPostId) || savingPosts === 'guide'}
                             onClick={async () => {
                               const existing = editingPostId ? guidePosts.find(p => p.id === editingPostId) : undefined;
                               const post: Post = {
@@ -6365,7 +6365,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                   )}
                   {guidePosts.length === 0 && addingPost !== 'guide' ? (
                     <p className="text-sm text-muted-foreground text-center py-6 border border-dashed border-border rounded-xl">Aucun guide. Cliquez sur « Nouveau guide » pour commencer.</p>
-                  ) : guidePosts.length > 0 ? (
+                  ) : guidePosts.length > 0 && addingPost !== 'guide' ? (
                     <div className="space-y-2">
                       {guidePosts.map(post => (
                         <div key={post.id} className="flex items-center gap-3 bg-card border border-border rounded-xl p-3">
