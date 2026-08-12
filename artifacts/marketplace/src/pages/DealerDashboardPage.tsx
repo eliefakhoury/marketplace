@@ -8306,7 +8306,7 @@ export default function DealerDashboardPage() {
                 </h2>
                 <p className="text-sm text-muted-foreground mb-4">
                   Chaque page interne peut avoir sa propre bannière affichée en bandeau sous le hero réduit.
-                  Format recommandé : <strong>1400 × 280 px</strong> · ratio 5:1.
+                  Format recommandé : <strong>1920 × 380 px</strong> · ratio 5:1.
                 </p>
                 {(() => {
                   const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();

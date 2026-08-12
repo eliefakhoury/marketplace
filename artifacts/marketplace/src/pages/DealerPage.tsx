@@ -486,7 +486,7 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
 
   if (photos.length === 0) {
     return (
-      <div className={`relative w-full bg-gradient-to-br from-slate-700 to-slate-900 flex items-center transition-all duration-500 ${compact ? 'h-[12rem] sm:h-[18rem]' : fullHeightCls}`}>
+      <div className={`relative w-full bg-gradient-to-br from-slate-700 to-slate-900 flex items-center transition-all duration-500 ${compact ? 'h-[240px] sm:h-[380px]' : fullHeightCls}`}>
         {(firstCfg || showCta) && (
           <div className="w-full max-w-[1320px] mx-auto px-4 sm:px-6" style={{ textAlign: firstCfg?.align ?? 'left' }}>
             {firstCfg && (
@@ -536,7 +536,7 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
 
   return (
     <div
-      className={`relative w-full overflow-hidden group transition-all duration-500 ${compact ? 'h-[12rem] sm:h-[18rem]' : fullHeightCls}`}
+      className={`relative w-full overflow-hidden group transition-all duration-500 ${compact ? 'h-[240px] sm:h-[380px]' : fullHeightCls}`}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
