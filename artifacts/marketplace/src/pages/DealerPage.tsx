@@ -127,7 +127,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                 {smGroups.map((group, gIdx) => (
                   <div key={gIdx} className="space-y-3">
                     {group.h2 && <h2 className={`text-lg tracking-wide ${_h2Cls} ${group.cards[0]?.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${group.cards[0]?.subtitleCaps !== false ? 'uppercase' : ''}`}>{group.h2}</h2>}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div className={`grid gap-3 ${group.cards.length === 1 ? 'grid-cols-1 max-w-sm' : group.cards.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
                       {group.cards.map((card: any, i: number) => (
                         <div key={i} className={`bg-card border border-border rounded-2xl p-4 flex items-start gap-3${card.shadow ? ' shadow-md' : ''}`}>
                           <div className={`rounded-xl ${_H2C}`} style={{ ..._H2S, marginTop: '0.125rem' }}>
@@ -1854,7 +1854,7 @@ export default function DealerPage() {
                           {group.h2 && (
                             <h2 className={`text-lg tracking-wide ${h2AlignCls} ${group.cards[0]?.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${group.cards[0]?.subtitleCaps !== false ? 'uppercase' : ''}`}>{group.h2}</h2>
                           )}
-                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                          <div className={`grid gap-3 ${group.cards.length === 1 ? 'grid-cols-1 max-w-sm' : group.cards.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
                             {group.cards.map((card: any, i: number) => (
                               <div key={i} className={`bg-card border border-border rounded-2xl p-4 flex items-start gap-3${card.shadow ? ' shadow-md' : ''}`}>
                                 <div className={`rounded-xl ${icoH2Cls}`} style={{ ...icoH2BoxStyle, marginTop: '0.125rem' }}>
