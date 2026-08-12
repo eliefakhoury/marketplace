@@ -75,6 +75,28 @@ export default function DealerListingDetailPage() {
   const metaDesc = [listing.title, listing.make, listing.model, listing.year, priceStr, listing.location, dealerName]
     .filter(Boolean).join(' · ');
 
+  // ── Vehicle structured data (JSON-LD) ─────────────────────────────────────
+  // Canonical always points to the central marketplace listing so all SEO
+  // credit consolidates there regardless of how many dealer storefronts carry
+  // the same vehicle. This is applied automatically for every dealer and every
+  // listing — no per-dealer configuration required.
+  const vehicleJsonLd: Record<string, any> = {
+    '@context': 'https://schema.org',
+    '@type': 'Car',
+    name:        listing.title,
+    description: listing.description ?? undefined,
+    ...(listing.make        ? { brand: { '@type': 'Brand', name: listing.make } } : {}),
+    ...(listing.model       ? { model: listing.model }       : {}),
+    ...(listing.year        ? { vehicleModelDate: String(listing.year) } : {}),
+    ...(listing.mileage     ? { mileageFromOdometer: { '@type': 'QuantitativeValue', value: listing.mileage, unitCode: 'KMT' } } : {}),
+    ...(listing.fuelType    ? { fuelType: listing.fuelType } : {}),
+    ...(listing.condition === 'new' ? { itemCondition: 'https://schema.org/NewCondition' } : { itemCondition: 'https://schema.org/UsedCondition' }),
+    ...(listing.price       ? { offers: { '@type': 'Offer', price: listing.price, priceCurrency: 'XOF', availability: 'https://schema.org/InStock', seller: { '@type': 'AutoDealer', name: dealerName } } } : {}),
+    ...(listing.location    ? { vehicleLocation: listing.location } : {}),
+    ...(ogImage             ? { image: ogImage } : {}),
+    url: `https://automoto.ci/listings/${listingId}`,
+  };
+
   // ── Actions ────────────────────────────────────────────────────────────────
   const handleContact = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
@@ -107,10 +129,11 @@ export default function DealerListingDetailPage() {
       <SeoHead
         title={`${listing.title} — ${dealerName}`}
         description={metaDesc}
-        canonicalPath={`/dealers/${dealerId}/annonces/${listingId}`}
+        canonicalPath={`/listings/${listingId}`}
         ogType="article"
         {...(ogImage ? { ogImage } : {})}
       />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(vehicleJsonLd) }} />
 
       {/* ── Dealer header strip ── */}
       <div
@@ -158,7 +181,7 @@ export default function DealerListingDetailPage() {
           <div className="lg:col-span-2 space-y-6">
             <div className="bg-card rounded-2xl overflow-hidden border">
               <div className="aspect-[4/3] bg-muted relative">
-                <img src={images[activeIdx]} alt={listing.title} className="w-full h-full object-contain" />
+                <img src={images[activeIdx]} alt={`${listing.title} — ${dealerName} — photo ${activeIdx + 1}`} className="w-full h-full object-contain" />
               </div>
               {images.length > 1 && (
                 <div className="flex gap-2 p-2 overflow-x-auto">
@@ -167,7 +190,7 @@ export default function DealerListingDetailPage() {
                       className={`flex-none rounded-lg overflow-hidden transition-all ${activeIdx === idx ? 'ring-2 ring-offset-1' : 'opacity-70 hover:opacity-100'}`}
                       style={activeIdx === idx && brandPrimary ? { ringColor: brandPrimary, outlineColor: brandPrimary } : undefined}
                     >
-                      <img src={img} alt={`photo ${idx + 1}`} className="w-24 h-24 object-cover" />
+                      <img src={img} alt={`${listing.title} — ${dealerName} — photo ${idx + 1}`} className="w-24 h-24 object-cover" />
                     </button>
                   ))}
                 </div>
