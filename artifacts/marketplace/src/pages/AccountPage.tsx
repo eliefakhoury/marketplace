@@ -6,7 +6,7 @@ import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import React, { useState, useRef, useCallback, useEffect, useImperativeHandle } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, useGetConversations, RenewListingBodyDurationDays, customFetch } from '@workspace/api-client-react';
+import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, useGetConversations, useGetMyDealer, RenewListingBodyDurationDays, customFetch } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -24,6 +24,7 @@ import {
   Clock, CheckCircle, XCircle, Building2, ChevronLeft, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle,
   Zap, Star, TrendingUp, Tag, Pencil, Info, Loader2, ImagePlus, X, AlertCircle, GripVertical, Camera,
   ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare, FileText, Shield, ShieldCheck, ScanFace, CreditCard, Upload,
+  Newspaper, BookOpen, LayoutDashboard,
 } from 'lucide-react';
 
 type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous';
@@ -1981,6 +1982,7 @@ function Parametres() {
   const { user, logout } = useAuth();
   const [, setLocation] = useLocation();
   const { mutate: updateMe, isPending } = useUpdateMe();
+  const { data: myDealer } = useGetMyDealer();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [email, setEmail] = useState(user?.email ?? '');
@@ -2184,19 +2186,61 @@ function Parametres() {
 
       <div className="border-t pt-6 space-y-3">
         <p className="text-sm font-medium text-foreground">Espace professionnel</p>
-        <button
-          onClick={() => setLocation('/dealer/register')}
-          className="w-full flex items-center justify-between p-4 bg-accent/5 border border-accent/20 rounded-xl hover:bg-accent/10 transition-colors"
-        >
-          <div className="flex items-center gap-3">
-            <Building2 className="w-5 h-5 text-accent" />
-            <div className="text-left">
-              <p className="text-sm font-medium text-foreground">Devenir concessionnaire</p>
-              <p className="text-xs text-muted-foreground">Ouvrez votre espace professionnel</p>
+
+        {myDealer ? (
+          /* ── Dealer shortcuts ── */
+          <div className="space-y-2">
+            {/* Dashboard link */}
+            <button
+              onClick={() => setLocation('/dealer/dashboard')}
+              className="w-full flex items-center justify-between p-4 bg-accent/5 border border-accent/20 rounded-xl hover:bg-accent/10 transition-colors"
+            >
+              <div className="flex items-center gap-3">
+                <LayoutDashboard className="w-5 h-5 text-accent" />
+                <div className="text-left">
+                  <p className="text-sm font-medium text-foreground">Tableau de bord</p>
+                  <p className="text-xs text-muted-foreground">Gérer votre vitrine complète</p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-muted-foreground" />
+            </button>
+
+            {/* Blog + Guide side by side */}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => setLocation('/dealer/dashboard?section=pages&page=blog')}
+                className="flex flex-col items-start gap-1.5 p-4 bg-muted/50 border border-border rounded-xl hover:bg-muted transition-colors"
+              >
+                <Newspaper className="w-5 h-5 text-muted-foreground" />
+                <p className="text-sm font-medium text-foreground">Blog</p>
+                <p className="text-xs text-muted-foreground leading-snug">Articles publiés sur votre vitrine</p>
+              </button>
+              <button
+                onClick={() => setLocation('/dealer/dashboard?section=pages&page=guide')}
+                className="flex flex-col items-start gap-1.5 p-4 bg-muted/50 border border-border rounded-xl hover:bg-muted transition-colors"
+              >
+                <BookOpen className="w-5 h-5 text-muted-foreground" />
+                <p className="text-sm font-medium text-foreground">Guides</p>
+                <p className="text-xs text-muted-foreground leading-snug">Conseils pour vos acheteurs</p>
+              </button>
             </div>
           </div>
-          <ChevronRight className="w-4 h-4 text-muted-foreground" />
-        </button>
+        ) : (
+          /* ── Non-dealer: register prompt ── */
+          <button
+            onClick={() => setLocation('/dealer/register')}
+            className="w-full flex items-center justify-between p-4 bg-accent/5 border border-accent/20 rounded-xl hover:bg-accent/10 transition-colors"
+          >
+            <div className="flex items-center gap-3">
+              <Building2 className="w-5 h-5 text-accent" />
+              <div className="text-left">
+                <p className="text-sm font-medium text-foreground">Devenir concessionnaire</p>
+                <p className="text-xs text-muted-foreground">Ouvrez votre espace professionnel</p>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-muted-foreground" />
+          </button>
+        )}
       </div>
 
       <div className="border-t pt-6">

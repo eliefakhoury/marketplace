@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import { useLocation } from 'wouter';
+import { useLocation, useSearch } from 'wouter';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { customFetch } from '@workspace/api-client-react';
 import LocationPicker from '@/components/LocationPicker';
@@ -4357,12 +4357,12 @@ function PageBottomSectionsEditor({ dealerId, pageKey, displayOptions }: {
   );
 }
 
-function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; dealer: any; onNavigate: (s: Section) => void }) {
+function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: number; dealer: any; onNavigate: (s: Section) => void; initialPage?: string }) {
   const { toast } = useToast();
   const qc = useQueryClient();
 
   // ── Annonces layout editor ──
-  const [editingSystem, setEditingSystem] = useState<string | null>(null);
+  const [editingSystem, setEditingSystem] = useState<string | null>(initialPage ?? null);
   const systemCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   useEffect(() => {
     if (editingSystem) {
@@ -7943,10 +7943,22 @@ function BranchesEditor({ raw, onSave }: { raw?: string | null; onSave: (v: stri
 export default function DealerDashboardPage() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
+  const search = useSearch();
   const { toast } = useToast();
   const update = useUpdateDealer();
   const qc = useQueryClient();
-  const [section, setSection] = useState<Section>('vitrine');
+
+  // Read ?section= and ?page= from the URL so external links (e.g. Mon compte)
+  // can deep-link directly into a specific section and page editor.
+  const urlParams = React.useMemo(() => new URLSearchParams(search), [search]);
+  const initialSection = (urlParams.get('section') as Section | null) ?? 'vitrine';
+  const initialPage    = urlParams.get('page') ?? undefined;
+
+  const [section, setSection] = useState<Section>(() =>
+    (['vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','domaine','seo','admin'] as Section[]).includes(initialSection as Section)
+      ? initialSection
+      : 'vitrine'
+  );
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [uploadingBannerKey, setUploadingBannerKey] = useState<string | null>(null);
 
@@ -8965,7 +8977,7 @@ export default function DealerDashboardPage() {
 
           {/* ── PAGES ── */}
           {section === 'pages' && hasDealer && (
-            <PagesEditor dealerId={dealerId!} dealer={d} onNavigate={setSection} />
+            <PagesEditor dealerId={dealerId!} dealer={d} onNavigate={setSection} initialPage={initialPage} />
           )}
 
           {/* ── PROFIL ── */}
