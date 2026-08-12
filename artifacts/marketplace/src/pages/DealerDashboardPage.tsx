@@ -2813,12 +2813,24 @@ function PageSeoEditor({ dealerId, tab, displayOptions, pageLabel, dealerName, d
   const previewTitle  = title || fallbackTitle;
   const previewDesc   = desc  || 'Aucune méta-description — ajoutez-en une pour améliorer le taux de clic.';
 
+  // Completion: title ≥ 10 chars AND description ≥ 50 chars
+  const titleOk = title.trim().length >= 10;
+  const descOk  = desc.trim().length  >= 50;
+  const complete = titleOk && descOk;
+  const partial  = titleOk || descOk;
+  const dotColor = complete ? 'bg-green-500' : partial ? 'bg-amber-400' : 'bg-red-500';
+  const statusLabel = complete ? 'Complété' : partial ? 'Incomplet' : 'À compléter';
+  const statusText  = complete ? 'text-green-600' : partial ? 'text-amber-500' : 'text-red-500';
+
   return (
     <div className="border-t border-border/40 pt-3 mt-1">
       <button type="button" onClick={() => setOpen(v => !v)}
         className="flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors w-full focus:outline-none">
-        <Search className="w-3.5 h-3.5" />SEO de cette page
-        <ChevronDown className={`w-3.5 h-3.5 ml-auto transition-transform ${open ? 'rotate-180' : ''}`} />
+        <Search className="w-3.5 h-3.5 flex-shrink-0" />
+        SEO de cette page
+        <span className={`ml-1 text-[10px] font-medium ${statusText}`}>{statusLabel}</span>
+        <span className={`w-2 h-2 rounded-full flex-shrink-0 ${dotColor} transition-colors`} />
+        <ChevronDown className={`w-3.5 h-3.5 ml-auto flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
         <div className="mt-3 space-y-3">
