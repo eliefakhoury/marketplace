@@ -3006,8 +3006,8 @@ export default function DealerPage() {
       {tabBottomSecs.includes('contenus') && (() => {
         const blogPosts: any[]  = (() => { try { const r = disp.blogPosts;  return Array.isArray(r) ? r : []; } catch { return []; } })();
         const guidePosts: any[] = (() => { try { const r = disp.guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
-        const recentBlogs  = [...blogPosts ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 3);
-        const recentGuides = [...guidePosts].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 3);
+        const recentBlogs  = [...blogPosts ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 2);
+        const recentGuides = [...guidePosts].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 2);
         if (recentBlogs.length === 0 && recentGuides.length === 0) return null;
 
         const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
@@ -3052,9 +3052,9 @@ export default function DealerPage() {
                             onClick={() => { setTab('guide'); setSelectedPostId(post.id); }}
                             className="group w-full text-left focus:outline-none hover:bg-muted/30 transition-colors">
                             {post.coverImage ? (
-                              <img src={post.coverImage} alt="" className="w-full h-40 object-cover" />
+                              <img src={post.coverImage} alt="" className="w-full h-28 object-cover" />
                             ) : (
-                              <div className="w-full h-40 bg-muted flex items-center justify-center">
+                              <div className="w-full h-28 bg-muted flex items-center justify-center">
                                 <BookOpen className="w-8 h-8 text-muted-foreground/20" />
                               </div>
                             )}
@@ -3086,9 +3086,9 @@ export default function DealerPage() {
                             onClick={() => { setTab('blog'); setSelectedPostId(post.id); }}
                             className="group w-full text-left focus:outline-none hover:bg-muted/30 transition-colors">
                             {post.coverImage ? (
-                              <img src={post.coverImage} alt="" className="w-full h-40 object-cover" />
+                              <img src={post.coverImage} alt="" className="w-full h-28 object-cover" />
                             ) : (
-                              <div className="w-full h-40 bg-muted flex items-center justify-center">
+                              <div className="w-full h-28 bg-muted flex items-center justify-center">
                                 <FileText className="w-8 h-8 text-muted-foreground/20" />
                               </div>
                             )}
