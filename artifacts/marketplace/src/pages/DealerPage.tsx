@@ -891,8 +891,18 @@ export default function DealerPage() {
   const loopedListings = isCarousel && listings?.items ? [...listings.items, ...listings.items] : [];
 
   // ── SEO ──────────────────────────────────────────────────────────────────────
-  const seoTitle       = (disp as any).seoTitle       || `${d.name} — Concessionnaire automobile${d.city ? ` à ${d.city}` : ''}`;
-  const seoDescription = (disp as any).seoDescription || d.description?.slice(0, 160) || `Découvrez les véhicules et offres de ${d.name}${d.city ? ` à ${d.city}` : ''}.`;
+  // Per-tab SEO (set in Pages → each system page's SEO block)
+  const _pageSeo = ((disp as any).pageSeo ?? {}) as Record<string, { title?: string; description?: string; h1?: string }>;
+  const _tabSeo  = _pageSeo[tab] ?? {};
+  const _tabFallbacks: Record<string, string> = {
+    annonces:  `${d.name}${d.city ? ` — Concessionnaire automobile à ${d.city}` : ' — Concessionnaire automobile'}`,
+    vehicules: `Nos véhicules — ${d.name}${d.city ? ` à ${d.city}` : ''}`,
+    apropos:   `À propos — ${d.name}${d.city ? ` à ${d.city}` : ''}`,
+    contact:   `Contact — ${d.name}${d.city ? ` à ${d.city}` : ''}`,
+    avis:      `Avis clients — ${d.name}${d.city ? ` à ${d.city}` : ''}`,
+  };
+  const seoTitle       = _tabSeo.title       || (tab === 'annonces' ? ((disp as any).seoTitle       || _tabFallbacks.annonces) : (_tabFallbacks[tab] || `${d.name}${d.city ? ` à ${d.city}` : ''}`));
+  const seoDescription = _tabSeo.description || (tab === 'annonces' ? ((disp as any).seoDescription || d.description?.slice(0, 160) || `Découvrez les véhicules et offres de ${d.name}${d.city ? ` à ${d.city}` : ''}.`) : `Découvrez la page ${tab} de ${d.name}${d.city ? ` à ${d.city}` : ''}.`);
   const firstCoverUrl  = Array.isArray(d.coverPhotos) && d.coverPhotos[0]?.url ? d.coverPhotos[0].url : undefined;
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -919,7 +929,7 @@ export default function DealerPage() {
       />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       {/* Visually hidden H1 — read by Google as primary heading, invisible to users */}
-      <h1 className="sr-only">{(disp as any).seoH1 || d.name}{d.city ? ` — ${d.city}` : ''}</h1>
+      <h1 className="sr-only">{_tabSeo.h1 || (tab === 'annonces' ? ((disp as any).seoH1 || d.name) : (_tabFallbacks[tab] || d.name))}</h1>
     <div data-dealer-content className="min-h-screen bg-background flex flex-col" style={(() => {
       // Preset map: neutral gray swatches → exact HSL pairs for --background / --muted
       const presets: Record<string, [string, string]> = {

@@ -2765,6 +2765,97 @@ function SeoSection({ dealerId, displayOptions, dealerName, dealerCity }: { deal
   );
 }
 
+// ── Per-page SEO editor (collapsible, used inside each system page inline panel) ──
+function PageSeoEditor({ dealerId, tab, displayOptions, pageLabel, dealerName, dealerCity }: {
+  dealerId: number; tab: string; displayOptions?: string | null;
+  pageLabel: string; dealerName?: string | null; dealerCity?: string | null;
+}) {
+  const getPs = () => { try { return displayOptions ? (JSON.parse(displayOptions).pageSeo?.[tab] ?? {}) : {}; } catch { return {}; } };
+  const ps = getPs();
+  const [title, setTitle] = useState<string>(ps.title ?? '');
+  const [desc,  setDesc]  = useState<string>(ps.description ?? '');
+  const [h1,    setH1]    = useState<string>(ps.h1 ?? '');
+  const [saving, setSaving] = useState(false);
+  const [open,   setOpen]   = useState(false);
+  const { toast } = useToast();
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    const ps2 = getPs();
+    setTitle(ps2.title ?? '');
+    setDesc(ps2.description ?? '');
+    setH1(ps2.h1 ?? '');
+  }, [displayOptions, tab]);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const current = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+      const pageSeo = { ...(current.pageSeo ?? {}), [tab]: { title: title.trim() || undefined, description: desc.trim() || undefined, h1: h1.trim() || undefined } };
+      const newOpts = JSON.stringify({ ...current, pageSeo });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
+      qc.setQueryData(['/api/dealers/my'], _upd);
+      qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+      toast({ title: `SEO « ${pageLabel} » enregistré ✓` });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    finally { setSaving(false); }
+  };
+
+  const cb = (len: number, max: number) => {
+    const pct = len / max;
+    return <span className={`text-[10px] tabular-nums ${pct >= 1 ? 'text-destructive' : pct >= 0.8 ? 'text-amber-500' : 'text-muted-foreground'}`}>{len}/{max}</span>;
+  };
+
+  const fallbackTitle = `${pageLabel}${dealerName ? ` — ${dealerName}` : ''}${dealerCity ? ` à ${dealerCity}` : ''}`;
+  const previewTitle  = title || fallbackTitle;
+  const previewDesc   = desc  || 'Aucune méta-description — ajoutez-en une pour améliorer le taux de clic.';
+
+  return (
+    <div className="border-t border-border/40 pt-3 mt-1">
+      <button type="button" onClick={() => setOpen(v => !v)}
+        className="flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors w-full focus:outline-none">
+        <Search className="w-3.5 h-3.5" />SEO de cette page
+        <ChevronDown className={`w-3.5 h-3.5 ml-auto transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="mt-3 space-y-3">
+          <div>
+            <div className="flex items-center justify-between mb-1"><label className="text-xs font-semibold">Titre</label>{cb(title.length, 60)}</div>
+            <input type="text" value={title} onChange={e => setTitle(e.target.value)} maxLength={60} placeholder={fallbackTitle}
+              className="w-full text-xs rounded-xl border border-border bg-background px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent" />
+          </div>
+          <div>
+            <div className="flex items-center justify-between mb-1"><label className="text-xs font-semibold">Méta-description</label>{cb(desc.length, 160)}</div>
+            <textarea value={desc} onChange={e => setDesc(e.target.value)} maxLength={160} rows={2} placeholder="Décrivez cette page en 120–160 caractères."
+              className="w-full text-xs rounded-xl border border-border bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-accent" />
+          </div>
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs font-semibold">H1 <span className="font-normal text-muted-foreground">(invisible, lu par Google)</span></label>{cb(h1.length, 70)}
+            </div>
+            <input type="text" value={h1} onChange={e => setH1(e.target.value)} maxLength={70} placeholder={fallbackTitle}
+              className="w-full text-xs rounded-xl border border-border bg-background px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent" />
+          </div>
+          <div className="rounded-xl border border-border bg-background p-3">
+            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide mb-1.5 flex items-center gap-1"><Eye className="w-3 h-3" />Aperçu Google</p>
+            <p className="text-[#1a0dab] text-sm font-medium leading-tight truncate">{previewTitle}</p>
+            <p className="text-[#006621] text-[10px]">automoto.ci › {dealerName?.toLowerCase().replace(/\s+/g, '-') ?? 'vitrine'} › {tab}</p>
+            <p className="text-xs text-gray-600 line-clamp-2 mt-0.5">{previewDesc}</p>
+          </div>
+          <button type="button" onClick={save} disabled={saving}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-accent text-accent-foreground rounded-xl hover:opacity-90 disabled:opacity-50 transition-opacity focus:outline-none">
+            {saving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
+            Enregistrer le SEO
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const TITLE_SIZES = [
   { value: 'sm',  label: 'XS',  css: '0.875rem' },
   { value: 'base',label: 'S',   css: '1rem'     },
@@ -3370,7 +3461,7 @@ const SYSTEM_PAGES: { label: string; tab: string; desc: string; editSection: Sec
   { label: 'Nos véhicules', tab: 'vehicules', desc: 'Catalogue complet avec filtres par marque et budget.', editSection: null, inlineEdit: true },
   { label: 'À propos',      tab: 'apropos',   desc: 'Présentation de votre concession.',                  editSection: null, inlineEdit: true },
   { label: 'Contact',  tab: 'contact',  desc: 'Coordonnées et formulaire de contact.',     editSection: null, inlineEdit: true },
-  { label: 'Avis',     tab: 'avis',     desc: 'Avis clients laissés sur votre vitrine.',   editSection: null                  },
+  { label: 'Avis',     tab: 'avis',     desc: 'Avis clients laissés sur votre vitrine.',   editSection: null, inlineEdit: true },
 ];
 
 function slugify(s: string) {
@@ -4690,6 +4781,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       <Loader2 className="w-3 h-3 animate-spin" />Enregistrement…
                     </p>
                   )}
+                  <PageSeoEditor dealerId={dealerId} tab="vehicules" displayOptions={dealer?.displayOptions} pageLabel="Nos véhicules" dealerName={dealer?.name} dealerCity={dealer?.city} />
                 </div>
               )}
 
@@ -5032,6 +5124,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       Enregistrer
                     </button>
                   </div>
+                  <PageSeoEditor dealerId={dealerId} tab="annonces" displayOptions={dealer?.displayOptions} pageLabel="Home" dealerName={dealer?.name} dealerCity={dealer?.city} />
                   </div>
                 </div>
               )}
@@ -5665,7 +5758,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     <input ref={bannerImageUploadRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleBannerImageUpload} />
                     <input ref={infoSubtitleIconUploadRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={handleInfoSubtitleIconUpload} />
                   </div>
-
+                  <PageSeoEditor dealerId={dealerId} tab="apropos" displayOptions={dealer?.displayOptions} pageLabel="À propos" dealerName={dealer?.name} dealerCity={dealer?.city} />
                 </div>
               )}
 
@@ -5705,6 +5798,14 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       Enregistrer
                     </button>
                   </div>
+                  <PageSeoEditor dealerId={dealerId} tab="contact" displayOptions={dealer?.displayOptions} pageLabel="Contact" dealerName={dealer?.name} dealerCity={dealer?.city} />
+                </div>
+              )}
+
+              {/* Avis inline editor — SEO only */}
+              {p.tab === 'avis' && editingSystem === 'avis' && (
+                <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4">
+                  <PageSeoEditor dealerId={dealerId} tab="avis" displayOptions={dealer?.displayOptions} pageLabel="Avis" dealerName={dealer?.name} dealerCity={dealer?.city} />
                 </div>
               )}
 
