@@ -2879,8 +2879,9 @@ export default function DealerPage() {
                         <div className="flex items-center justify-center gap-2 w-full">
                           {total > 1 && (
                             <button type="button" onClick={prev} aria-label="Localisation précédente"
-                              className="w-7 h-7 flex items-center justify-center rounded-full border border-border bg-white hover:bg-muted transition-colors flex-shrink-0">
-                              <ChevronLeft className="w-4 h-4 text-muted-foreground" />
+                              className="w-7 h-7 flex items-center justify-center rounded-full border bg-white hover:opacity-80 transition-opacity flex-shrink-0"
+                              style={brandPrimary ? { borderColor: brandPrimary, color: brandPrimary } : undefined}>
+                              <ChevronLeft className={`w-4 h-4 ${brandPrimary ? '' : 'text-muted-foreground'}`} />
                             </button>
                           )}
                           <div className="flex-1 text-center min-w-0">
@@ -2890,8 +2891,9 @@ export default function DealerPage() {
                           </div>
                           {total > 1 && (
                             <button type="button" onClick={next} aria-label="Localisation suivante"
-                              className="w-7 h-7 flex items-center justify-center rounded-full border border-border bg-white hover:bg-muted transition-colors flex-shrink-0">
-                              <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                              className="w-7 h-7 flex items-center justify-center rounded-full border bg-white hover:opacity-80 transition-opacity flex-shrink-0"
+                              style={brandPrimary ? { borderColor: brandPrimary, color: brandPrimary } : undefined}>
+                              <ChevronRight className={`w-4 h-4 ${brandPrimary ? '' : 'text-muted-foreground'}`} />
                             </button>
                           )}
                         </div>
