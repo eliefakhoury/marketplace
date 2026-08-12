@@ -380,7 +380,7 @@ function ctaHoverCls(hover?: string | null) {
   return 'hover:opacity-80 transition-opacity duration-200'; // lighten (default)
 }
 
-function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, compact, compactBannerUrl, dealerName, dealerCity }: { photos: string[]; heroText?: string | null; cta?: CtaProps; coverDisplayMode?: string; coverDarken?: number; compact?: boolean; compactBannerUrl?: string | null; dealerName?: string; dealerCity?: string }) {
+function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, compact, compactBannerUrl, dealerName, dealerCity, heroSize }: { photos: string[]; heroText?: string | null; cta?: CtaProps; coverDisplayMode?: string; coverDarken?: number; compact?: boolean; compactBannerUrl?: string | null; dealerName?: string; dealerCity?: string; heroSize?: string }) {
   const isRandom = coverDisplayMode === 'random';
   const [idx, setIdx] = useState(() => isRandom && photos.length > 1 ? Math.floor(Math.random() * photos.length) : 0);
   const [paused, setPaused] = useState(false);
@@ -409,10 +409,11 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
   const firstAlign = firstCfg?.align === 'center' ? 'text-center' : firstCfg?.align === 'right' ? 'text-right' : 'text-left';
 
   const showCta = cta?.enabled && cta.text && cta.url;
+  const fullHeightCls = heroSize === 'small' ? 'h-[14rem] sm:h-[22rem]' : heroSize === 'large' ? 'h-[32rem] sm:h-[56rem]' : 'h-[24rem] sm:h-[42rem]';
 
   if (photos.length === 0) {
     return (
-      <div className={`relative w-full bg-gradient-to-br from-slate-700 to-slate-900 flex items-center transition-all duration-500 ${compact ? 'h-[12rem] sm:h-[18rem]' : 'h-[24rem] sm:h-[42rem]'}`}>
+      <div className={`relative w-full bg-gradient-to-br from-slate-700 to-slate-900 flex items-center transition-all duration-500 ${compact ? 'h-[12rem] sm:h-[18rem]' : fullHeightCls}`}>
         {(firstCfg || showCta) && (
           <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6" style={{ textAlign: firstCfg?.align ?? 'left' }}>
             {firstCfg && (
@@ -462,7 +463,7 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
 
   return (
     <div
-      className={`relative w-full overflow-hidden group transition-all duration-500 ${compact ? 'h-[12rem] sm:h-[18rem]' : 'h-[24rem] sm:h-[42rem]'}`}
+      className={`relative w-full overflow-hidden group transition-all duration-500 ${compact ? 'h-[12rem] sm:h-[18rem]' : fullHeightCls}`}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
@@ -1183,6 +1184,7 @@ export default function DealerPage() {
           coverDarken={typeof disp.coverDarken === 'number' ? disp.coverDarken : 0}
           dealerName={d.name}
           dealerCity={d.city ?? undefined}
+          heroSize={(disp as any).coverHeroSize}
           compact={tab !== 'annonces'}
           compactBannerUrl={(() => {
             const banners = (disp.pageBanners as Record<string, string> | undefined) ?? {};

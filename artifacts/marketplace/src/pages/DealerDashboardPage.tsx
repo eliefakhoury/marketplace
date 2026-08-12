@@ -364,6 +364,11 @@ const MAX_COVERS = 5;
 // Update these two constants whenever the storefront cover height changes.
 const COVER_HEIGHT_PX = 672;   // matches sm:h-[42rem] in DealerPage CoverCarousel
 const COVER_WIDTH_PX  = 1920;  // recommended minimum width for full-bleed quality
+const HERO_SIZE_OPTIONS = [
+  { value: 'small',   label: 'Compact',     dims: '1 920 × 352 px', ratio: '5 : 1' },
+  { value: 'default', label: 'Standard',    dims: `${COVER_WIDTH_PX.toLocaleString('fr-FR')} × ${COVER_HEIGHT_PX} px`, ratio: `${Math.round(COVER_WIDTH_PX / COVER_HEIGHT_PX)} : 1` },
+  { value: 'large',   label: 'Panoramique', dims: '1 920 × 896 px', ratio: '2 : 1' },
+];
 
 function normalizeHeroCfg(p: Partial<HeroTextConfig>): HeroTextConfig {
   const baseSize = p.size !== undefined ? Number(p.size) : HERO_TEXT_DEFAULTS.size;
@@ -437,9 +442,11 @@ function CoverUploader({
   ctaSlideIndex,
   coverDisplayMode,
   coverDarken,
+  coverHeroSize,
   onActiveChange,
   onSaveDisplayMode,
   onSaveDarken,
+  onSaveHeroSize,
 }: {
   dealerId: number;
   coverPhotos?: string[];
@@ -452,9 +459,11 @@ function CoverUploader({
   ctaSlideIndex?: number;
   coverDisplayMode?: 'slider' | 'random';
   coverDarken?: number;
+  coverHeroSize?: string;
   onActiveChange?: (idx: number) => void;
   onSaveDisplayMode?: (mode: 'slider' | 'random') => Promise<void>;
   onSaveDarken?: (v: number) => Promise<void>;
+  onSaveHeroSize?: (v: string) => Promise<void>;
 }) {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -466,11 +475,13 @@ function CoverUploader({
   const [heroTexts, setHeroTexts] = useState<(HeroTextConfig | null)[]>(() => parseHeroArr(heroText));
   const [localDisplayMode, setLocalDisplayMode] = useState<'slider' | 'random'>(coverDisplayMode ?? 'slider');
   const [localDarken, setLocalDarken] = useState<number>(coverDarken ?? 0);
+  const [localHeroSize, setLocalHeroSize] = useState<string>(coverHeroSize ?? 'default');
 
   // Sync heroTexts and localDisplayMode when props change (e.g. after a save invalidates the query)
   useEffect(() => { setHeroTexts(parseHeroArr(heroText)); }, [heroText]);
   useEffect(() => { setLocalDisplayMode(coverDisplayMode ?? 'slider'); }, [coverDisplayMode]);
   useEffect(() => { setLocalDarken(coverDarken ?? 0); }, [coverDarken]);
+  useEffect(() => { setLocalHeroSize(coverHeroSize ?? 'default'); }, [coverHeroSize]);
 
   // Normalise: prefer coverPhotos array, fall back to legacy coverUrl
   const photos: string[] = (coverPhotos && coverPhotos.length > 0)
@@ -685,14 +696,26 @@ function CoverUploader({
         )}
       </div>
 
-      {/* Size guide */}
-      <div className="flex items-start gap-1.5 text-[11px] text-muted-foreground leading-snug">
-        <Info className="w-3 h-3 flex-shrink-0 mt-px" />
-        <span>
-          Dimensions recommandées&nbsp;:&nbsp;
-          <strong className="font-semibold text-foreground">{COVER_WIDTH_PX}&thinsp;×&thinsp;{COVER_HEIGHT_PX}&thinsp;px</strong>
-          &nbsp;(ratio {Math.round(COVER_WIDTH_PX / COVER_HEIGHT_PX)}&thinsp;:&thinsp;1, paysage) · JPG ou PNG · max&nbsp;10&nbsp;Mo
-        </span>
+      {/* Hero size picker + dynamic dimension guide */}
+      <div className="space-y-1.5">
+        <p className="text-xs font-medium text-muted-foreground">Hauteur du héros</p>
+        <div className="flex gap-2 flex-wrap">
+          {HERO_SIZE_OPTIONS.map(opt => (
+            <button key={opt.value} type="button"
+              onClick={async () => { setLocalHeroSize(opt.value); await onSaveHeroSize?.(opt.value); }}
+              className={`px-3 py-1.5 text-xs rounded-lg border transition-all focus:outline-none ${localHeroSize === opt.value ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+              {opt.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-start gap-1.5 text-[11px] text-muted-foreground leading-snug">
+          <Info className="w-3 h-3 flex-shrink-0 mt-px" />
+          <span>
+            Dimensions recommandées&nbsp;:&nbsp;
+            <strong className="font-semibold text-foreground">{(HERO_SIZE_OPTIONS.find(o => o.value === localHeroSize) ?? HERO_SIZE_OPTIONS[1]).dims}</strong>
+            &nbsp;(ratio&nbsp;{(HERO_SIZE_OPTIONS.find(o => o.value === localHeroSize) ?? HERO_SIZE_OPTIONS[1]).ratio}, paysage) · JPG ou PNG · max&nbsp;10&nbsp;Mo
+          </span>
+        </div>
       </div>
 
       {/* Thumbnail strip — drag to reorder */}
@@ -6344,6 +6367,7 @@ export default function DealerDashboardPage() {
                   ctaSlideIndex={(d as any)?.ctaSlideIndex ?? 0}
                   coverDisplayMode={(() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).coverDisplayMode ?? 'slider' : 'slider'; } catch { return 'slider'; } })()}
                   coverDarken={(() => { try { return d?.displayOptions ? (JSON.parse(d.displayOptions).coverDarken ?? 0) : 0; } catch { return 0; } })()}
+                  coverHeroSize={(() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).coverHeroSize ?? 'default' : 'default'; } catch { return 'default'; } })()}
                   onActiveChange={setActivePhotoIdx}
                   onSaveDisplayMode={async (mode) => {
                     const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
@@ -6353,6 +6377,13 @@ export default function DealerDashboardPage() {
                   onSaveDarken={async (v) => {
                     const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
                     await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, coverDarken: v }) }) });
+                    qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                  }}
+                  onSaveHeroSize={async (v) => {
+                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    const newOpts = JSON.stringify({ ...cur, coverHeroSize: v });
+                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
                     qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                   }}
                 />
