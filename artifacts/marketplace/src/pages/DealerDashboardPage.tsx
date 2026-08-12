@@ -7092,7 +7092,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                           </button>
                         </div>
                       </div>
-                      <PageBannerUploader dealerId={dealerId} slug={p.slug} label={p.title} displayOptions={dealer?.displayOptions} />
                       <PageBottomSectionsEditor dealerId={dealerId} pageKey={p.slug} displayOptions={dealer?.displayOptions} />
                     </SortablePageWrapper>
                   );
@@ -8197,7 +8196,6 @@ export default function DealerDashboardPage() {
                     { key: 'contact', label: 'Contact' },
                     { key: 'blog',    label: 'Blog' },
                     { key: 'guide',   label: 'Guide' },
-                    ...((customPages ?? []) as any[]).map((p: any) => ({ key: p.slug, label: p.title })),
                   ];
                   return (
                     <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
