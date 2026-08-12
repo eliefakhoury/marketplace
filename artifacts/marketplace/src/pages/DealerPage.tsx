@@ -593,7 +593,10 @@ export default function DealerPage() {
   const { data: listings, isLoading: listingsLoading, isError: listingsError } = useGetDealerListings(dealerId, { limit: 50, query: { enabled: !!dealerId } } as any);
   const { data: stats } = useGetDealerStats(dealerId, { query: { enabled: !!dealerId } });
 
-  // Listen for dashboard display-option saves (cross-iframe via BroadcastChannel)
+  // Instant preview state — applied when dashboard broadcasts displayOptions before save completes
+  const [previewDisplayOptions, setPreviewDisplayOptions] = useState<string | null>(null);
+
+  // Listen for dashboard display-option saves (cross-tab via BroadcastChannel)
   useEffect(() => {
     if (!dealerId) return;
     let ch: BroadcastChannel | null = null;
@@ -601,12 +604,21 @@ export default function DealerPage() {
       ch = new BroadcastChannel('dealer-display-options');
       ch.onmessage = (e: MessageEvent) => {
         if (e.data?.dealerId === dealerId) {
+          // Apply display options immediately if provided (instant preview before refetch)
+          if (typeof e.data.displayOptions === 'string') {
+            setPreviewDisplayOptions(e.data.displayOptions);
+          }
           qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
         }
       };
     } catch { /* BroadcastChannel not supported */ }
     return () => { try { ch?.close(); } catch {} };
   }, [dealerId, qc]);
+
+  // Clear preview override once the real refetch lands (avoids stale preview in long sessions)
+  useEffect(() => {
+    setPreviewDisplayOptions(null);
+  }, [(d as any)?.displayOptions]);
   const { data: customPages = [] } = useQuery<any[]>({
     queryKey: ['dealerCustomPages', dealerId],
     queryFn: () => customFetch<any[]>(`/api/dealers/${dealerId}/pages`),
@@ -724,10 +736,11 @@ export default function DealerPage() {
   const reviewCount = (d.reviewCount as number) ?? (reviewsData as any)?.reviewCount ?? 0;
   const avgRating   = d.avgRating != null ? Number(d.avgRating) : null;
 
-  // Parse display options (default all visible)
+  // Parse display options — use previewDisplayOptions (from BroadcastChannel) if available for instant preview
   const disp = (() => {
     const def = { showDescription: true, showPhone: true, showEmail: true, showAddress: true, showOpeningHours: true, showLicense: false, listingsLayout: '4' as string };
-    try { return (d as any).displayOptions ? { ...def, ...JSON.parse((d as any).displayOptions) } : def; } catch { return def; }
+    const rawOpts = previewDisplayOptions ?? (d as any).displayOptions;
+    try { return rawOpts ? { ...def, ...JSON.parse(rawOpts) } : def; } catch { return def; }
   })();
 
   // Build tab list, honouring the drag order saved in the dashboard
@@ -1332,7 +1345,7 @@ export default function DealerPage() {
       {(disp.h2Color || disp.h2Size || disp.h2Bold != null || disp.h2Italic || disp.h2Caps || disp.h2Align ||
         disp.h3Color || disp.h3Size || disp.h3Bold != null || disp.h3Italic || disp.h3Caps || disp.h3Align ||
         disp.h4Color || disp.h4Size || disp.h4Bold != null || disp.h4Italic || disp.h4Caps || disp.h4Align ||
-        disp.globalTitleColor || disp.globalTextColor || disp.globalTitleSize || disp.globalTextSize ||
+        disp.globalFontFamily || disp.globalTitleColor || disp.globalTextColor || disp.globalTitleSize || disp.globalTextSize ||
         disp.textBold || disp.textItalic) && (() => {
         const tsMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
         const txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
@@ -1359,7 +1372,9 @@ export default function DealerPage() {
         const tfi  = disp.textItalic ? 'italic' : '';
         return (
           <style dangerouslySetInnerHTML={{ __html: `
+            ${disp.globalFontFamily ? `@import url('https://fonts.googleapis.com/css2?family=${encodeURIComponent(disp.globalFontFamily as string).replace(/%20/g,'+')}:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');` : ''}
             /* specificity 0,1,1 — beats Tailwind (0,1,0), loses to inline styles */
+            ${disp.globalFontFamily ? `[data-dealer-content],[data-dealer-content] * { font-family:'${disp.globalFontFamily}',system-ui,sans-serif; }` : ''}
             [data-dealer-content] h1,[data-dealer-content] h2 {
               ${h2c ? `color:${h2c};` : ''}
               ${h2s && tsMap[h2s] ? `font-size:${tsMap[h2s]};` : ''}

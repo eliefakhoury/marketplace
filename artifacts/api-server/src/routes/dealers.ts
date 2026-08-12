@@ -400,6 +400,21 @@ router.patch("/dealers/my/pages/:pageId", requireAuth, async (req, res): Promise
   if (req.body.content !== undefined) set.content = req.body.content ? String(req.body.content) : null;
   if (req.body.slug !== undefined) set.slug = String(req.body.slug);
   if (req.body.sortOrder !== undefined) set.sortOrder = Number(req.body.sortOrder);
+  // If slug changed, migrate the banner URL stored in dealer displayOptions.pageBanners
+  if (set.slug && set.slug !== existing.slug && dealer.displayOptions) {
+    try {
+      const dispOpts = JSON.parse(dealer.displayOptions);
+      if (dispOpts.pageBanners?.[existing.slug]) {
+        const bannerUrl = dispOpts.pageBanners[existing.slug];
+        delete dispOpts.pageBanners[existing.slug];
+        dispOpts.pageBanners[set.slug] = bannerUrl;
+        await db.update(dealersTable)
+          .set({ displayOptions: JSON.stringify(dispOpts) })
+          .where(eq(dealersTable.id, dealer.id));
+      }
+    } catch { /* non-fatal — banner continues to work via fallback */ }
+  }
+
   const [updated] = await db.update(dealerCustomPagesTable).set(set)
     .where(eq(dealerCustomPagesTable.id, pageId)).returning();
   res.json(updated);

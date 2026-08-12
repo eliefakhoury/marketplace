@@ -232,10 +232,10 @@ function BrandLogoCarouselManager({
 
   const saveOpts = async (patch: Record<string, unknown>) => {
     const next = JSON.stringify({ ...parsed, ...patch });
+    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: next }); } catch {}
     await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: next }) });
     await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
     await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
-    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId }); } catch {}
   };
 
   const handleFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1412,10 +1412,11 @@ function CtaEditor({
       });
       // Save ctaSize + ctaHover into displayOptions (no DB column needed)
       const prevDisp = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...prevDisp, ctaSize: size, ctaHover: hoverEffect }) }) });
+      const newCtaDisp = JSON.stringify({ ...prevDisp, ctaSize: size, ctaHover: hoverEffect });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newCtaDisp }); } catch {}
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newCtaDisp }) });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId }); } catch {}
       toast({ title: 'Bouton mis à jour ✓' });
     } catch {
       toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' });
@@ -1982,6 +1983,7 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
   const save = async (patch: Partial<Record<string, string>>, showToast = false) => {
     try {
       const newOpts = JSON.stringify({ ...parsed, ...patch });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       await customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
         body: JSON.stringify({ displayOptions: newOpts }),
@@ -1992,7 +1994,6 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       if (showToast) toast({ title: 'Icônes enregistrées ✓' });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId }); } catch {}
     } catch (err) {
       console.error('[IconStyleSection] save failed:', err);
       toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' });
@@ -2882,6 +2883,18 @@ const TEXT_SIZES = [
   { value: 'lg',  label: 'L',  css: '1.125rem' },
 ] as const;
 
+const FONT_FAMILIES = [
+  { value: '', label: 'Défaut' },
+  { value: 'Inter', label: 'Inter' },
+  { value: 'Roboto', label: 'Roboto' },
+  { value: 'Poppins', label: 'Poppins' },
+  { value: 'Montserrat', label: 'Montserrat' },
+  { value: 'DM Sans', label: 'DM Sans' },
+  { value: 'Lato', label: 'Lato' },
+  { value: 'Playfair Display', label: 'Playfair Display' },
+  { value: 'Merriweather', label: 'Merriweather' },
+] as const;
+
 function TypographySection({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
   const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
   // Per-heading keys; fall back to old globalTitleColor/globalTitleSize for existing dealers
@@ -2900,6 +2913,7 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
   const [h4Bold,   setH4Bold]   = useState<boolean>(parsed.h4Bold   ?? true);
   const [h4Italic, setH4Italic] = useState<boolean>(parsed.h4Italic ?? false);
   const [h4Caps,   setH4Caps]   = useState<boolean>(parsed.h4Caps   ?? false);
+  const [globalFontFamily, setGlobalFontFamily] = useState<string>(parsed.globalFontFamily ?? '');
   const [h2Align,  setH2Align]  = useState<string>(parsed.h2Align  ?? 'center');
   const [h3Align,  setH3Align]  = useState<string>(parsed.h3Align  ?? 'left');
   const [h4Align,  setH4Align]  = useState<string>(parsed.h4Align  ?? 'left');
@@ -2935,6 +2949,7 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
     setTextSize(p.globalTextSize   ?? '');
     setTextBold(p.textBold   ?? false);
     setTextItalic(p.textItalic ?? false);
+    setGlobalFontFamily(p.globalFontFamily ?? '');
   }, [displayOptions]);
 
   const handleSave = async () => {
@@ -2968,6 +2983,7 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         globalTextColor: textColor || undefined,
         globalTextSize:  textSize  || undefined,
         textBold, textItalic,
+        globalFontFamily: globalFontFamily || undefined,
         // legacy keys cleared — per-heading keys take over
         globalTitleColor: undefined,
         globalTitleSize:  undefined,
@@ -2983,6 +2999,8 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         descriptionTitleSize: '',
         descriptionBold: undefined, descriptionItalic: undefined,
       });
+      // Instant preview — broadcast before network round-trip so the storefront tab updates immediately
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       // Save dealer displayOptions
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
@@ -3014,7 +3032,6 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
       } catch { /* non-fatal — CSS injection already overrides per-card sizes */ }
 
       toast({ title: 'Typographie enregistrée ✓' });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId }); } catch {}
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     finally { setSaving(false); }
   };
@@ -3123,6 +3140,19 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         </div>
       </div>
 
+      {/* Global font family */}
+      <div>
+        <p className="text-sm font-semibold mb-2">Police de caractères</p>
+        <div className="flex gap-1.5 flex-wrap">
+          {FONT_FAMILIES.map(f => (
+            <button key={f.value} type="button" onClick={() => setGlobalFontFamily(f.value)}
+              className={`px-2.5 py-1 text-xs rounded-lg border transition-all focus:outline-none ${globalFontFamily === f.value ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Live preview */}
       <div className="p-4 rounded-xl border border-border/50 bg-muted/20 space-y-1">
         {headings.map(h => (
@@ -3134,6 +3164,7 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
               fontStyle: h.italic ? 'italic' : 'normal',
               textTransform: h.caps ? 'uppercase' : 'none',
               textAlign: h.align as React.CSSProperties['textAlign'],
+              fontFamily: globalFontFamily ? `'${globalFontFamily}', system-ui, sans-serif` : undefined,
             }}
             className="leading-snug">
             {h.level} — Titre de section
@@ -3144,6 +3175,7 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
             fontSize: TEXT_SIZES.find(s => s.value === textSize)?.css,
             fontWeight: textBold ? 'bold' : 'normal',
             fontStyle: textItalic ? 'italic' : 'normal',
+            fontFamily: globalFontFamily ? `'${globalFontFamily}', system-ui, sans-serif` : undefined,
           }}
           className="text-sm leading-relaxed pt-1">
           Voici un exemple de texte de paragraphe pour prévisualiser votre typographie globale.
@@ -3199,13 +3231,14 @@ function SocialLinksEditor({ dealerId, displayOptions }: { dealerId: number; dis
     try {
       const current = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
       const socialLinks = Object.fromEntries(Object.entries(links).filter(([, v]) => v.trim()));
+      const newSocialDisp = JSON.stringify({ ...current, socialLinks });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newSocialDisp }); } catch {}
       await customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ displayOptions: JSON.stringify({ ...current, socialLinks }) }),
+        body: JSON.stringify({ displayOptions: newSocialDisp }),
       });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId }); } catch {}
       toast({ title: 'Réseaux sociaux enregistrés ✓' });
     } catch { toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' }); }
     finally { setSaving(false); }
@@ -3647,7 +3680,14 @@ function InfoPageBlockEditor({
         </div>
         <div>
           <p className="text-xs text-muted-foreground mb-1">Titre de la page <span className="text-destructive font-medium">*</span> <span className="opacity-60">(balise &lt;title&gt;)</span></p>
-          <Input value={title} onChange={e => setTitle(e.target.value)} autoFocus autoCapitalize="sentences" className={`text-sm bg-background ${!title.trim() ? 'ring-2 ring-destructive/40 border-destructive/40' : ''}`} placeholder="Ex : Nos services de révision auto" />
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H1</span>
+            <button type="button" title="Gras" onClick={() => setTitleBold(v => !v)}
+              className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${titleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+            <button type="button" title="Majuscules" onClick={() => setTitleCaps(v => !v)}
+              className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+            <Input value={title} onChange={e => setTitle(e.target.value)} autoFocus autoCapitalize="sentences" className={`text-sm bg-background flex-1 ${!title.trim() ? 'ring-2 ring-destructive/40 border-destructive/40' : ''}`} placeholder="Ex : Nos services de révision auto" />
+          </div>
           {!title.trim() && <p className="text-[11px] text-destructive mt-1">Requis — sans titre la page ne peut pas être enregistrée.</p>}
         </div>
         <div>
@@ -6153,7 +6193,7 @@ export default function DealerDashboardPage() {
     const updated = await update.mutateAsync({ dealerId, data: { [field]: value || null } });
     qc.setQueryData(['/api/dealers/my'], updated);
     qc.setQueryData([`/api/dealers/${dealerId}`], updated);
-    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId }); } catch {}
+    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: (updated as any)?.displayOptions ?? null }); } catch {}
     toast({ title: 'Profil mis à jour ✓' });
   };
 
@@ -6512,7 +6552,6 @@ export default function DealerDashboardPage() {
                     const saveTs = async (patch: Record<string, unknown>) => {
                       const prev = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
                       await save('displayOptions', JSON.stringify({ ...prev, taglineStyle: { ...ts, ...patch } }));
-                      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId }); } catch {}
                     };
                     const preview: React.CSSProperties = {
                       color:      ts.color      || undefined,
