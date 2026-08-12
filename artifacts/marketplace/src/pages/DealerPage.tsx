@@ -521,10 +521,10 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
               );
               return (
                 <a href={cta!.url!} target={tgt} rel={rel}
-                  className={`inline-flex items-center gap-1.5 font-semibold ${hov} ${sz}`}
+                  className={`inline-flex items-center gap-1 font-semibold ${hov} ${sz}`}
                   style={{ backgroundColor: col, borderRadius: ctaRadius(cta!.shape), marginTop: mt, color: cta!.textColor ?? '#ffffff' }}>
                   {cta!.text}
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <ChevronRight className="w-3.5 h-3.5" />
                 </a>
               );
             })()}
@@ -597,10 +597,10 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
               );
               return (
                 <a href={cta!.url!} target={tgt} rel={rel}
-                  className={`pointer-events-auto inline-flex items-center gap-1.5 font-semibold ${hov} ${sz}`}
+                  className={`pointer-events-auto inline-flex items-center gap-1 font-semibold ${hov} ${sz}`}
                   style={{ backgroundColor: col, borderRadius: ctaRadius(cta!.shape), marginTop: mt, color: cta!.textColor ?? '#ffffff' }}>
                   {cta!.text}
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <ChevronRight className="w-3.5 h-3.5" />
                 </a>
               );
             })()}

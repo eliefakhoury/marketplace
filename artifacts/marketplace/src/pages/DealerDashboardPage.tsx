@@ -1690,9 +1690,9 @@ function CtaEditor({
                     <span className="w-4 h-4 rounded-full border border-current inline-flex items-center justify-center text-[10px]">↗</span>
                   </span>
                 ) : (
-                  <span style={{ backgroundColor: color, borderRadius: previewRadius, color: textColor }} className={`${szCls} font-semibold inline-flex items-center gap-1.5`}>
+                  <span style={{ backgroundColor: color, borderRadius: previewRadius, color: textColor }} className={`${szCls} font-semibold inline-flex items-center gap-1`}>
                     {text}
-                    <ExternalLink className="w-3.5 h-3.5" />
+                    <ChevronRight className="w-3.5 h-3.5" />
                   </span>
                 )}
               </div>
@@ -1716,14 +1716,33 @@ function CtaEditor({
 // ── Hero Text Editor ──────────────────────────────────────────────────────────
 
 const HERO_FONTS = [
-  { label: 'Inter',            value: 'Inter',            google: false },
-  { label: 'Georgia',          value: 'Georgia',          google: false },
-  { label: 'Playfair Display', value: 'Playfair Display', google: true  },
-  { label: 'Montserrat',       value: 'Montserrat',       google: true  },
-  { label: 'Raleway',          value: 'Raleway',          google: true  },
-  { label: 'Oswald',           value: 'Oswald',           google: true  },
-  { label: 'Bebas Neue',       value: 'Bebas Neue',       google: true  },
-  { label: 'Dancing Script',   value: 'Dancing Script',   google: true  },
+  // System
+  { label: 'Inter',               value: 'Inter',               google: false },
+  { label: 'Georgia',             value: 'Georgia',             google: false },
+  // Modern sans-serif
+  { label: 'Poppins',             value: 'Poppins',             google: true  },
+  { label: 'Montserrat',          value: 'Montserrat',          google: true  },
+  { label: 'DM Sans',             value: 'DM Sans',             google: true  },
+  { label: 'Plus Jakarta Sans',   value: 'Plus Jakarta Sans',   google: true  },
+  { label: 'Space Grotesk',       value: 'Space Grotesk',       google: true  },
+  { label: 'Nunito',              value: 'Nunito',              google: true  },
+  { label: 'Raleway',             value: 'Raleway',             google: true  },
+  { label: 'Josefin Sans',        value: 'Josefin Sans',        google: true  },
+  // Display / bold
+  { label: 'Bebas Neue',          value: 'Bebas Neue',          google: true  },
+  { label: 'Oswald',              value: 'Oswald',              google: true  },
+  { label: 'Anton',               value: 'Anton',               google: true  },
+  { label: 'Syne',                value: 'Syne',                google: true  },
+  { label: 'Barlow Condensed',    value: 'Barlow Condensed',    google: true  },
+  // Serif
+  { label: 'Playfair Display',    value: 'Playfair Display',    google: true  },
+  { label: 'Cormorant Garamond',  value: 'Cormorant Garamond',  google: true  },
+  { label: 'Lora',                value: 'Lora',                google: true  },
+  { label: 'DM Serif Display',    value: 'DM Serif Display',    google: true  },
+  // Script / decorative
+  { label: 'Dancing Script',      value: 'Dancing Script',      google: true  },
+  { label: 'Pacifico',            value: 'Pacifico',            google: true  },
+  { label: 'Great Vibes',         value: 'Great Vibes',         google: true  },
 ];
 
 const HERO_SIZES = [20, 28, 36, 48, 60, 72, 96];
