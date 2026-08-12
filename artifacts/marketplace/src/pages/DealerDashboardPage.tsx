@@ -6112,7 +6112,6 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     <input ref={bannerImageUploadRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleBannerImageUpload} />
                     <input ref={infoSubtitleIconUploadRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={handleInfoSubtitleIconUpload} />
                   </div>
-                <PageBannerUploader dealerId={dealerId} slug="apropos" label="À propos" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
 
@@ -6152,16 +6151,9 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       Enregistrer
                     </button>
                   </div>
-                <PageBannerUploader dealerId={dealerId} slug="contact" label="Contact" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
 
-              {/* Avis inline editor — banner only */}
-              {p.tab === 'avis' && editingSystem === 'avis' && (
-                <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4">
-                  <PageBannerUploader dealerId={dealerId} slug="avis" label="Avis clients" displayOptions={dealer?.displayOptions} />
-                </div>
-              )}
 
               {/* ── Blog inline editor ── */}
               {p.tab === 'blog' && editingSystem === 'blog' && (
