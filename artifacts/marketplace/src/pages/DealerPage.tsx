@@ -2773,10 +2773,35 @@ export default function DealerPage() {
 
         const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
 
+        // Most-recent post across both types drives the hero image
+        const allSorted = [...recentBlogs.map(p => ({ ...p, _type: 'blog' as const })), ...recentGuides.map(p => ({ ...p, _type: 'guide' as const }))]
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        const hero = allSorted[0];
+
         return (
           <div className="w-full bg-muted/30 border-t border-border/40 py-10">
             <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
               <div className="bg-card border border-border rounded-3xl overflow-hidden shadow-sm">
+
+                {/* Hero image — most recent post */}
+                {hero?.coverImage && (
+                  <button
+                    type="button"
+                    onClick={() => { setTab(hero._type === 'blog' ? 'blog' : 'guide'); setSelectedPostId(hero.id); }}
+                    className="group relative w-full block focus:outline-none"
+                  >
+                    <img src={hero.coverImage} alt="" className="w-full h-56 sm:h-72 object-cover" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+                    <div className="absolute bottom-0 left-0 right-0 px-6 py-5">
+                      <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full mb-2 ${hero._type === 'blog' ? 'bg-accent text-accent-foreground' : 'bg-white/20 text-white backdrop-blur-sm'}`}>
+                        {hero._type === 'blog' ? <FileText className="w-2.5 h-2.5" /> : <BookOpen className="w-2.5 h-2.5" />}
+                        {hero._type === 'blog' ? 'Article' : 'Guide'}
+                      </span>
+                      <p className="text-white font-bold text-lg sm:text-xl leading-snug line-clamp-2 group-hover:underline">{hero.title}</p>
+                      {hero.intro && <p className="text-white/70 text-sm mt-1 line-clamp-1">{hero.intro}</p>}
+                    </div>
+                  </button>
+                )}
 
                 {/* Blog section */}
                 {recentBlogs.length > 0 && (
