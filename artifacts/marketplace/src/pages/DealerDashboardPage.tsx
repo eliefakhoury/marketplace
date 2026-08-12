@@ -4425,6 +4425,33 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   const descTitleIconUploadRef = useRef<HTMLInputElement>(null);
   const descSubtitleIconUploadRef = useRef<HTMLInputElement>(null);
   const [savingAbout, setSavingAbout] = useState(false);
+
+  // ── Avis inline editor ──
+  const [reviewsPageTitle,     setReviewsPageTitle]     = useState<string>(currentDispOpts.reviewsPageTitle     ?? '');
+  const [reviewsTitleBold,     setReviewsTitleBold]     = useState<boolean>(currentDispOpts.reviewsTitleBold     ?? true);
+  const [reviewsTitleCaps,     setReviewsTitleCaps]     = useState<boolean>(currentDispOpts.reviewsTitleCaps     ?? false);
+  const [reviewsTitleSize,     setReviewsTitleSize]     = useState<string>(currentDispOpts.reviewsTitleSize      ?? '');
+  const [reviewsTitleFont,     setReviewsTitleFont]     = useState<string>(currentDispOpts.reviewsTitleFont      ?? '');
+  const [reviewsFormTitle,     setReviewsFormTitle]     = useState<string>(currentDispOpts.reviewsFormTitle      ?? '');
+  const [reviewsFormTitleBold, setReviewsFormTitleBold] = useState<boolean>(currentDispOpts.reviewsFormTitleBold ?? true);
+  const [reviewsFormTitleCaps, setReviewsFormTitleCaps] = useState<boolean>(currentDispOpts.reviewsFormTitleCaps ?? false);
+  const [savingAvis, setSavingAvis] = useState(false);
+  const saveAvisTypography = async () => {
+    setSavingAvis(true);
+    try {
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), reviewsPageTitle: reviewsPageTitle.trim(), reviewsTitleBold, reviewsTitleCaps, reviewsTitleSize, reviewsTitleFont, reviewsFormTitle: reviewsFormTitle.trim(), reviewsFormTitleBold, reviewsFormTitleCaps });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
+      qc.setQueryData(['/api/dealers/my'], _upd);
+      qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+      toast({ title: 'Avis enregistré ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingAvis(false);
+  };
+
   const DESCRIPTION_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
@@ -6227,7 +6254,57 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
 
               {/* Avis inline editor */}
               {p.tab === 'avis' && editingSystem === 'avis' && (
-                <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4">
+                <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-4">
+                  {/* H2 — page title */}
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
+                      <button type="button" title="Gras" onClick={() => setReviewsTitleBold(v => !v)}
+                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${reviewsTitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                      <button type="button" title="Majuscules" onClick={() => setReviewsTitleCaps(v => !v)}
+                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${reviewsTitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                      <input type="text" value={reviewsPageTitle} onChange={e => setReviewsPageTitle(e.target.value)}
+                        autoCapitalize="sentences" spellCheck={true} autoCorrect="on"
+                        placeholder="Titre de la page (ex : Avis clients)"
+                        className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-accent/40" />
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap pl-9">
+                      <span className="text-xs text-muted-foreground w-10 shrink-0">Taille</span>
+                      {DESCRIPTION_SIZES.map(opt => (
+                        <button key={opt.value} type="button" onClick={() => setReviewsTitleSize(opt.value)}
+                          className={`${opt.value === '' ? 'px-2' : 'w-7'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${reviewsTitleSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                          {opt.label}
+                        </button>
+                      ))}
+                      <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
+                      <select value={reviewsTitleFont} onChange={e => setReviewsTitleFont(e.target.value)}
+                        className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                        <option value="">Défaut</option>
+                        <option value="serif">Serif</option>
+                        <option value="monospace">Mono</option>
+                        <option value="cursive">Déco</option>
+                      </select>
+                    </div>
+                  </div>
+                  {/* H3 — form section title */}
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                    <button type="button" title="Gras" onClick={() => setReviewsFormTitleBold(v => !v)}
+                      className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${reviewsFormTitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                    <button type="button" title="Majuscules" onClick={() => setReviewsFormTitleCaps(v => !v)}
+                      className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${reviewsFormTitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                    <input type="text" value={reviewsFormTitle} onChange={e => setReviewsFormTitle(e.target.value)}
+                      autoCapitalize="sentences" spellCheck={true} autoCorrect="on"
+                      placeholder="Titre formulaire (ex : Laisser un avis)"
+                      className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" />
+                  </div>
+                  <div className="flex items-center gap-2 pt-1 border-t border-border/40">
+                    <button type="button" disabled={savingAvis} onClick={saveAvisTypography}
+                      className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                      {savingAvis ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                      Enregistrer
+                    </button>
+                  </div>
                   <PageBottomSectionsEditor dealerId={dealerId} pageKey="avis" displayOptions={dealer?.displayOptions} />
                 </div>
               )}

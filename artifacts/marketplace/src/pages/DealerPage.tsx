@@ -2251,13 +2251,20 @@ export default function DealerPage() {
         {/* ── AVIS ── */}
         {tab === 'avis' && (
           <div className="space-y-6">
-            {(_tabSeo.h1 || TABS.find(t => t.id === 'avis')?.label) && (
-              <h2 className={`text-2xl font-bold ${h2AlignCls}`}>{_tabSeo.h1 || TABS.find(t => t.id === 'avis')?.label}</h2>
+            {((disp as any).reviewsPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'avis')?.label) && (
+              <h2
+                className={`${(disp as any).reviewsTitleSize ? `text-${(disp as any).reviewsTitleSize}` : 'text-2xl'} ${(disp as any).reviewsTitleBold !== false ? 'font-bold' : 'font-normal'} ${(disp as any).reviewsTitleCaps ? 'uppercase tracking-wide' : ''} ${h2AlignCls}`}
+                style={{ fontFamily: (disp as any).reviewsTitleFont || undefined }}
+              >
+                {(disp as any).reviewsPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'avis')?.label}
+              </h2>
             )}
             {/* Submit form */}
             {user ? (
               <div className="bg-card border border-border rounded-2xl p-5">
-                <h3 className="font-semibold text-sm mb-3">Laisser un avis</h3>
+                <h3 className={`text-sm mb-3 ${(disp as any).reviewsFormTitleBold !== false ? 'font-semibold' : 'font-normal'} ${(disp as any).reviewsFormTitleCaps ? 'uppercase tracking-wide' : ''}`}>
+                  {(disp as any).reviewsFormTitle || 'Laisser un avis'}
+                </h3>
                 <div className="flex items-center gap-1 mb-3">
                   {[1,2,3,4,5].map(i => (
                     <button
