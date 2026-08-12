@@ -2575,6 +2575,12 @@ export default function DealerPage() {
                         </button>
                       </li>
                     ))}
+                    <li>
+                      <button type="button" onClick={() => setTab('blog')} className="hover:opacity-100 transition-opacity opacity-80" style={ftStyle}>Blog</button>
+                    </li>
+                    <li>
+                      <button type="button" onClick={() => setTab('guide')} className="hover:opacity-100 transition-opacity opacity-80" style={ftStyle}>Guide</button>
+                    </li>
                   </ul>
                 </div>
 
@@ -2627,43 +2633,31 @@ export default function DealerPage() {
                   })()}
                 </div>
               </div>
-            </div>
 
-            {/* Footer link columns — built-in Pages + dealer custom columns */}
+            {/* Custom footer link columns */}
             {(() => {
               type FtLink = { id: string; label: string; url: string };
               type FtSect = { id: string; title: string; links: FtLink[] };
               const raw = (disp as any).footerSections;
-              const customSections: FtSect[] = Array.isArray(raw)
-                ? raw.filter(
-                    (s: unknown): s is FtSect =>
-                      s !== null && typeof s === 'object' && typeof (s as any).title === 'string' && Array.isArray((s as any).links)
-                  )
-                : [];
-              const allColumns: Array<{ id: string; title: string; links: Array<{ id: string; label: string; url: string; external?: boolean }> }> = [
-                {
-                  id: '__pages',
-                  title: 'Pages',
-                  links: [
-                    { id: '__blog',  label: 'Blog',  url: '?tab=blog' },
-                    { id: '__guide', label: 'Guide', url: '?tab=guide' },
-                  ],
-                },
-                ...customSections.map(s => ({ ...s, links: s.links.map(l => ({ ...l, external: l.url?.startsWith('http') })) })),
-              ];
+              if (!Array.isArray(raw) || raw.length === 0) return null;
+              const sections: FtSect[] = raw.filter(
+                (s: unknown): s is FtSect =>
+                  s !== null && typeof s === 'object' && typeof (s as any).title === 'string' && Array.isArray((s as any).links)
+              );
+              if (!sections.length) return null;
               return (
                 <div className="mt-10 pt-8 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-                  {allColumns.map(col => (
-                    <div key={col.id} className="space-y-3">
+                  {sections.map(section => (
+                    <div key={section.id} className="space-y-3">
                       <p className="text-xs font-semibold uppercase tracking-widest" style={{ ...ftStyle, opacity: 0.5 }}>
-                        {col.title}
+                        {section.title}
                       </p>
                       <ul className="space-y-2">
-                        {col.links.filter(l => l.label?.trim()).map(link => (
+                        {section.links.filter(l => l.label?.trim()).map(link => (
                           <li key={link.id}>
                             <a
                               href={link.url || '#'}
-                              target={(link as any).external ? '_blank' : undefined}
+                              target={link.url?.startsWith('http') ? '_blank' : undefined}
                               rel="noopener noreferrer"
                               className="hover:opacity-100 transition-opacity opacity-80"
                               style={ftStyle}
@@ -2678,6 +2672,7 @@ export default function DealerPage() {
                 </div>
               );
             })()}
+            </div>
 
             {/* Bottom bar */}
             <div style={{ backgroundColor: 'rgba(0,0,0,0.25)' }} className="px-6 py-4">
