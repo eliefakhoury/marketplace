@@ -4228,6 +4228,62 @@ type Post          = { id: string; title: string; coverImage: string; intro: str
 type FooterLink    = { id: string; label: string; url: string };
 type FooterSection = { id: string; title: string; links: FooterLink[] };
 
+// ── Self-contained page banner uploader — used inline in every page panel ────
+function PageBannerUploader({ dealerId, slug, label, displayOptions }: {
+  dealerId: number; slug: string; label: string; displayOptions?: string | null;
+}) {
+  const qc = useQueryClient();
+  const [uploading, setUploading] = React.useState(false);
+  const bannerUrl: string | null = (() => {
+    try { const d = JSON.parse(displayOptions ?? '{}'); return (d.pageBanners as Record<string, string>)?.[slug] ?? null; } catch { return null; }
+  })();
+  const saveBanner = async (url: string | null) => {
+    try {
+      const cur = (() => { try { return JSON.parse(displayOptions ?? '{}'); } catch { return {}; } })();
+      const pageBanners = { ...(cur.pageBanners ?? {}), [slug]: url };
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, pageBanners }) }) });
+      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+    } catch { /* non-critical */ }
+  };
+  return (
+    <div className="border-t border-border/40 pt-3 mt-1">
+      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Bannière de page</p>
+      {bannerUrl ? (
+        <div className="relative rounded-xl overflow-hidden border border-border group h-20">
+          <img src={bannerUrl} alt={label} className="w-full h-full object-cover" />
+          <button type="button" onClick={() => saveBanner(null)}
+            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 text-white text-xs flex items-center justify-center hover:bg-red-600 transition-colors opacity-0 group-hover:opacity-100">×</button>
+          <label className="absolute bottom-1.5 right-8 flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/60 text-white text-[10px] cursor-pointer hover:bg-black/80 transition-colors opacity-0 group-hover:opacity-100">
+            <Camera className="w-3 h-3" />Remplacer
+            <input type="file" accept="image/*" className="hidden" onChange={async (e) => {
+              const file = e.target.files?.[0]; if (!file) return;
+              setUploading(true);
+              try { const token = localStorage.getItem('automoto_token'); await saveBanner(await uploadImage(file, token)); }
+              finally { setUploading(false); e.target.value = ''; }
+            }} />
+          </label>
+          {uploading && <div className="absolute inset-0 bg-black/40 flex items-center justify-center"><Loader2 className="w-5 h-5 text-white animate-spin" /></div>}
+        </div>
+      ) : uploading ? (
+        <div className="flex items-center justify-center gap-2 h-20 rounded-xl border-2 border-dashed border-accent/50 bg-accent/5 text-accent">
+          <Loader2 className="w-4 h-4 animate-spin" /><span className="text-xs font-medium">Téléchargement…</span>
+        </div>
+      ) : (
+        <label className="flex items-center justify-center gap-2 h-20 rounded-xl border-2 border-dashed border-border hover:border-accent cursor-pointer transition-colors text-muted-foreground hover:text-accent">
+          <Camera className="w-4 h-4" />
+          <span className="text-xs font-medium">Ajouter une bannière — {label}</span>
+          <input type="file" accept="image/*" className="hidden" onChange={async (e) => {
+            const file = e.target.files?.[0]; if (!file) return;
+            setUploading(true);
+            try { const token = localStorage.getItem('automoto_token'); await saveBanner(await uploadImage(file, token)); }
+            finally { setUploading(false); e.target.value = ''; }
+          }} />
+        </label>
+      )}
+    </div>
+  );
+}
+
 function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; dealer: any; onNavigate: (s: Section) => void }) {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -6051,6 +6107,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     <input ref={infoSubtitleIconUploadRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={handleInfoSubtitleIconUpload} />
                   </div>
                   <PageSeoEditor dealerId={dealerId} tab="apropos" displayOptions={dealer?.displayOptions} pageLabel="À propos" dealerName={dealer?.name} dealerCity={dealer?.city} />
+                <PageBannerUploader dealerId={dealerId} slug="apropos" label="À propos" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
 
@@ -6091,6 +6148,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     </button>
                   </div>
                   <PageSeoEditor dealerId={dealerId} tab="contact" displayOptions={dealer?.displayOptions} pageLabel="Contact" dealerName={dealer?.name} dealerCity={dealer?.city} />
+                <PageBannerUploader dealerId={dealerId} slug="contact" label="Contact" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
 
@@ -6098,6 +6156,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
               {p.tab === 'avis' && editingSystem === 'avis' && (
                 <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4">
                   <PageSeoEditor dealerId={dealerId} tab="avis" displayOptions={dealer?.displayOptions} pageLabel="Avis" dealerName={dealer?.name} dealerCity={dealer?.city} />
+                <PageBannerUploader dealerId={dealerId} slug="avis" label="Avis clients" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
 
@@ -6373,6 +6432,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       ))}
                     </div>
                   ) : null}
+                  <PageBannerUploader dealerId={dealerId} slug="blog" label="Blog" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
 
@@ -6648,6 +6708,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                       ))}
                     </div>
                   ) : null}
+                  <PageBannerUploader dealerId={dealerId} slug="guide" label="Guide" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
 
@@ -6809,6 +6870,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                           </button>
                         </div>
                       </div>
+                      <PageBannerUploader dealerId={dealerId} slug={p.slug} label={p.title} displayOptions={dealer?.displayOptions} />
                     </SortablePageWrapper>
                   );
                 })}
