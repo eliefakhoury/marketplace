@@ -2789,6 +2789,106 @@ function SeoSection({ dealerId, displayOptions, dealerName, dealerCity }: { deal
   );
 }
 
+// ── Textarea with inline hyperlink toolbar ──
+function LinkedTextarea({ value, onChange, placeholder, rows, className, textareaClassName, autoCapitalize }: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  rows?: number;
+  className?: string;
+  textareaClassName?: string;
+  autoCapitalize?: string;
+}) {
+  const taRef = React.useRef<HTMLTextAreaElement>(null);
+  const urlRef = React.useRef<HTMLInputElement>(null);
+  const [popup, setPopup] = React.useState(false);
+  const [url, setUrl] = React.useState('');
+  const [noSel, setNoSel] = React.useState(false);
+  const saved = React.useRef({ start: 0, end: 0, text: '' });
+
+  const openLink = () => {
+    const ta = taRef.current;
+    if (!ta) return;
+    const start = ta.selectionStart ?? 0;
+    const end   = ta.selectionEnd   ?? 0;
+    const text  = value.slice(start, end).trim();
+    if (!text) { setNoSel(true); setTimeout(() => setNoSel(false), 2000); return; }
+    saved.current = { start, end, text };
+    setUrl(''); setPopup(true);
+    setTimeout(() => urlRef.current?.focus(), 30);
+  };
+
+  const apply = () => {
+    if (!url.trim()) { setPopup(false); return; }
+    const { start, end, text } = saved.current;
+    const link = `[${text}](${url.trim()})`;
+    onChange(value.slice(0, start) + link + value.slice(end));
+    setPopup(false); setUrl('');
+  };
+
+  const PAGES = [
+    { label: 'Accueil', url: '/' },
+    { label: 'Véhicules', url: '#vehicles' },
+    { label: 'Blog', url: '#blog' },
+    { label: 'Guide', url: '#guide' },
+    { label: 'À propos', url: '#about' },
+    { label: 'Contact', url: '#contact' },
+  ];
+
+  const BASE_TA = 'w-full border border-border rounded-b-xl rounded-t-none bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent transition-colors';
+
+  return (
+    <div className={`relative ${className ?? ''}`}>
+      {/* Mini toolbar */}
+      <div className="flex items-center justify-end px-2 py-0.5 bg-muted/30 border border-border border-b-0 rounded-t-xl gap-1">
+        {noSel && <span className="text-[10px] text-amber-500 flex-1 pl-1">Sélectionnez du texte d&apos;abord</span>}
+        <button type="button" onClick={openLink} title="Transformer la sélection en lien"
+          className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-accent transition-colors px-1.5 py-0.5 rounded hover:bg-accent/10 focus:outline-none">
+          <Link2 className="w-3 h-3" />Lien
+        </button>
+      </div>
+      {/* Native textarea (matches shadcn Textarea styling) */}
+      <textarea
+        ref={taRef} value={value} onChange={e => onChange(e.target.value)}
+        placeholder={placeholder} rows={rows}
+        autoCapitalize={autoCapitalize}
+        className={`${BASE_TA} ${textareaClassName ?? 'resize-none'}`}
+      />
+      {/* URL popup */}
+      {popup && (
+        <div className="absolute top-8 right-0 z-50 w-72 bg-popover border border-border rounded-xl shadow-xl p-3 space-y-2.5">
+          <div className="flex items-center gap-1.5">
+            <Link2 className="w-3.5 h-3.5 text-accent flex-shrink-0" />
+            <p className="text-xs font-semibold truncate">&ldquo;{saved.current.text}&rdquo;</p>
+          </div>
+          <input ref={urlRef} type="text" value={url} onChange={e => setUrl(e.target.value)}
+            placeholder="https://exemple.com ou #vehicles"
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); apply(); } if (e.key === 'Escape') setPopup(false); }}
+            className="w-full text-xs rounded-lg border border-border bg-background px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent" />
+          <div>
+            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Pages de la vitrine</p>
+            <div className="flex flex-wrap gap-1">
+              {PAGES.map(p => (
+                <button key={p.url} type="button" onClick={() => setUrl(p.url)}
+                  className={`text-[10px] px-2 py-0.5 rounded-full border transition-colors ${url === p.url ? 'bg-accent text-accent-foreground border-accent' : 'border-border hover:border-accent/40 hover:bg-accent/10 text-muted-foreground'}`}>
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-0.5">
+            <button type="button" onClick={() => setPopup(false)} className="text-xs text-muted-foreground hover:text-foreground px-2 py-1 focus:outline-none">Annuler</button>
+            <button type="button" onClick={apply}
+              className="text-xs bg-accent text-accent-foreground px-3 py-1.5 rounded-lg hover:bg-accent/90 font-medium focus:outline-none">
+              Insérer
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Per-page SEO editor (collapsible, used inside each system page inline panel) ──
 function PageSeoEditor({ dealerId, tab, displayOptions, pageLabel, dealerName, dealerCity }: {
   dealerId: number; tab: string; displayOptions?: string | null;
@@ -6099,7 +6199,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                           <span className="ml-auto text-[10px] text-muted-foreground/60">Optionnel</span>
                         </div>
                         <div className="p-4">
-                          <Textarea value={newPostIntro} onChange={e => setNewPostIntro(e.target.value)} placeholder="Une phrase d'accroche pour introduire l'article…" rows={2} className="text-sm resize-none" autoCapitalize="sentences" />
+                          <LinkedTextarea value={newPostIntro} onChange={setNewPostIntro} placeholder="Une phrase d'accroche pour introduire l'article…" rows={2} textareaClassName="resize-none" autoCapitalize="sentences" />
                         </div>
                       </div>
 
@@ -6111,7 +6211,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                           <span className="ml-auto text-[10px] text-muted-foreground/60">Optionnel</span>
                         </div>
                         <div className="p-4">
-                          <Textarea value={newPostBody} onChange={e => setNewPostBody(e.target.value)} placeholder="Rédigez le corps de l'article ici…" rows={5} className="text-sm" autoCapitalize="sentences" />
+                          <LinkedTextarea value={newPostBody} onChange={setNewPostBody} placeholder="Rédigez le corps de l'article ici…" rows={5} autoCapitalize="sentences" />
                         </div>
                       </div>
 
@@ -6173,8 +6273,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                 </button>
                               )}
                             </div>
-                            <Textarea value={sec.text} onChange={e => setNewPostSections(prev => prev.map(s => s.id === sec.id ? {...s, text: e.target.value} : s))}
-                              placeholder="Légende ou texte de la section…" rows={4} className="text-sm flex-1 resize-none" autoCapitalize="sentences" />
+                            <LinkedTextarea value={sec.text} onChange={v => setNewPostSections(prev => prev.map(s => s.id === sec.id ? {...s, text: v} : s))} placeholder="Légende ou texte de la section…" rows={4} className="flex-1" textareaClassName="resize-none" autoCapitalize="sentences" />
                           </div>
                         </div>
                       ))}
@@ -6377,7 +6476,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                           <span className="ml-auto text-[10px] text-muted-foreground/60">Optionnel</span>
                         </div>
                         <div className="p-4">
-                          <Textarea value={newPostIntro} onChange={e => setNewPostIntro(e.target.value)} placeholder="Résumé du guide en une phrase…" rows={2} className="text-sm resize-none" autoCapitalize="sentences" />
+                          <LinkedTextarea value={newPostIntro} onChange={setNewPostIntro} placeholder="Résumé du guide en une phrase…" rows={2} textareaClassName="resize-none" autoCapitalize="sentences" />
                         </div>
                       </div>
 
@@ -6389,7 +6488,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                           <span className="ml-auto text-[10px] text-muted-foreground/60">Optionnel</span>
                         </div>
                         <div className="p-4">
-                          <Textarea value={newPostBody} onChange={e => setNewPostBody(e.target.value)} placeholder="Rédigez le contenu du guide ici…" rows={5} className="text-sm" autoCapitalize="sentences" />
+                          <LinkedTextarea value={newPostBody} onChange={setNewPostBody} placeholder="Rédigez le contenu du guide ici…" rows={5} autoCapitalize="sentences" />
                         </div>
                       </div>
 
@@ -6451,8 +6550,7 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                                 </button>
                               )}
                             </div>
-                            <Textarea value={sec.text} onChange={e => setNewPostSections(prev => prev.map(s => s.id === sec.id ? {...s, text: e.target.value} : s))}
-                              placeholder="Légende ou texte de la section…" rows={4} className="text-sm flex-1 resize-none" autoCapitalize="sentences" />
+                            <LinkedTextarea value={sec.text} onChange={v => setNewPostSections(prev => prev.map(s => s.id === sec.id ? {...s, text: v} : s))} placeholder="Légende ou texte de la section…" rows={4} className="flex-1" textareaClassName="resize-none" autoCapitalize="sentences" />
                           </div>
                         </div>
                       ))}

@@ -572,6 +572,32 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
   );
 }
 
+// ── Render markdown-style links [text](url) as <a> tags ──
+function renderLinkedText(text: string): React.ReactNode {
+  const regex = /\[([^\]]+)\]\(([^)]+)\)/g;
+  const nodes: React.ReactNode[] = [];
+  let last = 0; let m; let k = 0;
+  while ((m = regex.exec(text)) !== null) {
+    if (m.index > last) nodes.push(<React.Fragment key={k++}>{text.slice(last, m.index)}</React.Fragment>);
+    const [, linkText, url] = m;
+    const internal = url.startsWith('/') || url.startsWith('#');
+    nodes.push(
+      <a key={k++} href={url}
+        target={internal ? undefined : '_blank'}
+        rel={internal ? undefined : 'noopener noreferrer'}
+        className="text-accent underline underline-offset-2 hover:text-accent/80 transition-colors"
+        onClick={e => e.stopPropagation()}>
+        {linkText}
+      </a>
+    );
+    last = regex.lastIndex;
+  }
+  if (last < text.length) nodes.push(<React.Fragment key={k}>{text.slice(last)}</React.Fragment>);
+  return nodes.length ? <>{nodes}</> : text;
+}
+// Strip markdown links to plain text (for card previews / line-clamped summaries)
+const stripLinks = (t: string) => t.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+
 export default function DealerPage() {
   const { id } = useParams<{ id: string }>();
   const [, setLocation] = useLocation();
@@ -2281,12 +2307,12 @@ export default function DealerPage() {
                           <p className="text-xs text-muted-foreground mb-6 opacity-60">
                             {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
                           </p>
-                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{post.intro}</p>}
-                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{post.body}</p>}
+                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro)}</p>}
+                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body)}</p>}
                           {(post.sections ?? []).map(section => (
                             <div key={section.id} className="mb-8">
                               {section.image && <div className="w-full rounded-xl overflow-hidden mb-4"><img src={section.image} alt="" className="w-full object-cover max-h-96" loading="lazy" /></div>}
-                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{section.text}</p>}
+                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text)}</p>}
                             </div>
                           ))}
                         </div>
@@ -2305,8 +2331,8 @@ export default function DealerPage() {
                         )}
                         <div className="p-5 flex flex-col flex-1">
                           <h3 className="font-semibold text-foreground leading-snug mb-2">{post.title}</h3>
-                          {post.intro && <p className="text-sm font-medium text-foreground/70 leading-relaxed mb-2 line-clamp-2">{post.intro}</p>}
-                          {post.body && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 flex-1 whitespace-pre-wrap">{post.body}</p>}
+                          {post.intro && <p className="text-sm font-medium text-foreground/70 leading-relaxed mb-2 line-clamp-2">{stripLinks(post.intro)}</p>}
+                          {post.body && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 flex-1 whitespace-pre-wrap">{stripLinks(post.body)}</p>}
                           {(post.sections ?? []).length > 0 && (
                             <div className="flex flex-wrap gap-1.5 mt-3">
                               {(post.sections ?? []).filter(s => s.image).slice(0, 3).map(s => (
@@ -2388,12 +2414,12 @@ export default function DealerPage() {
                           <p className="text-xs text-muted-foreground mb-6 opacity-60">
                             {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
                           </p>
-                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{post.intro}</p>}
-                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{post.body}</p>}
+                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro)}</p>}
+                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body)}</p>}
                           {(post.sections ?? []).map(section => (
                             <div key={section.id} className="mb-8">
                               {section.image && <div className="w-full rounded-xl overflow-hidden mb-4"><img src={section.image} alt="" className="w-full object-cover max-h-96" loading="lazy" /></div>}
-                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{section.text}</p>}
+                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text)}</p>}
                             </div>
                           ))}
                         </div>
@@ -2417,8 +2443,8 @@ export default function DealerPage() {
                         )}
                         <div className="p-5 flex flex-col flex-1">
                           <h3 className="font-semibold text-foreground leading-snug mb-2">{post.title}</h3>
-                          {post.intro && <p className="text-sm font-medium text-foreground/70 leading-relaxed mb-2 line-clamp-2">{post.intro}</p>}
-                          {post.body && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 flex-1 whitespace-pre-wrap">{post.body}</p>}
+                          {post.intro && <p className="text-sm font-medium text-foreground/70 leading-relaxed mb-2 line-clamp-2">{stripLinks(post.intro)}</p>}
+                          {post.body && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 flex-1 whitespace-pre-wrap">{stripLinks(post.body)}</p>}
                           {(post.sections ?? []).length > 0 && (
                             <div className="flex flex-wrap gap-1.5 mt-3">
                               {(post.sections ?? []).filter(s => s.image).slice(0, 3).map(s => (
