@@ -1994,12 +1994,15 @@ function InlinePostManager({ type, dealer, dealerId }: {
     } catch { return []; }
   }, [dealer?.displayOptions, postsKey]);
 
-  const [adding,    setAdding]    = useState(false);
-  const [editId,    setEditId]    = useState<string | null>(null);
-  const [newTitle,  setNewTitle]  = useState('');
-  const [newIntro,  setNewIntro]  = useState('');
-  const [newBody,   setNewBody]   = useState('');
-  const [newImage,  setNewImage]  = useState('');
+  const [adding,       setAdding]       = useState(false);
+  const [editId,       setEditId]       = useState<string | null>(null);
+  const [newTitle,     setNewTitle]     = useState('');
+  const [newIntro,     setNewIntro]     = useState('');
+  const [newBody,      setNewBody]      = useState('');
+  const [newImage,     setNewImage]     = useState('');
+  const [newSlug,      setNewSlug]      = useState('');
+  const [newMetaTitle, setNewMetaTitle] = useState('');
+  const [newMetaDesc,  setNewMetaDesc]  = useState('');
   const [uploading, setUploading] = useState(false);
   const [saving,    setSaving]    = useState(false);
 
@@ -2020,22 +2023,35 @@ function InlinePostManager({ type, dealer, dealerId }: {
   const resetForm = () => {
     setAdding(false); setEditId(null);
     setNewTitle(''); setNewIntro(''); setNewBody(''); setNewImage('');
+    setNewSlug(''); setNewMetaTitle(''); setNewMetaDesc('');
   };
 
   const startEdit = (post: any) => {
     setEditId(post.id); setNewTitle(post.title ?? ''); setNewIntro(post.intro ?? '');
-    setNewBody(post.body ?? ''); setNewImage(post.coverImage ?? ''); setAdding(true);
+    setNewBody(post.body ?? ''); setNewImage(post.coverImage ?? '');
+    setNewSlug(post.slug ?? ''); setNewMetaTitle(post.metaTitle ?? ''); setNewMetaDesc(post.metaDescription ?? '');
+    setAdding(true);
   };
+
+  // auto-generate a slug from the title
+  const toSlug = (s: string) => s.toLowerCase().trim()
+    .replace(/[àâä]/g, 'a').replace(/[éèêë]/g, 'e').replace(/[îï]/g, 'i')
+    .replace(/[ôö]/g, 'o').replace(/[ùûü]/g, 'u').replace(/ç/g, 'c')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
   const submitPost = async () => {
     if (!newTitle.trim()) return;
+    const slug = newSlug.trim() || toSlug(newTitle.trim());
     const post = {
-      id:         editId ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      title:      newTitle.trim(),
-      intro:      newIntro.trim(),
-      body:       newBody.trim(),
-      coverImage: newImage,
-      sections:   [],
+      id:              editId ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      title:           newTitle.trim(),
+      intro:           newIntro.trim(),
+      body:            newBody.trim(),
+      coverImage:      newImage,
+      slug,
+      metaTitle:       newMetaTitle.trim() || newTitle.trim(),
+      metaDescription: newMetaDesc.trim() || newIntro.trim(),
+      sections:        [],
       createdAt:  editId
         ? (posts.find((p: any) => p.id === editId)?.createdAt ?? new Date().toISOString())
         : new Date().toISOString(),
@@ -2129,6 +2145,25 @@ function InlinePostManager({ type, dealer, dealerId }: {
           <textarea value={newBody} onChange={e => setNewBody(e.target.value)}
             placeholder="Corps de l'article" rows={6}
             className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent resize-none" />
+
+          {/* SEO */}
+          <div className="border-t border-border/60 pt-2.5 space-y-2">
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">SEO</p>
+            <input value={newSlug} onChange={e => setNewSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
+              placeholder={`URL — ex. : ${toSlug(newTitle || (type === 'blog' ? 'mon-article' : 'mon-guide'))}`}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent font-mono" />
+            <input value={newMetaTitle} onChange={e => setNewMetaTitle(e.target.value)}
+              placeholder={`Titre SEO (défaut : titre de l'article)`}
+              maxLength={70}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent" />
+            <div>
+              <textarea value={newMetaDesc} onChange={e => setNewMetaDesc(e.target.value)}
+                placeholder="Méta description (défaut : introduction)"
+                rows={2} maxLength={160}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent resize-none" />
+              <p className="text-[10px] text-muted-foreground text-right -mt-0.5">{newMetaDesc.length}/160</p>
+            </div>
+          </div>
 
           <div className="flex gap-2 pt-1">
             <button onClick={submitPost} disabled={saving || !newTitle.trim()}
