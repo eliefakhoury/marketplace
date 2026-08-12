@@ -3029,7 +3029,7 @@ export default function DealerPage() {
           ...blogPosts.map((p: any)  => ({ ...p, _kind: 'blog'  as const })),
           ...guidePosts.map((p: any) => ({ ...p, _kind: 'guide' as const })),
         ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        const PAGE_SIZE = 4;
+        const PAGE_SIZE = 3;
         const totalContenusPages = Math.ceil(allContenus.length / PAGE_SIZE);
         const safeCPage = Math.min(contenusPage, Math.max(0, totalContenusPages - 1));
         const pageContenus = allContenus.slice(safeCPage * PAGE_SIZE, (safeCPage + 1) * PAGE_SIZE);
@@ -3056,7 +3056,7 @@ export default function DealerPage() {
 
         return (
           <div className={_bottomSectionProps('contenus').cls.replace('py-12', 'py-10')} style={_bottomSectionProps('contenus').style}>
-            <div className="w-full px-4 sm:px-6">
+            <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
               {/* Section header */}
               <div className="flex items-center justify-between mb-5">
                 <div className="flex items-center gap-2">
@@ -3077,8 +3077,8 @@ export default function DealerPage() {
                 </div>
               </div>
 
-              {/* 4-column grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-5">
+              {/* 3-column grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
                 {pageContenus.map((post: any) => {
                   const isBlog = post._kind === 'blog';
                   const Icon   = isBlog ? FileText : BookOpen;
