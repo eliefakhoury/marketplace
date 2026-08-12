@@ -773,6 +773,8 @@ export default function DealerPage() {
   const [inlineBookingNote, setInlineBookingNote] = useState('');
   const [inlineBookingSaving, setInlineBookingSaving] = useState(false);
   const [inlineBookingDone, setInlineBookingDone] = useState(false);
+  const [inlineBookingBranchId, setInlineBookingBranchId] = useState('');
+  const [selectedBranch, setSelectedBranch] = useState(''); // branch id selected on horaires card
   const carouselRef = useRef<HTMLDivElement>(null);
   const carouselPaused = useRef(false);
   const carouselItemCount = useRef(0); // original (non-duplicated) item count
@@ -866,6 +868,23 @@ export default function DealerPage() {
 
   const d = dealer as any;
   const isAuthenticated = !!user;
+  // ── Parse branches (multi-outlet dealers) ──────────────────────────────────
+  type BranchDef = { id: string; name: string; city: string; address?: string; phone?: string };
+  const branches: BranchDef[] = React.useMemo(() => {
+    try {
+      const raw = d?.branches;
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (b): b is BranchDef =>
+          b !== null && typeof b === 'object' &&
+          typeof b.name === 'string' && b.name.trim() !== '' &&
+          typeof b.city === 'string'
+      );
+    } catch { return []; }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d?.branches]);
   const isOwnDealer = !!user && user.id === d.userId;
   const liveCount = (stats as any)?.liveListings ?? 0;
   const totalViews = (stats as any)?.totalViews ?? 0;
@@ -2253,10 +2272,16 @@ export default function DealerPage() {
                   onSubmit={async e => {
                     e.preventDefault();
                     if (!inlineBookingDate || !inlineBookingTime) return;
+                    if (branches.length > 1 && !inlineBookingBranchId) return;
                     setInlineBookingSaving(true);
                     try {
                       const scheduledAt = new Date(`${inlineBookingDate}T${inlineBookingTime}:00`).toISOString();
-                      await customFetch('/api/bookings', { method: 'POST', body: JSON.stringify({ scheduledAt, dealerId: d.id, note: inlineBookingNote.trim() || undefined }) });
+                      const selB = branches.find(b => b.id === inlineBookingBranchId);
+                      const finalNote = [
+                        selB ? `Succursale : ${selB.name}${selB.city ? ` (${selB.city})` : ''}` : '',
+                        inlineBookingNote.trim(),
+                      ].filter(Boolean).join('\n');
+                      await customFetch('/api/bookings', { method: 'POST', body: JSON.stringify({ scheduledAt, dealerId: d.id, note: finalNote || undefined }) });
                       setInlineBookingDone(true);
                     } catch {
                       toast({ title: 'Erreur', description: "Impossible d'envoyer la demande.", variant: 'destructive' });
@@ -2266,6 +2291,34 @@ export default function DealerPage() {
                   }}
                   className="space-y-4"
                 >
+                  {/* Branch picker — contact tab inline form */}
+                  {branches.length > 1 && (
+                    <div>
+                      <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1 mb-2">
+                        <MapPin className="w-3 h-3" />Succursale
+                      </label>
+                      <div className="space-y-1.5">
+                        {branches.map(b => (
+                          <button key={b.id} type="button"
+                            onClick={() => setInlineBookingBranchId(prev => prev === b.id ? '' : b.id)}
+                            className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border text-left transition-all focus:outline-none ${
+                              inlineBookingBranchId === b.id
+                                ? 'border-primary bg-primary/5'
+                                : 'border-border hover:border-primary/40 hover:bg-muted/50'
+                            }`}>
+                            <div className="min-w-0">
+                              <p className="font-medium text-sm text-foreground leading-tight truncate">{b.name}</p>
+                              <p className="text-xs text-muted-foreground truncate">{b.city}{b.address ? ` · ${b.address}` : ''}</p>
+                            </div>
+                            <ChevronRight className={`w-4 h-4 flex-shrink-0 transition-colors ${inlineBookingBranchId === b.id ? 'text-primary' : 'text-muted-foreground/40'}`} />
+                          </button>
+                        ))}
+                      </div>
+                      {branches.length > 1 && !inlineBookingBranchId && (
+                        <p className="text-xs text-muted-foreground mt-1.5">Sélectionnez une succursale pour continuer.</p>
+                      )}
+                    </div>
+                  )}
                   <div>
                     <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Date</label>
                     <input type="date" value={inlineBookingDate} min={new Date().toISOString().slice(0,10)}
@@ -2822,6 +2875,32 @@ export default function DealerPage() {
                   );
                 })()}
 
+                {/* Branch picker — multi-outlet dealers */}
+                {branches.length > 1 && (
+                  <div className="w-full space-y-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center justify-center gap-1">
+                      <MapPin className="w-3 h-3" />Choisir une succursale
+                    </p>
+                    <div className="space-y-1.5">
+                      {branches.map(b => (
+                        <button key={b.id} type="button"
+                          onClick={() => setSelectedBranch(prev => prev === b.id ? '' : b.id)}
+                          className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border text-left transition-all focus:outline-none ${
+                            selectedBranch === b.id
+                              ? 'border-primary bg-primary/5'
+                              : 'border-border hover:border-primary/40 hover:bg-muted/50'
+                          }`}>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-sm text-foreground leading-tight truncate">{b.name}</p>
+                            <p className="text-xs text-muted-foreground truncate">{b.city}{b.address ? ` · ${b.address}` : ''}</p>
+                          </div>
+                          <ChevronRight className={`w-4 h-4 flex-shrink-0 transition-colors ${selectedBranch === b.id ? 'text-primary' : 'text-muted-foreground/40'}`} />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {/* Book a meeting */}
                 <button
                   data-dealer-cta
@@ -2831,6 +2910,7 @@ export default function DealerPage() {
                 >
                   <CalendarDays className="w-4 h-4 flex-shrink-0" />
                   Prendre un rendez-vous
+                  <ChevronRight className="w-4 h-4 flex-shrink-0" />
                 </button>
 
               </div>
@@ -3193,6 +3273,8 @@ export default function DealerPage() {
         <BookingModal
           dealerId={dealerId}
           title={d.name}
+          branches={branches}
+          preselectedBranchId={selectedBranch || undefined}
           onClose={() => setShowBooking(false)}
         />
       )}

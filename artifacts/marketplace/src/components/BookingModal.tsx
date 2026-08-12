@@ -1,15 +1,19 @@
 import React, { useState } from 'react';
-import { X, CalendarCheck, Loader2 } from 'lucide-react';
+import { X, CalendarCheck, Loader2, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { customFetch } from '@workspace/api-client-react';
 import { useToast } from '@/hooks/use-toast';
 import { useQueryClient } from '@tanstack/react-query';
+
+export type BookingBranch = { id: string; name: string; city: string; address?: string; phone?: string };
 
 interface BookingModalProps {
   /** Pass either listingId or dealerId — not both */
   listingId?: number;
   dealerId?: number;
   title: string; // listing title or dealer name
+  branches?: BookingBranch[];
+  preselectedBranchId?: string;
   onClose: () => void;
 }
 
@@ -17,21 +21,37 @@ function todayStr() {
   return new Date().toISOString().slice(0, 10);
 }
 
-export default function BookingModal({ listingId, dealerId, title, onClose }: BookingModalProps) {
+export default function BookingModal({
+  listingId, dealerId, title,
+  branches = [], preselectedBranchId,
+  onClose,
+}: BookingModalProps) {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [date, setDate]     = useState('');
   const [time, setTime]     = useState('09:00');
   const [note, setNote]     = useState('');
   const [saving, setSaving] = useState(false);
+  const [branchId, setBranchId] = useState<string>(
+    preselectedBranchId ?? (branches.length === 1 ? branches[0].id : '')
+  );
+
+  const selectedBranch = branches.find(b => b.id === branchId);
+  const needsBranch = branches.length > 1 && !branchId;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!date || !time) return;
+    if (!date || !time || needsBranch) return;
     setSaving(true);
     try {
       const scheduledAt = new Date(`${date}T${time}:00`).toISOString();
-      const body: Record<string, unknown> = { scheduledAt, note: note.trim() || undefined };
+      const finalNote = [
+        selectedBranch
+          ? `Succursale : ${selectedBranch.name}${selectedBranch.city ? ` (${selectedBranch.city})` : ''}`
+          : '',
+        note.trim(),
+      ].filter(Boolean).join('\n');
+      const body: Record<string, unknown> = { scheduledAt, note: finalNote || undefined };
       if (listingId) body.listingId = listingId;
       if (dealerId)  body.dealerId  = dealerId;
       await customFetch('/api/bookings', { method: 'POST', body: JSON.stringify(body) });
@@ -48,7 +68,7 @@ export default function BookingModal({ listingId, dealerId, title, onClose }: Bo
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md">
+      <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
 
         <div className="flex items-center justify-between p-5 border-b border-border">
           <div className="flex items-center gap-2">
@@ -65,6 +85,36 @@ export default function BookingModal({ listingId, dealerId, title, onClose }: Bo
           <p className="text-sm text-muted-foreground leading-snug">
             Pour : <span className="font-semibold text-foreground">{title}</span>
           </p>
+
+          {/* Branch selector — only when dealer has multiple outlets */}
+          {branches.length > 1 && (
+            <div>
+              <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1 mb-2">
+                <MapPin className="w-3 h-3" />Succursale
+              </label>
+              <div className="space-y-1.5">
+                {branches.map(b => (
+                  <button key={b.id} type="button" onClick={() => setBranchId(b.id)}
+                    className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border text-left transition-all focus:outline-none ${
+                      branchId === b.id
+                        ? 'border-primary bg-primary/5'
+                        : 'border-border hover:border-primary/40 hover:bg-muted/50'
+                    }`}>
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm text-foreground leading-tight truncate">{b.name}</p>
+                      <p className="text-xs text-muted-foreground truncate">{b.city}{b.address ? ` · ${b.address}` : ''}</p>
+                    </div>
+                    <div className={`w-4 h-4 rounded-full border-2 flex-shrink-0 transition-all ${
+                      branchId === b.id ? 'border-primary bg-primary scale-110' : 'border-muted-foreground/30'
+                    }`} />
+                  </button>
+                ))}
+              </div>
+              {needsBranch && (
+                <p className="text-xs text-destructive mt-1.5">Veuillez choisir une succursale.</p>
+              )}
+            </div>
+          )}
 
           <div>
             <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Date</label>
@@ -88,7 +138,7 @@ export default function BookingModal({ listingId, dealerId, title, onClose }: Bo
 
           <div className="flex gap-3 pt-1">
             <Button type="button" variant="outline" className="flex-1" onClick={onClose} disabled={saving}>Annuler</Button>
-            <Button type="submit" className="flex-1" disabled={!date || !time || saving}>
+            <Button type="submit" className="flex-1" disabled={!date || !time || needsBranch || saving}>
               {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CalendarCheck className="w-4 h-4 mr-2" />}
               Envoyer la demande
             </Button>
