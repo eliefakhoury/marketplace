@@ -893,7 +893,7 @@ export default function DealerPage() {
   const whyTitleStyle = disp.whyTitleStyle ?? { bold: true,  italic: false, size: '', font: '' };
   const whyTextStyle  = disp.whyTextStyle  ?? { bold: false, italic: false, size: '', font: '' };
   const whyParaStyle  = disp.whyParaStyle  ?? { bold: false, italic: false, size: '', font: '' };
-  const bottomSections: ('avis' | 'horaires')[] = Array.isArray(disp.bottomSections)
+  const bottomSections: ('avis' | 'horaires' | 'blog' | 'guide')[] = Array.isArray(disp.bottomSections)
     ? disp.bottomSections
     : disp.bottomSection ? [disp.bottomSection] : ['avis'];
   const isCarousel = disp.listingsMode === 'carousel' || disp.listingsColumns === 'carousel';
@@ -2762,6 +2762,108 @@ export default function DealerPage() {
           </div>
         </div>
       )}
+
+      {/* ── Blog preview — home page section ── */}
+      {tab === 'annonces' && bottomSections.includes('blog') && (() => {
+        const posts: any[] = (() => { try { const r = disp.blogPosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
+        const recent = [...posts].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 3);
+        if (recent.length === 0) return null;
+        return (
+          <div className="w-full bg-muted/30 border-t border-border/40 py-12">
+            <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+              <div className={`flex items-end justify-between mb-6 ${h2AlignCls === 'text-center' ? 'flex-col gap-2' : ''}`}>
+                <h2 className={`text-lg font-bold ${h2AlignCls} uppercase tracking-wide`}>
+                  Derniers articles
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setTab('blog')}
+                  className="text-xs font-medium text-accent hover:underline flex-shrink-0"
+                >
+                  Voir tous les articles →
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {recent.map((post: any) => (
+                  <button
+                    key={post.id}
+                    type="button"
+                    onClick={() => { setTab('blog'); setSelectedPostId(post.id); }}
+                    className="group text-left bg-card border border-border rounded-2xl overflow-hidden hover:shadow-md transition-shadow focus:outline-none"
+                  >
+                    {post.coverImage ? (
+                      <img src={post.coverImage} alt="" className="w-full h-36 object-cover" />
+                    ) : (
+                      <div className="w-full h-36 bg-muted flex items-center justify-center">
+                        <FileText className="w-6 h-6 text-muted-foreground/30" />
+                      </div>
+                    )}
+                    <div className="p-4">
+                      <p className="text-xs text-muted-foreground mb-1">
+                        {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } })()}
+                      </p>
+                      <p className="text-sm font-semibold text-foreground leading-snug group-hover:text-accent transition-colors line-clamp-2">{post.title}</p>
+                      {post.intro && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{post.intro}</p>}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ── Guide preview — home page section ── */}
+      {tab === 'annonces' && bottomSections.includes('guide') && (() => {
+        const posts: any[] = (() => { try { const r = disp.guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
+        const recent = [...posts].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 3);
+        if (recent.length === 0) return null;
+        return (
+          <div className="w-full bg-background border-t border-border/40 py-12">
+            <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
+              <div className={`flex items-end justify-between mb-6 ${h2AlignCls === 'text-center' ? 'flex-col gap-2' : ''}`}>
+                <h2 className={`text-lg font-bold ${h2AlignCls} uppercase tracking-wide`}>
+                  Derniers guides
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setTab('guide')}
+                  className="text-xs font-medium text-accent hover:underline flex-shrink-0"
+                >
+                  Voir tous les guides →
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {recent.map((post: any) => (
+                  <button
+                    key={post.id}
+                    type="button"
+                    onClick={() => { setTab('guide'); setSelectedPostId(post.id); }}
+                    className="group text-left bg-card border border-border rounded-2xl overflow-hidden hover:shadow-md transition-shadow focus:outline-none"
+                  >
+                    <div className="flex items-center gap-3 p-4 border-b border-border/40">
+                      {post.coverImage ? (
+                        <img src={post.coverImage} alt="" className="w-14 h-10 object-cover rounded-lg flex-shrink-0 border border-border" />
+                      ) : (
+                        <div className="w-14 h-10 rounded-lg bg-muted flex items-center justify-center flex-shrink-0">
+                          <BookOpen className="w-4 h-4 text-muted-foreground/30" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-xs text-muted-foreground mb-0.5">
+                          {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } })()}
+                        </p>
+                        <p className="text-sm font-semibold text-foreground leading-snug group-hover:text-accent transition-colors line-clamp-2">{post.title}</p>
+                      </div>
+                    </div>
+                    {post.intro && <p className="text-xs text-muted-foreground px-4 py-3 line-clamp-2">{post.intro}</p>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ── Avis badge — pied-de-page position ── */}
       {avisBadgePos === 'pied-de-page' && avgRating != null && (

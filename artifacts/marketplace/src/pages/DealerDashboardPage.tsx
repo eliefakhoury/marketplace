@@ -4802,14 +4802,14 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
   };
 
   // ── Bottom section (Avis / Carte) ──
-  const [bottomSections, setBottomSections] = useState<('avis' | 'horaires')[]>(() => {
+  const [bottomSections, setBottomSections] = useState<('avis' | 'horaires' | 'blog' | 'guide')[]>(() => {
     const saved = currentDispOpts.bottomSections;
     if (Array.isArray(saved)) return saved;
     // backward-compat: old single value
     const old = currentDispOpts.bottomSection as string | undefined;
     return old ? [old as 'avis' | 'horaires'] : ['avis'];
   });
-  const toggleBottomSection = (key: 'avis' | 'horaires') =>
+  const toggleBottomSection = (key: 'avis' | 'horaires' | 'blog' | 'guide') =>
     setBottomSections(prev => prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]);
   const [savingBottom, setSavingBottom] = useState(false);
   const saveBottomSection = async () => {
@@ -5444,8 +5444,10 @@ function PagesEditor({ dealerId, dealer, onNavigate }: { dealerId: number; deale
                     <p className="text-base font-semibold">Section complémentaire</p>
                     <div className="grid grid-cols-2 gap-3">
                       {([
-                        { key: 'avis',     Icon: Star,  label: 'Avis clients',       desc: "Les derniers avis s'affichent sous les points forts" },
-                        { key: 'horaires', Icon: Clock, label: 'Horaires & Contact', desc: "Coordonnées et heures d'ouverture du concessionnaire" },
+                        { key: 'avis',     Icon: Star,     label: 'Avis clients',       desc: "Les derniers avis s'affichent sous les points forts" },
+                        { key: 'horaires', Icon: Clock,    label: 'Horaires & Contact', desc: "Coordonnées et heures d'ouverture du concessionnaire" },
+                        { key: 'blog',     Icon: FileText, label: 'Aperçu Blog',        desc: "Les 3 derniers articles apparaissent sur la page d'accueil" },
+                        { key: 'guide',    Icon: BookOpen, label: 'Aperçu Guides',      desc: "Les 3 derniers guides apparaissent sur la page d'accueil" },
                       ] as const).map(({ key, Icon, label, desc }) => {
                         const on = bottomSections.includes(key);
                         return (
