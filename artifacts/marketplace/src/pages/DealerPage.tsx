@@ -339,7 +339,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                         ? 'bg-muted'
                         : 'bg-white dark:bg-zinc-900';
                     return (
-                      <div key={ri} className={`${bgCls}`} style={{ paddingTop: `${(disp as any).sectionSpacing ?? 40}px`, paddingBottom: `${(disp as any).sectionSpacing ?? 40}px` }}>
+                      <div key={ri} className={`${bgCls}`} style={{ paddingTop: `${_sectionSpacing}px`, paddingBottom: `${_sectionSpacing}px` }}>
                         <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
                           <div className="space-y-8">{sec.map(_renderGrp)}</div>
                         </div>
