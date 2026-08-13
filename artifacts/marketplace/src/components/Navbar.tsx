@@ -155,6 +155,23 @@ export default function Navbar() {
             </DropdownMenu>
           )}
 
+          {/* Task: messaging-voip — visible messages icon with unread badge on desktop nav */}
+          {isAuthenticated && (
+            <Link href="/messages">
+              <button
+                className="relative p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-muted"
+                title="Messages"
+              >
+                <MessageCircle className="w-5 h-5" />
+                {unreadCount > 0 && (
+                  <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-destructive text-destructive-foreground text-[9px] font-bold flex items-center justify-center leading-none">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </button>
+            </Link>
+          )}
+
           {isAuthenticated ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

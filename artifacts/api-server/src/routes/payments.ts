@@ -2,7 +2,9 @@ import { Router, type IRouter } from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { createNotification } from "../lib/notifications";
 import { eq, and, inArray } from "drizzle-orm";
-import { db, paymentsTable, listingsTable, siteSettingsTable } from "@workspace/db";
+import { db, paymentsTable, listingsTable, siteSettingsTable, listingFeesTable, usersTable } from "@workspace/db";
+import { sendWhatsAppMessage } from "../lib/twilio";
+import { renewListing as renewListingService } from "../services/listing.service";
 import { PayListingFeeBody, PayPremiumFeatureBody } from "@workspace/api-zod";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 import {
@@ -314,6 +316,90 @@ router.post("/payments/mobile-money/initiate", requireAuth, async (req, res): Pr
   res.json({ paymentId: payment.id, externalRef: result.externalRef, redirectUrl: result.redirectUrl });
 });
 
+// POST /payments/renewal/initiate — Task #24: payment-gated listing renewal via mobile money
+// Stores "renewal:{durationDays}" in reference so the webhook auto-executes renewListing on success.
+router.post("/payments/renewal/initiate", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const { listingId, provider, phone, durationDays: rawDuration, returnUrl } = req.body ?? {};
+
+  if (!listingId || !provider || !phone || rawDuration == null) {
+    res.status(400).json({ error: "listingId, provider, phone et durationDays sont requis" });
+    return;
+  }
+
+  const dur = Number(rawDuration);
+  if (!Number.isInteger(dur) || dur < 7 || dur > 365) {
+    res.status(400).json({ error: "durationDays doit être compris entre 7 et 365" });
+    return;
+  }
+
+  // Verify listing belongs to this user
+  const [listing] = await db
+    .select()
+    .from(listingsTable)
+    .where(and(eq(listingsTable.id, Number(listingId)), eq(listingsTable.userId, user.id)))
+    .limit(1);
+  if (!listing) { res.status(404).json({ error: "Annonce introuvable" }); return; }
+
+  // Look up the renewal fee for this duration (0 = free)
+  const [feeEntry] = await db
+    .select({ priceXof: listingFeesTable.priceXof })
+    .from(listingFeesTable)
+    .where(eq(listingFeesTable.durationDays, dur))
+    .limit(1);
+  const amount = feeEntry?.priceXof ?? 0;
+
+  if (amount === 0) {
+    // Free renewal — execute immediately without a payment record
+    const updated = await renewListingService(listing.id, user.id, false, dur, null);
+    res.json({ free: true, listing: updated });
+    return;
+  }
+
+  // Create a pending payment record; reference encodes the renewal duration
+  const [payment] = await db
+    .insert(paymentsTable)
+    .values({
+      userId:     user.id,
+      listingId:  listing.id,
+      type:       "listing_fee",
+      amount,
+      currency:   "XOF",
+      status:     "pending",
+      provider:   provider as MobileMoneyProvider,
+      payerPhone: String(phone),
+      reference:  `renewal:${dur}`,
+    })
+    .returning();
+
+  const baseUrl = `${req.protocol}://${req.get("host")}`;
+  let result;
+  try {
+    result = await initiate({
+      internalRef:    String(payment.id),
+      provider:       provider as MobileMoneyProvider,
+      phone:          String(phone),
+      amount,
+      description:    `Prolongation annonce #${listing.id} — ${dur} jours`,
+      notifyUrl:      `${baseUrl}/api/payments/mobile-money/webhook`,
+      returnUrl:      returnUrl ?? `${baseUrl}/account?tab=annonces`,
+      devCompleteUrl: `${baseUrl}/api/payments/mobile-money/dev-complete/${payment.id}`,
+    });
+  } catch (err: any) {
+    await db.delete(paymentsTable).where(eq(paymentsTable.id, payment.id));
+    req.log.error({ err: err.message }, "Aggregator initiate failed for renewal");
+    res.status(502).json({ error: "Erreur de passerelle de paiement — réessayez." });
+    return;
+  }
+
+  await db.update(paymentsTable)
+    .set({ externalRef: result.externalRef })
+    .where(eq(paymentsTable.id, payment.id));
+
+  req.log.info({ paymentId: payment.id, listingId: listing.id, dur, amount }, "Renewal payment initiated");
+  res.status(201).json({ paymentId: payment.id, redirectUrl: result.redirectUrl });
+});
+
 // POST /payments/mobile-money/webhook  (called by CinetPay, no auth)
 router.post("/payments/mobile-money/webhook", webhookRateLimiter, async (req, res): Promise<void> => {
   const rawBody = JSON.stringify(req.body);
@@ -503,13 +589,47 @@ router.post("/payments/mobile-money/webhook", webhookRateLimiter, async (req, re
 
     // Notify seller that their listing fee was received and listing is under review
     if (payment.type === "listing_fee") {
-      createNotification({
-        userId: payment.userId,
-        type: "listing_published",
-        title: "💳 Paiement reçu",
-        body: `Votre paiement de publication a été reçu. Votre annonce est en cours d'examen.`,
-        url: `/account`,
-      });
+      if (payment.reference?.startsWith("renewal:")) {
+        // Task #24 — Renewal payment: auto-execute the listing renewal and notify the seller
+        const renewDays = parseInt((payment.reference ?? "").replace("renewal:", ""), 10);
+        if (payment.listingId && !isNaN(renewDays)) {
+          try {
+            await renewListingService(payment.listingId, payment.userId, true, renewDays, null);
+            createNotification({
+              userId: payment.userId,
+              type: "listing_published",
+              title: "🔄 Annonce prolongée",
+              body: `Votre annonce a été prolongée de ${renewDays} jours après validation du paiement.`,
+              url: `/account?tab=annonces`,
+            });
+            const [sellerR] = await db.select({ phone: usersTable.phone })
+              .from(usersTable).where(eq(usersTable.id, payment.userId)).limit(1);
+            if (sellerR?.phone) {
+              sendWhatsAppMessage(sellerR.phone,
+                `🔄 *AutoMoto — Annonce prolongée*\n\nVotre annonce a été prolongée de ${renewDays} jours suite à confirmation du paiement.\n\nConsultez votre espace : automoto.ci/account?tab=annonces`,
+              ).catch(() => {});
+            }
+          } catch (renewErr) {
+            req.log.warn({ renewErr, paymentId, listingId: payment.listingId }, "Renewal failed after payment completion");
+          }
+        }
+      } else {
+        createNotification({
+          userId: payment.userId,
+          type: "listing_published",
+          title: "💳 Paiement reçu",
+          body: `Votre paiement de publication a été reçu. Votre annonce est en cours d'examen.`,
+          url: `/account`,
+        });
+        // WhatsApp confirmation on listing fee — completes the notification chain
+        const [sellerF] = await db.select({ phone: usersTable.phone })
+          .from(usersTable).where(eq(usersTable.id, payment.userId)).limit(1);
+        if (sellerF?.phone) {
+          sendWhatsAppMessage(sellerF.phone,
+            `💳 *AutoMoto — Paiement reçu*\n\nVotre paiement de publication a bien été reçu. Votre annonce est en cours d'examen par notre équipe.\n\nSuivez son statut : automoto.ci/account?tab=annonces`,
+          ).catch(() => {});
+        }
+      }
     }
 
     // Notify seller that their inspection fee was received and a technician will be scheduled

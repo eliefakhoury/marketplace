@@ -290,13 +290,17 @@ function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: ()
   const { toast } = useToast();
   const { data: fees = [] } = useGetListingFees();
   const { mutate: renewListing, isPending } = useRenewListing();
+  const [provider, setProvider] = React.useState<string>('wave');
+  const [payerPhone, setPayerPhone] = React.useState('');
+  const [isPaying, setIsPaying] = React.useState(false);
 
   const isDealer = listing.dealerRadiusKm != null;
   const newPrice = newPriceRaw === '' ? null : Number(newPriceRaw.replace(/\s/g, ''));
   const priceError = isDealer && newPrice !== null && newPrice >= listing.price
     ? 'Le nouveau prix doit être inférieur au prix actuel.'
     : null;
-  const canSubmit = !isDealer || (newPrice !== null && newPrice > 0 && newPrice < listing.price);
+  const canSubmit = (!isDealer || (newPrice !== null && newPrice > 0 && newPrice < listing.price))
+    && (feeXof === 0 || payerPhone.trim().length >= 8);
 
   // Fee for the selected duration
   const feeEntry = fees.find((f: any) => f.durationDays === days);
@@ -309,18 +313,49 @@ function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: ()
   const newExpiry = new Date(base);
   newExpiry.setDate(newExpiry.getDate() + days);
 
-  const handleRenew = () => {
-    renewListing(
-      { listingId: listing.id, data: { durationDays: days as RenewListingBodyDurationDays, ...(isDealer && newPrice ? { newPrice } : {}) } },
-      {
-        onSuccess: () => {
-          toast({ title: 'Prolongation demandée ✓', description: 'Elle sera visible après validation.' });
-          onRenewed();
+  const handleRenew = async () => {
+    if (feeXof > 0) {
+      // Task #24 — initiate mobile money payment before renewing
+      setIsPaying(true);
+      try {
+        const token = localStorage.getItem('automoto_token');
+        const res = await fetch('/api/payments/renewal/initiate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ listingId: listing.id, provider, phone: payerPhone.trim(), durationDays: days }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error((err as any).error ?? 'Erreur lors de l\'initiation du paiement');
+        }
+        const data = await res.json();
+        if (data.free) {
+          toast({ title: 'Prolongation confirmée ✓', description: `Votre annonce a été prolongée de ${days} jours.` });
+          onRenewed(); onClose();
+        } else if (data.redirectUrl) {
+          window.location.href = data.redirectUrl;
+        } else {
+          toast({ title: 'Paiement initié', description: 'Vous recevrez une confirmation par WhatsApp dès validation.' });
           onClose();
+        }
+      } catch (err: any) {
+        toast({ title: 'Erreur', description: err.message ?? undefined, variant: 'destructive' });
+      } finally {
+        setIsPaying(false);
+      }
+    } else {
+      renewListing(
+        { listingId: listing.id, data: { durationDays: days as RenewListingBodyDurationDays, ...(isDealer && newPrice ? { newPrice } : {}) } },
+        {
+          onSuccess: () => {
+            toast({ title: 'Prolongation demandée ✓', description: 'Elle sera visible après validation.' });
+            onRenewed();
+            onClose();
+          },
+          onError: (err: any) => toast({ title: 'Erreur', description: err?.message ?? undefined, variant: 'destructive' }),
         },
-        onError: (err: any) => toast({ title: 'Erreur', description: err?.message ?? undefined, variant: 'destructive' }),
-      },
-    );
+      );
+    }
   };
 
   return (
@@ -377,6 +412,33 @@ function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: ()
           </div>
         )}
 
+        {/* Mobile money payment fields — shown when a renewal fee applies */}
+        {feeXof > 0 && (
+          <div className="space-y-3">
+            <p className="text-sm font-medium">Paiement mobile money</p>
+            <div className="space-y-2">
+              <select
+                value={provider}
+                onChange={e => setProvider(e.target.value)}
+                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
+              >
+                <option value="wave">Wave</option>
+                <option value="orange_money">Orange Money</option>
+                <option value="mtn_momo">MTN MoMo</option>
+                <option value="moov_money">Moov Money</option>
+                <option value="free_money">Free Money</option>
+              </select>
+              <input
+                type="tel"
+                placeholder="Numéro mobile money (ex: +2250700000000)"
+                value={payerPhone}
+                onChange={e => setPayerPhone(e.target.value)}
+                className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
+              />
+            </div>
+          </div>
+        )}
+
         {/* Summary */}
         <div className="rounded-xl bg-muted/60 border px-4 py-3 space-y-1.5 text-sm">
           <div className="flex justify-between">
@@ -400,10 +462,10 @@ function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: ()
 
         <div className="flex gap-2">
           <Button variant="outline" className="flex-1" onClick={onClose} disabled={isPending}>Annuler</Button>
-          <Button className="flex-1 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent" onClick={handleRenew} disabled={isPending || !canSubmit}>
-            {isPending
+          <Button className="flex-1 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent" onClick={handleRenew} disabled={isPending || isPaying || !canSubmit}>
+            {(isPending || isPaying)
               ? <><RefreshCw className="w-4 h-4 mr-1.5 animate-spin" />...</>
-              : feeXof === 0 ? 'Prolonger gratuitement' : `Prolonger — ${new Intl.NumberFormat('fr-FR').format(feeXof)} FCFA`}
+              : feeXof === 0 ? 'Prolonger gratuitement' : `Payer ${new Intl.NumberFormat('fr-FR').format(feeXof)} FCFA`}
           </Button>
         </div>
       </div>

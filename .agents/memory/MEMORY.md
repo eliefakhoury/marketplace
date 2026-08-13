@@ -10,3 +10,4 @@
 - [Full-system audit 2026-08](system-audit-2026-08.md) — 30+ DB indexes added across all tables; rate limiting on OTP; ErrorBoundary; admin role gate; draft preserve on message send; PII logging removed from idAnalyzer; dev CAS race fixed
 - [Photo slot diagram system](slot-image-diagram-system.md) — SLOT_IMAGE/SLOT_IMG_V pattern; profile views need wizardScale:1.9 (not 1.35) to match 3/4 views; background fix command; mirror-flip recipe
 - [Enterprise API server architecture](enterprise-api-architecture.md) — Repository/Service/Controller/Route layers; barrel exports; deleteOtpById barrel conflict fix; device platform enum cast; lib/db must be rebuilt before tsc
+- [Renewal payment pattern](renewal-payment-pattern.md) — listing_fee type + "renewal:{dur}" reference avoids DB enum migration; withRetry wraps sendSms/sendWhatsAppMessage (3 attempts, not OTP)

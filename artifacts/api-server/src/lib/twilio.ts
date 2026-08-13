@@ -39,6 +39,23 @@ export async function sendWhatsAppOtp(phone: string, otp: string): Promise<void>
   logger.info({ phone }, "WhatsApp OTP sent");
 }
 
+/**
+ * Retry a Twilio API call up to 3 times with exponential back-off.
+ * Delays: 500 ms → 1 000 ms before retries 2 and 3.
+ * Task #30 — makes SMS/WhatsApp delivery resilient to transient Twilio errors.
+ */
+async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+  const MAX = 3;
+  let lastErr: unknown;
+  for (let attempt = 1; attempt <= MAX; attempt++) {
+    try { return await fn(); } catch (err) {
+      lastErr = err;
+      if (attempt < MAX) await new Promise(r => setTimeout(r, 500 * 2 ** (attempt - 1)));
+    }
+  }
+  throw lastErr;
+}
+
 /** Send any WhatsApp message (used for expiry notifications etc.) */
 export async function sendWhatsAppMessage(phone: string, body: string): Promise<void> {
   if (!accountSid || !authToken) {
@@ -47,7 +64,7 @@ export async function sendWhatsAppMessage(phone: string, body: string): Promise<
   }
 
   const to = phone.startsWith("whatsapp:") ? phone : `whatsapp:${phone}`;
-  await getClient().messages.create({ from: fromNumber, to, body });
+  await withRetry(() => getClient().messages.create({ from: fromNumber, to, body }));
   logger.info({ phone }, "WhatsApp notification sent");
 }
 
@@ -67,6 +84,6 @@ export async function sendSms(phone: string, body: string): Promise<void> {
     return;
   }
 
-  await getClient().messages.create({ from: smsFrom, to: phone, body });
+  await withRetry(() => getClient().messages.create({ from: smsFrom, to: phone, body }));
   logger.info("SMS sent");
 }
