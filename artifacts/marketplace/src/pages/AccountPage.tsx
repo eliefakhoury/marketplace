@@ -4690,6 +4690,7 @@ type SellerTierKey = keyof typeof SELLER_TIERS_FRONTEND;
 
 // ── SellerOverview (tableau de bord) ─────────────────────────────────────────
 function SellerOverview({ onTabChange }: { onTabChange: (tab: Tab) => void }) {
+  const { data: myDealer } = useGetMyDealer();
   const { user } = useAuth();
   const [, setLocation] = useLocation();
   const { data: listingsData } = useGetMyListings({ status: 'all' as any, limit: 100 });
@@ -4800,6 +4801,38 @@ function SellerOverview({ onTabChange }: { onTabChange: (tab: Tab) => void }) {
           </Button>
         )}
       </div>
+
+      {/* Dealer plan card — only shown when the user has a dealership */}
+      {myDealer && (() => {
+        const plan: string = (myDealer as any)?.plan ?? 'basic';
+        const DEALER_PLAN_CONFIG: Record<string, { label: string; color: string; bg: string; listings: string; boosts: string }> = {
+          basic:      { label: 'Standard',      color: 'text-slate-700',   bg: 'bg-slate-100',   listings: '10 annonces',  boosts: '2 boosts / mois' },
+          premium:    { label: 'Professionnel', color: 'text-blue-700',    bg: 'bg-blue-100',    listings: '50 annonces',  boosts: '10 boosts / mois' },
+          enterprise: { label: 'Entreprise',    color: 'text-emerald-700', bg: 'bg-emerald-100', listings: 'Illimité',     boosts: 'Boosts illimités' },
+        };
+        const cfg = DEALER_PLAN_CONFIG[plan] ?? DEALER_PLAN_CONFIG['basic'];
+        return (
+          <div className="bg-muted/40 border border-border rounded-xl p-4 flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2 flex-1 min-w-0">
+              <Star className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+              <span className="text-sm font-semibold text-foreground">Votre forfait concessionnaire</span>
+              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${cfg.bg} ${cfg.color}`}>
+                {cfg.label}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="bg-background border border-border rounded-lg px-3 py-1.5 flex items-center gap-2">
+                <p className="text-[10px] text-muted-foreground">Annonces actives</p>
+                <p className="text-sm font-bold text-foreground">{cfg.listings}</p>
+              </div>
+              <div className="bg-background border border-border rounded-lg px-3 py-1.5 flex items-center gap-2">
+                <p className="text-[10px] text-muted-foreground">Mises en avant</p>
+                <p className="text-sm font-bold text-foreground">{cfg.boosts}</p>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       <div className="flex flex-wrap gap-3 pt-2">
         <Button
