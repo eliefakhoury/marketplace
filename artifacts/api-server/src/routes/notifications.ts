@@ -10,15 +10,18 @@ export { parseNotifPrefs } from "../lib/notificationPrefs";
 
 const router: IRouter = Router();
 
-// GET /notifications — get the user's 30 most recent notifications
+// GET /notifications — get the user's most recent notifications
 router.get("/notifications", requireAuth, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
+  const limit = Math.min(100, Number(req.query['limit'] ?? 50));
+  const offset = Math.max(0, Number(req.query['offset'] ?? 0));
   const rows = await db
     .select()
     .from(notificationsTable)
     .where(eq(notificationsTable.userId, user.id))
     .orderBy(desc(notificationsTable.createdAt))
-    .limit(30);
+    .limit(limit)
+    .offset(offset);
   res.json(rows);
 });
 

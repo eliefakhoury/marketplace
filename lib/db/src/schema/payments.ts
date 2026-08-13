@@ -10,7 +10,7 @@ export const paymentTypeEnum = pgEnum("payment_type", [
   "dealer_radius",
   "inspection_fee",
 ]);
-export const paymentStatusEnum = pgEnum("payment_status", ["pending", "completed", "failed", "cancelled"]);
+export const paymentStatusEnum = pgEnum("payment_status", ["pending", "completed", "failed", "cancelled", "refunded"]);
 export const mobileMoneyProviderEnum = pgEnum("mobile_money_provider", [
   "wave", "orange_money", "mtn_momo", "moov_money", "free_money", "airtel_money", "prepaid_visa",
 ]);
@@ -30,6 +30,7 @@ export const paymentsTable = pgTable("payments", {
   externalRef: text("external_ref"),
   /** Phone number used for mobile money payment */
   payerPhone:  text("payer_phone"),
+  refundedAt:  timestamp("refunded_at"),
   updatedAt:   timestamp("updated_at").notNull().defaultNow(),
   createdAt:   timestamp("created_at").notNull().defaultNow(),
 }, (t) => [

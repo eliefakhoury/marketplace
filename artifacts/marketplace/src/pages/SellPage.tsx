@@ -1,9 +1,26 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useLocation } from 'wouter';
 import { useCreateListing, useGetSiteSetting, useInitiateMobileMoneyPayment, useGetMyDealer } from '@workspace/api-client-react';
+import {
+  DndContext,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  closestCenter,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  useSortable,
+  rectSortingStrategy,
+  arrayMove,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
 import LocationPicker from '@/components/LocationPicker';
@@ -12,8 +29,9 @@ import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import { PAYMENT_METHODS } from '@/data/paymentMethods';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { Loader2, ImagePlus, ImageIcon, X, VideoIcon, Upload, CheckCircle2, AlertCircle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Zap, TrendingUp, ArrowRight, Building2, ShieldCheck, ScanLine, Wrench, Handshake, MapPin, Check, CreditCard } from 'lucide-react';
+import { Loader2, ImagePlus, ImageIcon, X, VideoIcon, Upload, CheckCircle2, AlertCircle, AlertTriangle, Star, ChevronRight, ChevronLeft, Car, Camera, Tag, Zap, TrendingUp, ArrowRight, Building2, ShieldCheck, ScanLine, Wrench, Handshake, MapPin, Check, CreditCard, GripVertical, Eye, Bold, Italic, Link, Sparkles } from 'lucide-react';
 import VerificationStep from '@/components/VerificationStep';
+import ListingCard from '@/components/ListingCard';
 import VinScanner, { type VinDecodedData } from '@/components/VinScanner';
 
 const MAX_IMAGES = 14;
@@ -568,6 +586,116 @@ function SectionCard({ title, subtitle, children }: { title: string; subtitle?: 
   );
 }
 
+function insertMarkdown(
+  textarea: HTMLTextAreaElement,
+  setValue: (v: string) => void,
+  prefix: string,
+  suffix: string,
+  placeholder: string,
+) {
+  const start = textarea.selectionStart;
+  const end = textarea.selectionEnd;
+  const value = textarea.value;
+  const selected = value.slice(start, end) || placeholder;
+  const newValue = value.slice(0, start) + prefix + selected + suffix + value.slice(end);
+  setValue(newValue);
+  // Restore focus and selection after React re-renders
+  requestAnimationFrame(() => {
+    textarea.focus();
+    const cursorStart = start + prefix.length;
+    const cursorEnd = cursorStart + selected.length;
+    textarea.setSelectionRange(cursorStart, cursorEnd);
+  });
+}
+
+function MarkdownToolbar({ textareaRef, setValue }: { textareaRef: React.RefObject<HTMLTextAreaElement | null>; setValue: (v: string) => void }) {
+  const apply = (prefix: string, suffix: string, placeholder: string) => {
+    if (textareaRef.current) insertMarkdown(textareaRef.current, setValue, prefix, suffix, placeholder);
+  };
+  return (
+    <div className="flex gap-1 mb-1">
+      <Button type="button" variant="ghost" size="sm" className="h-7 w-7 p-0" title="Gras" onClick={() => apply('**', '**', 'texte en gras')}>
+        <Bold className="h-3.5 w-3.5" />
+      </Button>
+      <Button type="button" variant="ghost" size="sm" className="h-7 w-7 p-0" title="Italique" onClick={() => apply('_', '_', 'texte en italique')}>
+        <Italic className="h-3.5 w-3.5" />
+      </Button>
+      <Button type="button" variant="ghost" size="sm" className="h-7 w-7 p-0" title="Lien" onClick={() => apply('[', '](url)', 'texte du lien')}>
+        <Link className="h-3.5 w-3.5" />
+      </Button>
+    </div>
+  );
+}
+
+// ── Sortable photo card for @dnd-kit drag-to-reorder ────────────────────────
+function SortablePhotoCard({
+  img,
+  index,
+  isMain,
+  onSetMain,
+  onRemove,
+}: {
+  img: MediaFile;
+  index: number;
+  isMain: boolean;
+  onSetMain: () => void;
+  onRemove: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: img.id });
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    zIndex: isDragging ? 50 : undefined,
+    opacity: isDragging ? 0.75 : 1,
+  };
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...attributes}
+      className={`relative aspect-square rounded-xl overflow-hidden bg-muted group border-2 cursor-grab active:cursor-grabbing transition-all
+        ${isMain ? 'border-accent' : 'border-border'}
+        ${isDragging ? 'ring-2 ring-primary shadow-xl scale-105' : ''}`}
+    >
+      <img src={img.previewUrl} alt="" className="w-full h-full object-cover pointer-events-none" />
+      {/* Drag handle */}
+      <div className="absolute top-0.5 left-0.5 opacity-0 group-hover:opacity-100 transition-opacity" {...listeners}>
+        <GripVertical className="w-3.5 h-3.5 text-white drop-shadow cursor-grab" />
+      </div>
+      {/* Primary badge */}
+      {index === 0 && (
+        <div className="absolute top-0.5 left-4 bg-green-600 text-white text-[8px] font-bold px-1.5 py-0.5 rounded-full leading-none pointer-events-none">
+          ✓ Principale
+        </div>
+      )}
+      {img.status === 'uploading' && (
+        <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-1">
+          <Loader2 className="w-4 h-4 text-white animate-spin" />
+          <span className="text-white text-xs">{img.progress}%</span>
+        </div>
+      )}
+      {img.status === 'error' && (
+        <div className="absolute inset-0 bg-red-900/60 flex items-center justify-center">
+          <AlertCircle className="w-4 h-4 text-red-200" />
+        </div>
+      )}
+      {/* Set as main button for non-first photos */}
+      {index > 0 && (
+        <button type="button" onClick={onSetMain}
+          className="absolute bottom-0 left-0 right-0 flex items-center justify-center gap-1 py-1 bg-black/45 text-white hover:bg-black/65 cursor-pointer transition-colors"
+          title="Définir comme photo principale">
+          <Star className="w-3 h-3 fill-yellow-300" />
+          <span className="text-[9px] font-semibold leading-none">Principale</span>
+        </button>
+      )}
+      <button type="button" onClick={onRemove}
+        className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600">
+        <X className="w-2.5 h-2.5" />
+      </button>
+    </div>
+  );
+}
+
 export default function SellPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -589,10 +717,12 @@ export default function SellPage() {
 
   const [step, setStep] = useState(1);
   const [identityVerified, setIdentityVerified] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
   const [vinScanOpen,   setVinScanOpen]   = useState(false);
   const [vinInput,      setVinInput]      = useState('');
   const [vinDecoding,   setVinDecoding]   = useState(false);
   const [vinError,      setVinError]      = useState<string | null>(null);
+  const [vinDuplicate,  setVinDuplicate]  = useState(false);
   const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const [extraMakes,    setExtraMakes]    = useState<string[]>([]);
   const [extraModels,   setExtraModels]   = useState<Record<string, string[]>>({});
@@ -601,8 +731,11 @@ export default function SellPage() {
     make: '', model: '',
     year: new Date().getFullYear().toString(),
     price: '', minPrice: '', originalPrice: '', mileage: '', location: '',
-    vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', color: '', transmission: '', doors: '', description: '',
-    durationDays: 0, hasWarranty: false, firstOwner: false,
+    vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', engineVariant: '', color: '', transmission: '', doors: '', bodyType: '', description: '',
+    durationDays: 0, hasWarranty: false, firstOwner: false, isNegotiable: false, isUrgent: false, videoUrl: '',
+    vin: '',
+    listingType: 'sale' as 'sale' | 'rental' | 'both',
+    dailyRate: '',
   });
   const technicianCities: string[] = ((technicianCitiesData as any)?.value ?? 'Abidjan')
     .split(',').map((c: string) => c.trim()).filter(Boolean);
@@ -641,13 +774,81 @@ export default function SellPage() {
   const [mainImageId, setMainImageId] = useState<string | null>(null);
   const [video, setVideo] = useState<MediaFile | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [generatingDescription, setGeneratingDescription] = useState(false);
 
-  // ── Photo drag-and-drop (reorder) ────────────────────────────────────────
-  const dragIndexRef  = useRef<number | null>(null);
-  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  // ── AI description generator ──────────────────────────────────────────────
+  const handleGenerateDescription = async () => {
+    setGeneratingDescription(true);
+    try {
+      const res = await fetch('/api/listings/generate-description', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          make: formData.make,
+          model: formData.model,
+          year: formData.year,
+          mileage: formData.mileage,
+          fuel: formData.fuelType,
+          condition: formData.condition,
+          transmission: formData.transmission,
+          color: formData.color,
+          features,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as any).error ?? 'Erreur lors de la génération');
+      }
+      const { description } = await res.json() as { description: string };
+      setFormData(f => ({ ...f, description }));
+      toast({ title: '✨ Description générée par IA' });
+    } catch (err: any) {
+      toast({ title: 'Échec de la génération', description: err.message, variant: 'destructive' });
+    } finally {
+      setGeneratingDescription(false);
+    }
+  };
+
+  // ── Price suggestion (value-estimate) ────────────────────────────────────
+  const [priceSuggestion, setPriceSuggestion] = useState<{
+    estimated: number; min: number; max: number; confidence: string; comparables: number;
+  } | null>(null);
+  const [priceSuggestionLoading, setPriceSuggestionLoading] = useState(false);
+
+  useEffect(() => {
+    const { make, model, year } = formData;
+    if (!make || !model || !year) { setPriceSuggestion(null); return; }
+    setPriceSuggestionLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const url = `/api/listings/value-estimate?make=${encodeURIComponent(make)}&model=${encodeURIComponent(model)}&year=${encodeURIComponent(year)}`;
+        const res = await fetch(url);
+        if (!res.ok) { setPriceSuggestion(null); return; }
+        const data = await res.json();
+        if (data.confidence === 'none' || data.estimated == null) {
+          setPriceSuggestion(null);
+        } else {
+          setPriceSuggestion(data);
+        }
+      } catch {
+        setPriceSuggestion(null);
+      } finally {
+        setPriceSuggestionLoading(false);
+      }
+    }, 600);
+    return () => { clearTimeout(timer); setPriceSuggestionLoading(false); };
+  }, [formData.make, formData.model, formData.year]);
+
+  // ── Photo drag-and-drop (reorder) — @dnd-kit ─────────────────────────────
+  const photoSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
+  );
 
   // ── Photo upload draft (localStorage persistence) ────────────────────────
   const draftKey = user ? `sell_photo_draft_${user.id}` : null;
+  const DRAFT_KEY = user?.id ? `sell_form_draft_${user.id}` : null;
   const [draftBannerDismissed, setDraftBannerDismissed] = useState(false);
   const [hasDraft, setHasDraft] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -660,6 +861,39 @@ export default function SellPage() {
       return Array.isArray(saved?.paths) && saved.paths.length > 0;
     } catch { return false; }
   });
+
+  // ── Full form draft (auto-save) ──────────────────────────────────────────
+  const [showDraftRestore, setShowDraftRestore] = useState(false);
+  const [savedDraft, setSavedDraft] = useState<any>(null);
+  const [manualSaveFeedback, setManualSaveFeedback] = useState(false);
+
+  // Auto-save form data 1.5s after last change
+  useEffect(() => {
+    if (!DRAFT_KEY) return;
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...formData, savedAt: new Date().toISOString() }));
+      } catch {}
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [formData, DRAFT_KEY]);
+
+  // Restore form draft on mount
+  useEffect(() => {
+    if (!DRAFT_KEY) return;
+    try {
+      const saved = localStorage.getItem(DRAFT_KEY);
+      if (saved) {
+        const draft = JSON.parse(saved);
+        // Only show restore prompt if there's meaningful data
+        if (draft.make || draft.model || draft.price || draft.description) {
+          setShowDraftRestore(true);
+          setSavedDraft(draft);
+        }
+      }
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   // Save done image objectPaths to localStorage whenever images change
   useEffect(() => {
@@ -710,17 +944,58 @@ export default function SellPage() {
     } catch {}
   };
 
+  // Track whether the current images were auto-restored from a draft so we
+  // can show the "Effacer le brouillon" dismiss link inside step 2.
+  const [draftWasRestored, setDraftWasRestored] = useState(false);
+
   const clearDraft = () => {
     if (draftKey) { try { localStorage.removeItem(draftKey); } catch {} }
+    if (DRAFT_KEY) { try { localStorage.removeItem(DRAFT_KEY); } catch {} }
     setHasDraft(false);
     setDraftBannerDismissed(true);
+    setDraftWasRestored(false);
+    setShowDraftRestore(false);
+    setSavedDraft(null);
   };
+
+  // Auto-restore saved photos on mount (once draftKey is available).
+  useEffect(() => {
+    if (!draftKey) return;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { paths: string[] };
+      if (!Array.isArray(saved?.paths) || saved.paths.length === 0) return;
+      const restored: MediaFile[] = saved.paths.map(path => ({
+        id: crypto.randomUUID(),
+        file: new File([], path.split('/').pop() ?? 'image.jpg'),
+        previewUrl: `/api/storage/objects${path.replace(/^\/objects/, '')}`,
+        objectPath: path,
+        status: 'done' as const,
+        progress: 100,
+      }));
+      setImages(restored);
+      if (restored.length > 0) setMainImageId(restored[0].id);
+      setHasDraft(false);
+      setDraftBannerDismissed(true);
+      setDraftWasRestored(true);
+      toast({
+        title: 'Brouillon restauré',
+        description: 'Vos photos précédemment ajoutées ont été restaurées.',
+      });
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey]);
 
   // ── Phone warning banner ─────────────────────────────────────────────────
   const [phoneBannerDismissed, setPhoneBannerDismissed] = useState(false);
 
   // ── Storefront tag (dealer only) ────────────────────────────────────────
   const [storefrontTag, setStorefrontTag] = useState<string>('');
+
+  // ── Seller tags ─────────────────────────────────────────────────────────
+  const [sellerTags, setSellerTags] = useState<string[]>([]);
+  const [customTagInput, setCustomTagInput] = useState<string>('');
 
   // ── Dealer broadcast state (step 3) ─────────────────────────────────────
   const [broadcastDealers, setBroadcastDealers] = useState(false);
@@ -761,6 +1036,7 @@ export default function SellPage() {
   const wizardImageInputRef = useRef<HTMLInputElement>(null);
   const wizardCameraInputRef = useRef<HTMLInputElement>(null);
   const wizardVideoInputRef = useRef<HTMLInputElement>(null);
+  const descriptionTextareaRef = useRef<HTMLTextAreaElement>(null);
   const token = localStorage.getItem('automoto_token') ?? '';
   const [feeMap, setFeeMap] = useState<FeeMap>({});
 
@@ -810,53 +1086,17 @@ export default function SellPage() {
     }
   }, [images.length, uploadMedia, mainImageId]);
 
-  // ── Photo reorder helpers ────────────────────────────────────────────────
-  const moveImage = useCallback((from: number, to: number) => {
-    if (to < 0 || to >= images.length) return;
+  // ── Photo reorder handler (@dnd-kit) ────────────────────────────────────
+  const handlePhotoDragEnd = useCallback((event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
     setImages(prev => {
-      const next = [...prev];
-      const [item] = next.splice(from, 1);
-      next.splice(to, 0, item);
-      return next;
+      const oldIndex = prev.findIndex(img => img.id === active.id);
+      const newIndex = prev.findIndex(img => img.id === over.id);
+      if (oldIndex < 0 || newIndex < 0) return prev;
+      return arrayMove(prev, oldIndex, newIndex);
     });
-  }, [images.length]);
-
-  const handleImgDragStart = (e: React.DragEvent, i: number) => {
-    dragIndexRef.current = i;
-    e.dataTransfer.effectAllowed = 'move';
-  };
-  const handleImgDragOver = (e: React.DragEvent, i: number) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    setDragOverIdx(i);
-  };
-  const handleImgDragLeave = () => setDragOverIdx(null);
-  const handleImgDrop = (e: React.DragEvent, i: number) => {
-    e.preventDefault();
-    setDragOverIdx(null);
-    if (dragIndexRef.current === null || dragIndexRef.current === i) return;
-    moveImage(dragIndexRef.current, i);
-    dragIndexRef.current = null;
-  };
-  const handleImgDragEnd = () => { dragIndexRef.current = null; setDragOverIdx(null); };
-
-  // ── Touch-drag handlers (mobile reordering) ─────────────────────────────
-  // touch-action:none on each card lets the browser hand all touch events to JS.
-  const touchDragFrom    = useRef<number | null>(null);
-  const handleImgTouchStart = (i: number) => { touchDragFrom.current = i; };
-  const handleImgTouchMove  = (e: React.TouchEvent) => {
-    const touch = e.touches[0];
-    const el    = document.elementFromPoint(touch.clientX, touch.clientY);
-    const cell  = el?.closest('[data-photo-index]') as HTMLElement | null;
-    if (cell?.dataset.photoIndex !== undefined) setDragOverIdx(Number(cell.dataset.photoIndex));
-  };
-  const handleImgTouchEnd = () => {
-    if (touchDragFrom.current !== null && dragOverIdx !== null && touchDragFrom.current !== dragOverIdx) {
-      moveImage(touchDragFrom.current, dragOverIdx);
-    }
-    touchDragFrom.current = null;
-    setDragOverIdx(null);
-  };
+  }, []);
 
   const handleVideoPick = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -922,10 +1162,12 @@ export default function SellPage() {
   }, [uploadMedia, toast]);
 
   const reset = () => {
-    setFormData({ make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', color: '', description: '', durationDays: 0 });
+    setFormData({ make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', originalPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', engineVariant: '', color: '', transmission: '', doors: '', description: '', durationDays: 0, hasWarranty: false, firstOwner: false, isNegotiable: false, isUrgent: false, videoUrl: '', vin: '', listingType: 'sale', dailyRate: '' });
     setFeatures([]);
     setPaymentMethods([]);
     setStorefrontTag('');
+    setSellerTags([]);
+    setCustomTagInput('');
     setImages([]); setVideo(null); setMainImageId(null);
     setStep(1);
   };
@@ -968,7 +1210,18 @@ export default function SellPage() {
       vehicleType: data.isEv ? 'ev' : data.vehicleType,
       ...(data.fuelType && !data.isEv ? { fuelType: data.fuelType } : {}),
       ...(matchedEngine ? { engineSize: matchedEngine } : {}),
+      ...(data.vin ? { vin: data.vin.toUpperCase() } : {}),
     }));
+    setVinDuplicate(false);
+    // Check for VIN duplicate after decoding
+    if (data.vin && data.vin.length >= 17) {
+      fetch(`/api/listings/check-vin?vin=${encodeURIComponent(data.vin)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+        .then(r => r.json())
+        .then((result: { exists: boolean }) => { if (result.exists) setVinDuplicate(true); })
+        .catch(() => {});
+    }
     const filled = [resolvedMake, resolvedModel, data.year].filter(Boolean).join(' ');
     toast({ title: 'Formulaire pré-rempli ✓', description: filled || 'VIN décodé avec succès' });
   };
@@ -982,9 +1235,18 @@ export default function SellPage() {
   };
 
   const validateStep3 = () => {
-    if (!formData.price) { toast({ title: 'Prix requis', description: 'Veuillez saisir un prix', variant: 'destructive' }); return false; }
-    const priceNum = parseInt(formData.price, 10);
-    if (isNaN(priceNum) || priceNum <= 0) { toast({ title: 'Prix invalide', description: 'Le prix doit être un nombre positif', variant: 'destructive' }); return false; }
+    const needsSalePrice = formData.listingType === 'sale' || formData.listingType === 'both';
+    const needsDailyRate = formData.listingType === 'rental' || formData.listingType === 'both';
+    if (needsSalePrice) {
+      if (!formData.price) { toast({ title: 'Prix requis', description: 'Veuillez saisir un prix de vente', variant: 'destructive' }); return false; }
+      const priceNum = parseInt(formData.price, 10);
+      if (isNaN(priceNum) || priceNum <= 0) { toast({ title: 'Prix invalide', description: 'Le prix doit être un nombre positif', variant: 'destructive' }); return false; }
+    }
+    if (needsDailyRate) {
+      if (!formData.dailyRate) { toast({ title: 'Prix par jour requis', description: 'Veuillez saisir un prix de location par jour', variant: 'destructive' }); return false; }
+      const rateNum = parseInt(formData.dailyRate, 10);
+      if (isNaN(rateNum) || rateNum <= 0) { toast({ title: 'Prix par jour invalide', description: 'Le prix par jour doit être un nombre positif', variant: 'destructive' }); return false; }
+    }
     return true;
   };
 
@@ -1047,6 +1309,7 @@ export default function SellPage() {
     if (!isAuthenticated) { setLocation('/login'); return; }
     if ((user as any)?.isBanned) { toast({ title: 'Compte suspendu', description: 'Votre compte est suspendu. Contactez le support pour plus d\'informations.', variant: 'destructive' }); return; }
     if (!user?.phone) { toast({ title: 'Numéro requis', description: 'Ajoutez un numéro de téléphone dans votre profil avant de publier une annonce.', variant: 'destructive' }); setLocation('/account?tab=parametres'); return; }
+    if (vinDuplicate) { toast({ title: 'VIN en doublon', description: 'Ce numéro de châssis est déjà enregistré dans une annonce active.', variant: 'destructive' }); return; }
     if (allUploading) { toast({ title: 'Upload en cours', description: 'Veuillez attendre la fin des uploads', variant: 'destructive' }); return; }
     // Listing fee is always collected unless concierge waives it; inspection adds to the total
     const needsPayment = !wantsManagedService || Boolean(wantsVehicleCheck);
@@ -1060,16 +1323,19 @@ export default function SellPage() {
         createListing.mutate({
           data: {
             title: `${formData.make} ${formData.model} ${formData.year}`.trim(), make: formData.make, model: formData.model,
-            year: parseInt(formData.year), price: parseInt(formData.price),
+            year: parseInt(formData.year),
+            price: formData.listingType !== 'rental' ? parseInt(formData.price) : parseInt(formData.dailyRate),
             minPrice: formData.minPrice ? parseInt(formData.minPrice) : undefined,
             mileage: formData.mileage ? parseInt(formData.mileage) : undefined,
             location: formData.location, vehicleType: formData.vehicleType as any,
             condition: formData.condition as any,
             fuelType: formData.vehicleType !== 'ev' ? formData.fuelType as any : undefined,
             engineSize: formData.vehicleType !== 'ev' ? (formData.engineSize || undefined) : undefined,
+            engineVariant: formData.engineVariant || undefined,
             color: formData.color || undefined,
             transmission: formData.vehicleType !== 'ev' ? (formData.transmission || undefined) : undefined,
             doors: (formData.vehicleType === 'car' || formData.vehicleType === 'van') && formData.doors ? parseInt(formData.doors) : undefined,
+            bodyType: (formData.vehicleType === 'car' || formData.vehicleType === 'van') ? (formData.bodyType || undefined) : undefined,
             originalPrice: formData.originalPrice ? parseInt(formData.originalPrice) : undefined,
             description: formData.description,
             durationDays: formData.durationDays as any,
@@ -1080,6 +1346,13 @@ export default function SellPage() {
             ...(myDealerProfile && storefrontTag ? { storefrontTag } : {}),
             ...(formData.hasWarranty ? { hasWarranty: true } : {}),
             ...(formData.firstOwner ? { firstOwner: true } : {}),
+            isNegotiable: formData.isNegotiable,
+            isUrgent: formData.isUrgent,
+            ...(sellerTags.length > 0 ? { sellerTags } : {}),
+            ...(formData.videoUrl && formData.videoUrl.startsWith('http') ? { videoUrl: formData.videoUrl } : {}),
+            ...(formData.vin ? { vin: formData.vin } : {}),
+            listingType: formData.listingType,
+            ...(formData.dailyRate ? { dailyRate: parseInt(formData.dailyRate) } : {}),
           }
         }, { onSuccess: resolve, onError: reject });
       });
@@ -1171,6 +1444,27 @@ export default function SellPage() {
   const fee = feeMap[formData.durationDays];
   const expiry = new Date(Date.now() + formData.durationDays * 86400000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
+  // ── Live preview listing object ──────────────────────────────────────────
+  const previewListing = {
+    id: 0,
+    title: (formData.make && formData.model)
+      ? `${formData.make} ${formData.model}${formData.year ? ' ' + formData.year : ''}`
+      : 'Titre de votre annonce',
+    price: formData.price ? Number(formData.price.replace(/\s/g, '')) : null,
+    make: formData.make || '',
+    model: formData.model || '',
+    year: formData.year ? Number(formData.year) : null,
+    mileage: formData.mileage ? Number(formData.mileage) : null,
+    location: formData.location || '',
+    fuelType: formData.fuelType || null,
+    vehicleType: formData.vehicleType || 'car',
+    condition: formData.condition || 'used',
+    images: images.filter(p => p.objectPath).map(p => `/api/storage/objects${p.objectPath!.replace(/^\/objects/, '')}`),
+    engineSize: formData.engineSize || null,
+    engineVariant: formData.engineVariant || null,
+    transmission: formData.transmission || null,
+  };
+
   // ── Identity verification gate ──────────────────────────────────────────
   if (!user?.identityVerifiedAt) {
     return (
@@ -1241,7 +1535,34 @@ export default function SellPage() {
       </div>
 
       {/* Content */}
-      <div className="max-w-[1320px] mx-auto px-6 py-8 space-y-5">
+      <div className="max-w-[1320px] mx-auto px-6 py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-5">
+
+        {/* ── Full form draft restore banner ───────────────────────────────── */}
+        {showDraftRestore && savedDraft && (
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-center justify-between gap-3">
+            <span className="text-sm text-blue-800">
+              📝 Brouillon du{' '}
+              {savedDraft?.savedAt
+                ? new Date(savedDraft.savedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                : 'session précédente'}{' '}
+              trouvé
+            </span>
+            <div className="flex gap-2 shrink-0">
+              <Button size="sm" onClick={() => {
+                const { savedAt, ...rest } = savedDraft;
+                setFormData(f => ({ ...f, ...rest }));
+                setShowDraftRestore(false);
+              }}>Restaurer</Button>
+              <Button size="sm" variant="ghost" onClick={() => {
+                if (DRAFT_KEY) { try { localStorage.removeItem(DRAFT_KEY); } catch {} }
+                setShowDraftRestore(false);
+                setSavedDraft(null);
+              }}>Ignorer</Button>
+            </div>
+          </div>
+        )}
 
         {/* ── Photo draft restore banner ────────────────────────────────────── */}
         {hasDraft && !draftBannerDismissed && (
@@ -1316,7 +1637,19 @@ export default function SellPage() {
                 <div className="flex gap-2">
                   <Input
                     value={vinInput}
-                    onChange={e => { setVinInput(e.target.value.toUpperCase()); setVinError(null); }}
+                    onChange={e => { setVinInput(e.target.value.toUpperCase()); setVinError(null); setVinDuplicate(false); }}
+                    onBlur={async () => {
+                      const val = vinInput.trim();
+                      if (val.length < 17) return;
+                      try {
+                        const r = await fetch(`/api/listings/check-vin?vin=${encodeURIComponent(val)}`, {
+                          headers: token ? { Authorization: `Bearer ${token}` } : {},
+                        });
+                        if (!r.ok) return;
+                        const d = await r.json();
+                        setVinDuplicate(d.exists === true);
+                      } catch { /* non-fatal */ }
+                    }}
                     placeholder="ex. VF1RFD00H38765432"
                     maxLength={17}
                     className="flex-1 bg-white text-gray-900 placeholder:text-gray-400 border-gray-300 font-mono text-sm h-10"
@@ -1348,6 +1681,11 @@ export default function SellPage() {
                   <p className="text-xs text-red-600 flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />{vinError}
                   </p>
+                )}
+                {vinDuplicate && (
+                  <div className="text-amber-600 text-sm flex items-center gap-1">
+                    <AlertTriangle className="w-4 h-4" /> Ce numéro de châssis est déjà utilisé pour une annonce active.
+                  </div>
                 )}
               </div>
             )}
@@ -1476,6 +1814,9 @@ export default function SellPage() {
                     </Select>
                   </Field>
                 )}
+                <Field label="Variante moteur (optionnel)">
+                  <Input value={formData.engineVariant} onChange={e => setFormData(f => ({ ...f, engineVariant: e.target.value }))} placeholder="ex: 2.0 TDI, 1.6 VTi, V6 Turbo..." />
+                </Field>
                 <Field label="Année" required>
                   <Input type="number" min="1900" max={new Date().getFullYear() + 1} value={formData.year} onChange={e => setFormData(f => ({ ...f, year: e.target.value }))} />
                 </Field>
@@ -1502,6 +1843,24 @@ export default function SellPage() {
                         <SelectItem value="3">3 portes</SelectItem>
                         <SelectItem value="4">4 portes</SelectItem>
                         <SelectItem value="5">5 portes</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+                {(formData.vehicleType === 'car' || formData.vehicleType === 'van') && (
+                  <Field label="Type de carrosserie (optionnel)">
+                    <Select value={formData.bodyType} onValueChange={v => setFormData(f => ({ ...f, bodyType: v }))}>
+                      <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="berline">Berline</SelectItem>
+                        <SelectItem value="suv">SUV/4x4</SelectItem>
+                        <SelectItem value="hatchback">Citadine</SelectItem>
+                        <SelectItem value="break">Break</SelectItem>
+                        <SelectItem value="cabriolet">Cabriolet</SelectItem>
+                        <SelectItem value="coupe">Coupé</SelectItem>
+                        <SelectItem value="monospace">Monospace</SelectItem>
+                        <SelectItem value="pick-up">Pick-up</SelectItem>
+                        <SelectItem value="utilitaire">Utilitaire</SelectItem>
                       </SelectContent>
                     </Select>
                   </Field>
@@ -1533,9 +1892,107 @@ export default function SellPage() {
               </SectionCard>
             )}
 
+            <SectionCard title="Étiquettes vendeur" subtitle="Mettez en avant les points forts de votre véhicule. Maximum 5 étiquettes.">
+              {(() => {
+                const PRESET_TAGS = ['1er propriétaire', 'Bien entretenu', 'Sans accidents', 'Carnet entretien', 'Contrôle technique OK', 'Climatisation', 'GPS/Navigation', 'Jantes alu', 'Toit ouvrant', 'Garantie', 'Import récent'];
+                const MAX_TAGS = 5;
+                const toggleTag = (tag: string) => {
+                  setSellerTags(prev =>
+                    prev.includes(tag) ? prev.filter(t => t !== tag) : prev.length < MAX_TAGS ? [...prev, tag] : prev
+                  );
+                };
+                const addCustomTag = () => {
+                  const trimmed = customTagInput.trim().slice(0, 30);
+                  if (!trimmed || sellerTags.includes(trimmed) || sellerTags.length >= MAX_TAGS) return;
+                  setSellerTags(prev => [...prev, trimmed]);
+                  setCustomTagInput('');
+                };
+                return (
+                  <div className="space-y-3">
+                    <p className="text-xs text-muted-foreground">{sellerTags.length}/{MAX_TAGS} tags sélectionnés</p>
+                    <div className="flex flex-wrap gap-2">
+                      {PRESET_TAGS.map(tag => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => toggleTag(tag)}
+                          disabled={!sellerTags.includes(tag) && sellerTags.length >= MAX_TAGS}
+                          className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-all focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed ${
+                            sellerTags.includes(tag)
+                              ? 'border-accent bg-accent/10 text-accent'
+                              : 'border-border bg-card text-muted-foreground hover:border-accent/40'
+                          }`}
+                        >
+                          {tag}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={customTagInput}
+                        onChange={e => setCustomTagInput(e.target.value.slice(0, 30))}
+                        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCustomTag(); } }}
+                        placeholder="Tag personnalisé (max 30 car.)"
+                        className="flex-1 h-9 rounded-md border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
+                        disabled={sellerTags.length >= MAX_TAGS}
+                      />
+                      <button
+                        type="button"
+                        onClick={addCustomTag}
+                        disabled={!customTagInput.trim() || sellerTags.length >= MAX_TAGS}
+                        className="px-3 py-1.5 rounded-md bg-accent text-accent-foreground text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:bg-accent/90 transition-colors"
+                      >
+                        Ajouter
+                      </button>
+                    </div>
+                    {sellerTags.filter(t => !PRESET_TAGS.includes(t)).length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {sellerTags.filter(t => !PRESET_TAGS.includes(t)).map(tag => (
+                          <span key={tag} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium border border-accent bg-accent/10 text-accent">
+                            {tag}
+                            <button type="button" onClick={() => setSellerTags(prev => prev.filter(t2 => t2 !== tag))} className="ml-0.5 hover:text-accent/70">×</button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </SectionCard>
+
             <SectionCard title="Description">
               <Field label="Décrivez votre véhicule">
-                <Textarea rows={4} autoCapitalize="sentences" value={formData.description} onChange={e => setFormData(f => ({ ...f, description: e.target.value }))} placeholder="Équipements, historique, état général, raison de la vente…" />
+                <div className="flex justify-end mb-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={generatingDescription || !formData.make || !formData.model || !formData.year}
+                    onClick={handleGenerateDescription}
+                    className="flex items-center gap-1.5 text-xs"
+                  >
+                    {generatingDescription ? (
+                      <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Génération en cours...</>
+                    ) : (
+                      <><Sparkles className="w-3.5 h-3.5" /> Générer avec IA ✨</>
+                    )}
+                  </Button>
+                </div>
+                <MarkdownToolbar textareaRef={descriptionTextareaRef} setValue={v => setFormData(f => ({ ...f, description: v }))} />
+                <Textarea ref={descriptionTextareaRef} rows={4} autoCapitalize="sentences" value={formData.description} onChange={e => setFormData(f => ({ ...f, description: e.target.value }))} placeholder="Équipements, historique, état général, raison de la vente…" />
+              </Field>
+              <Field label="Lien video (optionnel)">
+                <Input
+                  type="url"
+                  value={formData.videoUrl}
+                  onChange={e => setFormData(f => ({ ...f, videoUrl: e.target.value }))}
+                  placeholder="https://youtube.com/watch?v=..."
+                  className={formData.videoUrl && !formData.videoUrl.startsWith('http') ? 'border-destructive' : ''}
+                />
+                {formData.videoUrl && !formData.videoUrl.startsWith('http') && (
+                  <p className="text-xs text-destructive mt-1">Le lien doit commencer par http</p>
+                )}
               </Field>
             </SectionCard>
           </>
@@ -1545,6 +2002,18 @@ export default function SellPage() {
         {step === 2 && (
           <>
             <SectionCard title="Photos & Vidéo" subtitle="Suivez le guide pour présenter votre véhicule sous son meilleur jour.">
+              {/* ── Draft dismiss link ── */}
+              {draftWasRestored && images.length > 0 && (
+                <div className="flex items-center justify-end mb-2">
+                  <button
+                    type="button"
+                    onClick={() => { setImages([]); setMainImageId(null); clearDraft(); }}
+                    className="text-[11px] text-gray-400 hover:text-red-500 transition-colors flex items-center gap-1"
+                  >
+                    <X className="w-3 h-3" /> Effacer le brouillon
+                  </button>
+                </div>
+              )}
               {/* ── WIZARD MODE ── */}
               {photoMode === 'wizard' ? (() => {
                 const isVideoStep = wizardSlot === PHOTO_SLOTS.length;
@@ -1768,121 +2237,119 @@ export default function SellPage() {
                     <Camera className="w-3 h-3" /> Guide photo
                   </button>
                 </div>
-                <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
-                  {PHOTO_SLOTS.map((slot, i) => {
-                    const img = images[i];
-                    if (img) {
-                      const isMain = img.id === mainImageId;
-                      return (
-                        <div key={img.id}
-                          data-photo-index={i}
-                          draggable
-                          onDragStart={e => handleImgDragStart(e, i)}
-                          onDragOver={e => handleImgDragOver(e, i)}
-                          onDragLeave={handleImgDragLeave}
-                          onDrop={e => handleImgDrop(e, i)}
-                          onDragEnd={handleImgDragEnd}
-                          onTouchStart={() => handleImgTouchStart(i)}
-                          onTouchMove={handleImgTouchMove}
-                          onTouchEnd={handleImgTouchEnd}
-                          style={{ touchAction: 'none' }}
-                          className={`relative aspect-square rounded-xl overflow-hidden bg-muted group border-2 cursor-grab active:cursor-grabbing transition-all
-                            ${isMain ? 'border-accent' : 'border-border'}
-                            ${dragOverIdx === i ? 'ring-2 ring-primary ring-offset-1 scale-105' : ''}`}>
-                          <img src={img.previewUrl} alt="" className="w-full h-full object-cover pointer-events-none" />
-                          {img.status === 'uploading' && (
-                            <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-1">
-                              <Loader2 className="w-4 h-4 text-white animate-spin" />
-                              <span className="text-white text-xs">{img.progress}%</span>
-                            </div>
-                          )}
-                          {img.status === 'error' && (
-                            <div className="absolute inset-0 bg-red-900/60 flex items-center justify-center">
-                              <AlertCircle className="w-4 h-4 text-red-200" />
-                            </div>
-                          )}
-                          <button type="button" onClick={() => { setMainImageId(img.id); moveImage(i, 0); }} disabled={isMain}
-                            className={`absolute bottom-0 left-0 right-0 flex items-center justify-center gap-1 py-1 transition-colors ${
-                              isMain ? 'bg-accent/90 text-accent-foreground cursor-default' : 'bg-black/45 text-white hover:bg-black/65 cursor-pointer'
-                            }`}
-                            title={isMain ? 'Photo principale' : 'Définir comme photo principale'}>
-                            <Star className={`w-3 h-3 ${isMain ? 'fill-accent-foreground' : 'fill-yellow-300'}`} />
-                            <span className="text-[9px] font-semibold leading-none">
-                              {isMain ? 'Photo principale' : 'Définir en principale'}
-                            </span>
+                <DndContext
+                  sensors={photoSensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={handlePhotoDragEnd}
+                >
+                  <SortableContext items={images.map(img => img.id)} strategy={rectSortingStrategy}>
+                    <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
+                      {PHOTO_SLOTS.map((slot, i) => {
+                        const img = images[i];
+                        if (img) {
+                          return (
+                            <SortablePhotoCard
+                              key={img.id}
+                              img={img}
+                              index={i}
+                              isMain={img.id === mainImageId}
+                              onSetMain={() => {
+                                setMainImageId(img.id);
+                                setImages(prev => arrayMove(prev, i, 0));
+                              }}
+                              onRemove={() => removeImage(img.id)}
+                            />
+                          );
+                        }
+                        const guideImg = SLOT_IMAGE[slot.kind];
+                        return (
+                          <button key={`slot-${i}`} type="button" onClick={() => imageInputRef.current?.click()}
+                            className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-400 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100 transition-colors group relative overflow-hidden">
+                            {guideImg ? (
+                              <>
+                                <img src={`${import.meta.env.BASE_URL}assets/${guideImg.src}?v=${SLOT_IMG_V}`} alt=""
+                                  className={`absolute ${guideImg.objectFit === 'contain' ? 'object-contain' : 'object-cover'} rounded-lg grayscale pointer-events-none`}
+                                  style={{
+                                    inset: `${guideImg.insetPx ?? 12}px`,
+                                    width: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
+                                    height: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
+                                    ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
+                                    ...(guideImg.gridScale ? { transform: `scale(${guideImg.gridScale})` } : {}),
+                                    opacity: (guideImg.opacity ?? 45) / 100,
+                                  }} />
+                                {guideImg.cameraIconSrc ? (
+                                  <img
+                                    src={`${import.meta.env.BASE_URL}assets/${guideImg.cameraIconSrc}?v=${SLOT_IMG_V}`}
+                                    alt=""
+                                    className="absolute z-10 pointer-events-none"
+                                    style={{
+                                      width: `${guideImg.cameraIconSize ?? 20}%`,
+                                      bottom: `${guideImg.cameraIconBottom ?? 6}px`,
+                                      left: '50%',
+                                      transform: 'translateX(-50%)',
+                                    }}
+                                  />
+                                ) : (
+                                  <Camera className={`z-10 w-4 h-4 text-gray-400 group-hover:text-gray-500 transition-colors ${guideImg.hideLabel ? 'absolute top-1.5 right-1.5' : 'relative'}`} />
+                                )}
+                                {!guideImg.hideLabel && <span className="relative z-10 text-[8.5px] font-medium text-gray-500 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">{slot.label}</span>}
+                              </>
+                            ) : (
+                              <>
+                                <CarSlotIcon kind={slot.kind} />
+                                <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">{slot.label}</span>
+                              </>
+                            )}
                           </button>
-                          <button type="button" onClick={() => removeImage(img.id)}
-                            className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600">
-                            <X className="w-2.5 h-2.5" />
+                        );
+                      })}
+                      {/* Extra photos beyond the guide slots */}
+                      {images.slice(PHOTO_SLOTS.length).map((img, ei) => {
+                        const realIdx = PHOTO_SLOTS.length + ei;
+                        return (
+                          <SortablePhotoCard
+                            key={img.id}
+                            img={img}
+                            index={realIdx}
+                            isMain={img.id === mainImageId}
+                            onSetMain={() => {
+                              setMainImageId(img.id);
+                              setImages(prev => arrayMove(prev, realIdx, 0));
+                            }}
+                            onRemove={() => removeImage(img.id)}
+                          />
+                        );
+                      })}
+                      {/* Video slot */}
+                      {video ? (
+                        <div className="aspect-square rounded-xl border-2 border-gray-200 bg-gray-900/80 relative overflow-hidden">
+                          <video src={video.previewUrl} className="absolute inset-0 w-full h-full object-cover opacity-70" muted />
+                          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
+                            {video.status === 'uploading' && <><Loader2 className="w-4 h-4 text-white animate-spin" /><span className="text-[8.5px] text-white font-medium">{video.progress}%</span></>}
+                            {video.status === 'done' && <CheckCircle2 className="w-4 h-4 text-green-400" />}
+                            {video.status === 'error' && <AlertCircle className="w-4 h-4 text-red-400" />}
+                          </div>
+                          <button type="button" onClick={removeVideo} className="absolute top-1 right-1 z-10 bg-black/50 hover:bg-black/70 rounded-full p-0.5 transition-colors">
+                            <X className="w-3 h-3 text-white" />
                           </button>
                         </div>
-                      );
-                    }
-                    const guideImg = SLOT_IMAGE[slot.kind];
-                    return (
-                      <button key={`slot-${i}`} type="button" onClick={() => imageInputRef.current?.click()}
-                        className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-400 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100 transition-colors group relative overflow-hidden">
-                        {guideImg ? (
-                          <>
-                            <img src={`${import.meta.env.BASE_URL}assets/${guideImg.src}?v=${SLOT_IMG_V}`} alt=""
-                              className={`absolute ${guideImg.objectFit === 'contain' ? 'object-contain' : 'object-cover'} rounded-lg grayscale pointer-events-none`}
-                              style={{
-                                inset: `${guideImg.insetPx ?? 12}px`,
-                                width: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
-                                height: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
-                                ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
-                                ...(guideImg.gridScale ? { transform: `scale(${guideImg.gridScale})` } : {}),
-                                opacity: (guideImg.opacity ?? 45) / 100,
-                              }} />
-                            {guideImg.cameraIconSrc ? (
-                              <img
-                                src={`${import.meta.env.BASE_URL}assets/${guideImg.cameraIconSrc}?v=${SLOT_IMG_V}`}
-                                alt=""
-                                className="absolute z-10 pointer-events-none"
-                                style={{
-                                  width: `${guideImg.cameraIconSize ?? 20}%`,
-                                  bottom: `${guideImg.cameraIconBottom ?? 6}px`,
-                                  left: '50%',
-                                  transform: 'translateX(-50%)',
-                                }}
-                              />
-                            ) : (
-                              <Camera className={`z-10 w-4 h-4 text-gray-400 group-hover:text-gray-500 transition-colors ${guideImg.hideLabel ? 'absolute top-1.5 right-1.5' : 'relative'}`} />
-                            )}
-                            {!guideImg.hideLabel && <span className="relative z-10 text-[8.5px] font-medium text-gray-500 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">{slot.label}</span>}
-                          </>
-                        ) : (
-                          <>
-                            <CarSlotIcon kind={slot.kind} />
-                            <span className="text-[8.5px] font-medium text-gray-400 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">{slot.label}</span>
-                          </>
-                        )}
-                      </button>
-                    );
-                  })}
-                  {/* Video slot */}
-                  {video ? (
-                    <div className="aspect-square rounded-xl border-2 border-gray-200 bg-gray-900/80 relative overflow-hidden">
-                      <video src={video.previewUrl} className="absolute inset-0 w-full h-full object-cover opacity-70" muted />
-                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
-                        {video.status === 'uploading' && <><Loader2 className="w-4 h-4 text-white animate-spin" /><span className="text-[8.5px] text-white font-medium">{video.progress}%</span></>}
-                        {video.status === 'done' && <CheckCircle2 className="w-4 h-4 text-green-400" />}
-                        {video.status === 'error' && <AlertCircle className="w-4 h-4 text-red-400" />}
-                      </div>
-                      <button type="button" onClick={removeVideo} className="absolute top-1 right-1 z-10 bg-black/50 hover:bg-black/70 rounded-full p-0.5 transition-colors">
-                        <X className="w-3 h-3 text-white" />
-                      </button>
+                      ) : (
+                        <button type="button" onClick={() => videoInputRef.current?.click()}
+                          className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-400 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100 transition-colors group">
+                          <div className="w-10 h-10 rounded-full bg-gray-100 group-hover:bg-gray-200 flex items-center justify-center transition-colors">
+                            <VideoIcon className="w-6 h-6 text-gray-600 group-hover:text-gray-700 transition-colors" />
+                          </div>
+                          <span className="text-[8.5px] font-semibold text-gray-500 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">Vidéo 360</span>
+                        </button>
+                      )}
                     </div>
-                  ) : (
-                    <button type="button" onClick={() => videoInputRef.current?.click()}
-                      className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-gray-400 flex flex-col items-center justify-center gap-1 bg-gray-50 hover:bg-gray-100 transition-colors group">
-                      <div className="w-10 h-10 rounded-full bg-gray-100 group-hover:bg-gray-200 flex items-center justify-center transition-colors">
-                        <VideoIcon className="w-6 h-6 text-gray-600 group-hover:text-gray-700 transition-colors" />
-                      </div>
-                      <span className="text-[8.5px] font-semibold text-gray-500 group-hover:text-gray-600 text-center px-1 leading-tight transition-colors">Vidéo 360</span>
-                    </button>
-                  )}
-                </div>
+                  </SortableContext>
+                </DndContext>
+                {images.length >= 2 && (
+                  <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
+                    <GripVertical className="w-3 h-3" />Glissez pour réorganiser
+                  </p>
+                )}
               </div>
               )}
               <input ref={wizardImageInputRef} type="file" accept="image/*" className="hidden" onChange={handleWizardImagePick} />
@@ -1929,18 +2396,99 @@ export default function SellPage() {
         {/* ══ STEP 3 — PUBLICATION ═════════════════════════════════════ */}
         {step === 3 && (
           <>
-            <SectionCard title="Prix" subtitle="Définissez votre prix de vente">
+            {/* Type d'annonce */}
+            <SectionCard title="Type d'annonce" subtitle="Choisissez comment vous souhaitez proposer ce véhicule">
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  { value: 'sale',   label: 'À vendre',        emoji: '🏷️' },
+                  { value: 'rental', label: 'À louer',          emoji: '🔑' },
+                  { value: 'both',   label: 'Vente ou location', emoji: '🔄' },
+                ] as const).map(opt => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setFormData(f => ({ ...f, listingType: opt.value }))}
+                    className={`flex flex-col items-center gap-1 py-3 px-2 rounded-xl border-2 transition-all text-sm font-medium ${
+                      formData.listingType === opt.value
+                        ? 'border-gray-800 bg-gray-800 text-white'
+                        : 'border-gray-200 text-muted-foreground hover:border-gray-400 hover:bg-gray-50'
+                    }`}
+                  >
+                    <span className="text-xl">{opt.emoji}</span>
+                    <span className="text-xs text-center leading-tight">{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            </SectionCard>
+
+            <SectionCard title="Prix" subtitle={formData.listingType === 'rental' ? 'Définissez votre tarif de location' : formData.listingType === 'both' ? 'Définissez vos prix de vente et de location' : 'Définissez votre prix de vente'}>
               <div className="grid grid-cols-2 gap-4">
-                <Field label="Prix affiché (FCFA)" required>
+                {/* Daily rate — shown for rental or both */}
+                {(formData.listingType === 'rental' || formData.listingType === 'both') && (
+                  <Field label="Prix par jour (FCFA)" required className="col-span-2">
+                    <Input type="number" min="0" value={formData.dailyRate} onChange={e => setFormData(f => ({ ...f, dailyRate: e.target.value }))} placeholder="Ex: 25 000" />
+                  </Field>
+                )}
+                {/* Sale price — shown for sale or both */}
+                {(formData.listingType === 'sale' || formData.listingType === 'both') && (
+                <Field label="Prix de vente (FCFA)" required>
                   <Input type="number" min="0" value={formData.price} onChange={e => setFormData(f => ({ ...f, price: e.target.value }))} placeholder="Ex: 7 500 000" />
+                  {priceSuggestionLoading && (
+                    <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                      <Loader2 className="w-3 h-3 animate-spin" /> Estimation en cours…
+                    </div>
+                  )}
+                  {!priceSuggestionLoading && priceSuggestion && (
+                    <div className="mt-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 flex flex-col gap-1">
+                      <div className="text-sm text-muted-foreground flex items-center gap-2">
+                        <TrendingUp className="w-4 h-4 text-primary flex-shrink-0" />
+                        <span>
+                          Prix du marché&nbsp;: {new Intl.NumberFormat('fr-FR').format(priceSuggestion.min)}&nbsp;FCFA — {new Intl.NumberFormat('fr-FR').format(priceSuggestion.max)}&nbsp;FCFA
+                          <span className="text-muted-foreground/70"> (moy.&nbsp;{new Intl.NumberFormat('fr-FR').format(priceSuggestion.estimated)}&nbsp;FCFA basé sur {priceSuggestion.comparables} annonce{priceSuggestion.comparables > 1 ? 's' : ''} similaire{priceSuggestion.comparables > 1 ? 's' : ''})</span>
+                        </span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="self-start text-xs h-7 px-2 border-primary/30 text-primary hover:bg-primary/10"
+                        onClick={() => setFormData(f => ({ ...f, price: String(priceSuggestion.estimated) }))}
+                      >
+                        Utiliser ce prix
+                      </Button>
+                    </div>
+                  )}
                 </Field>
+                )}
+                {(formData.listingType === 'sale' || formData.listingType === 'both') && (
                 <Field label="Prix minimum accepté (FCFA)" hint="Confidentiel — visible uniquement par vous. Sert à guider vos négociations.">
                   <Input type="number" min="0" value={formData.minPrice} onChange={e => setFormData(f => ({ ...f, minPrice: e.target.value }))} placeholder="Ex: 6 500 000" />
                 </Field>
+                )}
+                {(formData.listingType === 'sale' || formData.listingType === 'both') && (
                 <Field label="Ancien prix / barré (FCFA)" hint="Facultatif — affiche un prix barré pour mettre en avant une réduction." className="col-span-2">
                   <Input type="number" min="0" value={formData.originalPrice} onChange={e => setFormData(f => ({ ...f, originalPrice: e.target.value }))} placeholder="Ex: 8 000 000" />
                 </Field>
+                )}
               </div>
+              {(formData.listingType === 'sale' || formData.listingType === 'both') && (
+              <div className="flex items-center gap-2 mt-2">
+                <input
+                  type="checkbox"
+                  id="negotiable"
+                  checked={formData.isNegotiable ?? false}
+                  onChange={e => setFormData(f => ({ ...f, isNegotiable: e.target.checked }))}
+                  className="w-4 h-4 rounded border-border"
+                />
+                <label htmlFor="negotiable" className="text-sm text-muted-foreground cursor-pointer">
+                  Prix négociable
+                </label>
+              </div>
+              )}
+              <label className='flex items-center gap-3 cursor-pointer mt-3'>
+                <Switch checked={formData.isUrgent} onCheckedChange={v => setFormData(f => ({ ...f, isUrgent: v }))} />
+                <div><p className='font-medium text-sm'>🔴 Vente urgente</p><p className='text-xs text-muted-foreground'>Attire plus d&apos;acheteurs pressés</p></div>
+              </label>
             </SectionCard>
 
 
@@ -1986,6 +2534,7 @@ export default function SellPage() {
                   ['Localisation', formData.location || '—'],
                   ...(formData.firstOwner ? [['Première main', '✓ Oui']] : []),
                   ...(formData.hasWarranty ? [['Sous garantie', '✓ Oui']] : []),
+                  ...(sellerTags.length > 0 ? [['Étiquettes', sellerTags.join(', ')]] : []),
                   ['Photos', `${images.length} photo${images.length !== 1 ? 's' : ''}`],
                   ['Options', `${features.length} sélectionnée${features.length !== 1 ? 's' : ''}`],
                   ['Durée', formData.durationDays > 0 ? `${formData.durationDays} jours` : '—'],
@@ -1997,6 +2546,20 @@ export default function SellPage() {
                 ))}
               </dl>
             </SectionCard>
+
+            {/* Phone number warning */}
+            {!user?.phone && (
+              <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-800">
+                <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-500" />
+                <div className="flex-1 min-w-0">
+                  Vous n'avez pas de numéro de téléphone — les acheteurs ne pourront pas vous contacter par appel. Ajoutez-le dans vos{' '}
+                  <a href="/account?tab=parametres" target="_blank" rel="noopener noreferrer"
+                    className="underline font-medium hover:text-amber-900 transition-colors">
+                    paramètres
+                  </a>.
+                </div>
+              </div>
+            )}
           </>
         )}
 
@@ -2660,7 +3223,45 @@ export default function SellPage() {
           />
         )}
 
+          </div>{/* end lg:col-span-2 */}
+
+          {/* Desktop preview column */}
+          <div className="hidden lg:block">
+            <div className="sticky top-4 space-y-3">
+              <p className="text-sm font-semibold text-muted-foreground">Aperçu de votre annonce</p>
+              <ListingCard listing={previewListing as any} />
+            </div>
+          </div>
+
+        </div>{/* end grid */}
       </div>
+
+      {/* Mobile: floating preview button */}
+      <button
+        className="fixed bottom-20 right-4 z-20 lg:hidden bg-primary text-primary-foreground rounded-full px-4 py-2 text-sm shadow-lg flex items-center gap-2"
+        onClick={() => setShowPreview(true)}
+      >
+        <Eye className="w-4 h-4" /> Aperçu
+      </button>
+
+      {/* Mobile: preview overlay */}
+      {showPreview && (
+        <div className="fixed inset-0 z-50 lg:hidden bg-black/60 flex flex-col">
+          <div className="bg-white flex-1 overflow-y-auto p-4 space-y-4">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold">Aperçu de votre annonce</p>
+              <button
+                onClick={() => setShowPreview(false)}
+                className="text-muted-foreground hover:text-foreground transition-colors"
+                aria-label="Fermer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <ListingCard listing={previewListing as any} />
+          </div>
+        </div>
+      )}
 
       {/* VIN scanner dialog */}
       <VinScanner open={vinScanOpen} onOpenChange={setVinScanOpen} onDecoded={handleVinDecoded} />
@@ -2673,6 +3274,21 @@ export default function SellPage() {
               <ChevronLeft className="w-4 h-4" /> Retour
             </Button>
           )}
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 px-4 gap-1.5 border-gray-200 text-sm shrink-0"
+            onClick={() => {
+              if (!DRAFT_KEY) return;
+              try {
+                localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...formData, savedAt: new Date().toISOString() }));
+                setManualSaveFeedback(true);
+                setTimeout(() => setManualSaveFeedback(false), 2000);
+              } catch {}
+            }}
+          >
+            {manualSaveFeedback ? '✓ Sauvegardé !' : 'Sauvegarder brouillon'}
+          </Button>
           {step < 6 && (
             <Button type="button" onClick={handleNext} className="flex-1 h-11 text-base bg-accent text-accent-foreground hover:bg-accent/90 border-transparent gap-1.5">
               Continuer <ChevronRight className="w-4 h-4" />

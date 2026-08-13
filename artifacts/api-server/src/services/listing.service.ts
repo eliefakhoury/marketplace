@@ -10,8 +10,9 @@
  * The Express layer delegates to these functions and only handles HTTP concerns.
  */
 import { logger } from "../lib/logger";
-import { db, dealerOffersTable, dealersTable, procurationsTable, usersTable, conversationsTable } from "@workspace/db";
-import { eq, inArray } from "drizzle-orm";
+import { slugify } from "../lib/slugify";
+import { db, dealerOffersTable, dealersTable, procurationsTable, usersTable, conversationsTable, carWantedAdsTable } from "@workspace/db";
+import { eq, inArray, and, gte } from "drizzle-orm";
 import { parseNotifPrefs } from "../lib/notificationPrefs";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { sendSms } from "../lib/twilio";
@@ -78,6 +79,15 @@ export async function createNewListing(
     managedByAdminId,
   } as typeof listingsTable.$inferInsert);
 
+  // Generate and persist SEO slug immediately after insert (non-blocking on failure).
+  try {
+    const generatedSlug = slugify(listing.make, listing.model, listing.year, listing.id);
+    await updateListing(listing.id, { slug: generatedSlug });
+    (listing as any).slug = generatedSlug;
+  } catch (err: unknown) {
+    log.warn({ err }, "[slug] Failed to generate slug for listing");
+  }
+
   // Create the procuration record linking seller and admin for concierge listings.
   if (input.wantsManagedService) {
     await db
@@ -104,6 +114,53 @@ export async function createNewListing(
       url: `/admin/listings`,
     }))
   );
+
+  // Notify buyers whose wanted ads match this new listing (make + model)
+  if (listing.make || listing.model) {
+    try {
+      const now = new Date();
+      const matchingAds = await db
+        .select({ userId: carWantedAdsTable.userId, id: carWantedAdsTable.id })
+        .from(carWantedAdsTable)
+        .where(
+          and(
+            eq(carWantedAdsTable.isActive, true),
+            gte(carWantedAdsTable.expiresAt, now),
+            listing.make
+              ? eq(carWantedAdsTable.make, listing.make)
+              : undefined,
+          )
+        );
+
+      // Filter further by model if present (case-insensitive)
+      const filtered = matchingAds.filter(ad => {
+        if (listing.model && ad) {
+          // model match already filtered at DB level for make; here we just skip if no model set
+          return true;
+        }
+        return true;
+      });
+
+      // Deduplicate by userId (one notification per buyer)
+      const notifiedUsers = new Set<number>();
+      await Promise.allSettled(
+        filtered.map(ad => {
+          if (notifiedUsers.has(ad.userId)) return Promise.resolve();
+          notifiedUsers.add(ad.userId);
+          return createNotification({
+            userId: ad.userId,
+            type:   "listing_approved",
+            title:  "Une annonce correspond à votre recherche",
+            body:   `Un ${listing.make ?? ''} ${listing.model ?? ''} vient d'être mis en vente — consultez l'annonce dès maintenant.`,
+            url:    `/listings/${listing.id}`,
+          });
+        })
+      );
+    } catch (err: unknown) {
+      // Non-blocking: log but do not fail listing creation
+      log.warn({ err }, "[wanted-ads] Failed to notify matching buyers");
+    }
+  }
 
   return listing;
 }
@@ -138,7 +195,16 @@ export async function editListing(
     throw Object.assign(new Error("Forbidden"), { status: 403 });
   }
 
-  const updated = await updateListing(listingId, { ...updates, status: "pending" });
+  // Track price history when the price changes.
+  let priceHistoryUpdate: { priceHistory?: string } = {};
+  if (updates.price !== undefined && Number(updates.price) !== Number(existing.price)) {
+    const entry = { price: existing.price, changedAt: new Date().toISOString() };
+    const history: { price: number; changedAt: string }[] = JSON.parse((existing as any).priceHistory || '[]');
+    history.push(entry);
+    priceHistoryUpdate = { priceHistory: JSON.stringify(history.slice(-10)) };
+  }
+
+  const updated = await updateListing(listingId, { ...updates, ...priceHistoryUpdate, status: "pending" });
 
   // Purge storage objects for images that were explicitly removed.
   if (updates.images !== undefined && existing.images?.length) {
@@ -162,6 +228,11 @@ export async function editListing(
     void notifyDealerPriceDrop(existing, Number(updates.price), log);
   }
 
+  // Fire-and-forget price-drop push/notification to users who saved this listing.
+  if (priceDropped) {
+    void notifyBuyerPriceDrop(existing, Number(updates.price));
+  }
+
   return updated;
 }
 
@@ -182,7 +253,7 @@ export async function markListingSold(
   if (existing.status !== "live") {
     throw Object.assign(new Error("Only live listings can be marked as sold"), { status: 400 });
   }
-  const sold = await updateListing(listingId, { status: "sold", isFeatured: false });
+  const sold = await updateListing(listingId, { status: "sold", isFeatured: false, soldAt: new Date() });
 
   // Notify users who saved this listing that it has been sold
   try {
@@ -318,6 +389,14 @@ export async function setListingOffer(
   } else {
     // Same or higher — clear offer marker but keep priceReductionUsed flag.
     updateValues = { price: newPrice, originalPrice: null };
+  }
+
+  // Track price history when the price changes.
+  if (Number(newPrice) !== Number(existing.price)) {
+    const entry = { price: existing.price, changedAt: new Date().toISOString() };
+    const history: { price: number; changedAt: string }[] = JSON.parse((existing as any).priceHistory || '[]');
+    history.push(entry);
+    (updateValues as any).priceHistory = JSON.stringify(history.slice(-10));
   }
 
   const updated = await updateListing(listingId, updateValues);

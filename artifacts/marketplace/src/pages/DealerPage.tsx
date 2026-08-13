@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useSearch, useLocation } from 'wouter';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useGetDealer, useGetDealerListings, useGetDealerStats, customFetch, useStartConversation } from '@workspace/api-client-react';
+import { useGetDealer, useGetDealerListings, useGetDealerStats, customFetch, useStartConversation, useGetConversations, useGetConversationMessages, useSendMessage } from '@workspace/api-client-react';
 import ListingCard from '@/components/ListingCard';
 import DealerMap, { DealerMapGeocoded } from '@/components/DealerMap';
 import BookingModal from '@/components/BookingModal';
@@ -12,8 +12,10 @@ import {
   AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2,
   FileText, Car, Info, Clock, ChevronLeft, ChevronRight, Star, Send, Loader2, ExternalLink,
   ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap, CalendarCheck, CalendarDays, Play, BookOpen,
-  LayoutGrid, SlidersHorizontal, X, MessageCircle, Eye, Link2, Check, Building2, Share2, List, Download, QrCode, Settings,
+  LayoutGrid, SlidersHorizontal, X, MessageCircle, Eye, Link2, Check, Building2, Share2, List, Download, QrCode, Settings, Bell, BellOff,
+  PhoneCall,
 } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 // ── Social platform definitions (shared with storefront footer) ───────────────
 const SOCIAL_PLATFORMS_FT = [
@@ -911,6 +913,255 @@ function renderLinkedText(
 // Strip markdown links to plain text (for card previews / line-clamped summaries)
 const stripLinks = (t: string) => t.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
 
+// ── Floating chat widget ──────────────────────────────────────────────────────
+interface FloatingChatWidgetProps {
+  dealer: any;
+  listings: any[];
+  brandColor: string | null;
+}
+
+function FloatingChatWidget({ dealer, listings, brandColor }: FloatingChatWidgetProps) {
+  const { user } = useAuth();
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [msgText, setMsgText] = useState('');
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const isAuthenticated = !!user;
+  const accentColor = brandColor ?? '#0f172a';
+
+  // Fetch existing conversations (only when authenticated and popover open)
+  const { data: conversations = [] } = useGetConversations({
+    query: { enabled: isAuthenticated && open, refetchInterval: open ? 10000 : false } as any,
+  });
+
+  // Find conversation with this dealer (as seller)
+  const existingConv = (conversations as any[]).find(
+    (c: any) => c.sellerId === dealer.userId || c.otherUser?.id === dealer.userId,
+  ) ?? null;
+
+  // Fetch messages if conversation exists and popover is open
+  const convId = existingConv?.id ?? 0;
+  const { data: messages = [] } = useGetConversationMessages(convId, {
+    query: { enabled: !!existingConv && open, refetchInterval: open ? 5000 : false } as any,
+  });
+
+  const startConversation = useStartConversation();
+  const sendMessage = useSendMessage();
+
+  const isPending = startConversation.isPending || sendMessage.isPending;
+
+  // Scroll to bottom of messages when they change
+  useEffect(() => {
+    if (open && messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages, open]);
+
+  // Get dealer initials for button
+  const initials = (dealer.name ?? '?')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w: string) => w[0]?.toUpperCase() ?? '')
+    .join('');
+
+  const handleSend = async () => {
+    const body = msgText.trim();
+    if (!body) return;
+    if (!isAuthenticated) { setLocation('/login'); return; }
+
+    try {
+      if (existingConv) {
+        // Send to existing conversation
+        await sendMessage.mutateAsync({ conversationId: existingConv.id, data: { body } });
+        qc.invalidateQueries({ queryKey: ['/api/conversations'] });
+        qc.invalidateQueries({ queryKey: [`/api/conversations/${existingConv.id}/messages`] });
+        setMsgText('');
+      } else {
+        // Need a listingId to start a conversation — use the first live listing
+        const firstListing = listings.find((l: any) => l.status === 'approved' || l.status === 'active') ?? listings[0];
+        if (!firstListing) {
+          toast({ title: 'Aucune annonce disponible', description: 'Ce concessionnaire n\'a pas encore d\'annonces.', variant: 'destructive' });
+          return;
+        }
+        const conv = await startConversation.mutateAsync({ data: { listingId: firstListing.id } });
+        await sendMessage.mutateAsync({ conversationId: conv.id, data: { body } });
+        qc.invalidateQueries({ queryKey: ['/api/conversations'] });
+        setMsgText('');
+      }
+    } catch (err: any) {
+      if (err?.status === 403) {
+        toast({ title: 'Vérification requise', description: 'Vérifiez votre identité pour envoyer un message.', variant: 'destructive' });
+      } else {
+        toast({ title: 'Erreur', description: 'Impossible d\'envoyer le message.', variant: 'destructive' });
+      }
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+  };
+
+  const recentMessages: any[] = Array.isArray(messages) ? (messages as any[]).slice(-5) : [];
+
+  // Response time label
+  const avgResp = (dealer as any).avgResponseTime;
+  const responseLabel = avgResp
+    ? `Répond en ${avgResp}`
+    : 'Répond habituellement rapidement';
+
+  return (
+    <>
+      {/* Popover */}
+      {open && (
+        <div
+          className="hidden md:flex fixed bottom-24 right-6 z-50 w-80 shadow-2xl rounded-2xl overflow-hidden flex-col bg-background border border-border"
+          style={{ height: '24rem' }}
+        >
+          {/* Header */}
+          <div
+            className="flex items-center gap-3 px-4 py-3 shrink-0"
+            style={{ backgroundColor: accentColor }}
+          >
+            {dealer.logoUrl ? (
+              <img src={dealer.logoUrl} alt={dealer.name} className="w-9 h-9 rounded-full object-cover border-2 border-white/30" />
+            ) : (
+              <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-white font-bold text-sm">
+                {initials}
+              </div>
+            )}
+            <div className="flex-1 min-w-0">
+              <p className="text-white font-semibold text-sm truncate">{dealer.name}</p>
+              <p className="text-white/80 text-xs truncate">{responseLabel}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="text-white/80 hover:text-white transition-colors shrink-0"
+              aria-label="Fermer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Body */}
+          <div className="flex-1 flex flex-col overflow-hidden">
+            {!isAuthenticated ? (
+              /* Unauthenticated state */
+              <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
+                <MessageCircle className="w-10 h-10 text-muted-foreground/50" />
+                <p className="text-sm text-muted-foreground">
+                  Connectez-vous pour chatter avec {dealer.name}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setLocation('/login')}
+                  className="px-4 py-2 rounded-xl text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                  style={{ backgroundColor: accentColor }}
+                >
+                  Se connecter
+                </button>
+              </div>
+            ) : (
+              <>
+                {/* Messages area */}
+                <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2">
+                  {recentMessages.length === 0 && !existingConv && (
+                    <div className="flex flex-col items-center justify-center h-full gap-2 text-center">
+                      <MessageCircle className="w-8 h-8 text-muted-foreground/40" />
+                      <p className="text-xs text-muted-foreground px-2">
+                        Envoyez un message à {dealer.name}
+                      </p>
+                    </div>
+                  )}
+                  {recentMessages.map((msg: any) => {
+                    const isMe = msg.senderId === user?.id;
+                    return (
+                      <div
+                        key={msg.id}
+                        className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}
+                      >
+                        <div
+                          className={`max-w-[80%] px-3 py-1.5 rounded-2xl text-sm leading-snug ${
+                            isMe
+                              ? 'text-white rounded-br-sm'
+                              : 'bg-muted text-foreground rounded-bl-sm'
+                          }`}
+                          style={isMe ? { backgroundColor: accentColor } : undefined}
+                        >
+                          {msg.body}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <div ref={messagesEndRef} />
+                </div>
+
+                {/* View full conversation link */}
+                {existingConv && (
+                  <button
+                    type="button"
+                    onClick={() => { setOpen(false); setLocation(`/messages/${existingConv.id}`); }}
+                    className="text-xs text-center py-1 hover:underline shrink-0"
+                    style={{ color: accentColor }}
+                  >
+                    Voir la conversation complète →
+                  </button>
+                )}
+
+                {/* Input */}
+                <div className="flex items-end gap-2 px-3 py-2 border-t border-border shrink-0">
+                  <textarea
+                    value={msgText}
+                    onChange={e => setMsgText(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder="Votre message…"
+                    rows={2}
+                    className="flex-1 resize-none text-sm px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent/50 placeholder:text-muted-foreground"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSend}
+                    disabled={isPending || !msgText.trim()}
+                    className="shrink-0 w-9 h-9 rounded-xl flex items-center justify-center text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                    style={{ backgroundColor: accentColor }}
+                    aria-label="Envoyer"
+                  >
+                    {isPending ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Send className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Floating button — desktop only (mobile has the sticky CTA bar) */}
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        className="hidden md:flex fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full shadow-2xl items-center justify-center transition-transform hover:scale-105 focus:outline-none"
+        style={{ backgroundColor: accentColor }}
+        aria-label={open ? 'Fermer le chat' : 'Ouvrir le chat'}
+      >
+        {open ? (
+          <X className="w-6 h-6 text-white" />
+        ) : dealer.logoUrl ? (
+          <img src={dealer.logoUrl} alt="" className="w-10 h-10 rounded-full object-cover border-2 border-white/30" />
+        ) : (
+          <MessageCircle className="w-6 h-6 text-white" />
+        )}
+      </button>
+    </>
+  );
+}
+
 export default function DealerPage() {
   const { id } = useParams<{ id: string }>();
   const [, setLocation] = useLocation();
@@ -985,6 +1236,42 @@ export default function DealerPage() {
   const [hoverRating, setHoverRating] = useState(0);
   const [myComment, setMyComment] = useState('');
   const [copiedShare, setCopiedShare] = useState(false);
+
+  // ── Follow dealer state ──
+  const [following, setFollowing] = useState(false);
+  const [followerCount, setFollowerCount] = useState<number | null>(null);
+  const [followLoading, setFollowLoading] = useState(false);
+
+  // Fetch follow status on mount (when authenticated and dealerId is resolved)
+  useEffect(() => {
+    if (!user || !dealerId) return;
+    customFetch<{ following: boolean; followerCount: number }>(`/api/dealers/${dealerId}/follow`)
+      .then(res => {
+        setFollowing(res.following ?? false);
+        setFollowerCount(res.followerCount ?? null);
+      })
+      .catch(() => {/* silent — endpoint may not exist yet */});
+  }, [user, dealerId]);
+
+  const handleToggleFollow = async () => {
+    if (!user) { setLocation('/login'); return; }
+    setFollowLoading(true);
+    try {
+      const method = following ? 'DELETE' : 'POST';
+      const res = await customFetch<{ following: boolean; followerCount: number }>(
+        `/api/dealers/${dealerId}/follow`,
+        { method }
+      );
+      setFollowing(res.following ?? !following);
+      if (res.followerCount != null) setFollowerCount(res.followerCount);
+      else setFollowerCount(fc => fc != null ? fc + (following ? -1 : 1) : null);
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible de mettre à jour l\'abonnement.', variant: 'destructive' });
+    } finally {
+      setFollowLoading(false);
+    }
+  };
+
   // Pre-populate review form from user's existing review
   useEffect(() => {
     if (!user || !reviewsData?.items) return;
@@ -1014,6 +1301,7 @@ export default function DealerPage() {
   const [annoncesPage, setAnnoncesPage] = useState(0);
   const [annoncesSearch, setAnnoncesSearch] = useState('');
   const [annoncesSort, setAnnoncesSort] = useState<'newest' | 'price_asc' | 'price_desc'>('newest');
+  const [filterMake, setFilterMake] = useState('');
   const [blogPage,     setBlogPage]     = useState(0);
   const [guidePage,    setGuidePage]    = useState(0);
   const [blogSearch,   setBlogSearch]   = useState('');
@@ -1034,6 +1322,10 @@ export default function DealerPage() {
 
   // ── Listings carousel autoscroll (must be before early returns) ──
   const [showBooking, setShowBooking] = useState(false);
+  const [showCallbackForm, setShowCallbackForm] = useState(false);
+  const [callbackForm, setCallbackForm] = useState({ name: '', phone: '', email: '', vehicleInterest: '', preferredTime: '', message: '' });
+  const [callbackSubmitting, setCallbackSubmitting] = useState(false);
+  const [callbackDone, setCallbackDone] = useState(false);
   const [inlineBookingDate, setInlineBookingDate] = useState('');
   const [inlineBookingTime, setInlineBookingTime] = useState('09:00');
   const [inlineBookingNote, setInlineBookingNote] = useState('');
@@ -1762,6 +2054,30 @@ export default function DealerPage() {
                     </a>
                   )}
 
+                  {/* Follow dealer button — only for non-owners */}
+                  {!isOwnDealer && (
+                    <button
+                      type="button"
+                      aria-label={following ? 'Se désabonner' : 'Suivre ce concessionnaire'}
+                      onClick={handleToggleFollow}
+                      disabled={followLoading}
+                      title={following
+                        ? `Abonné${followerCount != null ? ` · ${followerCount} abonnés` : ''}`
+                        : `Suivre${followerCount != null ? ` · ${followerCount} abonnés` : ''}`}
+                      className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors focus:outline-none disabled:opacity-50 ${
+                        following
+                          ? (isDark ? 'text-amber-300 hover:text-white hover:bg-white/20' : 'text-amber-600 hover:text-gray-900 hover:bg-black/10')
+                          : (isDark ? 'text-white/75 hover:text-white hover:bg-white/20 active:bg-white/30' : 'text-gray-700 hover:text-gray-900 hover:bg-black/10 active:bg-black/15')
+                      }`}
+                    >
+                      {followLoading
+                        ? <Loader2 className="w-4 h-4 animate-spin" />
+                        : following
+                          ? <BellOff className="w-5 h-5" />
+                          : <Bell className="w-5 h-5" />}
+                    </button>
+                  )}
+
                   {/* Share storefront */}
                   <button
                     type="button"
@@ -1906,6 +2222,21 @@ export default function DealerPage() {
                 {(d as any).status === 'approved' && (
                   <span className="flex items-center gap-1 text-xs bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 rounded-full px-2.5 py-0.5 backdrop-blur-sm">
                     <ShieldCheck className="w-3 h-3 flex-shrink-0" />Concessionnaire vérifié
+                  </span>
+                )}
+                {(d as any).certificationLevel === 'verified' && (
+                  <span className="flex items-center gap-1 text-xs bg-blue-500/25 border border-blue-400/50 text-blue-200 rounded-full px-2.5 py-0.5 backdrop-blur-sm font-medium">
+                    <ShieldCheck className="w-3 h-3 flex-shrink-0" />Vérifié
+                  </span>
+                )}
+                {(d as any).certificationLevel === 'premium' && (
+                  <span className="flex items-center gap-1 text-xs bg-amber-500/25 border border-amber-400/50 text-amber-200 rounded-full px-2.5 py-0.5 backdrop-blur-sm font-medium">
+                    <Award className="w-3 h-3 flex-shrink-0" />Premium
+                  </span>
+                )}
+                {(d as any).certificationLevel === 'elite' && (
+                  <span className="flex items-center gap-1 text-xs bg-purple-500/25 border border-purple-400/50 text-purple-200 rounded-full px-2.5 py-0.5 backdrop-blur-sm font-medium">
+                    <Award className="w-3 h-3 flex-shrink-0" />Élite
                   </span>
                 )}
                 {(d as any).createdAt && (
@@ -2213,6 +2544,10 @@ export default function DealerPage() {
                     } else if (annoncesShowBy === 'random') {
                       allItems = [...allItems].sort(() => Math.random() - 0.5);
                     }
+                    const availableMakes = [...new Set(allItems.map((l: any) => l.make).filter(Boolean))].sort() as string[];
+                    if (filterMake) {
+                      allItems = allItems.filter((l: any) => l.make === filterMake);
+                    }
                     if (annoncesSearch.trim()) {
                       const _q = annoncesSearch.toLowerCase();
                       allItems = allItems.filter((l: any) => (l.title ?? '').toLowerCase().includes(_q) || (l.make ?? '').toLowerCase().includes(_q) || (l.model ?? '').toLowerCase().includes(_q));
@@ -2240,6 +2575,27 @@ export default function DealerPage() {
                               <option value="price_asc">Prix croissant</option>
                               <option value="price_desc">Prix décroissant</option>
                             </select>
+                          </div>
+                        )}
+                        {availableMakes.length > 1 && (
+                          <div className="flex items-center gap-2 mb-4 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => { setFilterMake(''); setAnnoncesPage(0); }}
+                              className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors focus:outline-none ${filterMake === '' ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground'}`}
+                            >
+                              Toutes
+                            </button>
+                            {availableMakes.map(make => (
+                              <button
+                                key={make}
+                                type="button"
+                                onClick={() => { setFilterMake(make === filterMake ? '' : make); setAnnoncesPage(0); }}
+                                className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors focus:outline-none ${filterMake === make ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground'}`}
+                              >
+                                {make}
+                              </button>
+                            ))}
                           </div>
                         )}
                         {/* À la une — featured + dealer-pinned listings strip */}
@@ -2913,6 +3269,37 @@ export default function DealerPage() {
                           <p className="text-sm font-semibold leading-tight">{name}</p>
                           <p className="text-xs text-muted-foreground mt-0.5">{roleLabel}</p>
                         </div>
+                        {!isOwnDealer && (
+                          <div className="flex flex-col gap-1.5 w-full mt-1">
+                            <button
+                              onClick={async () => {
+                                if (!user) { setLocation('/login'); return; }
+                                try {
+                                  const conv = await startConversation.mutateAsync({ data: { dealerId: d.id } });
+                                  setLocation(`/messages/${conv.id}`);
+                                } catch {
+                                  toast({ title: 'Erreur', description: "Impossible d'ouvrir la conversation.", variant: 'destructive' });
+                                }
+                              }}
+                              disabled={startConversation.isPending}
+                              className="flex items-center justify-center gap-1.5 w-full px-3 py-1.5 rounded-lg text-xs font-semibold border border-border bg-muted/50 hover:bg-muted transition-colors disabled:opacity-50"
+                            >
+                              {startConversation.isPending
+                                ? <Loader2 className="w-3 h-3 animate-spin" />
+                                : <MessageCircle className="w-3 h-3" />}
+                              Envoyer un message
+                            </button>
+                            {d.phone && (
+                              <a
+                                href={`tel:${d.phone}`}
+                                className="flex items-center justify-center gap-1.5 w-full px-3 py-1.5 rounded-lg text-xs font-semibold border border-border bg-muted/50 hover:bg-muted transition-colors"
+                              >
+                                <Phone className="w-3 h-3" />
+                                Appeler
+                              </a>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -3152,6 +3539,28 @@ export default function DealerPage() {
                           : <MessageCircle className="w-3.5 h-3.5" />}
                         Message
                       </button>
+                      {/* Follow button in contact tab — only for non-owners */}
+                      {!isOwnDealer && (
+                        <button
+                          onClick={handleToggleFollow}
+                          disabled={followLoading}
+                          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors disabled:opacity-50 ${
+                            following
+                              ? 'bg-amber-50 border-amber-300 text-amber-700 hover:bg-amber-100'
+                              : 'border-border bg-muted/50 hover:bg-muted'
+                          }`}
+                        >
+                          {followLoading
+                            ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            : following
+                              ? <Check className="w-3.5 h-3.5" />
+                              : <Bell className="w-3.5 h-3.5" />}
+                          {following ? 'Abonné' : '🔔 Suivre'}
+                          {followerCount != null && (
+                            <span className="text-xs font-normal opacity-70">({followerCount})</span>
+                          )}
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
@@ -4185,6 +4594,16 @@ export default function DealerPage() {
                   <ChevronRight className="w-4 h-4 flex-shrink-0" />
                 </button>
 
+                {/* Callback request */}
+                <button
+                  type="button"
+                  onClick={() => { setCallbackDone(false); setCallbackForm({ name: '', phone: '', email: '', vehicleInterest: '', preferredTime: '', message: '' }); setShowCallbackForm(true); }}
+                  className="flex items-center gap-2 px-6 py-3 rounded-2xl font-semibold text-sm border border-border bg-background hover:bg-muted transition-colors focus:outline-none"
+                >
+                  <PhoneCall className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
+                  Être rappelé
+                </button>
+
               </div>
             </div>
           </div>
@@ -4547,6 +4966,146 @@ export default function DealerPage() {
         />
       )}
 
+      {/* ── Callback request Dialog ─────────────────────────────────────────── */}
+      <Dialog open={showCallbackForm} onOpenChange={(open) => { if (!open) setShowCallbackForm(false); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <PhoneCall className="w-5 h-5 text-accent" />
+              Être rappelé
+            </DialogTitle>
+            <DialogDescription>
+              Laissez vos coordonnées et un conseiller du concession vous contactera dès que possible.
+            </DialogDescription>
+          </DialogHeader>
+
+          {callbackDone ? (
+            <div className="flex flex-col items-center gap-3 py-6 text-center">
+              <div className="w-14 h-14 rounded-full bg-emerald-100 flex items-center justify-center">
+                <CheckCircle className="w-7 h-7 text-emerald-600" />
+              </div>
+              <p className="font-semibold text-foreground">Demande envoyée !</p>
+              <p className="text-sm text-muted-foreground">Votre demande a été envoyée. Un conseiller vous contactera bientôt.</p>
+              <button
+                type="button"
+                onClick={() => setShowCallbackForm(false)}
+                className="mt-2 px-5 py-2 rounded-xl text-sm font-medium bg-accent text-accent-foreground hover:bg-accent/90 transition-colors"
+              >
+                Fermer
+              </button>
+            </div>
+          ) : (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!callbackForm.name.trim() || !callbackForm.phone.trim()) return;
+                setCallbackSubmitting(true);
+                try {
+                  await customFetch(`/api/dealers/${dealerId}/leads`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      name: callbackForm.name.trim(),
+                      phone: callbackForm.phone.trim(),
+                      email: callbackForm.email.trim() || undefined,
+                      vehicleInterest: callbackForm.vehicleInterest.trim() || undefined,
+                      preferredTime: callbackForm.preferredTime || undefined,
+                      message: callbackForm.message.trim() || undefined,
+                    }),
+                  });
+                  setCallbackDone(true);
+                } catch (err: any) {
+                  toast({ title: 'Erreur', description: err?.message ?? 'Une erreur est survenue.', variant: 'destructive' });
+                } finally {
+                  setCallbackSubmitting(false);
+                }
+              }}
+              className="space-y-4"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nom *</label>
+                  <input
+                    required
+                    type="text"
+                    placeholder="Votre nom"
+                    value={callbackForm.name}
+                    onChange={e => setCallbackForm(f => ({ ...f, name: e.target.value }))}
+                    className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Téléphone *</label>
+                  <input
+                    required
+                    type="tel"
+                    placeholder="+224 620 000 000"
+                    value={callbackForm.phone}
+                    onChange={e => setCallbackForm(f => ({ ...f, phone: e.target.value }))}
+                    className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Email (optionnel)</label>
+                <input
+                  type="email"
+                  placeholder="votre@email.com"
+                  value={callbackForm.email}
+                  onChange={e => setCallbackForm(f => ({ ...f, email: e.target.value }))}
+                  className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Quel type de véhicule cherchez-vous ?</label>
+                <input
+                  type="text"
+                  placeholder="Ex: SUV essence, berline, 4x4…"
+                  value={callbackForm.vehicleInterest}
+                  onChange={e => setCallbackForm(f => ({ ...f, vehicleInterest: e.target.value }))}
+                  className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Moment préféré pour être rappelé</label>
+                <select
+                  value={callbackForm.preferredTime}
+                  onChange={e => setCallbackForm(f => ({ ...f, preferredTime: e.target.value }))}
+                  className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
+                >
+                  <option value="">-- Choisir un moment --</option>
+                  <option value="Matin">Matin</option>
+                  <option value="Après-midi">Après-midi</option>
+                  <option value="Soirée">Soirée</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Message (optionnel)</label>
+                <textarea
+                  placeholder="Décrivez votre besoin…"
+                  rows={3}
+                  value={callbackForm.message}
+                  onChange={e => setCallbackForm(f => ({ ...f, message: e.target.value }))}
+                  className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background resize-none focus:outline-none focus:ring-2 focus:ring-accent/50"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={callbackSubmitting || !callbackForm.name.trim() || !callbackForm.phone.trim()}
+                className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl font-semibold text-sm text-white bg-accent hover:bg-accent/90 transition-colors disabled:opacity-50 focus:outline-none"
+              >
+                {callbackSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <PhoneCall className="w-4 h-4" />}
+                Demander un rappel
+              </button>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
       {/* Sticky mobile CTA bar */}
       {d && (
         <div className="fixed bottom-0 left-0 right-0 z-50 md:hidden safe-area-pb bg-background/95 backdrop-blur-sm border-t border-border shadow-lg px-4 py-3 flex items-center gap-2">
@@ -4588,16 +5147,25 @@ export default function DealerPage() {
         </div>
       )}
 
-      {/* Back-to-top button */}
+      {/* Back-to-top button — shifted up when chat widget is present */}
       {navScrolled && (
         <button
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="fixed bottom-6 right-6 z-50 w-10 h-10 rounded-full shadow-lg flex items-center justify-center transition-opacity hover:opacity-80 focus:outline-none"
+          className="fixed bottom-24 right-6 z-40 w-10 h-10 rounded-full shadow-lg flex items-center justify-center transition-opacity hover:opacity-80 focus:outline-none"
           style={{ backgroundColor: brandCta ?? '#0f172a', color: '#fff' }}
           aria-label="Retour en haut"
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
         </button>
+      )}
+
+      {/* Floating live-chat widget — shown only for non-owner visitors */}
+      {!isOwnDealer && (
+        <FloatingChatWidget
+          dealer={d}
+          listings={(listings as any)?.items ?? []}
+          brandColor={brandCta ?? brandPrimary}
+        />
       )}
     </div>
     </>

@@ -22,6 +22,7 @@ export default function Footer() {
             <li><Link href="/listings?vehicleType=motorcycle" className="hover:text-accent transition-colors">Motos</Link></li>
             <li><Link href="/listings?vehicleType=truck" className="hover:text-accent transition-colors">Camions</Link></li>
             <li><Link href="/dealers" className="hover:text-accent transition-colors">Concessionnaires</Link></li>
+            <li><Link href="/cherche" className="hover:text-accent transition-colors">Je cherche un véhicule</Link></li>
           </ul>
         </div>
         

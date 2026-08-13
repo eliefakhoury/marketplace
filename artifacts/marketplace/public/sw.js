@@ -16,6 +16,8 @@ self.addEventListener('push', (event) => {
       badge: self.registration.scope + 'favicon.svg',
       data: { url: data.url || '/account' },
       requireInteraction: false,
+      vibrate: [200, 100, 200],
+      renotify: true,
     })
   );
 });

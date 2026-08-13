@@ -21,7 +21,12 @@ import {
   createSession,
   deleteSessionByToken,
 } from "../repositories/auth.repository";
-import { findUserByPhone, createUser } from "../repositories/user.repository";
+import {
+  findUserByPhone,
+  createUser,
+  findUserByReferralCode,
+  recordReferralAndCredit,
+} from "../repositories/user.repository";
 
 /** OTP validity window: 10 minutes. */
 const OTP_TTL_MS = 10 * 60 * 1000;
@@ -63,6 +68,7 @@ export async function requestOtp(phone: string): Promise<void> {
 export async function verifyOtp(
   phone: string,
   otp: string,
+  referralCode?: string,
 ): Promise<{
   token: string;
   user: Awaited<ReturnType<typeof findUserByPhone>>;
@@ -73,13 +79,26 @@ export async function verifyOtp(
 
   await deleteOtpById(record.id);
 
-  let user = await findUserByPhone(phone);
-  if (!user) user = await createUser(phone);
+  const existingUser = await findUserByPhone(phone);
+  let isNewUser = false;
+  let user = existingUser;
+  if (!user) {
+    user = await createUser(phone);
+    isNewUser = true;
+  }
+
+  // Process referral only for new users
+  if (isNewUser && referralCode) {
+    const referrer = await findUserByReferralCode(referralCode);
+    if (referrer && referrer.id !== user!.id) {
+      await recordReferralAndCredit(referrer.id, user!.id);
+    }
+  }
 
   const token     = randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
 
-  await createSession(user.id, token, expiresAt);
+  await createSession(user!.id, token, expiresAt);
   return { token, user };
 }
 

@@ -25,6 +25,7 @@ import {
   AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe, Upload, Play, ChevronUp, ChevronDown, Pencil,
   CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
   Search, Link2, Copy, Server, Info, Share2, Newspaper, MessageCircle, Store, AlertCircle, ArrowUpDown,
+  Download, FileUp, TrendingUp,
 } from 'lucide-react';
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, horizontalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
@@ -725,6 +726,14 @@ function CoverUploader({
           <div className="absolute top-3 right-3 bg-black/60 text-white text-xs px-2 py-1 rounded-full z-20">{MAX_COVERS}/{MAX_COVERS} photos</div>
         )}
       </div>
+
+      {/* Amber hero text preview note */}
+      {activeCfg?.text && (
+        <p className="text-xs text-amber-600 flex items-center gap-1">
+          <Eye className="w-3 h-3 flex-shrink-0" />
+          Aperçu du texte hero — <button type="button" className="underline hover:opacity-70 transition-opacity" onClick={() => { const el = document.querySelector('[data-hero-text-editor]') as HTMLElement; el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}>modifier le texte</button>
+        </p>
+      )}
 
       {/* Hero size picker + dynamic dimension guide */}
       <div className="space-y-1.5">
@@ -3155,12 +3164,13 @@ const FONT_FAMILIES = [
   { value: '',                label: 'Défaut',           google: false },
   { value: 'Inter',           label: 'Inter',            google: false },
   { value: 'Roboto',          label: 'Roboto',           google: true  },
+  { value: 'Open Sans',       label: 'Open Sans',        google: true  },
+  { value: 'Lato',            label: 'Lato',             google: true  },
   { value: 'Poppins',         label: 'Poppins',          google: true  },
   { value: 'Montserrat',      label: 'Montserrat',       google: true  },
   { value: 'DM Sans',         label: 'DM Sans',          google: true  },
-  { value: 'Lato',            label: 'Lato',             google: true  },
-  { value: 'Playfair Display',label: 'Playfair Display', google: true  },
   { value: 'Merriweather',    label: 'Merriweather',     google: true  },
+  { value: 'Playfair Display',label: 'Playfair Display', google: true  },
 ] as const;
 
 function TypographySection({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
@@ -3455,11 +3465,29 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         </p>
       </div>
 
-      <button type="button" onClick={handleSave} disabled={saving}
-        className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-accent text-accent-foreground rounded-xl hover:opacity-90 disabled:opacity-50 transition-opacity focus:outline-none">
-        {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-        Enregistrer la typographie
-      </button>
+      <div className="flex items-center gap-3 flex-wrap">
+        <button type="button" onClick={handleSave} disabled={saving}
+          className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-accent text-accent-foreground rounded-xl hover:opacity-90 disabled:opacity-50 transition-opacity focus:outline-none">
+          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+          Enregistrer la typographie
+        </button>
+        {(() => {
+          // Check if current local state differs from saved displayOptions
+          const saved = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+          const hasChanges =
+            (h2Color   || '') !== (saved.h2Color   ?? saved.globalTitleColor ?? '') ||
+            (h2Size    || '') !== (saved.h2Size     ?? saved.globalTitleSize  ?? '') ||
+            h2Bold    !== (saved.h2Bold    ?? true)  ||
+            h2Italic  !== (saved.h2Italic  ?? false) ||
+            h2Caps    !== (saved.h2Caps    ?? false)  ||
+            (textColor || '') !== (saved.globalTextColor ?? '') ||
+            (textSize  || '') !== (saved.globalTextSize  ?? '') ||
+            (globalFontFamily || '') !== (saved.globalFontFamily ?? '');
+          return hasChanges ? (
+            <span className="text-xs text-amber-600 font-medium">Modifications non sauvegardées</span>
+          ) : null;
+        })()}
+      </div>
     </div>
   );
 }
@@ -3790,6 +3818,19 @@ function slugify(s: string) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
+// ── Banner migration utility (Task #227) ─────────────────────────────────────
+function migratePageBanners(
+  pageBanners: Record<string, any>,
+  oldSlug: string,
+  newSlug: string
+): Record<string, any> {
+  if (oldSlug === newSlug || !pageBanners[oldSlug]) return pageBanners;
+  const updated = { ...pageBanners };
+  updated[newSlug] = updated[oldSlug];
+  delete updated[oldSlug];
+  return updated;
+}
+
 // ── Info Page Block Editor ────────────────────────────────────────────────────
 
 type InfoBlock =
@@ -3930,15 +3971,13 @@ function InfoPageBlockEditor({
       const oldSlug = slugify(pageTitle);
       if (pageId) {
         await customFetch(`/api/dealers/my/pages/${pageId}`, { method: 'PATCH', body: JSON.stringify({ title: saveTitle, content, slug: newSlug }) });
-        // Migrate per-page banner key if slug changed
+        // Migrate per-page banner key if slug changed (Task #227)
         if (newSlug !== oldSlug && displayOptions) {
           try {
             const cur = JSON.parse(displayOptions);
-            const banners: Record<string, string> = { ...(cur.pageBanners ?? {}) };
-            if (banners[oldSlug]) {
-              banners[newSlug] = banners[oldSlug];
-              delete banners[oldSlug];
-              const migOpts = JSON.stringify({ ...cur, pageBanners: banners });
+            const migratedBanners = migratePageBanners(cur.pageBanners ?? {}, oldSlug, newSlug);
+            if (migratedBanners !== (cur.pageBanners ?? {})) {
+              const migOpts = JSON.stringify({ ...cur, pageBanners: migratedBanners });
               try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: migOpts }); } catch {}
               await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: migOpts }) });
             }
@@ -7523,9 +7562,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'stats' | 'annonces' | 'rendez-vous' | 'domaine' | 'seo' | 'avis' | 'admin';
+type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'stats' | 'annonces' | 'rendez-vous' | 'leads' | 'domaine' | 'seo' | 'avis' | 'admin';
 
-const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean }[] = [
+const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean; leadsBadge?: boolean }[] = [
   { id: 'profil',    label: 'Profil',             icon: User },
   { id: 'vitrine',   label: 'Vitrine hero',       icon: Image },
   { id: 'logo',      label: 'Logo et thème',      icon: Palette },
@@ -7534,6 +7573,7 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
   { id: 'stats',     label: 'Statistiques',       icon: BarChart2 },
   { id: 'annonces',  label: 'Annonces',           icon: Car },
   { id: 'rendez-vous', label: 'Rendez-vous',      icon: CalendarCheck, badge: true },
+  { id: 'leads',     label: 'Leads',              icon: MessageCircle, leadsBadge: true },
   { id: 'domaine',   label: 'Domaine',            icon: Globe },
   { id: 'seo',       label: 'SEO',               icon: Search },
   { id: 'avis',      label: 'Avis clients',       icon: Star },
@@ -8028,6 +8068,343 @@ function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { dealerId: nu
   };
 
   const [statsPeriod, setStatsPeriod] = React.useState<'7j' | '30j' | '90j'>('30j');
+
+  // Statement download state
+  const [statementMonth, setStatementMonth] = React.useState<string>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const [statementLoading, setStatementLoading] = React.useState(false);
+
+  const handleDownloadStatement = React.useCallback(async () => {
+    if (!dealerId) return;
+    setStatementLoading(true);
+    try {
+      const data = await customFetch<any>(`/api/dealers/${dealerId}/statement?month=${statementMonth}`);
+
+      const PAYMENT_TYPE_LABELS: Record<string, string> = {
+        listing_fee: 'Frais de publication',
+        sponsored_banner: 'Boost bannière',
+        top_category: 'Boost catégorie',
+        both_boosts: 'Double boost',
+        dealer_radius: 'Boost rayon',
+        inspection_fee: 'Frais inspection',
+      };
+      const STATUS_LABELS: Record<string, string> = {
+        completed: 'Payé',
+        pending: 'En attente',
+        failed: 'Échoué',
+        cancelled: 'Annulé',
+        refunded: 'Remboursé',
+      };
+      const LISTING_STATUS_LABELS: Record<string, string> = {
+        live: 'En ligne',
+        pending: 'En attente',
+        rejected: 'Refusé',
+        sold: 'Vendu',
+        expired: 'Expiré',
+      };
+
+      const formatDate = (dateStr: string) => {
+        if (!dateStr) return '—';
+        try {
+          return new Date(dateStr).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        } catch { return dateStr; }
+      };
+
+      const formatAmount = (amount: number) =>
+        amount.toLocaleString('fr-FR') + ' XOF';
+
+      const paymentsRows = (data.payments as any[]).map((p: any) => `
+        <tr>
+          <td>${formatDate(p.createdAt)}</td>
+          <td>${PAYMENT_TYPE_LABELS[p.type] ?? p.type}</td>
+          <td style="text-align:right">${formatAmount(p.amount)}</td>
+          <td><span class="badge badge-${p.status}">${STATUS_LABELS[p.status] ?? p.status}</span></td>
+        </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:#888">Aucun paiement ce mois-ci</td></tr>';
+
+      const listingsRows = (data.listings as any[]).map((l: any) => `
+        <tr>
+          <td>${l.title ?? '—'}</td>
+          <td><span class="badge badge-${l.status}">${LISTING_STATUS_LABELS[l.status] ?? l.status}</span></td>
+          <td style="text-align:right">${formatDate(l.publishedAt)}</td>
+          <td style="text-align:right">${(l.views ?? 0).toLocaleString('fr-FR')}</td>
+          <td style="text-align:right">${l.savedCount ?? 0}</td>
+        </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:#888">Aucune annonce publiée ce mois-ci</td></tr>';
+
+      const html = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Relevé mensuel — ${data.dealerName} — ${data.period}</title>
+  <style>
+    @media print {
+      body { margin: 0; }
+      .no-print { display: none !important; }
+      .page-break { page-break-before: always; }
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Helvetica Neue', Arial, sans-serif;
+      font-size: 13px;
+      color: #1a1a2e;
+      background: #f8f9fa;
+      margin: 0;
+      padding: 32px;
+    }
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 20px rgba(0,0,0,0.08);
+      overflow: hidden;
+    }
+    .header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+      color: #fff;
+      padding: 32px 40px 28px;
+    }
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .header-logo {
+      width: 40px;
+      height: 40px;
+      background: #f59e0b;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 18px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .header-brand-name {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+    .header-brand-sub {
+      font-size: 12px;
+      opacity: 0.7;
+      margin-top: 2px;
+    }
+    .header-title {
+      font-size: 28px;
+      font-weight: 700;
+      margin: 0 0 4px;
+      letter-spacing: -0.5px;
+    }
+    .header-meta {
+      opacity: 0.8;
+      font-size: 13px;
+    }
+    .body {
+      padding: 32px 40px;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+    .summary-card {
+      background: #f8f9fa;
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+    }
+    .summary-card-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 4px;
+    }
+    .summary-card-label {
+      font-size: 11px;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .summary-card.highlight .summary-card-value {
+      color: #059669;
+    }
+    h3 {
+      font-size: 15px;
+      font-weight: 600;
+      color: #0f172a;
+      margin: 0 0 14px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #f1f5f9;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 32px;
+    }
+    thead th {
+      background: #f1f5f9;
+      padding: 10px 12px;
+      text-align: left;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #64748b;
+      font-weight: 600;
+    }
+    tbody td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: middle;
+    }
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+    tbody tr:hover {
+      background: #fafbfc;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-completed, .badge-live { background: #dcfce7; color: #166534; }
+    .badge-pending  { background: #fef9c3; color: #854d0e; }
+    .badge-failed, .badge-rejected, .badge-cancelled { background: #fee2e2; color: #991b1b; }
+    .badge-sold     { background: #dbeafe; color: #1e40af; }
+    .badge-refunded, .badge-expired { background: #f3f4f6; color: #374151; }
+    .total-row {
+      background: #0f172a;
+      color: #fff;
+    }
+    .total-row td {
+      border: none;
+      padding: 14px 12px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .footer {
+      background: #f8f9fa;
+      padding: 20px 40px;
+      text-align: center;
+      font-size: 11px;
+      color: #94a3b8;
+      border-top: 1px solid #e2e8f0;
+    }
+    .print-btn {
+      display: block;
+      margin: 0 auto 24px;
+      padding: 10px 28px;
+      background: #0f172a;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="no-print" style="text-align:center;padding:16px 0">
+    <button class="print-btn" onclick="window.print()">🖨️ Imprimer / Télécharger PDF</button>
+  </div>
+  <div class="container">
+    <div class="header">
+      <div class="header-brand">
+        <div class="header-logo">A</div>
+        <div>
+          <div class="header-brand-name">AutoMoto</div>
+          <div class="header-brand-sub">Marketplace automobile</div>
+        </div>
+      </div>
+      <div class="header-title">Relevé mensuel</div>
+      <div class="header-meta">
+        <strong>${data.dealerName}</strong> &nbsp;·&nbsp; ${data.period}
+      </div>
+    </div>
+    <div class="body">
+      <div class="summary-grid">
+        <div class="summary-card highlight">
+          <div class="summary-card-value">${formatAmount(data.totalPaid)}</div>
+          <div class="summary-card-label">Total payé</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-card-value">${data.totalListings}</div>
+          <div class="summary-card-label">Annonces publiées</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-card-value">${data.activeListings}</div>
+          <div class="summary-card-label">Annonces actives</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-card-value">${data.newLeads}</div>
+          <div class="summary-card-label">Nouveaux leads</div>
+        </div>
+      </div>
+
+      <h3>💳 Paiements</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Type</th>
+            <th style="text-align:right">Montant</th>
+            <th>Statut</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${paymentsRows}
+        </tbody>
+        ${data.payments.length > 0 ? `<tfoot>
+          <tr class="total-row">
+            <td colspan="2">Total payé (complété)</td>
+            <td style="text-align:right">${formatAmount(data.totalPaid)}</td>
+            <td></td>
+          </tr>
+        </tfoot>` : ''}
+      </table>
+
+      <h3>📋 Annonces publiées ce mois</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Titre</th>
+            <th>Statut</th>
+            <th style="text-align:right">Publié le</th>
+            <th style="text-align:right">Vues</th>
+            <th style="text-align:right">Favoris</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${listingsRows}
+        </tbody>
+      </table>
+    </div>
+    <div class="footer">
+      Relevé généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} — AutoMoto · marketplace automobile
+    </div>
+  </div>
+</body>
+</html>`;
+
+      const blob = new Blob([html], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank');
+    } catch (err: any) {
+      toast({ title: 'Erreur', description: err?.message ?? 'Impossible de générer le relevé.', variant: 'destructive' });
+    } finally {
+      setStatementLoading(false);
+    }
+  }, [dealerId, statementMonth, toast]);
+
   const [rvView, setRvView] = React.useState<'list' | 'calendar'>('list');
   const [calMonth, setCalMonth] = React.useState(() => { const d = new Date(); d.setDate(1); return d; });
   const [selectedCalDay, setSelectedCalDay] = React.useState<string | null>(null);
@@ -8439,6 +8816,14 @@ function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl,
   const [listSearch, setListSearch] = useState('');
   const [listSort, setListSort] = useState<'newest' | 'price_asc' | 'price_desc' | 'views'>('newest');
 
+  // CSV import dialog state
+  const [csvDialogOpen, setCsvDialogOpen] = useState(false);
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [csvPreviewRows, setCsvPreviewRows] = useState<string[][]>([]);
+  const [csvImporting, setCsvImporting] = useState(false);
+  const [csvResult, setCsvResult] = useState<{ imported: number; errors: Array<{ row: number; message: string }> } | null>(null);
+  const csvFileInputRef = useRef<HTMLInputElement>(null);
+
   const { data, isLoading, refetch } = useGetDealerListings(dealerId, {
     limit: 12, page: listPage,
     sort: listSort as any,
@@ -8449,6 +8834,8 @@ function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl,
   const deleteListing = useDeleteListing();
   const renewListing  = useRenewListing();
   const [actionId, setActionId] = useState<number | null>(null);
+  const [selectedListingIds, setSelectedListingIds] = useState<Set<number>>(new Set());
+  const [bulkActionLoading, setBulkActionLoading] = useState(false);
 
   const allFetched: any[] = (data as any)?.items ?? [];
   const listings: any[] = listSearch.trim()
@@ -8480,6 +8867,77 @@ function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl,
     all: 'Toutes', live: 'Active', pending: 'En attente', rejected: 'Refusée', sold: 'Vendue', expired: 'Expirée',
   };
 
+  // CSV template columns
+  const CSV_TEMPLATE_HEADER = 'title,make,model,year,price,mileage,fuel,transmission,location,description';
+  const CSV_TEMPLATE_EXAMPLE = '"Toyota Corolla 2020","Toyota","Corolla",2020,8500000,45000,"essence","manuelle","Abidjan","Très bon état, entretien régulier"';
+
+  function handleCsvTemplateDownload() {
+    const csv = [CSV_TEMPLATE_HEADER, CSV_TEMPLATE_EXAMPLE].join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    a.download = 'modele-import-annonces.csv';
+    a.click();
+  }
+
+  function parseCsvPreview(text: string): string[][] {
+    const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter(l => l.trim());
+    return lines.slice(0, 4).map(line => {
+      const cols: string[] = [];
+      let cur = '';
+      let inQuote = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQuote) {
+          if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+          else if (ch === '"') { inQuote = false; }
+          else { cur += ch; }
+        } else {
+          if (ch === '"') { inQuote = true; }
+          else if (ch === ',') { cols.push(cur.trim()); cur = ''; }
+          else { cur += ch; }
+        }
+      }
+      cols.push(cur.trim());
+      return cols;
+    });
+  }
+
+  function handleCsvFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0] ?? null;
+    setCsvFile(file);
+    setCsvResult(null);
+    if (!file) { setCsvPreviewRows([]); return; }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const text = ev.target?.result as string;
+      setCsvPreviewRows(parseCsvPreview(text));
+    };
+    reader.readAsText(file);
+  }
+
+  async function handleCsvImport() {
+    if (!csvFile) return;
+    setCsvImporting(true);
+    setCsvResult(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', csvFile);
+      const res = await customFetch<{ imported: number; errors: Array<{ row: number; message: string }> }>(
+        `/api/dealers/${dealerId}/listings/import-csv`,
+        { method: 'POST', body: formData }
+      );
+      setCsvResult(res);
+      if (res.imported > 0) {
+        refetch();
+        toast({ title: `${res.imported} annonce${res.imported > 1 ? 's' : ''} importée${res.imported > 1 ? 's' : ''} ✓` });
+      }
+    } catch (err: any) {
+      toast({ title: "Erreur d'import", description: err?.message ?? 'Une erreur est survenue.', variant: 'destructive' });
+    } finally {
+      setCsvImporting(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -8491,6 +8949,14 @@ function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl,
           <button onClick={onSell}
             className="flex items-center gap-1.5 text-sm px-4 py-2 rounded-xl bg-accent text-accent-foreground hover:bg-accent/90 transition-colors font-medium">
             <Plus className="w-4 h-4" />Déposer
+          </button>
+          <button
+            type="button"
+            title="Importer CSV"
+            onClick={() => { setCsvDialogOpen(true); setCsvFile(null); setCsvPreviewRows([]); setCsvResult(null); }}
+            className="flex items-center gap-1.5 text-sm px-3 py-2 rounded-xl border border-border hover:bg-muted transition-colors"
+          >
+            <FileUp className="w-3.5 h-3.5" />Importer CSV
           </button>
           <button
             type="button"
@@ -8521,6 +8987,104 @@ function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl,
           </button>
         </div>
       </div>
+
+      {/* CSV Import Dialog */}
+      {csvDialogOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-background rounded-2xl shadow-xl w-full max-w-lg flex flex-col max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between p-5 border-b border-border">
+              <h3 className="font-semibold text-base">Importer des annonces via CSV</h3>
+              <button onClick={() => setCsvDialogOpen(false)} className="text-muted-foreground hover:text-foreground transition-colors">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4 flex-1">
+              {/* Template download */}
+              <div className="flex items-start gap-3 p-3 rounded-xl bg-muted/50 border border-border">
+                <Info className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
+                <div className="flex-1 text-sm text-muted-foreground">
+                  <p className="mb-2">Téléchargez le modèle CSV et remplissez-le avec vos annonces (max 50 lignes).</p>
+                  <button
+                    type="button"
+                    onClick={handleCsvTemplateDownload}
+                    className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-background border border-border hover:bg-muted transition-colors font-medium"
+                  >
+                    <Download className="w-3.5 h-3.5" />Télécharger le modèle
+                  </button>
+                </div>
+              </div>
+
+              {/* File input */}
+              <div>
+                <label className="block text-sm font-medium mb-1.5">Fichier CSV</label>
+                <input
+                  ref={csvFileInputRef}
+                  type="file"
+                  accept=".csv"
+                  onChange={handleCsvFileChange}
+                  className="block w-full text-sm text-muted-foreground file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-border file:text-xs file:font-medium file:bg-background file:text-foreground hover:file:bg-muted cursor-pointer"
+                />
+              </div>
+
+              {/* Preview */}
+              {csvPreviewRows.length > 0 && (
+                <div>
+                  <p className="text-xs text-muted-foreground font-medium mb-2">Aperçu (3 premières lignes)</p>
+                  <div className="overflow-x-auto rounded-xl border border-border">
+                    <table className="text-xs w-full">
+                      <tbody>
+                        {csvPreviewRows.slice(0, 4).map((row, ri) => (
+                          <tr key={ri} className={ri === 0 ? 'bg-muted/70 font-medium' : 'border-t border-border'}>
+                            {row.map((cell, ci) => (
+                              <td key={ci} className="px-3 py-1.5 whitespace-nowrap max-w-[120px] truncate">{cell}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Import result */}
+              {csvResult && (
+                <div className={`p-3 rounded-xl text-sm border ${csvResult.imported > 0 ? 'bg-green-50 border-green-200 text-green-800' : 'bg-amber-50 border-amber-200 text-amber-800'}`}>
+                  <p className="font-medium">
+                    {csvResult.imported} annonce{csvResult.imported !== 1 ? 's' : ''} importée{csvResult.imported !== 1 ? 's' : ''}
+                    {csvResult.errors.length > 0 && `, ${csvResult.errors.length} erreur${csvResult.errors.length !== 1 ? 's' : ''}`}
+                  </p>
+                  {csvResult.errors.length > 0 && (
+                    <ul className="mt-2 space-y-1 text-xs list-disc list-inside">
+                      {csvResult.errors.map((e, i) => (
+                        <li key={i}>Ligne {e.row} : {e.message}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="p-5 border-t border-border flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCsvDialogOpen(false)}
+                className="px-4 py-2 text-sm rounded-xl border border-border hover:bg-muted transition-colors"
+              >
+                Fermer
+              </button>
+              <button
+                type="button"
+                onClick={handleCsvImport}
+                disabled={!csvFile || csvImporting}
+                className="flex items-center gap-1.5 px-4 py-2 text-sm rounded-xl bg-accent text-accent-foreground hover:bg-accent/90 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {csvImporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4" />}
+                {csvImporting ? 'Import en cours…' : 'Importer'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Search */}
       <div className="relative">
@@ -8600,10 +9164,90 @@ function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl,
         </div>
       ) : (
         <div className="space-y-3">
+          {/* Bulk action bar */}
+          {selectedListingIds.size > 0 && (
+            <div className="flex items-center gap-3 bg-muted/60 border border-border rounded-xl px-4 py-2.5 text-sm flex-wrap">
+              <span className="font-medium text-foreground">{selectedListingIds.size} sélectionnée{selectedListingIds.size > 1 ? 's' : ''}</span>
+              <button
+                disabled={bulkActionLoading}
+                onClick={async () => {
+                  setBulkActionLoading(true);
+                  try {
+                    await Promise.all([...selectedListingIds].map(id =>
+                      customFetch(`/api/listings/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'paused' }), headers: { 'Content-Type': 'application/json' } })
+                    ));
+                    toast({ title: `✓ ${selectedListingIds.size} annonce${selectedListingIds.size > 1 ? 's désactivées' : ' désactivée'}` });
+                    setSelectedListingIds(new Set());
+                    refetch();
+                  } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+                  setBulkActionLoading(false);
+                }}
+                className="text-xs px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 transition-colors disabled:opacity-50 font-medium"
+              >
+                {bulkActionLoading ? <Loader2 className="w-3 h-3 animate-spin inline" /> : 'Désactiver'}
+              </button>
+              <button
+                disabled={bulkActionLoading}
+                onClick={async () => {
+                  setBulkActionLoading(true);
+                  try {
+                    await Promise.all([...selectedListingIds].map(id =>
+                      customFetch(`/api/listings/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'active' }), headers: { 'Content-Type': 'application/json' } })
+                    ));
+                    toast({ title: `✓ ${selectedListingIds.size} annonce${selectedListingIds.size > 1 ? 's activées' : ' activée'}` });
+                    setSelectedListingIds(new Set());
+                    refetch();
+                  } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+                  setBulkActionLoading(false);
+                }}
+                className="text-xs px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors disabled:opacity-50 font-medium"
+              >
+                {bulkActionLoading ? <Loader2 className="w-3 h-3 animate-spin inline" /> : 'Activer'}
+              </button>
+              <button
+                onClick={() => setSelectedListingIds(new Set())}
+                className="text-xs text-muted-foreground hover:text-foreground underline ml-auto"
+              >
+                Annuler
+              </button>
+            </div>
+          )}
+
+          {/* Select-all header */}
+          <div className="flex items-center gap-3 px-3 py-1">
+            <input
+              type="checkbox"
+              checked={listings.length > 0 && listings.every((l: any) => selectedListingIds.has(l.id))}
+              onChange={e => {
+                if (e.target.checked) {
+                  setSelectedListingIds(new Set(listings.map((l: any) => l.id)));
+                } else {
+                  setSelectedListingIds(new Set());
+                }
+              }}
+              className="w-3.5 h-3.5 rounded accent-accent cursor-pointer"
+              title="Tout sélectionner"
+            />
+            <span className="text-xs text-muted-foreground">Tout sélectionner</span>
+          </div>
+
           {listings.map((l: any) => {
             const thumb = (() => { try { const imgs = JSON.parse(l.images || '[]'); return imgs[0] ? `/api/objects/${imgs[0]}` : null; } catch { return null; } })();
             return (
               <div key={l.id} className="flex items-center gap-4 bg-card border border-border rounded-xl p-3 hover:border-accent/40 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={selectedListingIds.has(l.id)}
+                  onChange={e => {
+                    setSelectedListingIds(prev => {
+                      const next = new Set(prev);
+                      if (e.target.checked) next.add(l.id); else next.delete(l.id);
+                      return next;
+                    });
+                  }}
+                  onClick={e => e.stopPropagation()}
+                  className="w-3.5 h-3.5 rounded accent-accent cursor-pointer flex-shrink-0"
+                />
                 <div className="w-16 h-12 rounded-lg bg-muted flex-shrink-0 overflow-hidden">
                   {thumb ? <img src={thumb} alt="" className="w-full h-full object-cover" /> : <Car className="w-5 h-5 text-muted-foreground m-auto mt-3" />}
                 </div>
@@ -8763,6 +9407,14 @@ function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl,
                   >
                     Dupliquer
                   </button>
+                  {l.status === 'sold' && (
+                    <button
+                      onClick={() => window.open(`/api/listings/${l.id}/invoice`, '_blank')}
+                      className="text-xs px-2.5 py-1.5 rounded-lg border border-blue-300 text-blue-700 hover:bg-blue-50 transition-colors"
+                    >
+                      📄 Facture
+                    </button>
+                  )}
                   {/* Delete listing — only for non-live/non-pending (sold, rejected, expired) */}
                   {['sold', 'rejected', 'expired'].includes(l.status) && (
                     <button
@@ -8952,6 +9604,234 @@ function BranchesEditor({ raw, onSave }: { raw?: string | null; onSave: (v: stri
   );
 }
 
+// ── Dealer Callback Leads (rappel requests) ───────────────────────────────────
+
+const CALLBACK_STATUS_LABELS: Record<string, string> = {
+  new:       'Nouveau',
+  contacted: 'Contacté',
+  converted: 'Converti',
+  lost:      'Perdu',
+};
+const CALLBACK_STATUS_CLASSES: Record<string, string> = {
+  new:       'bg-blue-100 text-blue-700',
+  contacted: 'bg-amber-100 text-amber-700',
+  converted: 'bg-emerald-100 text-emerald-700',
+  lost:      'bg-red-100 text-red-600',
+};
+
+function DealerCallbackLeads({ dealerId }: { dealerId: number }) {
+  const qcCB = useQueryClient();
+
+  const { data: callbackLeads, isLoading } = useQuery<any[]>({
+    queryKey: ['dealerCallbackLeads', dealerId],
+    queryFn: () => customFetch<any[]>(`/api/dealers/${dealerId}/leads`),
+    staleTime: 30_000,
+  });
+
+  const markContacted = async (leadId: number) => {
+    try {
+      await customFetch(`/api/dealers/${dealerId}/leads/${leadId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: 'contacted' }),
+      });
+      qcCB.invalidateQueries({ queryKey: ['dealerCallbackLeads', dealerId] });
+    } catch {}
+  };
+
+  const leads = Array.isArray(callbackLeads) ? callbackLeads : [];
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-10">
+        <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (leads.length === 0) {
+    return (
+      <div className="bg-card border border-border rounded-2xl p-10 text-center">
+        <Phone className="w-8 h-8 text-muted-foreground/30 mx-auto mb-3" />
+        <p className="text-sm text-muted-foreground">Aucune demande de rappel pour le moment.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border">
+      {leads.map((lead: any) => (
+        <div key={lead.id} className="p-4 flex items-start gap-4">
+          {/* Avatar */}
+          <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center text-accent font-bold text-sm flex-shrink-0">
+            {(lead.name ?? 'U').charAt(0).toUpperCase()}
+          </div>
+          {/* Content */}
+          <div className="flex-1 min-w-0 space-y-0.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-semibold text-sm text-foreground truncate">{lead.name}</span>
+              <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${CALLBACK_STATUS_CLASSES[lead.status] ?? 'bg-muted text-muted-foreground'}`}>
+                {CALLBACK_STATUS_LABELS[lead.status] ?? lead.status}
+              </span>
+            </div>
+            <a href={`tel:${lead.phone}`} className="text-xs text-accent hover:underline font-medium">{lead.phone}</a>
+            {lead.email && <p className="text-xs text-muted-foreground">{lead.email}</p>}
+            {lead.vehicleInterest && <p className="text-xs text-muted-foreground">🚗 {lead.vehicleInterest}</p>}
+            {lead.preferredTime && <p className="text-xs text-muted-foreground">⏰ {lead.preferredTime}</p>}
+            {lead.message && <p className="text-xs text-muted-foreground italic truncate">"{lead.message}"</p>}
+            <p className="text-[10px] text-muted-foreground/60 mt-0.5">
+              {lead.createdAt ? new Date(lead.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}
+            </p>
+          </div>
+          {/* Action */}
+          {lead.status === 'new' && (
+            <button
+              type="button"
+              onClick={() => markContacted(lead.id)}
+              className="flex-shrink-0 text-xs px-3 py-1.5 rounded-lg bg-amber-100 text-amber-700 hover:bg-amber-200 transition-colors font-medium"
+            >
+              Marquer comme contacté
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── Dealer Leads (buyer inquiries) ────────────────────────────────────────────
+
+function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: number; onUnreadCountChange?: (count: number) => void }) {
+  const [, setLocation] = useLocation();
+  const [filter, setFilter] = React.useState<'all' | 'unread' | 'replied'>('all');
+
+  const { data: conversations, isLoading } = useQuery<any[]>({
+    queryKey: ['dealerLeads', dealerId],
+    queryFn: () => customFetch<any[]>('/api/conversations'),
+    staleTime: 30_000,
+  });
+
+  // Filter to only conversations where the dealer is the seller
+  const leads = React.useMemo(() => {
+    if (!Array.isArray(conversations)) return [];
+    return conversations.filter((c: any) => c.sellerId !== c.buyerId);
+  }, [conversations]);
+
+  const unreadCount = React.useMemo(() => leads.filter((c: any) => (c.unreadCount ?? 0) > 0).length, [leads]);
+
+  React.useEffect(() => {
+    onUnreadCountChange?.(unreadCount);
+  }, [unreadCount, onUnreadCountChange]);
+
+  const filtered = React.useMemo(() => {
+    if (filter === 'unread') return leads.filter((c: any) => (c.unreadCount ?? 0) > 0);
+    if (filter === 'replied') return leads.filter((c: any) => (c.unreadCount ?? 0) === 0 && c.lastMessage);
+    return leads;
+  }, [leads, filter]);
+
+  const formatRelativeTime = (dateStr: string | null | undefined) => {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    const now = new Date();
+    const diffMs = now.getTime() - d.getTime();
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin < 1) return "À l'instant";
+    if (diffMin < 60) return `Il y a ${diffMin} min`;
+    const diffH = Math.floor(diffMin / 60);
+    if (diffH < 24) return `Il y a ${diffH}h`;
+    const diffD = Math.floor(diffH / 24);
+    if (diffD === 1) return 'Hier';
+    if (diffD < 7) return `Il y a ${diffD}j`;
+    return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+          <MessageCircle className="w-4 h-4 text-accent" />Leads — Demandes acheteurs
+        </h2>
+        <p className="text-sm text-muted-foreground">Toutes les conversations initiées par des acheteurs sur vos annonces.</p>
+      </div>
+
+      {/* Filter bar */}
+      <div className="flex gap-2">
+        {(['all', 'unread', 'replied'] as const).map(f => (
+          <button
+            key={f}
+            type="button"
+            onClick={() => setFilter(f)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors focus:outline-none ${
+              filter === f ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'
+            }`}
+          >
+            {f === 'all' ? 'Tous' : f === 'unread' ? `Non lus${unreadCount > 0 ? ` (${unreadCount})` : ''}` : 'Répondus'}
+          </button>
+        ))}
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="bg-card border border-border rounded-2xl p-12 text-center">
+          <MessageCircle className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
+          <p className="text-sm text-muted-foreground">
+            {filter === 'unread' ? 'Aucun message non lu.' : filter === 'replied' ? 'Aucune conversation répondue.' : 'Aucune demande acheteur pour le moment.'}
+          </p>
+        </div>
+      ) : (
+        <div className="bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border">
+          {filtered.map((conv: any) => {
+            const buyerName = conv.otherUser?.name ?? 'Acheteur';
+            const listingTitle = conv.listing?.title ?? 'Annonce';
+            const lastMsg = conv.lastMessage?.body ?? '';
+            const lastTime = conv.lastMessage?.createdAt ?? conv.lastMessageAt;
+            const unread = (conv.unreadCount ?? 0) > 0;
+            return (
+              <div key={conv.id} className="flex items-start gap-4 p-4 hover:bg-muted/30 transition-colors">
+                {/* Avatar */}
+                <div className={`w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center text-sm font-bold ${unread ? 'bg-accent text-accent-foreground' : 'bg-primary/10 text-primary'}`}>
+                  {conv.otherUser?.avatarUrl
+                    ? <img src={conv.otherUser.avatarUrl} alt="" className="w-full h-full object-cover rounded-full" />
+                    : buyerName.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2) || '?'
+                  }
+                </div>
+                {/* Content */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2 mb-0.5">
+                    <span className={`text-sm font-semibold truncate ${unread ? 'text-foreground' : 'text-muted-foreground'}`}>{buyerName}</span>
+                    <span className="text-[10px] text-muted-foreground flex-shrink-0">{formatRelativeTime(lastTime)}</span>
+                  </div>
+                  <p className="text-xs text-accent font-medium truncate mb-0.5">{listingTitle}</p>
+                  <p className={`text-xs truncate ${unread ? 'text-foreground font-medium' : 'text-muted-foreground'}`}>{lastMsg || 'Nouvelle conversation'}</p>
+                </div>
+                {/* Actions */}
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  {unread && (
+                    <span className="w-2 h-2 rounded-full bg-accent flex-shrink-0" />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setLocation(`/messages/${conv.id}`)}
+                    className="text-xs px-3 py-1.5 rounded-lg bg-accent text-accent-foreground hover:bg-accent/90 transition-colors font-medium flex-shrink-0"
+                  >
+                    Répondre
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function DealerDashboardPage() {
@@ -8969,7 +9849,7 @@ export default function DealerDashboardPage() {
   const initialPage    = urlParams.get('page') ?? undefined;
 
   const [section, setSection] = useState<Section>(() =>
-    (['vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','domaine','seo','admin'] as Section[]).includes(initialSection as Section)
+    (['vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','admin'] as Section[]).includes(initialSection as Section)
       ? initialSection
       : 'vitrine'
   );
@@ -8988,6 +9868,29 @@ export default function DealerDashboardPage() {
 
   const isAdmin  = user?.role === 'admin';
   const hasDealer = !!dealer;
+
+  // Task #227 — clean up orphaned pageBanner keys after pages load
+  useEffect(() => {
+    if (!dealerId || !dealer || !Array.isArray(customPages)) return;
+    try {
+      const cur = (dealer as any).displayOptions ? JSON.parse((dealer as any).displayOptions) : {};
+      const pageBanners: Record<string, string> = cur.pageBanners ?? {};
+      if (Object.keys(pageBanners).length === 0) return;
+      // Valid keys = system page tabs + custom page slugs
+      const SYSTEM_TABS = ['annonces','vehicules','apropos','contact','avis','blog','guide'];
+      const customSlugs = (customPages as any[]).map((p: any) => p.slug).filter(Boolean);
+      const validSlugs = new Set([...SYSTEM_TABS, ...customSlugs]);
+      const cleaned = Object.fromEntries(
+        Object.entries(pageBanners).filter(([k]) => validSlugs.has(k))
+      );
+      if (Object.keys(cleaned).length !== Object.keys(pageBanners).length) {
+        const newOpts = JSON.stringify({ ...cur, pageBanners: cleaned });
+        customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) })
+          .then(() => qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }))
+          .catch(() => { /* non-fatal */ });
+      }
+    } catch { /* non-fatal */ }
+  }, [dealerId, (dealer as any)?.displayOptions, customPages]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async (field: string, value: string) => {
     if (!dealerId) return;
@@ -9010,6 +9913,7 @@ export default function DealerDashboardPage() {
   };
 
   const [pendingBookingsCount, setPendingBookingsCount] = React.useState(0);
+  const [unreadLeadsCount, setUnreadLeadsCount] = React.useState(0);
 
   if (isLoading) {
     return (
@@ -9076,7 +9980,7 @@ export default function DealerDashboardPage() {
         {/* ── Sidebar ── */}
         <aside className="hidden md:flex flex-col w-56 flex-shrink-0 bg-[#040e24] min-h-full">
           <nav className="flex flex-col gap-0.5 p-3 pt-6">
-            {visibleNav.map(({ id, label, icon: Icon, badge }) => (
+            {visibleNav.map(({ id, label, icon: Icon, badge, leadsBadge }) => (
               <button
                 key={id}
                 onClick={() => setSection(id)}
@@ -9091,6 +9995,11 @@ export default function DealerDashboardPage() {
                 {badge && pendingBookingsCount > 0 && (
                   <span className="ml-auto flex-shrink-0 w-4 h-4 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
                     {pendingBookingsCount > 9 ? '9+' : pendingBookingsCount}
+                  </span>
+                )}
+                {leadsBadge && unreadLeadsCount > 0 && (
+                  <span className="ml-auto flex-shrink-0 w-4 h-4 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
+                    {unreadLeadsCount > 9 ? '9+' : unreadLeadsCount}
                   </span>
                 )}
               </button>
@@ -9120,7 +10029,7 @@ export default function DealerDashboardPage() {
 
         {/* ── Mobile tab bar ── */}
         <div className="md:hidden flex overflow-x-auto bg-[#040e24] border-b border-white/10 flex-shrink-0 w-full">
-          {visibleNav.map(({ id, label, icon: Icon, badge }) => (
+          {visibleNav.map(({ id, label, icon: Icon, badge, leadsBadge }) => (
             <button
               key={id}
               onClick={() => setSection(id)}
@@ -9135,6 +10044,11 @@ export default function DealerDashboardPage() {
                 {badge && pendingBookingsCount > 0 && (
                   <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-500 text-[8px] text-white font-bold flex items-center justify-center">
                     {pendingBookingsCount > 9 ? '9' : pendingBookingsCount}
+                  </span>
+                )}
+                {leadsBadge && unreadLeadsCount > 0 && (
+                  <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-500 text-[8px] text-white font-bold flex items-center justify-center">
+                    {unreadLeadsCount > 9 ? '9' : unreadLeadsCount}
                   </span>
                 )}
               </div>
@@ -9178,6 +10092,57 @@ export default function DealerDashboardPage() {
                   </div>
                 </div>
               )}
+
+              {/* ── Votre forfait ── */}
+              {(() => {
+                const plan: string = (d as any)?.plan ?? 'basic';
+                const PLAN_CONFIG: Record<string, { label: string; color: string; bg: string; listings: string; boosts: string }> = {
+                  basic:      { label: 'Standard',      color: 'text-slate-700 dark:text-slate-300',   bg: 'bg-slate-100 dark:bg-slate-800',   listings: '10 annonces',    boosts: '2 boosts / mois' },
+                  premium:    { label: 'Professionnel', color: 'text-blue-700 dark:text-blue-300',     bg: 'bg-blue-100 dark:bg-blue-900/40',   listings: '50 annonces',    boosts: '10 boosts / mois' },
+                  enterprise: { label: 'Entreprise',    color: 'text-emerald-700 dark:text-emerald-300', bg: 'bg-emerald-100 dark:bg-emerald-900/40', listings: 'Illimité', boosts: 'Boosts illimités' },
+                };
+                const cfg = PLAN_CONFIG[plan] ?? PLAN_CONFIG['basic'];
+                const isBasic = plan === 'basic';
+                return (
+                  <div className="bg-card border border-border rounded-2xl p-5">
+                    <h2 className="text-sm font-semibold mb-3 flex items-center gap-2">
+                      <Star className="w-4 h-4 text-muted-foreground" />Votre forfait
+                    </h2>
+                    <div className="flex flex-wrap items-start gap-4">
+                      {/* Plan badge + limits */}
+                      <div className="flex-1 min-w-0 space-y-3">
+                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${cfg.bg} ${cfg.color}`}>
+                          <Award className="w-3.5 h-3.5" />{cfg.label}
+                        </span>
+                        <div className="grid grid-cols-2 gap-2 mt-2">
+                          <div className="bg-muted/50 rounded-xl px-3 py-2.5">
+                            <p className="text-[10px] text-muted-foreground mb-0.5">Annonces actives</p>
+                            <p className="text-sm font-bold text-foreground">{cfg.listings}</p>
+                          </div>
+                          <div className="bg-muted/50 rounded-xl px-3 py-2.5">
+                            <p className="text-[10px] text-muted-foreground mb-0.5">Mises en avant</p>
+                            <p className="text-sm font-bold text-foreground">{cfg.boosts}</p>
+                          </div>
+                        </div>
+                      </div>
+                      {/* Upgrade CTA for basic plan */}
+                      {isBasic && (
+                        <div className="flex-shrink-0 flex flex-col items-end justify-between gap-3">
+                          <a
+                            href="/dealer/register"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-accent text-accent-foreground text-xs font-semibold hover:bg-accent/90 transition-colors whitespace-nowrap"
+                          >
+                            <Zap className="w-3.5 h-3.5" />Passer au forfait Pro
+                          </a>
+                          <p className="text-[10px] text-muted-foreground text-right max-w-[160px]">
+                            Plus d'annonces, plus de boosts, plus de visibilité.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div>
                 <h2 className="text-lg font-bold mb-1">Photos de couverture</h2>
@@ -10708,17 +11673,38 @@ export default function DealerDashboardPage() {
                     <h2 className="text-lg font-bold mb-1">Statistiques</h2>
                     <p className="text-sm text-muted-foreground">Performance de votre vitrine en temps réel.</p>
                   </div>
-                  <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
-                    {(['7j', '30j', '90j'] as const).map(p => (
-                      <button
-                        key={p}
-                        type="button"
-                        onClick={() => setStatsPeriod(p)}
-                        className={`text-xs px-3 py-1.5 rounded-md font-medium transition-colors ${statsPeriod === p ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
+                      {(['7j', '30j', '90j'] as const).map(p => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => setStatsPeriod(p)}
+                          className={`text-xs px-3 py-1.5 rounded-md font-medium transition-colors ${statsPeriod === p ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                        >
+                          {p}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="month"
+                        value={statementMonth}
+                        onChange={e => setStatementMonth(e.target.value)}
+                        className="text-xs border border-border rounded-md px-2 py-1.5 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                        max={`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`}
+                      />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleDownloadStatement}
+                        disabled={statementLoading}
+                        className="flex items-center gap-1.5 text-xs"
                       >
-                        {p}
-                      </button>
-                    ))}
+                        {statementLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                        Télécharger relevé
+                      </Button>
+                    </div>
                   </div>
                 </div>
                 {stats ? (
@@ -11000,6 +11986,24 @@ export default function DealerDashboardPage() {
             );
           })()}
 
+
+          {/* ── LEADS ── */}
+          {section === 'leads' && hasDealer && dealerId && (
+            <div className="space-y-8">
+              <DealerLeads dealerId={dealerId} onUnreadCountChange={setUnreadLeadsCount} />
+
+              {/* Callback leads sub-section */}
+              <div className="space-y-4">
+                <div>
+                  <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                    <Phone className="w-4 h-4 text-accent" />Demandes de rappel
+                  </h2>
+                  <p className="text-sm text-muted-foreground">Visiteurs ayant demandé à être rappelés depuis votre page vitrine.</p>
+                </div>
+                <DealerCallbackLeads dealerId={dealerId} />
+              </div>
+            </div>
+          )}
 
           {/* ── AVIS CLIENTS ── */}
           {section === 'avis' && hasDealer && (() => {

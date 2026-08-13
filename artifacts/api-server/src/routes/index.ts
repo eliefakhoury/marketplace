@@ -18,10 +18,15 @@ import bookingsRouter from "./bookings";
 import inspectorRouter from "./inspector";
 import searchAlertsRouter from "./searchAlerts";
 import auctionsRouter from "./auctions";
+import sellerRatingsRouter from "./sellerRatings";
+import disputesRouter from "./disputes";
+import publicStatsRouter from "./publicStats";
+import wantedAdsRouter from "./wantedAds";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(publicStatsRouter);
 router.use(authRouter);
 router.use(usersRouter);
 router.use(listingsRouter);
@@ -40,5 +45,8 @@ router.use(bookingsRouter);
 router.use(inspectorRouter);
 router.use(searchAlertsRouter);
 router.use(auctionsRouter);
+router.use(sellerRatingsRouter);
+router.use(disputesRouter);
+router.use(wantedAdsRouter);
 
 export default router;

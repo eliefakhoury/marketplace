@@ -11,6 +11,8 @@ import { sendWebPushToUser } from "../lib/webPush";
 import { parseNotifPrefs } from "../lib/notificationPrefs";
 import { createCallSession } from "../lib/voipProxy";
 import { sendWhatsAppMessage } from "../lib/twilio";
+import { ObjectStorageService } from "../lib/objectStorage";
+import { randomUUID } from "crypto";
 
 const router: IRouter = Router();
 
@@ -69,16 +71,50 @@ router.post("/conversations", requireAuth, conversationRateLimit, async (req, re
   }
 
   // Atomic upsert — insert with ON CONFLICT DO NOTHING, then fetch
-  await db
+  const insertResult = await db
     .insert(conversationsTable)
     .values({ listingId, buyerId: user.id, sellerId: conversationPartnerId })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning({ id: conversationsTable.id });
+
+  // If a new row was inserted (not a duplicate), increment contact_count on the listing
+  if (insertResult.length > 0) {
+    try {
+      await db
+        .update(listingsTable)
+        .set({ contactCount: sql`contact_count + 1` })
+        .where(eq(listingsTable.id, listingId));
+    } catch (_err) {
+      // Non-fatal: contact count increment failure should not break conversation creation
+    }
+  }
 
   const [conv] = await db
     .select()
     .from(conversationsTable)
     .where(and(eq(conversationsTable.listingId, listingId), eq(conversationsTable.buyerId, user.id)))
     .limit(1);
+
+  // ── Auto-reply: send seller's auto-reply message on NEW conversations only ──
+  if (conv && insertResult.length > 0) {
+    try {
+      const [seller] = await db
+        .select({ autoReplyEnabled: usersTable.autoReplyEnabled, autoReplyMessage: usersTable.autoReplyMessage })
+        .from(usersTable)
+        .where(eq(usersTable.id, conversationPartnerId))
+        .limit(1);
+
+      if (seller?.autoReplyEnabled && seller.autoReplyMessage) {
+        await db.insert(messagesTable).values({
+          conversationId: conv.id,
+          senderId:       conversationPartnerId,
+          body:           seller.autoReplyMessage,
+        });
+      }
+    } catch (_err) {
+      // Non-fatal: auto-reply failure must not break conversation creation
+    }
+  }
 
   res.status(200).json(conv);
 });
@@ -211,14 +247,55 @@ router.get("/conversations/:id/messages", requireAuth, async (req, res): Promise
   res.json(messages);
 });
 
+// POST /conversations/upload-attachment — upload an image attachment for messages
+router.post("/conversations/upload-attachment", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+
+  let fileBuffer: Buffer;
+  let contentType: string;
+  try {
+    const result = await extractMultipartImageBuffer(req);
+    fileBuffer = result.buffer;
+    contentType = result.contentType;
+  } catch (err: any) {
+    res.status(400).json({ error: `Failed to read uploaded file: ${err?.message ?? 'unknown error'}` });
+    return;
+  }
+
+  // Validate file size (max 10MB)
+  if (fileBuffer.length > 10 * 1024 * 1024) {
+    res.status(400).json({ error: "Image trop volumineuse (max 10 Mo)" });
+    return;
+  }
+
+  // Validate content type
+  const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+  if (!allowed.includes(contentType)) {
+    res.status(400).json({ error: "Type de fichier non supporté. Utilisez JPEG, PNG, WebP ou GIF." });
+    return;
+  }
+
+  try {
+    const objectStorage = new ObjectStorageService();
+    const ext = contentType === 'image/png' ? 'png' : contentType === 'image/webp' ? 'webp' : contentType === 'image/gif' ? 'gif' : 'jpg';
+    const subPath = `message-attachments/${user.id}/${randomUUID()}.${ext}`;
+    await objectStorage.uploadBuffer(subPath, fileBuffer, contentType);
+    const url = `/api/storage/objects/${subPath}`;
+    res.status(200).json({ url });
+  } catch (err: any) {
+    res.status(500).json({ error: "Échec du téléchargement de l'image" });
+  }
+});
+
 // POST /conversations/:id/messages  — send a message
 router.post("/conversations/:id/messages", requireAuth, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
   const convId = parseInt(String(req.params.id), 10);
   if (isNaN(convId)) { res.status(400).json({ error: "Invalid id" }); return; }
   const body = String(req.body?.body ?? "").trim();
+  const imageUrl = req.body?.imageUrl ? String(req.body.imageUrl).trim() : null;
 
-  if (!body) { res.status(400).json({ error: "body required" }); return; }
+  if (!body && !imageUrl) { res.status(400).json({ error: "body required" }); return; }
   if (body.length > 2000) { res.status(400).json({ error: "Message trop long (2000 caractères max)" }); return; }
 
   const [conv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, convId)).limit(1);
@@ -239,13 +316,53 @@ router.post("/conversations/:id/messages", requireAuth, async (req, res): Promis
 
   const [message] = await db
     .insert(messagesTable)
-    .values({ conversationId: convId, senderId: user.id, body })
+    .values({ conversationId: convId, senderId: user.id, body: body || ' ', ...(imageUrl ? { imageUrl } : {}) })
     .returning();
 
   // Update lastMessageAt on the conversation
   await db.update(conversationsTable)
     .set({ lastMessageAt: new Date() })
     .where(eq(conversationsTable.id, convId));
+
+  // Update seller response time (fire-and-forget)
+  ;(async () => {
+    try {
+      const senderId = user.id;
+      const conversationId = convId;
+      // Count messages from this sender in this conversation (just inserted, so 1 = first reply)
+      const prevCount = await db.select({ count: sql`count(*)` })
+        .from(messagesTable)
+        .where(and(
+          eq(messagesTable.conversationId, conversationId),
+          eq(messagesTable.senderId, senderId),
+        ));
+      const isFirstReply = Number(prevCount[0]?.count ?? 0) <= 1;
+
+      if (isFirstReply) {
+        // Get conversation creation time
+        const convRow = await db.query.conversationsTable.findFirst({
+          where: eq(conversationsTable.id, conversationId),
+          columns: { createdAt: true },
+        });
+        if (convRow) {
+          const responseMs = Date.now() - new Date(convRow.createdAt).getTime();
+          const responseHours = Math.round(responseMs / (1000 * 60 * 60));
+          // Only track responses within 72 hours (avoid skewing with long delays)
+          if (responseHours <= 72) {
+            const senderRow = await db.query.usersTable.findFirst({
+              where: eq(usersTable.id, senderId),
+              columns: { avgResponseHours: true },
+            });
+            const currentAvg = senderRow?.avgResponseHours ?? responseHours;
+            const newAvg = Math.round((currentAvg + responseHours) / 2);
+            await db.update(usersTable)
+              .set({ avgResponseHours: newAvg })
+              .where(eq(usersTable.id, senderId));
+          }
+        }
+      }
+    } catch (e) { /* fire-and-forget, don't block response */ }
+  })();
 
   // Notify the OTHER participant (in-app + push, respecting their preferences)
   const notifTitle = "💬 Nouveau message";
@@ -364,5 +481,63 @@ router.delete("/conversations/:id", requireAuth, async (req, res): Promise<void>
 
   res.json({ success: true });
 });
+
+/** Parse a multipart/form-data request and extract the first image file as a Buffer. */
+function extractMultipartImageBuffer(req: import("express").Request): Promise<{ buffer: Buffer; contentType: string }> {
+  return new Promise((resolve, reject) => {
+    const contentType = req.headers['content-type'] ?? '';
+    const boundaryMatch = contentType.match(/boundary=([^\s;]+)/);
+    if (!boundaryMatch) { reject(new Error('Missing multipart boundary')); return; }
+    const boundary = boundaryMatch[1];
+
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('error', reject);
+    req.on('end', () => {
+      try {
+        const body = Buffer.concat(chunks);
+        const delimBuf = Buffer.from(`--${boundary}`);
+        const parts: Buffer[] = [];
+        let start = 0;
+        while (start < body.length) {
+          const idx = body.indexOf(delimBuf, start);
+          if (idx === -1) break;
+          const partStart = idx + delimBuf.length;
+          let contentStart = partStart;
+          if (body[contentStart] === 0x0d && body[contentStart + 1] === 0x0a) contentStart += 2;
+          else if (body[contentStart] === 0x0a) contentStart += 1;
+          if (body[contentStart] === 0x2d && body[contentStart + 1] === 0x2d) { break; }
+          parts.push(body.slice(contentStart));
+          start = partStart;
+        }
+        for (const part of parts) {
+          const doubleCRLF = part.indexOf('\r\n\r\n');
+          const doubleLF = part.indexOf('\n\n');
+          const sep = doubleCRLF !== -1 ? doubleCRLF : doubleLF;
+          if (sep === -1) continue;
+          const headerSection = part.slice(0, sep).toString('utf8');
+          const sepLen = doubleCRLF !== -1 ? 4 : 2;
+          const nextBoundary = part.indexOf(`\r\n--${boundary}`, sep + sepLen);
+          const nextBoundaryLF = part.indexOf(`\n--${boundary}`, sep + sepLen);
+          let bodyEnd = part.length;
+          if (nextBoundary !== -1) bodyEnd = nextBoundary;
+          else if (nextBoundaryLF !== -1) bodyEnd = nextBoundaryLF;
+          const partBody = part.slice(sep + sepLen, bodyEnd);
+          // Check if this is a file field
+          const dispMatch = headerSection.match(/content-disposition:\s*form-data[^;]*;[^"]*name="([^"]+)"/i);
+          const ctMatch = headerSection.match(/content-type:\s*([^\r\n]+)/i);
+          if (dispMatch && ctMatch) {
+            const detectedCt = ctMatch[1].trim().split(';')[0].trim();
+            resolve({ buffer: Buffer.from(partBody), contentType: detectedCt });
+            return;
+          }
+        }
+        reject(new Error('No image file found in multipart body'));
+      } catch (err) {
+        reject(err);
+      }
+    });
+  });
+}
 
 export default router;

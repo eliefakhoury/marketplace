@@ -1,11 +1,21 @@
 import { Router, type IRouter } from "express";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
-import { eq, and, ne, desc, count, avg, sum, inArray, sql, countDistinct, gte } from "drizzle-orm";
-import { db, dealersTable, listingsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, conversationsTable, savedListingsTable, messagesTable } from "@workspace/db";
+import { eq, and, ne, desc, count, avg, sum, inArray, sql, countDistinct, gte, lt } from "drizzle-orm";
+import { db, dealersTable, listingsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 import { createNotification } from "../lib/notifications";
+
+// Rate limit: max 3 leads per IP per hour
+const leadRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 3,
+  keyGenerator: (req) => `lead:ip:${ipKeyGenerator(req.ip ?? "")}`,
+  handler: (_req, res) => {
+    res.status(429).json({ error: "Vous avez soumis trop de demandes. Réessayez dans une heure." });
+  },
+});
 
 // Rate limit: max 3 reviews per user per day (per dealer is 1 due to upsert, but across all dealers)
 const reviewRateLimit = rateLimit({
@@ -748,6 +758,464 @@ router.get("/dealers/:dealerId/pages", async (req, res): Promise<void> => {
     .where(eq(dealerCustomPagesTable.dealerId, dealerId))
     .orderBy(dealerCustomPagesTable.sortOrder, dealerCustomPagesTable.createdAt);
   res.json(pages);
+});
+
+// GET /dealers/:dealerId/follow — check if following
+router.get('/dealers/:dealerId/follow', requireAuth, async (req, res): Promise<void> => {
+  const dealerId = parseInt(req.params.dealerId);
+  const user = (req as AuthenticatedRequest).user;
+  const row = await db.query.dealerFollowersTable.findFirst({
+    where: and(eq(dealerFollowersTable.userId, user.id), eq(dealerFollowersTable.dealerId, dealerId)),
+  });
+  const countResult = await db.select({ count: sql`count(*)` }).from(dealerFollowersTable)
+    .where(eq(dealerFollowersTable.dealerId, dealerId));
+  res.json({ following: !!row, followerCount: Number(countResult[0]?.count ?? 0) });
+});
+
+// POST /dealers/:dealerId/follow
+router.post('/dealers/:dealerId/follow', requireAuth, async (req, res): Promise<void> => {
+  const dealerId = parseInt(req.params.dealerId);
+  const user = (req as AuthenticatedRequest).user;
+  await db.insert(dealerFollowersTable).values({ userId: user.id, dealerId }).onConflictDoNothing();
+  res.json({ ok: true });
+});
+
+// DELETE /dealers/:dealerId/follow
+router.delete('/dealers/:dealerId/follow', requireAuth, async (req, res): Promise<void> => {
+  const dealerId = parseInt(req.params.dealerId);
+  const user = (req as AuthenticatedRequest).user;
+  await db.delete(dealerFollowersTable)
+    .where(and(eq(dealerFollowersTable.userId, user.id), eq(dealerFollowersTable.dealerId, dealerId)));
+  res.json({ ok: true });
+});
+
+// ── CSV helpers ────────────────────────────────────────────────────────────────
+
+/** Read a multipart/form-data request body and extract the named file field as UTF-8 text. */
+function extractMultipartFile(req: import("express").Request, fieldName: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const contentType = req.headers['content-type'] ?? '';
+    const boundaryMatch = contentType.match(/boundary=([^\s;]+)/);
+    if (!boundaryMatch) { reject(new Error('Missing multipart boundary')); return; }
+    const boundary = boundaryMatch[1];
+
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('error', reject);
+    req.on('end', () => {
+      try {
+        const body = Buffer.concat(chunks);
+        const delimBuf = Buffer.from(`--${boundary}`);
+        // Split parts by boundary
+        const parts: Buffer[] = [];
+        let start = 0;
+        while (start < body.length) {
+          const idx = body.indexOf(delimBuf, start);
+          if (idx === -1) break;
+          const partStart = idx + delimBuf.length;
+          // Skip CRLF after boundary
+          let contentStart = partStart;
+          if (body[contentStart] === 0x0d && body[contentStart + 1] === 0x0a) contentStart += 2;
+          else if (body[contentStart] === 0x0a) contentStart += 1;
+          // Check if it's the closing boundary (--)
+          if (body[contentStart] === 0x2d && body[contentStart + 1] === 0x2d) { break; }
+          parts.push(body.slice(contentStart));
+          start = partStart;
+        }
+        for (const part of parts) {
+          // Find double CRLF separating headers from body
+          const doubleCRLF = part.indexOf('\r\n\r\n');
+          const doubleLF = part.indexOf('\n\n');
+          const sep = doubleCRLF !== -1 ? doubleCRLF : doubleLF;
+          if (sep === -1) continue;
+          const headerSection = part.slice(0, sep).toString('utf8');
+          const sepLen = doubleCRLF !== -1 ? 4 : 2;
+          // Find end: next boundary in this slice
+          const nextBoundary = part.indexOf(`\r\n--${boundary}`, sep + sepLen);
+          const nextBoundaryLF = part.indexOf(`\n--${boundary}`, sep + sepLen);
+          let bodyEnd = part.length;
+          if (nextBoundary !== -1) bodyEnd = nextBoundary;
+          else if (nextBoundaryLF !== -1) bodyEnd = nextBoundaryLF;
+          const partBody = part.slice(sep + sepLen, bodyEnd);
+          // Check Content-Disposition for our field name
+          const dispMatch = headerSection.match(/content-disposition:\s*form-data[^;]*;[^"]*name="([^"]+)"/i);
+          if (dispMatch && dispMatch[1] === fieldName) {
+            resolve(partBody.toString('utf8'));
+            return;
+          }
+        }
+        reject(new Error(`Field "${fieldName}" not found in multipart body`));
+      } catch (err) {
+        reject(err);
+      }
+    });
+  });
+}
+
+/** Parse a simple CSV string (no escaped newlines inside quoted fields). */
+function parseCSV(text: string): string[][] {
+  const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+  return lines
+    .filter(l => l.trim().length > 0)
+    .map(line => {
+      const cols: string[] = [];
+      let cur = '';
+      let inQuote = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQuote) {
+          if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+          else if (ch === '"') { inQuote = false; }
+          else { cur += ch; }
+        } else {
+          if (ch === '"') { inQuote = true; }
+          else if (ch === ',') { cols.push(cur.trim()); cur = ''; }
+          else { cur += ch; }
+        }
+      }
+      cols.push(cur.trim());
+      return cols;
+    });
+}
+
+// POST /dealers/:dealerId/listings/import-csv
+router.post('/dealers/:dealerId/listings/import-csv', requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const dealerId = parseInt(raw, 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: 'Invalid dealerId' }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+
+  // Verify dealer ownership (owner or admin)
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: 'Dealer not found' }); return; }
+
+  // Check if user is the dealer owner, a staff member, or admin
+  let authorized = dealer.userId === user.id || user.role === 'admin';
+  if (!authorized) {
+    const [staff] = await db.select().from(dealerStaffTable)
+      .where(and(eq(dealerStaffTable.dealerId, dealerId), eq(dealerStaffTable.userId, user.id)))
+      .limit(1);
+    authorized = !!staff;
+  }
+  if (!authorized) { res.status(403).json({ error: 'Forbidden' }); return; }
+
+  // Parse the multipart body to extract CSV text
+  let csvText: string;
+  try {
+    csvText = await extractMultipartFile(req, 'file');
+  } catch (err: any) {
+    res.status(400).json({ error: `Failed to read uploaded file: ${err?.message ?? 'unknown error'}` });
+    return;
+  }
+
+  // Parse CSV
+  const rows = parseCSV(csvText);
+  if (rows.length === 0) { res.status(400).json({ error: 'CSV file is empty' }); return; }
+
+  // Expected header: title,make,model,year,price,mileage,fuel,transmission,location,description
+  const header = rows[0].map(h => h.toLowerCase().replace(/\s+/g, ''));
+  const dataRows = rows.slice(1);
+
+  if (dataRows.length === 0) { res.status(400).json({ error: 'CSV contains no data rows' }); return; }
+  if (dataRows.length > 50) { res.status(400).json({ error: 'Maximum 50 rows per import' }); return; }
+
+  const colIndex = (name: string): number => header.indexOf(name);
+  const idxTitle        = colIndex('title');
+  const idxMake         = colIndex('make');
+  const idxModel        = colIndex('model');
+  const idxYear         = colIndex('year');
+  const idxPrice        = colIndex('price');
+  const idxMileage      = colIndex('mileage');
+  const idxFuel         = colIndex('fuel');
+  const idxTransmission = colIndex('transmission');
+  const idxLocation     = colIndex('location');
+  const idxDescription  = colIndex('description');
+
+  const VALID_FUEL_TYPES = ['essence', 'diesel', 'hybride', 'electrique', 'gpl', 'autre'] as const;
+  type FuelType = typeof VALID_FUEL_TYPES[number];
+
+  let imported = 0;
+  const errors: Array<{ row: number; message: string }> = [];
+
+  for (let i = 0; i < dataRows.length; i++) {
+    const rowNum = i + 2; // 1-based, row 1 is header
+    const cols = dataRows[i];
+
+    const get = (idx: number): string => (idx >= 0 && idx < cols.length ? cols[idx] ?? '' : '');
+
+    const title        = get(idxTitle);
+    const make         = get(idxMake);
+    const model        = get(idxModel);
+    const yearStr      = get(idxYear);
+    const priceStr     = get(idxPrice);
+    const mileageStr   = get(idxMileage);
+    const fuelRaw      = get(idxFuel).toLowerCase();
+    const transmission = get(idxTransmission);
+    const location     = get(idxLocation) || dealer.city || '';
+    const description  = get(idxDescription) || null;
+
+    // Validate required fields
+    const rowErrors: string[] = [];
+    if (!title) rowErrors.push('title is required');
+    if (!make)  rowErrors.push('make is required');
+    const year = parseInt(yearStr, 10);
+    if (!yearStr || isNaN(year) || year < 1900 || year > new Date().getFullYear() + 2) {
+      rowErrors.push('year must be a valid 4-digit year');
+    }
+    const price = parseInt(priceStr, 10);
+    if (!priceStr || isNaN(price) || price < 0) {
+      rowErrors.push('price must be a non-negative number');
+    }
+
+    if (rowErrors.length > 0) {
+      errors.push({ row: rowNum, message: rowErrors.join('; ') });
+      continue;
+    }
+
+    const mileageParsed = mileageStr ? parseInt(mileageStr, 10) : NaN;
+    const mileage = !isNaN(mileageParsed) ? mileageParsed : undefined;
+    const fuelType: FuelType | null = VALID_FUEL_TYPES.includes(fuelRaw as FuelType)
+      ? (fuelRaw as FuelType) : null;
+
+    try {
+      await db.insert(listingsTable).values({
+        userId: user.id,
+        dealerId,
+        title,
+        make,
+        model: model || make,
+        year,
+        price,
+        mileage,
+        fuelType: fuelType ?? undefined,
+        transmission: transmission || undefined,
+        location,
+        description,
+        vehicleType: 'car',
+        condition: 'used',
+        status: 'pending',
+      });
+      imported++;
+    } catch (err: any) {
+      errors.push({ row: rowNum, message: `Database error: ${err?.message ?? 'unknown'}` });
+    }
+  }
+
+  res.json({ imported, errors });
+});
+
+// GET /dealers/:dealerId/statement?month=YYYY-MM — monthly financial statement (owner only)
+router.get("/dealers/:dealerId/statement", requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const dealerId = parseInt(raw, 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+
+  // Load dealer and verify ownership
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+  if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+
+  // Parse month param (YYYY-MM), default to current month
+  const monthParam = String(req.query.month ?? "");
+  let year: number, month: number;
+  if (/^\d{4}-\d{2}$/.test(monthParam)) {
+    [year, month] = monthParam.split("-").map(Number);
+  } else {
+    const now = new Date();
+    year = now.getFullYear();
+    month = now.getMonth() + 1;
+  }
+
+  const firstDay = new Date(year, month - 1, 1);
+  const firstDayNext = new Date(year, month, 1);
+
+  // French month names
+  const FRENCH_MONTHS = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
+  const period = `${FRENCH_MONTHS[month - 1]} ${year}`;
+
+  // Query listings created this month for this dealer
+  const listings = await db
+    .select({
+      id: listingsTable.id,
+      title: listingsTable.title,
+      status: listingsTable.status,
+      publishedAt: listingsTable.createdAt,
+      views: listingsTable.views,
+    })
+    .from(listingsTable)
+    .where(and(
+      eq(listingsTable.dealerId, dealerId),
+      gte(listingsTable.createdAt, firstDay),
+      lt(listingsTable.createdAt, firstDayNext),
+    ))
+    .orderBy(desc(listingsTable.createdAt));
+
+  // Get saved counts for each listing
+  const listingIds = listings.map(l => l.id);
+  const savedCounts = listingIds.length > 0
+    ? await db
+        .select({ listingId: savedListingsTable.listingId, cnt: count() })
+        .from(savedListingsTable)
+        .where(inArray(savedListingsTable.listingId, listingIds))
+        .groupBy(savedListingsTable.listingId)
+    : [];
+  const savedCountMap = new Map(savedCounts.map(r => [r.listingId, Number(r.cnt)]));
+
+  const listingsWithSaved = listings.map(l => ({
+    id: l.id,
+    title: l.title,
+    status: l.status,
+    publishedAt: l.publishedAt,
+    views: l.views ?? 0,
+    savedCount: savedCountMap.get(l.id) ?? 0,
+  }));
+
+  // Query payments for this user this month
+  const payments = await db
+    .select({
+      id: paymentsTable.id,
+      type: paymentsTable.type,
+      amount: paymentsTable.amount,
+      status: paymentsTable.status,
+      createdAt: paymentsTable.createdAt,
+    })
+    .from(paymentsTable)
+    .where(and(
+      eq(paymentsTable.userId, dealer.userId),
+      gte(paymentsTable.createdAt, firstDay),
+      lt(paymentsTable.createdAt, firstDayNext),
+    ))
+    .orderBy(desc(paymentsTable.createdAt));
+
+  const totalPaid = payments
+    .filter(p => p.status === "completed")
+    .reduce((sum, p) => sum + p.amount, 0);
+
+  // Count new leads (conversations started this month for dealer's listings)
+  const [{ newLeads }] = await db
+    .select({ newLeads: count() })
+    .from(conversationsTable)
+    .where(and(
+      eq(conversationsTable.sellerId, dealer.userId),
+      gte(conversationsTable.createdAt, firstDay),
+      lt(conversationsTable.createdAt, firstDayNext),
+    ));
+
+  const activeListings = listingsWithSaved.filter(l => l.status === "live").length;
+
+  res.json({
+    period,
+    dealerName: dealer.name,
+    listings: listingsWithSaved,
+    payments,
+    totalPaid,
+    totalListings: listingsWithSaved.length,
+    activeListings,
+    newLeads: Number(newLeads),
+  });
+});
+
+// ── Dealer Leads (callback requests) ─────────────────────────────────────────
+
+// POST /dealers/:dealerId/leads — create a lead (public, rate-limited)
+router.post("/dealers/:dealerId/leads", leadRateLimit, async (req, res): Promise<void> => {
+  const dealerId = parseInt(String(Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealer id" }); return; }
+
+  const [dealer] = await db
+    .select({ id: dealersTable.id, userId: dealersTable.userId, name: dealersTable.name, status: dealersTable.status })
+    .from(dealersTable)
+    .where(eq(dealersTable.id, dealerId))
+    .limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+  if (dealer.status !== "approved") { res.status(400).json({ error: "Dealer not available" }); return; }
+
+  const { name, phone, email, message, vehicleInterest, preferredTime } = req.body;
+  if (!name || typeof name !== "string" || !name.trim()) { res.status(400).json({ error: "name is required" }); return; }
+  if (!phone || typeof phone !== "string" || !phone.trim()) { res.status(400).json({ error: "phone is required" }); return; }
+
+  const [lead] = await db
+    .insert(dealerLeadsTable)
+    .values({
+      dealerId,
+      name: name.trim(),
+      phone: phone.trim(),
+      email: typeof email === "string" && email.trim() ? email.trim() : null,
+      message: typeof message === "string" && message.trim() ? message.trim() : null,
+      vehicleInterest: typeof vehicleInterest === "string" && vehicleInterest.trim() ? vehicleInterest.trim() : null,
+      preferredTime: typeof preferredTime === "string" && preferredTime.trim() ? preferredTime.trim() : null,
+      status: "new",
+    })
+    .returning();
+
+  // Notify dealer owner
+  createNotification({
+    userId: dealer.userId,
+    type:   "listing_approved",
+    title:  `📞 Nouveau lead : ${name.trim()}`,
+    body:   `${name.trim()} - ${phone.trim()} souhaite être rappelé.`,
+    url:    `/dashboard?section=leads`,
+  }).catch(() => {});
+
+  res.status(201).json(lead);
+});
+
+// GET /dealers/:dealerId/leads — list leads (dealer owner only)
+router.get("/dealers/:dealerId/leads", requireAuth, async (req, res): Promise<void> => {
+  const dealerId = parseInt(String(Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealer id" }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db
+    .select({ id: dealersTable.id, userId: dealersTable.userId })
+    .from(dealersTable)
+    .where(eq(dealersTable.id, dealerId))
+    .limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+  if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+
+  const leads = await db
+    .select()
+    .from(dealerLeadsTable)
+    .where(eq(dealerLeadsTable.dealerId, dealerId))
+    .orderBy(desc(dealerLeadsTable.createdAt));
+
+  res.json(leads);
+});
+
+// PATCH /dealers/:dealerId/leads/:leadId — update status (dealer owner only)
+router.patch("/dealers/:dealerId/leads/:leadId", requireAuth, async (req, res): Promise<void> => {
+  const dealerId = parseInt(String(Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId), 10);
+  const leadId   = parseInt(String(Array.isArray(req.params.leadId)   ? req.params.leadId[0]   : req.params.leadId),   10);
+  if (isNaN(dealerId) || isNaN(leadId)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db
+    .select({ id: dealersTable.id, userId: dealersTable.userId })
+    .from(dealersTable)
+    .where(eq(dealersTable.id, dealerId))
+    .limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+  if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+
+  const { status } = req.body;
+  const validStatuses = ["new", "contacted", "converted", "lost"] as const;
+  if (!status || !validStatuses.includes(status)) {
+    res.status(400).json({ error: `status must be one of: ${validStatuses.join(", ")}` });
+    return;
+  }
+
+  const [updated] = await db
+    .update(dealerLeadsTable)
+    .set({ status })
+    .where(and(eq(dealerLeadsTable.id, leadId), eq(dealerLeadsTable.dealerId, dealerId)))
+    .returning();
+
+  if (!updated) { res.status(404).json({ error: "Lead not found" }); return; }
+  res.json(updated);
 });
 
 export default router;

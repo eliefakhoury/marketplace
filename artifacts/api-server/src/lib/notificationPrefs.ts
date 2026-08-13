@@ -13,6 +13,7 @@ export interface NotificationPrefs {
   price_drop:       boolean;   // Price drop on a saved listing
   listing_approved: boolean;   // Listing approved or rejected by admin
   search_alerts:  boolean;   // New listing matching a saved search alert
+  push_enabled?:  boolean;   // Master switch for web push delivery
 }
 
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
@@ -24,6 +25,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   price_drop:       true,
   listing_approved: true,
   search_alerts:    true,
+  push_enabled:     true,
 };
 
 /** Parse the raw JSON string stored in users.notification_prefs. */

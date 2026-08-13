@@ -24,10 +24,12 @@ import {
   findDistinctModels,
   browseListings,
   findListingById,
+  findListingBySlug,
   findMyListings,
   findSavedListings,
   findBroadcastListings,
   findOffersByListingIds,
+  updateSavedListingFolder,
 } from "../repositories/listing.repository";
 import {
   createNewListing,
@@ -44,10 +46,27 @@ import {
 } from "../services/listing.service";
 import { formatListing } from "../formatters/listing.formatter";
 import { parseIntParam, parseIntQuery } from "../lib/parseIntParam";
-import { db, dealersTable, listingsTable, usersTable } from "@workspace/db";
-import { eq, and, inArray } from "drizzle-orm";
+import { db, dealersTable, listingsTable, usersTable, dealerFollowersTable } from "@workspace/db";
+import { eq, and, inArray, count, sql } from "drizzle-orm";
+import { getTierConfig } from "../lib/sellerTiers";
+import { createNotification } from "../lib/notifications";
 import type { AuthenticatedRequest } from "../middlewares/auth";
 import type { ListingSortKey } from "../repositories/listing.repository";
+import { validateSession } from "../services/auth.service";
+import { getBlockedUserIds } from "../repositories/user.repository";
+
+/**
+ * Resolves the blocked user IDs for the authenticated user from an optional
+ * Bearer token, returning an empty array for unauthenticated requests.
+ */
+async function resolveBlockedUserIds(req: Request): Promise<number[]> {
+  const authHeader = req.headers.authorization;
+  if (!authHeader?.startsWith("Bearer ")) return [];
+  const token = authHeader.slice(7);
+  const session = await validateSession(token);
+  if (!session) return [];
+  return getBlockedUserIds(session.user.id);
+}
 
 // ── Public reads ──────────────────────────────────────────────────────────────
 
@@ -57,15 +76,17 @@ export async function handleGetListingFees(_req: Request, res: Response): Promis
 }
 
 /** GET /listings/featured */
-export async function handleGetFeaturedListings(_req: Request, res: Response): Promise<void> {
-  const rows = await findFeaturedListings(new Date());
+export async function handleGetFeaturedListings(req: Request, res: Response): Promise<void> {
+  const excludeUserIds = await resolveBlockedUserIds(req);
+  const rows = await findFeaturedListings(new Date(), excludeUserIds);
   res.json(rows.map(r => formatListing(r.listing, r.seller, r.dealer)));
 }
 
 /** GET /listings/recent */
 export async function handleGetRecentListings(req: Request, res: Response): Promise<void> {
   const limit = parseIntQuery(req.query.limit as string, 12, 1, 50);
-  const rows  = await findRecentListings(limit);
+  const excludeUserIds = await resolveBlockedUserIds(req);
+  const rows  = await findRecentListings(limit, excludeUserIds);
   res.json(rows.map(r => formatListing(r.listing, r.seller, r.dealer)));
 }
 
@@ -128,6 +149,10 @@ export async function handleBrowseListings(req: Request, res: Response): Promise
   const firstOwner  = q.firstOwner  === 'true' ? true : undefined;
   const hasWarranty = q.hasWarranty === 'true' ? true : undefined;
   const doors       = q.doors       ? parseIntQuery(q.doors as string, 2, 5) || undefined : undefined;
+  const bodyType    = q.bodyType    ? (q.bodyType    as string) : undefined;
+  const listingType = q.listingType ? (q.listingType as string) : undefined;
+
+  const excludeUserIds = await resolveBlockedUserIds(req);
 
   const { items, total } = await browseListings(
     {
@@ -149,25 +174,35 @@ export async function handleBrowseListings(req: Request, res: Response): Promise
       firstOwner,
       hasWarranty,
       doors,
+      bodyType,
+      listingType,
       search:      q.q           as string | undefined,
     },
     sort,
     page,
     limit,
+    excludeUserIds,
   );
 
   res.json({ items: items.map(r => formatListing(r.listing, r.seller, r.dealer)), total, page, limit });
 }
 
-/** GET /listings/:listingId */
+/** GET /listings/:listingId — accepts numeric ID or SEO slug */
 export async function handleGetListing(req: Request, res: Response): Promise<void> {
-  const id = parseIntParam(req.params.listingId);
-  if (id === null) { res.status(400).json({ error: "Invalid listingId" }); return; }
+  const param = String(req.params.listingId ?? "");
+  const numericId = parseIntParam(param);
 
-  const row = await findListingById(id);
+  let row: Awaited<ReturnType<typeof findListingById>>;
+  if (numericId !== null) {
+    row = await findListingById(numericId);
+  } else {
+    // param is a slug string
+    row = await findListingBySlug(param);
+  }
+
   if (!row) { res.status(404).json({ error: "Listing not found" }); return; }
 
-  res.json(formatListing(row.listing, row.seller, row.dealer, (row as any).inspection));
+  res.json({ ...formatListing(row.listing, row.seller, row.dealer, (row as any).inspection), savedCount: (row as any).savedCount ?? 0 });
 }
 
 // ── Authenticated reads ───────────────────────────────────────────────────────
@@ -198,9 +233,20 @@ export async function handleGetSavedListings(req: Request, res: Response): Promi
       id:        r.saved.id,
       listingId: r.saved.listingId,
       createdAt: r.saved.createdAt,
+      folder:    r.saved.folder ?? null,
       listing:   r.listing,
     })),
   );
+}
+
+/** PATCH /listings/:listingId/save/folder */
+export async function handleUpdateSaveFolder(req: Request, res: Response): Promise<void> {
+  const id = parseIntParam(req.params.listingId);
+  if (id === null) { res.status(400).json({ error: "Invalid listingId" }); return; }
+  const { user } = req as AuthenticatedRequest;
+  const { folder } = req.body as { folder?: string | null };
+  await updateSavedListingFolder(user.id, id, folder ?? null);
+  res.json({ ok: true });
 }
 
 /** GET /listings/broadcast */
@@ -298,15 +344,82 @@ export async function handleCreateListing(req: Request, res: Response): Promise<
     return;
   }
 
+  // Enforce seller tier quota: count active listings (live + pending)
+  {
+    const [userRow] = await db
+      .select({ sellerTier: usersTable.sellerTier })
+      .from(usersTable)
+      .where(eq(usersTable.id, user.id))
+      .limit(1);
+
+    const tierConfig = getTierConfig((userRow as any)?.sellerTier ?? "free");
+
+    const [{ cnt }] = await db
+      .select({ cnt: count() })
+      .from(listingsTable)
+      .where(
+        and(
+          eq(listingsTable.userId, user.id),
+          sql`${listingsTable.status} IN ('live', 'pending')`,
+        ),
+      );
+
+    if (Number(cnt) >= tierConfig.maxActiveListings) {
+      res.status(403).json({
+        error: "Limite d'annonces atteinte. Passez au plan supérieur.",
+        code: "QUOTA_EXCEEDED",
+        tier: (userRow as any)?.sellerTier ?? "free",
+        maxActiveListings: tierConfig.maxActiveListings,
+        currentActiveListings: Number(cnt),
+      });
+      return;
+    }
+  }
+
   const listing  = await createNewListing(
     {
       ...parsed.data,
       userId:              user.id,
       wantsManagedService: req.body?.wantsManagedService === true,
+      ...(req.body?.vin ? { vin: String(req.body.vin).toUpperCase().slice(0, 17) } : {}),
     },
     req.log,
   );
   res.status(201).json(formatListing(listing));
+
+  // Fire-and-forget: notify dealer followers when a new listing is published
+  if (listing.dealerId) {
+    const dealerId = listing.dealerId;
+    void (async () => {
+      try {
+        const followers = await db
+          .select({ userId: dealerFollowersTable.userId })
+          .from(dealerFollowersTable)
+          .where(eq(dealerFollowersTable.dealerId, dealerId));
+        if (!followers.length) return;
+
+        // Fetch dealer name for the notification message
+        const [dealerRow] = await db
+          .select({ name: dealersTable.name })
+          .from(dealersTable)
+          .where(eq(dealersTable.id, dealerId))
+          .limit(1);
+        const dealerName = dealerRow?.name ?? "Un concessionnaire";
+
+        await Promise.allSettled(
+          followers.map(f =>
+            createNotification({
+              userId: f.userId,
+              type: "listing_approved", // generic status/activity type
+              title: "Nouvelle annonce",
+              body: `${dealerName} a publié une nouvelle annonce : "${listing.title ?? "Sans titre"}".`,
+              url: `/listings/${listing.id}`,
+            }),
+          ),
+        );
+      } catch { /* non-fatal */ }
+    })();
+  }
 }
 
 /** PATCH /listings/:listingId */
@@ -434,8 +547,41 @@ export async function handleAddImage(req: Request, res: Response): Promise<void>
 export async function handleSaveListing(req: Request, res: Response): Promise<void> {
   const id = parseIntParam(req.params.listingId);
   if (id === null) { res.status(400).json({ error: "Invalid listingId" }); return; }
-  await saveListingForUser((req as AuthenticatedRequest).user.id, id);
+  const saverId = (req as AuthenticatedRequest).user.id;
+  await saveListingForUser(saverId, id);
   res.json({ saved: true });
+
+  // Fire-and-forget: notify listing owner that someone saved their listing
+  void (async () => {
+    try {
+      const row = await db
+        .select({ listing: listingsTable })
+        .from(listingsTable)
+        .where(eq(listingsTable.id, id))
+        .limit(1);
+      if (!row.length) return;
+      const listing = row[0].listing;
+      // Determine owner user ID (direct seller or dealer's user)
+      let ownerId: number | null = listing.userId ?? null;
+      if (!ownerId && listing.dealerId) {
+        const [dealer] = await db
+          .select({ userId: dealersTable.userId })
+          .from(dealersTable)
+          .where(eq(dealersTable.id, listing.dealerId))
+          .limit(1);
+        ownerId = dealer?.userId ?? null;
+      }
+      // Only notify if owner is different from saver
+      if (!ownerId || ownerId === saverId) return;
+      await createNotification({
+        userId: ownerId,
+        type: "listing_approved", // generic activity type — no dedicated "save" type exists
+        title: "Votre annonce intéresse quelqu'un",
+        body: `Un utilisateur a sauvegardé votre annonce "${listing.title ?? "Sans titre"}".`,
+        url: `/listings/${id}`,
+      });
+    } catch { /* non-fatal */ }
+  })();
 }
 
 /** DELETE /listings/:listingId/save */

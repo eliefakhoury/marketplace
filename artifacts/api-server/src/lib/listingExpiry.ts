@@ -6,7 +6,7 @@
  *
  * Also hard-deletes sold/expired listings older than 90 days to keep the DB clean.
  */
-import { lt, and, isNotNull, eq, gte, lte, inArray } from "drizzle-orm";
+import { lt, and, isNotNull, eq, gte, lte, inArray, sql } from "drizzle-orm";
 import { db, listingsTable, usersTable, siteSettingsTable } from "@workspace/db";
 import { sendWhatsAppMessage } from "./twilio";
 import { sendPushToUser } from "./pushNotifications";
@@ -316,8 +316,58 @@ async function runExpiryCheck(): Promise<void> {
   }
 }
 
+const DEAL_BADGE_INTERVAL_MS = 6 * 60 * 60 * 1000; // every 6 hours
+
+/**
+ * Computes deal badges for all live listings.
+ * Groups listings by make, computes avg price per make (within ±2 years of each listing),
+ * then labels listings that are significantly below the market average.
+ *
+ * - 'tres_bonne_affaire' : price < avgPrice * 0.70  (>30% below market)
+ * - 'bonne_affaire'      : price < avgPrice * 0.85  (>15% below market)
+ * - null                 : price >= avgPrice * 0.85  (at or near market)
+ */
+async function updateDealBadges(): Promise<void> {
+  try {
+    // Use a single SQL statement to update all live listings in one pass.
+    // For each listing, the subquery computes the average price of other live
+    // listings with the same make and a year within ±2 years.
+    await db.execute(sql`
+      UPDATE listings AS l
+      SET deal_badge = CASE
+        WHEN l.price < (
+          SELECT AVG(l2.price)
+          FROM listings l2
+          WHERE l2.make = l.make
+            AND l2.status = 'live'
+            AND l2.id != l.id
+            AND ABS(l2.year - l.year) <= 2
+        ) * 0.70 THEN 'tres_bonne_affaire'
+        WHEN l.price < (
+          SELECT AVG(l2.price)
+          FROM listings l2
+          WHERE l2.make = l.make
+            AND l2.status = 'live'
+            AND l2.id != l.id
+            AND ABS(l2.year - l.year) <= 2
+        ) * 0.85 THEN 'bonne_affaire'
+        ELSE NULL
+      END
+      WHERE l.status = 'live'
+    `);
+    logger.info("Deal badges updated");
+  } catch (err) {
+    logger.error({ err }, "Failed to update deal badges");
+  }
+}
+
 export function startExpiryChecker(): void {
   runExpiryCheck();
   setInterval(runExpiryCheck, CHECK_INTERVAL_MS);
   logger.info("Listing expiry checker started (interval: 1h)");
+
+  // Run deal badge update immediately then every 6 hours
+  updateDealBadges();
+  setInterval(updateDealBadges, DEAL_BADGE_INTERVAL_MS);
+  logger.info("Deal badge updater started (interval: 6h)");
 }

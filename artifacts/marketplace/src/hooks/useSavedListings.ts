@@ -5,6 +5,7 @@ export type SavedListingItem = {
   id: number;
   listingId: number;
   createdAt: string;
+  folder: string | null;
   listing: {
     id: number;
     title: string;
@@ -49,6 +50,21 @@ export function useUnsaveListing() {
   return useMutation({
     mutationFn: (listingId: number) =>
       customFetch<{ saved: boolean }>(`/api/listings/${listingId}/save`, { method: 'DELETE' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: savedListingsQueryKey });
+    },
+  });
+}
+
+export function useUpdateSaveFolder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ listingId, folder }: { listingId: number; folder: string | null }) =>
+      customFetch<{ ok: boolean }>(`/api/listings/${listingId}/save/folder`, {
+        method: 'PATCH',
+        body: JSON.stringify({ folder }),
+        headers: { 'Content-Type': 'application/json' },
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: savedListingsQueryKey });
     },

@@ -36,6 +36,8 @@ export const listingsTable = pgTable("listings", {
   condition: conditionEnum("condition").notNull(),
   fuelType: fuelTypeEnum("fuel_type"),
   engineSize: text("engine_size"),
+  /** Engine variant / trim level (e.g. "TDI 115ch", "GTI", "V6 3.0") */
+  engineVariant: text("engine_variant"),
   color: text("color"),
   /** Boîte de vitesses: manual | automatic */
   transmission: text("transmission"),
@@ -73,7 +75,35 @@ export const listingsTable = pgTable("listings", {
   wantsManagedService: boolean("wants_managed_service").notNull().default(false),
   /** Admin user assigned to manage this listing when wantsManagedService is true. */
   managedByAdminId: integer("managed_by_admin_id").references(() => usersTable.id, { onDelete: "set null" }),
+  /** JSON array of { price, changedAt } objects tracking price changes (last 10). */
+  priceHistory: text("price_history"),
+  /** Type d'annonce: 'sale' (vente), 'rental' (location), 'both' (vente ou location). */
+  listingType: text('listing_type').notNull().default('sale'),
+  /** Prix de location par jour en FCFA (applicable si listingType est 'rental' ou 'both'). */
+  dailyRate: integer('daily_rate'),
+  /** SEO-friendly URL slug (e.g. "toyota-corolla-2020-42"). */
+  slug: text("slug"),
+  /** True when the seller is open to negotiating the price. */
+  isNegotiable: boolean("is_negotiable").default(false),
+  /** True when the seller has marked this listing as reserved (awaiting final payment/pickup). */
+  isReserved: boolean("is_reserved").notNull().default(false),
+  /** True when the seller wants to sell urgently. */
+  isUrgent: boolean("is_urgent").notNull().default(false),
+  /** Number of times this listing was shared via WhatsApp. */
+  shareCount: integer("share_count").default(0),
+  /** Number of times a buyer has contacted the seller via this listing. */
+  contactCount: integer("contact_count").notNull().default(0),
+  /** Body type of the vehicle (e.g. berline, suv, hatchback, break, cabriolet, coupe, monospace, pick-up, utilitaire). */
+  bodyType: text("body_type"),
+  /** Auto-computed deal badge: 'bonne_affaire' (>15% below avg) or 'tres_bonne_affaire' (>30% below avg). Updated every 6 h by the expiry checker. */
+  dealBadge: text("deal_badge"),
+  /** Vehicle Identification Number (17 chars). Used to prevent duplicate listings. */
+  vin: text("vin"),
+  /** Custom seller-defined tags shown on the listing (e.g. '1er propriétaire', 'Bien entretenu'). Max 5. */
+  sellerTags: text("seller_tags").array().default([]),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  soldAt: timestamp('sold_at', { withTimezone: true }),
+  lastBumpedAt: timestamp('last_bumped_at', { withTimezone: true }),
 }, (t) => [
   index("idx_listings_user_id").on(t.userId),
   index("idx_listings_status").on(t.status),

@@ -65,7 +65,7 @@ app.get("/sitemap.xml", async (_req, res) => {
   const BASE = "https://automoto.ci";
   try {
     const [listings, dealers] = await Promise.all([
-      db.select({ id: listingsTable.id, createdAt: listingsTable.createdAt })
+      db.select({ id: listingsTable.id, slug: listingsTable.slug, createdAt: listingsTable.createdAt })
         .from(listingsTable)
         .where(eq(listingsTable.status, "live"))
         .limit(5000),
@@ -83,8 +83,9 @@ app.get("/sitemap.xml", async (_req, res) => {
       `<url><loc>${BASE}/sell</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>`,
       `<url><loc>${BASE}/dealers</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>`,
       ...listings.map(l => {
+        const identifier = l.slug ?? l.id;
         const date = fmt(l.createdAt);
-        return `<url><loc>${BASE}/listings/${l.id}</loc>${date ? `<lastmod>${date}</lastmod>` : ""}<changefreq>daily</changefreq><priority>0.6</priority></url>`;
+        return `<url><loc>${BASE}/listings/${identifier}</loc>${date ? `<lastmod>${date}</lastmod>` : ""}<changefreq>daily</changefreq><priority>0.6</priority></url>`;
       }),
       ...dealers.map(d => {
         const slug = d.slug ?? String(d.id);

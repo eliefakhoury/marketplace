@@ -7,6 +7,7 @@ export const messagesTable = pgTable("messages", {
   conversationId: integer("conversation_id").notNull().references(() => conversationsTable.id, { onDelete: "cascade" }),
   senderId:       integer("sender_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
   body:           text("body").notNull(),
+  imageUrl:       text("image_url"),
   readAt:         timestamp("read_at"),
   createdAt:      timestamp("created_at").notNull().defaultNow(),
 }, (t) => [

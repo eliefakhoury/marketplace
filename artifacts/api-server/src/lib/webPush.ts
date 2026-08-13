@@ -10,8 +10,9 @@
 
 import webpush from "web-push";
 import { eq } from "drizzle-orm";
-import { db, pushSubscriptionsTable } from "@workspace/db";
+import { db, pushSubscriptionsTable, usersTable } from "@workspace/db";
 import { logger } from "./logger";
+import { parseNotifPrefs } from "./notificationPrefs";
 
 const { VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_CONTACT } = process.env;
 
@@ -43,6 +44,18 @@ export async function sendWebPushToUser(
 ): Promise<void> {
   if (!vapidConfigured) {
     logger.debug({ userId, payload }, "web-push: VAPID not configured, skipping");
+    return;
+  }
+
+  // Check user's push_enabled preference — skip if explicitly disabled
+  const [u] = await db
+    .select({ notificationPrefs: usersTable.notificationPrefs })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+  const prefs = parseNotifPrefs(u?.notificationPrefs);
+  if (prefs.push_enabled === false) {
+    logger.debug({ userId }, "web-push: push_enabled=false, skipping");
     return;
   }
 

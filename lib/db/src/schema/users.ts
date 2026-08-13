@@ -1,4 +1,4 @@
-import { pgTable, serial, text, boolean, timestamp, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, boolean, timestamp, pgEnum, integer } from "drizzle-orm/pg-core";
 
 export const userRoleEnum = pgEnum("user_role", ["user", "admin"]);
 
@@ -21,6 +21,16 @@ export const usersTable = pgTable("users", {
   phoneNameCheckedAt: timestamp("phone_name_checked_at"),  // when the mobile registry was queried
   phoneRegisteredName: text("phone_registered_name"),      // name returned by mobile registry
   notificationPrefs: text("notification_prefs"),           // JSON: NotificationPrefs
+  avgResponseHours: integer("avg_response_hours"),          // Running average of seller first-reply time in hours
+  bio: text("bio"),
+  contactHours: text("contact_hours"),
+  referralCode: text("referral_code"),
+  referralCredits: integer("referral_credits").default(0),
+  vacationMode: boolean("vacation_mode").notNull().default(false),
+  vacationMessage: text("vacation_message"),
+  autoReplyEnabled: boolean("auto_reply_enabled").notNull().default(false),
+  autoReplyMessage: text("auto_reply_message"),
+  sellerTier: text("seller_tier").notNull().default("free"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

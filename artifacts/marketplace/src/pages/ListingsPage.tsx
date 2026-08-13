@@ -1,16 +1,148 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import 'leaflet/dist/leaflet.css';
 import { useLocation } from 'wouter';
 import SeoHead from '@/components/SeoHead';
-import { useGetListings } from '@workspace/api-client-react';
+import { useGetListings, useGetListing, useStartConversation } from '@workspace/api-client-react';
 import ListingCard from '@/components/ListingCard';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Filter, Loader2, ChevronLeft, ChevronRight, X, Bell, BellOff, Check } from 'lucide-react';
+import { Filter, Loader2, ChevronLeft, ChevronRight, X, Bell, BellOff, Check, LayoutList, Map, Eye, Calendar, Gauge, Fuel, MapPin } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import PriceDisplay from '@/components/PriceDisplay';
 
-const CITY_OPTIONS = ['Abidjan', 'Bouaké', 'Daloa', 'Korhogo', 'Yamoussoukro', 'San-Pédro', 'Man', 'Divo', 'Gagnoa', 'Abengourou'];
+// Hardcoded lat/lng for Ivorian cities used by the map view
+const CITY_COORDS: Record<string, [number, number]> = {
+  'Abidjan':       [5.3599, -4.0083],
+  'Abobo':         [5.4200, -4.0350],
+  'Adjamé':        [5.3700, -4.0250],
+  'Anyama':        [5.4900, -4.0500],
+  'Attécoubé':     [5.3500, -4.0500],
+  'Cocody':        [5.3700, -3.9800],
+  'Koumassi':      [5.3200, -3.9900],
+  'Marcory':       [5.3100, -4.0000],
+  'Plateau':       [5.3200, -4.0200],
+  'Port-Bouët':    [5.2600, -3.9300],
+  'Treichville':   [5.3000, -4.0100],
+  'Yopougon':      [5.3500, -4.1000],
+  'Bouaké':        [7.6900, -5.0300],
+  'Daloa':         [6.8800, -6.4500],
+  'Korhogo':       [9.4500, -5.6300],
+  'Yamoussoukro':  [6.8276, -5.2893],
+  'San-Pédro':     [4.7500, -6.6400],
+  'Man':           [7.4100, -7.5500],
+  'Gagnoa':        [6.1300, -5.9500],
+  'Divo':          [5.8400, -5.3600],
+  'Abengourou':    [6.7300, -3.4900],
+  'Bondoukou':     [8.0300, -2.8000],
+  'Duekoué':       [6.7400, -7.3500],
+  'Ferkéssédougou':[9.5900, -5.1900],
+  'Guiglo':        [6.5400, -7.4900],
+  'Issia':         [6.4800, -6.5800],
+  'Odienné':       [9.5100, -7.5600],
+  'Sassandra':     [4.9500, -6.0800],
+  'Séguéla':       [7.9600, -6.6700],
+  'Soubré':        [5.7900, -6.6000],
+  'Tabou':         [4.4200, -7.3500],
+  'Touba':         [8.2800, -7.6900],
+  'Toumodi':       [6.5500, -5.0200],
+  'Agboville':     [5.9300, -4.2200],
+  'Adzopé':        [6.1000, -3.8700],
+  'Tiébissou':     [7.1600, -5.1300],
+};
+
+function getCoords(location: string | undefined | null): [number, number] {
+  if (!location) return CITY_COORDS['Abidjan'];
+  // Try exact match first
+  if (CITY_COORDS[location]) return CITY_COORDS[location];
+  // Try partial match
+  const key = Object.keys(CITY_COORDS).find(k =>
+    location.toLowerCase().includes(k.toLowerCase()) || k.toLowerCase().includes(location.toLowerCase())
+  );
+  return key ? CITY_COORDS[key] : CITY_COORDS['Abidjan'];
+}
+
+interface MapListing {
+  id: number;
+  title: string;
+  price: number | null;
+  location: string | null;
+  photos: string[];
+  make?: string | null;
+  model?: string | null;
+}
+
+function ListingsMap({ listings }: { listings: MapListing[] }) {
+  const mapRef = useRef<HTMLDivElement>(null);
+  const leafletMapRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (!mapRef.current) return;
+
+    let L: any;
+    import('leaflet').then(mod => {
+      L = mod.default;
+      // Fix default marker icon paths
+      delete (L.Icon.Default.prototype as any)._getIconUrl;
+      L.Icon.Default.mergeOptions({
+        iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png',
+        iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png',
+        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
+      });
+
+      if (leafletMapRef.current) {
+        leafletMapRef.current.remove();
+        leafletMapRef.current = null;
+      }
+
+      const map = L.map(mapRef.current!).setView([5.3599, -4.0083], 7);
+      leafletMapRef.current = map;
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        maxZoom: 18,
+      }).addTo(map);
+
+      listings.forEach(listing => {
+        const coords = getCoords(listing.location);
+        const thumb = listing.photos?.[0]
+          ? `<img src="${listing.photos[0]}" style="width:100%;height:80px;object-fit:cover;border-radius:6px;margin-bottom:6px" />`
+          : '';
+        const price = listing.price
+          ? `<span style="font-weight:600;color:#2563eb">${listing.price.toLocaleString('fr-FR')} FCFA</span>`
+          : '<span style="color:#6b7280">Prix non renseigné</span>';
+        const popupContent = `
+          <div style="min-width:160px;font-family:sans-serif">
+            ${thumb}
+            <div style="font-size:13px;font-weight:500;margin-bottom:4px">${listing.title}</div>
+            <div style="font-size:12px;margin-bottom:6px">${price}</div>
+            <a href="/listings/${listing.id}" style="display:block;text-align:center;background:#2563eb;color:#fff;padding:4px 8px;border-radius:4px;font-size:12px;text-decoration:none">Voir l'annonce</a>
+          </div>`;
+        L.marker(coords).addTo(map).bindPopup(popupContent);
+      });
+    });
+
+    return () => {
+      if (leafletMapRef.current) {
+        leafletMapRef.current.remove();
+        leafletMapRef.current = null;
+      }
+    };
+  }, [listings]);
+
+  return <div ref={mapRef} className="h-[600px] w-full rounded-xl border overflow-hidden z-0" />;
+}
+
+const CITY_OPTIONS = [
+  'Abidjan','Abobo','Adjamé','Anyama','Attécoubé','Cocody','Koumassi',
+  'Marcory','Plateau','Port-Bouët','Treichville','Yopougon',
+  'Bouaké','Daloa','Korhogo','Yamoussoukro','San-Pédro','Man',
+  'Gagnoa','Divo','Abengourou','Bondoukou','Duekoué','Ferkéssédougou',
+  'Guiglo','Issia','Odienné','Sassandra','Séguéla','Soubré',
+  'Tabou','Touba','Toumodi','Agboville','Adzopé','Tiébissou',
+];
 
 function MakeAutocomplete({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [makes, setMakes] = React.useState<string[]>([]);
@@ -65,6 +197,7 @@ export default function ListingsPage() {
   const { toast } = useToast();
   const [alertSaved, setAlertSaved] = useState(false);
   const [alertSaving, setAlertSaving] = useState(false);
+  const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
   const searchParams = new URLSearchParams(window.location.search);
 
   const [filters, setFilters] = useState({
@@ -87,10 +220,13 @@ export default function ListingsPage() {
     firstOwner:  searchParams.get('firstOwner')  || '',
     hasWarranty: searchParams.get('hasWarranty') || '',
     doors:       searchParams.get('doors')       || '',
+    bodyType:    searchParams.get('bodyType')    || '',
+    listingType: searchParams.get('listingType') || '',
   });
   const [searchInput, setSearchInput] = useState(searchParams.get('q') || '');
   const [page, setPage] = useState(1);
   const [showFilters, setShowFilters] = useState(false);
+  const [quickViewId, setQuickViewId] = useState<number | null>(null);
 
   // Sync from URL on navigation
   useEffect(() => {
@@ -115,6 +251,8 @@ export default function ListingsPage() {
       firstOwner:  sp.get('firstOwner')  || '',
       hasWarranty: sp.get('hasWarranty') || '',
       doors:       sp.get('doors')       || '',
+      bodyType:    sp.get('bodyType')    || '',
+      listingType: sp.get('listingType') || '',
     });
     setSearchInput(sp.get('q') || '');
     setPage(1);
@@ -138,7 +276,7 @@ export default function ListingsPage() {
   };
 
   const resetAll = () => {
-    setFilters({ vehicleType:'', make:'', model:'', condition:'', fuelType:'', minPrice:'', maxPrice:'', minYear:'', maxYear:'', location:'', sort:'', q:'', sellerId:'', maxMileage:'', transmission:'', color:'', firstOwner:'', hasWarranty:'', doors:'' });
+    setFilters({ vehicleType:'', make:'', model:'', condition:'', fuelType:'', minPrice:'', maxPrice:'', minYear:'', maxYear:'', location:'', sort:'', q:'', sellerId:'', maxMileage:'', transmission:'', color:'', firstOwner:'', hasWarranty:'', doors:'', bodyType:'', listingType:'' });
     setSearchInput('');
     setPage(1);
   };
@@ -163,6 +301,8 @@ export default function ListingsPage() {
     firstOwner:  filters.firstOwner  === 'true' ? true : undefined,
     hasWarranty: filters.hasWarranty === 'true' ? true : undefined,
     doors:       filters.doors ? Number(filters.doors) : undefined,
+    bodyType:    filters.bodyType || undefined,
+    listingType: filters.listingType || undefined,
     page,
     limit:       24,
   } as any);
@@ -359,13 +499,17 @@ export default function ListingsPage() {
             {/* City */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Ville</label>
-              <Select value={filters.location || 'any'} onValueChange={v => set('location', v === 'any' ? '' : v)}>
-                <SelectTrigger className="text-sm h-9"><SelectValue placeholder="Toutes villes" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="any">Toutes villes</SelectItem>
-                  {CITY_OPTIONS.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <input
+                type="text"
+                list="city-options-listings"
+                placeholder="Toutes les villes"
+                value={filters.location || ''}
+                onChange={e => set('location', e.target.value)}
+                className="w-full text-sm h-9 rounded-md border border-input bg-background px-3 focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+              <datalist id="city-options-listings">
+                {CITY_OPTIONS.map(c => <option key={c} value={c} />)}
+              </datalist>
             </div>
 
             {/* Km max */}
@@ -441,6 +585,72 @@ export default function ListingsPage() {
                   <SelectItem value="5">5 portes</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+
+            {/* Carrosserie (body type) */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Carrosserie</label>
+              <div className="overflow-x-auto pb-1">
+                <div className="flex gap-2 w-max">
+                  {[
+                    { value: '',          emoji: '🚘', label: 'Tous' },
+                    { value: 'berline',   emoji: '🚗', label: 'Berline' },
+                    { value: 'suv',       emoji: '🚙', label: 'SUV' },
+                    { value: 'hatchback', emoji: '🏎️', label: 'Citadine' },
+                    { value: 'break',     emoji: '🚐', label: 'Break' },
+                    { value: 'coupe',     emoji: '🏎️', label: 'Coupé' },
+                    { value: 'cabriolet', emoji: '🚗', label: 'Cabriolet' },
+                    { value: 'monospace', emoji: '🚌', label: 'Monospace' },
+                    { value: 'pick-up',   emoji: '🛻', label: 'Pick-up' },
+                    { value: 'utilitaire',emoji: '🚛', label: 'Utilitaire' },
+                  ].map(({ value, emoji, label }) => {
+                    const active = (filters.bodyType || '') === value;
+                    return (
+                      <button
+                        key={value || 'all'}
+                        type="button"
+                        onClick={() => set('bodyType', active && value !== '' ? '' : value)}
+                        className={`flex flex-col items-center gap-1 px-3 py-2 rounded-xl border text-xs whitespace-nowrap transition-colors ${
+                          active
+                            ? 'border-primary bg-primary/10 text-primary font-semibold'
+                            : 'border-gray-200 hover:border-gray-300 text-muted-foreground'
+                        }`}
+                      >
+                        <span className="text-lg leading-none">{emoji}</span>
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Type d'annonce */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Type d'annonce</label>
+              <div className="flex gap-2">
+                {[
+                  { value: '',        label: 'Tout' },
+                  { value: 'sale',    label: '🏷️ À vendre' },
+                  { value: 'rental',  label: '🔑 À louer' },
+                ].map(opt => {
+                  const active = (filters.listingType || '') === opt.value;
+                  return (
+                    <button
+                      key={opt.value || 'all'}
+                      type="button"
+                      onClick={() => set('listingType', active && opt.value !== '' ? '' : opt.value)}
+                      className={`flex-1 py-1.5 px-2 rounded-lg border text-xs font-medium transition-colors ${
+                        active
+                          ? 'border-primary bg-primary/10 text-primary'
+                          : 'border-gray-200 hover:border-gray-300 text-muted-foreground'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Première main / Sous garantie */}
@@ -540,6 +750,25 @@ export default function ListingsPage() {
               <option value="mileage_asc">Km croissant</option>
               <option value="views">Plus vus</option>
             </select>
+            {/* View mode toggle */}
+            <div className="flex items-center border border-border rounded-lg overflow-hidden h-8">
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                title="Vue liste"
+                className={`flex items-center justify-center w-8 h-8 transition-colors ${viewMode === 'list' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted'}`}
+              >
+                <LayoutList className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('map')}
+                title="Vue carte"
+                className={`flex items-center justify-center w-8 h-8 transition-colors ${viewMode === 'map' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted'}`}
+              >
+                <Map className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </div>
         <span className="text-muted-foreground text-xs sm:hidden mb-3 block">{total.toLocaleString('fr-FR')} résultat{total !== 1 ? 's' : ''}</span>
@@ -578,14 +807,24 @@ export default function ListingsPage() {
           </div>
         ) : listingsData?.items && listingsData.items.length > 0 ? (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {listingsData.items.map(listing => (
-                <ListingCard key={listing.id} listing={listing} />
-              ))}
-            </div>
+            {listingsData?.total > 0 && (
+              <p className="text-sm text-muted-foreground mb-3">
+                {listingsData.total.toLocaleString('fr-FR')} annonce{listingsData.total > 1 ? 's' : ''} trouvée{listingsData.total > 1 ? 's' : ''}
+                {viewMode === 'map' && <span className="ml-2 text-xs text-muted-foreground">— Vue par localisation</span>}
+              </p>
+            )}
+            {viewMode === 'map' ? (
+              <ListingsMap listings={listingsData.items as unknown as MapListing[]} />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {listingsData.items.map(listing => (
+                  <ListingCard key={listing.id} listing={listing} onQuickView={setQuickViewId} />
+                ))}
+              </div>
+            )}
 
-            {/* Pagination */}
-            {pages > 1 && (
+            {/* Pagination — only in list mode */}
+            {viewMode === 'list' && pages > 1 && (
               <div className="flex items-center justify-center gap-2 mt-10">
                 <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => { setPage(p => p - 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
                   <ChevronLeft className="w-4 h-4 mr-1" />Précédent
@@ -665,6 +904,145 @@ export default function ListingsPage() {
           </div>
         )}
       </main>
+
+      <QuickViewModal id={quickViewId} onClose={() => setQuickViewId(null)} />
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// QuickViewModal
+// ---------------------------------------------------------------------------
+function QuickViewModal({ id, onClose }: { id: number | null; onClose: () => void }) {
+  const [, setLocation] = useLocation();
+  const { isAuthenticated } = useAuth();
+  const { toast } = useToast();
+  const startConversation = useStartConversation();
+  const [contacting, setContacting] = useState(false);
+
+  const { data: listing, isLoading } = useGetListing(id as number);
+
+  const handleContact = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!isAuthenticated) { onClose(); setLocation('/login'); return; }
+    if (!listing) return;
+    setContacting(true);
+    try {
+      const conv = await startConversation.mutateAsync({ data: { listingId: listing.id } });
+      onClose();
+      setLocation(`/messages/${conv.id}`);
+    } catch (err: any) {
+      if (err?.status === 403) {
+        onClose();
+        setLocation(`/listings/${listing.id}`);
+        return;
+      }
+      toast({ title: 'Erreur', description: 'Impossible de démarrer la conversation.', variant: 'destructive' });
+    } finally {
+      setContacting(false);
+    }
+  };
+
+  const images = listing?.images ?? [];
+  const previewImages = images.slice(0, 3);
+
+  return (
+    <Dialog open={id !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-lg w-full">
+        {isLoading || !listing ? (
+          <div className="flex items-center justify-center py-16">
+            <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+          </div>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle className="text-lg font-bold leading-tight pr-6">{listing.title}</DialogTitle>
+            </DialogHeader>
+
+            {/* Image grid */}
+            {previewImages.length > 0 && (
+              <div className={`grid gap-1.5 ${previewImages.length === 1 ? 'grid-cols-1' : previewImages.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                {previewImages.map((img, i) => (
+                  <div key={i} className={`relative overflow-hidden rounded-lg bg-muted ${previewImages.length === 1 ? 'aspect-[16/9]' : 'aspect-square'}`}>
+                    <img src={img} alt={`${listing.title} ${i + 1}`} className="w-full h-full object-cover" />
+                    {i === 2 && images.length > 3 && (
+                      <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                        <span className="text-white font-bold text-sm">+{images.length - 3}</span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Price */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <PriceDisplay price={listing.price} originalPrice={(listing as any).originalPrice} className="text-2xl" />
+              {(listing as any).isNegotiable && (
+                <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-1.5 py-0.5">Négociable</span>
+              )}
+            </div>
+
+            {/* Key specs */}
+            <div className="grid grid-cols-2 gap-2 text-sm text-muted-foreground">
+              {listing.make && listing.model && (
+                <div className="flex items-center gap-1.5">
+                  <Eye className="w-4 h-4 text-primary/70 shrink-0" />
+                  <span className="font-medium text-foreground">{listing.make} {listing.model}</span>
+                </div>
+              )}
+              <div className="flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-primary/70 shrink-0" />
+                <span>{listing.year}</span>
+              </div>
+              {(listing as any).mileage != null && (
+                <div className="flex items-center gap-1.5">
+                  <Gauge className="w-4 h-4 text-primary/70 shrink-0" />
+                  <span>{(listing as any).mileage.toLocaleString('fr-FR')} km</span>
+                </div>
+              )}
+              {(listing as any).fuelType && (
+                <div className="flex items-center gap-1.5">
+                  <Fuel className="w-4 h-4 text-primary/70 shrink-0" />
+                  <span className="capitalize">{(listing as any).fuelType === 'gpl' ? 'GPL' : ((listing as any).fuelType as string).charAt(0).toUpperCase() + ((listing as any).fuelType as string).slice(1)}</span>
+                </div>
+              )}
+              {(listing as any).location && (
+                <div className="flex items-center gap-1.5 col-span-2">
+                  <MapPin className="w-4 h-4 text-primary/70 shrink-0" />
+                  <span>{(listing as any).location}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Description snippet */}
+            {(listing as any).description && (
+              <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">
+                {((listing as any).description as string).slice(0, 200)}{((listing as any).description as string).length > 200 ? '…' : ''}
+              </p>
+            )}
+
+            {/* Action buttons */}
+            <div className="flex gap-2 pt-1">
+              <Button
+                className="flex-1"
+                onClick={() => { onClose(); setLocation(`/listings/${(listing as any).slug || listing.id}`); }}
+              >
+                Voir l&apos;annonce complète
+              </Button>
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={handleContact}
+                disabled={contacting}
+              >
+                {contacting ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
+                Contacter
+              </Button>
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

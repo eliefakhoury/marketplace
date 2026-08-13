@@ -1,10 +1,10 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
 import { useGetConversations, useGetNotifications, useMarkAllNotificationsRead, getGetNotificationsQueryKey, useGetMyDealer, useAdminGetStats } from '@workspace/api-client-react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { Menu, X, User, LogOut, LayoutDashboard, MessageCircle, Shield, Bell, CheckCircle, XCircle, Briefcase, Zap, Settings } from 'lucide-react';
+import { Menu, X, User, LogOut, LayoutDashboard, MessageCircle, Shield, Bell, CheckCircle, XCircle, Briefcase, Zap, Settings, Sun, Moon } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,11 +12,75 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { useCurrency, type Currency } from '@/hooks/useCurrency';
 
 export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
   const [, setLocation] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { currency, setCurrency } = useCurrency();
+  const [isDark, setIsDark] = useState(() => {
+    const stored = localStorage.getItem('theme');
+    return stored === 'dark';
+  });
+
+  // Announcement banner
+  const { data: announcement } = useQuery<{
+    id: number; message: string; type: string; isActive: boolean;
+  } | null>({
+    queryKey: ['/api/admin/announcement'],
+    queryFn: async () => {
+      const r = await fetch('/api/admin/announcement');
+      if (!r.ok) return null;
+      return r.json();
+    },
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+  });
+  const [dismissedId, setDismissedId] = useState<number | null>(() => {
+    try { return Number(sessionStorage.getItem('dismissed_announcement_id')) || null; } catch { return null; }
+  });
+  const showBanner = !!(announcement && announcement.id !== dismissedId);
+
+  function dismissBanner() {
+    if (announcement) {
+      try { sessionStorage.setItem('dismissed_announcement_id', String(announcement.id)); } catch { /* noop */ }
+      setDismissedId(announcement.id);
+    }
+  }
+
+  const bannerBg = announcement?.type === 'warning'
+    ? 'bg-yellow-500 text-black'
+    : announcement?.type === 'success'
+      ? 'bg-green-600 text-white'
+      : 'bg-blue-600 text-white';
+
+  useEffect(() => {
+    if (isDark) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+  }, [isDark]);
+
+  // Apply stored theme on mount
+  useEffect(() => {
+    const stored = localStorage.getItem('theme');
+    if (stored === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, []);
+
   const { data: conversations = [] } = useGetConversations({
     query: { enabled: isAuthenticated, refetchInterval: 30000 } as any,
   });
@@ -60,7 +124,20 @@ export default function Navbar() {
     : user?.phone?.slice(-2) ?? '?';
 
   return (
-    <nav className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <div className="sticky top-0 z-50 w-full">
+      {showBanner && announcement && (
+        <div className={`w-full flex items-center justify-center px-4 py-2 text-sm font-medium ${bannerBg}`}>
+          <div className="flex-1 text-center">{announcement.message}</div>
+          <button
+            onClick={dismissBanner}
+            className="ml-4 flex-shrink-0 flex items-center justify-center w-6 h-6 rounded-full hover:opacity-70 transition-opacity"
+            aria-label="Fermer l'annonce"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+    <nav className="w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="w-full px-4 h-16 flex items-center">
 
         {/* Logo — left */}
@@ -82,6 +159,12 @@ export default function Navbar() {
           <Link href="/encheres" className="hover:text-foreground transition-colors">
             Enchères
           </Link>
+          <Link href="/estimateur" className="hover:text-foreground transition-colors">
+            Estimer
+          </Link>
+          <Link href="/cherche" className="hover:text-foreground transition-colors">
+            Je cherche
+          </Link>
         </div>
 
         {/* Desktop right side */}
@@ -89,6 +172,27 @@ export default function Navbar() {
           <Button variant="default" className="bg-accent text-accent-foreground hover:bg-accent/90 border-transparent" onClick={() => setLocation('/sell')}>
             Déposer une annonce
           </Button>
+
+          {/* Currency selector */}
+          <Select value={currency} onValueChange={(v) => setCurrency(v as Currency)}>
+            <SelectTrigger className="w-20 h-9 text-xs border-muted focus:ring-0 focus:ring-offset-0">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="end">
+              <SelectItem value="XOF" className="text-xs">XOF (FCFA)</SelectItem>
+              <SelectItem value="EUR" className="text-xs">EUR (€)</SelectItem>
+              <SelectItem value="USD" className="text-xs">USD ($)</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {/* Dark mode toggle */}
+          <button
+            onClick={() => setIsDark(d => !d)}
+            className="relative p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-muted"
+            title={isDark ? 'Passer en mode clair' : 'Passer en mode sombre'}
+          >
+            {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+          </button>
 
           {isAuthenticated && (
             <DropdownMenu onOpenChange={handleBellOpen}>
@@ -118,7 +222,7 @@ export default function Navbar() {
                   </div>
                 ) : (
                   <>
-                    {(notifications as any[]).slice(0, 6).map((notif: any) => {
+                    {(notifications as any[]).slice(0, 8).map((notif: any) => {
                       const IconMap: Record<string, React.ElementType> = {
                         message: MessageCircle,
                         listing_approved: CheckCircle,
@@ -144,10 +248,10 @@ export default function Navbar() {
                         </div>
                       );
                     })}
-                    {(notifications as any[]).length > 6 && (
+                    {(notifications as any[]).length > 8 && (
                       <>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => setLocation('/account')} className="px-4 py-2.5 text-sm text-primary font-medium justify-center">
+                        <DropdownMenuItem onClick={() => setLocation('/account?tab=notifications')} className="px-4 py-2.5 text-sm text-primary font-medium justify-center">
                           Voir tout →
                         </DropdownMenuItem>
                       </>
@@ -257,6 +361,12 @@ export default function Navbar() {
           <Link href="/encheres" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
             Enchères
           </Link>
+          <Link href="/estimateur" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
+            Estimer ma voiture
+          </Link>
+          <Link href="/cherche" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
+            Je cherche un véhicule
+          </Link>
 
           <div className="h-px bg-border my-1" />
 
@@ -299,6 +409,20 @@ export default function Navbar() {
             </Link>
           )}
 
+          <div className="flex items-center gap-2 mt-1">
+            <span className="text-sm text-muted-foreground">Devise :</span>
+            <Select value={currency} onValueChange={(v) => setCurrency(v as Currency)}>
+              <SelectTrigger className="w-24 h-8 text-xs border-muted focus:ring-0 focus:ring-offset-0">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="XOF" className="text-xs">XOF (FCFA)</SelectItem>
+                <SelectItem value="EUR" className="text-xs">EUR (€)</SelectItem>
+                <SelectItem value="USD" className="text-xs">USD ($)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
           <Button
             className="w-full mt-2 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
             onClick={() => { close(); setLocation('/sell'); }}
@@ -308,5 +432,6 @@ export default function Navbar() {
         </div>
       )}
     </nav>
+    </div>
   );
 }

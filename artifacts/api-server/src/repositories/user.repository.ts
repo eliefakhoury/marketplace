@@ -4,7 +4,7 @@
  * Data-access layer for the `users` table and related tables (device tokens,
  * blocks, reports).  Pure Drizzle queries only — no HTTP, no business logic.
  */
-import { eq, and, gt, count } from "drizzle-orm";
+import { eq, and, gt, count, sql } from "drizzle-orm";
 import {
   db,
   usersTable,
@@ -13,6 +13,7 @@ import {
   blocksTable,
   reportsTable,
   otpSessionsTable,
+  referralsTable,
 } from "@workspace/db";
 
 // ── Reads ──────────────────────────────────────────────────────────────────────
@@ -43,15 +44,80 @@ export async function findUserByPhone(
 
 // ── Writes ────────────────────────────────────────────────────────────────────
 
+/** Generates a unique referral code for a new user based on their phone suffix. */
+function generateReferralCode(phone: string): string {
+  const suffix = phone.replace(/\D/g, "").slice(-3).toUpperCase();
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `${suffix}${rand}`;
+}
+
 /**
  * Creates a new user with only their phone number.
+ * Auto-generates a unique referral code.
  * All other columns use DB-level defaults.
  */
 export async function createUser(
   phone: string,
 ): Promise<typeof usersTable.$inferSelect> {
-  const [user] = await db.insert(usersTable).values({ phone }).returning();
+  const referralCode = generateReferralCode(phone);
+  const [user] = await db
+    .insert(usersTable)
+    .values({ phone, referralCode })
+    .returning();
   return user;
+}
+
+/** Finds a user by their referral code. */
+export async function findUserByReferralCode(
+  code: string,
+): Promise<typeof usersTable.$inferSelect | undefined> {
+  const [user] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.referralCode, code))
+    .limit(1);
+  return user;
+}
+
+/**
+ * Records a referral and increments the referrer's credits by 500.
+ * Silently ignores if the referred user already has a referral row (UNIQUE constraint).
+ */
+export async function recordReferralAndCredit(
+  referrerId: number,
+  referredId: number,
+): Promise<void> {
+  // Insert referral row — ignore duplicate
+  const inserted = await db
+    .insert(referralsTable)
+    .values({ referrerId, referredId, rewardGiven: true })
+    .onConflictDoNothing()
+    .returning();
+
+  if (inserted.length > 0) {
+    // Increment credits by 500 only when a new referral is recorded
+    await db
+      .update(usersTable)
+      .set({ referralCredits: sql`referral_credits + 500` })
+      .where(eq(usersTable.id, referrerId));
+  }
+}
+
+/** Get all users referred by referrerId with their name and date. */
+export async function getReferrals(
+  referrerId: number,
+): Promise<Array<{ id: number; name: string | null; createdAt: Date }>> {
+  const rows = await db
+    .select({
+      id: usersTable.id,
+      name: usersTable.name,
+      createdAt: referralsTable.createdAt,
+    })
+    .from(referralsTable)
+    .innerJoin(usersTable, eq(usersTable.id, referralsTable.referredId))
+    .where(eq(referralsTable.referrerId, referrerId))
+    .orderBy(referralsTable.createdAt);
+  return rows;
 }
 
 /**
@@ -160,6 +226,27 @@ export async function unblockUser(blockerId: number, blockedId: number): Promise
     .where(
       and(eq(blocksTable.blockerId, blockerId), eq(blocksTable.blockedId, blockedId)),
     );
+}
+
+/** Returns the list of users blocked by the given user, with basic profile info. */
+export async function getBlockedUsers(
+  blockerId: number,
+): Promise<Array<{ id: number; name: string | null; phone: string }>> {
+  const rows = await db
+    .select({ id: usersTable.id, name: usersTable.name, phone: usersTable.phone })
+    .from(blocksTable)
+    .innerJoin(usersTable, eq(usersTable.id, blocksTable.blockedId))
+    .where(eq(blocksTable.blockerId, blockerId));
+  return rows;
+}
+
+/** Returns just the IDs of users blocked by the given user. Efficient for filtering. */
+export async function getBlockedUserIds(blockerId: number): Promise<number[]> {
+  const rows = await db
+    .select({ blockedId: blocksTable.blockedId })
+    .from(blocksTable)
+    .where(eq(blocksTable.blockerId, blockerId));
+  return rows.map(r => r.blockedId);
 }
 
 // ── Reports ───────────────────────────────────────────────────────────────────

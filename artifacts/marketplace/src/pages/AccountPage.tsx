@@ -5,9 +5,9 @@ import LocationPicker from '@/components/LocationPicker';
 import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import React, { useState, useRef, useCallback, useEffect, useImperativeHandle } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, useGetConversations, useGetMyDealer, useGetMyPayments, RenewListingBodyDurationDays, customFetch } from '@workspace/api-client-react';
-import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
+import { useQueryClient, useQuery } from '@tanstack/react-query';
+import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, useGetConversations, useGetMyDealer, useGetMyPayments, useUnblockUser, RenewListingBodyDurationDays, customFetch } from '@workspace/api-client-react';
+import { useGetSavedListings, useUnsaveListing, useUpdateSaveFolder } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
 import PriceDisplay from '@/components/PriceDisplay';
@@ -19,15 +19,18 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Switch } from '@/components/ui/switch';
 import {
   User, Heart, Settings, Plus, Trash2, Edit3, Eye, CalendarCheck,
   Clock, CheckCircle, CheckCircle2, XCircle, Building2, ChevronLeft, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle,
   Zap, Star, TrendingUp, Tag, Pencil, Info, Loader2, ImagePlus, X, AlertCircle, GripVertical, Camera,
   ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare, FileText, Shield, ShieldCheck, ScanFace, CreditCard, Upload,
-  Newspaper, BookOpen, LayoutDashboard, Bell,
+  Newspaper, BookOpen, LayoutDashboard, Bell, MessageCircle, Share2, PhoneCall, FolderPlus, Folder, FolderOpen, ArrowUp,
+  Gift, Copy, Users, Pause, CheckSquare, Square,
 } from 'lucide-react';
 
-type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages';
+type Tab = 'tableau-de-bord' | 'annonces' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages';
 
 // ── MesPaiements ─────────────────────────────────────────────────────────────
 function MesPaiements() {
@@ -490,6 +493,7 @@ function UserAvatar({ user, dark }: { user: { name?: string | null; phone: strin
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const initials = user?.name
@@ -513,72 +517,121 @@ function UserAvatar({ user, dark }: { user: { name?: string | null; phone: strin
     setUploading(true);
     try {
       const token = localStorage.getItem('automoto_token');
-      const urlRes = await fetch('/api/storage/uploads/request-url', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
-      });
-      if (!urlRes.ok) throw new Error();
-      const { uploadURL, objectPath } = await urlRes.json();
+      let uploadURL: string;
+      let objectPath: string;
+      try {
+        const urlRes = await fetch('/api/storage/uploads/request-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+        });
+        if (!urlRes.ok) throw new Error();
+        ({ uploadURL, objectPath } = await urlRes.json());
+      } catch {
+        setPreviewUrl(null);
+        toast({ title: 'Erreur d\'upload', description: 'Impossible d\'obtenir l\'URL. Réessayez.', variant: 'destructive' });
+        return;
+      }
 
-      const putRes = await fetch(uploadURL, {
-        method: 'PUT', body: file,
-        headers: { 'Content-Type': file.type },
-      });
-      if (!putRes.ok) throw new Error();
+      try {
+        const putRes = await fetch(uploadURL, {
+          method: 'PUT', body: file,
+          headers: { 'Content-Type': file.type },
+        });
+        if (!putRes.ok) throw new Error();
+      } catch {
+        setPreviewUrl(null);
+        toast({ title: 'Échec de l\'envoi', description: 'Vérifiez votre connexion et réessayez.', variant: 'destructive' });
+        return;
+      }
 
-      await updateMe({ data: { avatarUrl: `/api/storage${objectPath}` } });
+      try {
+        await updateMe({ data: { avatarUrl: `/api/storage${objectPath}` } });
+      } catch {
+        setPreviewUrl(null);
+        toast({ title: 'Photo envoyée mais profil non mis à jour. Réessayez.', variant: 'destructive' });
+        return;
+      }
+
       await queryClient.invalidateQueries();
       setPreviewUrl(null);
       toast({ title: 'Photo de profil mise à jour ✓' });
-    } catch {
-      setPreviewUrl(null);
-      toast({ title: 'Erreur', description: 'Impossible de mettre à jour la photo.', variant: 'destructive' });
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = '';
     }
   };
 
+  const handleRemove = async () => {
+    setRemoving(true);
+    try {
+      await updateMe({ data: { avatarUrl: '' } });
+      await queryClient.invalidateQueries();
+      toast({ title: 'Photo de profil supprimée' });
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible de supprimer la photo.', variant: 'destructive' });
+    } finally {
+      setRemoving(false);
+    }
+  };
+
   const displaySrc = previewUrl ?? user.avatarUrl;
 
   return (
-    <div className="relative w-16 h-16 flex-shrink-0 group">
-      <div className="w-16 h-16 rounded-full bg-primary overflow-hidden flex items-center justify-center text-primary-foreground font-bold text-xl">
-        {displaySrc
-          ? <img src={displaySrc} alt="Photo de profil" className="w-full h-full object-cover" />
-          : initials
-        }
-      </div>
-      {/* Upload overlay */}
-      <button
-        type="button"
-        onClick={() => inputRef.current?.click()}
-        disabled={uploading}
-        aria-label="Changer la photo de profil"
-        className="absolute inset-0 rounded-full flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity disabled:cursor-not-allowed focus:outline-none"
-      >
-        {uploading
-          ? <Loader2 className="w-5 h-5 text-white animate-spin" />
-          : <Camera className="w-5 h-5 text-white" />
-        }
-      </button>
-      {/* Plus badge on the bottom-right */}
-      {!uploading && (
-        <span
-          aria-hidden="true"
-          className={`pointer-events-none absolute bottom-0 right-0 w-5 h-5 rounded-full bg-accent border-2 flex items-center justify-center ${dark ? 'border-[#040e24]' : 'border-background'}`}
+    <div className="relative flex-shrink-0">
+      <div className="relative w-16 h-16 group">
+        <div className="w-16 h-16 rounded-full bg-primary overflow-hidden flex items-center justify-center text-primary-foreground font-bold text-xl">
+          {displaySrc
+            ? <img src={displaySrc} alt="Photo de profil" className="w-full h-full object-cover" />
+            : initials
+          }
+        </div>
+        {/* Upload overlay */}
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={uploading || removing}
+          aria-label="Changer la photo de profil"
+          className="absolute inset-0 rounded-full flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity disabled:cursor-not-allowed focus:outline-none"
         >
-          <Plus className="w-3 h-3 text-accent-foreground" />
-        </span>
+          {uploading
+            ? <Loader2 className="w-5 h-5 text-white animate-spin" />
+            : <Camera className="w-5 h-5 text-white" />
+          }
+        </button>
+        {/* Plus badge on the bottom-right */}
+        {!uploading && !removing && (
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute bottom-0 right-0 w-5 h-5 rounded-full bg-accent border-2 flex items-center justify-center ${dark ? 'border-[#040e24]' : 'border-background'}`}
+          >
+            <Plus className="w-3 h-3 text-accent-foreground" />
+          </span>
+        )}
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={handleFileChange}
+        />
+      </div>
+      {/* Remove photo link — only shown when there is a current photo */}
+      {user.avatarUrl && (
+        <button
+          type="button"
+          onClick={handleRemove}
+          disabled={removing || uploading}
+          className="mt-1 flex items-center gap-1 text-[10px] text-white/60 hover:text-red-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          aria-label="Supprimer la photo de profil"
+        >
+          {removing
+            ? <Loader2 className="w-3 h-3 animate-spin" />
+            : <Trash2 className="w-3 h-3" />
+          }
+          Supprimer
+        </button>
       )}
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={handleFileChange}
-      />
     </div>
   );
 }
@@ -723,6 +776,180 @@ function OfferModal({ listing, onClose, onSaved }: { listing: any; onClose: () =
 }
 
 
+function RecentlyViewed() {
+  const [ids, setIds] = useState<number[]>([]);
+  const [open, setOpen] = useState(true);
+  const [recentListings, setRecentListings] = useState<any[]>([]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('recently_viewed_listings');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const numIds = parsed.map(Number).filter(Boolean);
+          setIds(numIds);
+          if (numIds.length > 0) {
+            customFetch(`/api/listings/batch?ids=${numIds.join(',')}`)
+              .then((data: any) => {
+                const listings = Array.isArray(data) ? data : (data?.listings ?? data?.items ?? []);
+                setRecentListings(listings);
+              })
+              .catch(() => {});
+          }
+        }
+      }
+    } catch {}
+  }, []);
+
+  if (ids.length === 0) return null;
+
+  const handleClear = () => {
+    localStorage.removeItem('recently_viewed_listings');
+    setIds([]);
+    setRecentListings([]);
+  };
+
+  return (
+    <div className="mt-8 border border-border rounded-2xl overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between px-5 py-4 bg-muted/50 hover:bg-muted/70 transition-colors text-left"
+      >
+        <span className="font-semibold text-sm flex items-center gap-2">
+          <Eye className="w-4 h-4 text-muted-foreground" />
+          Récemment consultés
+          <span className="text-xs text-muted-foreground font-normal">({ids.length})</span>
+        </span>
+        {open ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+      </button>
+      {open && (
+        <div className="p-4">
+          {recentListings.length > 0 ? (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {recentListings.map(l => <ListingCard key={l.id} listing={l} />)}
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2 mb-4">
+              {ids.map(id => (
+                <a
+                  key={id}
+                  href={`/listings/${id}`}
+                  className="text-xs px-3 py-1.5 rounded-full border border-border bg-background hover:bg-muted transition-colors font-medium"
+                >
+                  #{id}
+                </a>
+              ))}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={handleClear}
+            className="text-xs text-muted-foreground hover:text-destructive underline underline-offset-2 transition-colors mt-3 block"
+          >
+            Effacer l'historique
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── ListingViewsChart ─────────────────────────────────────────────────────────
+function ListingViewsChart({ listingId }: { listingId: number }) {
+  const [data, setData] = React.useState<{ date: string; views: number }[] | null>(null);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    const token = localStorage.getItem('automoto_token') ?? '';
+    fetch(`/api/listings/${listingId}/daily-stats`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(r => r.json())
+      .then((rows: any[]) => {
+        setData(
+          rows.map((r: any) => ({
+            date: r.date,
+            views: Number(r.views),
+          })),
+        );
+      })
+      .catch(() => setData([]))
+      .finally(() => setLoading(false));
+  }, [listingId]);
+
+  // Lazy import recharts to avoid SSR issues
+  const [Recharts, setRecharts] = React.useState<any>(null);
+  React.useEffect(() => {
+    import('recharts').then(m => setRecharts(m));
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-[200px]">
+        <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!data || data.length === 0) {
+    return (
+      <div className="flex items-center justify-center h-[200px] text-sm text-muted-foreground">
+        Aucune donnée disponible
+      </div>
+    );
+  }
+
+  if (!Recharts) {
+    return (
+      <div className="flex items-center justify-center h-[200px]">
+        <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  const { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } = Recharts;
+
+  return (
+    <ResponsiveContainer width="100%" height={200}>
+      <LineChart data={data} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+        <XAxis
+          dataKey="date"
+          tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
+          tickFormatter={(v: string) => {
+            const d = new Date(v);
+            return `${d.getDate()}/${d.getMonth() + 1}`;
+          }}
+          interval="preserveStartEnd"
+        />
+        <YAxis
+          tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
+          allowDecimals={false}
+          width={28}
+        />
+        <Tooltip
+          formatter={(value: number) => [`${value} vue${value !== 1 ? 's' : ''}`, 'Vues']}
+          labelFormatter={(label: string) => {
+            const d = new Date(label);
+            return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+          }}
+          contentStyle={{ fontSize: 12, borderRadius: 8 }}
+        />
+        <Line
+          type="monotone"
+          dataKey="views"
+          stroke="hsl(var(--accent))"
+          strokeWidth={2}
+          dot={false}
+          activeDot={{ r: 4 }}
+        />
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
 function MesAnnonces() {
   const { user } = useAuth();
   const [statusFilter, setStatusFilter] = useState<string>('live');
@@ -734,8 +961,119 @@ function MesAnnonces() {
       return items.some((l: any) => l.status === 'pending') ? 30_000 : false;
     }}},
   );
+  const [expandedListingId, setExpandedListingId] = useState<number | null>(null);
   const { mutate: deleteListing } = useDeleteListing();
   const { mutate: markAsSold } = useMarkListingAsSold();
+  const qc = useQueryClient();
+
+  // ── Bulk selection state ──────────────────────────────────────────────────
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkPending, setBulkPending] = useState(false);
+  const [showBulkPriceInput, setShowBulkPriceInput] = useState(false);
+  const [bulkNewPrice, setBulkNewPrice] = useState('');
+
+  const toggleSelect = (id: number) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = (items: any[]) => {
+    if (selectedIds.size === items.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(items.map((l: any) => l.id)));
+    }
+  };
+
+  const exitSelectMode = () => {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+    setShowBulkPriceInput(false);
+    setBulkNewPrice('');
+  };
+
+  const handleBulkDeactivate = async () => {
+    if (selectedIds.size === 0) return;
+    setBulkPending(true);
+    const token = localStorage.getItem('automoto_token') ?? '';
+    try {
+      await Promise.all(
+        Array.from(selectedIds).map(id =>
+          fetch(`/api/listings/${id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ status: 'draft' }),
+          })
+        )
+      );
+      qc.invalidateQueries({ queryKey: ['getMyListings'] });
+      refetch();
+      toast({ title: `${selectedIds.size} annonce${selectedIds.size > 1 ? 's' : ''} désactivée${selectedIds.size > 1 ? 's' : ''}` });
+      exitSelectMode();
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    } finally {
+      setBulkPending(false);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.size === 0) return;
+    if (!confirm(`⚠️ Supprimer ${selectedIds.size} annonce${selectedIds.size > 1 ? 's' : ''} ?\n\nCette action est définitive et irréversible.`)) return;
+    setBulkPending(true);
+    const token = localStorage.getItem('automoto_token') ?? '';
+    try {
+      await Promise.all(
+        Array.from(selectedIds).map(id =>
+          fetch(`/api/listings/${id}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${token}` },
+          })
+        )
+      );
+      qc.invalidateQueries({ queryKey: ['getMyListings'] });
+      refetch();
+      toast({ title: `${selectedIds.size} annonce${selectedIds.size > 1 ? 's' : ''} supprimée${selectedIds.size > 1 ? 's' : ''}` });
+      exitSelectMode();
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    } finally {
+      setBulkPending(false);
+    }
+  };
+
+  const handleBulkUpdatePrice = async () => {
+    const price = parseInt(bulkNewPrice, 10);
+    if (isNaN(price) || price < 0) {
+      toast({ title: 'Prix invalide', description: 'Veuillez saisir un prix valide.', variant: 'destructive' });
+      return;
+    }
+    if (selectedIds.size === 0) return;
+    setBulkPending(true);
+    const token = localStorage.getItem('automoto_token') ?? '';
+    try {
+      const res = await fetch('/api/listings/bulk', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ ids: Array.from(selectedIds), action: 'update_price', price }),
+      });
+      if (!res.ok) throw new Error('Failed');
+      const data = await res.json();
+      qc.invalidateQueries({ queryKey: ['getMyListings'] });
+      refetch();
+      const count = data.updated ?? selectedIds.size;
+      toast({ title: `Prix mis à jour pour ${count} annonce${count > 1 ? 's' : ''}` });
+      exitSelectMode();
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    } finally {
+      setBulkPending(false);
+    }
+  };
 
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -769,8 +1107,24 @@ function MesAnnonces() {
     }
   };
 
+  const handleToggleReserved = async (id: number, currentlyReserved: boolean) => {
+    const token = localStorage.getItem('automoto_token') ?? '';
+    const endpoint = currentlyReserved ? 'unreserve' : 'reserve';
+    try {
+      await fetch(`/api/listings/${id}/${endpoint}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      refetch();
+      toast({ title: currentlyReserved ? 'Réservation retirée' : 'Annonce marquée comme réservée' });
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    }
+  };
+
   const filters = [
-    { key: 'live',     label: 'En ligne' },
+    { key: 'all',      label: 'Tous' },
+    { key: 'live',     label: 'Actives' },
     { key: 'pending',  label: 'En attente' },
     { key: 'rejected', label: 'Rejetées' },
     { key: 'expired',  label: 'Expirées' },
@@ -791,7 +1145,7 @@ function MesAnnonces() {
           type="text"
           value={searchQuery}
           onChange={e => setSearchQuery(e.target.value)}
-          placeholder="Rechercher par titre, marque, modèle…"
+          placeholder="Rechercher dans mes annonces..."
           className="w-full px-4 py-2.5 pl-10 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
         />
         <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
@@ -801,7 +1155,7 @@ function MesAnnonces() {
           {filters.map(f => (
             <button
               key={f.key}
-              onClick={() => setStatusFilter(f.key)}
+              onClick={() => { setStatusFilter(f.key); exitSelectMode(); }}
               className={`px-4 py-2.5 rounded-full text-sm font-medium transition-colors border min-h-[44px] ${
                 statusFilter === f.key
                   ? 'bg-primary text-primary-foreground border-primary'
@@ -812,10 +1166,75 @@ function MesAnnonces() {
             </button>
           ))}
         </div>
-        <Button size="sm" className="bg-accent text-accent-foreground hover:bg-accent/90 border-transparent hidden sm:flex" onClick={() => { if (!user?.phone) { toast({ title: 'Numéro requis', description: 'Ajoutez un numéro de téléphone avant de déposer une annonce.', variant: 'destructive' }); setLocation('/account?tab=parametres'); return; } setLocation('/sell'); }}>
-          <Plus className="w-4 h-4 mr-1.5" />Nouvelle annonce
-        </Button>
+        <div className="flex items-center gap-2">
+          {filteredItems.length > 0 && (
+            <Button
+              size="sm"
+              variant={selectMode ? 'default' : 'outline'}
+              className={`h-9 text-sm px-3 gap-1.5 ${selectMode ? 'bg-primary text-primary-foreground' : ''}`}
+              onClick={() => { if (selectMode) { exitSelectMode(); } else { setSelectMode(true); } }}
+            >
+              <CheckSquare className="w-4 h-4" />
+              {selectMode ? 'Annuler' : 'Sélectionner'}
+            </Button>
+          )}
+          <Button size="sm" className="bg-accent text-accent-foreground hover:bg-accent/90 border-transparent hidden sm:flex" onClick={() => { if (!user?.phone) { toast({ title: 'Numéro requis', description: 'Ajoutez un numéro de téléphone avant de déposer une annonce.', variant: 'destructive' }); setLocation('/account?tab=parametres'); return; } setLocation('/sell'); }}>
+            <Plus className="w-4 h-4 mr-1.5" />Nouvelle annonce
+          </Button>
+        </div>
       </div>
+
+      {/* Select-all bar */}
+      {selectMode && filteredItems.length > 0 && (
+        <div className="flex items-center justify-between bg-muted/50 border border-border rounded-xl px-4 py-2.5 mb-3">
+          <button
+            type="button"
+            className="flex items-center gap-2 text-sm font-medium text-foreground hover:text-primary transition-colors"
+            onClick={() => toggleSelectAll(filteredItems)}
+          >
+            {selectedIds.size === filteredItems.length
+              ? <CheckSquare className="w-4 h-4 text-primary" />
+              : <Square className="w-4 h-4 text-muted-foreground" />}
+            {selectedIds.size === filteredItems.length ? 'Tout désélectionner' : 'Tout sélectionner'}
+          </button>
+          {selectedIds.size > 0 && (
+            <span className="text-xs font-semibold text-primary">
+              {selectedIds.size} sélectionnée{selectedIds.size > 1 ? 's' : ''}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Expiry warning banner */}
+      {!isLoading && (() => {
+        const soonExpiring = (data?.items ?? []).filter((l: any) => {
+          if (!l.expiresAt || l.status !== 'live') return false;
+          const days = Math.ceil((new Date(l.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+          return days > 0 && days <= 7;
+        });
+        if (soonExpiring.length === 0) return null;
+        return (
+          <Alert className="mb-4 border-amber-300 bg-amber-50 text-amber-900">
+            <AlertDescription className="flex items-center justify-between gap-2 flex-wrap">
+              <span>
+                ⏰ <strong>{soonExpiring.length} annonce{soonExpiring.length > 1 ? 's' : ''}</strong> expirent dans les 7 prochains jours. Renouvelez-les pour maintenir leur visibilité.
+              </span>
+              <button
+                onClick={() => setLocation('/account?tab=paiements')}
+                className="text-xs font-semibold underline underline-offset-2 hover:text-amber-700 transition-colors whitespace-nowrap"
+              >
+                Gérer mes annonces
+              </button>
+            </AlertDescription>
+          </Alert>
+        );
+      })()}
+
+      {!isLoading && (data?.items?.length ?? 0) > 0 && (searchQuery.trim() || statusFilter !== 'live') && (
+        <p className="text-xs text-muted-foreground mb-3">
+          {filteredItems.length} annonce{filteredItems.length !== 1 ? 's' : ''} affichée{filteredItems.length !== 1 ? 's' : ''}
+        </p>
+      )}
 
       {isLoading ? (
         <div className="space-y-3">
@@ -836,12 +1255,36 @@ function MesAnnonces() {
       ) : (
         <div className="space-y-3">
           {filteredItems.map((listing: any) => (
-            <div key={listing.id} className="bg-card border border-border rounded-xl overflow-hidden hover:border-primary/30 transition-colors">
+            <div
+              key={listing.id}
+              className={`bg-card border rounded-xl overflow-hidden transition-colors ${
+                selectMode && selectedIds.has(listing.id)
+                  ? 'border-primary bg-primary/5'
+                  : 'border-border hover:border-primary/30'
+              }`}
+            >
               <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 p-4">
+              {/* Checkbox in select mode */}
+              {selectMode && (
+                <div className="flex items-start pt-1 flex-shrink-0">
+                  <button
+                    type="button"
+                    className="focus:outline-none"
+                    onClick={(e) => { e.stopPropagation(); toggleSelect(listing.id); }}
+                    aria-label={selectedIds.has(listing.id) ? 'Désélectionner' : 'Sélectionner'}
+                  >
+                    {selectedIds.has(listing.id)
+                      ? <CheckSquare className="w-5 h-5 text-primary" />
+                      : <Square className="w-5 h-5 text-muted-foreground" />}
+                  </button>
+                </div>
+              )}
               <img
                 src={listing.images?.[0] || 'https://placehold.co/120x80/eeeeee/aaaaaa?text=Photo'}
                 alt={listing.title}
                 className="w-full h-40 sm:w-24 sm:h-16 object-cover rounded-lg flex-shrink-0"
+                onClick={selectMode ? (e) => { e.stopPropagation(); toggleSelect(listing.id); } : undefined}
+                style={selectMode ? { cursor: 'pointer' } : undefined}
               />
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-2">
@@ -851,6 +1294,16 @@ function MesAnnonces() {
                   </div>
                   <div className="flex flex-col items-end gap-1 flex-shrink-0">
                     <StatusBadge status={listing.status} />
+                    {listing.status === 'sold' && listing.soldAt && (
+                      <span className="text-[10px] text-muted-foreground">
+                        {'Vendu le ' + new Date(listing.soldAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </span>
+                    )}
+                    {listing.isReserved && listing.status !== 'sold' && (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                        🔒 Réservé
+                      </span>
+                    )}
                     {listing.status === 'live' && <ExpiryInfo expiresAt={listing.expiresAt} />}
                   </div>
                 </div>
@@ -885,9 +1338,45 @@ function MesAnnonces() {
                   <span className="flex items-center gap-1 text-xs text-muted-foreground">
                     <Eye className="w-3 h-3" />{listing.views} vues
                   </span>
+                  {(() => {
+                    const daysUntilExpiry = listing.expiresAt
+                      ? Math.ceil((new Date(listing.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+                      : null;
+                    if (daysUntilExpiry === null) return null;
+                    if (daysUntilExpiry <= 0) {
+                      return (
+                        <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold border border-red-200">
+                          ⏰ Expiré
+                        </span>
+                      );
+                    }
+                    if (daysUntilExpiry <= 7) {
+                      return (
+                        <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold border border-amber-200">
+                          ⏰ Expire dans {daysUntilExpiry} j
+                        </span>
+                      );
+                    }
+                    return null;
+                  })()}
                   {(listing.savedCount ?? 0) > 0 && (
                     <span className="flex items-center gap-1 text-xs text-muted-foreground">
                       <Heart className="w-3 h-3" />{listing.savedCount} favori{listing.savedCount > 1 ? 's' : ''}
+                    </span>
+                  )}
+                  {(listing.conversationCount ?? 0) > 0 && (
+                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <MessageCircle className="w-3 h-3" />{listing.conversationCount} conversation{listing.conversationCount > 1 ? 's' : ''}
+                    </span>
+                  )}
+                  {(listing.shareCount ?? 0) > 0 && (
+                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <Share2 className="w-3 h-3" />{listing.shareCount} partage{listing.shareCount > 1 ? 's' : ''}
+                    </span>
+                  )}
+                  {(listing.contactCount ?? 0) > 0 && (
+                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <PhoneCall className="w-3 h-3" />{listing.contactCount} contact{listing.contactCount > 1 ? 's' : ''}
                     </span>
                   )}
                   <span className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -920,10 +1409,51 @@ function MesAnnonces() {
                         <Zap className="w-3 h-3" />Booster
                       </Button>
                     )}
+                    {/* Remonter (bump) button — free, once per 7 days */}
+                    {(() => {
+                      const lastBumped = (listing as any).lastBumpedAt ? new Date((listing as any).lastBumpedAt) : null;
+                      const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+                      const nextBumpAt = lastBumped ? new Date(lastBumped.getTime() + SEVEN_DAYS_MS) : null;
+                      const canBump = !nextBumpAt || Date.now() >= nextBumpAt.getTime();
+                      const daysLeft = nextBumpAt ? Math.ceil((nextBumpAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000)) : 0;
+                      return (
+                        <div className="flex flex-col items-stretch gap-0.5">
+                          <Button size="sm" variant="outline"
+                            disabled={!canBump}
+                            className="h-9 text-sm px-5 gap-1.5 border-muted-foreground/30 text-muted-foreground hover:text-foreground disabled:opacity-50"
+                            onClick={async () => {
+                              try {
+                                await customFetch(`/api/listings/${listing.id}/bump`, { method: 'POST' });
+                                toast({ title: 'Annonce remontée en tête de liste!' });
+                                refetch();
+                              } catch (err: any) {
+                                if (err?.status === 429) {
+                                  const serverMsg = err?.data?.message || err?.message || '';
+                                  toast({ title: serverMsg || `Disponible dans ${daysLeft} jour${daysLeft > 1 ? 's' : ''}`, variant: 'destructive' });
+                                } else {
+                                  toast({ title: 'Erreur lors de la remontée', variant: 'destructive' });
+                                }
+                              }
+                            }}>
+                            <ArrowUp className="w-3 h-3" />Remonter
+                          </Button>
+                          {!canBump && daysLeft > 0 && (
+                            <span className="text-[10px] text-muted-foreground text-center leading-tight">
+                              dans {daysLeft} j
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
                     <Button size="sm" variant="outline"
                       className="h-9 text-sm px-5 gap-1.5 border-muted-foreground/30 text-muted-foreground hover:text-foreground"
                       onClick={() => handleMarkSold(listing.id, listing.title)}>
                       <CheckCircle2 className="w-3 h-3" />Vendu
+                    </Button>
+                    <Button size="sm" variant="outline"
+                      className={`h-9 text-sm px-5 gap-1.5 ${listing.isReserved ? 'border-amber-400 text-amber-700 bg-amber-50 hover:bg-amber-100' : 'border-muted-foreground/30 text-muted-foreground hover:text-foreground'}`}
+                      onClick={() => handleToggleReserved(listing.id, !!listing.isReserved)}>
+                      🔒 {listing.isReserved ? 'Retirer réservation' : 'Réserver'}
                     </Button>
                   </>
                 )}
@@ -948,6 +1478,13 @@ function MesAnnonces() {
                     <Eye className="w-3 h-3" />Voir
                   </Button>
                 )}
+                {listing.status === 'sold' && (
+                  <Button size="sm" variant="outline"
+                    className="h-9 text-sm px-5 gap-1.5 border-blue-300 text-blue-700 hover:bg-blue-50"
+                    onClick={() => window.open(`/api/listings/${listing.id}/invoice`, '_blank')}>
+                    📄 Facture
+                  </Button>
+                )}
                 {listing.status !== 'sold' && (
                   <Button size="sm" variant="outline"
                     className="h-9 text-sm px-5 gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/5"
@@ -968,6 +1505,28 @@ function MesAnnonces() {
                 </Button>
               </div>
               </div>
+              {/* View stats expand toggle */}
+              <div className="border-t border-border">
+                <button
+                  type="button"
+                  onClick={() => setExpandedListingId(expandedListingId === listing.id ? null : listing.id)}
+                  className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-muted/40 transition-colors text-left"
+                >
+                  <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                    <TrendingUp className="w-4 h-4 text-accent" />
+                    Vues des 30 derniers jours
+                  </span>
+                  {expandedListingId === listing.id
+                    ? <ChevronUp className="w-4 h-4 text-muted-foreground" />
+                    : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+                </button>
+                {expandedListingId === listing.id && (
+                  <div className="px-4 pb-4">
+                    <ListingViewsChart listingId={listing.id} />
+                  </div>
+                )}
+              </div>
+              {listing.dealerRadiusKm != null && <DealerOffersPanel listingId={listing.id} />}
             </div>
           ))}
         </div>
@@ -979,6 +1538,89 @@ function MesAnnonces() {
           <Plus className="w-4 h-4 mr-2" />Nouvelle annonce
         </Button>
       </div>
+
+      {/* Recently viewed listings */}
+      <RecentlyViewed />
+
+      {/* Bulk action toolbar — sticky bottom bar */}
+      {selectMode && selectedIds.size > 0 && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 bg-card border border-border shadow-2xl rounded-2xl px-5 py-3 w-[calc(100%-2rem)] max-w-lg">
+          {showBulkPriceInput ? (
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-semibold text-foreground whitespace-nowrap">
+                Nouveau prix :
+              </span>
+              <div className="flex items-center gap-1 flex-1 min-w-0">
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  placeholder="0"
+                  value={bulkNewPrice}
+                  onChange={e => setBulkNewPrice(e.target.value)}
+                  className="h-8 w-full min-w-0 rounded-lg border border-border bg-background px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  autoFocus
+                  onKeyDown={e => { if (e.key === 'Enter') handleBulkUpdatePrice(); if (e.key === 'Escape') setShowBulkPriceInput(false); }}
+                />
+                <span className="text-xs text-muted-foreground whitespace-nowrap">FCFA</span>
+              </div>
+              <Button
+                size="sm"
+                className="h-8 bg-primary text-primary-foreground hover:bg-primary/90"
+                disabled={bulkPending || !bulkNewPrice}
+                onClick={handleBulkUpdatePrice}
+              >
+                {bulkPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Appliquer'}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-8"
+                disabled={bulkPending}
+                onClick={() => setShowBulkPriceInput(false)}
+              >
+                Annuler
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-semibold text-foreground flex-1 whitespace-nowrap">
+                {selectedIds.size} sélectionnée{selectedIds.size > 1 ? 's' : ''}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9 gap-1.5 text-primary border-primary/40 hover:bg-primary/5"
+                disabled={bulkPending}
+                onClick={() => { setBulkNewPrice(''); setShowBulkPriceInput(true); }}
+              >
+                <Tag className="w-3.5 h-3.5" />
+                Modifier le prix
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9 gap-1.5 text-amber-700 border-amber-300 hover:bg-amber-50"
+                disabled={bulkPending}
+                onClick={handleBulkDeactivate}
+              >
+                <Pause className="w-3.5 h-3.5" />
+                Désactiver
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9 gap-1.5 text-destructive border-destructive/40 hover:bg-destructive/5"
+                disabled={bulkPending}
+                onClick={handleBulkDelete}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Supprimer
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -1181,12 +1823,41 @@ function OffresConcessionnaires() {
 function MesFavoris() {
   const { data: saved, isLoading } = useGetSavedListings();
   const { mutate: unsave } = useUnsaveListing();
+  const { mutate: updateFolder } = useUpdateSaveFolder();
   const { toast } = useToast();
   const [sortFav, setSortFav] = useState<'newest' | 'price_asc' | 'price_desc'>('newest');
+  const [activeFolder, setActiveFolder] = useState<string | null>(null);
+  // popover state: listingId => open
+  const [openPopover, setOpenPopover] = useState<number | null>(null);
+  const [folderInput, setFolderInput] = useState('');
+  const popoverRef = React.useRef<HTMLDivElement>(null);
+
+  // Close popover on outside click
+  React.useEffect(() => {
+    if (openPopover === null) return;
+    const handler = (e: MouseEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+        setOpenPopover(null);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [openPopover]);
 
   const handleUnsave = (listingId: number) => {
     unsave(listingId, {
       onSuccess: () => toast({ title: 'Retiré des favoris' }),
+    });
+  };
+
+  const handleAssignFolder = (listingId: number, folder: string | null) => {
+    updateFolder({ listingId, folder }, {
+      onSuccess: () => {
+        toast({ title: folder ? `Dossier «\u00a0${folder}\u00a0» assigné` : 'Dossier retiré' });
+        setOpenPopover(null);
+        setFolderInput('');
+      },
+      onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
     });
   };
 
@@ -1213,16 +1884,52 @@ function MesFavoris() {
     );
   }
 
-  const sortedFavs = [...(saved ?? [])].sort((a, b) => {
-    const la = a.listing as any, lb = b.listing as any;
-    if (sortFav === 'price_asc')  return (la.price ?? 0) - (lb.price ?? 0);
-    if (sortFav === 'price_desc') return (lb.price ?? 0) - (la.price ?? 0);
-    return new Date(b.savedAt ?? 0).getTime() - new Date(a.savedAt ?? 0).getTime();
-  });
+  // Collect unique folder names from saved listings
+  const folders = Array.from(
+    new Set((saved ?? []).map(s => s.folder).filter((f): f is string => !!f))
+  ).sort();
+
+  const sortedFavs = [...(saved ?? [])]
+    .filter(s => activeFolder === null || s.folder === activeFolder)
+    .sort((a, b) => {
+      const la = a.listing as any, lb = b.listing as any;
+      if (sortFav === 'price_asc')  return (la.price ?? 0) - (lb.price ?? 0);
+      if (sortFav === 'price_desc') return (lb.price ?? 0) - (la.price ?? 0);
+      return new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime();
+    });
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      {/* Controls row */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        {/* Folder filter chips */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            onClick={() => setActiveFolder(null)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+              activeFolder === null
+                ? 'bg-accent text-accent-foreground border-accent'
+                : 'bg-background text-muted-foreground border-border hover:border-accent/60'
+            }`}
+          >
+            Toutes
+          </button>
+          {folders.map(f => (
+            <button
+              key={f}
+              onClick={() => setActiveFolder(f === activeFolder ? null : f)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+                activeFolder === f
+                  ? 'bg-accent text-accent-foreground border-accent'
+                  : 'bg-background text-muted-foreground border-border hover:border-accent/60'
+              }`}
+            >
+              <Folder className="w-3 h-3" />
+              {f}
+            </button>
+          ))}
+        </div>
+        {/* Sort select */}
         <select
           value={sortFav}
           onChange={e => setSortFav(e.target.value as typeof sortFav)}
@@ -1233,20 +1940,104 @@ function MesFavoris() {
           <option value="price_desc">Prix décroissant</option>
         </select>
       </div>
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      {sortedFavs.map((item) => (
-        <div key={item.id} className="relative">
-          <ListingCard listing={item.listing as any} />
-          <button
-            onClick={() => handleUnsave(item.listingId)}
-            className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-background/90 backdrop-blur-sm flex items-center justify-center hover:bg-background transition-colors shadow-sm"
-            title="Retirer des favoris"
-          >
-            <Heart className="w-4 h-4 fill-red-500 text-red-500" />
-          </button>
-        </div>
-      ))}
-    </div>
+
+      {/* Listing cards grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {sortedFavs.map((item) => (
+          <div key={item.id} className="relative">
+            <ListingCard listing={item.listing as any} />
+
+            {/* Folder tag badge */}
+            {item.folder && (
+              <div className="absolute top-3 left-3 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-background/90 backdrop-blur-sm text-xs font-medium text-foreground shadow-sm border border-border">
+                <Folder className="w-3 h-3 text-accent" />
+                {item.folder}
+              </div>
+            )}
+
+            {/* Unsave button */}
+            <button
+              onClick={() => handleUnsave(item.listingId)}
+              className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-background/90 backdrop-blur-sm flex items-center justify-center hover:bg-background transition-colors shadow-sm"
+              title="Retirer des favoris"
+            >
+              <Heart className="w-4 h-4 fill-red-500 text-red-500" />
+            </button>
+
+            {/* Folder assign button + popover */}
+            <div className="absolute top-12 right-3 z-10">
+              <button
+                onClick={() => {
+                  setOpenPopover(openPopover === item.listingId ? null : item.listingId);
+                  setFolderInput(item.folder ?? '');
+                }}
+                className="w-8 h-8 rounded-full bg-background/90 backdrop-blur-sm flex items-center justify-center hover:bg-background transition-colors shadow-sm"
+                title="Assigner un dossier"
+              >
+                <FolderPlus className="w-4 h-4 text-muted-foreground" />
+              </button>
+
+              {openPopover === item.listingId && (
+                <div
+                  ref={popoverRef}
+                  className="absolute right-0 top-10 w-52 bg-popover border border-border rounded-xl shadow-lg p-3 space-y-2 z-20"
+                >
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Dossier</p>
+
+                  {/* Existing folders */}
+                  {folders.length > 0 && (
+                    <div className="flex flex-col gap-1">
+                      {folders.map(f => (
+                        <button
+                          key={f}
+                          onClick={() => handleAssignFolder(item.listingId, f)}
+                          className={`flex items-center gap-2 w-full text-left px-2 py-1.5 rounded-lg text-xs hover:bg-muted transition-colors ${item.folder === f ? 'bg-accent/10 text-accent font-semibold' : 'text-foreground'}`}
+                        >
+                          {item.folder === f ? <FolderOpen className="w-3.5 h-3.5" /> : <Folder className="w-3.5 h-3.5 text-muted-foreground" />}
+                          {f}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* New folder input */}
+                  <form
+                    onSubmit={e => {
+                      e.preventDefault();
+                      const name = folderInput.trim();
+                      if (name) handleAssignFolder(item.listingId, name);
+                    }}
+                    className="flex gap-1"
+                  >
+                    <input
+                      value={folderInput}
+                      onChange={e => setFolderInput(e.target.value)}
+                      placeholder="Nouveau dossier…"
+                      className="flex-1 h-7 text-xs rounded-lg border border-border bg-background px-2 focus:outline-none focus:ring-1 focus:ring-accent"
+                    />
+                    <button
+                      type="submit"
+                      className="h-7 px-2 text-xs rounded-lg bg-accent text-accent-foreground hover:bg-accent/90 transition-colors font-medium"
+                    >
+                      OK
+                    </button>
+                  </form>
+
+                  {/* Remove folder */}
+                  {item.folder && (
+                    <button
+                      onClick={() => handleAssignFolder(item.listingId, null)}
+                      className="w-full text-left text-xs text-destructive hover:underline px-2"
+                    >
+                      Retirer du dossier
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -2152,20 +2943,23 @@ function VerificationSection() {
 }
 
 // ── Notification preferences panel ───────────────────────────────────────────
-const NOTIF_PREF_LABELS = [
-  { key: 'listing_expiry', label: "Expiration d'annonce",   desc: "Alerte quand votre annonce est sur le point d'expirer" },
-  { key: 'boost_expiry',   label: 'Expiration de boost',    desc: 'Alerte 24 h avant la fin de votre mise en avant' },
-  { key: 'messages',       label: 'Nouveaux messages',      desc: 'Notifications pour les conversations acheteurs' },
-  { key: 'offers',         label: 'Offres reçues',          desc: 'Quand un concessionnaire vous fait une offre' },
-  { key: 'availability',   label: 'Alertes disponibilité',  desc: 'Véhicules suivis qui redeviennent disponibles' },
-  { key: 'price_drop',     label: 'Baisses de prix',        desc: 'Quand un véhicule en favoris baisse de prix' },
-  { key: 'search_alerts',   label: 'Nouvelles annonces',      desc: 'Quand une annonce correspond à une de vos alertes' },
-  { key: 'listing_approved', label: 'Validation d\'annonce',  desc: 'Quand votre annonce est approuvée ou rejetée' },
-] as const;
+const NOTIF_PREF_LABELS: Record<string, { label: string; description: string }> = {
+  listing_expiry:   { label: "Expiration d'annonce",    description: "Rappel 3 jours avant l'expiration de vos annonces" },
+  boost_expiry:     { label: 'Expiration de boost',     description: "Rappel avant l'expiration de votre boost de visibilité" },
+  messages:         { label: 'Nouveaux messages',       description: 'Quand un utilisateur vous envoie un message' },
+  offers:           { label: 'Offres reçues',           description: 'Quand un acheteur vous fait une proposition de prix' },
+  availability:     { label: 'Disponibilité véhicule',  description: 'Quand un véhicule que vous suivez devient disponible' },
+  price_drop:       { label: 'Baisse de prix',          description: "Quand le prix d'un véhicule favori baisse" },
+  listing_approved: { label: "Approbation d'annonce",   description: 'Quand votre annonce est approuvée ou refusée' },
+  search_alerts:    { label: 'Alertes de recherche',    description: 'Nouvelles annonces correspondant à vos critères sauvegardés' },
+};
+
+const CATEGORY_KEYS = Object.keys(NOTIF_PREF_LABELS);
 
 function NotifPrefsPanel() {
   const [prefs, setPrefs]       = React.useState<Record<string, boolean> | null>(null);
   const [saving, setSaving]     = React.useState<string | null>(null);
+  const [bulkSaving, setBulkSaving] = React.useState(false);
   const [loading, setLoading]   = React.useState(true);
   const [loadError, setLoadError] = React.useState(false);
 
@@ -2195,6 +2989,25 @@ function NotifPrefsPanel() {
     setSaving(null);
   };
 
+  const bulkToggle = async (val: boolean) => {
+    setBulkSaving(true);
+    const prev = prefs;
+    const patch: Record<string, boolean> = {};
+    CATEGORY_KEYS.forEach(k => { patch[k] = val; });
+    setPrefs(p => p ? { ...p, ...patch } : p);
+    try {
+      const r = await fetch('/api/notifications/prefs', {
+        method:  'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify(patch),
+      });
+      if (!r.ok) throw new Error();
+    } catch {
+      setPrefs(prev);
+    }
+    setBulkSaving(false);
+  };
+
   if (loading) return (
     <div className="border-t pt-6 space-y-4 animate-pulse">
       {[1,2,3].map(i => <div key={i} className="h-10 bg-muted rounded-xl" />)}
@@ -2209,31 +3022,75 @@ function NotifPrefsPanel() {
 
   if (!prefs) return null;
 
+  const pushEnabled = prefs.push_enabled !== false;
+
   return (
     <div className="border-t pt-6 space-y-4">
       <div>
         <p className="text-sm font-medium text-foreground">Notifications push</p>
         <p className="text-xs text-muted-foreground mt-0.5">Choisissez les alertes que vous souhaitez recevoir.</p>
       </div>
-      {NOTIF_PREF_LABELS.map(({ key, label, desc }) => (
-        <div key={key} className="flex items-center justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-sm text-foreground">{label}</p>
-            <p className="text-xs text-muted-foreground">{desc}</p>
-          </div>
+
+      {/* Master push toggle */}
+      <div className="flex items-center justify-between gap-4 pb-2 border-b border-border">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-foreground">Activer les notifications push</p>
+          <p className="text-xs text-muted-foreground">Recevoir des notifications dans votre navigateur</p>
+        </div>
+        <Switch
+          checked={pushEnabled}
+          onCheckedChange={val => toggle('push_enabled', val)}
+          disabled={saving === 'push_enabled'}
+          aria-label="Activer les notifications push"
+        />
+      </div>
+
+      {/* Category toggles — dimmed when push is disabled */}
+      <div className={`space-y-4 transition-opacity ${pushEnabled ? '' : 'opacity-50 pointer-events-none'}`}>
+        {CATEGORY_KEYS.map(key => {
+          const { label, description } = NOTIF_PREF_LABELS[key];
+          return (
+            <div key={key} className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-foreground">{label}</p>
+                <p className="text-xs text-muted-foreground">{description}</p>
+              </div>
+              <button
+                type="button"
+                aria-label={label}
+                onClick={() => toggle(key, !prefs[key])}
+                disabled={saving === key}
+                className={`relative w-11 h-6 rounded-full transition-colors flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-primary/30 ${prefs[key] ? 'bg-accent' : 'bg-gray-200'}`}
+              >
+                <span
+                  className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white shadow transition-transform duration-200 ${prefs[key] ? 'translate-x-5' : 'translate-x-0'}`}
+                />
+              </button>
+            </div>
+          );
+        })}
+
+        {/* Bulk toggles */}
+        <div className="flex items-center gap-1.5 pt-1 text-xs text-muted-foreground">
           <button
             type="button"
-            aria-label={label}
-            onClick={() => toggle(key, !prefs[key])}
-            disabled={saving === key}
-            className={`relative w-11 h-6 rounded-full transition-colors flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-primary/30 ${prefs[key] ? 'bg-accent' : 'bg-gray-200'}`}
+            disabled={bulkSaving}
+            onClick={() => bulkToggle(true)}
+            className="hover:text-foreground underline underline-offset-2 disabled:opacity-50"
           >
-            <span
-              className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white shadow transition-transform duration-200 ${prefs[key] ? 'translate-x-5' : 'translate-x-0'}`}
-            />
+            Tout activer
+          </button>
+          <span>·</span>
+          <button
+            type="button"
+            disabled={bulkSaving}
+            onClick={() => bulkToggle(false)}
+            className="hover:text-foreground underline underline-offset-2 disabled:opacity-50"
+          >
+            Tout désactiver
           </button>
         </div>
-      ))}
+      </div>
     </div>
   );
 }
@@ -2450,6 +3307,227 @@ function InlinePostManager({ type, dealer, dealerId }: {
 }
 
 // ── Tab: Paramètres ───────────────────────────────────────────────────────────
+// ── BlockedUsersSection ───────────────────────────────────────────────────────
+function BlockedUsersSection() {
+  const { toast } = useToast();
+  const [blocked, setBlocked] = React.useState<Array<{ id: number; name: string | null; phone: string }> | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError]     = React.useState(false);
+  const unblockUser = useUnblockUser();
+
+  const fetchBlocked = React.useCallback(() => {
+    setLoading(true);
+    setError(false);
+    const token = localStorage.getItem('automoto_token') ?? '';
+    fetch('/api/users/blocked', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(data => { setBlocked(data); setLoading(false); })
+      .catch(() => { setError(true); setLoading(false); });
+  }, []);
+
+  React.useEffect(() => { fetchBlocked(); }, [fetchBlocked]);
+
+  const handleUnblock = (userId: number) => {
+    unblockUser.mutate(
+      { userId },
+      {
+        onSuccess: () => {
+          toast({ title: 'Utilisateur débloqué' });
+          setBlocked(prev => prev ? prev.filter(u => u.id !== userId) : prev);
+        },
+        onError: () => toast({ title: 'Erreur', description: 'Impossible de débloquer.', variant: 'destructive' }),
+      },
+    );
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <Ban className="w-4 h-4 text-muted-foreground" />
+        <p className="text-sm font-semibold text-foreground">Utilisateurs bloqués</p>
+      </div>
+
+      {loading ? (
+        <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
+          <Loader2 className="w-4 h-4 animate-spin" />Chargement…
+        </div>
+      ) : error ? (
+        <p className="text-sm text-destructive">Impossible de charger la liste.</p>
+      ) : !blocked || blocked.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Vous n'avez bloqué aucun utilisateur.</p>
+      ) : (
+        <div className="divide-y divide-border rounded-xl border overflow-hidden">
+          {blocked.map(u => (
+            <div key={u.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium truncate">{u.name ?? 'Utilisateur inconnu'}</p>
+                <p className="text-xs text-muted-foreground">{u.phone}</p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="shrink-0 text-xs border-destructive/40 text-destructive hover:bg-destructive/5"
+                onClick={() => handleUnblock(u.id)}
+                disabled={unblockUser.isPending}
+              >
+                Débloquer
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── ParrainageSection ─────────────────────────────────────────────────────────
+function ParrainageSection() {
+  const { toast } = useToast();
+  const [referralData, setReferralData] = React.useState<{
+    code: string;
+    referralLink: string;
+    totalReferrals: number;
+    totalCredits: number;
+  } | null>(null);
+  const [referrals, setReferrals] = React.useState<Array<{ id: number; name: string | null; createdAt: string }>>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    const token = localStorage.getItem('automoto_token') ?? '';
+    const headers = { Authorization: `Bearer ${token}` };
+    Promise.all([
+      fetch('/api/users/me/referral', { headers }).then(r => r.ok ? r.json() : null),
+      fetch('/api/users/me/referrals', { headers }).then(r => r.ok ? r.json() : []),
+    ]).then(([data, list]) => {
+      if (data) setReferralData(data);
+      if (Array.isArray(list)) setReferrals(list);
+      setLoading(false);
+    }).catch(() => setLoading(false));
+  }, []);
+
+  const copyToClipboard = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ title: `${label} copié !` });
+    } catch {
+      toast({ title: 'Impossible de copier', variant: 'destructive' });
+    }
+  };
+
+  const handleShare = async () => {
+    if (!referralData) return;
+    const shareData = {
+      title: 'AutoMoto — Rejoignez-moi !',
+      text: `Inscrivez-vous sur AutoMoto avec mon lien de parrainage et déposez vos annonces gratuitement.`,
+      url: referralData.referralLink,
+    };
+    if (navigator.share) {
+      try { await navigator.share(shareData); } catch {}
+    } else {
+      await copyToClipboard(referralData.referralLink, 'Lien de parrainage');
+    }
+  };
+
+  if (loading) return (
+    <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+      <Loader2 className="w-4 h-4 animate-spin" />Chargement…
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2">
+        <Gift className="w-4 h-4 text-muted-foreground" />
+        <p className="text-sm font-semibold text-foreground">Parrainage</p>
+      </div>
+
+      {/* Info banner */}
+      <div className="rounded-xl bg-accent/10 border border-accent/20 p-4 space-y-1">
+        <p className="text-sm font-medium text-accent">Gagnez 500 crédits pour chaque ami inscrit</p>
+        <p className="text-xs text-muted-foreground">Partagez votre lien unique — chaque nouvel utilisateur inscrit vous rapporte 500 crédits de parrainage.</p>
+      </div>
+
+      {/* Stats row */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-xl border border-border bg-muted/30 p-3 text-center">
+          <p className="text-2xl font-bold">{referralData?.totalReferrals ?? 0}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Amis parrainés</p>
+        </div>
+        <div className="rounded-xl border border-border bg-muted/30 p-3 text-center">
+          <p className="text-2xl font-bold">{referralData?.totalCredits ?? 0}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Crédits gagnés</p>
+        </div>
+      </div>
+
+      {/* Code */}
+      {referralData && (
+        <div className="space-y-2">
+          <Label className="text-xs text-muted-foreground">Votre code de parrainage</Label>
+          <div className="flex items-center gap-2">
+            <Input value={referralData.code} readOnly className="font-mono font-bold tracking-widest text-center bg-muted" />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              onClick={() => copyToClipboard(referralData.code, 'Code')}
+            >
+              <Copy className="w-4 h-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Link */}
+      {referralData && (
+        <div className="space-y-2">
+          <Label className="text-xs text-muted-foreground">Lien de parrainage</Label>
+          <div className="flex items-center gap-2">
+            <Input value={referralData.referralLink} readOnly className="text-xs bg-muted truncate" />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              onClick={() => copyToClipboard(referralData.referralLink, 'Lien')}
+            >
+              <Copy className="w-4 h-4" />
+            </Button>
+          </div>
+          <Button
+            type="button"
+            className="w-full bg-accent text-accent-foreground hover:bg-accent/90"
+            onClick={handleShare}
+          >
+            <Share2 className="w-4 h-4 mr-2" />
+            Partager mon lien
+          </Button>
+        </div>
+      )}
+
+      {/* Referred users list */}
+      {referrals.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <Users className="w-4 h-4 text-muted-foreground" />
+            <p className="text-xs font-medium text-muted-foreground">Amis parrainés</p>
+          </div>
+          <div className="divide-y divide-border rounded-xl border overflow-hidden">
+            {referrals.map(r => (
+              <div key={r.id} className="flex items-center justify-between px-4 py-2.5">
+                <p className="text-sm font-medium">{r.name ?? 'Utilisateur'}</p>
+                <p className="text-xs text-muted-foreground">
+                  {new Date(r.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Parametres() {
   const { user, logout } = useAuth();
   const [, setLocation] = useLocation();
@@ -2458,6 +3536,12 @@ function Parametres() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [email, setEmail] = useState(user?.email ?? '');
+  const [bio, setBio]           = useState((user as any)?.bio ?? '');
+  const [contactHours, setContactHours] = useState((user as any)?.contactHours ?? '');
+  const [vacationMode, setVacationMode] = useState<boolean>((user as any)?.vacationMode ?? false);
+  const [vacationMessage, setVacationMessage] = useState<string>((user as any)?.vacationMessage ?? '');
+  const [autoReplyEnabled, setAutoReplyEnabled] = useState<boolean>((user as any)?.autoReplyEnabled ?? false);
+  const [autoReplyMessage, setAutoReplyMessage] = useState<string>((user as any)?.autoReplyMessage ?? '');
   const [expandedPost, setExpandedPost] = useState<'blog' | 'guide' | null>(null);
 
   // ── Phone-change OTP flow ─────────────────────────────────────────────────
@@ -2521,7 +3605,17 @@ function Parametres() {
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     updateMe(
-      { data: { email: email || undefined } },
+      {
+        data: {
+          email: email || undefined,
+          bio: bio || undefined,
+          contactHours: contactHours || undefined,
+          vacationMode,
+          vacationMessage: vacationMessage || undefined,
+          autoReplyEnabled,
+          autoReplyMessage: autoReplyMessage || undefined,
+        },
+      },
       {
         onSuccess: () => toast({ title: 'Profil mis à jour ✓' }),
         onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
@@ -2536,6 +3630,23 @@ function Parametres() {
 
   return (
     <div className="space-y-8">
+
+      {/* ── Phone warning banner ── */}
+      {!user?.phone && (
+        <Alert className="border-amber-300 bg-amber-50 text-amber-900">
+          <AlertTriangle className="w-4 h-4 text-amber-600" />
+          <AlertDescription className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
+            <span>Vous n'avez pas de numéro de téléphone enregistré — les acheteurs ne pourront pas vous appeler.</span>
+            <a
+              href="#phone-field"
+              onClick={e => { e.preventDefault(); document.getElementById('phone-field')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); document.getElementById('phone-field')?.focus(); }}
+              className="font-medium underline underline-offset-2 hover:text-amber-700 whitespace-nowrap"
+            >
+              Compléter mon profil →
+            </a>
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* Identity verification */}
       <div className="space-y-3">
@@ -2552,8 +3663,8 @@ function Parametres() {
         /* ── Verified: all fields locked — re-verify to change anything ── */
         <div className="space-y-5">
           <div className="space-y-1.5">
-            <Label htmlFor="phone">Numéro WhatsApp</Label>
-            <Input id="phone" value={user?.phone ?? ''} disabled className="bg-muted" />
+            <Label htmlFor="phone-field">Numéro WhatsApp</Label>
+            <Input id="phone-field" value={user?.phone ?? ''} disabled className="bg-muted" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="name">Nom complet</Label>
@@ -2621,7 +3732,7 @@ function Parametres() {
             ) : (
               <>
                 <div className="flex items-center gap-2">
-                  <Input id="phone" value={user?.phone ?? ''} disabled className="bg-muted flex-1" />
+                  <Input id="phone-field" value={user?.phone ?? ''} disabled className="bg-muted flex-1" />
                   <Button type="button" variant="outline" size="sm" className="shrink-0 text-xs" onClick={startPhoneEdit}>
                     Modifier
                   </Button>
@@ -2648,6 +3759,90 @@ function Parametres() {
               placeholder="votre@email.com"
             />
           </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="bio">À propos de vous (optionnel)</Label>
+            <textarea
+              id="bio"
+              value={bio}
+              onChange={e => setBio(e.target.value.slice(0, 300))}
+              placeholder="Décrivez-vous en quelques mots..."
+              maxLength={300}
+              rows={3}
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 resize-none"
+            />
+            <p className="text-xs text-muted-foreground text-right">{bio.length}/300</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="contactHours">Heures de contact préférées</Label>
+            <Input
+              id="contactHours"
+              value={contactHours}
+              onChange={e => setContactHours(e.target.value.slice(0, 100))}
+              placeholder="ex: Lun-Ven 8h-18h ou Weekends uniquement"
+              maxLength={100}
+            />
+            <p className="text-xs text-muted-foreground text-right">{contactHours.length}/100</p>
+          </div>
+          {/* ── Mode vacances ── */}
+          <div className="space-y-3 rounded-lg border border-border p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <Label htmlFor="vacationMode" className="text-sm font-medium cursor-pointer">Mode vacances</Label>
+                <p className="text-xs text-muted-foreground mt-0.5">Avertit les acheteurs que vous êtes absent</p>
+              </div>
+              <Switch
+                id="vacationMode"
+                checked={vacationMode}
+                onCheckedChange={setVacationMode}
+              />
+            </div>
+            {vacationMode && (
+              <div className="space-y-1.5">
+                <Label htmlFor="vacationMessage">Message personnalisé (optionnel)</Label>
+                <textarea
+                  id="vacationMessage"
+                  value={vacationMessage}
+                  onChange={e => setVacationMessage(e.target.value.slice(0, 300))}
+                  placeholder="ex: De retour le 15 août"
+                  maxLength={300}
+                  rows={2}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 resize-none"
+                />
+                <p className="text-xs text-muted-foreground text-right">{vacationMessage.length}/300</p>
+              </div>
+            )}
+          </div>
+
+          {/* ── Réponse automatique ── */}
+          <div className="space-y-3 rounded-lg border border-border p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <Label htmlFor="autoReplyEnabled" className="text-sm font-medium cursor-pointer">Réponse automatique</Label>
+                <p className="text-xs text-muted-foreground mt-0.5">Envoyé automatiquement lors d'une nouvelle conversation</p>
+              </div>
+              <Switch
+                id="autoReplyEnabled"
+                checked={autoReplyEnabled}
+                onCheckedChange={setAutoReplyEnabled}
+              />
+            </div>
+            {autoReplyEnabled && (
+              <div className="space-y-1.5">
+                <Label htmlFor="autoReplyMessage">Message automatique</Label>
+                <textarea
+                  id="autoReplyMessage"
+                  value={autoReplyMessage}
+                  onChange={e => setAutoReplyMessage(e.target.value.slice(0, 500))}
+                  placeholder="Merci pour votre message! Je vous contacterai dans les 24h..."
+                  maxLength={500}
+                  rows={3}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 resize-none"
+                />
+                <p className="text-xs text-muted-foreground text-right">{autoReplyMessage.length}/500</p>
+              </div>
+            )}
+          </div>
+
           <Button type="submit" disabled={isPending} className="w-full bg-accent text-accent-foreground hover:bg-accent/90">
             {isPending ? 'Enregistrement…' : 'Sauvegarder les modifications'}
           </Button>
@@ -2656,6 +3851,16 @@ function Parametres() {
 
       {/* ── Push notification preferences ── */}
       <NotifPrefsPanel />
+
+      <div className="border-t" />
+
+      {/* ── Parrainage ── */}
+      <ParrainageSection />
+
+      <div className="border-t" />
+
+      {/* ── Blocked users ── */}
+      <BlockedUsersSection />
 
       <div className="border-t pt-6 space-y-3">
         <p className="text-sm font-medium text-foreground">Espace professionnel</p>
@@ -3216,15 +4421,31 @@ function MesNotifications() {
   const [loading, setLoading] = React.useState(true);
   const [markingAll, setMarkingAll] = React.useState(false);
   const [showUnreadOnly, setShowUnreadOnly] = React.useState(false);
+  const [offset, setOffset] = React.useState(0);
+  const [loadingMore, setLoadingMore] = React.useState(false);
   const token = localStorage.getItem('automoto_token') ?? '';
 
   React.useEffect(() => {
-    fetch('/api/notifications', { headers: { Authorization: `Bearer ${token}` } })
+    fetch('/api/notifications?limit=50&offset=0', { headers: { Authorization: `Bearer ${token}` } })
       .then(r => r.json())
       .then(d => setNotifs(Array.isArray(d) ? d : []))
       .catch(() => setNotifs([]))
       .finally(() => setLoading(false));
   }, [token]);
+
+  const handleLoadMore = async () => {
+    setLoadingMore(true);
+    try {
+      const newOffset = offset + 50;
+      const res = await fetch(`/api/notifications?limit=50&offset=${newOffset}`, { headers: { Authorization: `Bearer ${token}` } });
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) {
+        setNotifs(prev => [...(prev ?? []), ...data]);
+        setOffset(newOffset);
+      }
+    } catch { /* ignore */ }
+    finally { setLoadingMore(false); }
+  };
 
   const qcNotifs = useQueryClient();
   const handleMarkAll = async () => {
@@ -3258,7 +4479,7 @@ function MesNotifications() {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-lg font-bold mb-0.5">Mes notifications</h2>
-          <p className="text-sm text-muted-foreground">Les 30 dernières notifications</p>
+          <p className="text-sm text-muted-foreground">Historique des notifications</p>
         </div>
         <div className="flex items-center gap-2">
           {(notifs ?? []).some(n => !n.read) && (
@@ -3317,11 +4538,166 @@ function MesNotifications() {
               </div>
             </div>
           ))}
+          {!showUnreadOnly && notifs.length >= 50 && (
+            <div className="pt-2 text-center">
+              <button
+                onClick={handleLoadMore}
+                disabled={loadingMore}
+                className="text-sm px-4 py-2 rounded-lg border border-border hover:bg-muted transition-colors font-medium flex items-center gap-2 mx-auto disabled:opacity-50"
+              >
+                {loadingMore ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                Charger plus
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
   );
 }
+
+// ── Seller tier config (mirrored from API) ────────────────────────────────────
+const SELLER_TIERS_FRONTEND = {
+  free:  { label: 'Gratuit', maxActiveListings: 3,  badgeClass: 'bg-gray-100 text-gray-700 border-gray-200' },
+  basic: { label: 'Basic',   maxActiveListings: 10, badgeClass: 'bg-blue-100 text-blue-700 border-blue-200' },
+  pro:   { label: 'Pro',     maxActiveListings: 50, badgeClass: 'bg-amber-100 text-amber-700 border-amber-200' },
+} as const;
+type SellerTierKey = keyof typeof SELLER_TIERS_FRONTEND;
+
+// ── SellerOverview (tableau de bord) ─────────────────────────────────────────
+function SellerOverview({ onTabChange }: { onTabChange: (tab: Tab) => void }) {
+  const { user } = useAuth();
+  const [, setLocation] = useLocation();
+  const { data: listingsData } = useGetMyListings({ status: 'all' as any, limit: 100 });
+  const { data: convData } = useGetConversations({} as any);
+  const allConversations: any[] = (convData as any) ?? [];
+  const items: any[] = (listingsData as any)?.items ?? [];
+  const activeCount = items.filter((l: any) => l.status === 'live' || l.status === 'pending').length;
+  const totalViews = items.reduce((sum: number, l: any) => sum + (l.views ?? 0), 0);
+  const totalSaved = items.reduce((sum: number, l: any) => sum + (l.savedCount ?? 0), 0);
+  const totalMessages = allConversations.length;
+  const avgResponseHours = (user as any)?.avgResponseHours;
+
+  const sellerTier = ((user as any)?.sellerTier ?? 'free') as SellerTierKey;
+  const tierConfig = SELLER_TIERS_FRONTEND[sellerTier] ?? SELLER_TIERS_FRONTEND.free;
+
+  const { data: stats } = useQuery<{ responseRate: number | null; avgResponseHours: number | null; totalSold: number }>({
+    queryKey: ['users-me-stats'],
+    queryFn: () => customFetch('/api/users/me/stats'),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const responseRate = stats?.responseRate ?? null;
+  const totalSold = stats?.totalSold ?? 0;
+
+  const responseRateColor =
+    responseRate == null ? 'text-muted-foreground'
+    : responseRate >= 80 ? 'text-green-600'
+    : responseRate >= 50 ? 'text-amber-500'
+    : 'text-red-500';
+
+  return (
+    <div className="space-y-6">
+      <h2 className="text-lg font-bold">Tableau de bord</h2>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        <div className="bg-muted/40 border border-border rounded-xl p-4 space-y-1">
+          <p className="text-xs text-muted-foreground font-medium">Annonces actives</p>
+          <p className="text-2xl font-bold">{activeCount}</p>
+        </div>
+        <div className="bg-muted/40 border border-border rounded-xl p-4 space-y-1">
+          <p className="text-xs text-muted-foreground font-medium">Vues totales</p>
+          <p className="text-2xl font-bold">{totalViews.toLocaleString('fr-FR')}</p>
+        </div>
+        <div className="bg-muted/40 border border-border rounded-xl p-4 space-y-1">
+          <p className="text-xs text-muted-foreground font-medium">Favoris reçus</p>
+          <p className="text-2xl font-bold">{totalSaved.toLocaleString('fr-FR')}</p>
+        </div>
+        <div className="bg-muted/40 border border-border rounded-xl p-4 space-y-1">
+          <p className="text-xs text-muted-foreground font-medium">Conversations</p>
+          <p className="text-2xl font-bold">{totalMessages}</p>
+        </div>
+        <div className="bg-muted/40 border border-border rounded-xl p-4 space-y-1">
+          <p className="text-xs text-muted-foreground font-medium">Temps de réponse moy.</p>
+          <p className="text-2xl font-bold">
+            {avgResponseHours != null ? `${avgResponseHours}h` : '—'}
+          </p>
+        </div>
+        <div className="bg-muted/40 border border-border rounded-xl p-4 space-y-1">
+          <p className="text-xs text-muted-foreground font-medium">Taux de réponse</p>
+          <p className={`text-2xl font-bold ${responseRateColor}`}>
+            {responseRate != null ? `${responseRate}%` : '—'}
+          </p>
+          {responseRate != null && (
+            <div className="w-full bg-border rounded-full h-1.5 mt-1">
+              <div
+                className={`h-1.5 rounded-full ${responseRate >= 80 ? 'bg-green-500' : responseRate >= 50 ? 'bg-amber-400' : 'bg-red-500'}`}
+                style={{ width: `${responseRate}%` }}
+              />
+            </div>
+          )}
+        </div>
+        <div className="bg-muted/40 border border-border rounded-xl p-4 space-y-1">
+          <p className="text-xs text-muted-foreground font-medium">Véhicules vendus</p>
+          <p className="text-2xl font-bold">{totalSold}</p>
+        </div>
+      </div>
+
+      {/* Tier / plan card */}
+      <div className="bg-muted/40 border border-border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="flex-1 space-y-1">
+          <div className="flex items-center gap-2">
+            <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${tierConfig.badgeClass}`}>
+              {tierConfig.label}
+            </span>
+            <span className="text-sm font-medium text-foreground">Votre plan : {tierConfig.label}</span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {activeCount}/{tierConfig.maxActiveListings} annonces actives utilisées
+          </p>
+          <div className="w-full bg-border rounded-full h-1.5 mt-1 max-w-xs">
+            <div
+              className={`h-1.5 rounded-full transition-all ${
+                activeCount >= tierConfig.maxActiveListings ? 'bg-red-500' :
+                activeCount / tierConfig.maxActiveListings >= 0.7 ? 'bg-amber-400' : 'bg-green-500'
+              }`}
+              style={{ width: `${Math.min(100, (activeCount / tierConfig.maxActiveListings) * 100)}%` }}
+            />
+          </div>
+        </div>
+        {sellerTier !== 'pro' && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="shrink-0 gap-1.5 text-amber-700 border-amber-300 hover:bg-amber-50"
+            onClick={() => setLocation('/pricing')}
+          >
+            <Zap className="w-3.5 h-3.5" />
+            {sellerTier === 'free' ? 'Passer au plan Basic →' : 'Passer au plan Pro →'}
+          </Button>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-3 pt-2">
+        <Button
+          onClick={() => setLocation('/sell/formulaire')}
+          className="bg-accent text-accent-foreground hover:bg-accent/90"
+        >
+          <Plus className="w-4 h-4 mr-1.5" />
+          Publier une annonce
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => onTabChange('annonces')}
+        >
+          <Edit3 className="w-4 h-4 mr-1.5" />
+          Mes annonces
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+const VALID_TABS = ['tableau-de-bord','annonces','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages'];
 
 // ── Main AccountPage component ───────────────────────────────────────────────
 export default function AccountPage() {
@@ -3331,7 +4707,7 @@ export default function AccountPage() {
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     const p = new URLSearchParams(window.location.search);
     const t = p.get('tab');
-    return (['annonces','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages'].includes(t ?? '') ? t : 'annonces') as Tab;
+    return (VALID_TABS.includes(t ?? '') ? t : 'tableau-de-bord') as Tab;
   });
 
   // Sync tab when query string changes (e.g. already on /account and user clicks
@@ -3339,10 +4715,10 @@ export default function AccountPage() {
   useEffect(() => {
     const p = new URLSearchParams(search);
     const t = p.get('tab');
-    if (t && (['annonces','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages'] as string[]).includes(t)) {
+    if (t && (VALID_TABS as string[]).includes(t)) {
       setActiveTab(t as Tab);
     } else {
-      setActiveTab('annonces' as Tab);
+      setActiveTab('tableau-de-bord' as Tab);
     }
   }, [search]);
   const { toast } = useToast();
@@ -3377,6 +4753,7 @@ export default function AccountPage() {
   const totalUnread = allConversations.filter((c: any) => c.unreadCount > 0).length;
 
   const tabs: { key: Tab; label: string; icon: React.ElementType; count?: number }[] = [
+    { key: 'tableau-de-bord', label: 'Tableau de bord',         icon: LayoutDashboard },
     { key: 'annonces',      label: 'Mes annonces',            icon: Edit3,     count: myListings?.total },
     { key: 'offres',        label: 'Offres concessionnaires', icon: Building2, count: pendingOfferCount || undefined },
     { key: 'favoris',       label: 'Mes favoris',             icon: Heart,     count: saved?.length },
@@ -3434,7 +4811,7 @@ export default function AccountPage() {
               return (
                 <button
                   key={tab.key}
-                  onClick={() => setActiveTab(tab.key)}
+                  onClick={() => { setActiveTab(tab.key); setLocation('/account?tab=' + tab.key, { replace: true }); }}
                   className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
                     isActive
                       ? 'bg-card text-foreground shadow-sm'
@@ -3458,6 +4835,7 @@ export default function AccountPage() {
 
         {/* Tab content card */}
         <div className="bg-card border border-border rounded-2xl p-6">
+          {activeTab === 'tableau-de-bord' && <SellerOverview onTabChange={(t) => { setActiveTab(t); setLocation('/account?tab=' + t, { replace: true }); }} />}
           {activeTab === 'annonces'      && <MesAnnonces />}
           {activeTab === 'offres'        && <OffresConcessionnaires />}
           {activeTab === 'favoris'       && <MesFavoris />}

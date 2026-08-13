@@ -1,9 +1,11 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useLocation, useParams } from 'wouter';
+import { useQuery } from '@tanstack/react-query';
 import { useGetListing, useUpdateListing, useSetListingOffer, useRenewListing, useGetListingFees, useGetSiteSetting, RenewListingBodyDurationDays, customFetch } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
 import LocationPicker from '@/components/LocationPicker';
@@ -14,7 +16,8 @@ import { useToast } from '@/hooks/use-toast';
 import {
   Loader2, ImagePlus, X, AlertCircle,
   ChevronLeft, ChevronRight, Pencil, Clock,
-  Tag, RefreshCw, Camera, Star, Check,
+  Tag, RefreshCw, Camera, Star, Check, CalendarDays, Trash2, Plus,
+  Bold, Italic, Link,
 } from 'lucide-react';
 
 const DURATION_OPTIONS = [7, 15, 30, 45];
@@ -315,6 +318,46 @@ function SectionCard({ title, subtitle, children }: { title: string; subtitle?: 
   );
 }
 
+function insertMarkdown(
+  textarea: HTMLTextAreaElement,
+  setValue: (v: string) => void,
+  prefix: string,
+  suffix: string,
+  placeholder: string,
+) {
+  const start = textarea.selectionStart;
+  const end = textarea.selectionEnd;
+  const value = textarea.value;
+  const selected = value.slice(start, end) || placeholder;
+  const newValue = value.slice(0, start) + prefix + selected + suffix + value.slice(end);
+  setValue(newValue);
+  requestAnimationFrame(() => {
+    textarea.focus();
+    const cursorStart = start + prefix.length;
+    const cursorEnd = cursorStart + selected.length;
+    textarea.setSelectionRange(cursorStart, cursorEnd);
+  });
+}
+
+function MarkdownToolbar({ textareaRef, setValue }: { textareaRef: React.RefObject<HTMLTextAreaElement | null>; setValue: (v: string) => void }) {
+  const apply = (prefix: string, suffix: string, placeholder: string) => {
+    if (textareaRef.current) insertMarkdown(textareaRef.current, setValue, prefix, suffix, placeholder);
+  };
+  return (
+    <div className="flex gap-1 mb-1">
+      <Button type="button" variant="ghost" size="sm" className="h-7 w-7 p-0" title="Gras" onClick={() => apply('**', '**', 'texte en gras')}>
+        <Bold className="h-3.5 w-3.5" />
+      </Button>
+      <Button type="button" variant="ghost" size="sm" className="h-7 w-7 p-0" title="Italique" onClick={() => apply('_', '_', 'texte en italique')}>
+        <Italic className="h-3.5 w-3.5" />
+      </Button>
+      <Button type="button" variant="ghost" size="sm" className="h-7 w-7 p-0" title="Lien" onClick={() => apply('[', '](url)', 'texte du lien')}>
+        <Link className="h-3.5 w-3.5" />
+      </Button>
+    </div>
+  );
+}
+
 // ── Field ────────────────────────────────────────────────────────────────────
 function Field({ label, required, hint, children }: { label: string; required?: boolean; hint?: string; children: React.ReactNode }) {
   return (
@@ -351,15 +394,59 @@ export default function EditListingPage() {
   const renewalDiscountPct = Math.max(0, Math.min(100, Number((discountSetting as any)?.value ?? 0)));
   const token = localStorage.getItem('automoto_token') ?? '';
 
+  // ── Availability slots ───────────────────────────────────────────────────
+  const { data: availabilitySlots = [], refetch: refetchSlots } = useQuery<any[]>({
+    queryKey: ['availability-slots', listingId],
+    queryFn: () => customFetch<any[]>(`/api/listings/${listingId}/availability`),
+    enabled: !!listingId,
+    staleTime: 30_000,
+  });
+  const [slotDate, setSlotDate] = useState('');
+  const [slotFrom, setSlotFrom] = useState('09:00');
+  const [slotTo, setSlotTo] = useState('18:00');
+  const [addingSlot, setAddingSlot] = useState(false);
+
+  const handleAddSlot = async () => {
+    if (!slotDate) return;
+    setAddingSlot(true);
+    try {
+      await customFetch(`/api/listings/${listingId}/availability`, {
+        method: 'POST',
+        body: JSON.stringify({ availableDate: slotDate, availableFrom: slotFrom, availableTo: slotTo }),
+      });
+      await refetchSlots();
+      setSlotDate('');
+      setSlotFrom('09:00');
+      setSlotTo('18:00');
+      toast({ title: 'Créneau ajouté' });
+    } catch {
+      toast({ title: 'Erreur lors de l\'ajout du créneau', variant: 'destructive' });
+    } finally {
+      setAddingSlot(false);
+    }
+  };
+
+  const handleDeleteSlot = async (slotId: number) => {
+    try {
+      await customFetch(`/api/listings/${listingId}/availability/${slotId}`, { method: 'DELETE' });
+      await refetchSlots();
+      toast({ title: 'Créneau supprimé' });
+    } catch {
+      toast({ title: 'Erreur lors de la suppression', variant: 'destructive' });
+    }
+  };
+
   // ── Form state ──────────────────────────────────────────────────────────
   const [form, setForm] = useState({
     make: '', model: '', year: String(new Date().getFullYear()),
     price: '', minPrice: '', originalPrice: '', mileage: '', location: '',
-    vehicleType: 'car', condition: 'used', fuelType: 'essence',
-    engineSize: '', transmission: '', doors: '', description: '',
+    vehicleType: 'car', condition: 'used', fuelType: 'essence', isNegotiable: false, isUrgent: false,
+    engineSize: '', engineVariant: '', transmission: '', doors: '', bodyType: '', description: '', videoUrl: '',
   });
   const [features, setFeatures] = useState<string[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<string[]>([]);
+  const [sellerTags, setSellerTags] = useState<string[]>([]);
+  const [customTagInput, setCustomTagInput] = useState<string>('');
   const [photos, setPhotos] = useState<PhotoSlot[]>([]);
   const [done, setDone] = useState(false);
   const [seeded, setSeeded] = useState(false);
@@ -379,22 +466,32 @@ export default function EditListingPage() {
       vehicleType: listing.vehicleType ?? 'car',
       condition:   listing.condition ?? 'used',
       fuelType:    listing.fuelType ?? 'essence',
+      isNegotiable: listing.isNegotiable ?? false,
+      isUrgent: (listing as any).isUrgent ?? false,
       engineSize:  listing.engineSize ?? '',
+      engineVariant: (listing as any).engineVariant ?? '',
       transmission: (listing as any).transmission ?? '',
       doors:        (listing as any).doors ? String((listing as any).doors) : '',
+      bodyType:     (listing as any).bodyType ?? '',
       description: listing.description ?? '',
+      videoUrl:    listing.videoUrl ?? '',
     });
     setFeatures(listing.features ?? []);
     setPaymentMethods(listing.paymentMethods ?? []);
+    setSellerTags((listing as any).sellerTags ?? []);
     setPhotos((listing.images ?? []).map((url: string) => ({ kind: 'existing' as const, url })));
     setSeeded(true);
   }, [listing, seeded]);
 
   // ── Photo management ────────────────────────────────────────────────────
-  const imageInputRef  = useRef<HTMLInputElement>(null);
-  const dragIndexRef   = useRef<number | null>(null);
-  const touchDragFrom  = useRef<number | null>(null);
-  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const imageInputRef      = useRef<HTMLInputElement>(null);
+  const dragIndexRef       = useRef<number | null>(null);
+  const touchDragFrom      = useRef<number | null>(null);
+  const touchLongPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const descriptionTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const [dragOverIdx,      setDragOverIdx]      = useState<number | null>(null);
+  const [touchDraggingIdx, setTouchDraggingIdx] = useState<number | null>(null);
+  const [touchOverIdx,     setTouchOverIdx]     = useState<number | null>(null);
 
   const uploadMedia = useCallback(async (mf: MediaFile, update: (u: Partial<MediaFile>) => void) => {
     update({ status: 'uploading', progress: 10 });
@@ -461,18 +558,38 @@ export default function EditListingPage() {
   // ── Touch-drag handlers (mobile reordering) ─────────────────────────────
   // touch-action:none on each card lets the browser hand all touch events to JS,
   // so we can track the finger position without fighting passive-listener restrictions.
-  const handleTouchStart = (i: number) => { touchDragFrom.current = i; };
+  const handleTouchStart = (i: number) => {
+    touchDragFrom.current = i;
+    touchLongPressTimer.current = setTimeout(() => {
+      setTouchDraggingIdx(i);
+    }, 300);
+  };
   const handleTouchMove  = (e: React.TouchEvent) => {
+    if (touchDraggingIdx === null) return;
     const touch = e.touches[0];
-    const el    = document.elementFromPoint(touch.clientX, touch.clientY);
-    const cell  = el?.closest('[data-photo-index]') as HTMLElement | null;
-    if (cell?.dataset.photoIndex !== undefined) setDragOverIdx(Number(cell.dataset.photoIndex));
+    const cards = document.querySelectorAll('[data-photo-card]');
+    let found: number | null = null;
+    cards.forEach(el => {
+      const rect = el.getBoundingClientRect();
+      if (touch.clientX >= rect.left && touch.clientX <= rect.right &&
+          touch.clientY >= rect.top  && touch.clientY <= rect.bottom) {
+        const idx = Number((el as HTMLElement).dataset.photoCard);
+        if (!isNaN(idx)) found = idx;
+      }
+    });
+    setTouchOverIdx(found);
   };
   const handleTouchEnd   = () => {
-    if (touchDragFrom.current !== null && dragOverIdx !== null && touchDragFrom.current !== dragOverIdx) {
-      movePhoto(touchDragFrom.current, dragOverIdx);
+    if (touchLongPressTimer.current !== null) {
+      clearTimeout(touchLongPressTimer.current);
+      touchLongPressTimer.current = null;
+    }
+    if (touchDraggingIdx !== null && touchOverIdx !== null && touchDraggingIdx !== touchOverIdx) {
+      movePhoto(touchDraggingIdx, touchOverIdx);
     }
     touchDragFrom.current = null;
+    setTouchDraggingIdx(null);
+    setTouchOverIdx(null);
     setDragOverIdx(null);
   };
 
@@ -525,9 +642,15 @@ export default function EditListingPage() {
           condition:   form.condition as any,
           fuelType:    form.vehicleType !== 'ev' ? form.fuelType as any : null,
           engineSize:  form.vehicleType !== 'ev' ? (form.engineSize || undefined) : null,
+          engineVariant: (form as any).engineVariant || undefined,
           transmission: (form as any).transmission || undefined,
           doors:         (form as any).doors ? parseInt((form as any).doors) : undefined,
+          bodyType:      (form.vehicleType === 'car' || form.vehicleType === 'van') ? ((form as any).bodyType || undefined) : undefined,
           description: form.description,
+          videoUrl:    form.videoUrl || undefined,
+          isNegotiable: form.isNegotiable,
+          isUrgent: (form as any).isUrgent,
+          sellerTags: sellerTags.length > 0 ? sellerTags : [],
           features,
           paymentMethods,
           images: finalImages,
@@ -803,6 +926,7 @@ export default function EditListingPage() {
                   return (
                     <div key={photo.kind === 'existing' ? photo.url : photo.mf.id}
                       data-photo-index={i}
+                      data-photo-card={i}
                       draggable
                       onDragStart={e => handleDragStart(e, i)}
                       onDragOver={e => handleDragOver(e, i)}
@@ -812,10 +936,11 @@ export default function EditListingPage() {
                       onTouchStart={() => handleTouchStart(i)}
                       onTouchMove={handleTouchMove}
                       onTouchEnd={handleTouchEnd}
-                      style={{ touchAction: 'none' }}
+                      style={{ touchAction: touchDraggingIdx !== null ? 'none' : 'manipulation' }}
                       className={`relative aspect-square rounded-xl overflow-hidden bg-muted group border-2 cursor-grab active:cursor-grabbing transition-all
                         ${isMain ? 'border-accent' : 'border-border'}
-                        ${dragOverIdx === i ? 'ring-2 ring-primary ring-offset-1 scale-105' : ''}`}>
+                        ${dragOverIdx === i || touchOverIdx === i ? 'ring-2 ring-blue-400 bg-blue-50' : ''}
+                        ${touchDraggingIdx === i ? 'ring-2 ring-primary shadow-xl scale-105 opacity-80 z-50' : ''}`}>
                       <img src={pUrl} alt="" className="w-full h-full object-cover" />
                       {uploading && (
                         <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-1">
@@ -879,6 +1004,7 @@ export default function EditListingPage() {
                 return (
                   <div key={photo.kind === 'existing' ? photo.url : photo.mf.id}
                     data-photo-index={realIdx}
+                    data-photo-card={realIdx}
                     draggable
                     onDragStart={e => handleDragStart(e, realIdx)}
                     onDragOver={e => handleDragOver(e, realIdx)}
@@ -888,8 +1014,10 @@ export default function EditListingPage() {
                     onTouchStart={() => handleTouchStart(realIdx)}
                     onTouchMove={handleTouchMove}
                     onTouchEnd={handleTouchEnd}
-                    style={{ touchAction: 'none' }}
-                    className={`relative aspect-square rounded-xl overflow-hidden bg-muted group border-2 cursor-grab active:cursor-grabbing border-border ${dragOverIdx === realIdx ? 'ring-2 ring-primary ring-offset-1 scale-105' : ''}`}>
+                    style={{ touchAction: touchDraggingIdx !== null ? 'none' : 'manipulation' }}
+                    className={`relative aspect-square rounded-xl overflow-hidden bg-muted group border-2 cursor-grab active:cursor-grabbing border-border
+                      ${dragOverIdx === realIdx || touchOverIdx === realIdx ? 'ring-2 ring-blue-400 bg-blue-50' : ''}
+                      ${touchDraggingIdx === realIdx ? 'ring-2 ring-primary shadow-xl scale-105 opacity-80 z-50' : ''}`}>
                     <img src={pUrl} alt="" className="w-full h-full object-cover" />
                     {uploading && (
                       <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
@@ -1000,6 +1128,9 @@ export default function EditListingPage() {
                 </Select>
               </Field>
             )}
+            <Field label="Variante moteur (optionnel)">
+              <Input value={(form as any).engineVariant || ''} onChange={e => setForm(f => ({ ...f, engineVariant: e.target.value }))} placeholder="ex: 2.0 TDI, 1.6 VTi, V6 Turbo..." />
+            </Field>
             <Field label="Année" required>
               <Input type="number" min="1900" max={new Date().getFullYear() + 1}
                 value={form.year} onChange={e => setForm(f => ({ ...f, year: e.target.value }))} />
@@ -1032,13 +1163,115 @@ export default function EditListingPage() {
                 </Select>
               </Field>
             )}
+            {(form.vehicleType === 'car' || form.vehicleType === 'van') && (
+              <Field label="Type de carrosserie (optionnel)">
+                <Select value={(form as any).bodyType || ''} onValueChange={v => setForm(f => ({ ...f, bodyType: v }))}>
+                  <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="berline">Berline</SelectItem>
+                    <SelectItem value="suv">SUV/4x4</SelectItem>
+                    <SelectItem value="hatchback">Citadine</SelectItem>
+                    <SelectItem value="break">Break</SelectItem>
+                    <SelectItem value="cabriolet">Cabriolet</SelectItem>
+                    <SelectItem value="coupe">Coupé</SelectItem>
+                    <SelectItem value="monospace">Monospace</SelectItem>
+                    <SelectItem value="pick-up">Pick-up</SelectItem>
+                    <SelectItem value="utilitaire">Utilitaire</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
           </div>
         </SectionCard>
 
+        <SectionCard title="Étiquettes vendeur" subtitle="Mettez en avant les points forts de votre véhicule. Maximum 5 étiquettes.">
+          {(() => {
+            const PRESET_TAGS = ['1er propriétaire', 'Bien entretenu', 'Sans accidents', 'Carnet entretien', 'Contrôle technique OK', 'Climatisation', 'GPS/Navigation', 'Jantes alu', 'Toit ouvrant', 'Garantie', 'Import récent'];
+            const MAX_TAGS = 5;
+            const toggleTag = (tag: string) => {
+              setSellerTags(prev =>
+                prev.includes(tag) ? prev.filter(t => t !== tag) : prev.length < MAX_TAGS ? [...prev, tag] : prev
+              );
+            };
+            const addCustomTag = () => {
+              const trimmed = customTagInput.trim().slice(0, 30);
+              if (!trimmed || sellerTags.includes(trimmed) || sellerTags.length >= MAX_TAGS) return;
+              setSellerTags(prev => [...prev, trimmed]);
+              setCustomTagInput('');
+            };
+            return (
+              <div className="space-y-3">
+                <p className="text-xs text-muted-foreground">{sellerTags.length}/{MAX_TAGS} tags sélectionnés</p>
+                <div className="flex flex-wrap gap-2">
+                  {PRESET_TAGS.map(tag => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => toggleTag(tag)}
+                      disabled={!sellerTags.includes(tag) && sellerTags.length >= MAX_TAGS}
+                      className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-all focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed ${
+                        sellerTags.includes(tag)
+                          ? 'border-accent bg-accent/10 text-accent'
+                          : 'border-border bg-card text-muted-foreground hover:border-accent/40'
+                      }`}
+                    >
+                      {tag}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={customTagInput}
+                    onChange={e => setCustomTagInput(e.target.value.slice(0, 30))}
+                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCustomTag(); } }}
+                    placeholder="Tag personnalisé (max 30 car.)"
+                    className="flex-1 h-9 rounded-md border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
+                    disabled={sellerTags.length >= MAX_TAGS}
+                  />
+                  <button
+                    type="button"
+                    onClick={addCustomTag}
+                    disabled={!customTagInput.trim() || sellerTags.length >= MAX_TAGS}
+                    className="px-3 py-1.5 rounded-md bg-accent text-accent-foreground text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed hover:bg-accent/90 transition-colors"
+                  >
+                    Ajouter
+                  </button>
+                </div>
+                {sellerTags.filter(t => !PRESET_TAGS.includes(t)).length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {sellerTags.filter(t => !PRESET_TAGS.includes(t)).map(tag => (
+                      <span key={tag} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium border border-accent bg-accent/10 text-accent">
+                        {tag}
+                        <button type="button" onClick={() => setSellerTags(prev => prev.filter(t2 => t2 !== tag))} className="ml-0.5 hover:text-accent/70">×</button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </SectionCard>
+
         <SectionCard title="Description">
-          <Textarea rows={4} value={form.description}
-            onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-            placeholder="Équipements, historique, état général, raison de la vente…" />
+          <Field label="Décrivez votre véhicule">
+            <MarkdownToolbar textareaRef={descriptionTextareaRef} setValue={v => setForm(f => ({ ...f, description: v }))} />
+            <Textarea ref={descriptionTextareaRef} rows={4} value={form.description}
+              onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
+              placeholder="Équipements, historique, état général, raison de la vente…" />
+          </Field>
+          <Field label="Lien video (optionnel)">
+            <Input
+              type="url"
+              value={form.videoUrl}
+              onChange={e => setForm(f => ({ ...f, videoUrl: e.target.value }))}
+              placeholder="https://youtube.com/watch?v=..."
+              className={form.videoUrl && !form.videoUrl.startsWith('http') ? 'border-destructive' : ''}
+            />
+            {form.videoUrl && !form.videoUrl.startsWith('http') && (
+              <p className="text-xs text-destructive mt-1">Le lien doit commencer par http</p>
+            )}
+          </Field>
         </SectionCard>
 
         {/* ── Prix ────────────────────────────────────────────────────── */}
@@ -1057,6 +1290,22 @@ export default function EditListingPage() {
                 onChange={e => setForm(f => ({ ...f, originalPrice: e.target.value }))} placeholder="Ex: 8 000 000" />
             </Field>
           </div>
+          <div className="flex items-center gap-2 mt-2">
+            <input
+              type="checkbox"
+              id="negotiable"
+              checked={form.isNegotiable ?? false}
+              onChange={e => setForm(f => ({ ...f, isNegotiable: e.target.checked }))}
+              className="w-4 h-4 rounded border-border"
+            />
+            <label htmlFor="negotiable" className="text-sm text-muted-foreground cursor-pointer">
+              Prix négociable
+            </label>
+          </div>
+          <label className='flex items-center gap-3 cursor-pointer mt-3'>
+            <Switch checked={(form as any).isUrgent ?? false} onCheckedChange={v => setForm(f => ({ ...f, isUrgent: v }))} />
+            <div><p className='font-medium text-sm'>🔴 Vente urgente</p><p className='text-xs text-muted-foreground'>Attire plus d&apos;acheteurs pressés</p></div>
+          </label>
         </SectionCard>
 
         {/* ── Options ─────────────────────────────────────────────────── */}
@@ -1113,6 +1362,92 @@ export default function EditListingPage() {
                 </button>
               );
             })}
+          </div>
+        </SectionCard>
+
+        {/* ── Disponibilités essai ─────────────────────────────────────── */}
+        <SectionCard title="Créneaux d'essai" subtitle="Proposez des créneaux pour les essais routiers. Les acheteurs pourront en réserver un.">
+          <div className="space-y-4">
+            {/* Add slot form */}
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+              <div className="space-y-1.5 sm:col-span-2">
+                <label className="text-xs font-medium text-muted-foreground">Date</label>
+                <Input
+                  type="date"
+                  value={slotDate}
+                  onChange={e => setSlotDate(e.target.value)}
+                  min={new Date().toISOString().split('T')[0]}
+                  className="h-9 text-sm"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">De</label>
+                <Input
+                  type="time"
+                  value={slotFrom}
+                  onChange={e => setSlotFrom(e.target.value)}
+                  className="h-9 text-sm"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">À</label>
+                <Input
+                  type="time"
+                  value={slotTo}
+                  onChange={e => setSlotTo(e.target.value)}
+                  className="h-9 text-sm"
+                />
+              </div>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleAddSlot}
+              disabled={!slotDate || addingSlot}
+              className="flex items-center gap-1.5 bg-accent text-accent-foreground hover:bg-accent/90"
+            >
+              {addingSlot ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+              Ajouter un créneau
+            </Button>
+
+            {/* Existing slots */}
+            {availabilitySlots.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-gray-100">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Créneaux existants</p>
+                <div className="flex flex-col gap-2">
+                  {availabilitySlots.map((slot: any) => {
+                    const d = new Date(slot.availableDate + 'T00:00:00');
+                    const label = d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+                    return (
+                      <div
+                        key={slot.id}
+                        className={`flex items-center justify-between gap-3 px-3 py-2 rounded-lg border text-sm ${
+                          slot.isBooked
+                            ? 'border-green-200 bg-green-50 text-green-800'
+                            : 'border-border bg-muted/30 text-foreground'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <CalendarDays className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
+                          <span className="font-medium capitalize">{label}</span>
+                          <span className="text-muted-foreground">{slot.availableFrom?.slice(0,5)} – {slot.availableTo?.slice(0,5)}</span>
+                          {slot.isBooked && <span className="text-xs font-semibold text-green-700 bg-green-100 px-1.5 py-0.5 rounded-full">Réservé</span>}
+                        </div>
+                        {!slot.isBooked && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSlot(slot.id)}
+                            className="text-muted-foreground hover:text-destructive transition-colors p-1"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </SectionCard>
 

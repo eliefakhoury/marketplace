@@ -5,11 +5,13 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 import { useEffect } from 'react';
 import { AuthProvider } from '@/hooks/useAuth';
+import { ComparisonProvider } from '@/hooks/useComparison';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 import Navbar from '@/components/Navbar';
 import BackBar from '@/components/BackBar';
 import Footer from '@/components/Footer';
 import CookieBanner from '@/components/CookieBanner';
+import CompareBar from '@/components/CompareBar';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import SellPage from '@/pages/SellPage';
@@ -39,6 +41,10 @@ import NotFound from '@/pages/not-found';
 import AuctionSellPage from '@/pages/AuctionSellPage';
 import AuctionDetailPage from '@/pages/AuctionDetailPage';
 import AuctionBrowsePage from '@/pages/AuctionBrowsePage';
+import ComparePage from '@/pages/ComparePage';
+import WantedAdsPage from '@/pages/WantedAdsPage';
+import { lazy, Suspense } from 'react';
+const CarValuePage = lazy(() => import('@/pages/CarValuePage'));
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30000, retry: 1 } },
@@ -57,25 +63,28 @@ function MarketplaceRouter() {
       <Route path="/" component={HomePage} />
       <Route path="/login" component={LoginPage} />
       <Route path="/onboarding" component={() => <ProtectedRoute><OnboardingPage /></ProtectedRoute>} />
-      <Route path="/account" component={() => <ProtectedRoute><AccountPage /></ProtectedRoute>} />
+      <Route path="/account" component={() => <ProtectedRoute><ErrorBoundary><AccountPage /></ErrorBoundary></ProtectedRoute>} />
       <Route path="/listings" component={ListingsPage} />
-      <Route path="/listings/:id" component={ListingDetailPage} />
+      <Route path="/listings/:id" component={() => <ErrorBoundary><ListingDetailPage /></ErrorBoundary>} />
       <Route path="/dealers" component={DealersPage} />
       <Route path="/dealers/:dealerId/annonces/:listingId" component={DealerListingDetailPage} />
       <Route path="/dealers/:id" component={DealerProfilePage} />
       <Route path="/dealer/register" component={() => <ProtectedRoute><DealerRegisterPage /></ProtectedRoute>} />
-      <Route path="/dealer/dashboard" component={() => <ProtectedRoute><DealerDashboardPage /></ProtectedRoute>} />
+      <Route path="/dealer/dashboard" component={() => <ProtectedRoute><ErrorBoundary><DealerDashboardPage /></ErrorBoundary></ProtectedRoute>} />
       <Route path="/dealer/marketplace" component={() => <ProtectedRoute><DealerMarketplacePage /></ProtectedRoute>} />
-      <Route path="/messages" component={() => <ProtectedRoute><MessagesPage /></ProtectedRoute>} />
-      <Route path="/messages/:id" component={() => <ProtectedRoute><MessagesPage /></ProtectedRoute>} />
+      <Route path="/messages" component={() => <ProtectedRoute><ErrorBoundary><MessagesPage /></ErrorBoundary></ProtectedRoute>} />
+      <Route path="/messages/:id" component={() => <ProtectedRoute><ErrorBoundary><MessagesPage /></ErrorBoundary></ProtectedRoute>} />
       <Route path="/sell" component={SellLandingPage} />
-      <Route path="/sell/formulaire" component={() => <ProtectedRoute><SellPage /></ProtectedRoute>} />
+      <Route path="/sell/formulaire" component={() => <ProtectedRoute><ErrorBoundary><SellPage /></ErrorBoundary></ProtectedRoute>} />
       <Route path="/sell/concessionnaire" component={() => <ProtectedRoute><SellToDealerPage /></ProtectedRoute>} />
       <Route path="/sell/modifier/:id" component={() => <ProtectedRoute><EditListingPage /></ProtectedRoute>} />
       <Route path="/sell/boost/:id" component={() => <ProtectedRoute><BoostPage /></ProtectedRoute>} />
       <Route path="/sell/enchere" component={() => <ProtectedRoute><AuctionSellPage /></ProtectedRoute>} />
       <Route path="/encheres" component={AuctionBrowsePage} />
-      <Route path="/encheres/:id" component={AuctionDetailPage} />
+      <Route path="/encheres/:id" component={() => <ErrorBoundary><AuctionDetailPage /></ErrorBoundary>} />
+      <Route path="/compare" component={ComparePage} />
+      <Route path="/cherche" component={WantedAdsPage} />
+      <Route path="/estimateur" component={() => <Suspense fallback={null}><CarValuePage /></Suspense>} />
       <Route path="/profile/:userId" component={UserProfilePage} />
       <Route path="/admin" component={() => <ProtectedRoute requireAdmin><AdminPage /></ProtectedRoute>} />
       <Route path="/inspector" component={() => <ProtectedRoute requireAdmin><InspectorPortalPage /></ProtectedRoute>} />
@@ -93,10 +102,13 @@ function MarketplaceShell() {
         <BackBar />
         <main className="flex-1">
           <ScrollToTop />
-          <MarketplaceRouter />
+          <ErrorBoundary>
+            <MarketplaceRouter />
+          </ErrorBoundary>
         </main>
         <Footer />
       </div>
+      <CompareBar />
       <Toaster />
       <CookieBanner />
     </>
@@ -139,13 +151,15 @@ export default function App() {
     <HelmetProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <WouterRouter base={import.meta.env.BASE_URL}>
-            <TooltipProvider>
-              <ErrorBoundary>
-                <RootRouter />
-              </ErrorBoundary>
-            </TooltipProvider>
-          </WouterRouter>
+          <ComparisonProvider>
+            <WouterRouter base={import.meta.env.BASE_URL}>
+              <TooltipProvider>
+                <ErrorBoundary>
+                  <RootRouter />
+                </ErrorBoundary>
+              </TooltipProvider>
+            </WouterRouter>
+          </ComparisonProvider>
         </AuthProvider>
       </QueryClientProvider>
     </HelmetProvider>

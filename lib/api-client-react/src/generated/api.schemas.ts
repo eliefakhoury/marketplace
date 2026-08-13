@@ -90,6 +90,8 @@ export interface UserUpdate {
   name?: string;
   email?: string;
   avatarUrl?: string;
+  bio?: string | null;
+  contactHours?: string | null;
 }
 
 export type AdminUserUpdateRole = typeof AdminUserUpdateRole[keyof typeof AdminUserUpdateRole];
@@ -251,6 +253,8 @@ export interface Listing {
      */
   storefrontTag?: string | null;
   createdAt: string;
+  /** @nullable */
+  slug?: string | null;
   seller?: ListingSeller;
   /** @nullable */
   dealer?: ListingDealer;
@@ -557,6 +561,8 @@ export interface Dealer {
      */
   branches?: string | null;
   totalListings?: number;
+  /** @nullable */
+  certificationLevel?: string | null;
   createdAt: string;
 }
 
@@ -591,6 +597,11 @@ export interface DealerUpdate {
      * @nullable
      */
   branches?: string | null;
+  /**
+     * JSON-encoded weekly opening hours
+     * @nullable
+     */
+  openingHours?: string | null;
 }
 
 export type MobileMoneyInitiateInputProvider = typeof MobileMoneyInitiateInputProvider[keyof typeof MobileMoneyInitiateInputProvider];

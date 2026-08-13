@@ -31,17 +31,25 @@ export function formatListing(
     managedByAdminId?: number | null;
   };
 
-  // Both seller and dealer return `null` when absent — consistent nullish
-  // value prevents clients from needing to guard against both null and
-  // undefined when checking for the presence of joined relations.
+  // Derive the quick-responder label from the seller's stored average.
+  // "Rapide" when avg response is 2 hours or less — shown as a badge on listing cards.
+  const sellerResponseLabel: 'Rapide' | null =
+    seller?.avgResponseHours != null && seller.avgResponseHours <= 2 ? 'Rapide' : null;
+
   return {
     ...publicListing,
+    sellerVerified: seller ? (seller.identityVerifiedAt != null) : false,
+    sellerResponseLabel,
     seller: seller
       ? {
-          id:        seller.id,
-          name:      seller.name,
-          avatarUrl: seller.avatarUrl,
-          createdAt: seller.createdAt,
+          id:              seller.id,
+          name:            seller.name,
+          avatarUrl:       seller.avatarUrl,
+          bio:             seller.bio ?? null,
+          contactHours:    seller.contactHours ?? null,
+          vacationMode:    seller.vacationMode,
+          vacationMessage: seller.vacationMessage ?? null,
+          createdAt:       seller.createdAt,
         }
       : null,
     dealer: dealer

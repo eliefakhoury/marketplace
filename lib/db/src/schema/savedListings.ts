@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, timestamp, unique, index } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, timestamp, unique, index, text } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
 import { listingsTable } from "./listings";
 
@@ -9,6 +9,7 @@ export const savedListingsTable = pgTable(
     userId:    integer("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
     listingId: integer("listing_id").notNull().references(() => listingsTable.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
+    folder:    text("folder"),
   },
   (t) => [
     unique().on(t.userId, t.listingId),

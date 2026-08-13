@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
+import ReactMarkdown from 'react-markdown';
 import { useParams, useLocation } from 'wouter';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import SeoHead from '@/components/SeoHead';
-import { useGetListing, useIncrementListingView, useStartConversation, useInitiateCall, useGetDealer, useGetListings, useSendMessage, customFetch } from '@workspace/api-client-react';
+import { useGetListing, useIncrementListingView, useStartConversation, useInitiateCall, useGetDealer, useGetListings, useSendMessage, useGetConversations, customFetch } from '@workspace/api-client-react';
 import { useAuth } from '@/hooks/useAuth';
 import PriceDisplay from '@/components/PriceDisplay';
+import { useCurrency } from '@/hooks/useCurrency';
 import VerificationRequiredGate from '@/components/VerificationRequiredGate';
 import BookingModal from '@/components/BookingModal';
-import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Zap, Building2, ExternalLink, CalendarCheck, Flag, X, ChevronDown, ChevronLeft, ChevronRight, Share2, Copy, Check, Eye, Heart, Tag, AlertTriangle, CheckCircle2, ClipboardCheck, XCircle, AlertCircle, Gavel, Clock } from 'lucide-react';
+import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Zap, Building2, ExternalLink, CalendarCheck, Flag, X, ChevronDown, ChevronLeft, ChevronRight, Share2, Copy, Check, Eye, Heart, Tag, AlertTriangle, CheckCircle2, ClipboardCheck, XCircle, AlertCircle, Gavel, Clock, Clock3, Link, Printer, QrCode, Code2, CalendarDays, TrendingDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -15,6 +18,7 @@ import { useToast } from '@/hooks/use-toast';
 // ── Market price comparison hint ─────────────────────────────────────────────
 function MarketPriceHint({ make, model, myPrice, myId }: { make: string; model: string; myPrice: number; myId: number }) {
   const { data } = useGetListings({ make, model, status: 'live', limit: 30 } as any);
+  const { formatPrice } = useCurrency();
   const items: any[] = (data as any)?.items ?? [];
   const prices = items.filter((l: any) => l.id !== myId && Number(l.price) > 0).map((l: any) => Number(l.price));
   if (prices.length < 3) return null;
@@ -25,7 +29,7 @@ function MarketPriceHint({ make, model, myPrice, myId }: { make: string; model: 
   return (
     <p className={`text-xs font-medium mt-0.5 ${below ? 'text-emerald-600' : 'text-amber-600'}`}>
       {below ? `↓ ${Math.abs(diff)}% sous le prix du marché` : `↑ ${diff}% au-dessus du prix du marché`}
-      <span className="text-muted-foreground font-normal ml-1">(moy. {avg.toLocaleString('fr-FR')} FCFA · {prices.length} annonces similaires)</span>
+      <span className="text-muted-foreground font-normal ml-1">(moy. {formatPrice(avg)} · {prices.length} annonces similaires)</span>
     </p>
   );
 }
@@ -38,7 +42,9 @@ function DescriptionBlock({ text }: { text: string }) {
   const shown = long && !expanded ? text.slice(0, DESCRIPTION_LIMIT).trimEnd() + '…' : text;
   return (
     <div>
-      <p className="text-muted-foreground whitespace-pre-wrap leading-relaxed">{shown}</p>
+      <div className="prose prose-sm max-w-none dark:prose-invert text-muted-foreground leading-relaxed">
+        <ReactMarkdown>{shown}</ReactMarkdown>
+      </div>
       {long && (
         <button
           type="button"
@@ -52,17 +58,130 @@ function DescriptionBlock({ text }: { text: string }) {
   );
 }
 
+// ── Price history collapsible ────────────────────────────────────────────────
+function PriceHistorySection({ priceHistory, currentPrice }: { priceHistory: string | null | undefined; currentPrice?: number }) {
+  const [open, setOpen] = useState(false);
+  const { formatPrice } = useCurrency();
+  if (!priceHistory) return null;
+  let entries: { price: number; changedAt: string }[] = [];
+  try { entries = JSON.parse(priceHistory); } catch { return null; }
+  if (!entries.length) return null;
+
+  function fmtDayMonth(iso: string) {
+    const d = new Date(iso);
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    return `${day}/${month}`;
+  }
+
+  // Build chart data: entries are historical prices (oldest first), append current price
+  const sorted = [...entries].sort((a, b) => new Date(a.changedAt).getTime() - new Date(b.changedAt).getTime());
+  const chartData = sorted.map(e => ({
+    price: Number(e.price),
+    label: fmtDayMonth(e.changedAt),
+    dateIso: e.changedAt,
+  }));
+  // Append current price as last point if provided
+  if (currentPrice != null) {
+    chartData.push({ price: currentPrice, label: 'Actuel', dateIso: new Date().toISOString() });
+  }
+
+  const noChange = chartData.length <= 1;
+
+  // Summary text
+  let summaryText: string | null = null;
+  if (!noChange && currentPrice != null) {
+    const oldest = chartData[0].price;
+    if (oldest > 0) {
+      const diff = currentPrice - oldest;
+      const pct = Math.round(Math.abs(diff / oldest) * 100);
+      if (diff < 0) {
+        summaryText = `Prix réduit de ${pct}% depuis la publication`;
+      } else if (diff > 0) {
+        summaryText = `Prix augmenté de ${formatPrice(diff)} depuis la publication`;
+      } else {
+        summaryText = 'Prix inchangé depuis la publication';
+      }
+    }
+  }
+
+  const CustomTooltip = ({ active, payload }: any) => {
+    if (active && payload && payload.length) {
+      const d = payload[0].payload;
+      return (
+        <div className="bg-popover border border-border rounded px-2 py-1 text-xs shadow-md">
+          <p className="font-semibold text-foreground">{formatPrice(d.price)}</p>
+          <p className="text-muted-foreground">{d.label}</p>
+        </div>
+      );
+    }
+    return null;
+  };
+
+  return (
+    <div className="mt-1">
+      <button
+        type="button"
+        onClick={() => setOpen(v => !v)}
+        className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
+      >
+        <ChevronDown className={`w-3 h-3 transition-transform ${open ? 'rotate-180' : ''}`} />
+        Historique des prix ({entries.length})
+      </button>
+      {open && (
+        <div className="mt-2">
+          {noChange ? (
+            <p className="text-xs text-muted-foreground">Aucune variation de prix</p>
+          ) : (
+            <>
+              <ResponsiveContainer width="100%" height={120}>
+                <LineChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 10, fill: 'currentColor' }}
+                    className="text-muted-foreground"
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis hide domain={['auto', 'auto']} />
+                  <Tooltip content={<CustomTooltip />} />
+                  {currentPrice != null && (
+                    <ReferenceLine y={currentPrice} stroke="hsl(var(--accent))" strokeDasharray="3 3" strokeWidth={1} />
+                  )}
+                  <Line
+                    type="monotone"
+                    dataKey="price"
+                    stroke="hsl(var(--accent))"
+                    strokeWidth={2}
+                    dot={{ r: 3, fill: 'hsl(var(--accent))', strokeWidth: 0 }}
+                    activeDot={{ r: 4 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+              {summaryText && (
+                <p className="text-xs text-muted-foreground mt-1">{summaryText}</p>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Other listings from same seller ──────────────────────────────────────────
 function SellerListings({ listing }: { listing: any }) {
   const sellerId = (listing as any).userId;
   const dealerId = (listing as any).dealerId;
+  const dealerSlug = (listing as any).fromDealerSlug ?? (listing as any).dealerSlug;
   const { data } = useGetListings(
     dealerId ? { dealerId, limit: 5 } : { sellerId, limit: 5 },
   );
+  const { formatPrice } = useCurrency();
   const items: any[] = (data?.items ?? []).filter((l: any) => l.id !== listing.id).slice(0, 4);
   if (items.length === 0) return null;
   const seeAllUrl = dealerId
-    ? `/dealers/${dealerId}/storefront`
+    ? `/dealers/${dealerSlug ?? dealerId}/storefront`
     : `/listings?sellerId=${sellerId}`;
   return (
     <div className="mt-10 pt-8 border-t">
@@ -84,7 +203,7 @@ function SellerListings({ listing }: { listing: any }) {
               <div className="p-3">
                 <p className="text-sm font-semibold truncate">{l.title}</p>
                 <p className="text-xs text-muted-foreground">{l.year}{l.mileage ? ` · ${l.mileage.toLocaleString('fr-FR')} km` : ''}</p>
-                <p className="text-sm font-bold text-accent mt-1">{l.price?.toLocaleString('fr-FR')} FCFA</p>
+                <p className="text-sm font-bold text-accent mt-1">{formatPrice(l.price ?? 0)}</p>
               </div>
             </a>
           );
@@ -104,6 +223,7 @@ function SimilarListings({ listing }: { listing: any }) {
     ...(price > 0 ? { minPrice: Math.round(price * 0.75), maxPrice: Math.round(price * 1.25) } : {}),
     limit: 6,
   } as any);
+  const { formatPrice } = useCurrency();
   const items: any[] = (data?.items ?? []).filter((l: any) => l.id !== listing.id).slice(0, 4);
   if (items.length === 0) return null;
   const seeAllUrl = `/listings?make=${encodeURIComponent(listing.make ?? '')}&vehicleType=${encodeURIComponent(listing.vehicleType ?? '')}${listing.location ? `&location=${encodeURIComponent(listing.location)}` : ''}`;
@@ -128,7 +248,7 @@ function SimilarListings({ listing }: { listing: any }) {
               <div className="p-3">
                 <p className="text-sm font-semibold truncate">{l.title}</p>
                 <p className="text-xs text-muted-foreground">{l.year} · {l.mileage?.toLocaleString('fr-FR')} km</p>
-                <p className="text-sm font-bold text-accent mt-1">{l.price?.toLocaleString('fr-FR')} FCFA</p>
+                <p className="text-sm font-bold text-accent mt-1">{formatPrice(l.price ?? 0)}</p>
               </div>
             </a>
           );
@@ -141,36 +261,274 @@ function SimilarListings({ listing }: { listing: any }) {
 // ── Share button ───────────────────────────────────────────────────────────────
 function ShareButton({ title, listingId }: { title: string; listingId: number }) {
   const [copied, setCopied] = useState(false);
-  const url = `${window.location.origin}/listings/${listingId}`;
+  const [qrOpen, setQrOpen] = useState(false);
+  const [embedOpen, setEmbedOpen] = useState(false);
+  const [embedCopied, setEmbedCopied] = useState(false);
+  const { toast } = useToast();
+  const url = window.location.href;
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(`${title} — ${url}`)}`;
+  const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
+  const twitterUrl = `https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}&text=${encodeURIComponent(`${title} - AutoMoto`)}`;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(url).then(() => {
       setCopied(true);
+      toast({ title: 'Lien copié !' });
       setTimeout(() => setCopied(false), 2000);
     });
   };
 
+  const handleNativeShare = () => {
+    navigator.share({
+      title: title,
+      text: 'Voir cette annonce sur AutoMoto',
+      url: window.location.href,
+    }).catch(() => {});
+  };
+
+  const btnCls = "w-9 h-9 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors p-2";
+
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-1.5 flex-wrap">
+      {/* Native Web Share */}
+      {'share' in navigator && (
+        <>
+          <button
+            onClick={handleNativeShare}
+            className="flex items-center gap-1.5 px-3 h-9 rounded-lg border border-border text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors whitespace-nowrap"
+            title="Partager via l'appareil"
+          >
+            🔗 Partager via l&apos;appareil
+          </button>
+          <span className="text-xs text-muted-foreground/50 select-none hidden sm:inline">|</span>
+          <span className="text-xs text-muted-foreground whitespace-nowrap hidden sm:inline">Ou choisir&nbsp;:</span>
+        </>
+      )}
+      {/* Copy link */}
       <button
         onClick={handleCopy}
-        className="w-9 h-9 rounded-xl border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors"
+        className={btnCls}
         title="Copier le lien"
       >
-        {copied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
+        {copied ? <Check className="w-4 h-4 text-green-600" /> : <Link className="w-4 h-4" />}
       </button>
+
+      {/* WhatsApp */}
       <a
         href={whatsappUrl}
         target="_blank"
         rel="noreferrer"
-        className="w-9 h-9 rounded-xl border border-border flex items-center justify-center hover:border-green-600 hover:text-green-600 transition-colors"
+        className={`${btnCls} hover:border-green-600 hover:text-green-600`}
         title="Partager sur WhatsApp"
+        onClick={() => { customFetch(`/api/listings/${listingId}/share`, { method: 'POST' }).catch(() => {}); }}
       >
         <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
           <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
         </svg>
       </a>
+
+      {/* Facebook */}
+      <a
+        href={facebookUrl}
+        target="_blank"
+        rel="noreferrer"
+        className={`${btnCls} hover:border-blue-600 hover:text-blue-600`}
+        title="Partager sur Facebook"
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
+          <path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.41c0-3.025 1.791-4.697 4.533-4.697 1.313 0 2.686.236 2.686.236v2.97h-1.514c-1.491 0-1.956.93-1.956 1.874v2.25h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/>
+        </svg>
+      </a>
+
+      {/* Twitter / X */}
+      <a
+        href={twitterUrl}
+        target="_blank"
+        rel="noreferrer"
+        className={`${btnCls} hover:border-sky-500 hover:text-sky-500`}
+        title="Partager sur X (Twitter)"
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
+          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.402 6.231H2.742l7.736-8.849L1.254 2.25H8.08l4.253 5.622L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/>
+        </svg>
+      </a>
+
+      {/* Print */}
+      <button
+        onClick={() => window.print()}
+        className={btnCls}
+        title="Imprimer l'annonce"
+      >
+        <Printer className="w-4 h-4" />
+      </button>
+
+      {/* QR Code */}
+      <button
+        onClick={() => setQrOpen(true)}
+        className={btnCls}
+        title="QR Code de l'annonce"
+      >
+        <QrCode className="w-4 h-4" />
+      </button>
+
+      {/* Intégrer */}
+      <button
+        onClick={() => setEmbedOpen(true)}
+        className={btnCls}
+        title="Intégrer cette annonce"
+      >
+        <Code2 className="w-4 h-4" />
+      </button>
+
+      {/* QR Dialog */}
+      {qrOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onClick={() => setQrOpen(false)}>
+          <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-xs shadow-xl space-y-4" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-sm">QR Code de l&apos;annonce</h3>
+              <button onClick={() => setQrOpen(false)} className="text-muted-foreground hover:text-foreground">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <img
+              src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`}
+              alt="QR code"
+              className="mx-auto rounded-lg"
+            />
+            <p className="text-xs text-muted-foreground text-center">Scannez ce code pour accéder à cette annonce</p>
+            <a
+              href={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}&format=svg`}
+              download="qr-annonce.svg"
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-lg border border-border text-xs font-medium hover:bg-muted transition-colors"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              Télécharger le QR
+            </a>
+          </div>
+        </div>
+      )}
+
+      {/* Embed Dialog */}
+      {embedOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onClick={() => setEmbedOpen(false)}>
+          <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-sm shadow-xl space-y-4" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-sm flex items-center gap-2">
+                <Code2 className="w-4 h-4" />
+                Code d&apos;intégration
+              </h3>
+              <button onClick={() => setEmbedOpen(false)} className="text-muted-foreground hover:text-foreground">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <textarea
+              readOnly
+              value={`<iframe src="${url}?embed=1" width="400" height="300" frameborder="0" allowfullscreen style="border-radius:12px;"></iframe>`}
+              rows={4}
+              className="w-full border border-border rounded-xl px-3 py-2 text-xs bg-muted font-mono resize-none focus:outline-none"
+            />
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(`<iframe src="${url}?embed=1" width="400" height="300" frameborder="0" allowfullscreen style="border-radius:12px;"></iframe>`).then(() => {
+                  setEmbedCopied(true);
+                  setTimeout(() => setEmbedCopied(false), 2000);
+                });
+              }}
+              className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-lg border border-border text-xs font-medium hover:bg-muted transition-colors"
+            >
+              {embedCopied ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
+              {embedCopied ? 'Copié !' : 'Copier le code'}
+            </button>
+            <p className="text-xs text-muted-foreground text-center">Collez ce code sur votre site web pour afficher cette annonce.</p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Report Listing Modal ──────────────────────────────────────────────────────
+function ReportModal({ listingId, onClose, toast }: { listingId: number; onClose: () => void; toast: any }) {
+  const [reason, setReason] = useState('');
+  const [details, setDetails] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async () => {
+    if (!reason) return;
+    setSubmitting(true);
+    try {
+      await customFetch(`/api/listings/${listingId}/report`, {
+        method: 'POST',
+        body: JSON.stringify({ reason, details }),
+      });
+      toast({ title: 'Signalement envoyé. Merci.' });
+      onClose();
+    } catch {
+      toast({ title: 'Erreur lors de l\'envoi.', variant: 'destructive' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+      <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-md shadow-xl space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="font-semibold flex items-center gap-2">
+            <Flag className="w-4 h-4 text-destructive" />
+            Signaler cette annonce
+          </h3>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <div className="space-y-2">
+          <label className="text-sm font-medium">Motif du signalement</label>
+          <select
+            value={reason}
+            onChange={e => setReason(e.target.value)}
+            className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent"
+          >
+            <option value="">-- Sélectionner un motif --</option>
+            <option value="stolen_vehicle">🚨 Véhicule volé / suspendu</option>
+            <option value="Prix anormalement bas">Prix anormalement bas</option>
+            <option value="Photos volées ou fausses">Photos volées ou fausses</option>
+            <option value="Vendeur frauduleux">Vendeur frauduleux</option>
+            <option value="Véhicule déjà vendu">Véhicule déjà vendu</option>
+            <option value="Contenu inapproprié">Contenu inapproprié</option>
+            <option value="Autre">Autre</option>
+          </select>
+        </div>
+        {reason === 'stolen_vehicle' && (
+          <div className='bg-red-50 border border-red-200 rounded p-3 text-sm text-red-700'>
+            Si vous avez des informations sur ce véhicule, incluez le numéro de plaque, le numéro de châssis (VIN) ou tout autre détail utile dans les détails ci-dessous.
+          </div>
+        )}
+        <div className="space-y-2">
+          <label className="text-sm font-medium text-muted-foreground">Détails (facultatif)</label>
+          <textarea
+            value={details}
+            onChange={e => setDetails(e.target.value)}
+            rows={3}
+            placeholder="Précisez votre signalement…"
+            className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent resize-none"
+          />
+        </div>
+        <div className="flex gap-3 pt-1">
+          <Button variant="outline" className="flex-1" onClick={onClose}>
+            Annuler
+          </Button>
+          <Button
+            className="flex-1 bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+            disabled={!reason || submitting}
+            onClick={handleSubmit}
+          >
+            {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Envoyer le signalement'}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -181,6 +539,7 @@ function LoanCalculator({ price }: { price: number }) {
   const [apport, setApport] = React.useState(20);
   const [duree, setDuree] = React.useState(36);
   const [taux, setTaux] = React.useState(12);
+  const { formatPrice } = useCurrency();
 
   const principal = price * (1 - apport / 100);
   const r = taux / 100 / 12;
@@ -188,8 +547,6 @@ function LoanCalculator({ price }: { price: number }) {
   const mensualite = r === 0 ? principal / n : (principal * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
   const coutTotal = mensualite * n;
   const apportXof = price * apport / 100;
-
-  const fmt = (v: number) => Math.round(v).toLocaleString('fr-FR');
 
   return (
     <div className="mt-8 pt-6 border-t">
@@ -210,7 +567,7 @@ function LoanCalculator({ price }: { price: number }) {
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Apport initial ({apport}%)</label>
               <input type="range" min={0} max={50} step={5} value={apport} onChange={e => setApport(Number(e.target.value))}
                 className="w-full accent-primary" />
-              <p className="text-xs text-muted-foreground text-right">{fmt(apportXof)} FCFA</p>
+              <p className="text-xs text-muted-foreground text-right">{formatPrice(Math.round(apportXof))}</p>
             </div>
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Durée : {duree} mois</label>
@@ -228,15 +585,15 @@ function LoanCalculator({ price }: { price: number }) {
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-border">
             <div className="bg-background rounded-lg p-3 border border-border">
               <p className="text-xs text-muted-foreground mb-0.5">Mensualité estimée</p>
-              <p className="text-xl font-bold text-primary">{fmt(mensualite)} <span className="text-xs font-normal">FCFA</span></p>
+              <p className="text-xl font-bold text-primary">{formatPrice(Math.round(mensualite))}</p>
             </div>
             <div className="bg-background rounded-lg p-3 border border-border">
               <p className="text-xs text-muted-foreground mb-0.5">Montant financé</p>
-              <p className="text-base font-semibold">{fmt(principal)} <span className="text-xs font-normal">FCFA</span></p>
+              <p className="text-base font-semibold">{formatPrice(Math.round(principal))}</p>
             </div>
             <div className="bg-background rounded-lg p-3 border border-border col-span-2 sm:col-span-1">
               <p className="text-xs text-muted-foreground mb-0.5">Coût total du crédit</p>
-              <p className="text-base font-semibold">{fmt(coutTotal)} <span className="text-xs font-normal">FCFA</span></p>
+              <p className="text-base font-semibold">{formatPrice(Math.round(coutTotal))}</p>
             </div>
           </div>
 
@@ -253,8 +610,11 @@ export default function ListingDetailPage() {
   const [, setLocation] = useLocation();
   const { user, isAuthenticated } = useAuth();
   const { toast } = useToast();
+  const { formatPrice } = useCurrency();
   const qc = useQueryClient();
-  const { data: listing, isLoading } = useGetListing(Number(id));
+  // id may be a numeric string or a slug — pass as-is; API handles both
+  const listingIdOrSlug: string | number = id && /^\d+$/.test(id) ? Number(id) : (id ?? '');
+  const { data: listing, isLoading } = useGetListing(listingIdOrSlug);
   const incrementView = useIncrementListingView();
   const startConversation = useStartConversation();
   const sendMsgMutation = useSendMessage();
@@ -265,17 +625,57 @@ export default function ListingDetailPage() {
   const [showVerifGate, setShowVerifGate] = useState(false);
   const [showBooking, setShowBooking] = useState(false);
   const [showReport, setShowReport] = useState(false);
-  const [reportReason, setReportReason] = useState('');
-  const [reporting, setReporting] = useState(false);
   const [showOffer, setShowOffer] = useState(false);
   const [offerPrice, setOfferPrice] = useState('');
   const [offerSending, setOfferSending] = useState(false);
-  const [reported, setReported] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [savingListing, setSavingListing] = useState(false);
+  const [showRatingDialog, setShowRatingDialog] = useState(false);
+  const [ratingValue, setRatingValue] = useState(0);
+  const [ratingHover, setRatingHover] = useState(0);
+  const [ratingComment, setRatingComment] = useState('');
+  const [ratingSending, setRatingSending] = useState(false);
+  const [inspectOpen, setInspectOpen] = useState(false);
+  const [inspectSending, setInspectSending] = useState(false);
+  const [revealedPhone, setRevealedPhone] = useState<string | null>(null);
+  const [revealing, setRevealing] = useState(false);
   const dealerId = (listing as any)?.dealerId as number | undefined;
   const { data: dealer } = useGetDealer(dealerId!, { query: { enabled: !!dealerId } } as any);
   const isDealer = !!dealerId;
+  const { data: conversations = [] } = useGetConversations({ query: { enabled: isAuthenticated } } as any);
+  const existingConversation = (conversations as any[]).find((c: any) => {
+    const lid = (listing as any)?.id ?? (id && /^\d+$/.test(id) ? Number(id) : null);
+    return lid != null && (c.listingId === lid || c.listing?.id === lid);
+  });
+
+  // Seller ratings (private sellers only)
+  const sellerId = !isDealer ? (listing as any)?.userId as number | undefined : undefined;
+  const { data: sellerRatingsData, refetch: refetchSellerRatings } = useQuery<any>({
+    queryKey: ['seller-ratings', sellerId],
+    queryFn: () => customFetch<any>(`/api/users/${sellerId}/ratings`),
+    enabled: !!sellerId,
+    staleTime: 60_000,
+  });
+
+  // Seller response time (private sellers only, not shown to owner)
+  const { data: rtData } = useQuery<{ avgMinutes: number | null; label: 'Rapide' | 'Normal' | 'Lent' | null }>({
+    queryKey: ['responseTime', sellerId],
+    queryFn: () => fetch(`/api/users/${sellerId}/response-time`).then(r => r.json()),
+    enabled: !!sellerId && sellerId !== user?.id,
+    staleTime: 300_000,
+  });
+
+  // Seller trust score (private sellers only)
+  const { data: sellerProfile } = useQuery<{
+    trustScore: number;
+    trustLabel: 'Expert' | 'Fiable' | 'Bon' | 'Nouveau';
+    trustBreakdown: Record<string, any>;
+  }>({
+    queryKey: ['seller-profile', sellerId],
+    queryFn: () => fetch(`/api/users/${sellerId}`).then(r => r.json()),
+    enabled: !!sellerId,
+    staleTime: 300_000,
+  });
 
   // Load saved state
   useEffect(() => {
@@ -293,6 +693,44 @@ export default function ListingDetailPage() {
     retry: false,
     staleTime: 30_000,
   });
+
+  // ── Availability slots ────────────────────────────────────────────────────
+  const { data: availabilitySlots = [], refetch: refetchAvailability } = useQuery<any[]>({
+    queryKey: ['availability-slots', listing?.id],
+    queryFn: () => customFetch<any[]>(`/api/listings/${listing!.id}/availability`),
+    enabled: !!listing?.id,
+    staleTime: 30_000,
+  });
+  const [bookingSlotId, setBookingSlotId] = useState<number | null>(null);
+  const [bookingSlot, setBookingSlot] = useState<any | null>(null);
+  const [bookingConfirmed, setBookingConfirmed] = useState<number | null>(null); // slotId just booked
+  const [bookingPending, setBookingPending] = useState(false);
+
+  const handleBookSlot = async (slot: any) => {
+    if (!isAuthenticated) { setLocation('/login'); return; }
+    setBookingSlotId(slot.id);
+    setBookingSlot(slot);
+  };
+
+  const confirmBookSlot = async () => {
+    if (!bookingSlotId) return;
+    setBookingPending(true);
+    try {
+      await customFetch(`/api/listings/${listing!.id}/availability/${bookingSlotId}/book`, { method: 'POST' });
+      setBookingConfirmed(bookingSlotId);
+      setBookingSlotId(null);
+      setBookingSlot(null);
+      await refetchAvailability();
+      toast({ title: 'Créneau réservé !', description: 'Le vendeur a été notifié.' });
+    } catch (e: any) {
+      const msg = await e?.response?.json?.().catch(() => null);
+      toast({ title: msg?.error ?? 'Erreur lors de la réservation', variant: 'destructive' });
+    } finally {
+      setBookingPending(false);
+    }
+  };
+
+  const availableUnbooked = (availabilitySlots as any[]).filter(s => !s.isBooked);
 
   const handleToggleSave = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
@@ -316,6 +754,9 @@ export default function ListingDetailPage() {
     }
   };
 
+  // Declare images early so the lightbox useEffect can reference it safely
+  const images = listing?.images?.length ? listing.images : ['https://placehold.co/800x600/eeeeee/aaaaaa?text=Pas+d%27image'];
+
   useEffect(() => {
     if (!lightboxOpen) return;
     const prev = document.body.style.overflow;
@@ -333,18 +774,46 @@ export default function ListingDetailPage() {
     if (!id || !listing) return;
     // Skip view increment if the viewer is the listing owner
     const isOwner = isAuthenticated && user?.id === (listing as any).userId;
+    const resolvedId: number = (listing as any).id ?? Number(id);
     if (!isOwner) {
-      incrementView.mutate({ listingId: Number(id) });
+      incrementView.mutate({ listingId: resolvedId });
     }
     // Track recently viewed (always, even for owners)
     try {
       const key = 'recently_viewed_listings';
-      const numId = Number(id);
+      const numId = resolvedId;
       const prev: number[] = JSON.parse(localStorage.getItem(key) ?? '[]');
       const next = [numId, ...prev.filter(x => x !== numId)].slice(0, 8);
       localStorage.setItem(key, JSON.stringify(next));
     } catch {}
   }, [id, listing?.id]);
+
+  const handleSubmitRating = async () => {
+    if (!ratingValue || ratingValue < 1 || ratingValue > 5) return;
+    if (!sellerId) return;
+    setRatingSending(true);
+    try {
+      await customFetch('/api/seller-ratings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sellerId,
+          listingId: listing?.id ?? null,
+          rating: ratingValue,
+          comment: ratingComment.trim() || null,
+        }),
+      });
+      toast({ title: '⭐ Note envoyée !', description: 'Merci pour votre avis.' });
+      setShowRatingDialog(false);
+      setRatingValue(0);
+      setRatingComment('');
+      refetchSellerRatings();
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible d\'envoyer la note.', variant: 'destructive' });
+    } finally {
+      setRatingSending(false);
+    }
+  };
 
   if (isLoading) return (
     <div className="p-8 text-center">
@@ -353,7 +822,6 @@ export default function ListingDetailPage() {
   );
   if (!listing) return <div className="p-8 text-center text-destructive">Annonce introuvable</div>;
 
-  const images = listing.images?.length ? listing.images : ['https://placehold.co/800x600/eeeeee/aaaaaa?text=Pas+d%27image'];
   const isOwner = isAuthenticated && user?.id === listing.userId;
 
   if (isAuthenticated && !isOwner && (!user?.identityVerifiedAt || showVerifGate)) {
@@ -381,7 +849,7 @@ export default function ListingDetailPage() {
     const price = parseInt(offerPrice.replace(/[^0-9]/g, ''));
     if (!price || price <= 0) { toast({ title: 'Prix invalide', description: 'Entrez un montant valide.', variant: 'destructive' }); return; }
     const minAcceptable = listing.price ? Math.floor(listing.price * 0.5) : 0;
-    if (minAcceptable > 0 && price < minAcceptable) { toast({ title: 'Offre trop basse', description: `L'offre minimum acceptée est de ${minAcceptable.toLocaleString('fr-FR')} FCFA (50% du prix).`, variant: 'destructive' }); return; }
+    if (minAcceptable > 0 && price < minAcceptable) { toast({ title: 'Offre trop basse', description: `L'offre minimum acceptée est de ${formatPrice(minAcceptable)} (50% du prix).`, variant: 'destructive' }); return; }
     setOfferSending(true);
     try {
       const conv = await startConversation.mutateAsync({ data: { listingId: listing.id } });
@@ -508,8 +976,8 @@ export default function ListingDetailPage() {
               </p>
               <p className="text-xs text-amber-700">
                 {listingAuction.currentBidAmount
-                  ? `Meilleure offre : ${Number(listingAuction.currentBidAmount).toLocaleString('fr-CI')} FCFA`
-                  : `Départ : ${Number(listingAuction.startPrice).toLocaleString('fr-CI')} FCFA`}
+                  ? `Meilleure offre : ${formatPrice(Number(listingAuction.currentBidAmount))}`
+                  : `Départ : ${formatPrice(Number(listingAuction.startPrice))}`}
                 {' · '}
                 {listingAuction.bidCount ?? 0} offre{(listingAuction.bidCount ?? 0) !== 1 ? 's' : ''}
               </p>
@@ -585,6 +1053,37 @@ export default function ListingDetailPage() {
             )}
           </div>
 
+          {(listing as any).videoUrl && (() => {
+            const rawUrl: string = (listing as any).videoUrl;
+            const ytMatch = rawUrl.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+            const embedUrl = ytMatch
+              ? `https://www.youtube.com/embed/${ytMatch[1]}`
+              : null;
+            return (
+              <div className="bg-card rounded-2xl p-4 sm:p-6 border shadow-sm">
+                <h2 className="text-xl font-bold mb-3">Vidéo de présentation</h2>
+                {embedUrl ? (
+                  <iframe
+                    src={embedUrl}
+                    className="w-full rounded-xl aspect-video border"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    title="Vidéo de présentation"
+                  />
+                ) : (
+                  <a
+                    href={rawUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 bg-primary text-primary-foreground rounded-lg px-4 py-2 text-sm font-medium hover:bg-primary/90 transition-colors"
+                  >
+                    Voir la vidéo →
+                  </a>
+                )}
+              </div>
+            );
+          })()}
+
           {listing.description && (
             <div className="bg-card rounded-2xl p-4 sm:p-6 border shadow-sm">
               <h2 className="text-2xl font-bold mb-4">Description</h2>
@@ -645,6 +1144,21 @@ export default function ListingDetailPage() {
             );
           })()}
           <div className="bg-card rounded-2xl p-4 sm:p-6 border shadow-sm lg:sticky lg:top-24">
+            {/* Views social proof badge — only for non-owners */}
+            {!isOwner && (() => {
+              const views = (listing as any).views ?? 0;
+              if (views >= 50) return (
+                <div className="mb-3 flex items-center gap-1.5 text-xs font-medium text-orange-700 bg-orange-50 border border-orange-200 rounded-lg px-3 py-1.5">
+                  🔥 Annonce très consultée · {views} vues
+                </div>
+              );
+              if (views >= 10) return (
+                <div className="mb-3 flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/50 border border-border/50 rounded-lg px-3 py-1.5">
+                  <Eye className="w-3 h-3" /> {views} personnes ont consulté cette annonce
+                </div>
+              );
+              return null;
+            })()}
             <div className="mb-4">
               <div className="flex flex-wrap items-center gap-2 mb-2">
                 <Badge className="capitalize" variant={listing.condition === 'new' ? 'default' : listing.condition === 'damaged' ? 'destructive' : 'secondary'}>
@@ -677,25 +1191,83 @@ export default function ListingDetailPage() {
                     En vedette
                   </Badge>
                 )}
+                {(listing as any).listingType === 'rental' && (
+                  <Badge className="bg-indigo-600 text-white border-0">🔑 Location</Badge>
+                )}
+                {(listing as any).listingType === 'both' && (
+                  <Badge className="bg-violet-600 text-white border-0">🔄 Vente ou location</Badge>
+                )}
               </div>
+              {(listing as any).isUrgent && (
+                <div className="w-full mb-3 bg-red-50 border border-red-200 rounded-lg px-4 py-2.5 flex items-start gap-2 text-red-700 text-sm">
+                  <span>🔴</span>
+                  <span>Ce vendeur souhaite conclure rapidement. N&apos;hésitez pas à contacter dès maintenant&nbsp;!</span>
+                </div>
+              )}
               <div className="flex items-start justify-between gap-2 mb-2">
                 <h1 className="text-2xl font-bold leading-tight flex-1">{listing.title}</h1>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {!isOwner && (
-                    <button
-                      onClick={handleToggleSave}
-                      disabled={savingListing}
-                      title={isSaved ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-                      className="p-2 rounded-full hover:bg-muted transition-colors"
-                    >
-                      <Heart className={`w-5 h-5 ${isSaved ? 'fill-red-500 text-red-500' : 'text-muted-foreground'}`} />
-                    </button>
-                  )}
-                  <ShareButton title={listing.title} listingId={listing.id} />
+                <div className="flex flex-col items-end gap-0.5 shrink-0">
+                  <div className="flex items-center gap-1.5">
+                    {!isOwner && (
+                      <button
+                        onClick={handleToggleSave}
+                        disabled={savingListing}
+                        title={isSaved ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                        className="p-2 rounded-full hover:bg-muted transition-colors"
+                      >
+                        <Heart className={`w-5 h-5 ${isSaved ? 'fill-red-500 text-red-500' : 'text-muted-foreground'}`} />
+                      </button>
+                    )}
+                    <ShareButton title={listing.title} listingId={listing.id} />
+                  </div>
+                  {!isOwner && (() => {
+                    const savedCount = (listing as any).savedCount ?? 0;
+                    if (savedCount >= 10) return (
+                      <p className="text-[10px] text-amber-600 font-medium text-right">Populaire · {savedCount} sauvegardes</p>
+                    );
+                    if (savedCount >= 5) return (
+                      <p className="text-[10px] text-muted-foreground text-right">⭐ {savedCount} personnes ont sauvegardé</p>
+                    );
+                    return null;
+                  })()}
                 </div>
               </div>
+              {/* Seller tags row */}
+              {(listing as any).sellerTags?.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-2 mb-1">
+                  {((listing as any).sellerTags as string[]).map((tag: string) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              )}
               {isAuthenticated
-                ? <PriceDisplay price={listing.price} originalPrice={listing.originalPrice} className="text-3xl" />
+                ? (
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {(listing as any).listingType !== 'rental' && (
+                        <PriceDisplay price={listing.price} originalPrice={listing.originalPrice} className="text-3xl" />
+                      )}
+                      {(listing as any).isNegotiable && (listing as any).listingType !== 'rental' && (
+                        <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5">
+                          Prix négociable
+                        </span>
+                      )}
+                    </div>
+                    {((listing as any).listingType === 'rental' || (listing as any).listingType === 'both') && (listing as any).dailyRate && (
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-3xl font-bold text-indigo-600">
+                          {Number((listing as any).dailyRate).toLocaleString('fr-FR')} FCFA
+                        </span>
+                        <span className="text-base text-muted-foreground font-normal">/ jour</span>
+                      </div>
+                    )}
+                  </div>
+                )
                 : (
                   <div className="flex items-center gap-2 text-muted-foreground mt-1">
                     <Lock className="w-4 h-4" />
@@ -707,13 +1279,30 @@ export default function ListingDetailPage() {
               {isAuthenticated && (listing as any).minPrice && Number((listing as any).minPrice) > 0 && Number((listing as any).minPrice) < Number(listing.price) && (
                 <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
                   <Tag className="w-3 h-3 text-emerald-500" />
-                  Prix négociable — offre à partir de <span className="font-semibold text-foreground ml-0.5">{Number((listing as any).minPrice).toLocaleString('fr-FR')} FCFA</span>
+                  Prix négociable — offre à partir de <span className="font-semibold text-foreground ml-0.5">{formatPrice(Number((listing as any).minPrice))}</span>
                 </p>
               )}
               {/* Market price indicator */}
               {isAuthenticated && listing.price && Number(listing.price) > 0 && listing.make && listing.model && (
                 <MarketPriceHint make={listing.make} model={listing.model} myPrice={Number(listing.price)} myId={listing.id} />
               )}
+              {/* Deal badge callout */}
+              {(listing as any).dealBadge && (() => {
+                const badge = (listing as any).dealBadge as string;
+                const isTres = badge === 'tres_bonne_affaire';
+                return (
+                  <div className="mt-2 flex items-start gap-2 rounded-lg border border-green-300 bg-green-50 px-3 py-2">
+                    <TrendingDown className="w-4 h-4 text-green-600 mt-0.5 shrink-0" />
+                    <p className="text-xs font-medium text-green-800">
+                      {isTres
+                        ? '⚡ Ce prix est plus de 30% en dessous de la moyenne du marché pour ce modèle'
+                        : '🔥 Ce prix est plus de 15% en dessous de la moyenne du marché pour ce modèle'}
+                    </p>
+                  </div>
+                );
+              })()}
+              {/* Price history */}
+              {isAuthenticated && <PriceHistorySection priceHistory={(listing as any).priceHistory} currentPrice={listing.price ? Number(listing.price) : undefined} />}
             </div>
 
             {/* Relative date + views for non-owners */}
@@ -809,14 +1398,17 @@ export default function ListingDetailPage() {
                 <div>
                   <div className="text-muted-foreground text-xs">Lieu</div>
                   {listing.location ? (
-                    <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(listing.location)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-medium hover:underline text-primary"
-                    >
-                      {listing.location}
-                    </a>
+                    <>
+                      <div className="font-medium">{listing.location}</div>
+                      <a
+                        href={'https://maps.google.com/?q=' + encodeURIComponent(listing.location + ', Côte d\'Ivoire')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-primary hover:underline flex items-center gap-1 mt-1"
+                      >
+                        <MapPin className="w-3 h-3" /> Voir sur la carte
+                      </a>
+                    </>
                   ) : (
                     <div className="font-medium">Non précisé</div>
                   )}
@@ -991,17 +1583,39 @@ export default function ListingDetailPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                <Button
-                  className="w-full h-12 text-base bg-primary text-primary-foreground hover:bg-primary/90"
-                  onClick={handleContact}
-                  disabled={startConversation.isPending}
-                >
-                  {startConversation.isPending
-                    ? <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    : <MessageCircle className="w-4 h-4 mr-2" />
-                  }
-                  {isDealer ? 'Contacter la concession' : 'Envoyer un message'}
-                </Button>
+                {/* Vacation mode banner */}
+                {!isDealer && !isOwner && (listing as any).seller?.vacationMode && (
+                  <div className="bg-amber-50 border border-amber-200 rounded p-3 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                    <div className="text-sm text-amber-800">
+                      <span className="font-medium">Ce vendeur est en vacances et répond peu.</span>
+                      {(listing as any).seller?.vacationMessage && (
+                        <p className="mt-0.5 text-amber-700">{(listing as any).seller.vacationMessage}</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {isAuthenticated && existingConversation ? (
+                  <Button
+                    className="w-full h-12 text-base bg-primary text-primary-foreground hover:bg-primary/90"
+                    onClick={() => setLocation(`/messages/${existingConversation.id}`)}
+                  >
+                    <MessageCircle className="w-4 h-4 mr-2" />
+                    Voir la conversation
+                  </Button>
+                ) : (
+                  <Button
+                    className="w-full h-12 text-base bg-primary text-primary-foreground hover:bg-primary/90"
+                    onClick={handleContact}
+                    disabled={startConversation.isPending}
+                  >
+                    {startConversation.isPending
+                      ? <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      : <MessageCircle className="w-4 h-4 mr-2" />
+                    }
+                    {isDealer ? 'Contacter la concession' : 'Envoyer un message'}
+                  </Button>
+                )}
                 {listing.condition !== 'new' && (
                   <Button
                     variant="outline"
@@ -1020,18 +1634,87 @@ export default function ListingDetailPage() {
                   <CalendarCheck className="w-4 h-4 mr-2" />
                   Prendre un rendez-vous
                 </Button>
-                <Button
-                  variant="ghost"
-                  className="w-full h-10 text-sm text-muted-foreground"
-                  onClick={handleCall}
-                  disabled={callingConvId !== null}
-                >
-                  {callingConvId !== null
-                    ? <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    : <Phone className="w-4 h-4 mr-2" />
-                  }
-                  Appel masqué
-                </Button>
+
+                {/* ── Test-drive availability slots ─────────────────────── */}
+                {!isOwner && availableUnbooked.length > 0 && (
+                  <div className="border border-border rounded-xl p-3 space-y-2">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+                      <CalendarDays className="w-3.5 h-3.5" />
+                      Essai disponible
+                    </p>
+                    <div className="flex flex-col gap-1.5">
+                      {availableUnbooked.slice(0, 5).map((slot: any) => {
+                        const d = new Date(slot.availableDate + 'T00:00:00');
+                        const label = d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+                        const isJustBooked = bookingConfirmed === slot.id;
+                        return (
+                          <button
+                            key={slot.id}
+                            type="button"
+                            onClick={() => !isJustBooked && handleBookSlot(slot)}
+                            disabled={isJustBooked}
+                            className={`flex items-center justify-between w-full px-3 py-2 rounded-lg border text-sm font-medium transition-all ${
+                              isJustBooked
+                                ? 'border-green-300 bg-green-50 text-green-700 cursor-default'
+                                : 'border-accent/30 bg-accent/5 text-accent hover:bg-accent/10'
+                            }`}
+                          >
+                            <span className="capitalize">{label} · {slot.availableFrom?.slice(0,5)}–{slot.availableTo?.slice(0,5)}</span>
+                            {isJustBooked ? <Check className="w-3.5 h-3.5 text-green-600" /> : <CalendarDays className="w-3.5 h-3.5" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {listing.status === 'live' && (
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => setInspectOpen(true)}
+                  >
+                    <ClipboardCheck className="w-4 h-4 mr-2" />
+                    Demander une inspection
+                  </Button>
+                )}
+                {isAuthenticated && !isOwner && (
+                  revealedPhone ? (
+                    <a
+                      href={`tel:${revealedPhone.replace(/\s/g, '')}`}
+                      className="flex w-full h-10 items-center justify-center gap-2 rounded-md border border-border text-sm font-medium text-foreground bg-background hover:bg-muted transition-colors"
+                    >
+                      <Phone className="w-4 h-4 text-accent" />
+                      {revealedPhone}
+                    </a>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      disabled={revealing}
+                      onClick={async () => {
+                        setRevealing(true);
+                        try {
+                          const data = await customFetch<{ phone: string }>(`/api/listings/${listing.id}/contact-phone`);
+                          setRevealedPhone(data.phone);
+                        } catch {
+                          toast({ title: 'Erreur', description: 'Impossible de récupérer le numéro.', variant: 'destructive' });
+                        } finally {
+                          setRevealing(false);
+                        }
+                      }}
+                    >
+                      {revealing
+                        ? <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        : <Phone className="w-4 h-4 mr-2" />
+                      }
+                      Afficher le numéro
+                      {!revealing && (
+                        <span className="ml-2 text-muted-foreground font-normal tracking-widest">07 •• •• •• ••</span>
+                      )}
+                    </Button>
+                  )
+                )}
                 {isDealer && (dealer as any)?.phone && (
                   <a
                     href={`https://wa.me/${String((dealer as any).phone).replace(/[^0-9]/g, '')}?text=${encodeURIComponent('Bonjour, je suis intéressé par l\'annonce "' + listing.title + '" sur AutoMoto.')}`}
@@ -1050,7 +1733,7 @@ export default function ListingDetailPage() {
             {isDealer && dealer && (
               <div
                 className="mt-4 pt-4 border-t flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity"
-                onClick={() => setLocation(`/dealers/${dealerId}`)}
+                onClick={() => setLocation(`/dealers/${(dealer as any)?.slug ?? dealerId}`)}
               >
                 <div className="w-10 h-10 rounded-xl bg-primary overflow-hidden flex-shrink-0 flex items-center justify-center text-primary-foreground font-bold text-sm">
                   {(dealer as any).logoUrl
@@ -1074,6 +1757,15 @@ export default function ListingDetailPage() {
                       Taux de réponse : <span className="font-medium text-foreground">{(dealer as any).responseRate}%</span>
                     </p>
                   )}
+                  {(() => {
+                    const hrs = (dealer as any)?.avgResponseHours ?? (listing as any)?.sellerAvgResponseHours;
+                    if (!hrs || hrs <= 0) return null;
+                    const label = hrs <= 1 ? "Répond généralement en moins d'une heure"
+                      : hrs <= 4 ? 'Répond généralement en quelques heures'
+                      : hrs <= 24 ? 'Répond généralement sous 24h'
+                      : `Répond généralement en ${Math.round(hrs / 24)} jour${Math.round(hrs / 24) > 1 ? 's' : ''}`;
+                    return <p className="text-xs text-muted-foreground mt-0.5">{label}</p>;
+                  })()}
                   {(dealer as any).address && (
                     <p className="text-xs text-muted-foreground truncate">
                       <MapPin className="w-2.5 h-2.5 inline mr-0.5" />{(dealer as any).address}
@@ -1088,7 +1780,7 @@ export default function ListingDetailPage() {
             {isAuthenticated && !isOwner && isDealer && dealerId && (
               <div className="mt-2">
                 <button
-                  onClick={() => setLocation(`/dealers/${dealerId}?tab=vehicules`)}
+                  onClick={() => setLocation(`/dealers/${(dealer as any)?.slug ?? dealerId}?tab=vehicules`)}
                   className="text-xs text-muted-foreground hover:text-foreground transition-colors underline underline-offset-2"
                 >
                   Voir toutes les annonces du concessionnaire
@@ -1112,11 +1804,7 @@ export default function ListingDetailPage() {
             {isAuthenticated && !isOwner && (
               <div className="mt-2 text-center">
                 <button
-                  onClick={() => {
-                    const sub = encodeURIComponent(`Signalement annonce #${listing.id}`);
-                    const bod = encodeURIComponent(`Bonjour,\nJe souhaite signaler l\'annonce "${listing.title}" (ID: ${listing.id}) pour le motif suivant :\n\n`);
-                    window.open(`mailto:contact@automoto.ci?subject=${sub}&body=${bod}`, '_blank');
-                  }}
+                  onClick={() => setShowReport(true)}
                   className="text-[11px] text-muted-foreground hover:text-destructive transition-colors flex items-center justify-center gap-1 mx-auto"
                 >
                   <Flag className="w-3 h-3" />
@@ -1149,7 +1837,75 @@ export default function ListingDetailPage() {
                   <p className="text-xs text-muted-foreground">
                     Membre depuis {new Date(listing.seller.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
                   </p>
+                  {(listing.seller as any)?.bio && <p className="text-sm text-muted-foreground italic mt-1">{(listing.seller as any).bio}</p>}
+                  {(listing.seller as any)?.contactHours && (
+                    <div className='flex items-center gap-1.5 text-xs text-muted-foreground mt-1'>
+                      <Clock3 className='w-3 h-3' />
+                      <span>{(listing.seller as any).contactHours}</span>
+                    </div>
+                  )}
+                  {rtData?.label && (
+                    <div className="mt-1.5">
+                      <Badge className='text-xs bg-green-100 text-green-700 border-0 px-2 py-0.5 flex items-center gap-1 w-fit'>
+                        <Zap className='w-3 h-3' />
+                        {rtData.label === 'Rapide' ? "Répond en moins d'1h"
+                          : rtData.label === 'Normal' ? 'Répond dans la journée'
+                          : 'Répond sous 24h'}
+                      </Badge>
+                    </div>
+                  )}
+                  {(listing as any).sellerVerified && (
+                    <div className="mt-1 flex items-center gap-1 text-xs text-green-700">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span className="font-medium">Vendeur vérifié par AutoMoto ✓</span>
+                    </div>
+                  )}
+                  {(() => {
+                    const hrs = (listing as any)?.sellerAvgResponseHours;
+                    if (!hrs || hrs <= 0) return null;
+                    const label = hrs <= 1 ? "Répond généralement en moins d'une heure"
+                      : hrs <= 4 ? 'Répond généralement en quelques heures'
+                      : hrs <= 24 ? 'Répond généralement sous 24h'
+                      : `Répond généralement en ${Math.round(hrs / 24)} jour${Math.round(hrs / 24) > 1 ? 's' : ''}`;
+                    return <p className="text-xs text-muted-foreground mt-0.5">{label}</p>;
+                  })()}
+                  {/* Seller star rating summary */}
+                  {sellerRatingsData && sellerRatingsData.ratingCount > 0 && (
+                    <div className="mt-1 flex items-center gap-1 text-xs text-amber-500">
+                      <span className="font-bold">{Number(sellerRatingsData.avgRating).toFixed(1)}</span>
+                      <span>{'★'.repeat(Math.round(sellerRatingsData.avgRating))}{'☆'.repeat(5 - Math.round(sellerRatingsData.avgRating))}</span>
+                      <span className="text-muted-foreground">({sellerRatingsData.ratingCount} avis)</span>
+                    </div>
+                  )}
+                  {/* Trust score badge */}
+                  {sellerProfile?.trustScore != null && (
+                    <div className="mt-2 flex items-center gap-2">
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold text-white ${
+                        sellerProfile.trustLabel === 'Expert' ? 'bg-green-700'
+                        : sellerProfile.trustLabel === 'Fiable' ? 'bg-green-500'
+                        : sellerProfile.trustLabel === 'Bon' ? 'bg-blue-500'
+                        : 'bg-gray-400'
+                      }`}>
+                        <ShieldCheck className="w-3 h-3" />
+                        {sellerProfile.trustLabel}
+                      </span>
+                      <span className="text-xs text-muted-foreground">{sellerProfile.trustScore}/100</span>
+                    </div>
+                  )}
                 </div>
+              </div>
+            )}
+
+            {/* Seller rating CTA — only for non-owner authenticated viewers of private listings */}
+            {!isDealer && isAuthenticated && !isOwner && listing.seller && (
+              <div className="mt-2 flex justify-end" onClick={e => e.stopPropagation()}>
+                <button
+                  onClick={() => setShowRatingDialog(true)}
+                  className="text-xs text-muted-foreground hover:text-amber-500 transition-colors flex items-center gap-1"
+                >
+                  <span>⭐</span>
+                  Laisser une note
+                </button>
               </div>
             )}
 
@@ -1198,14 +1954,24 @@ export default function ListingDetailPage() {
               <span className="text-xs line-through text-muted-foreground">{Number((listing as any).originalPrice).toLocaleString('fr-FR')}</span>
             )}
           </div>
-          <Button
-            className="flex-1 h-11 text-sm bg-primary text-primary-foreground hover:bg-primary/90"
-            onClick={handleContact}
-            disabled={startConversation.isPending}
-          >
-            {startConversation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <MessageCircle className="w-4 h-4 mr-1" />}
-            Message
-          </Button>
+          {existingConversation ? (
+            <Button
+              className="flex-1 h-11 text-sm bg-primary text-primary-foreground hover:bg-primary/90"
+              onClick={() => setLocation(`/messages/${existingConversation.id}`)}
+            >
+              <MessageCircle className="w-4 h-4 mr-1" />
+              Voir la conversation
+            </Button>
+          ) : (
+            <Button
+              className="flex-1 h-11 text-sm bg-primary text-primary-foreground hover:bg-primary/90"
+              onClick={handleContact}
+              disabled={startConversation.isPending}
+            >
+              {startConversation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <MessageCircle className="w-4 h-4 mr-1" />}
+              Message
+            </Button>
+          )}
           <Button
             variant="outline"
             className="h-11 w-11 p-0 shrink-0"
@@ -1230,78 +1996,12 @@ export default function ListingDetailPage() {
       <div className="h-20 lg:hidden" />
 
       {/* Report modal */}
-      {showReport && !isOwner && isAuthenticated && (listing as any).userId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-md shadow-xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold flex items-center gap-2"><Flag className="w-4 h-4 text-destructive" />Signaler cette annonce</h3>
-              <button onClick={() => { setShowReport(false); setReportReason(''); }} className="text-muted-foreground hover:text-foreground">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            {reported ? (
-              <div className="text-center py-4 space-y-2">
-                <div className="w-12 h-12 rounded-full bg-green-100 text-green-600 flex items-center justify-center mx-auto">
-                  <Flag className="w-5 h-5" />
-                </div>
-                <p className="font-medium">Signalement envoyé</p>
-                <p className="text-sm text-muted-foreground">Notre équipe examinera cette annonce. Merci de contribuer à la sécurité de la plateforme.</p>
-                <Button onClick={() => { setShowReport(false); setReportReason(''); setReported(false); }} variant="outline" size="sm" className="mt-2">Fermer</Button>
-              </div>
-            ) : (
-              <>
-                <p className="text-sm text-muted-foreground">Pourquoi signalez-vous cette annonce ?</p>
-                <div className="space-y-2">
-                  {[
-                    'Prix suspect / arnaque potentielle',
-                    'Véhicule inexistant ou non disponible',
-                    'Photos non conformes ou volées',
-                    'Informations mensongères',
-                    'Contenu inapproprié',
-                    'Autre',
-                  ].map(reason => (
-                    <button
-                      key={reason}
-                      onClick={() => setReportReason(reason)}
-                      className={`w-full text-left px-4 py-2.5 rounded-xl border text-sm transition-colors ${
-                        reportReason === reason
-                          ? 'border-accent bg-accent/10 text-accent font-medium'
-                          : 'border-border hover:border-foreground/30'
-                      }`}
-                    >
-                      {reason}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex gap-3 pt-2">
-                  <Button variant="outline" className="flex-1" onClick={() => { setShowReport(false); setReportReason(''); }}>
-                    Annuler
-                  </Button>
-                  <Button
-                    className="flex-1 bg-destructive hover:bg-destructive/90 text-destructive-foreground"
-                    disabled={!reportReason || reporting}
-                    onClick={async () => {
-                      if (!reportReason) return;
-                      setReporting(true);
-                      try {
-                        await customFetch(`/api/users/${(listing as any).userId}/report`, {
-                          method: 'POST',
-                          body: JSON.stringify({ reason: `[Annonce #${listing.id}] ${reportReason}` }),
-                        });
-                        setReported(true);
-                      } catch {
-                        toast({ title: 'Erreur', description: 'Impossible d\'envoyer le signalement.', variant: 'destructive' });
-                      }
-                      setReporting(false);
-                    }}
-                  >
-                    {reporting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Signaler'}
-                  </Button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+      {showReport && !isOwner && isAuthenticated && (
+        <ReportModal
+          listingId={listing.id}
+          onClose={() => setShowReport(false)}
+          toast={toast}
+        />
       )}
 
       {showBooking && (
@@ -1349,6 +2049,172 @@ export default function ListingDetailPage() {
               >
                 {offerSending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Tag className="w-4 h-4 mr-2" />}
                 Envoyer l&apos;offre
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Seller rating dialog */}
+      {showRatingDialog && !isDealer && !isOwner && isAuthenticated && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-card rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold">Noter le vendeur</h3>
+              <button
+                type="button"
+                onClick={() => { setShowRatingDialog(false); setRatingValue(0); setRatingComment(''); }}
+                className="text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex justify-center gap-2">
+              {[1, 2, 3, 4, 5].map(star => (
+                <button
+                  key={star}
+                  type="button"
+                  className={`text-3xl transition-colors ${star <= (ratingHover || ratingValue) ? 'text-amber-400' : 'text-muted-foreground/30'}`}
+                  onClick={() => setRatingValue(star)}
+                  onMouseEnter={() => setRatingHover(star)}
+                  onMouseLeave={() => setRatingHover(0)}
+                >
+                  ★
+                </button>
+              ))}
+            </div>
+            {ratingValue > 0 && (
+              <p className="text-center text-sm text-muted-foreground -mt-2">
+                {ratingValue === 1 ? 'Très mauvais' : ratingValue === 2 ? 'Mauvais' : ratingValue === 3 ? 'Correct' : ratingValue === 4 ? 'Bien' : 'Excellent'}
+              </p>
+            )}
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">Commentaire (optionnel)</label>
+              <textarea
+                value={ratingComment}
+                onChange={e => setRatingComment(e.target.value)}
+                placeholder="Partagez votre expérience avec ce vendeur…"
+                rows={3}
+                className="w-full px-4 py-3 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-accent/40 resize-none"
+              />
+            </div>
+            <div className="flex gap-3">
+              <Button variant="outline" className="flex-1" onClick={() => { setShowRatingDialog(false); setRatingValue(0); setRatingComment(''); }}>
+                Annuler
+              </Button>
+              <Button
+                className="flex-1 bg-amber-500 hover:bg-amber-600 text-white border-transparent"
+                disabled={!ratingValue || ratingSending}
+                onClick={handleSubmitRating}
+              >
+                {ratingSending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <span className="mr-1">⭐</span>}
+                Envoyer
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Inspection request dialog */}
+      {inspectOpen && !isOwner && isAuthenticated && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onClick={() => setInspectOpen(false)}>
+          <div className="bg-card rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold flex items-center gap-2">
+                <ClipboardCheck className="w-5 h-5 text-primary" />
+                Demande d&apos;inspection
+              </h3>
+              <button
+                type="button"
+                onClick={() => setInspectOpen(false)}
+                className="text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Souhaitez-vous qu&apos;un inspecteur certifié AutoMoto vérifie ce véhicule avant achat&nbsp;? Nos inspecteurs se déplacent à l&apos;adresse du vendeur. Frais&nbsp;: <strong className="text-foreground">15&nbsp;000 FCFA</strong>.
+            </p>
+            <div className="flex gap-3 pt-1">
+              <Button variant="outline" className="flex-1" onClick={() => setInspectOpen(false)}>
+                Annuler
+              </Button>
+              <Button
+                className="flex-1"
+                disabled={inspectSending}
+                onClick={async () => {
+                  setInspectSending(true);
+                  try {
+                    await customFetch(`/api/listings/${listing.id}/inspection-request`, { method: 'POST' });
+                    setInspectOpen(false);
+                    toast({ title: '✅ Demande envoyée', description: 'Un inspecteur vous contactera sous 24h.' });
+                  } catch {
+                    toast({ title: 'Erreur', description: 'Impossible d\'envoyer la demande.', variant: 'destructive' });
+                  } finally {
+                    setInspectSending(false);
+                  }
+                }}
+              >
+                {inspectSending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <ClipboardCheck className="w-4 h-4 mr-2" />}
+                Confirmer la demande
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Slot booking confirmation modal */}
+      {bookingSlot && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+          onClick={() => { setBookingSlotId(null); setBookingSlot(null); }}
+        >
+          <div
+            className="bg-card border border-border rounded-2xl p-6 w-full max-w-sm shadow-xl space-y-4"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold flex items-center gap-2">
+                <CalendarDays className="w-4 h-4 text-accent" />
+                Réserver un créneau d&apos;essai
+              </h3>
+              <button
+                type="button"
+                onClick={() => { setBookingSlotId(null); setBookingSlot(null); }}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="bg-muted/40 rounded-xl px-4 py-3 text-sm space-y-1">
+              <p className="font-medium capitalize text-foreground">
+                {new Date(bookingSlot.availableDate + 'T00:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+              </p>
+              <p className="text-muted-foreground">
+                {bookingSlot.availableFrom?.slice(0, 5)} – {bookingSlot.availableTo?.slice(0, 5)}
+              </p>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              En confirmant, vous réservez ce créneau d&apos;essai. Le vendeur sera notifié et vous contactera pour confirmer le lieu.
+            </p>
+            <div className="flex gap-3">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => { setBookingSlotId(null); setBookingSlot(null); }}
+              >
+                Annuler
+              </Button>
+              <Button
+                className="flex-1 bg-accent text-accent-foreground hover:bg-accent/90"
+                disabled={bookingPending}
+                onClick={confirmBookSlot}
+              >
+                {bookingPending
+                  ? <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                  : <CalendarDays className="w-4 h-4 mr-2" />
+                }
+                Confirmer
               </Button>
             </div>
           </div>

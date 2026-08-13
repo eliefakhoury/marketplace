@@ -15,7 +15,7 @@ import {
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { MessageCircle, Phone, ChevronLeft, Send, Loader2, Ban, Flag, AlertTriangle, Search, CheckCheck, Trash2 } from 'lucide-react';
+import { MessageCircle, Phone, ChevronLeft, Send, Loader2, Ban, Flag, AlertTriangle, Search, CheckCheck, Trash2, ImagePlus, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 export default function MessagesPage() {
@@ -51,6 +51,7 @@ export default function MessagesPage() {
     onError: () => toast({ title: 'Erreur', description: 'Impossible de supprimer la conversation.', variant: 'destructive' }),
   });
 
+  const [inputFocused, setInputFocused] = useState(false);
   const [draft, setDraft] = useState(() => {
     // Restore pre-filled greeting from ListingDetailPage contact CTA
     try {
@@ -63,6 +64,15 @@ export default function MessagesPage() {
   const [convSearch, setConvSearch] = useState('');
   const [reportOpen, setReportOpen]   = useState(false);
   const [reportReason, setReportReason] = useState('');
+  const [reportMode, setReportMode] = useState<'report' | 'dispute'>('report');
+  const [disputeDetails, setDisputeDetails] = useState('');
+  const [disputePending, setDisputePending] = useState(false);
+  const [counterOfferMsgId, setCounterOfferMsgId] = useState<number | null>(null);
+  const [counterPrice, setCounterPrice] = useState('');
+  const [pendingImage, setPendingImage] = useState<File | null>(null);
+  const [pendingImagePreview, setPendingImagePreview] = useState<string | null>(null);
+  const [imageUploading, setImageUploading] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const bottomRef    = useRef<HTMLDivElement>(null);
   const messagesRef  = useRef<HTMLDivElement>(null);
   const inputRef     = useRef<HTMLTextAreaElement>(null);
@@ -83,21 +93,85 @@ export default function MessagesPage() {
     }
   }, [activeId]);
 
+  // Restore draft from localStorage when switching conversations
+  useEffect(() => {
+    if (!activeId) return;
+    // Only restore if the current draft state is empty (don't override user typing)
+    setDraft(prev => {
+      if (prev !== '') return prev;
+      try {
+        return localStorage.getItem(`msg_draft_${activeId}`) ?? '';
+      } catch {
+        return '';
+      }
+    });
+  }, [activeId]);
+
+  // Persist draft to localStorage on change
+  useEffect(() => {
+    if (!activeId) return;
+    try {
+      if (draft) {
+        localStorage.setItem(`msg_draft_${activeId}`, draft);
+      } else {
+        localStorage.removeItem(`msg_draft_${activeId}`);
+      }
+    } catch {}
+  }, [draft, activeId]);
+
   // Scroll to bottom on new messages — scroll the inner container, not the page
   useEffect(() => {
     const el = messagesRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length]);
 
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPendingImage(file);
+    const url = URL.createObjectURL(file);
+    setPendingImagePreview(url);
+    // Reset the input so the same file can be re-selected
+    e.target.value = '';
+  };
+
+  const clearPendingImage = () => {
+    setPendingImage(null);
+    if (pendingImagePreview) { URL.revokeObjectURL(pendingImagePreview); }
+    setPendingImagePreview(null);
+  };
+
   const handleSend = async () => {
     const text = draft.trim();
-    if (!text || !activeId || sendMessage.isPending) return;
+    if ((!text && !pendingImage) || !activeId || sendMessage.isPending || imageUploading) return;
     try {
-      await sendMessage.mutateAsync({ conversationId: activeId, data: { body: text } });
+      let imageUrl: string | undefined;
+      if (pendingImage) {
+        setImageUploading(true);
+        try {
+          const formData = new FormData();
+          formData.append('file', pendingImage);
+          const res = await fetch('/api/conversations/upload-attachment', {
+            method: 'POST',
+            body: formData,
+            credentials: 'include',
+          });
+          if (!res.ok) throw new Error('Upload failed');
+          const data = await res.json();
+          imageUrl = data.url;
+        } finally {
+          setImageUploading(false);
+        }
+      }
+      await sendMessage.mutateAsync({ conversationId: activeId, data: { body: text || ' ', imageUrl } as any });
       setDraft(''); // Only clear after confirmed delivery
+      clearPendingImage();
+      // Remove the localStorage draft for this conversation after successful send
+      try { localStorage.removeItem(`msg_draft_${activeId}`); } catch {}
       refetchMessages();
       refetchList();
     } catch {
+      setImageUploading(false);
       // Draft is intentionally preserved so user can retry without retyping
       toast({ title: 'Erreur', description: "Message non envoyé. Réessayez.", variant: 'destructive' });
     }
@@ -105,6 +179,18 @@ export default function MessagesPage() {
 
   const handleKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+  };
+
+
+  const sendQuickMessage = async (text: string) => {
+    if (!text || !activeId || sendMessage.isPending) return;
+    try {
+      await sendMessage.mutateAsync({ conversationId: activeId, data: { body: text } });
+      refetchMessages();
+      refetchList();
+    } catch {
+      toast({ title: 'Erreur', description: "Message non envoyé. Réessayez.", variant: 'destructive' });
+    }
   };
 
   const handleCall = async (convId: number) => {
@@ -142,16 +228,47 @@ export default function MessagesPage() {
     }
   };
 
-  const handleReport = () => {
+  const handleReport = async () => {
     if (!activeConv || !reportReason.trim()) return;
     const otherId = activeConv.otherUser?.id;
     if (!otherId) return;
+
+    if (reportMode === 'dispute') {
+      setDisputePending(true);
+      try {
+        const token = localStorage.getItem('automoto_token') ?? '';
+        const r = await fetch('/api/disputes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            reportedId: otherId,
+            conversationId: activeConv.id,
+            listingId: activeConv.listingId ?? undefined,
+            reason: reportReason.trim(),
+            details: disputeDetails.trim() || undefined,
+          }),
+        });
+        if (!r.ok) throw new Error('Erreur');
+        setReportOpen(false);
+        setReportReason('');
+        setDisputeDetails('');
+        setReportMode('report');
+        toast({ title: 'Litige ouvert', description: 'Notre équipe examinera ce litige sous 24h.' });
+      } catch {
+        toast({ title: 'Erreur', description: 'Impossible d\'ouvrir le litige. Réessayez.', variant: 'destructive' });
+      } finally {
+        setDisputePending(false);
+      }
+      return;
+    }
+
     reportUser.mutate(
       { userId: otherId, data: { reason: reportReason.trim(), conversationId: activeConv.id } },
       {
         onSuccess: () => {
           setReportOpen(false);
           setReportReason('');
+          setReportMode('report');
           toast({ title: 'Signalement envoyé', description: 'Notre équipe examinera ce signalement.' });
         },
       },
@@ -451,27 +568,104 @@ export default function MessagesPage() {
                       )}
                       <div className={`flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}`}>
                         {!mine && avatarNode}
-                        <div className={`max-w-[72%] px-3 py-2 text-sm leading-relaxed ${
-                          mine
-                            ? 'bg-primary text-primary-foreground rounded-2xl rounded-br-sm'
-                            : 'bg-muted text-foreground rounded-2xl rounded-bl-sm'
-                        }`}>
-                          <p className="whitespace-pre-wrap break-words">{
-                            (() => {
-                              const parts = msg.body.split(/(https?:\/\/[^\s]+)/g);
-                              return parts.map((part: string, pi: number) =>
-                                /^https?:\/\//.test(part)
-                                  ? <a key={pi} href={part} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 opacity-90 hover:opacity-100 break-all">{part}</a>
-                                  : part
-                              );
-                            })()
-                          }</p>
-                          <p className={`text-[10px] mt-1 ${mine ? 'text-primary-foreground/60' : 'text-muted-foreground'} text-right flex items-center justify-end gap-1`}>
-                            {formatTime(msg.createdAt)}
-                            {mine && (
-                              <CheckCheck className={`w-3 h-3 flex-shrink-0 ${msg.readAt ? 'text-blue-300' : 'opacity-50'}`} />
+                        <div className="flex flex-col gap-1 max-w-[72%]">
+                          {msg.imageUrl && (
+                            <img
+                              src={msg.imageUrl}
+                              alt="Photo jointe"
+                              className="max-w-48 rounded-lg cursor-pointer object-cover"
+                              onClick={() => setLightboxUrl(msg.imageUrl)}
+                            />
+                          )}
+                          <div className={`px-3 py-2 text-sm leading-relaxed ${
+                            mine
+                              ? 'bg-primary text-primary-foreground rounded-2xl rounded-br-sm'
+                              : 'bg-muted text-foreground rounded-2xl rounded-bl-sm'
+                          }`}>
+                            <p className="whitespace-pre-wrap break-words">{
+                              (() => {
+                                const bodyText = msg.body?.trim() === '' ? null : msg.body;
+                                if (!bodyText) return null;
+                                const parts = bodyText.split(/(https?:\/\/[^\s]+)/g);
+                                return parts.map((part: string, pi: number) =>
+                                  /^https?:\/\//.test(part)
+                                    ? <a key={pi} href={part} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 opacity-90 hover:opacity-100 break-all">{part}</a>
+                                    : part
+                                );
+                              })()
+                            }</p>
+                            <p className={`text-[10px] mt-1 ${mine ? 'text-primary-foreground/60' : 'text-muted-foreground'} text-right flex items-center justify-end gap-1`}>
+                              {formatTime(msg.createdAt)}
+                              {mine && (
+                                <CheckCheck className={`w-3 h-3 flex-shrink-0 ${msg.readAt ? 'text-blue-300' : 'opacity-50'}`} />
+                              )}
+                            </p>
+                            {mine && msg.readAt && (
+                              <span className='text-[10px] text-primary-foreground/50 text-right block'>Lu {new Date(msg.readAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
                             )}
-                          </p>
+                          </div>
+                          {/* Counter-offer actions for incoming buyer offers */}
+                          {!mine && user && msg.body.startsWith('🤝 Offre de prix') && (() => {
+                            const priceMatch = msg.body.match(/🤝 Offre de prix:\s*([\d\s]+)\s*FCFA/);
+                            const offeredPrice = priceMatch ? priceMatch[1].replace(/\s/g, '') : null;
+                            if (!offeredPrice) return null;
+                            return (
+                              <div className="flex flex-col gap-1">
+                                {counterOfferMsgId !== msg.id ? (
+                                  <div className="flex gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => sendQuickMessage(`J'accepte votre offre de ${offeredPrice} FCFA. Contactez-moi pour finaliser.`)}
+                                      className="text-xs px-3 py-1 rounded-full bg-green-600 text-white hover:bg-green-700 transition-colors font-medium"
+                                    >
+                                      Accepter
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => { setCounterOfferMsgId(msg.id); setCounterPrice(''); }}
+                                      className="text-xs px-3 py-1 rounded-full border border-foreground/30 text-foreground hover:bg-muted transition-colors font-medium"
+                                    >
+                                      Contre-offre
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div className="flex gap-2 items-center">
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      placeholder="Votre prix"
+                                      value={counterPrice}
+                                      onChange={e => setCounterPrice(e.target.value)}
+                                      className="w-28 text-xs border rounded-full px-3 py-1 bg-background focus:outline-none focus:ring-1 focus:ring-primary"
+                                      autoFocus
+                                    />
+                                    <span className="text-xs text-muted-foreground">FCFA</span>
+                                    <button
+                                      type="button"
+                                      disabled={!counterPrice || sendMessage.isPending}
+                                      onClick={async () => {
+                                        const price = parseInt(counterPrice, 10);
+                                        if (!price || isNaN(price)) return;
+                                        await sendQuickMessage(`🔄 Contre-offre: ${price.toLocaleString('fr-FR')} FCFA. Mon prix ferme pour cette annonce.`);
+                                        setCounterOfferMsgId(null);
+                                        setCounterPrice('');
+                                      }}
+                                      className="text-xs px-3 py-1 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium disabled:opacity-50"
+                                    >
+                                      Envoyer
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => { setCounterOfferMsgId(null); setCounterPrice(''); }}
+                                      className="text-xs px-2 py-1 rounded-full border border-foreground/20 text-muted-foreground hover:bg-muted transition-colors"
+                                    >
+                                      ✕
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </div>
                         {mine && avatarNode}
                       </div>
@@ -498,12 +692,53 @@ export default function MessagesPage() {
 
             {/* Input */}
             {!(activeConv as any)?.isBlockedByMe && !(activeConv as any)?.isBlockedByThem ? (
-              <div className="border-t p-3 flex gap-2 items-end flex-shrink-0">
+              <div className="border-t flex-shrink-0">
+                {/* Quick-reply chips */}
+                {activeId && (draft === '' || inputFocused) && (
+                  <div className="flex gap-2 overflow-x-auto px-3 pt-2.5 pb-1 scrollbar-none">
+                    {[
+                      'Bonjour, le vehicule est-il encore disponible ?',
+                      'Est-ce que le prix est negociable ?',
+                      'Pouvez-vous me donner plus de details ?',
+                      'Quand puis-je venir voir le vehicule ?',
+                      'Je suis interesse. Comment proceder ?',
+                    ].map(reply => (
+                      <button
+                        key={reply}
+                        type="button"
+                        onClick={() => {
+                          setDraft(prev => prev ? prev + ' ' + reply : reply);
+                          inputRef.current?.focus();
+                        }}
+                        className="flex-shrink-0 border rounded-full px-3 py-1 text-xs hover:bg-muted transition-colors whitespace-nowrap"
+                      >
+                        {reply}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {pendingImagePreview && (
+                  <div className="px-3 pt-2 flex items-start gap-2">
+                    <div className="relative inline-block">
+                      <img src={pendingImagePreview} alt="Aperçu" className="max-h-24 rounded-lg object-cover border" />
+                      <button
+                        type="button"
+                        onClick={clearPendingImage}
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-background border rounded-full flex items-center justify-center shadow-sm hover:bg-muted"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+                <div className="p-3 flex gap-2 items-end">
                 <textarea
                   ref={inputRef}
                   value={draft}
                   onChange={e => { if (e.target.value.length <= 2000) setDraft(e.target.value); }}
                   onKeyDown={handleKey}
+                  onFocus={() => setInputFocused(true)}
+                  onBlur={() => setInputFocused(false)}
                   placeholder="Votre message…"
                   rows={1}
                   className="flex-1 resize-none rounded-xl border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary min-h-[40px] max-h-32"
@@ -520,17 +755,24 @@ export default function MessagesPage() {
                       {draft.length}/2000
                     </span>
                   )}
-                  <Button
-                    size="icon"
-                    className="h-10 w-10 rounded-xl bg-primary"
-                    onClick={handleSend}
-                    disabled={!draft.trim() || sendMessage.isPending}
-                  >
-                    {sendMessage.isPending
-                      ? <Loader2 className="w-4 h-4 animate-spin" />
-                      : <Send className="w-4 h-4" />
-                    }
-                  </Button>
+                  <div className="flex items-center gap-1">
+                    <label className="cursor-pointer flex items-center justify-center h-10 w-10">
+                      <input type="file" accept="image/*" className="hidden" onChange={handleImageSelect} />
+                      <ImagePlus className="w-5 h-5 text-muted-foreground hover:text-primary transition-colors" />
+                    </label>
+                    <Button
+                      size="icon"
+                      className="h-10 w-10 rounded-xl bg-primary"
+                      onClick={handleSend}
+                      disabled={(!draft.trim() && !pendingImage) || sendMessage.isPending || imageUploading}
+                    >
+                      {(sendMessage.isPending || imageUploading)
+                        ? <Loader2 className="w-4 h-4 animate-spin" />
+                        : <Send className="w-4 h-4" />
+                      }
+                    </Button>
+                  </div>
+                </div>
                 </div>
               </div>
             ) : (
@@ -553,52 +795,132 @@ export default function MessagesPage() {
     </div>
     )}
 
-    {/* Report dialog */}
-    <Dialog open={reportOpen} onOpenChange={setReportOpen}>
+    {/* Report / Dispute dialog */}
+    <Dialog open={reportOpen} onOpenChange={open => { setReportOpen(open); if (!open) { setReportReason(''); setDisputeDetails(''); setReportMode('report'); } }}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Flag className="w-4 h-4 text-orange-500" />
-            Signaler cet utilisateur
+            {reportMode === 'dispute' ? 'Signaler un litige' : 'Signaler cet utilisateur'}
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-3 py-2">
-          <p className="text-sm text-muted-foreground">
-            Décrivez le problème. Notre équipe examinera ce signalement sous 24h.
-          </p>
-          <div className="space-y-2">
-            {['Comportement inapproprié', 'Arnaque ou fraude', 'Harcèlement', 'Fausse annonce', 'Autre'].map(r => (
-              <button
-                key={r}
-                onClick={() => setReportReason(r)}
-                className={`w-full text-left px-3 py-2 rounded-lg text-sm border transition-colors
-                  ${reportReason === r ? 'border-primary bg-primary/5 text-primary font-medium' : 'border-transparent bg-muted hover:bg-muted/80'}`}
-              >
-                {r}
-              </button>
-            ))}
+          {/* Mode toggle */}
+          <div className="flex gap-2 rounded-lg border p-1 bg-muted">
+            <button
+              type="button"
+              onClick={() => { setReportMode('report'); setReportReason(''); setDisputeDetails(''); }}
+              className={`flex-1 py-1.5 rounded-md text-xs font-medium transition-colors ${reportMode === 'report' ? 'bg-background shadow text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+            >
+              Signalement utilisateur
+            </button>
+            <button
+              type="button"
+              onClick={() => { setReportMode('dispute'); setReportReason(''); setDisputeDetails(''); }}
+              className={`flex-1 py-1.5 rounded-md text-xs font-medium transition-colors ${reportMode === 'dispute' ? 'bg-background shadow text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+            >
+              Litige acheteur/vendeur
+            </button>
           </div>
-          <textarea
-            value={reportReason}
-            onChange={e => setReportReason(e.target.value)}
-            placeholder="Ou décrivez librement le problème…"
-            rows={3}
-            className="w-full resize-none rounded-xl border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
-          />
+
+          <p className="text-sm text-muted-foreground">
+            {reportMode === 'dispute'
+              ? 'Décrivez le litige avec ce vendeur ou acheteur. Notre équipe vous contactera sous 24h.'
+              : 'Décrivez le problème. Notre équipe examinera ce signalement sous 24h.'
+            }
+          </p>
+
+          {reportMode === 'report' ? (
+            <>
+              <div className="space-y-2">
+                {['Comportement inapproprié', 'Arnaque ou fraude', 'Harcèlement', 'Fausse annonce', 'Autre'].map(r => (
+                  <button
+                    key={r}
+                    onClick={() => setReportReason(r)}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-sm border transition-colors
+                      ${reportReason === r ? 'border-primary bg-primary/5 text-primary font-medium' : 'border-transparent bg-muted hover:bg-muted/80'}`}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                value={reportReason}
+                onChange={e => setReportReason(e.target.value)}
+                placeholder="Ou décrivez librement le problème…"
+                rows={3}
+                className="w-full resize-none rounded-xl border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            </>
+          ) : (
+            <>
+              <div className="space-y-2">
+                {['Paiement non reçu', 'Véhicule non conforme à l\'annonce', 'Vendeur ne répond plus', 'Acheteur ne s\'est pas présenté', 'Arnaque ou fraude', 'Autre'].map(r => (
+                  <button
+                    key={r}
+                    onClick={() => setReportReason(r)}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-sm border transition-colors
+                      ${reportReason === r ? 'border-primary bg-primary/5 text-primary font-medium' : 'border-transparent bg-muted hover:bg-muted/80'}`}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                value={reportReason}
+                onChange={e => setReportReason(e.target.value)}
+                placeholder="Raison du litige (obligatoire)…"
+                rows={2}
+                className="w-full resize-none rounded-xl border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+              <textarea
+                value={disputeDetails}
+                onChange={e => setDisputeDetails(e.target.value)}
+                placeholder="Détails supplémentaires (optionnel)…"
+                rows={3}
+                className="w-full resize-none rounded-xl border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            </>
+          )}
         </div>
         <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={() => { setReportOpen(false); setReportReason(''); }}>
+          <Button variant="outline" onClick={() => { setReportOpen(false); setReportReason(''); setDisputeDetails(''); setReportMode('report'); }}>
             Annuler
           </Button>
           <Button
             className="bg-orange-500 hover:bg-orange-600 text-white"
-            disabled={!reportReason.trim() || reportUser.isPending}
+            disabled={!reportReason.trim() || (reportMode === 'report' ? reportUser.isPending : disputePending)}
             onClick={handleReport}
           >
-            {reportUser.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Envoyer le signalement'}
+            {(reportMode === 'report' ? reportUser.isPending : disputePending)
+              ? <Loader2 className="w-4 h-4 animate-spin" />
+              : reportMode === 'dispute' ? 'Ouvrir le litige' : 'Envoyer le signalement'
+            }
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+    {/* Image lightbox */}
+    {lightboxUrl && (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/80"
+        onClick={() => setLightboxUrl(null)}
+      >
+        <button
+          type="button"
+          className="absolute top-4 right-4 text-white/80 hover:text-white"
+          onClick={() => setLightboxUrl(null)}
+        >
+          <X className="w-8 h-8" />
+        </button>
+        <img
+          src={lightboxUrl}
+          alt="Photo en plein écran"
+          className="max-w-[90vw] max-h-[90vh] rounded-lg object-contain"
+          onClick={e => e.stopPropagation()}
+        />
+      </div>
+    )}
   </>);
 }

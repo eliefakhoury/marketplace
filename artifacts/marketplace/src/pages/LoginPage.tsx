@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useLocation } from 'wouter';
+import { useLocation, useSearch } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
 import { useRequestOtp, useVerifyOtp } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
@@ -23,7 +23,9 @@ export default function LoginPage() {
   const { login } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  
+  const search = useSearch();
+  const refCode = new URLSearchParams(search).get('ref') ?? undefined;
+
   const [step, setStep] = useState<1 | 2>(1);
   const [countryCode, setCountryCode] = useState('+225');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -81,7 +83,7 @@ export default function LoginPage() {
       return;
     }
 
-    verifyOtp.mutate({ data: { phone: fullPhone, otp: code } }, {
+    verifyOtp.mutate({ data: { phone: fullPhone, otp: code, ...(refCode ? { referralCode: refCode } : {}) } as any }, {
       onSuccess: (data) => {
         login(data.token, data.user);
         toast({ title: "Connexion réussie", description: "Bienvenue sur AutoMoto!" });

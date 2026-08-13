@@ -50,7 +50,8 @@ export async function handleOtpVerify(req: Request, res: Response): Promise<void
     return;
   }
 
-  const result = await verifyOtp(parsed.data.phone, parsed.data.otp);
+  const referralCode = typeof req.body.referralCode === "string" ? req.body.referralCode : undefined;
+  const result = await verifyOtp(parsed.data.phone, parsed.data.otp, referralCode);
   if (!result) {
     res.status(401).json({ error: "Invalid or expired OTP" });
     return;
@@ -88,6 +89,10 @@ export async function handleGetMe(req: Request, res: Response): Promise<void> {
     name:                user.name,
     email:               user.email,
     avatarUrl:           user.avatarUrl,
+    bio:                 user.bio ?? null,
+    contactHours:        user.contactHours ?? null,
+    vacationMode:        user.vacationMode,
+    vacationMessage:     user.vacationMessage ?? null,
     role:                user.role,
     isBanned:            user.isBanned,
     createdAt:           user.createdAt,

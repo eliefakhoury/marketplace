@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useLocation } from 'wouter';
-import { MapPin, Calendar, Gauge, Heart, MessageCircle, Loader2, Lock, Fuel, Zap } from 'lucide-react';
+import { MapPin, Calendar, Gauge, Heart, MessageCircle, Loader2, Lock, Fuel, Zap, ShieldCheck, Camera, Scale, Eye } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import PriceDisplay from './PriceDisplay';
@@ -8,6 +8,21 @@ import { useAuth } from '@/hooks/useAuth';
 import { useIsSaved, useSaveListing, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import { useStartConversation } from '@workspace/api-client-react';
+import { useComparison } from '@/hooks/useComparison';
+
+function relativeAge(dateStr: string): string {
+  const now = Date.now();
+  const then = new Date(dateStr).getTime();
+  const diffMs = now - then;
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  if (diffDays === 0) return "Aujourd'hui";
+  if (diffDays === 1) return 'Hier';
+  if (diffDays < 7) return `Il y a ${diffDays} jours`;
+  const diffWeeks = Math.floor(diffDays / 7);
+  if (diffWeeks < 5) return `Il y a ${diffWeeks} semaine${diffWeeks > 1 ? 's' : ''}`;
+  const diffMonths = Math.floor(diffDays / 30);
+  return `Il y a ${diffMonths} mois`;
+}
 
 // Accept a flexible shape so it works with both full Listing objects and
 // the slimmer shapes returned by featured/recent/saved endpoints.
@@ -15,6 +30,7 @@ interface ListingCardProps {
   listing: {
     id: number;
     userId?: number;
+    slug?: string | null;
     title: string;
     make: string;
     model: string;
@@ -26,15 +42,25 @@ interface ListingCardProps {
     condition: string;
     fuelType?: string | null;
     engineSize?: string | null;
+    engineVariant?: string | null;
     vehicleType?: string;
     images?: string[];
     isFeatured?: boolean;
     boostType?: string | null;
     status?: string;
+    isReserved?: boolean;
     firstOwner?: boolean;
     hasWarranty?: boolean;
+    sellerTags?: string[] | null;
     createdAt?: string | null;
     doors?: number | null;
+    sellerVerified?: boolean;
+    isNegotiable?: boolean;
+    isUrgent?: boolean;
+    dealBadge?: string | null;
+    sellerResponseLabel?: string | null;
+    listingType?: string | null;
+    dailyRate?: number | null;
   };
   /** When true the save/heart button is hidden (e.g. inside the saved list itself) */
   hideSave?: boolean;
@@ -44,9 +70,11 @@ interface ListingCardProps {
   fromDealerId?: number;
   /** Human-readable slug for the dealer — used instead of numeric id in the URL when available */
   fromDealerSlug?: string | null;
+  /** Called when user clicks the quick-view button */
+  onQuickView?: (id: number) => void;
 }
 
-export default function ListingCard({ listing, hideSave = false, accentColor, fromDealerId, fromDealerSlug }: ListingCardProps) {
+export default function ListingCard({ listing, hideSave = false, accentColor, fromDealerId, fromDealerSlug, onQuickView }: ListingCardProps) {
   const [, setLocation] = useLocation();
   const { isAuthenticated, user } = useAuth();
   const { toast } = useToast();
@@ -55,6 +83,10 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
   const { mutate: unsave, isPending: unsaving } = useUnsaveListing();
   const startConversation = useStartConversation();
   const [contacting, setContacting] = useState(false);
+
+  const { addToComparison, removeFromComparison, isInComparison, ids: comparisonIds } = useComparison();
+  const inComparison = isInComparison(listing.id);
+  const comparisonFull = comparisonIds.length >= 3 && !inComparison;
 
   const isOwner = listing.userId != null && user?.id === listing.userId;
 
@@ -100,7 +132,7 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
 
   return (
     <div
-      onClick={() => setLocation(fromDealerId ? `/dealers/${fromDealerSlug ?? fromDealerId}/annonces/${listing.id}?vitrine` : `/listings/${listing.id}`)}
+      onClick={() => setLocation(fromDealerId ? `/dealers/${fromDealerSlug ?? fromDealerId}/annonces/${listing.id}?vitrine` : `/listings/${listing.slug || listing.id}`)}
       className="group bg-card rounded-xl border border-border overflow-hidden hover:shadow-lg transition-all duration-300 hover:border-accent/50 cursor-pointer flex flex-col h-full"
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-muted">
@@ -132,19 +164,54 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
             const isNew = listing.createdAt && (Date.now() - new Date(listing.createdAt as any).getTime()) < 48 * 60 * 60 * 1000;
             return isNew ? (
               <Badge className="border-none font-semibold bg-emerald-500 text-white">Nouveau</Badge>
+            ) : listing.condition === 'damaged' ? (
+              <Badge variant="destructive" className="backdrop-blur-sm">Endommagé</Badge>
+            ) : listing.condition === 'new' ? (
+              <span className="text-[10px] font-medium bg-green-100 text-green-700 border border-green-200 rounded-full px-1.5 py-0.5">Neuf</span>
+            ) : listing.condition === 'excellent' ? (
+              <span className="text-[10px] font-medium bg-blue-100 text-blue-700 border border-blue-200 rounded-full px-1.5 py-0.5">Excellent état</span>
+            ) : listing.condition === 'good' ? (
+              <span className="text-[10px] font-medium bg-sky-50 text-sky-700 border border-sky-200 rounded-full px-1.5 py-0.5">Bon état</span>
+            ) : listing.condition === 'fair' ? (
+              <span className="text-[10px] font-medium bg-yellow-100 text-yellow-700 border border-yellow-200 rounded-full px-1.5 py-0.5">État correct</span>
+            ) : listing.condition === 'poor' ? (
+              <span className="text-[10px] font-medium bg-orange-100 text-orange-700 border border-orange-200 rounded-full px-1.5 py-0.5">À rénover</span>
             ) : (
-              <Badge variant={listing.condition === 'damaged' ? 'destructive' : 'secondary'} className="backdrop-blur-sm bg-background/80 capitalize">
-                {listing.condition === 'new' ? 'Neuf' : listing.condition === 'damaged' ? 'Endommagé' : 'Occasion'}
-              </Badge>
+              <Badge variant="secondary" className="backdrop-blur-sm bg-background/80">Occasion</Badge>
             );
+          })()}
+          {(() => {
+            const isNew = listing.createdAt && (Date.now() - new Date(listing.createdAt as any).getTime()) < 48 * 60 * 60 * 1000;
+            const isPopular = (listing as any).views >= 50 && !isNew && listing.status !== 'sold';
+            return isPopular ? (
+              <span className="text-[10px] font-medium bg-orange-50 text-orange-700 border border-orange-200 rounded-full px-1.5 py-0.5">
+                🔥 Populaire
+              </span>
+            ) : null;
           })()}
           {listing.firstOwner && (
             <Badge className="border-none font-semibold bg-teal-600 text-white text-[10px] px-2 py-0.5">1re main</Badge>
           )}
+          {!listing.firstOwner && listing.sellerTags?.includes('1er propriétaire') && (
+            <span className="text-[10px] font-semibold bg-teal-100 text-teal-800 border border-teal-300 rounded-full px-1.5 py-0.5">1er prop.</span>
+          )}
           {listing.hasWarranty && (
             <Badge className="border-none font-semibold bg-blue-600 text-white text-[10px] px-2 py-0.5">Garantie</Badge>
           )}
+          {listing.dealBadge === 'tres_bonne_affaire' && (
+            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-red-500 text-white">⚡ Très bonne affaire</span>
+          )}
+          {listing.dealBadge === 'bonne_affaire' && (
+            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-green-500 text-white">🔥 Bonne Affaire</span>
+          )}
         </div>
+
+        {/* Urgent badge — top right */}
+        {listing.isUrgent && (
+          <span className="absolute top-2 right-2 z-10 bg-red-600 text-white text-xs px-2 py-0.5 rounded-full font-bold">
+            🔴 Urgent
+          </span>
+        )}
 
         {/* Save button — top right */}
         {!hideSave && (
@@ -167,6 +234,41 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
             <span className="text-white font-black text-2xl tracking-widest rotate-[-12deg] border-4 border-white px-3 py-1 rounded opacity-90">VENDU</span>
           </div>
         )}
+        {/* Bottom-left badges: Reserved and/or quick-responder */}
+        <div className="absolute bottom-2 left-2 flex flex-col gap-1">
+          {listing.isReserved && listing.status !== 'sold' && (
+            <Badge className="border-none font-semibold bg-amber-500 text-white">🔒 Réservé</Badge>
+          )}
+          {listing.sellerResponseLabel === 'Rapide' && listing.status !== 'sold' && (
+            <span className="bg-yellow-400/90 text-yellow-900 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+              ⚡ Vite
+            </span>
+          )}
+          {(listing as any).listingType === 'rental' && (
+            <Badge className="border-none font-semibold bg-indigo-600 text-white">🔑 Location</Badge>
+          )}
+          {(listing as any).listingType === 'both' && (
+            <Badge className="border-none font-semibold bg-violet-600 text-white">🔄 Vente & Location</Badge>
+          )}
+        </div>
+        {/* Photo count badge */}
+        {listing.images && listing.images.length > 1 && (
+          <span className="absolute bottom-1.5 right-1.5 bg-black/60 text-white text-[10px] px-1.5 py-0.5 rounded-md flex items-center gap-0.5">
+            <Camera className="w-2.5 h-2.5" /> {listing.images.length}
+          </span>
+        )}
+
+        {/* Aperçu rapide button — visible on hover */}
+        {onQuickView && (
+          <button
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); onQuickView(listing.id); }}
+            aria-label="Aperçu rapide"
+            className="absolute bottom-2 left-1/2 -translate-x-1/2 z-10 opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-white/90 hover:bg-white rounded-full px-3 py-1.5 shadow-md flex items-center gap-1.5 text-xs font-medium text-foreground whitespace-nowrap"
+          >
+            <Eye className="w-3.5 h-3.5" />
+            Aperçu rapide
+          </button>
+        )}
       </div>
 
       <div className="p-4 flex flex-col flex-grow">
@@ -175,7 +277,23 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
         </h3>
 
         {isAuthenticated
-          ? <PriceDisplay price={listing.price} originalPrice={listing.originalPrice} className="text-xl mb-4" />
+          ? (
+            <div className="flex items-center gap-2 mb-4 flex-wrap">
+              {(listing as any).listingType !== 'rental' && (
+                <PriceDisplay price={listing.price} originalPrice={listing.originalPrice} className="text-xl" />
+              )}
+              {((listing as any).listingType === 'rental' || (listing as any).listingType === 'both') && (listing as any).dailyRate && (
+                <span className="text-xl font-bold text-indigo-600">
+                  {Number((listing as any).dailyRate).toLocaleString('fr-FR')} FCFA<span className="text-sm font-normal text-muted-foreground"> / jour</span>
+                </span>
+              )}
+              {listing.isNegotiable && (listing as any).listingType !== 'rental' && (
+                <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-1.5 py-0.5">
+                  Négociable
+                </span>
+              )}
+            </div>
+          )
           : (
             <div className="flex items-center gap-2 mb-4 text-sm text-muted-foreground">
               <Lock className="w-4 h-4" />
@@ -214,7 +332,7 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
           {listing.engineSize && (
             <div className="flex items-center gap-1.5 min-w-0">
               <Zap className="w-4 h-4 text-primary/70 shrink-0" />
-              <span className="truncate">{listing.engineSize}</span>
+              <span className="truncate">{listing.engineSize}{listing.engineVariant ? ` (${listing.engineVariant})` : ''}</span>
             </div>
           )}
           {listing.location && (
@@ -224,6 +342,23 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
             </div>
           )}
         </div>
+
+        {(() => {
+          if (!listing.createdAt) return null;
+          const isNew = (Date.now() - new Date(listing.createdAt as any).getTime()) < 48 * 60 * 60 * 1000;
+          if (isNew) return null;
+          return (
+            <p className="mt-1.5 text-[10px] text-muted-foreground/70">{relativeAge(listing.createdAt)}</p>
+          );
+        })()}
+
+        {listing.sellerVerified && (
+          <div className="mt-3">
+            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-green-700 bg-green-50 border border-green-200 rounded-full px-1.5 py-0.5">
+              <ShieldCheck className="w-3 h-3" />Vérifié
+            </span>
+          </div>
+        )}
 
         {!isOwner && (
           isAuthenticated ? (
@@ -254,6 +389,29 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
             </Button>
           )
         )}
+
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            if (inComparison) {
+              removeFromComparison(listing.id);
+            } else if (!comparisonFull) {
+              addToComparison(listing.id);
+            }
+          }}
+          disabled={comparisonFull}
+          aria-label={inComparison ? 'Retirer de la comparaison' : 'Ajouter à la comparaison'}
+          className={`mt-2 w-full flex items-center justify-center gap-1.5 text-xs py-1.5 rounded-md border transition-colors
+            ${inComparison
+              ? 'border-primary/40 text-primary bg-primary/5 hover:bg-primary/10'
+              : comparisonFull
+              ? 'border-border text-muted-foreground/40 cursor-not-allowed'
+              : 'border-border text-muted-foreground hover:border-primary/40 hover:text-primary'
+            }`}
+        >
+          <Scale className={`w-3.5 h-3.5 ${inComparison ? 'text-primary' : ''}`} />
+          {inComparison ? 'Dans la comparaison' : comparisonFull ? 'Comparaison pleine' : 'Comparer'}
+        </button>
       </div>
     </div>
   );

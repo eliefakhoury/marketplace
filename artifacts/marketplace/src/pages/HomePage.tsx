@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Search, CarFront, Truck, Bike, Zap, BookOpen } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 
 // ── Recently Viewed ───────────────────────────────────────────────────────────
 function RecentlyViewedSection() {
@@ -42,6 +43,146 @@ function RecentlyViewedSection() {
   );
 }
 
+// ── Personalized Recommendations ──────────────────────────────────────────────
+type RecommendedData = {
+  listings: any[];
+  reason: 'based_on_saves' | 'by_location' | 'recent';
+  city?: string;
+};
+
+function PersonalizedSection() {
+  const { isAuthenticated } = useAuth();
+  const [, setLocation] = useLocation();
+  const [data, setData] = React.useState<RecommendedData | null>(null);
+  const [isLoading, setIsLoading] = React.useState(true);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setIsLoading(false);
+      return;
+    }
+    const token = localStorage.getItem('automoto_token');
+    fetch('/api/listings/recommended', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (d && Array.isArray(d.listings) && d.listings.length > 0) setData(d);
+        setIsLoading(false);
+      })
+      .catch(() => setIsLoading(false));
+  }, [isAuthenticated]);
+
+  if (!isAuthenticated) return null;
+
+  const reasonLabel = data
+    ? data.reason === 'based_on_saves'
+      ? '✨ Basé sur vos favoris'
+      : data.reason === 'by_location'
+      ? `📍 Près de vous à ${data.city ?? ''}`
+      : '🆕 Nouvelles annonces'
+    : '';
+
+  if (!isLoading && (!data || data.listings.length === 0)) return null;
+
+  return (
+    <section className="py-10 sm:py-14 container mx-auto px-4">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end mb-6 gap-3">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-xs font-bold uppercase tracking-widest text-accent">Pour vous ✨</span>
+          </div>
+          <h2 className="text-2xl font-bold text-foreground mb-1">Recommandations</h2>
+          {!isLoading && (
+            <p className="text-muted-foreground text-sm">{reasonLabel}</p>
+          )}
+        </div>
+        {!isLoading && (
+          <Button variant="ghost" className="self-start sm:self-auto text-primary hover:text-primary hover:bg-primary/10" onClick={() => setLocation('/listings')}>
+            Voir tout →
+          </Button>
+        )}
+      </div>
+      <div className="flex gap-5 overflow-x-auto pb-4 snap-x hide-scrollbar">
+        {isLoading
+          ? [1, 2, 3, 4].map(i => (
+              <div key={i} className="min-w-[260px] sm:min-w-[300px] snap-start flex-shrink-0 h-[360px] bg-card animate-pulse rounded-xl border border-border" />
+            ))
+          : data!.listings.slice(0, 4).map((listing: any) => (
+              <div key={listing.id} className="min-w-[260px] sm:min-w-[300px] snap-start flex-shrink-0">
+                <ListingCard listing={listing} />
+              </div>
+            ))
+        }
+      </div>
+    </section>
+  );
+}
+
+// ── useCountUp hook ────────────────────────────────────────────────────────────
+function useCountUp(targetValue: number, duration = 1500): number {
+  const [current, setCurrent] = useState(0);
+  useEffect(() => {
+    if (targetValue <= 0) { setCurrent(0); return; }
+    const start = performance.now();
+    let raf: number;
+    const step = (now: number) => {
+      const elapsed = now - start;
+      const progress = Math.min(elapsed / duration, 1);
+      // ease-out cubic
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setCurrent(Math.round(eased * targetValue));
+      if (progress < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [targetValue, duration]);
+  return current;
+}
+
+function formatStatNumber(n: number): string {
+  if (n >= 1000) return `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}K`;
+  return n.toString();
+}
+
+// ── StatsBar component ─────────────────────────────────────────────────────────
+function StatsBar() {
+  const [stats, setStats] = useState<{ totalListings: number; totalUsers: number; totalDealers: number } | null>(null);
+  useEffect(() => {
+    fetch('/api/stats')
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (data) setStats(data); })
+      .catch(() => {});
+  }, []);
+
+  const listings = useCountUp(stats?.totalListings ?? 0);
+  const users = useCountUp(stats?.totalUsers ?? 0);
+  const dealers = useCountUp(stats?.totalDealers ?? 0);
+
+  const items = [
+    { value: listings, label: 'Annonces', raw: stats?.totalListings ?? 0 },
+    { value: users, label: 'Acheteurs & Vendeurs', raw: stats?.totalUsers ?? 0 },
+    { value: dealers, label: 'Concessionnaires', raw: stats?.totalDealers ?? 0 },
+  ];
+
+  return (
+    <section className="py-10 sm:py-14 bg-background">
+      <div className="container mx-auto px-4">
+        <div className="grid grid-cols-3 gap-4 sm:gap-8 bg-primary/5 rounded-2xl p-6 sm:p-10">
+          {items.map(item => (
+            <div key={item.label} className="flex flex-col items-center text-center">
+              <span className="text-3xl sm:text-5xl font-extrabold text-primary tabular-nums">
+                {stats ? formatStatNumber(item.value) : '—'}
+              </span>
+              <span className="mt-1.5 text-xs sm:text-sm text-muted-foreground font-medium">{item.label}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function HomePage() {
   const [, setLocation] = useLocation();
   const [searchParams, setSearchParams] = useState({
@@ -49,16 +190,31 @@ export default function HomePage() {
     make: '',
     location: '',
     q: '',
+    fuelType: '',
   });
 
-  const CITY_OPTIONS = ['Abidjan', 'Bouaké', 'Daloa', 'Korhogo', 'Yamoussoukro', 'San-Pédro', 'Man', 'Gagnoa', 'Divo', 'Abengourou'];
+  const CITY_OPTIONS = [
+    'Abidjan','Abobo','Adjamé','Anyama','Attécoubé','Cocody','Koumassi',
+    'Marcory','Plateau','Port-Bouët','Treichville','Yopougon',
+    'Bouaké','Daloa','Korhogo','Yamoussoukro','San-Pédro','Man',
+    'Gagnoa','Divo','Abengourou','Bondoukou','Duekoué','Ferkéssédougou',
+    'Guiglo','Issia','Odienné','Sassandra','Séguéla','Soubré',
+    'Tabou','Touba','Toumodi','Agboville','Adzopé','Tiébissou',
+  ];
 
   const { data: featuredListings, isLoading: isFeaturedLoading } = useGetFeaturedListings();
   const { data: recentListings, isLoading: isRecentLoading } = useGetRecentListings({ limit: 12 });
   const { data: summary } = useGetListingsSummary();
   const { data: featuredDealers, isLoading: isDealersLoading } = useGetFeaturedDealers();
+  const [makesList, setMakesList] = useState<string[]>([]);
   const [recentGuides, setRecentGuides] = useState<any[] | null>(null);
   const [isGuidesLoading, setIsGuidesLoading] = useState(true);
+  useEffect(() => {
+    fetch('/api/listings/makes')
+      .then(r => r.ok ? r.json() : [])
+      .then((data: string[]) => Array.isArray(data) && setMakesList(data))
+      .catch(() => {});
+  }, []);
   useEffect(() => {
     fetch('/api/guides')
       .then(r => r.json())
@@ -73,6 +229,7 @@ export default function HomePage() {
     if (searchParams.make) params.append('make', searchParams.make);
     if (searchParams.location) params.append('location', searchParams.location);
     if (searchParams.q) params.append('q', searchParams.q);
+    if (searchParams.fuelType) params.append('fuelType', searchParams.fuelType);
     setLocation(`/listings?${params.toString()}`);
   };
 
@@ -90,7 +247,7 @@ export default function HomePage() {
     <div className="flex flex-col min-h-screen">
       <SeoHead
         title="Achetez et vendez des véhicules en Côte d'Ivoire"
-        description="AutoMoto est la première marketplace automobile de Côte d'Ivoire. Trouvez voitures, motos et utilitaires d'occasion ou neufs partout au pays."
+        description="Achetez et vendez des véhicules en Côte d'Ivoire — AutoMoto, la marketplace auto N°1"
         canonicalPath="/"
       />
       {/* Hero Section */}
@@ -121,28 +278,51 @@ export default function HomePage() {
                   <SelectItem value="ev">Électriques</SelectItem>
                 </SelectContent>
               </Select>
+
+              <Select
+                value={searchParams.fuelType || 'all'}
+                onValueChange={(val) => setSearchParams(prev => ({...prev, fuelType: val === 'all' ? '' : val}))}
+              >
+                <SelectTrigger className="bg-background text-foreground md:w-[180px] h-12">
+                  <SelectValue placeholder="Carburant" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Carburant</SelectItem>
+                  <SelectItem value="essence">Essence</SelectItem>
+                  <SelectItem value="diesel">Diesel</SelectItem>
+                  <SelectItem value="hybride">Hybride</SelectItem>
+                  <SelectItem value="ev">Électrique</SelectItem>
+                  <SelectItem value="gpl">GPL</SelectItem>
+                </SelectContent>
+              </Select>
               
               <div className="flex-grow relative">
+                <datalist id="home-makes">
+                  {makesList.map(m => <option key={m} value={m} />)}
+                </datalist>
                 <Input 
                   placeholder="Marque, modèle, mot-clé…" 
                   className="bg-background text-foreground h-12 pl-4"
                   value={searchParams.q || searchParams.make}
                   onChange={(e) => setSearchParams(prev => ({...prev, q: e.target.value, make: ''}))}
+                  list="home-makes"
+                  autoComplete="off"
                 />
               </div>
 
-              <Select
-                value={searchParams.location || 'all'}
-                onValueChange={(val) => setSearchParams(prev => ({...prev, location: val === 'all' ? '' : val}))}
-              >
-                <SelectTrigger className="bg-background text-foreground md:w-[180px] h-12">
-                  <SelectValue placeholder="Ville" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Toutes les villes</SelectItem>
-                  {CITY_OPTIONS.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <>
+                <input
+                  type="text"
+                  list="city-options-home"
+                  placeholder="Toutes les villes"
+                  value={searchParams.location}
+                  onChange={e => setSearchParams(prev => ({...prev, location: e.target.value}))}
+                  className="bg-background text-foreground md:w-[180px] h-12 rounded-md border border-input px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                />
+                <datalist id="city-options-home">
+                  {CITY_OPTIONS.map(c => <option key={c} value={c} />)}
+                </datalist>
+              </>
 
               <Button type="submit" size="lg" className="h-12 px-8 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent text-base font-bold">
                 <Search className="w-5 h-5 mr-2" />
@@ -250,6 +430,9 @@ export default function HomePage() {
           <p className="text-muted-foreground italic">Aucune annonce récente.</p>
         )}
       </section>
+
+      {/* Personalized Recommendations */}
+      <PersonalizedSection />
 
       {/* Recently Viewed */}
       <RecentlyViewedSection />
@@ -417,6 +600,9 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Stats bar */}
+      <StatsBar />
 
       {/* Sell CTA banner */}
       {/* Testimonials */}

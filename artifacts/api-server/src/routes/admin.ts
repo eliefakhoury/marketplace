@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, and, ilike, like, desc, count, sum, gte, lte, or, isNull, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { db, listingsTable, usersTable, dealersTable, paymentsTable, listingFeesTable, reportsTable, siteSettingsTable, inspectionBookingsTable, dealerReviewsTable, searchAlertsTable } from "@workspace/db";
+import { db, listingsTable, usersTable, dealersTable, paymentsTable, listingFeesTable, reportsTable, siteSettingsTable, inspectionBookingsTable, dealerReviewsTable, searchAlertsTable, listingReportsTable, siteAnnouncementsTable, listingInspectionRequestsTable, disputesTable, vehicleMakesTable, vehicleModelsTable } from "@workspace/db";
 import {
   AdminUpdateListingStatusBody,
   AdminUpdateUserBody,
@@ -382,6 +382,7 @@ router.patch("/admin/users/:userId", requireAdmin, async (req, res): Promise<voi
   if (parsed.data.isBanned !== undefined) updates.isBanned = parsed.data.isBanned;
   if (parsed.data.name !== undefined) updates.name = parsed.data.name;
   if ((parsed.data as any).forceVerify === true) updates.identityVerifiedAt = new Date();
+  if (parsed.data.sellerTier !== undefined) updates.sellerTier = parsed.data.sellerTier;
 
   const [updated] = await db.update(usersTable).set(updates).where(eq(usersTable.id, userId)).returning();
   if (!updated) { res.status(404).json({ error: "User not found" }); return; }
@@ -507,6 +508,19 @@ router.patch("/admin/dealers/:dealerId/plan", requireAdmin, async (req, res): Pr
   res.json({ id: updated.id, plan: updated.plan });
 });
 
+// PATCH /admin/dealers/:id/certification  — update dealer certification level
+router.patch("/admin/dealers/:dealerId/certification", requireAdmin, async (req, res): Promise<void> => {
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+  const certificationLevel = req.body?.certificationLevel;
+  if (!['none', 'verified', 'premium', 'elite'].includes(certificationLevel)) {
+    res.status(400).json({ error: "certificationLevel must be none, verified, premium, or elite" }); return;
+  }
+  const [updated] = await db.update(dealersTable).set({ certificationLevel } as any).where(eq(dealersTable.id, dealerId)).returning();
+  if (!updated) { res.status(404).json({ error: "Dealer not found" }); return; }
+  res.json({ id: (updated as any).id, certificationLevel: (updated as any).certificationLevel });
+});
+
 // GET /admin/stats
 router.get("/admin/stats", requireAdmin, async (req, res): Promise<void> => {
   const [totalUsers, totalListings, pendingListings, liveListings, rejectedListings,
@@ -539,6 +553,70 @@ router.get("/admin/stats", requireAdmin, async (req, res): Promise<void> => {
     newUsersThisWeek: Number(newUsers[0].cnt),
     listingsByType: byType.map(r => ({ type: r.type, count: Number(r.count) })),
   });
+});
+
+// GET /admin/analytics — time-series data for charts (last 30 days)
+router.get("/admin/analytics", requireAdmin, async (req, res): Promise<void> => {
+  const [dailyListings, dailyUsers, dailyRevenue] = await Promise.all([
+    db.execute(sql`
+      SELECT DATE(created_at) AS date, COUNT(*)::int AS count
+      FROM listings
+      WHERE created_at > NOW() - INTERVAL '30 days'
+      GROUP BY DATE(created_at)
+      ORDER BY date
+    `),
+    db.execute(sql`
+      SELECT DATE(created_at) AS date, COUNT(*)::int AS count
+      FROM users
+      WHERE created_at > NOW() - INTERVAL '30 days'
+      GROUP BY DATE(created_at)
+      ORDER BY date
+    `),
+    db.execute(sql`
+      SELECT DATE(created_at) AS date, SUM(amount)::float AS amount
+      FROM payments
+      WHERE status = 'completed' AND created_at > NOW() - INTERVAL '30 days'
+      GROUP BY DATE(created_at)
+      ORDER BY date
+    `),
+  ]);
+
+  res.json({
+    dailyListings: (dailyListings.rows as { date: string; count: number }[]).map(r => ({
+      date: String(r.date),
+      count: Number(r.count),
+    })),
+    dailyUsers: (dailyUsers.rows as { date: string; count: number }[]).map(r => ({
+      date: String(r.date),
+      count: Number(r.count),
+    })),
+    dailyRevenue: (dailyRevenue.rows as { date: string; amount: number }[]).map(r => ({
+      date: String(r.date),
+      amount: Number(r.amount ?? 0),
+    })),
+  });
+});
+
+// GET /admin/seller-stats — top 20 sellers by activity
+router.get("/admin/seller-stats", requireAdmin, async (req, res): Promise<void> => {
+  const result = await db.execute(sql`
+    SELECT
+      u.id,
+      u.name,
+      u.phone,
+      u.seller_tier,
+      COUNT(DISTINCT l.id) FILTER (WHERE l.status = 'live')::int  AS active_listings,
+      COUNT(DISTINCT l.id) FILTER (WHERE l.status = 'sold')::int  AS sold_count,
+      COALESCE(SUM(l.views), 0)::int                              AS total_views,
+      MAX(l.created_at)                                           AS last_listing_at
+    FROM users u
+    JOIN listings l ON l.user_id = u.id
+    WHERE u.role = 'user'
+    GROUP BY u.id, u.name, u.phone, u.seller_tier
+    ORDER BY active_listings DESC
+    LIMIT 20
+  `);
+  res.json(result.rows);
 });
 
 // POST /admin/listing-fees/renewal-discount — save discount % + optional expiry + push all sellers with live listings
@@ -933,6 +1011,67 @@ router.post("/admin/boosts/:id/reject", requireAdmin, async (req, res): Promise<
   });
 });
 
+// POST /admin/payments/:paymentId/refund — refund a completed payment
+router.post("/admin/payments/:paymentId/refund", requireAdmin, async (req, res): Promise<void> => {
+  const paymentId = parseInt(String(req.params.paymentId), 10);
+  if (isNaN(paymentId)) { res.status(400).json({ error: "Invalid paymentId" }); return; }
+
+  const [payment] = await db.select().from(paymentsTable).where(eq(paymentsTable.id, paymentId)).limit(1);
+  if (!payment) { res.status(404).json({ error: "Payment not found" }); return; }
+  if (payment.status !== "completed") {
+    res.status(400).json({ error: "Only completed payments can be refunded" }); return;
+  }
+
+  const now = new Date();
+
+  // Update payment to refunded
+  const [updated] = await db.update(paymentsTable)
+    .set({ status: "refunded", refundedAt: now, updatedAt: now })
+    .where(eq(paymentsTable.id, paymentId))
+    .returning();
+
+  // If it was a boost payment, deactivate the boost on the listing
+  if (payment.listingId && (
+    payment.type === "sponsored_banner" ||
+    payment.type === "top_category" ||
+    payment.type === "both_boosts"
+  )) {
+    await db.update(listingsTable)
+      .set({
+        ...(payment.type === "sponsored_banner" || payment.type === "both_boosts" ? { isFeatured: false, featuredUntil: null } : {}),
+        ...(payment.type === "top_category"     || payment.type === "both_boosts" ? { isTopCategory: false } : {}),
+      })
+      .where(eq(listingsTable.id, payment.listingId));
+  }
+
+  // If it was a listing_fee payment, optionally deactivate (expire) the listing
+  if (payment.listingId && payment.type === "listing_fee") {
+    await db.update(listingsTable)
+      .set({ status: "expired" })
+      .where(and(eq(listingsTable.id, payment.listingId), eq(listingsTable.status, "live")));
+  }
+
+  // Notify the user
+  await createNotification({
+    userId: payment.userId,
+    type: "boost_activated",
+    title: "Remboursement effectué",
+    body: "Votre remboursement a été effectué",
+    url: "/payments",
+  });
+
+  const [user]    = await db.select().from(usersTable).where(eq(usersTable.id, payment.userId)).limit(1);
+  const [listing] = payment.listingId
+    ? await db.select().from(listingsTable).where(eq(listingsTable.id, payment.listingId)).limit(1)
+    : [null];
+
+  res.json({
+    ...updated,
+    user:    user    ? { id: user.id, phone: user.phone, name: user.name } : null,
+    listing: listing ? { id: listing.id, title: listing.title }            : null,
+  });
+});
+
 // ── SITE SETTINGS ─────────────────────────────────────────────────────────────
 
 // GET /inspection-slots?date=YYYY-MM-DD  (public — returns available time slots for a date)
@@ -1068,6 +1207,197 @@ router.post("/admin/dev/trigger-availability-check", requireAdmin, async (req, r
   }
 });
 
+// GET /admin/listing-reports — returns recent listing reports with listing title and reporter name
+router.get("/admin/listing-reports", requireAdmin, async (req, res): Promise<void> => {
+  const reporter = alias(usersTable, "reporter");
+  const rows = await db
+    .select({
+      id:          listingReportsTable.id,
+      listingId:   listingReportsTable.listingId,
+      reason:      listingReportsTable.reason,
+      details:     listingReportsTable.details,
+      createdAt:   listingReportsTable.createdAt,
+      listingTitle: listingsTable.title,
+      reporterName: reporter.name,
+    })
+    .from(listingReportsTable)
+    .leftJoin(listingsTable, eq(listingReportsTable.listingId, listingsTable.id))
+    .leftJoin(reporter, eq(listingReportsTable.reporterId, reporter.id))
+    .orderBy(desc(listingReportsTable.createdAt))
+    .limit(100);
+  res.json(rows);
+});
+
+// DELETE /admin/listing-reports/:id — dismiss/delete a specific report
+router.delete("/admin/listing-reports/:id", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  await db.delete(listingReportsTable).where(eq(listingReportsTable.id, id));
+  res.json({ ok: true });
+});
+
+// GET /admin/announcement — public, returns the currently active non-expired announcement (or null)
+router.get("/admin/announcement", async (_req, res): Promise<void> => {
+  const now = new Date();
+  const rows = await db
+    .select()
+    .from(siteAnnouncementsTable)
+    .where(
+      and(
+        eq(siteAnnouncementsTable.isActive, true),
+        or(
+          isNull(siteAnnouncementsTable.expiresAt),
+          sql`${siteAnnouncementsTable.expiresAt} > ${now}`,
+        ),
+      ),
+    )
+    .orderBy(desc(siteAnnouncementsTable.createdAt))
+    .limit(1);
+
+  res.json(rows[0] ?? null);
+});
+
+// POST /admin/announcement — create/update announcement (admin only)
+router.post("/admin/announcement", requireAdmin, async (req, res): Promise<void> => {
+  const { message, type, expiresAt: expiresAtRaw } = req.body ?? {};
+  if (!message || typeof message !== 'string' || !message.trim()) {
+    res.status(400).json({ error: "message is required" }); return;
+  }
+  const validTypes = ['info', 'warning', 'success'];
+  const announcementType = validTypes.includes(type) ? type : 'info';
+  const expiresAt = expiresAtRaw ? new Date(expiresAtRaw) : null;
+  if (expiresAtRaw && isNaN(expiresAt!.getTime())) {
+    res.status(400).json({ error: "expiresAt must be a valid ISO datetime" }); return;
+  }
+
+  // Deactivate any existing active announcements first
+  await db.update(siteAnnouncementsTable)
+    .set({ isActive: false })
+    .where(eq(siteAnnouncementsTable.isActive, true));
+
+  const [created] = await db.insert(siteAnnouncementsTable)
+    .values({
+      message: message.trim().slice(0, 200),
+      type: announcementType,
+      isActive: true,
+      ...(expiresAt ? { expiresAt } : {}),
+    })
+    .returning();
+
+  res.json(created);
+});
+
+// GET /admin/disputes — list all disputes with reporter/reported names, listing title
+router.get("/admin/disputes", requireAdmin, async (req, res): Promise<void> => {
+  const reporter = alias(usersTable, "reporter");
+  const reported = alias(usersTable, "reported");
+  const rows = await db
+    .select({
+      id:           disputesTable.id,
+      reason:       disputesTable.reason,
+      details:      disputesTable.details,
+      status:       disputesTable.status,
+      adminNote:    disputesTable.adminNote,
+      createdAt:    disputesTable.createdAt,
+      resolvedAt:   disputesTable.resolvedAt,
+      listingId:    disputesTable.listingId,
+      conversationId: disputesTable.conversationId,
+      reporterName: reporter.name,
+      reportedName: reported.name,
+      listingTitle: listingsTable.title,
+    })
+    .from(disputesTable)
+    .leftJoin(reporter, eq(disputesTable.reporterId, reporter.id))
+    .leftJoin(reported, eq(disputesTable.reportedId, reported.id))
+    .leftJoin(listingsTable, eq(disputesTable.listingId, listingsTable.id))
+    .orderBy(desc(disputesTable.createdAt))
+    .limit(200);
+  res.json(rows);
+});
+
+// PATCH /admin/disputes/:id — resolve or dismiss a dispute
+router.patch("/admin/disputes/:id", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const { status, adminNote } = req.body ?? {};
+  const validStatuses = ["open", "resolved", "dismissed"];
+  if (status && !validStatuses.includes(status)) {
+    res.status(400).json({ error: `status must be one of: ${validStatuses.join(", ")}` }); return;
+  }
+  const updateData: Record<string, unknown> = {};
+  if (status) {
+    updateData.status = status;
+    if (status === "resolved" || status === "dismissed") {
+      updateData.resolvedAt = new Date();
+    }
+  }
+  if (adminNote !== undefined) {
+    updateData.adminNote = String(adminNote).trim() || null;
+  }
+  if (Object.keys(updateData).length === 0) {
+    res.status(400).json({ error: "No fields to update" }); return;
+  }
+  const [updated] = await db
+    .update(disputesTable)
+    .set(updateData as any)
+    .where(eq(disputesTable.id, id))
+    .returning();
+  if (!updated) { res.status(404).json({ error: "Dispute not found" }); return; }
+  res.json(updated);
+});
+
+// DELETE /admin/announcement/:id — deactivate an announcement (admin only)
+router.delete("/admin/announcement/:id", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const [updated] = await db.update(siteAnnouncementsTable)
+    .set({ isActive: false })
+    .where(eq(siteAnnouncementsTable.id, id))
+    .returning();
+
+  if (!updated) { res.status(404).json({ error: "Announcement not found" }); return; }
+  res.json({ ok: true });
+});
+
+// GET /admin/inspection-requests — list all buyer inspection requests
+router.get("/admin/inspection-requests", requireAdmin, async (req, res): Promise<void> => {
+  const requesterAlias = alias(usersTable, "requester");
+
+  const rows = await db
+    .select({
+      id:            listingInspectionRequestsTable.id,
+      listingId:     listingInspectionRequestsTable.listingId,
+      listingTitle:  listingsTable.title,
+      requesterId:   listingInspectionRequestsTable.requesterId,
+      requesterPhone: requesterAlias.phone,
+      message:       listingInspectionRequestsTable.message,
+      status:        listingInspectionRequestsTable.status,
+      createdAt:     listingInspectionRequestsTable.createdAt,
+    })
+    .from(listingInspectionRequestsTable)
+    .leftJoin(listingsTable, eq(listingInspectionRequestsTable.listingId, listingsTable.id))
+    .leftJoin(requesterAlias, eq(listingInspectionRequestsTable.requesterId, requesterAlias.id))
+    .orderBy(desc(listingInspectionRequestsTable.createdAt));
+
+  res.json(rows);
+});
+
+// PATCH /admin/inspection-requests/:id/accept — accept an inspection request
+router.patch("/admin/inspection-requests/:id/accept", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const [updated] = await db
+    .update(listingInspectionRequestsTable)
+    .set({ status: "accepted" })
+    .where(eq(listingInspectionRequestsTable.id, id))
+    .returning();
+
+  if (!updated) { res.status(404).json({ error: "Request not found" }); return; }
+  res.json({ ok: true, request: updated });
+});
+
 // POST /admin/broadcast — send a push notification to all users
 router.post("/admin/broadcast", requireAdmin, async (req, res): Promise<void> => {
   const { title, body, url } = req.body ?? {};
@@ -1089,6 +1419,72 @@ router.post("/admin/broadcast", requireAdmin, async (req, res): Promise<void> =>
   }
 
   res.json({ ok: true, sent });
+});
+
+// ── Vehicle Makes & Models ──────────────────────────────────────────────────
+
+// GET /admin/makes
+router.get("/admin/makes", requireAdmin, async (_req, res): Promise<void> => {
+  const makes = await db
+    .select()
+    .from(vehicleMakesTable)
+    .orderBy(vehicleMakesTable.name);
+  res.json(makes);
+});
+
+// POST /admin/makes
+router.post("/admin/makes", requireAdmin, async (req, res): Promise<void> => {
+  const { name, logoUrl } = req.body as { name?: string; logoUrl?: string };
+  if (!name?.trim()) {
+    res.status(400).json({ error: "name is required" });
+    return;
+  }
+  const [make] = await db
+    .insert(vehicleMakesTable)
+    .values({ name: name.trim(), logoUrl: logoUrl ?? null })
+    .returning();
+  res.status(201).json(make);
+});
+
+// DELETE /admin/makes/:id (soft delete)
+router.delete("/admin/makes/:id", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "invalid id" }); return; }
+  await db.update(vehicleMakesTable).set({ isActive: false }).where(eq(vehicleMakesTable.id, id));
+  res.json({ ok: true });
+});
+
+// GET /admin/makes/:makeId/models
+router.get("/admin/makes/:makeId/models", requireAdmin, async (req, res): Promise<void> => {
+  const makeId = parseInt(req.params.makeId, 10);
+  if (isNaN(makeId)) { res.status(400).json({ error: "invalid makeId" }); return; }
+  const models = await db
+    .select()
+    .from(vehicleModelsTable)
+    .where(and(eq(vehicleModelsTable.makeId, makeId), eq(vehicleModelsTable.isActive, true)))
+    .orderBy(vehicleModelsTable.name);
+  res.json(models);
+});
+
+// POST /admin/makes/:makeId/models
+router.post("/admin/makes/:makeId/models", requireAdmin, async (req, res): Promise<void> => {
+  const makeId = parseInt(req.params.makeId, 10);
+  if (isNaN(makeId)) { res.status(400).json({ error: "invalid makeId" }); return; }
+  const { name } = req.body as { name?: string };
+  if (!name?.trim()) { res.status(400).json({ error: "name is required" }); return; }
+  const [model] = await db
+    .insert(vehicleModelsTable)
+    .values({ makeId, name: name.trim() })
+    .returning();
+  res.status(201).json(model);
+});
+
+// DELETE /admin/models/:id (soft delete)
+router.delete("/admin/models/:id", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "invalid id" }); return; }
+  await db.update(vehicleModelsTable).set({ isActive: false }).where(eq(vehicleModelsTable.id, id));
+  res.json({ ok: true });
 });
 
 export default router;

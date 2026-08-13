@@ -16,6 +16,7 @@ import {
   unblockUserById,
   reportUserById,
   getPublicListings,
+  getBlockedUsersList,
 } from "../services/user.service";
 import { parseIntParam, parseIntQuery } from "../lib/parseIntParam";
 import { createNotification } from "../lib/notifications";
@@ -39,14 +40,20 @@ export async function handleUpdateMe(req: Request, res: Response): Promise<void>
   const updated  = await updateProfile(user.id, parsed.data);
 
   res.json({
-    id:        updated.id,
-    phone:     updated.phone,
-    name:      updated.name,
-    email:     updated.email,
-    avatarUrl: updated.avatarUrl,
-    role:      updated.role,
-    isBanned:  updated.isBanned,
-    createdAt: updated.createdAt,
+    id:               updated.id,
+    phone:            updated.phone,
+    name:             updated.name,
+    email:            updated.email,
+    avatarUrl:        updated.avatarUrl,
+    bio:              updated.bio,
+    contactHours:     updated.contactHours,
+    vacationMode:     updated.vacationMode,
+    vacationMessage:  updated.vacationMessage ?? null,
+    autoReplyEnabled: updated.autoReplyEnabled,
+    autoReplyMessage: updated.autoReplyMessage ?? null,
+    role:             updated.role,
+    isBanned:         updated.isBanned,
+    createdAt:        updated.createdAt,
   });
 }
 
@@ -144,6 +151,15 @@ export async function handleUnregisterDeviceToken(req: Request, res: Response): 
 }
 
 // ── Social ────────────────────────────────────────────────────────────────────
+
+/**
+ * GET /users/blocked — list users blocked by the authenticated user
+ */
+export async function handleGetBlockedUsers(req: Request, res: Response): Promise<void> {
+  const { user } = req as AuthenticatedRequest;
+  const blocked = await getBlockedUsersList(user.id);
+  res.json(blocked);
+}
 
 /**
  * POST /users/:userId/block

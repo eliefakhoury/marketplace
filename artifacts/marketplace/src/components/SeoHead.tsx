@@ -10,7 +10,7 @@ interface SeoHeadProps {
 
 const BASE_URL = 'https://automoto.ci';
 const SITE_NAME = 'AutoMoto';
-const DEFAULT_OG_IMAGE = 'https://automoto.ci/og-image.jpg';
+const DEFAULT_OG_IMAGE = '/og-default.png';
 
 export default function SeoHead({
   title,
@@ -32,6 +32,7 @@ export default function SeoHead({
       <meta property="og:title" content={fullTitle} />
       <meta property="og:description" content={description} />
       <meta property="og:image" content={ogImage} />
+      <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={fullTitle} />
       <meta name="twitter:description" content={description} />
       <meta name="twitter:image" content={ogImage} />

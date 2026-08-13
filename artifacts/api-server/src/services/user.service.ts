@@ -19,14 +19,21 @@ import {
   findValidPhoneChangeOtp,
   deletePhoneChangeOtpById,
   findLiveListingsByUser,
+  getBlockedUsers,
 } from "../repositories/user.repository";
 import type { usersTable } from "@workspace/db";
 
 /** Mutable profile fields a user may update on their own account. */
 export interface ProfileUpdateFields {
-  name?:      string;
-  email?:     string;
-  avatarUrl?: string;
+  name?:            string;
+  email?:           string;
+  avatarUrl?:       string;
+  bio?:             string;
+  contactHours?:    string;
+  vacationMode?:      boolean;
+  vacationMessage?:   string;
+  autoReplyEnabled?:  boolean;
+  autoReplyMessage?:  string;
 }
 
 // ── Profile ───────────────────────────────────────────────────────────────────
@@ -40,9 +47,15 @@ export async function updateProfile(
   fields: ProfileUpdateFields,
 ): Promise<typeof usersTable.$inferSelect> {
   return updateUser(userId, {
-    ...(fields.name      !== undefined ? { name: fields.name }           : {}),
-    ...(fields.email     !== undefined ? { email: fields.email }         : {}),
-    ...(fields.avatarUrl !== undefined ? { avatarUrl: fields.avatarUrl } : {}),
+    ...(fields.name             !== undefined ? { name: fields.name }                         : {}),
+    ...(fields.email            !== undefined ? { email: fields.email }                       : {}),
+    ...(fields.avatarUrl        !== undefined ? { avatarUrl: fields.avatarUrl }               : {}),
+    ...(fields.bio              !== undefined ? { bio: fields.bio }                           : {}),
+    ...(fields.contactHours     !== undefined ? { contactHours: fields.contactHours }         : {}),
+    ...(fields.vacationMode      !== undefined ? { vacationMode: fields.vacationMode }           : {}),
+    ...(fields.vacationMessage   !== undefined ? { vacationMessage: fields.vacationMessage }     : {}),
+    ...(fields.autoReplyEnabled  !== undefined ? { autoReplyEnabled: fields.autoReplyEnabled }   : {}),
+    ...(fields.autoReplyMessage  !== undefined ? { autoReplyMessage: fields.autoReplyMessage }   : {}),
   });
 }
 
@@ -187,6 +200,13 @@ export async function blockUserById(blockerId: number, targetId: number): Promis
 /** Removes an existing block. */
 export async function unblockUserById(blockerId: number, targetId: number): Promise<void> {
   await unblockUser(blockerId, targetId);
+}
+
+/** Returns the list of users blocked by the requester. */
+export async function getBlockedUsersList(
+  blockerId: number,
+): Promise<Array<{ id: number; name: string | null; phone: string }>> {
+  return getBlockedUsers(blockerId);
 }
 
 /**

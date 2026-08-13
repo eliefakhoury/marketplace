@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'wouter';
 import { Dealer } from '@workspace/api-client-react';
-import { MapPin, ShieldCheck, Car, Star, ChevronDown } from 'lucide-react';
+import { MapPin, ShieldCheck, Car, Star, ChevronDown, Award } from 'lucide-react';
 
 interface DealerCardProps {
   dealer: Dealer & { listingsCount?: number };
@@ -17,6 +17,7 @@ export default function DealerCard({ dealer }: DealerCardProps) {
 
   const isApproved = dealer.status === 'approved';
   const isPremium  = dealer.plan   === 'premium';
+  const certLevel  = (dealer as any).certificationLevel as string | undefined;
   const count      = dealer.listingsCount ?? dealer.totalListings;
 
   const branches: Branch[] = (() => {
@@ -85,9 +86,26 @@ export default function DealerCard({ dealer }: DealerCardProps) {
             <h3 className="font-bold text-foreground text-base leading-snug line-clamp-2">
               {dealer.name}
             </h3>
-            {isApproved && (
-              <ShieldCheck className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
-            )}
+            <div className="flex items-center gap-1 flex-shrink-0 mt-0.5">
+              {certLevel === 'verified' && (
+                <span title="Vérifié" className="flex items-center gap-0.5 bg-blue-50 text-blue-600 border border-blue-200 text-[10px] font-semibold px-1.5 py-0.5 rounded-full">
+                  <ShieldCheck className="w-3 h-3" />Vérifié
+                </span>
+              )}
+              {certLevel === 'premium' && (
+                <span title="Premium" className="flex items-center gap-0.5 bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-semibold px-1.5 py-0.5 rounded-full">
+                  <Award className="w-3 h-3" />Premium
+                </span>
+              )}
+              {certLevel === 'elite' && (
+                <span title="Élite" className="flex items-center gap-0.5 bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-semibold px-1.5 py-0.5 rounded-full">
+                  <Award className="w-3 h-3" />Élite
+                </span>
+              )}
+              {isApproved && !certLevel && (
+                <ShieldCheck className="w-4 h-4 text-emerald-500" />
+              )}
+            </div>
           </div>
 
           {/* Description — 2-line clamp */}

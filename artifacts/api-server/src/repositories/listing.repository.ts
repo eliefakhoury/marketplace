@@ -7,7 +7,7 @@
  * Business logic (expiry calculation, ownership checks, storage cleanup) lives
  * in `services/listing.service.ts`.
  */
-import { eq, and, desc, asc, sql, like, gte, lte, count, isNotNull } from "drizzle-orm";
+import { eq, and, desc, asc, sql, like, gte, lte, count, isNotNull, notInArray } from "drizzle-orm";
 import {
   db,
   listingsTable,
@@ -17,6 +17,8 @@ import {
   dealerOffersTable,
   listingFeesTable,
   inspectionBookingsTable,
+  conversationsTable,
+  listingDailyViewsTable,
 } from "@workspace/db";
 
 /** Shape returned by queries that join listing + seller + dealer. */
@@ -58,6 +60,10 @@ export interface ListingFilters {
   hasWarranty?:  boolean;
   /** Nombre de portes (2, 3, 4, 5) */
   doors?:        number;
+  /** Type de carrosserie (berline, suv, hatchback, break, cabriolet, coupe, monospace, pick-up, utilitaire) */
+  bodyType?:     string;
+  /** Type d'annonce: 'sale' | 'rental' | 'both' */
+  listingType?:  string;
 }
 
 // ── Public / unauthenticated reads ────────────────────────────────────────────
@@ -71,31 +77,39 @@ export async function findListingFees() {
  * Returns up to 10 boosted (featured) live listings, most recent first.
  * Used on the marketplace homepage.
  */
-export async function findFeaturedListings(now: Date): Promise<ListingWithRelations[]> {
+export async function findFeaturedListings(now: Date, excludeUserIds?: number[]): Promise<ListingWithRelations[]> {
+  const conditions = [
+    eq(listingsTable.status,     "live"),
+    eq(listingsTable.isFeatured, true),
+    gte(listingsTable.featuredUntil, now),
+    ...(excludeUserIds && excludeUserIds.length > 0
+      ? [notInArray(listingsTable.userId, excludeUserIds)]
+      : []),
+  ];
   return db
     .select({ listing: listingsTable, seller: usersTable, dealer: dealersTable })
     .from(listingsTable)
     .leftJoin(usersTable,  eq(listingsTable.userId,   usersTable.id))
     .leftJoin(dealersTable, eq(listingsTable.dealerId, dealersTable.id))
-    .where(
-      and(
-        eq(listingsTable.status,     "live"),
-        eq(listingsTable.isFeatured, true),
-        gte(listingsTable.featuredUntil, now),
-      ),
-    )
+    .where(and(...(conditions as [typeof conditions[0], ...typeof conditions])))
     .orderBy(desc(listingsTable.createdAt))
     .limit(10);
 }
 
 /** Returns the most recently created live listings. */
-export async function findRecentListings(limit: number): Promise<ListingWithRelations[]> {
+export async function findRecentListings(limit: number, excludeUserIds?: number[]): Promise<ListingWithRelations[]> {
+  const conditions = [
+    eq(listingsTable.status, "live"),
+    ...(excludeUserIds && excludeUserIds.length > 0
+      ? [notInArray(listingsTable.userId, excludeUserIds)]
+      : []),
+  ];
   return db
     .select({ listing: listingsTable, seller: usersTable, dealer: dealersTable })
     .from(listingsTable)
     .leftJoin(usersTable,  eq(listingsTable.userId,   usersTable.id))
     .leftJoin(dealersTable, eq(listingsTable.dealerId, dealersTable.id))
-    .where(eq(listingsTable.status, "live"))
+    .where(and(...(conditions as [typeof conditions[0], ...typeof conditions])))
     .orderBy(desc(listingsTable.createdAt))
     .limit(limit);
 }
@@ -167,10 +181,11 @@ export async function findDistinctModels(make?: string, vehicleType?: string): P
  * Returns both the matching page and the total un-paginated count.
  */
 export async function browseListings(
-  filters: ListingFilters,
-  sort:    ListingSortKey,
-  page:    number,
-  limit:   number,
+  filters:         ListingFilters,
+  sort:            ListingSortKey,
+  page:            number,
+  limit:           number,
+  excludeUserIds?: number[],
 ): Promise<{ items: ListingWithRelations[]; total: number }> {
   const offset = (page - 1) * limit;
 
@@ -200,8 +215,13 @@ export async function browseListings(
     filters.firstOwner   ? eq(listingsTable.firstOwner,   true)                            : undefined,
     filters.hasWarranty  ? eq(listingsTable.hasWarranty,  true)                            : undefined,
     filters.doors        ? eq(listingsTable.doors,        filters.doors)                   : undefined,
+    filters.bodyType     ? eq(listingsTable.bodyType,     filters.bodyType)                : undefined,
+    filters.listingType  ? eq(listingsTable.listingType, filters.listingType)                : undefined,
     filters.search
       ? sql`(${listingsTable.title} ILIKE ${'%' + filters.search + '%'} OR ${listingsTable.make} ILIKE ${'%' + filters.search + '%'} OR ${listingsTable.model} ILIKE ${'%' + filters.search + '%'})`
+      : undefined,
+    excludeUserIds && excludeUserIds.length > 0
+      ? notInArray(listingsTable.userId, excludeUserIds)
       : undefined,
   ].filter((c): c is NonNullable<typeof c> => c != null);
 
@@ -235,7 +255,12 @@ export async function browseListings(
 /** Returns a single listing by ID with joined seller + dealer. Returns `undefined` when not found. */
 export async function findListingById(id: number): Promise<ListingWithRelations | undefined> {
   const [row] = await db
-    .select({ listing: listingsTable, seller: usersTable, dealer: dealersTable })
+    .select({
+      listing: listingsTable,
+      seller: usersTable,
+      dealer: dealersTable,
+      savedCount: sql<number>`(SELECT COUNT(*)::int FROM ${savedListingsTable} WHERE ${savedListingsTable.listingId} = ${listingsTable.id})`,
+    })
     .from(listingsTable)
     .leftJoin(usersTable,  eq(listingsTable.userId,   usersTable.id))
     .leftJoin(dealersTable, eq(listingsTable.dealerId, dealersTable.id))
@@ -255,6 +280,42 @@ export async function findListingById(id: number): Promise<ListingWithRelations 
     .from(inspectionBookingsTable)
     .where(and(
       eq(inspectionBookingsTable.listingId, id),
+      eq(inspectionBookingsTable.status, "completed"),
+    ))
+    .orderBy(desc(inspectionBookingsTable.completedAt))
+    .limit(1);
+
+  return { ...row, inspection: inspection ?? null } as ListingWithRelations & { inspection: typeof inspection | null };
+}
+
+/** Returns a single listing by slug with joined seller + dealer. Returns `undefined` when not found. */
+export async function findListingBySlug(slug: string): Promise<ListingWithRelations | undefined> {
+  const [row] = await db
+    .select({
+      listing: listingsTable,
+      seller: usersTable,
+      dealer: dealersTable,
+      savedCount: sql<number>`(SELECT COUNT(*)::int FROM ${savedListingsTable} WHERE ${savedListingsTable.listingId} = ${listingsTable.id})`,
+    })
+    .from(listingsTable)
+    .leftJoin(usersTable,  eq(listingsTable.userId,   usersTable.id))
+    .leftJoin(dealersTable, eq(listingsTable.dealerId, dealersTable.id))
+    .where(eq(listingsTable.slug, slug))
+    .limit(1);
+  if (!row) return undefined;
+
+  // Attach most recent completed inspection
+  const [inspection] = await db
+    .select({
+      completedAt:      inspectionBookingsTable.completedAt,
+      checklistJson:    inspectionBookingsTable.checklistJson,
+      scannerResultUrl: inspectionBookingsTable.scannerResultUrl,
+      inspectorNotes:   inspectionBookingsTable.inspectorNotes,
+      inspectorName:    inspectionBookingsTable.inspectorName,
+    })
+    .from(inspectionBookingsTable)
+    .where(and(
+      eq(inspectionBookingsTable.listingId, row.listing.id),
       eq(inspectionBookingsTable.status, "completed"),
     ))
     .orderBy(desc(inspectionBookingsTable.completedAt))
@@ -296,6 +357,7 @@ export async function findMyListings(
       .select({
         listing: listingsTable,
         savedCount: sql<number>`(SELECT COUNT(*)::int FROM ${savedListingsTable} WHERE ${savedListingsTable.listingId} = ${listingsTable.id})`,
+        conversationCount: sql<number>`(SELECT COUNT(*)::int FROM ${conversationsTable} WHERE ${conversationsTable.listingId} = ${listingsTable.id})`,
       })
       .from(listingsTable)
       .where(where)
@@ -305,8 +367,8 @@ export async function findMyListings(
     db.select({ total: count() }).from(listingsTable).where(where),
   ]);
 
-  // Flatten each row so callers get a normal listing object with a savedCount field appended
-  const items = rows.map(r => ({ ...r.listing, savedCount: r.savedCount }));
+  // Flatten each row so callers get a normal listing object with savedCount and conversationCount fields appended
+  const items = rows.map(r => ({ ...r.listing, savedCount: r.savedCount, conversationCount: r.conversationCount }));
 
   return { items, total: Number(total) };
 }
@@ -355,6 +417,14 @@ export async function incrementListingViews(id: number): Promise<void> {
     .update(listingsTable)
     .set({ views: sql`${listingsTable.views} + 1` })
     .where(eq(listingsTable.id, id));
+
+  // Also upsert daily view tracking
+  await db.execute(
+    sql`INSERT INTO listing_daily_views (listing_id, date, views)
+        VALUES (${id}, CURRENT_DATE, 1)
+        ON CONFLICT (listing_id, date)
+        DO UPDATE SET views = listing_daily_views.views + 1`,
+  );
 }
 
 /**
@@ -381,6 +451,23 @@ export async function saveListing(userId: number, listingId: number): Promise<vo
 export async function unsaveListing(userId: number, listingId: number): Promise<void> {
   await db
     .delete(savedListingsTable)
+    .where(
+      and(
+        eq(savedListingsTable.userId,    userId),
+        eq(savedListingsTable.listingId, listingId),
+      ),
+    );
+}
+
+/** Updates the folder for an existing saved-listing record. */
+export async function updateSavedListingFolder(
+  userId:    number,
+  listingId: number,
+  folder:    string | null,
+): Promise<void> {
+  await db
+    .update(savedListingsTable)
+    .set({ folder })
     .where(
       and(
         eq(savedListingsTable.userId,    userId),

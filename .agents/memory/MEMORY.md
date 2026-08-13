@@ -13,3 +13,5 @@
 - [Renewal payment pattern](renewal-payment-pattern.md) — listing_fee type + "renewal:{dur}" reference avoids DB enum migration; withRetry wraps sendSms/sendWhatsAppMessage (3 attempts, not OTP)
 - [Notification prefs defaults](notif-prefs-defaults.md) — every NotificationPrefs key must be in DEFAULT_NOTIFICATION_PREFS; missing key = undefined = silent no-op
 - [API server import conventions](api-server-import-conventions.md) — folder is middlewares/ (plural); no .js suffix; use @workspace/db alias not relative path
+- [Listing service notification hooks](listing-service-notif-hooks.md) — notifyBuyerPriceDrop exists in listing.service.ts but was only called via offer flow; ordinary UPDATE now calls it; formatListing spreads all columns so new DB fields appear auto in responses
+- [PENDING task verification pattern](pending-task-verification.md) — ~30-40% of PENDING tasks are already implemented; always explore before implementing; confirm-and-close is faster than re-implementing

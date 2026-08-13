@@ -1,5 +1,6 @@
-import React, { useState, useRef } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useState, useRef, useEffect } from 'react';
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar, CartesianGrid } from 'recharts';
+import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import { useLocation } from 'wouter';
 import {
@@ -23,14 +24,15 @@ import {
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import {
   Shield, Flag, Ban, CheckCircle, XCircle, User, AlertTriangle, ShieldAlert, ShieldCheck,
-  Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush, Building2, Wrench, MapPin, Handshake, Power, DollarSign, FileText, Send, BarChart2, Users, Car, RefreshCw, Trash2, ExternalLink,
+  Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush, Building2, Wrench, MapPin, Handshake, Power, DollarSign, FileText, Send, BarChart2, Users, Car, RefreshCw, Trash2, ExternalLink, Bell, Search, ChevronDown, ChevronUp, Globe,
 } from 'lucide-react';
 
 type ReportStatus = 'pending' | 'reviewed' | 'dismissed';
-type AdminTab = 'stats' | 'listings' | 'boosts' | 'reports' | 'appearance' | 'dealers' | 'services' | 'conciergerie' | 'users' | 'verification' | 'reviews' | 'payments' | 'broadcast' | 'devtools';
+type AdminTab = 'stats' | 'listings' | 'boosts' | 'reports' | 'listing-reports' | 'appearance' | 'dealers' | 'services' | 'conciergerie' | 'users' | 'verification' | 'reviews' | 'payments' | 'broadcast' | 'announcement' | 'inspection-requests' | 'disputes' | 'makes' | 'devtools';
 
 const PROVIDER_LABELS: Record<string, string> = {
   wave:         'Wave',
@@ -63,6 +65,20 @@ function StatsPanel() {
     queryKey: ['/api/admin/stats'],
     queryFn: async () => {
       const r = await fetch('/api/admin/stats', { headers: { Authorization: `Bearer ${localStorage.getItem('automoto_token') ?? ''}` } });
+      if (!r.ok) throw new Error('Erreur');
+      return r.json();
+    },
+    staleTime: 60_000,
+  });
+
+  const { data: analyticsData } = useQuery<{
+    dailyListings: Array<{ date: string; count: number }>;
+    dailyUsers: Array<{ date: string; count: number }>;
+    dailyRevenue: Array<{ date: string; amount: number }>;
+  }>({
+    queryKey: ['/api/admin/analytics'],
+    queryFn: async () => {
+      const r = await fetch('/api/admin/analytics', { headers: { Authorization: `Bearer ${localStorage.getItem('automoto_token') ?? ''}` } });
       if (!r.ok) throw new Error('Erreur');
       return r.json();
     },
@@ -135,6 +151,193 @@ function StatsPanel() {
           </div>
         </div>
       )}
+
+      {/* Analytics charts */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+        {/* Daily listings */}
+        <div className="bg-card border border-border rounded-2xl p-5">
+          <h3 className="text-sm font-semibold mb-4">Nouvelles annonces (30 jours)</h3>
+          <div className="h-48">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={analyticsData?.dailyListings ?? []} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <XAxis dataKey="date" tickFormatter={(d: string) => String(new Date(d).getDate())} tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
+                <Tooltip labelFormatter={(d: string) => new Date(d).toLocaleDateString('fr-FR')} formatter={(v: number) => [v, 'Annonces']} />
+                <Bar dataKey="count" fill="hsl(var(--accent))" radius={[3, 3, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Daily users */}
+        <div className="bg-card border border-border rounded-2xl p-5">
+          <h3 className="text-sm font-semibold mb-4">Nouveaux utilisateurs (30 jours)</h3>
+          <div className="h-48">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={analyticsData?.dailyUsers ?? []} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <XAxis dataKey="date" tickFormatter={(d: string) => String(new Date(d).getDate())} tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
+                <Tooltip labelFormatter={(d: string) => new Date(d).toLocaleDateString('fr-FR')} formatter={(v: number) => [v, 'Utilisateurs']} />
+                <Line type="monotone" dataKey="count" stroke="hsl(var(--accent))" strokeWidth={2} dot={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Daily revenue */}
+        <div className="bg-card border border-border rounded-2xl p-5">
+          <h3 className="text-sm font-semibold mb-4">Revenus (30 jours)</h3>
+          <div className="h-48">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={analyticsData?.dailyRevenue ?? []} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <XAxis dataKey="date" tickFormatter={(d: string) => String(new Date(d).getDate())} tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} tickFormatter={(v: number) => new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(v)} />
+                <Tooltip
+                  labelFormatter={(d: string) => new Date(d).toLocaleDateString('fr-FR')}
+                  formatter={(v: number) => [new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0 }).format(v) + ' XOF', 'Revenus']}
+                />
+                <Bar dataKey="amount" fill="hsl(var(--accent))" radius={[3, 3, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Seller Analytics ─────────────────────────────────────────────────────────
+type SellerSortKey = 'active_listings' | 'sold_count' | 'total_views';
+
+function SellerStatsPanel() {
+  const [sortBy, setSortBy] = useState<SellerSortKey>('active_listings');
+
+  const { data, isLoading, refetch, isFetching } = useQuery<Array<{
+    id: string;
+    name: string;
+    phone: string;
+    seller_tier: string;
+    active_listings: number;
+    sold_count: number;
+    total_views: number;
+    last_listing_at: string | null;
+  }>>({
+    queryKey: ['/api/admin/seller-stats'],
+    queryFn: async () => {
+      const r = await fetch('/api/admin/seller-stats', {
+        headers: { Authorization: `Bearer ${localStorage.getItem('automoto_token') ?? ''}` },
+      });
+      if (!r.ok) throw new Error('Erreur chargement vendeurs');
+      return r.json();
+    },
+    staleTime: 60_000,
+  });
+
+  const TIER_LABELS: Record<string, { label: string; color: string }> = {
+    free:    { label: 'Gratuit',    color: 'bg-slate-100 text-slate-600' },
+    basic:   { label: 'Basic',      color: 'bg-blue-100 text-blue-700' },
+    premium: { label: 'Premium',    color: 'bg-amber-100 text-amber-700' },
+    pro:     { label: 'Pro',        color: 'bg-purple-100 text-purple-700' },
+  };
+
+  const SORT_COLS: { key: SellerSortKey; label: string }[] = [
+    { key: 'active_listings', label: 'Annonces actives' },
+    { key: 'sold_count',      label: 'Vendus' },
+    { key: 'total_views',     label: 'Total vues' },
+  ];
+
+  const sorted = [...(data ?? [])].sort((a, b) => b[sortBy] - a[sortBy]);
+
+  const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n);
+  const fmtDate = (s: string | null) =>
+    s ? new Date(s).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-bold">Top Vendeurs</h2>
+        <button onClick={() => refetch()} disabled={isFetching}
+          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
+          <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />Actualiser
+        </button>
+      </div>
+
+      {/* Sort toggle */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="text-xs text-muted-foreground">Trier par :</span>
+        {SORT_COLS.map(({ key, label }) => (
+          <button
+            key={key}
+            onClick={() => setSortBy(key)}
+            className={`px-3 py-1 text-xs rounded-full border transition-colors ${
+              sortBy === key
+                ? 'bg-accent text-accent-foreground border-accent font-semibold'
+                : 'border-border text-muted-foreground hover:text-foreground hover:border-foreground/30'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* Table */}
+      <div className="bg-card border border-border rounded-2xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border bg-muted/40">
+                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground">Vendeur</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-muted-foreground">Plan</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold text-muted-foreground">Annonces actives</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold text-muted-foreground">Vendus</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold text-muted-foreground">Total vues</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold text-muted-foreground">Dernière annonce</th>
+              </tr>
+            </thead>
+            <tbody>
+              {isLoading ? (
+                <tr>
+                  <td colSpan={6} className="text-center py-10 text-muted-foreground text-sm">Chargement…</td>
+                </tr>
+              ) : sorted.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="text-center py-10 text-muted-foreground text-sm">Aucune donnée</td>
+                </tr>
+              ) : sorted.map((s, i) => {
+                const tierInfo = TIER_LABELS[s.seller_tier] ?? { label: s.seller_tier, color: 'bg-slate-100 text-slate-600' };
+                return (
+                  <tr key={s.id} className={`border-b border-border last:border-0 hover:bg-muted/30 transition-colors ${i % 2 === 0 ? '' : 'bg-muted/10'}`}>
+                    <td className="px-4 py-3">
+                      <div className="font-medium leading-tight">{s.name || '—'}</div>
+                      <div className="text-xs text-muted-foreground mt-0.5">{s.phone || '—'}</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${tierInfo.color}`}>
+                        {tierInfo.label}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums font-semibold">
+                      {fmt(s.active_listings)}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
+                      {fmt(s.sold_count)}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
+                      {fmt(s.total_views)}
+                    </td>
+                    <td className="px-4 py-3 text-right text-xs text-muted-foreground whitespace-nowrap">
+                      {fmtDate(s.last_listing_at)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 }
@@ -499,6 +702,30 @@ function DealerApplicationsPanel() {
                         <option value="basic">Basic</option>
                         <option value="premium">Premium</option>
                         <option value="enterprise">Enterprise</option>
+                      </select>
+                      <select
+                        defaultValue={d.certificationLevel ?? 'none'}
+                        onChange={async (e) => {
+                          try {
+                            await customFetch(`/api/admin/dealers/${d.id}/certification`, {
+                              method: 'PATCH',
+                              body: JSON.stringify({ certificationLevel: e.target.value }),
+                              headers: { 'Content-Type': 'application/json' },
+                            });
+                            const labels: Record<string, string> = { none: 'Aucune', verified: '✓ Vérifié', premium: '⭐ Premium', elite: '💎 Élite' };
+                            toast({ title: `Certification : ${labels[e.target.value] ?? e.target.value}` });
+                            refetch();
+                          } catch {
+                            toast({ title: 'Erreur', variant: 'destructive' });
+                          }
+                        }}
+                        className="text-xs px-2 py-1 rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-primary/20"
+                        title="Niveau de certification"
+                      >
+                        <option value="none">🔘 Aucune</option>
+                        <option value="verified">✓ Vérifié</option>
+                        <option value="premium">⭐ Premium</option>
+                        <option value="elite">💎 Élite</option>
                       </select>
                       <button
                         title={d.isFeatured ? 'Retirer de la une' : 'Mettre en avant'}
@@ -1216,6 +1443,13 @@ function UsersPanel() {
                         <AlertTriangle className="w-3 h-3" />Nom non vérifié
                       </span>
                     )}
+                    {/* Seller tier badge */}
+                    {(u as any).sellerTier === 'pro' && (
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 border border-amber-200">Pro</span>
+                    )}
+                    {(u as any).sellerTier === 'basic' && (
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200">Basic</span>
+                    )}
                   </div>
                   <p className="text-xs text-muted-foreground font-mono">{u.phone}</p>
                   {mismatch && u.phoneRegisteredName && (
@@ -1235,6 +1469,19 @@ function UsersPanel() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
+                  {/* Tier selector */}
+                  <select
+                    value={(u as any).sellerTier ?? 'free'}
+                    className="text-xs border border-border rounded-md px-2 py-1 bg-background"
+                    onChange={e => updateUser.mutate(
+                      { userId: u.id, data: { sellerTier: e.target.value as any } },
+                      { onSuccess: () => { toast({ title: `Plan mis à jour : ${e.target.value}` }); refetch(); } },
+                    )}
+                  >
+                    <option value="free">Gratuit</option>
+                    <option value="basic">Basic</option>
+                    <option value="pro">Pro</option>
+                  </select>
                   {!u.identityVerifiedAt && (
                     <Button size="sm" variant="outline" className="gap-1.5 text-blue-600 border-blue-200 hover:bg-blue-50"
                       onClick={() => updateUser.mutate({ userId: u.id, data: { forceVerify: true } as any }, {
@@ -2386,6 +2633,9 @@ function AdminListingsPanel() {
   const [rejectReason, setRejectReason] = useState('');
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [bulkApproving, setBulkApproving] = useState(false);
+  const [bulkRejectOpen, setBulkRejectOpen] = useState(false);
+  const [bulkRejectReason, setBulkRejectReason] = useState('');
+  const [bulkRejecting, setBulkRejecting] = useState(false);
 
   const toggleSelect = (id: number) => setSelected(prev => {
     const next = new Set(prev);
@@ -2406,6 +2656,21 @@ function AdminListingsPanel() {
     setBulkApproving(false);
     qc.invalidateQueries({ queryKey: ['/api/admin/listings'] });
     toast({ title: `${selected.size} annonce${selected.size > 1 ? 's' : ''} approuvée${selected.size > 1 ? 's' : ''} ✓` });
+  };
+  const handleBulkReject = async () => {
+    if (selected.size === 0) return;
+    setBulkRejecting(true);
+    const reason = bulkRejectReason.trim();
+    const count = selected.size;
+    await Promise.allSettled([...selected].map(id =>
+      customFetch(`/api/admin/listings/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status: 'rejected', rejectionReason: reason || undefined }), headers: { 'Content-Type': 'application/json' } })
+    ));
+    setSelected(new Set());
+    setBulkRejecting(false);
+    setBulkRejectOpen(false);
+    setBulkRejectReason('');
+    qc.invalidateQueries({ queryKey: ['/api/admin/listings'] });
+    toast({ title: `${count} annonce${count > 1 ? 's' : ''} refusée${count > 1 ? 's' : ''}` });
   };
 
   const STATUS_BADGE: Record<string, string> = { pending: 'bg-amber-100 text-amber-700', live: 'bg-green-100 text-green-700', rejected: 'bg-red-100 text-red-700', sold: 'bg-muted text-muted-foreground' };
@@ -2452,17 +2717,62 @@ function AdminListingsPanel() {
             Tout sélectionner
           </label>
           {selected.size > 0 && (
-            <button
-              disabled={bulkApproving}
-              onClick={handleBulkApprove}
-              className="flex items-center gap-1.5 text-sm px-4 py-1.5 rounded-lg bg-green-600 text-white hover:bg-green-700 disabled:opacity-50 transition-colors"
-            >
-              {bulkApproving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />}
-              Approuver {selected.size} annonce{selected.size > 1 ? 's' : ''}
-            </button>
+            <>
+              <button
+                disabled={bulkApproving}
+                onClick={handleBulkApprove}
+                className="flex items-center gap-1.5 text-sm px-4 py-1.5 rounded-lg bg-green-600 text-white hover:bg-green-700 disabled:opacity-50 transition-colors"
+              >
+                {bulkApproving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />}
+                Approuver {selected.size} annonce{selected.size > 1 ? 's' : ''}
+              </button>
+              <button
+                disabled={bulkRejecting}
+                onClick={() => setBulkRejectOpen(true)}
+                className="flex items-center gap-1.5 text-sm px-4 py-1.5 rounded-lg bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
+              >
+                {bulkRejecting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <XCircle className="w-3.5 h-3.5" />}
+                Refuser {selected.size} annonce{selected.size > 1 ? 's' : ''}
+              </button>
+            </>
           )}
         </div>
       )}
+
+      {/* Bulk reject dialog */}
+      <Dialog open={bulkRejectOpen} onOpenChange={open => { if (!bulkRejecting) { setBulkRejectOpen(open); if (!open) setBulkRejectReason(''); } }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <XCircle className="w-4 h-4 text-destructive" />
+              Refuser {selected.size} annonce{selected.size > 1 ? 's' : ''}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <p className="text-sm text-muted-foreground">Motif de refus (optionnel) — il sera transmis au vendeur.</p>
+            <textarea
+              value={bulkRejectReason}
+              onChange={e => setBulkRejectReason(e.target.value)}
+              placeholder="Ex : photos insuffisantes, informations manquantes…"
+              rows={4}
+              className="w-full resize-none rounded-xl border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-destructive"
+            />
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" disabled={bulkRejecting} onClick={() => { setBulkRejectOpen(false); setBulkRejectReason(''); }}>
+              Annuler
+            </Button>
+            <Button
+              className="bg-red-600 hover:bg-red-700 text-white"
+              disabled={bulkRejecting}
+              onClick={handleBulkReject}
+            >
+              {bulkRejecting ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
+              Confirmer le refus
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {isLoading ? (
         <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
@@ -2585,6 +2895,498 @@ function AdminListingsPanel() {
   );
 }
 
+// ── Inspection Requests Panel ─────────────────────────────────────────────────
+function InspectionRequestsPanel() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const token = localStorage.getItem('automoto_token') ?? '';
+
+  const { data: requests = [], isLoading, refetch, isFetching } = useQuery<any[]>({
+    queryKey: ['/api/admin/inspection-requests'],
+    queryFn: async () => {
+      const r = await fetch('/api/admin/inspection-requests', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!r.ok) throw new Error('Erreur');
+      return r.json();
+    },
+    staleTime: 30_000,
+  });
+
+  const [accepting, setAccepting] = React.useState<number | null>(null);
+
+  const handleAccept = async (id: number) => {
+    setAccepting(id);
+    try {
+      const r = await fetch(`/api/admin/inspection-requests/${id}/accept`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!r.ok) throw new Error('Erreur');
+      toast({ title: 'Demande acceptée' });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/inspection-requests'] });
+    } catch {
+      toast({ title: 'Erreur', description: "Impossible d'accepter la demande", variant: 'destructive' });
+    } finally {
+      setAccepting(null);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h2 className="text-lg font-bold mb-0.5">Demandes d&apos;inspection</h2>
+          <p className="text-sm text-muted-foreground">{requests.length} demande{requests.length !== 1 ? 's' : ''} au total</p>
+        </div>
+        <button onClick={() => refetch()} disabled={isFetching}
+          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
+          <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />Actualiser
+        </button>
+      </div>
+
+      {isLoading ? (
+        <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
+      ) : requests.length === 0 ? (
+        <div className="py-16 text-center text-muted-foreground text-sm">Aucune demande d&apos;inspection.</div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-muted/50 border-b border-border">
+                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Date</th>
+                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Annonce</th>
+                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Demandeur</th>
+                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Statut</th>
+                <th className="px-4 py-3"></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {requests.map((req: any) => (
+                <tr key={req.id} className="hover:bg-muted/30 transition-colors">
+                  <td className="px-4 py-3 whitespace-nowrap text-muted-foreground text-xs">
+                    {new Date(req.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className="font-medium line-clamp-1">{req.listingTitle ?? `Annonce #${req.listingId}`}</span>
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
+                    {req.requesterPhone ?? '—'}
+                  </td>
+                  <td className="px-4 py-3">
+                    {req.status === 'accepted' ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700">
+                        <CheckCircle2 className="w-3 h-3" />Acceptée
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700">
+                        <Clock className="w-3 h-3" />En attente
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    {req.status === 'pending' && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleAccept(req.id)}
+                        disabled={accepting === req.id}
+                        className="h-7 text-xs"
+                      >
+                        {accepting === req.id ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <CheckCircle className="w-3 h-3 mr-1" />}
+                        Accepter
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Disputes Panel ────────────────────────────────────────────────────────────
+function DisputesPanel() {
+  const { toast } = useToast();
+  const token = localStorage.getItem('automoto_token') ?? '';
+  const [adminNotes, setAdminNotes] = useState<Record<number, string>>({});
+  const [resolving, setResolving] = useState<number | null>(null);
+
+  const { data: disputes = [], isLoading, refetch } = useQuery<any[]>({
+    queryKey: ['/api/admin/disputes'],
+    queryFn: async () => {
+      const r = await fetch('/api/admin/disputes', { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error('Erreur');
+      return r.json();
+    },
+    staleTime: 30_000,
+  });
+
+  const handleResolve = async (id: number, status: 'resolved' | 'dismissed') => {
+    setResolving(id);
+    try {
+      const r = await fetch(`/api/admin/disputes/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ status, adminNote: adminNotes[id] ?? '' }),
+      });
+      if (!r.ok) throw new Error('Erreur');
+      toast({ title: status === 'resolved' ? 'Litige résolu' : 'Litige rejeté' });
+      refetch();
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible de mettre à jour ce litige.', variant: 'destructive' });
+    } finally {
+      setResolving(null);
+    }
+  };
+
+  const STATUS_BADGE: Record<string, string> = {
+    open:      'bg-yellow-100 text-yellow-800',
+    resolved:  'bg-green-100 text-green-800',
+    dismissed: 'bg-gray-100 text-gray-600',
+  };
+  const STATUS_LABEL: Record<string, string> = {
+    open:      'Ouvert',
+    resolved:  'Résolu',
+    dismissed: 'Rejeté',
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h2 className="text-lg font-bold mb-0.5">Litiges acheteurs / vendeurs</h2>
+          <p className="text-sm text-muted-foreground">{disputes.length} litige{disputes.length !== 1 ? 's' : ''} au total</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => refetch()}>
+          <RefreshCw className="w-3.5 h-3.5 mr-1.5" />Actualiser
+        </Button>
+      </div>
+
+      {isLoading ? (
+        <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
+      ) : disputes.length === 0 ? (
+        <div className="py-16 text-center text-muted-foreground text-sm">Aucun litige enregistré.</div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-muted/50 text-muted-foreground text-xs">
+                <th className="text-left px-4 py-3 font-medium">Date</th>
+                <th className="text-left px-4 py-3 font-medium">Plaignant</th>
+                <th className="text-left px-4 py-3 font-medium">Mis en cause</th>
+                <th className="text-left px-4 py-3 font-medium">Annonce</th>
+                <th className="text-left px-4 py-3 font-medium">Raison</th>
+                <th className="text-left px-4 py-3 font-medium">Statut</th>
+                <th className="text-left px-4 py-3 font-medium">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {disputes.map((d: any) => (
+                <tr key={d.id} className="bg-card hover:bg-muted/30 transition-colors">
+                  <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
+                    {new Date(d.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  </td>
+                  <td className="px-4 py-3 font-medium">{d.reporterName ?? '—'}</td>
+                  <td className="px-4 py-3 font-medium">{d.reportedName ?? '—'}</td>
+                  <td className="px-4 py-3 text-xs text-muted-foreground max-w-[160px] truncate">{d.listingTitle ?? '—'}</td>
+                  <td className="px-4 py-3 max-w-[200px]">
+                    <p className="font-medium text-xs truncate">{d.reason}</p>
+                    {d.details && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{d.details}</p>}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${STATUS_BADGE[d.status] ?? 'bg-gray-100 text-gray-600'}`}>
+                      {STATUS_LABEL[d.status] ?? d.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    {d.status === 'open' ? (
+                      <div className="flex flex-col gap-1.5 min-w-[180px]">
+                        <textarea
+                          rows={2}
+                          placeholder="Note admin (optionnel)…"
+                          value={adminNotes[d.id] ?? ''}
+                          onChange={e => setAdminNotes(prev => ({ ...prev, [d.id]: e.target.value }))}
+                          className="w-full resize-none rounded-lg border border-border bg-background px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-primary/40"
+                        />
+                        <div className="flex gap-1.5">
+                          <Button
+                            size="sm"
+                            className="flex-1 h-7 text-xs bg-green-600 hover:bg-green-700 text-white"
+                            disabled={resolving === d.id}
+                            onClick={() => handleResolve(d.id, 'resolved')}
+                          >
+                            {resolving === d.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
+                            Résoudre
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="flex-1 h-7 text-xs"
+                            disabled={resolving === d.id}
+                            onClick={() => handleResolve(d.id, 'dismissed')}
+                          >
+                            Rejeter
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-xs text-muted-foreground">
+                        {d.adminNote && <p className="italic">"{d.adminNote}"</p>}
+                        {d.resolvedAt && (
+                          <p className="mt-0.5">{new Date(d.resolvedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</p>
+                        )}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Vehicle Makes & Models Panel ──────────────────────────────────────────────
+function VehicleMakesPanel() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const token = () => localStorage.getItem('automoto_token') ?? '';
+
+  const [search, setSearch] = useState('');
+  const [selectedMake, setSelectedMake] = useState<{ id: number; name: string } | null>(null);
+  const [newMakeName, setNewMakeName] = useState('');
+  const [addingMake, setAddingMake] = useState(false);
+  const [newModelName, setNewModelName] = useState('');
+  const [addingModel, setAddingModel] = useState(false);
+
+  const { data: makes = [], isLoading: makesLoading } = useQuery<{ id: number; name: string; logoUrl: string | null; isActive: boolean }[]>({
+    queryKey: ['/api/admin/makes'],
+    queryFn: async () => {
+      const r = await fetch('/api/admin/makes', { headers: { Authorization: `Bearer ${token()}` } });
+      if (!r.ok) throw new Error('Erreur');
+      return r.json();
+    },
+  });
+
+  const { data: models = [], isLoading: modelsLoading } = useQuery<{ id: number; name: string; isActive: boolean }[]>({
+    queryKey: ['/api/admin/makes', selectedMake?.id, 'models'],
+    queryFn: async () => {
+      if (!selectedMake) return [];
+      const r = await fetch(`/api/admin/makes/${selectedMake.id}/models`, { headers: { Authorization: `Bearer ${token()}` } });
+      if (!r.ok) throw new Error('Erreur');
+      return r.json();
+    },
+    enabled: !!selectedMake,
+  });
+
+  const filteredMakes = makes.filter(m => m.isActive && m.name.toLowerCase().includes(search.toLowerCase()));
+
+  async function handleAddMake() {
+    if (!newMakeName.trim()) return;
+    setAddingMake(true);
+    try {
+      const r = await fetch('/api/admin/makes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token()}` },
+        body: JSON.stringify({ name: newMakeName.trim() }),
+      });
+      if (!r.ok) throw new Error('Erreur');
+      setNewMakeName('');
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/makes'] });
+      toast({ title: 'Marque ajoutée' });
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    } finally {
+      setAddingMake(false);
+    }
+  }
+
+  async function handleDeleteMake(id: number) {
+    try {
+      const r = await fetch(`/api/admin/makes/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token()}` },
+      });
+      if (!r.ok) throw new Error('Erreur');
+      if (selectedMake?.id === id) setSelectedMake(null);
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/makes'] });
+      toast({ title: 'Marque supprimée' });
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    }
+  }
+
+  async function handleAddModel() {
+    if (!newModelName.trim() || !selectedMake) return;
+    setAddingModel(true);
+    try {
+      const r = await fetch(`/api/admin/makes/${selectedMake.id}/models`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token()}` },
+        body: JSON.stringify({ name: newModelName.trim() }),
+      });
+      if (!r.ok) throw new Error('Erreur');
+      setNewModelName('');
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/makes', selectedMake.id, 'models'] });
+      toast({ title: 'Modèle ajouté' });
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    } finally {
+      setAddingModel(false);
+    }
+  }
+
+  async function handleDeleteModel(id: number) {
+    if (!selectedMake) return;
+    try {
+      const r = await fetch(`/api/admin/models/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token()}` },
+      });
+      if (!r.ok) throw new Error('Erreur');
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/makes', selectedMake.id, 'models'] });
+      toast({ title: 'Modèle supprimé' });
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-lg font-semibold">Marques &amp; Modèles</h2>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Left pane: Makes */}
+        <div className="border border-border rounded-xl p-4 space-y-3 bg-card">
+          <h3 className="font-medium text-sm text-muted-foreground uppercase tracking-wider">Marques</h3>
+
+          {/* Search */}
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <input
+              type="text"
+              placeholder="Rechercher une marque…"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              className="w-full pl-9 pr-3 py-2 text-sm bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          </div>
+
+          {/* Add new make */}
+          <div className="flex gap-2">
+            <input
+              type="text"
+              placeholder="Nouvelle marque…"
+              value={newMakeName}
+              onChange={e => setNewMakeName(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && handleAddMake()}
+              className="flex-1 px-3 py-2 text-sm bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+            <button
+              onClick={handleAddMake}
+              disabled={addingMake || !newMakeName.trim()}
+              className="px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors"
+            >
+              {addingMake ? <Loader2 className="w-4 h-4 animate-spin" /> : '+'}
+            </button>
+          </div>
+
+          {/* Makes list */}
+          {makesLoading ? (
+            <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
+          ) : filteredMakes.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">Aucune marque</p>
+          ) : (
+            <ul className="space-y-1 max-h-96 overflow-y-auto pr-1">
+              {filteredMakes.map(make => (
+                <li
+                  key={make.id}
+                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg cursor-pointer transition-colors ${
+                    selectedMake?.id === make.id
+                      ? 'bg-primary/10 text-primary font-medium'
+                      : 'hover:bg-muted'
+                  }`}
+                  onClick={() => setSelectedMake(make)}
+                >
+                  <span className="text-sm truncate">{make.name}</span>
+                  <button
+                    type="button"
+                    title="Supprimer"
+                    onClick={e => { e.stopPropagation(); handleDeleteMake(make.id); }}
+                    className="flex-shrink-0 p-1 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {/* Right pane: Models */}
+        <div className="border border-border rounded-xl p-4 space-y-3 bg-card">
+          <h3 className="font-medium text-sm text-muted-foreground uppercase tracking-wider">
+            {selectedMake ? `Modèles — ${selectedMake.name}` : 'Modèles'}
+          </h3>
+
+          {!selectedMake ? (
+            <p className="text-sm text-muted-foreground text-center py-8">Sélectionnez une marque pour gérer ses modèles.</p>
+          ) : (
+            <>
+              {/* Add new model */}
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Nouveau modèle…"
+                  value={newModelName}
+                  onChange={e => setNewModelName(e.target.value)}
+                  onKeyDown={e => e.key === 'Enter' && handleAddModel()}
+                  className="flex-1 px-3 py-2 text-sm bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30"
+                />
+                <button
+                  onClick={handleAddModel}
+                  disabled={addingModel || !newModelName.trim()}
+                  className="px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 hover:bg-primary/90 transition-colors"
+                >
+                  {addingModel ? <Loader2 className="w-4 h-4 animate-spin" /> : '+'}
+                </button>
+              </div>
+
+              {/* Models list */}
+              {modelsLoading ? (
+                <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
+              ) : models.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-4">Aucun modèle</p>
+              ) : (
+                <ul className="space-y-1 max-h-96 overflow-y-auto pr-1">
+                  {models.map(model => (
+                    <li key={model.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg hover:bg-muted">
+                      <span className="text-sm truncate">{model.name}</span>
+                      <button
+                        type="button"
+                        title="Supprimer"
+                        onClick={() => handleDeleteModel(model.id)}
+                        className="flex-shrink-0 p-1 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function AdminPage() {
   const { user, isAuthenticated } = useAuth();
@@ -2662,6 +3464,16 @@ export default function AdminPage() {
           }`}
         >
           <Flag className="w-4 h-4" />Signalements
+        </button>
+        <button
+          onClick={() => setTab('listing-reports')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
+            tab === 'listing-reports'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Flag className="w-4 h-4" />Signalements ann.
         </button>
         <button
           onClick={() => setTab('appearance')}
@@ -2754,6 +3566,46 @@ export default function AdminPage() {
           <Send className="w-4 h-4" />Broadcast
         </button>
         <button
+          onClick={() => setTab('announcement')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
+            tab === 'announcement'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Bell className="w-4 h-4" />Annonce
+        </button>
+        <button
+          onClick={() => setTab('inspection-requests')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
+            tab === 'inspection-requests'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Search className="w-4 h-4" />Inspections
+        </button>
+        <button
+          onClick={() => setTab('disputes')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
+            tab === 'disputes'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Handshake className="w-4 h-4" />Litiges
+        </button>
+        <button
+          onClick={() => setTab('makes')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
+            tab === 'makes'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Car className="w-4 h-4" />Marques &amp; Modèles
+        </button>
+        <button
           onClick={() => setTab('devtools')}
           className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
             tab === 'devtools'
@@ -2765,20 +3617,278 @@ export default function AdminPage() {
         </button>
       </div>
 
-      {tab === 'stats'        && <StatsPanel />}
-      {tab === 'listings'     && <AdminListingsPanel />}
-      {tab === 'boosts'       && <BoostsPanel />}
-      {tab === 'reports'      && <ReportsPanel />}
-      {tab === 'appearance'   && <AppearancePanel />}
-      {tab === 'dealers'      && <><DealerApplicationsPanel /><div className="mt-8 border-t pt-8"><DealersPanel /></div></>}
-      {tab === 'services'     && <ServicesPanel />}
-      {tab === 'conciergerie' && <ConciergeriePanel />}
-      {tab === 'users'        && <UsersPanel />}
-      {tab === 'verification' && <VerificationReviewPanel />}
-      {tab === 'reviews'      && <DealerReviewsPanel />}
-      {tab === 'payments'     && <AdminPaymentsPanel />}
-      {tab === 'broadcast'    && <BroadcastPanel />}
-      {tab === 'devtools'     && <DevToolsPanel />}
+      {tab === 'stats'                && (
+        <div className="space-y-10">
+          <StatsPanel />
+          <div className="border-t pt-8">
+            <SellerStatsPanel />
+          </div>
+        </div>
+      )}
+      {tab === 'listings'             && <AdminListingsPanel />}
+      {tab === 'boosts'               && <BoostsPanel />}
+      {tab === 'reports'              && <ReportsPanel />}
+      {tab === 'listing-reports'      && <ListingReportsPanel />}
+      {tab === 'appearance'           && <AppearancePanel />}
+      {tab === 'dealers'          && <><DealerApplicationsPanel /><div className="mt-8 border-t pt-8"><DealersPanel /></div></>}
+      {tab === 'services'         && <ServicesPanel />}
+      {tab === 'conciergerie'     && <ConciergeriePanel />}
+      {tab === 'users'            && <UsersPanel />}
+      {tab === 'verification'     && <VerificationReviewPanel />}
+      {tab === 'reviews'          && <DealerReviewsPanel />}
+      {tab === 'payments'         && <AdminPaymentsPanel />}
+      {tab === 'broadcast'        && <BroadcastPanel />}
+      {tab === 'announcement'     && <AnnouncementPanel />}
+      {tab === 'inspection-requests' && <InspectionRequestsPanel />}
+      {tab === 'disputes'         && <DisputesPanel />}
+      {tab === 'makes'            && <VehicleMakesPanel />}
+      {tab === 'devtools'         && <DevToolsPanel />}
+    </div>
+  );
+}
+
+// ── Listing Reports Panel ─────────────────────────────────────────────────────
+function ListingReportsPanel() {
+  const { toast } = useToast();
+  const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('automoto_token') ?? '') : '';
+  const queryClient = useQueryClient();
+
+  type ListingReport = {
+    id: number;
+    listingId: number;
+    reason: string;
+    details: string | null;
+    createdAt: string;
+    listingTitle: string | null;
+    reporterName: string | null;
+  };
+
+  const { data: reports = [], isLoading } = useQuery<ListingReport[]>({
+    queryKey: ['/api/admin/listing-reports'],
+    queryFn: async () => {
+      const r = await fetch('/api/admin/listing-reports', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!r.ok) throw new Error('Erreur lors du chargement des signalements');
+      return r.json();
+    },
+    staleTime: 30_000,
+  });
+
+  const [dismissing, setDismissing] = React.useState<number | null>(null);
+  const [dismissingGroup, setDismissingGroup] = React.useState<string | null>(null);
+  const [disablingListing, setDisablingListing] = React.useState<string | null>(null);
+  const [expandedReportGroups, setExpandedReportGroups] = React.useState<Set<string>>(new Set());
+
+  async function handleDismiss(id: number) {
+    setDismissing(id);
+    try {
+      const r = await fetch(`/api/admin/listing-reports/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!r.ok) throw new Error('Erreur');
+      toast({ title: 'Signalement ignoré' });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/listing-reports'] });
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible d\'ignorer le signalement', variant: 'destructive' });
+    } finally {
+      setDismissing(null);
+    }
+  }
+
+  async function handleDismissAll(groupKey: string, reportIds: number[]) {
+    setDismissingGroup(groupKey);
+    try {
+      await Promise.all(reportIds.map(id =>
+        fetch(`/api/admin/listing-reports/${id}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
+        })
+      ));
+      toast({ title: 'Signalements ignorés', description: `${reportIds.length} signalement(s) supprimé(s)` });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/listing-reports'] });
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible d\'ignorer les signalements', variant: 'destructive' });
+    } finally {
+      setDismissingGroup(null);
+    }
+  }
+
+  async function handleDisableListing(groupKey: string, listingId: number) {
+    setDisablingListing(groupKey);
+    try {
+      const r = await fetch(`/api/admin/listings/${listingId}/status`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'paused' }),
+      });
+      if (!r.ok) throw new Error('Erreur');
+      toast({ title: 'Annonce désactivée', description: `L'annonce #${listingId} a été mise en pause.` });
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible de désactiver l\'annonce', variant: 'destructive' });
+    } finally {
+      setDisablingListing(null);
+    }
+  }
+
+  function toggleGroup(key: string) {
+    setExpandedReportGroups(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  // Group reports by listingId
+  const grouped = reports.reduce((acc, r) => {
+    const key = r.listingId != null ? String(r.listingId) : 'no-listing';
+    if (!acc[key]) acc[key] = { listingId: r.listingId, listingTitle: r.listingTitle || 'Annonce inconnue', reports: [] };
+    acc[key].reports.push(r);
+    return acc;
+  }, {} as Record<string, { listingId: number; listingTitle: string; reports: ListingReport[] }>);
+
+  const groupedArr = Object.entries(grouped)
+    .map(([key, val]) => ({ key, ...val }))
+    .sort((a, b) => {
+      const aStolen = a.reports.some(r => r.reason === 'stolen_vehicle');
+      const bStolen = b.reports.some(r => r.reason === 'stolen_vehicle');
+      if (aStolen && !bStolen) return -1;
+      if (!aStolen && bStolen) return 1;
+      return b.reports.length - a.reports.length;
+    });
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-bold">Signalements d'annonces</h2>
+        <button
+          onClick={() => queryClient.invalidateQueries({ queryKey: ['/api/admin/listing-reports'] })}
+          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />Actualiser
+        </button>
+      </div>
+
+      {isLoading ? (
+        <div className="flex items-center justify-center py-12 text-muted-foreground">
+          <Loader2 className="w-5 h-5 animate-spin mr-2" />Chargement…
+        </div>
+      ) : groupedArr.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-3">
+          <Flag className="w-10 h-10 opacity-30" />
+          <p className="text-sm">Aucun signalement d'annonce pour le moment.</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {groupedArr.map(group => {
+            const isExpanded = expandedReportGroups.has(group.key);
+            const count = group.reports.length;
+            const hasStolen = group.reports.some(r => r.reason === 'stolen_vehicle');
+            return (
+              <div key={group.key} className={`bg-card border rounded-2xl overflow-hidden ${hasStolen ? 'border-red-400 ring-1 ring-red-300' : 'border-border'}`}>
+                {/* Group header */}
+                <div className="flex items-center gap-4 p-5">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${hasStolen ? 'bg-red-500 text-white text-lg' : 'bg-red-100 text-red-600'}`}>
+                    {hasStolen ? '🚨' : <Flag className="w-4 h-4" />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {hasStolen && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-red-600 text-white">
+                          🚨 Véhicule volé
+                        </span>
+                      )}
+                      <a
+                        href={`/listings/${group.listingId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm font-semibold text-primary hover:underline flex items-center gap-1"
+                      >
+                        {group.listingTitle}
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                      <span className="text-xs text-muted-foreground">#{group.listingId}</span>
+                      {count > 1 && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">
+                          {count} signalements
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {/* Action buttons */}
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button
+                      type="button"
+                      title="Désactiver l'annonce"
+                      onClick={() => handleDisableListing(group.key, group.listingId)}
+                      disabled={disablingListing === group.key}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 transition-colors disabled:opacity-50"
+                    >
+                      {disablingListing === group.key ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Ban className="w-3.5 h-3.5" />}
+                      Désactiver
+                    </button>
+                    <button
+                      type="button"
+                      title="Ignorer tous les signalements"
+                      onClick={() => handleDismissAll(group.key, group.reports.map(r => r.id))}
+                      disabled={dismissingGroup === group.key}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-border bg-muted hover:bg-muted/80 text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                    >
+                      {dismissingGroup === group.key ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <XCircle className="w-3.5 h-3.5" />}
+                      Ignorer tous
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup(group.key)}
+                      className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                      title={isExpanded ? 'Réduire' : 'Voir les signalements'}
+                    >
+                      {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Expanded: individual reports */}
+                {isExpanded && (
+                  <div className="border-t border-border divide-y divide-border">
+                    {group.reports.map(report => (
+                      <div key={report.id} className={`flex items-start gap-4 px-5 py-4 ${report.reason === 'stolen_vehicle' ? 'bg-red-50' : 'bg-muted/30'}`}>
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
+                            {report.reason === 'stolen_vehicle' ? (
+                              <><span className="text-base">🚨</span><span className="text-red-700 font-semibold">Véhicule volé / suspendu</span></>
+                            ) : report.reason}
+                          </p>
+                          {report.details && (
+                            <p className="text-sm text-muted-foreground leading-relaxed">{report.details}</p>
+                          )}
+                          <div className="flex items-center gap-3 text-xs text-muted-foreground pt-0.5">
+                            <span>Par : {report.reporterName ?? 'Inconnu'}</span>
+                            <span>·</span>
+                            <span>{new Date(report.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          title="Ignorer ce signalement"
+                          onClick={() => handleDismiss(report.id)}
+                          disabled={dismissing === report.id}
+                          className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-border bg-background hover:bg-muted text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                        >
+                          {dismissing === report.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <XCircle className="w-3.5 h-3.5" />}
+                          Ignorer
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -2794,6 +3904,8 @@ function AdminPaymentsPanel() {
   const [status, setStatus] = React.useState('all');
   const [type, setType] = React.useState('all');
   const [search, setSearch] = React.useState('');
+  const [refundDialog, setRefundDialog] = React.useState<{ open: boolean; payment: any | null }>({ open: false, payment: null });
+  const [refunding, setRefunding] = React.useState(false);
   const LIMIT = 30;
   const pages = Math.max(1, Math.ceil(total / LIMIT));
 
@@ -2827,11 +3939,32 @@ function AdminPaymentsPanel() {
   // (we use debouncedSearch inside load via closure — update deps)
   React.useEffect(() => { load(); }, [debouncedSearch, status, type, page]); // eslint-disable-line
 
+  const handleRefund = async () => {
+    if (!refundDialog.payment) return;
+    setRefunding(true);
+    try {
+      const res = await fetch(`/api/admin/payments/${refundDialog.payment.id}/refund`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? 'Erreur');
+      toast({ title: '✓ Remboursement effectué', description: `Paiement #${refundDialog.payment.id} remboursé.` });
+      setRefundDialog({ open: false, payment: null });
+      load();
+    } catch (e: any) {
+      toast({ title: 'Erreur', description: e.message, variant: 'destructive' });
+    } finally {
+      setRefunding(false);
+    }
+  };
+
   const STATUS_BADGE: Record<string, string> = {
     pending:   'bg-amber-100 text-amber-700',
     completed: 'bg-green-100 text-green-700',
     failed:    'bg-red-100 text-red-700',
     cancelled: 'bg-muted text-muted-foreground',
+    refunded:  'bg-purple-100 text-purple-700',
   };
   const TYPE_LABEL: Record<string, string> = {
     listing_fee: 'Frais d\'annonce',
@@ -2877,6 +4010,7 @@ function AdminPaymentsPanel() {
           <option value="completed">Complété</option>
           <option value="failed">Échoué</option>
           <option value="cancelled">Annulé</option>
+          <option value="refunded">Remboursé</option>
         </select>
         <select value={type} onChange={e => { setType(e.target.value); setPage(1); }}
           className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none">
@@ -2909,7 +4043,20 @@ function AdminPaymentsPanel() {
                 {p.reference && <p className="text-xs font-mono text-muted-foreground/70">Réf: {p.reference}</p>}
                 {p.provider && <p className="text-xs text-muted-foreground/70">Via {p.provider}</p>}
               </div>
-              <p className="text-xs text-muted-foreground shrink-0">{new Date(p.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+              <div className="flex flex-col items-end gap-2 shrink-0">
+                <p className="text-xs text-muted-foreground">{new Date(p.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                {p.status === 'completed' && (
+                  <button
+                    onClick={() => setRefundDialog({ open: true, payment: p })}
+                    className="text-xs px-2.5 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-colors font-medium"
+                  >
+                    Rembourser
+                  </button>
+                )}
+                {p.status === 'refunded' && (
+                  <span className="text-xs text-purple-600 font-medium">Remboursé</span>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -2922,6 +4069,33 @@ function AdminPaymentsPanel() {
           <button disabled={page >= pages} onClick={() => setPage(p => p + 1)} className="text-sm px-3 py-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-40">→</button>
         </div>
       )}
+
+      {/* Refund confirmation dialog */}
+      <Dialog open={refundDialog.open} onOpenChange={open => { if (!refunding) setRefundDialog(d => ({ ...d, open })); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Confirmer le remboursement</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Êtes-vous sûr de vouloir rembourser ce paiement de{' '}
+            <span className="font-semibold text-foreground">{refundDialog.payment ? fmtMoney(refundDialog.payment.amount) : ''}</span> ?
+            {refundDialog.payment?.type !== 'listing_fee' && (
+              <span className="block mt-1 text-xs">Le boost associé sera désactivé.</span>
+            )}
+            {refundDialog.payment?.type === 'listing_fee' && (
+              <span className="block mt-1 text-xs">L'annonce associée sera désactivée.</span>
+            )}
+          </p>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setRefundDialog({ open: false, payment: null })} disabled={refunding}>
+              Annuler
+            </Button>
+            <Button variant="destructive" onClick={handleRefund} disabled={refunding}>
+              {refunding ? <><Loader2 className="w-4 h-4 animate-spin mr-1" />Remboursement…</> : 'Confirmer le remboursement'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -3055,6 +4229,182 @@ function DevToolsPanel() {
           {running ? 'Vérification en cours…' : 'Lancer la vérification maintenant'}
         </button>
         <p className="text-xs text-muted-foreground/70">⚠ N'envoie des notifications qu'aux annonces éligibles (en ligne depuis &gt; 7 jours, pas déjà vérifiées dans les 7 derniers jours).</p>
+      </div>
+    </div>
+  );
+}
+
+// ── Announcement Panel ────────────────────────────────────────────────────────
+function AnnouncementPanel() {
+  const { toast } = useToast();
+  const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('automoto_token') ?? '') : '';
+  const [message, setMessage] = useState('');
+  const [type, setType] = useState<'info' | 'warning' | 'success'>('info');
+  const [expiresAt, setExpiresAt] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const { data: current, refetch } = useQuery<{
+    id: number; message: string; type: string; isActive: boolean; createdAt: string; expiresAt: string | null;
+  } | null>({
+    queryKey: ['/api/admin/announcement'],
+    queryFn: async () => {
+      const r = await fetch('/api/admin/announcement');
+      if (!r.ok) return null;
+      return r.json();
+    },
+    staleTime: 30_000,
+  });
+
+  const handlePublish = async () => {
+    if (!message.trim()) {
+      toast({ title: 'Message requis', variant: 'destructive' }); return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch('/api/admin/announcement', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ message: message.trim(), type, expiresAt: expiresAt || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? 'Erreur');
+      toast({ title: '✓ Annonce publiée', description: 'Elle est maintenant visible sur le site.' });
+      setMessage(''); setExpiresAt('');
+      refetch();
+    } catch (e: any) {
+      toast({ title: 'Erreur', description: e.message, variant: 'destructive' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!current) return;
+    if (!confirm('Supprimer l\'annonce en cours ?')) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/admin/announcement/${current.id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error('Erreur');
+      toast({ title: 'Annonce désactivée' });
+      refetch();
+    } catch (e: any) {
+      toast({ title: 'Erreur', description: e.message, variant: 'destructive' });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const TYPE_LABELS = { info: 'Info', warning: 'Avertissement', success: 'Succès' };
+  const TYPE_PREVIEW_CLASS: Record<string, string> = {
+    info: 'bg-blue-600 text-white',
+    warning: 'bg-yellow-500 text-black',
+    success: 'bg-green-600 text-white',
+  };
+
+  return (
+    <div className="space-y-6 max-w-2xl">
+      <div>
+        <h2 className="text-xl font-bold mb-1">Annonce globale</h2>
+        <p className="text-sm text-muted-foreground">Publiez une bannière visible par tous les visiteurs du site.</p>
+      </div>
+
+      {/* Current active announcement */}
+      {current && (
+        <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">Annonce active</h3>
+            <button
+              onClick={handleDelete}
+              disabled={deleting}
+              className="flex items-center gap-1.5 text-xs text-destructive hover:text-destructive/80 disabled:opacity-50 transition-colors"
+            >
+              {deleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <XCircle className="w-3.5 h-3.5" />}
+              Supprimer l'annonce actuelle
+            </button>
+          </div>
+          <div className={`rounded-lg px-4 py-2.5 text-sm font-medium flex items-center justify-between ${TYPE_PREVIEW_CLASS[current.type] ?? 'bg-blue-600 text-white'}`}>
+            <span>{current.message}</span>
+          </div>
+          <div className="flex gap-4 text-xs text-muted-foreground">
+            <span>Type : <span className="font-medium">{TYPE_LABELS[current.type as keyof typeof TYPE_LABELS] ?? current.type}</span></span>
+            <span>Créée le {new Date(current.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+            {current.expiresAt && <span>Expire le {new Date(current.expiresAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}</span>}
+          </div>
+        </div>
+      )}
+
+      {/* Publish form */}
+      <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
+        <h3 className="text-sm font-semibold">{current ? 'Remplacer l\'annonce' : 'Nouvelle annonce'}</h3>
+
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium">Message * <span className="text-muted-foreground font-normal text-xs">({message.length}/200)</span></label>
+          <textarea
+            className="w-full h-20 px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none"
+            value={message}
+            onChange={e => setMessage(e.target.value.slice(0, 200))}
+            placeholder="Ex : Le site sera en maintenance ce soir de 22h à minuit."
+            maxLength={200}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium">Type</label>
+          <div className="flex gap-2 flex-wrap">
+            {(['info', 'warning', 'success'] as const).map(t => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setType(t)}
+                className={`px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${
+                  type === t
+                    ? TYPE_PREVIEW_CLASS[t] + ' border-transparent'
+                    : 'border-border text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {TYPE_LABELS[t]}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium text-muted-foreground">Date d'expiration <span className="font-normal">(optionnel)</span></label>
+          <input
+            type="datetime-local"
+            value={expiresAt}
+            onChange={e => setExpiresAt(e.target.value)}
+            className="h-10 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+          />
+        </div>
+
+        {/* Preview */}
+        {message.trim() && (
+          <div>
+            <p className="text-xs text-muted-foreground mb-1.5">Aperçu :</p>
+            <div className={`rounded-lg px-4 py-2.5 text-sm font-medium flex items-center justify-between ${TYPE_PREVIEW_CLASS[type]}`}>
+              <span>{message}</span>
+              <XCircle className="w-4 h-4 ml-3 opacity-70 flex-shrink-0" />
+            </div>
+          </div>
+        )}
+
+        <div className="flex gap-3 pt-1">
+          <Button onClick={handlePublish} disabled={saving || !message.trim()} className="gap-2">
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bell className="w-4 h-4" />}
+            {saving ? 'Publication…' : 'Publier l\'annonce'}
+          </Button>
+          {current && (
+            <Button variant="outline" onClick={handleDelete} disabled={deleting} className="gap-2 text-destructive hover:text-destructive border-destructive/30 hover:bg-destructive/5">
+              {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <XCircle className="w-4 h-4" />}
+              Supprimer l'annonce actuelle
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );
