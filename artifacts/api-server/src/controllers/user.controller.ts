@@ -18,6 +18,9 @@ import {
   getPublicListings,
 } from "../services/user.service";
 import { parseIntParam, parseIntQuery } from "../lib/parseIntParam";
+import { createNotification } from "../lib/notifications";
+import { db, usersTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
 import type { AuthenticatedRequest } from "../middlewares/auth";
 
 // ── PATCH /users/me ───────────────────────────────────────────────────────────
@@ -187,5 +190,23 @@ export async function handleReportUser(req: Request, res: Response): Promise<voi
   }
 
   await reportUserById(user.id, targetId, reason, conversationId ?? undefined);
+
+  // Notify all admins of the new report
+  db.select({ id: usersTable.id })
+    .from(usersTable)
+    .where(eq(usersTable.role, "admin"))
+    .then(admins => {
+      admins.forEach(a =>
+        createNotification({
+          userId: a.id,
+          type:   "listing_approved", // generic admin-alert type
+          title:  "🚩 Nouveau signalement",
+          body:   `Un utilisateur a été signalé. Raison : ${reason.slice(0, 120)}`,
+          url:    `/admin?tab=reports`,
+        }).catch(() => {})
+      );
+    })
+    .catch(() => {});
+
   res.json({ success: true });
 }

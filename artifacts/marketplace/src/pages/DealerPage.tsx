@@ -1448,8 +1448,49 @@ export default function DealerPage() {
       />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
+      {/* Dealer inventory schema — shown only on annonces/vehicules tabs with listings */}
+      {(tab === 'annonces' || tab === 'vehicules') && listings?.items && listings.items.length > 0 && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'ItemList',
+          name: `Véhicules en vente chez ${d.name}`,
+          numberOfItems: listings.items.length,
+          itemListElement: listings.items.slice(0, 20).map((l: any, i: number) => ({
+            '@type': 'ListItem',
+            position: i + 1,
+            item: {
+              '@type': l.vehicleType === 'moto' ? 'Motorcycle' : 'Car',
+              name: `${l.make} ${l.model}${l.year ? ` ${l.year}` : ''}`,
+              brand: { '@type': 'Brand', name: l.make },
+              model: l.model,
+              modelDate: l.year,
+              ...(l.mileage != null ? { mileageFromOdometer: { '@type': 'QuantitativeValue', value: l.mileage, unitCode: 'KMT' } } : {}),
+              ...(l.fuelType ? { fuelType: l.fuelType } : {}),
+              ...(l.photos?.[0] ? { image: l.photos[0] } : {}),
+              offers: {
+                '@type': 'Offer',
+                priceCurrency: 'XOF',
+                price: String(l.price ?? 0),
+                availability: 'https://schema.org/InStock',
+                url: `https://automoto.ci/listings/${l.id}`,
+              },
+              url: `https://automoto.ci/listings/${l.id}`,
+            },
+          })),
+        }) }} />
+      )}
       {/* Visually hidden H1 — read by Google as primary heading, invisible to users */}
       <h1 className="sr-only">{_tabSeo.h1 || (tab === 'annonces' ? ((disp as any).seoH1 || d.name) : (_tabFallbacks[tab] || d.name))}</h1>
+      {/* Visual breadcrumb — shown on all tabs for navigation context */}
+      <nav aria-label="Fil d'Ariane" className="px-4 py-2 max-w-7xl mx-auto w-full">
+        <ol className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <li><a href="/" className="hover:text-foreground transition-colors">Accueil</a></li>
+          <li className="select-none">/</li>
+          <li><a href="/dealers" className="hover:text-foreground transition-colors">Concessionnaires</a></li>
+          <li className="select-none">/</li>
+          <li className="text-foreground font-medium truncate max-w-[200px]">{d.name}</li>
+        </ol>
+      </nav>
     <div data-dealer-content className="min-h-screen bg-background flex flex-col" style={(() => {
       // Preset map: neutral gray swatches → exact HSL pairs for --background / --muted
       const presets: Record<string, [string, string]> = {
@@ -2091,7 +2132,7 @@ export default function DealerPage() {
           `}} />
         );
       })()}
-      <div className="w-full max-w-[1320px] mx-auto px-4 sm:px-6 pt-8 pb-12">
+      <div key={tab} className="w-full max-w-[1320px] mx-auto px-4 sm:px-6 pt-8 pb-12 animate-tab-in">
 
         {/* Annonces */}
         {tab === 'annonces' && (
@@ -2185,9 +2226,10 @@ export default function DealerPage() {
                             </select>
                           </div>
                         )}
-                        {/* À la une — featured listings strip */}
+                        {/* À la une — featured + dealer-pinned listings strip */}
                         {(() => {
-                          const featured = listings.items.filter(l => l.isFeatured);
+                          const pinnedIds: number[] = (() => { try { return Array.isArray(JSON.parse(d.displayOptions ?? '{}').pinnedListingIds) ? JSON.parse(d.displayOptions!).pinnedListingIds : []; } catch { return []; } })();
+                          const featured = listings.items.filter(l => l.isFeatured || pinnedIds.includes(l.id));
                           if (!featured.length) return null;
                           return (
                             <div className="mb-6">

@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq, or, desc } from "drizzle-orm";
 import { db, bookingsTable, listingsTable, usersTable, dealersTable } from "@workspace/db";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
+import { createNotification } from "../lib/notifications";
 
 const router: IRouter = Router();
 
@@ -41,6 +42,25 @@ router.post("/bookings", requireAuth, async (req, res): Promise<void> => {
     note: note ?? null,
     status: "pending",
   }).returning();
+
+  // Notify seller of the new booking request
+  const scheduledDate = new Date(scheduledAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  createNotification({
+    userId: sellerId,
+    type: "booking_request",
+    title: `Nouvelle demande de rendez-vous`,
+    body: `${buyer.name ?? buyer.phone} souhaite un rendez-vous le ${scheduledDate}.${note ? ` Note : ${note.slice(0, 80)}` : ''}`,
+    url: `/account?tab=rendez-vous`,
+  }).catch(() => {});
+
+  // Confirm to the buyer that their request was received
+  createNotification({
+    userId: buyer.id,
+    type: "booking_request",
+    title: `Demande de rendez-vous envoyée ✓`,
+    body: `Votre demande pour le ${scheduledDate} a bien été transmise. Vous serez notifié(e) dès confirmation.`,
+    url: `/account?tab=rendez-vous`,
+  }).catch(() => {});
 
   res.status(201).json(booking);
 });
@@ -127,13 +147,16 @@ router.patch("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
     .where(eq(bookingsTable.id, id))
     .returning();
 
-  // Notify buyer when seller confirms; notify seller when buyer cancels
+  // Notify buyer when seller confirms; notify seller when buyer cancels; notify buyer when seller cancels
   try {
     const { createNotification } = await import("../lib/notifications.js");
     if (status === "confirmed" && booking.buyerId !== user.id) {
       await createNotification(booking.buyerId, "Rendez-vous confirmé", "Votre rendez-vous a été confirmé par le vendeur.");
     } else if (status === "cancelled" && booking.sellerId !== user.id) {
       await createNotification(booking.sellerId, "Rendez-vous annulé", "Un rendez-vous a été annulé par l'acheteur.");
+    } else if (status === "cancelled" && booking.sellerId === user.id) {
+      // Seller cancels — notify the buyer
+      await createNotification(booking.buyerId, "Rendez-vous annulé", "Le vendeur a annulé votre rendez-vous. Vous pouvez en planifier un nouveau.");
     }
   } catch { /* non-critical — log silently */ }
 

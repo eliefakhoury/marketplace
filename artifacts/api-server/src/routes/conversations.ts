@@ -2,13 +2,33 @@ import { Router, type IRouter } from "express";
 import { eq, and, or, desc, isNull, ne, sql, inArray } from "drizzle-orm";
 import { db, conversationsTable, messagesTable, listingsTable, usersTable, blocksTable, dealersTable } from "@workspace/db";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
+import rateLimit from "express-rate-limit";
+import { ipKeyGenerator } from "express-rate-limit";
+import type { Request } from "express";
 import { createNotification } from "../lib/notifications";
+import { sendPushToUser } from "../lib/pushNotifications";
+import { sendWebPushToUser } from "../lib/webPush";
+import { parseNotifPrefs } from "../lib/notificationPrefs";
 import { createCallSession } from "../lib/voipProxy";
 
 const router: IRouter = Router();
 
+// Rate limiter: max 20 new conversation starts per user per hour
+const conversationRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 20,
+  keyGenerator: (req) => {
+    const user = (req as AuthenticatedRequest).user;
+    return user ? `user:${user.id}` : ipKeyGenerator(req.ip ?? "");
+  },
+  handler: (_req, res) => {
+    res.status(429).json({ error: "Vous avez envoyé trop de demandes de contact. Réessayez dans une heure." });
+  },
+  skip: (_req: Request) => false,
+});
+
 // POST /conversations  — start or resume (idempotent per listing+buyer)
-router.post("/conversations", requireAuth, async (req, res): Promise<void> => {
+router.post("/conversations", requireAuth, conversationRateLimit, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
   const listingId = Number(req.body?.listingId);
   if (!listingId || isNaN(listingId)) {
@@ -66,12 +86,13 @@ router.post("/conversations", requireAuth, async (req, res): Promise<void> => {
 router.get("/conversations", requireAuth, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
 
-  // Fetch all conversations I'm a participant of
+  // Fetch most-recent conversations (capped at 200 to prevent unbounded scans)
   const convs = await db
     .select()
     .from(conversationsTable)
     .where(or(eq(conversationsTable.buyerId, user.id), eq(conversationsTable.sellerId, user.id)))
-    .orderBy(desc(conversationsTable.lastMessageAt));
+    .orderBy(desc(conversationsTable.lastMessageAt))
+    .limit(200);
 
   if (convs.length === 0) { res.json([]); return; }
 
@@ -95,7 +116,7 @@ router.get("/conversations", requireAuth, async (req, res): Promise<void> => {
     blocksAgainstMe,
   ] = await Promise.all([
     // 1. All listings referenced by this inbox
-    db.select({ id: listingsTable.id, title: listingsTable.title, images: listingsTable.images })
+    db.select({ id: listingsTable.id, title: listingsTable.title, images: listingsTable.images, status: listingsTable.status })
       .from(listingsTable)
       .where(inArray(listingsTable.id, listingIds)),
 
@@ -183,7 +204,8 @@ router.get("/conversations/:id/messages", requireAuth, async (req, res): Promise
     .select()
     .from(messagesTable)
     .where(eq(messagesTable.conversationId, convId))
-    .orderBy(messagesTable.createdAt);
+    .orderBy(messagesTable.createdAt)
+    .limit(500); // safety cap; conversations with >500 messages are edge cases
 
   res.json(messages);
 });
@@ -223,14 +245,26 @@ router.post("/conversations/:id/messages", requireAuth, async (req, res): Promis
     .set({ lastMessageAt: new Date() })
     .where(eq(conversationsTable.id, convId));
 
-  // Notify the OTHER participant
-  createNotification({
-    userId: otherUserId,
-    type: "message",
-    title: "💬 Nouveau message",
-    body: body.length > 80 ? body.slice(0, 77) + "…" : body,
-    url: "/messages",
-  });
+  // Notify the OTHER participant (in-app + push, respecting their preferences)
+  const notifTitle = "💬 Nouveau message";
+  const notifBody  = body.length > 80 ? body.slice(0, 77) + "…" : body;
+  const notifUrl   = `/messages/${convId}`;
+  createNotification({ userId: otherUserId, type: "message", title: notifTitle, body: notifBody, url: notifUrl });
+
+  // Fire push notifications — fire-and-forget; check recipient's "messages" preference
+  ;(async () => {
+    try {
+      const [otherUser] = await db.select({ notificationPrefs: usersTable.notificationPrefs })
+        .from(usersTable).where(eq(usersTable.id, otherUserId)).limit(1);
+      const prefs = parseNotifPrefs(otherUser?.notificationPrefs);
+      if (!prefs.messages) return;
+      const pushPayload = { title: notifTitle, body: notifBody, url: notifUrl };
+      await Promise.all([
+        sendPushToUser(otherUserId, pushPayload).catch(() => {}),
+        sendWebPushToUser(otherUserId, pushPayload).catch(() => {}),
+      ]);
+    } catch { /* non-critical */ }
+  })();
 
   res.status(201).json(message);
 });

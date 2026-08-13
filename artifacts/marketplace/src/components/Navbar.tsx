@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
-import { useGetConversations, useGetNotifications, useMarkAllNotificationsRead, getGetNotificationsQueryKey, useGetMyDealer } from '@workspace/api-client-react';
+import { useGetConversations, useGetNotifications, useMarkAllNotificationsRead, getGetNotificationsQueryKey, useGetMyDealer, useAdminGetStats } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Menu, X, User, LogOut, LayoutDashboard, MessageCircle, Shield, Bell, CheckCircle, XCircle, Briefcase, Zap, Settings } from 'lucide-react';
@@ -27,6 +27,8 @@ export default function Navbar() {
   const { mutate: markAllRead } = useMarkAllNotificationsRead();
   const { data: myDealer } = useGetMyDealer({ query: { enabled: isAuthenticated } as any });
   const isDealer = !!(myDealer as any)?.id;
+  const { data: adminStats } = useAdminGetStats({ query: { enabled: user?.role === 'admin', refetchInterval: 60000 } as any });
+  const adminPendingCount: number = (adminStats as any)?.pendingListings ?? 0;
   const unreadCount = (conversations as any[]).reduce((sum: number, c: any) => sum + (c.unreadCount ?? 0), 0);
   const unreadNotifCount = (notifications as any[]).filter((n: any) => !n.read).length;
 
@@ -191,6 +193,9 @@ export default function Navbar() {
                   <DropdownMenuItem onClick={() => setLocation('/admin')} className="focus:bg-gray-100">
                     <Shield className="mr-2 h-4 w-4" />
                     Modération
+                    {adminPendingCount > 0 && (
+                      <span className="ml-auto text-[10px] font-bold bg-amber-500 text-white rounded-full px-1.5 py-0.5 leading-none">{adminPendingCount}</span>
+                    )}
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />

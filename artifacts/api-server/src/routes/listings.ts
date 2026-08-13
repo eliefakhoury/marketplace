@@ -16,12 +16,14 @@ import {
   handleGetRecentListings,
   handleGetListingsSummary,
   handleGetMakes,
+  handleGetModels,
   handleGetSavedListings,
   handleGetMyListings,
   handleGetBroadcastListings,
   handleBrowseListings,
   handleGetListing,
   handleCreateListing,
+  handleBatchListings,
   handleDuplicateListing,
   handleUpdateListing,
   handleDeleteListing,
@@ -44,9 +46,11 @@ router.get("/listings/featured",   handleGetFeaturedListings);
 router.get("/listings/recent",     handleGetRecentListings);
 router.get("/listings/summary",    handleGetListingsSummary);
 router.get("/listings/makes",      handleGetMakes);
+router.get("/listings/models",     handleGetModels);
 
 // ── Authenticated reads (specific paths before wildcard) ──────────────────────
 
+router.get("/listings/batch",                   handleBatchListings);
 router.get("/listings/saved",      requireAuth, handleGetSavedListings);
 router.get("/listings/my",         requireAuth, handleGetMyListings);
 router.get("/listings/broadcast",  requireAuth, handleGetBroadcastListings);

@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
-import { eq, and, ilike, desc, count, sum, gte, or, isNull, inArray } from "drizzle-orm";
+import { eq, and, ilike, like, desc, count, sum, gte, lte, or, isNull, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { db, listingsTable, usersTable, dealersTable, paymentsTable, listingFeesTable, reportsTable, siteSettingsTable, inspectionBookingsTable, dealerReviewsTable } from "@workspace/db";
+import { db, listingsTable, usersTable, dealersTable, paymentsTable, listingFeesTable, reportsTable, siteSettingsTable, inspectionBookingsTable, dealerReviewsTable, searchAlertsTable } from "@workspace/db";
 import {
   AdminUpdateListingStatusBody,
   AdminUpdateUserBody,
@@ -13,6 +13,7 @@ import { sendPushToUser } from "../lib/pushNotifications";
 import { sendWebPushToUser } from "../lib/webPush";
 import { sendSms } from "../lib/twilio";
 import { createNotification } from "../lib/notifications";
+import { parseNotifPrefs } from "../lib/notificationPrefs";
 
 const VALID_DURATIONS = [7, 15, 30, 45, 60, 90] as const;
 
@@ -26,11 +27,12 @@ router.get("/admin/listings", requireAdmin, async (req, res): Promise<void> => {
   const offset = (page - 1) * limit;
   const q = (req.query.q as string)?.trim() || undefined;
 
+  const isFeaturedFilter = req.query.isFeatured === "true" ? eq(listingsTable.isFeatured, true) : undefined;
   const statusFilter = status !== "all" ? eq(listingsTable.status, status as "pending" | "live" | "rejected") : undefined;
   const searchFilter = q
     ? sql`(${listingsTable.title} ILIKE ${'%' + q + '%'} OR ${listingsTable.make} ILIKE ${'%' + q + '%'} OR ${listingsTable.model} ILIKE ${'%' + q + '%'})`
     : undefined;
-  const where = [statusFilter, searchFilter].filter(Boolean);
+  const where = [statusFilter, searchFilter, isFeaturedFilter].filter(Boolean);
   const whereClause = where.length > 1 ? and(...(where as [typeof where[0], ...typeof where])) : where[0];
 
   const [listings, [{ cnt }]] = await Promise.all([
@@ -53,6 +55,50 @@ router.get("/admin/listings", requireAdmin, async (req, res): Promise<void> => {
     page,
     limit,
   });
+});
+
+// POST /admin/listings/bulk-approve — approve multiple pending listings at once
+router.post("/admin/listings/bulk-approve", requireAdmin, async (req, res): Promise<void> => {
+  const ids: unknown = req.body?.ids;
+  if (!Array.isArray(ids) || ids.length === 0) {
+    res.status(400).json({ error: "ids must be a non-empty array" }); return;
+  }
+  const numIds = ids.map(Number).filter(n => !isNaN(n) && n > 0);
+  if (numIds.length === 0) { res.status(400).json({ error: "No valid ids" }); return; }
+
+  const now = new Date();
+  // Load pending listings to compute expiry per listing
+  const listings = await db.select({
+    id: listingsTable.id, userId: listingsTable.userId,
+    title: listingsTable.title, durationDays: listingsTable.durationDays, expiresAt: listingsTable.expiresAt,
+    notificationPrefs: usersTable.notificationPrefs,
+  })
+    .from(listingsTable)
+    .leftJoin(usersTable, eq(listingsTable.userId, usersTable.id))
+    .where(and(inArray(listingsTable.id, numIds), eq(listingsTable.status, "pending")));
+
+  if (listings.length === 0) { res.json({ approved: 0, ids: [] }); return; }
+
+  // Approve each listing individually (to set per-listing expiresAt)
+  const approvedIds: number[] = [];
+  await Promise.all(listings.map(async (l) => {
+    const expiresAt = l.expiresAt ?? new Date(now.getTime() + (l.durationDays ?? 30) * 24 * 60 * 60 * 1000);
+    await db.update(listingsTable)
+      .set({ status: "live", expiresAt, rejectionReason: null })
+      .where(eq(listingsTable.id, l.id));
+    approvedIds.push(l.id);
+
+    // Notify seller
+    createNotification({
+      userId: l.userId,
+      type:   "listing_approved",
+      title:  "✅ Annonce publiée",
+      body:   `Votre annonce "${l.title}" a été approuvée et est maintenant visible.`,
+      url:    `/listings/${l.id}`,
+    }).catch(() => {});
+  }));
+
+  res.json({ approved: approvedIds.length, ids: approvedIds });
 });
 
 // PATCH /admin/listings/:id/status
@@ -109,13 +155,23 @@ router.patch("/admin/listings/:listingId/status", requireAdmin, async (req, res)
           url: `/account?tab=annonces`,
         };
 
+    // Check seller's notification preferences before sending push
+    const sellerPrefsRow = await db.select({ notificationPrefs: usersTable.notificationPrefs })
+      .from(usersTable).where(eq(usersTable.id, updated.userId)).limit(1).catch(() => []);
+    const sellerPrefs = parseNotifPrefs(sellerPrefsRow[0]?.notificationPrefs ?? null);
+
     Promise.all([
-      sendPushToUser(updated.userId, pushPayload).catch((e) =>
-        req.log.warn({ e, userId: updated.userId }, "expo push failed after status change"),
-      ),
-      sendWebPushToUser(updated.userId, pushPayload).catch((e) =>
-        req.log.warn({ e, userId: updated.userId }, "web push failed after status change"),
-      ),
+      sellerPrefs.listing_approved
+        ? sendPushToUser(updated.userId, pushPayload).catch((e) =>
+            req.log.warn({ e, userId: updated.userId }, "expo push failed after status change"),
+          )
+        : Promise.resolve(),
+      sellerPrefs.listing_approved
+        ? sendWebPushToUser(updated.userId, pushPayload).catch((e) =>
+            req.log.warn({ e, userId: updated.userId }, "web push failed after status change"),
+          )
+        : Promise.resolve(),
+      // In-app notification always sent (not gated by push prefs)
       createNotification({
         userId: updated.userId,
         type: isApproved ? "listing_approved" : "listing_rejected",
@@ -124,6 +180,69 @@ router.patch("/admin/listings/:listingId/status", requireAdmin, async (req, res)
         url: pushPayload.url,
       }),
     ]).catch(() => {});
+  }
+
+  // Dispatch search-alert notifications to matching users when a listing goes live
+  if (newStatus === "live") {
+    (async () => {
+      try {
+        const conditions: ReturnType<typeof eq>[] = [];
+        if (updated.vehicleType) conditions.push(or(isNull(searchAlertsTable.vehicleType), eq(searchAlertsTable.vehicleType, updated.vehicleType))!);
+        if (updated.make)        conditions.push(or(isNull(searchAlertsTable.make),        like(searchAlertsTable.make, `%${updated.make}%`))!);
+        if (updated.model)       conditions.push(or(isNull(searchAlertsTable.model),       like(searchAlertsTable.model, `%${updated.model}%`))!);
+        if (updated.condition)   conditions.push(or(isNull(searchAlertsTable.condition),   eq(searchAlertsTable.condition, updated.condition))!);
+        if (updated.fuelType)    conditions.push(or(isNull(searchAlertsTable.fuelType),    eq(searchAlertsTable.fuelType, updated.fuelType))!);
+        const priceNum = Number(updated.price ?? 0);
+        if (priceNum > 0) {
+          conditions.push(or(isNull(searchAlertsTable.minPrice), lte(searchAlertsTable.minPrice, priceNum))!);
+          conditions.push(or(isNull(searchAlertsTable.maxPrice), gte(searchAlertsTable.maxPrice, priceNum))!);
+        }
+
+        const alerts = await db.select({
+          userId: searchAlertsTable.userId,
+          label:  searchAlertsTable.label,
+        })
+          .from(searchAlertsTable)
+          .where(conditions.length > 0 ? and(...conditions) : undefined);
+
+        // Deduplicate — one push per user regardless of how many alerts match
+        const seen = new Set<number>();
+        const recipients = alerts.filter(a => {
+          if (a.userId === updated.userId) return false; // don't notify the seller
+          if (seen.has(a.userId)) return false;
+          seen.add(a.userId);
+          return true;
+        });
+
+        if (recipients.length === 0) return;
+
+        const pushPayload = {
+          title: `🔔 Nouvelle annonce — ${updated.title}`,
+          body: `${Number(updated.price).toLocaleString("fr-FR")} FCFA · ${updated.location ?? ""}`.trim(),
+          url: `/listings/${updated.id}`,
+        };
+
+        await Promise.all(
+          recipients.flatMap(r => [
+            (async () => {
+              const [u] = await db.select({ notificationPrefs: usersTable.notificationPrefs })
+                .from(usersTable).where(eq(usersTable.id, r.userId)).limit(1);
+              const prefs = parseNotifPrefs(u?.notificationPrefs);
+              if (!prefs.search_alerts) return;
+              await Promise.all([
+                sendPushToUser(r.userId, pushPayload).catch(() => {}),
+                sendWebPushToUser(r.userId, pushPayload).catch(() => {}),
+                createNotification({ userId: r.userId, type: "search_alert", title: pushPayload.title, body: pushPayload.body, url: pushPayload.url }),
+              ]);
+            })(),
+          ]),
+        );
+
+        req.log.info({ listingId, notified: recipients.length }, "Search-alert notifications sent");
+      } catch (err) {
+        req.log.warn({ err, listingId }, "Failed to dispatch search-alert notifications");
+      }
+    })();
   }
 
   // Notify interested dealers when a dealer-broadcast listing goes live
@@ -245,6 +364,20 @@ router.patch("/admin/users/:userId", requireAdmin, async (req, res): Promise<voi
   const [updated] = await db.update(usersTable).set(updates).where(eq(usersTable.id, userId)).returning();
   if (!updated) { res.status(404).json({ error: "User not found" }); return; }
 
+  // Notify user when their account is banned or unbanned
+  if (parsed.data.isBanned !== undefined) {
+    const isBanned = parsed.data.isBanned;
+    createNotification({
+      userId: userId,
+      type: "listing_rejected",
+      title: isBanned ? "🚫 Votre compte a été suspendu" : "✅ Votre compte est réactivé",
+      body: isBanned
+        ? "Votre compte AutoMoto a été suspendu par un administrateur. Contactez le support pour plus d'informations."
+        : "Votre suspension a été levée. Vous pouvez à nouveau utiliser AutoMoto normalement.",
+      url: "/account",
+    }).catch(() => {});
+  }
+
   res.json(updated);
 });
 
@@ -328,7 +461,8 @@ router.patch("/admin/dealers/:dealerId/status", requireAdmin, async (req, res): 
 
   if (!updated) { res.status(404).json({ error: "Dealer not found" }); return; }
   req.log.info({ dealerId, status: parsed.data.status, adminId: (req as AuthenticatedRequest).user.id }, "Dealer status updated");
-  res.json({ ...updated, totalListings: 0 });
+  const [{ listingCount }] = await db.select({ listingCount: count() }).from(listingsTable).where(eq(listingsTable.dealerId, dealerId));
+  res.json({ ...updated, totalListings: Number(listingCount) });
 });
 
 // GET /admin/stats

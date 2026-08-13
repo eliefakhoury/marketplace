@@ -391,6 +391,7 @@ function CarSlotIcon({ kind }: { kind: SlotKind }) {
   }
 }
 const MAX_VIDEO_MB = 100;
+const MAX_PHOTO_MB = 15;
 const TOTAL_STEPS = 6;
 
 // ── Boost config ────────────────────────────────────────────────────────────
@@ -772,7 +773,10 @@ export default function SellPage() {
     const picked = Array.from(e.target.files ?? []);
     e.target.value = '';
     if (!picked.length) return;
-    const toAdd = picked.slice(0, MAX_IMAGES - images.length);
+    const oversized = picked.filter(f => f.size > MAX_PHOTO_MB * 1024 * 1024);
+    if (oversized.length) toast({ title: 'Photo trop lourde', description: `Maximum ${MAX_PHOTO_MB} Mo par photo. ${oversized.length} photo(s) ignorée(s).`, variant: 'destructive' });
+    const valid = picked.filter(f => f.size <= MAX_PHOTO_MB * 1024 * 1024);
+    const toAdd = valid.slice(0, MAX_IMAGES - images.length);
     const newFiles: MediaFile[] = toAdd.map(f => ({
       id: crypto.randomUUID(), file: f,
       previewUrl: URL.createObjectURL(f), objectPath: null,
@@ -865,7 +869,10 @@ export default function SellPage() {
     const picked = Array.from(e.target.files ?? []);
     e.target.value = '';
     if (!picked.length) return;
-    const toAdd = picked.slice(0, MAX_IMAGES - images.length);
+    const oversized = picked.filter(f => f.size > MAX_PHOTO_MB * 1024 * 1024);
+    if (oversized.length) toast({ title: 'Photo trop lourde', description: `Maximum ${MAX_PHOTO_MB} Mo par photo. ${oversized.length} photo(s) ignorée(s).`, variant: 'destructive' });
+    const valid = picked.filter(f => f.size <= MAX_PHOTO_MB * 1024 * 1024);
+    const toAdd = valid.slice(0, MAX_IMAGES - images.length);
     if (!toAdd.length) return;
     const newFiles: MediaFile[] = toAdd.map(f => ({
       id: crypto.randomUUID(), file: f,
@@ -971,9 +978,29 @@ export default function SellPage() {
     return true;
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (!import.meta.env.DEV) {
       if (step === 1 && !validateStep1()) return;
+      // Soft duplicate warning: check if seller already has a listing with same make/model/year
+      if (step === 1 && formData.make && formData.model && formData.year) {
+        try {
+          const existing = await customFetch<any>('/api/listings/my');
+          const dupes = (existing?.items ?? []).filter((l: any) =>
+            l.make === formData.make &&
+            l.model?.toLowerCase() === formData.model.toLowerCase() &&
+            String(l.year) === String(formData.year) &&
+            l.status !== 'sold'
+          );
+          if (dupes.length > 0) {
+            toast({
+              title: 'Annonce similaire existante',
+              description: `Vous avez déjà une annonce pour ce véhicule (${formData.make} ${formData.model} ${formData.year}). Vérifiez vos annonces avant de continuer.`,
+              variant: 'destructive',
+            });
+            // Non-blocking: let them continue anyway after the warning
+          }
+        } catch { /* non-fatal */ }
+      }
       if (step === 2 && images.length === 0) {
         toast({ title: 'Photo requise', description: 'Ajoutez au moins une photo de votre véhicule pour continuer.', variant: 'destructive' });
         return;

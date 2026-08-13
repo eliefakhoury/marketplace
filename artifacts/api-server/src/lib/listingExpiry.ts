@@ -10,6 +10,7 @@ import { lt, and, isNotNull, eq, gte, lte, inArray } from "drizzle-orm";
 import { db, listingsTable, usersTable, siteSettingsTable } from "@workspace/db";
 import { sendWhatsAppMessage } from "./twilio";
 import { sendPushToUser } from "./pushNotifications";
+import { createNotification } from "./notifications";
 import { logger } from "./logger";
 import { parseNotifPrefs } from "./notificationPrefs";
 import { ObjectStorageService } from "./objectStorage";
@@ -70,10 +71,22 @@ async function runExpiryCheck(): Promise<void> {
           logger.warn({ err, listingId: listing.id }, "Failed to send boost-expiry WhatsApp"),
         );
 
+        // Always create in-app notification for boost expiry
+        createNotification({
+          userId: listing.userId,
+          type:   "listing_approved",
+          title:  "📢 Boost expiré",
+          body:   `La mise en avant de "${listing.title}" a pris fin. Boostez-la à nouveau pour plus de visibilité.`,
+          url:    `/account?tab=annonces`,
+        }).catch((err) =>
+          logger.warn({ err, listingId: listing.id }, "Failed to create boost-expiry notification"),
+        );
+
         if (parseNotifPrefs(listing.notificationPrefs).boost_expiry) {
           await sendPushToUser(listing.userId, {
             title: "Boost expiré",
             body: `La mise en avant de "${listing.title}" a pris fin. Boostez-la à nouveau pour plus de visibilité.`,
+            url: `/account?tab=annonces`,
             data: { screen: "Account", listingId: listing.id, action: "boost" },
           }).catch((err) =>
             logger.warn({ err, listingId: listing.id }, "Failed to send boost-expiry push"),
@@ -116,10 +129,22 @@ async function runExpiryCheck(): Promise<void> {
           logger.warn({ err, listingId: listing.id }, "Failed to send boost-warning WhatsApp"),
         );
 
+        // Always create in-app notification for boost warning
+        createNotification({
+          userId: listing.userId,
+          type:   "listing_approved",
+          title:  `⏰ Boost expire dans ~${hoursLeft}h`,
+          body:   `"${listing.title}" — renouvelez votre mise en avant maintenant pour rester en tête des résultats.`,
+          url:    `/sell/boost/${listing.id}`,
+        }).catch((err) =>
+          logger.warn({ err, listingId: listing.id }, "Failed to create boost-warning notification"),
+        );
+
         if (parseNotifPrefs(listing.notificationPrefs).boost_expiry) {
           await sendPushToUser(listing.userId, {
             title: "⏰ Boost expire bientôt",
             body: `"${listing.title}" — votre mise en avant expire dans ~${hoursLeft}h. Renouvelez-la maintenant.`,
+            url: `/sell/boost/${listing.id}`,
             data: { screen: "Account", listingId: listing.id, action: "boost" },
           }).catch((err) =>
             logger.warn({ err, listingId: listing.id }, "Failed to send boost-warning push"),
@@ -155,10 +180,22 @@ async function runExpiryCheck(): Promise<void> {
           logger.warn({ err, listingId: listing.id }, "Failed to send expiry WhatsApp"),
         );
 
+        // Always create in-app notification for expiry
+        createNotification({
+          userId: listing.userId,
+          type:   "listing_approved", // generic status-change type
+          title:  "⏰ Annonce expirée",
+          body:   `Votre annonce "${listing.title}" n'est plus visible. Renouvelez-la maintenant.`,
+          url:    `/account?tab=annonces`,
+        }).catch((err) =>
+          logger.warn({ err, listingId: listing.id }, "Failed to create expiry notification"),
+        );
+
         if (parseNotifPrefs(listing.notificationPrefs).listing_expiry) {
           await sendPushToUser(listing.userId, {
             title: "Annonce expirée",
             body: `Votre annonce "${listing.title}" n'est plus visible. Renouvelez-la maintenant.`,
+            url: `/account?tab=annonces`,
             data: { screen: "Account", listingId: listing.id, action: "renew" },
             badge: 1,
           }).catch((err) =>
@@ -200,10 +237,22 @@ async function runExpiryCheck(): Promise<void> {
           logger.warn({ err, listingId: listing.id }, "Failed to send warning WhatsApp"),
         );
 
+        // Always create in-app notification for expiry warning
+        createNotification({
+          userId: listing.userId,
+          type:   "listing_approved", // generic status-change type
+          title:  `⚠️ Annonce expire ${dayWord}`,
+          body:   `"${listing.title}" — pensez à la renouveler avant qu'elle disparaisse.`,
+          url:    `/account?tab=annonces`,
+        }).catch((err) =>
+          logger.warn({ err, listingId: listing.id }, "Failed to create expiry warning notification"),
+        );
+
         if (parseNotifPrefs(listing.notificationPrefs).listing_expiry) {
           await sendPushToUser(listing.userId, {
             title: `Annonce expire ${dayWord}`,
             body: `"${listing.title}" — pensez à la renouveler avant qu'elle disparaisse.`,
+            url: `/account?tab=annonces`,
             data: { screen: "Account", listingId: listing.id, action: "renew" },
           }).catch((err) =>
             logger.warn({ err, listingId: listing.id }, "Failed to send warning push"),

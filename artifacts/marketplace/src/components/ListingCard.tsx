@@ -34,6 +34,7 @@ interface ListingCardProps {
     firstOwner?: boolean;
     hasWarranty?: boolean;
     createdAt?: string | null;
+    doors?: number | null;
   };
   /** When true the save/heart button is hidden (e.g. inside the saved list itself) */
   hideSave?: boolean;
@@ -160,6 +161,12 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
             />
           </button>
         )}
+        {/* Sold overlay */}
+        {listing.status === 'sold' && (
+          <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+            <span className="text-white font-black text-2xl tracking-widest rotate-[-12deg] border-4 border-white px-3 py-1 rounded opacity-90">VENDU</span>
+          </div>
+        )}
       </div>
 
       <div className="p-4 flex flex-col flex-grow">
@@ -197,6 +204,11 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
           {(listing as any).transmission && (
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="truncate text-xs">{(listing as any).transmission === 'automatic' ? 'Auto' : 'Manuelle'}</span>
+            </div>
+          )}
+          {listing.doors != null && (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="truncate text-xs">{listing.doors} portes</span>
             </div>
           )}
           {listing.engineSize && (

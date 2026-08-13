@@ -9,12 +9,49 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Search, CarFront, Truck, Bike, Zap, BookOpen } from 'lucide-react';
 
+// ── Recently Viewed ───────────────────────────────────────────────────────────
+function RecentlyViewedSection() {
+  const [listings, setListings] = React.useState<any[]>([]);
+  useEffect(() => {
+    try {
+      const ids: number[] = JSON.parse(localStorage.getItem('recently_viewed_listings') ?? '[]');
+      if (ids.length === 0) return;
+      fetch(`/api/listings/batch?ids=${ids.join(',')}`)
+        .then(r => r.json())
+        .then(data => { if (Array.isArray(data) && data.length > 0) setListings(data); })
+        .catch(() => {});
+    } catch {}
+  }, []);
+  if (listings.length === 0) return null;
+  return (
+    <section className="py-10 sm:py-14 container mx-auto px-4">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end mb-6 gap-3">
+        <div>
+          <h2 className="text-2xl font-bold text-foreground mb-1">Récemment consultés</h2>
+          <p className="text-muted-foreground text-sm">Les annonces que vous avez parcourues</p>
+        </div>
+      </div>
+      <div className="flex gap-5 overflow-x-auto pb-4 snap-x hide-scrollbar">
+        {listings.map(listing => (
+          <div key={listing.id} className="min-w-[260px] sm:min-w-[300px] snap-start flex-shrink-0">
+            <ListingCard listing={listing} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function HomePage() {
   const [, setLocation] = useLocation();
   const [searchParams, setSearchParams] = useState({
     type: 'all',
     make: '',
+    location: '',
+    q: '',
   });
+
+  const CITY_OPTIONS = ['Abidjan', 'Bouaké', 'Daloa', 'Korhogo', 'Yamoussoukro', 'San-Pédro', 'Man', 'Gagnoa', 'Divo', 'Abengourou'];
 
   const { data: featuredListings, isLoading: isFeaturedLoading } = useGetFeaturedListings();
   const { data: recentListings, isLoading: isRecentLoading } = useGetRecentListings({ limit: 12 });
@@ -34,6 +71,8 @@ export default function HomePage() {
     const params = new URLSearchParams();
     if (searchParams.type !== 'all') params.append('vehicleType', searchParams.type);
     if (searchParams.make) params.append('make', searchParams.make);
+    if (searchParams.location) params.append('location', searchParams.location);
+    if (searchParams.q) params.append('q', searchParams.q);
     setLocation(`/listings?${params.toString()}`);
   };
 
@@ -71,7 +110,7 @@ export default function HomePage() {
                 value={searchParams.type} 
                 onValueChange={(val) => setSearchParams(prev => ({...prev, type: val}))}
               >
-                <SelectTrigger className="bg-background text-foreground md:w-[200px] h-12">
+                <SelectTrigger className="bg-background text-foreground md:w-[180px] h-12">
                   <SelectValue placeholder="Type de véhicule" />
                 </SelectTrigger>
                 <SelectContent>
@@ -85,12 +124,25 @@ export default function HomePage() {
               
               <div className="flex-grow relative">
                 <Input 
-                  placeholder="Marque (ex: Toyota, Hyundai...)" 
+                  placeholder="Marque, modèle, mot-clé…" 
                   className="bg-background text-foreground h-12 pl-4"
-                  value={searchParams.make}
-                  onChange={(e) => setSearchParams(prev => ({...prev, make: e.target.value}))}
+                  value={searchParams.q || searchParams.make}
+                  onChange={(e) => setSearchParams(prev => ({...prev, q: e.target.value, make: ''}))}
                 />
               </div>
+
+              <Select
+                value={searchParams.location || 'all'}
+                onValueChange={(val) => setSearchParams(prev => ({...prev, location: val === 'all' ? '' : val}))}
+              >
+                <SelectTrigger className="bg-background text-foreground md:w-[180px] h-12">
+                  <SelectValue placeholder="Ville" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Toutes les villes</SelectItem>
+                  {CITY_OPTIONS.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                </SelectContent>
+              </Select>
 
               <Button type="submit" size="lg" className="h-12 px-8 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent text-base font-bold">
                 <Search className="w-5 h-5 mr-2" />
@@ -195,6 +247,9 @@ export default function HomePage() {
           <p className="text-muted-foreground italic">Aucune annonce récente.</p>
         )}
       </section>
+
+      {/* Recently Viewed */}
+      <RecentlyViewedSection />
 
       {/* Featured Dealers */}
       <section className="py-10 sm:py-16 bg-primary text-primary-foreground">

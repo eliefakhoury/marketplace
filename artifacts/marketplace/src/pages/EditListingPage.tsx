@@ -1,6 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useLocation, useParams } from 'wouter';
-import { useGetListing, useUpdateListing, useSetListingOffer, useRenewListing, useGetListingFees, useGetSiteSetting, RenewListingBodyDurationDays } from '@workspace/api-client-react';
+import { useGetListing, useUpdateListing, useSetListingOffer, useRenewListing, useGetListingFees, useGetSiteSetting, RenewListingBodyDurationDays, customFetch } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -1119,6 +1119,18 @@ export default function EditListingPage() {
         <div className="max-w-[1320px] mx-auto px-6 py-4 flex gap-3">
           <Button type="button" variant="outline" onClick={handleCancel} disabled={isPending} className="h-11 px-6 border-gray-200">
             Annuler
+          </Button>
+          <Button type="button" variant="outline" disabled={isPending}
+            className="h-11 px-4 border-gray-200 hidden sm:flex items-center gap-1.5"
+            onClick={async () => {
+              if (!confirm('Créer une copie de cette annonce ?')) return;
+              try {
+                const res = await customFetch(`/api/listings/${listingId}/duplicate`, { method: 'POST' });
+                const copy = await res.json();
+                if (copy?.id) { toast({ title: 'Annonce dupliquée', description: 'Vous pouvez maintenant la modifier.' }); setLocation(`/sell/modifier/${copy.id}`); }
+              } catch { toast({ title: 'Erreur lors de la duplication', variant: 'destructive' }); }
+            }}>
+            <Tag className="w-4 h-4" />Dupliquer
           </Button>
           <Button type="button" onClick={handleSubmit} disabled={isPending || anyUploading}
             className="flex-1 h-11 text-base bg-accent text-accent-foreground hover:bg-accent/90 border-transparent gap-2">

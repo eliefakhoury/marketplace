@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, and, ne, desc, isNotNull, sql, or } from "drizzle-orm";
 import {
-  db, dealerOffersTable, dealersTable, listingsTable, usersTable,
+  db, dealerOffersTable, dealersTable, listingsTable, usersTable, conversationsTable,
 } from "@workspace/db";
 import { CreateDealerOfferBody, RespondDealerOfferBody } from "@workspace/api-zod";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
@@ -174,6 +174,7 @@ router.patch("/listings/:listingId/dealer-offers/:offerId", requireAuth, async (
   if (!updated) { res.status(404).json({ error: "Offer not found" }); return; }
 
   // When the seller accepts one offer, auto-reject all remaining pending offers
+  // and auto-create/resume a conversation between the dealer (userId) and the seller
   if (parsed.data.status === "accepted") {
     await db.update(dealerOffersTable)
       .set({ status: "rejected", updatedAt: new Date() })
@@ -182,6 +183,37 @@ router.patch("/listings/:listingId/dealer-offers/:offerId", requireAuth, async (
         ne(dealerOffersTable.id, offerId),
         eq(dealerOffersTable.status, "pending"),
       ));
+
+    // Ensure a conversation exists so both parties can coordinate the transaction
+    const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, updated.dealerId)).limit(1);
+    if (dealer) {
+      // Check if a conversation already exists for this listing+buyer(dealer owner) pair
+      const existingConvs = await db.select({ id: conversationsTable.id })
+        .from(conversationsTable)
+        .where(and(
+          eq(conversationsTable.listingId, listingId),
+          eq(conversationsTable.buyerId, dealer.userId),
+        ))
+        .limit(1);
+
+      if (existingConvs.length === 0) {
+        // Create a new conversation routed to the seller
+        await db.insert(conversationsTable).values({
+          listingId,
+          buyerId: dealer.userId,
+          sellerId: listing.userId,
+        }).onConflictDoNothing();
+      }
+
+      // Notify the dealer that the offer was accepted with a link to messages
+      await createNotification({
+        userId: dealer.userId,
+        type:   "listing_approved",
+        title:  "✅ Offre acceptée",
+        body:   `Votre offre pour "${listing.title}" a été acceptée. Vous pouvez maintenant contacter le vendeur.`,
+        url:    "/messages",
+      });
+    }
   }
 
   const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, updated.dealerId)).limit(1);

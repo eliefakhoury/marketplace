@@ -6,6 +6,8 @@
 import { Router, type IRouter } from "express";
 import { eq, desc, and } from "drizzle-orm";
 import { db, inspectionBookingsTable, listingsTable, usersTable } from "@workspace/db";
+import { createNotification } from "../lib/notifications";
+import { sendPushToUser } from "../lib/pushNotifications";
 import { requireAdmin } from "../middlewares/auth";
 import { ObjectStorageService } from "../lib/objectStorage";
 import pino from "pino";
@@ -124,6 +126,26 @@ router.patch("/inspector/bookings/:id", requireAdmin, async (req, res): Promise<
     .leftJoin(usersTable, eq(listingsTable.userId, usersTable.id))
     .where(eq(inspectionBookingsTable.id, id))
     .limit(1);
+
+  // Notify seller when inspection is completed
+  if (status === "completed" && updated) {
+    const sellerUserId = (updated as any).listing?.userId ?? (updated as any).user?.id;
+    const listingId    = (updated as any).listing?.id ?? (updated as any).listingId;
+    if (sellerUserId) {
+      const notifPayload = {
+        userId: sellerUserId,
+        type:   "listing_approved" as const, // closest generic type
+        title:  "🔍 Rapport d'inspection disponible",
+        body:   `Le contrôle technique de votre véhicule est terminé. Consultez les résultats dans votre espace.`,
+        url:    `/account?tab=annonces`,
+      };
+      Promise.allSettled([
+        createNotification(notifPayload),
+        sendPushToUser(sellerUserId, { title: notifPayload.title, body: notifPayload.body, url: notifPayload.url }),
+      ]).catch(() => {});
+    }
+    void listingId; // suppress unused-var warning
+  }
 
   res.json(updated);
 });

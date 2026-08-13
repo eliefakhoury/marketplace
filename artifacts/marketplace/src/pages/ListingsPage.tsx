@@ -12,6 +12,53 @@ import { useToast } from '@/hooks/use-toast';
 
 const CITY_OPTIONS = ['Abidjan', 'Bouaké', 'Daloa', 'Korhogo', 'Yamoussoukro', 'San-Pédro', 'Man', 'Divo', 'Gagnoa', 'Abengourou'];
 
+function MakeAutocomplete({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [makes, setMakes] = React.useState<string[]>([]);
+  React.useEffect(() => {
+    fetch('/api/listings/makes')
+      .then(r => r.ok ? r.json() : [])
+      .then((data: string[]) => Array.isArray(data) && setMakes(data))
+      .catch(() => {});
+  }, []);
+  return (
+    <>
+      <datalist id="makes-list">{makes.map(m => <option key={m} value={m} />)}</datalist>
+      <Input
+        className="text-sm h-9"
+        placeholder="Ex: Toyota"
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        list="makes-list"
+        autoComplete="off"
+      />
+    </>
+  );
+}
+
+function ModelAutocomplete({ make, value, onChange }: { make: string; value: string; onChange: (v: string) => void }) {
+  const [models, setModels] = React.useState<string[]>([]);
+  React.useEffect(() => {
+    if (!make) { setModels([]); return; }
+    fetch(`/api/listings/models?make=${encodeURIComponent(make)}`)
+      .then(r => r.ok ? r.json() : [])
+      .then((data: string[]) => Array.isArray(data) && setModels(data))
+      .catch(() => {});
+  }, [make]);
+  return (
+    <>
+      <datalist id="models-list">{models.map(m => <option key={m} value={m} />)}</datalist>
+      <Input
+        className="text-sm h-9"
+        placeholder="Ex: Corolla"
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        list="models-list"
+        autoComplete="off"
+      />
+    </>
+  );
+}
+
 export default function ListingsPage() {
   const [locationStr] = useLocation();
   const { isAuthenticated } = useAuth();
@@ -39,6 +86,7 @@ export default function ListingsPage() {
     color:        searchParams.get('color')        || '',
     firstOwner:  searchParams.get('firstOwner')  || '',
     hasWarranty: searchParams.get('hasWarranty') || '',
+    doors:       searchParams.get('doors')       || '',
   });
   const [searchInput, setSearchInput] = useState(searchParams.get('q') || '');
   const [page, setPage] = useState(1);
@@ -66,6 +114,7 @@ export default function ListingsPage() {
       color:        sp.get('color')        || '',
       firstOwner:  sp.get('firstOwner')  || '',
       hasWarranty: sp.get('hasWarranty') || '',
+      doors:       sp.get('doors')       || '',
     });
     setSearchInput(sp.get('q') || '');
     setPage(1);
@@ -78,12 +127,18 @@ export default function ListingsPage() {
   }, [searchInput]);
 
   const set = (k: keyof typeof filters, v: string) => {
-    setFilters(f => ({ ...f, [k]: v === 'all' ? '' : v }));
+    const next = { ...filters, [k]: v === 'all' ? '' : v };
+    setFilters(next);
     setPage(1);
+    // Push filter state to URL so pages are shareable/bookmarkable
+    const sp = new URLSearchParams(window.location.search);
+    if (v && v !== 'all') { sp.set(k, v); } else { sp.delete(k); }
+    const newUrl = `${window.location.pathname}?${sp.toString()}`;
+    window.history.replaceState(null, '', newUrl);
   };
 
   const resetAll = () => {
-    setFilters({ vehicleType:'', make:'', model:'', condition:'', fuelType:'', minPrice:'', maxPrice:'', minYear:'', maxYear:'', location:'', sort:'', q:'', sellerId:'', maxMileage:'', transmission:'', color:'', firstOwner:'', hasWarranty:'' });
+    setFilters({ vehicleType:'', make:'', model:'', condition:'', fuelType:'', minPrice:'', maxPrice:'', minYear:'', maxYear:'', location:'', sort:'', q:'', sellerId:'', maxMileage:'', transmission:'', color:'', firstOwner:'', hasWarranty:'', doors:'' });
     setSearchInput('');
     setPage(1);
   };
@@ -107,6 +162,7 @@ export default function ListingsPage() {
     color:        filters.color      || undefined,
     firstOwner:  filters.firstOwner  === 'true' ? true : undefined,
     hasWarranty: filters.hasWarranty === 'true' ? true : undefined,
+    doors:       filters.doors ? Number(filters.doors) : undefined,
     page,
     limit:       24,
   } as any);
@@ -118,11 +174,33 @@ export default function ListingsPage() {
   const currentYear = new Date().getFullYear();
   const YEARS = Array.from({ length: currentYear - 1989 }, (_, i) => (currentYear - i).toString());
 
+  // Dynamic SEO — build title and description from active filters
+  const seoTitle = (() => {
+    const parts: string[] = [];
+    if (filters.vehicleType === 'car')       parts.push('Voitures');
+    else if (filters.vehicleType === 'motorbike') parts.push('Motos');
+    else if (filters.vehicleType === 'van')  parts.push('Vans & Camions');
+    else if (filters.vehicleType === 'ev')   parts.push('Véhicules électriques');
+    else                                      parts.push('Véhicules');
+    if (filters.make) parts.push(filters.make);
+    if (filters.condition === 'new') parts.push('neufs');
+    else if (filters.condition === 'used') parts.push("d'occasion");
+    if (filters.location) parts.push(`à ${filters.location}`);
+    else parts.push("en Côte d'Ivoire");
+    return parts.join(' ');
+  })();
+  const seoDesc = (() => {
+    const typeName = filters.vehicleType === 'car' ? 'voitures' : filters.vehicleType === 'motorbike' ? 'motos' : filters.vehicleType === 'van' ? 'vans et camions' : filters.vehicleType === 'ev' ? 'véhicules électriques' : 'véhicules';
+    const makeStr = filters.make ? ` ${filters.make}` : '';
+    const locStr  = filters.location ? ` à ${filters.location}` : " en Côte d'Ivoire";
+    return `${total.toLocaleString('fr-FR')} annonce${total !== 1 ? 's' : ''} de${makeStr} ${typeName}${locStr} sur AutoMoto. Comparez les prix, contactez directement les vendeurs.`;
+  })();
+
   return (
     <div className="container mx-auto px-4 py-5 sm:py-8 flex flex-col md:flex-row gap-8">
       <SeoHead
-        title="Annonces de véhicules en Côte d'Ivoire"
-        description="Parcourez des milliers d'annonces de voitures, motos et utilitaires en Côte d'Ivoire. Filtrez par marque, modèle, prix et localisation."
+        title={seoTitle}
+        description={seoDesc}
         canonicalPath="/listings"
       />
       {/* Mobile filter toggle */}
@@ -177,6 +255,7 @@ export default function ListingsPage() {
                   <SelectItem value="price_asc">Prix croissant</SelectItem>
                   <SelectItem value="price_desc">Prix décroissant</SelectItem>
                   <SelectItem value="mileage_asc">Km croissant</SelectItem>
+                  <SelectItem value="views">Plus vus</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -230,13 +309,14 @@ export default function ListingsPage() {
             {/* Make */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Marque</label>
-              <Input className="text-sm h-9" placeholder="Ex: Toyota" value={filters.make} onChange={e => set('make', e.target.value)} />
+              <MakeAutocomplete value={filters.make} onChange={v => setFilters(f => ({ ...f, make: v, model: '' }))} />
             </div>
 
+            {/* Make — change resets model */}
             {/* Model */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Modèle</label>
-              <Input className="text-sm h-9" placeholder="Ex: Corolla" value={filters.model} onChange={e => set('model', e.target.value)} />
+              <ModelAutocomplete make={filters.make} value={filters.model} onChange={v => set('model', v)} />
             </div>
 
             {/* Price range */}
@@ -341,6 +421,21 @@ export default function ListingsPage() {
               </Select>
             </div>
 
+            {/* Nombre de portes */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Nombre de portes</label>
+              <Select value={filters.doors || 'any'} onValueChange={v => set('doors', v === 'any' ? '' : v)}>
+                <SelectTrigger className="text-sm h-9"><SelectValue placeholder="Tous" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any">Tous</SelectItem>
+                  <SelectItem value="2">2 portes</SelectItem>
+                  <SelectItem value="3">3 portes</SelectItem>
+                  <SelectItem value="4">4 portes</SelectItem>
+                  <SelectItem value="5">5 portes</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
             {/* Première main / Sous garantie */}
             <div className="space-y-2">
               <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Options</label>
@@ -432,18 +527,19 @@ export default function ListingsPage() {
               aria-label="Trier par"
             >
               <option value="">Trier par</option>
-              <option value="recent">Plus récents</option>
+              <option value="newest">Plus récents</option>
               <option value="price_asc">Prix croissant</option>
               <option value="price_desc">Prix décroissant</option>
-              <option value="km_asc">Km croissant</option>
+              <option value="mileage_asc">Km croissant</option>
+              <option value="views">Plus vus</option>
             </select>
           </div>
         </div>
         <span className="text-muted-foreground text-xs sm:hidden mb-3 block">{total.toLocaleString('fr-FR')} résultat{total !== 1 ? 's' : ''}</span>
 
-        {/* Active filter chips — shown on mobile when filters are applied */}
+        {/* Active filter chips — shown on all screen sizes when filters are applied */}
         {hasAnyFilter && (
-          <div className="md:hidden flex flex-wrap gap-2 mb-4">
+          <div className="flex flex-wrap gap-2 mb-4">
             {filters.make        && <button type="button" onClick={() => set('make', '')}        className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />{filters.make}</button>}
             {filters.model       && <button type="button" onClick={() => set('model', '')}       className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />{filters.model}</button>}
             {filters.condition   && <button type="button" onClick={() => set('condition', '')}   className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />{filters.condition === 'new' ? 'Neuf' : 'Occasion'}</button>}
@@ -456,6 +552,9 @@ export default function ListingsPage() {
             {filters.maxMileage  && <button type="button" onClick={() => set('maxMileage', '')}  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />{'<'} {Number(filters.maxMileage).toLocaleString('fr-FR')} km</button>}
             {filters.transmission && filters.transmission !== 'all' && <button type="button" onClick={() => set('transmission', '')} className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />{filters.transmission === 'automatic' ? 'Automatique' : 'Manuelle'}</button>}
             {filters.color       && <button type="button" onClick={() => set('color', '')}       className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />{filters.color.charAt(0).toUpperCase() + filters.color.slice(1)}</button>}
+            {filters.doors        && <button type="button" onClick={() => set('doors', '')}        className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />{filters.doors} portes</button>}
+            {filters.firstOwner  === 'true' && <button type="button" onClick={() => set('firstOwner', '')}  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />1er propriétaire</button>}
+            {filters.hasWarranty === 'true' && <button type="button" onClick={() => set('hasWarranty', '')} className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />Sous garantie</button>}
             {filters.q           && <button type="button" onClick={() => set('q', '')}           className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />&quot;{filters.q}&quot;</button>}
           </div>
         )}
@@ -481,7 +580,7 @@ export default function ListingsPage() {
             {/* Pagination */}
             {pages > 1 && (
               <div className="flex items-center justify-center gap-2 mt-10">
-                <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
+                <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => { setPage(p => p - 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
                   <ChevronLeft className="w-4 h-4 mr-1" />Précédent
                 </Button>
                 <div className="flex items-center gap-1">
@@ -489,14 +588,14 @@ export default function ListingsPage() {
                     const p = pages <= 7 ? i + 1 : page <= 4 ? i + 1 : page >= pages - 3 ? pages - 6 + i : page - 3 + i;
                     if (p < 1 || p > pages) return null;
                     return (
-                      <button key={p} onClick={() => setPage(p)}
+                      <button key={p} onClick={() => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                         className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${p === page ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}>
                         {p}
                       </button>
                     );
                   })}
                 </div>
-                <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage(p => p + 1)}>
+                <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => { setPage(p => p + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
                   Suivant<ChevronRight className="w-4 h-4 ml-1" />
                 </Button>
               </div>

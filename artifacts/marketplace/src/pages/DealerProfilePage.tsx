@@ -388,6 +388,20 @@ export default function DealerProfilePage() {
                 </div>
               </div>
             )}
+            {(d.address || d.city) && (() => {
+              const q = encodeURIComponent([d.address, d.city].filter(Boolean).join(', '));
+              return (
+                <div className="rounded-2xl overflow-hidden border border-border h-48">
+                  <iframe
+                    title="Localisation"
+                    src={`https://maps.google.com/maps?q=${q}&output=embed`}
+                    className="w-full h-full border-0"
+                    loading="lazy"
+                    allowFullScreen
+                  />
+                </div>
+              );
+            })()}
 
             {/* Message button */}
             {!isOwnDealer && (

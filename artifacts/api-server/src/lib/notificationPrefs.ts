@@ -10,6 +10,9 @@ export interface NotificationPrefs {
   messages:       boolean;   // New conversation messages
   offers:         boolean;   // New dealer offers received
   availability:   boolean;   // Availability alerts on watched listings
+  price_drop:       boolean;   // Price drop on a saved listing
+  listing_approved: boolean;   // Listing approved or rejected by admin
+  search_alerts:  boolean;   // New listing matching a saved search alert
 }
 
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
@@ -18,6 +21,8 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   messages:       true,
   offers:         true,
   availability:   true,
+  price_drop:     true,
+  search_alerts:  true,
 };
 
 /** Parse the raw JSON string stored in users.notification_prefs. */

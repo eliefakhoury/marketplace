@@ -1039,6 +1039,27 @@ function VerificationReviewPanel() {
             return (
               <div key={u.id} className={`bg-card rounded-xl border p-4 flex flex-col sm:flex-row sm:items-start gap-4 ${isCg ? 'border-orange-200 bg-orange-50/30' : ''}`}>
                 <div className="flex-1 min-w-0 space-y-1">
+                  {/* ID document images from object storage */}
+                  {(u.verifiedSelfieKey || u.verifiedIdKey) && (
+                    <div className="flex gap-2 flex-wrap mb-2">
+                      {u.verifiedSelfieKey && (
+                        <div className="space-y-0.5">
+                          <p className="text-[10px] text-muted-foreground">Selfie</p>
+                          <a href={`/api/storage/objects/${u.verifiedSelfieKey}`} target="_blank" rel="noreferrer">
+                            <img src={`/api/storage/objects/${u.verifiedSelfieKey}`} alt="Selfie" className="h-20 w-20 object-cover rounded-lg border border-border" />
+                          </a>
+                        </div>
+                      )}
+                      {u.verifiedIdKey && (
+                        <div className="space-y-0.5">
+                          <p className="text-[10px] text-muted-foreground">Pièce d'identité</p>
+                          <a href={`/api/storage/objects/${u.verifiedIdKey}`} target="_blank" rel="noreferrer">
+                            <img src={`/api/storage/objects/${u.verifiedIdKey}`} alt="ID" className="h-20 w-28 object-cover rounded-lg border border-border" />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-semibold text-sm">{u.name ?? <span className="text-muted-foreground italic">Sans nom</span>}</span>
                     {isCg && (
@@ -2289,6 +2310,7 @@ function AdminListingsPanel() {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [status, setStatus] = useState<'all' | 'pending' | 'live' | 'rejected' | 'sold'>('pending');
+  const [featuredOnly, setFeaturedOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -2297,7 +2319,7 @@ function AdminListingsPanel() {
     return () => clearTimeout(t);
   }, [search]);
 
-  const params: any = { page, limit: 15, ...(status !== 'all' ? { status } : {}), ...(debouncedSearch ? { q: debouncedSearch } : {}) };
+  const params: any = { page, limit: 15, ...(status !== 'all' ? { status } : {}), ...(debouncedSearch ? { q: debouncedSearch } : {}), ...(featuredOnly ? { isFeatured: true } : {}) };
   const { data, isLoading } = useAdminGetListings(params);
   const items: any[] = (data as any)?.items ?? [];
   const total: number = (data as any)?.total ?? 0;
@@ -2308,6 +2330,29 @@ function AdminListingsPanel() {
 
   const [rejectId, setRejectId] = useState<number | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [bulkApproving, setBulkApproving] = useState(false);
+
+  const toggleSelect = (id: number) => setSelected(prev => {
+    const next = new Set(prev);
+    next.has(id) ? next.delete(id) : next.add(id);
+    return next;
+  });
+  const toggleSelectAll = () => {
+    const pendingIds = items.filter((l: any) => l.status === 'pending').map((l: any) => l.id);
+    setSelected(prev => pendingIds.every(id => prev.has(id)) ? new Set() : new Set(pendingIds));
+  };
+  const handleBulkApprove = async () => {
+    if (selected.size === 0) return;
+    setBulkApproving(true);
+    await Promise.allSettled([...selected].map(id =>
+      customFetch(`/api/admin/listings/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status: 'live' }), headers: { 'Content-Type': 'application/json' } })
+    ));
+    setSelected(new Set());
+    setBulkApproving(false);
+    qc.invalidateQueries({ queryKey: ['/api/admin/listings'] });
+    toast({ title: `${selected.size} annonce${selected.size > 1 ? 's' : ''} approuvée${selected.size > 1 ? 's' : ''} ✓` });
+  };
 
   const STATUS_BADGE: Record<string, string> = { pending: 'bg-amber-100 text-amber-700', live: 'bg-green-100 text-green-700', rejected: 'bg-red-100 text-red-700', sold: 'bg-muted text-muted-foreground' };
   const STATUS_LABEL: Record<string, string> = { pending: 'En attente', live: 'Active', rejected: 'Refusée', sold: 'Vendue' };
@@ -2323,7 +2368,7 @@ function AdminListingsPanel() {
       <div className="flex flex-wrap gap-3 items-center">
         <div className="flex gap-1">
           {(['pending', 'all', 'live', 'rejected', 'sold'] as const).map(s => (
-            <button key={s} onClick={() => { setStatus(s); setPage(1); }}
+            <button key={s} onClick={() => { setStatus(s); setPage(1); setSelected(new Set()); }}
               className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${status === s ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}>
               {s === 'all' ? 'Toutes' : STATUS_LABEL[s] ?? s}
             </button>
@@ -2331,8 +2376,39 @@ function AdminListingsPanel() {
         </div>
         <input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }}
           placeholder="Rechercher…" className="flex-1 min-w-[180px] text-sm px-3 py-1.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20" />
+        <button
+          onClick={() => { setFeaturedOnly(v => !v); setPage(1); }}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${featuredOnly ? 'bg-amber-100 text-amber-700 border-amber-300' : 'bg-muted text-muted-foreground border-border hover:bg-muted/80'}`}
+        >
+          <Star className="w-3.5 h-3.5" />{featuredOnly ? 'Boostées' : 'Boostées'}
+        </button>
         <span className="text-sm text-muted-foreground">{total} annonce{total !== 1 ? 's' : ''}</span>
       </div>
+
+      {/* Bulk actions */}
+      {status === 'pending' && items.length > 0 && (
+        <div className="flex items-center gap-3 p-3 bg-accent/5 border border-accent/20 rounded-xl">
+          <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={items.filter((l: any) => l.status === 'pending').every((l: any) => selected.has(l.id)) && selected.size > 0}
+              onChange={toggleSelectAll}
+              className="w-4 h-4 rounded"
+            />
+            Tout sélectionner
+          </label>
+          {selected.size > 0 && (
+            <button
+              disabled={bulkApproving}
+              onClick={handleBulkApprove}
+              className="flex items-center gap-1.5 text-sm px-4 py-1.5 rounded-lg bg-green-600 text-white hover:bg-green-700 disabled:opacity-50 transition-colors"
+            >
+              {bulkApproving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />}
+              Approuver {selected.size} annonce{selected.size > 1 ? 's' : ''}
+            </button>
+          )}
+        </div>
+      )}
 
       {isLoading ? (
         <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
@@ -2343,16 +2419,37 @@ function AdminListingsPanel() {
           {items.map((l: any) => {
             const img = (() => { try { const imgs = JSON.parse(l.images || '[]'); return imgs[0] ? `/api/objects/${imgs[0]}` : null; } catch { return null; } })();
             return (
-              <div key={l.id} className="bg-card border border-border rounded-xl p-4 flex gap-4 items-start">
-                <div className="w-20 h-14 rounded-lg bg-muted flex-shrink-0 overflow-hidden">
-                  {img ? <img src={img} alt="" className="w-full h-full object-cover" /> : <Car className="w-5 h-5 text-muted-foreground m-auto mt-4" />}
-                </div>
+              <div key={l.id} className={`bg-card border rounded-xl p-4 flex gap-4 items-start transition-colors ${selected.has(l.id) ? 'border-accent/60 bg-accent/5' : 'border-border'}`}>
+                {l.status === 'pending' && (
+                  <input type="checkbox" checked={selected.has(l.id)} onChange={() => toggleSelect(l.id)}
+                    className="w-4 h-4 rounded mt-1 flex-shrink-0 cursor-pointer" />
+                )}
+                {(() => {
+                  let imgs: string[] = [];
+                  try { imgs = JSON.parse(l.images || '[]'); } catch { imgs = []; }
+                  return imgs.length > 0 ? (
+                    <div className="flex gap-1 flex-shrink-0">
+                      {imgs.slice(0, 4).map((key: string, i: number) => (
+                        <div key={i} className="w-16 h-14 rounded-lg bg-muted overflow-hidden relative">
+                          <img src={`/api/objects/${key}`} alt="" className="w-full h-full object-cover" />
+                          {i === 3 && imgs.length > 4 && (
+                            <div className="absolute inset-0 bg-black/50 flex items-center justify-center text-white text-xs font-bold">+{imgs.length - 4}</div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="w-20 h-14 rounded-lg bg-muted flex-shrink-0 overflow-hidden flex items-center justify-center">
+                      <Car className="w-5 h-5 text-muted-foreground" />
+                    </div>
+                  );
+                })()}
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 mb-0.5">
                     <a href={`/listings/${l.id}`} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold hover:underline truncate max-w-[260px]">{l.title || `${l.make} ${l.model}`}</a>
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_BADGE[l.status] ?? 'bg-muted text-muted-foreground'}`}>{STATUS_LABEL[l.status] ?? l.status}</span>
                   </div>
-                  <p className="text-xs text-muted-foreground">{l.make} {l.model} {l.year} · {l.price?.toLocaleString('fr-FR')} FCFA · {l.city}</p>
+                  <p className="text-xs text-muted-foreground">{l.make} {l.model} {l.year} · {l.price?.toLocaleString('fr-FR')} FCFA · {l.city} · {(() => { try { return JSON.parse(l.images || '[]').length; } catch { return 0; } })()} photo(s)</p>
                   <p className="text-xs text-muted-foreground mt-0.5">Vendeur : <a href={`/listings?sellerId=${l.userId}`} target="_blank" rel="noopener noreferrer" className="hover:underline text-foreground">{l.seller?.name ?? l.seller?.phone ?? `#${l.userId}`}</a></p>
                   {l.createdAt && <p className="text-xs text-muted-foreground">Déposée le {new Date(l.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}</p>}
                   {l.rejectionReason && <p className="text-xs text-red-600 mt-0.5">↳ {l.rejectionReason}</p>}
@@ -2425,6 +2522,18 @@ export default function AdminPage() {
   const [, setLocation] = useLocation();
   const [tab, setTab] = useState<AdminTab>('boosts');
 
+  // Lightweight stats poll for tab badges
+  const { data: tabStats } = useQuery<{ pendingListings: number; pendingDealers: number }>({
+    queryKey: ['/api/admin/stats'],
+    queryFn: async () => {
+      const r = await fetch('/api/admin/stats', { headers: { Authorization: `Bearer ${localStorage.getItem('automoto_token') ?? ''}` } });
+      if (!r.ok) throw new Error('Erreur');
+      return r.json();
+    },
+    staleTime: 60_000,
+    enabled: isAuthenticated && user?.role === 'admin',
+  });
+
   if (!isAuthenticated || user?.role !== 'admin') {
     return (
       <div className="flex items-center justify-center min-h-[60vh] text-muted-foreground">
@@ -2461,6 +2570,9 @@ export default function AdminPage() {
           }`}
         >
           <Car className="w-4 h-4" />Annonces
+          {tabStats?.pendingListings ? (
+            <Badge className="ml-1 h-4 min-w-4 px-1 text-[10px] bg-amber-500 text-white border-0 rounded-full">{tabStats.pendingListings}</Badge>
+          ) : null}
         </button>
         <button
           onClick={() => setTab('boosts')}

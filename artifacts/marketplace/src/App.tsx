@@ -9,6 +9,7 @@ import { usePushNotifications } from '@/hooks/usePushNotifications';
 import Navbar from '@/components/Navbar';
 import BackBar from '@/components/BackBar';
 import Footer from '@/components/Footer';
+import CookieBanner from '@/components/CookieBanner';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import SellPage from '@/pages/SellPage';
@@ -91,6 +92,7 @@ function MarketplaceShell() {
         <Footer />
       </div>
       <Toaster />
+      <CookieBanner />
     </>
   );
 }

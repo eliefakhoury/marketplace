@@ -10,12 +10,14 @@
  * The Express layer delegates to these functions and only handles HTTP concerns.
  */
 import { logger } from "../lib/logger";
-import { db, dealerOffersTable, dealersTable, procurationsTable, usersTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { db, dealerOffersTable, dealersTable, procurationsTable, usersTable, conversationsTable } from "@workspace/db";
+import { eq, inArray } from "drizzle-orm";
+import { parseNotifPrefs } from "../lib/notificationPrefs";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { sendSms } from "../lib/twilio";
 import { sendPushToUser } from "../lib/pushNotifications";
 import { sendWebPushToUser } from "../lib/webPush";
+import { createNotification } from "../lib/notifications";
 import {
   createListing,
   updateListing,
@@ -90,6 +92,18 @@ export async function createNewListing(
         log.error({ err }, "[procuration] Failed to create procuration record"),
       );
   }
+
+  // Notify all admins of the new pending listing
+  const admins = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.role, "admin"));
+  await Promise.allSettled(
+    admins.map(admin => createNotification({
+      userId: admin.id,
+      type: "listing_approved", // reuse as "review needed" — no separate enum value
+      title: `Nouvelle annonce en attente de validation`,
+      body: `"${listing.title}" — ${listing.make ?? ''} ${listing.model ?? ''} a été soumise et attend votre approbation.`,
+      url: `/admin/listings`,
+    }))
+  );
 
   return listing;
 }
@@ -168,7 +182,45 @@ export async function markListingSold(
   if (existing.status !== "live") {
     throw Object.assign(new Error("Only live listings can be marked as sold"), { status: 400 });
   }
-  return updateListing(listingId, { status: "sold" });
+  const sold = await updateListing(listingId, { status: "sold" });
+
+  // Notify users who saved this listing that it has been sold
+  try {
+    const saverIds = await findSaverUserIds(listingId);
+    if (saverIds.length > 0) {
+      await Promise.allSettled(
+        saverIds.map(uid =>
+          createNotification({
+            userId: uid,
+            type:   "listing_approved", // closest available type for "status change"
+            title:  `🏁 Véhicule vendu — ${existing.title ?? "Annonce"}`,
+            body:   `Ce véhicule que vous aviez sauvegardé vient d'être vendu. Découvrez des alternatives similaires.`,
+            url:    `/listings?make=${encodeURIComponent(existing.make ?? '')}&vehicleType=${encodeURIComponent(existing.vehicleType ?? '')}`,
+          }),
+        ),
+      );
+    }
+  } catch { /* non-fatal */ }
+
+  // Notify active conversation buyers that the listing has been sold
+  try {
+    const convs = await db.select({ buyerId: conversationsTable.buyerId })
+      .from(conversationsTable)
+      .where(eq(conversationsTable.listingId, listingId));
+    await Promise.allSettled(
+      convs.map(c =>
+        createNotification({
+          userId: c.buyerId,
+          type:   "listing_approved",
+          title:  `🏁 Annonce vendue — ${existing.title ?? "Annonce"}`,
+          body:   `Le vendeur a marqué ce véhicule comme vendu. Découvrez d'autres annonces similaires.`,
+          url:    `/listings?make=${encodeURIComponent(existing.make ?? '')}&vehicleType=${encodeURIComponent(existing.vehicleType ?? '')}`,
+        }),
+      ),
+    );
+  } catch { /* non-fatal */ }
+
+  return sold;
 }
 
 /**
@@ -401,15 +453,23 @@ async function notifyDealerPriceDrop(
     const pushPayload = {
       title: `📉 Baisse de prix — ${listing.title}`,
       body:  `${newPriceFmt} FCFA (était ${oldPriceFmt} FCFA)`,
-      data:  { url: `/dealer/marketplace` },
+      url:   `/dealer/marketplace`,
+      data:  { screen: "DealerMarketplace", listingId: listing.id },
     };
 
-    const userIds = [...new Set(offerRows.map(r => r.dealer.userId).filter((id): id is number => id != null))];
-    const phones  = [...new Set(offerRows.map(r => r.dealer.phone).filter(Boolean))] as string[];
+    const allUserIds = [...new Set(offerRows.map(r => r.dealer.userId).filter((id): id is number => id != null))];
+    const phones     = [...new Set(offerRows.map(r => r.dealer.phone).filter(Boolean))] as string[];
+
+    // Check notification preferences for push
+    const prefsRows = await db.select({ id: usersTable.id, notificationPrefs: usersTable.notificationPrefs })
+      .from(usersTable).where(inArray(usersTable.id, allUserIds));
+    const eligiblePushIds = prefsRows
+      .filter(r => parseNotifPrefs(r.notificationPrefs).price_drop)
+      .map(r => r.id);
 
     await Promise.allSettled([
-      ...phones.map(phone  => sendSms(phone, smsBody)),
-      ...userIds.map(uid   => sendPushToUser(uid, pushPayload)),
+      ...phones.map(phone => sendSms(phone, smsBody)),
+      ...eligiblePushIds.map(uid => sendPushToUser(uid, pushPayload)),
     ]);
 
     log.info(
@@ -456,14 +516,34 @@ async function notifyBuyerPriceDrop(
 
     const allUserIds = [...new Set([...savedUserIds, ...dealerOfferUserIds])];
 
-    await Promise.allSettled(
-      allUserIds.map(uid =>
+    if (allUserIds.length === 0) return;
+
+    // Fetch prefs for all recipients in one query, filter by price_drop preference
+    const prefsRows = await db.select({ id: usersTable.id, notificationPrefs: usersTable.notificationPrefs })
+      .from(usersTable).where(inArray(usersTable.id, allUserIds));
+    const eligibleIds = prefsRows
+      .filter(r => parseNotifPrefs(r.notificationPrefs).price_drop)
+      .map(r => r.id);
+
+    await Promise.allSettled([
+      // In-app notifications for all eligible users
+      ...eligibleIds.map(uid =>
+        createNotification({
+          userId: uid,
+          type: "price_drop",
+          title: pushPayload.title,
+          body: pushPayload.body,
+          url: pushPayload.url,
+        }).catch(() => {}),
+      ),
+      // Push notifications
+      ...eligibleIds.map(uid =>
         Promise.allSettled([
           sendPushToUser(uid, pushPayload),
           sendWebPushToUser(uid, pushPayload),
         ]),
       ),
-    );
+    ]);
   } catch (err) {
     logger.warn({ err, listingId: listing.id }, "Failed to send buyer price-drop notifications");
   }

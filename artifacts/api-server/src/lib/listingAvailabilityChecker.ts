@@ -11,6 +11,7 @@ import { db, listingsTable, usersTable } from "@workspace/db";
 import { sendWhatsAppMessage } from "./twilio";
 import { sendPushToUser } from "./pushNotifications";
 import { sendWebPushToUser } from "./webPush";
+import { createNotification } from "./notifications";
 import { logger } from "./logger";
 import { parseNotifPrefs } from "./notificationPrefs";
 
@@ -86,6 +87,14 @@ async function runAvailabilityCheck(): Promise<void> {
 
       const wantsPush = parseNotifPrefs(listing.notificationPrefs).availability;
       await Promise.all([
+        // Always create in-app notification
+        createNotification({
+          userId: listing.userId,
+          type:   "listing_approved",
+          title:  "🔔 Votre véhicule est-il toujours à vendre ?",
+          body:   `"${listing.title}" est en ligne depuis plus d'une semaine. Confirmez sa disponibilité.`,
+          url:    "/account?tab=annonces",
+        }).catch(err => logger.warn({ err, listingId: listing.id }, "in-app notif failed (availability check)")),
         wantsPush
           ? sendPushToUser(listing.userId, { ...pushPayload, data: { url: "/account" }, badge: 1 })
               .catch(err => logger.warn({ err, listingId: listing.id }, "expo push failed (availability check)"))

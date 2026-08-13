@@ -24,6 +24,7 @@ export function formatListing(
   listing: typeof listingsTable.$inferSelect,
   seller?: typeof usersTable.$inferSelect | null,
   dealer?: typeof dealersTable.$inferSelect | null,
+  inspection?: { completedAt: Date | null; checklistJson: string | null; scannerResultUrl: string | null; inspectorNotes: string | null; inspectorName: string | null } | null,
 ) {
   // Strip the internal admin-assignment field before sending to the client.
   const { managedByAdminId: _stripped, ...publicListing } = listing as typeof listing & {
@@ -44,7 +45,8 @@ export function formatListing(
         }
       : null,
     dealer: dealer
-      ? { id: dealer.id, name: dealer.name, logoUrl: dealer.logoUrl }
+      ? { id: dealer.id, name: dealer.name, logoUrl: dealer.logoUrl, address: dealer.address, city: dealer.city, phone: dealer.phone }
       : null,
+    inspection: inspection ?? null,
   };
 }

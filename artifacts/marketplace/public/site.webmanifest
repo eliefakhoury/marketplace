@@ -1,0 +1,19 @@
+{
+  "name": "AutoMoto",
+  "short_name": "AutoMoto",
+  "description": "Achetez et vendez des véhicules en Côte d'Ivoire",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f172a",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["automotive", "shopping"]
+}

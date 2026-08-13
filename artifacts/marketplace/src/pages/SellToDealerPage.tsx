@@ -1746,8 +1746,15 @@ export default function SellToDealerPage() {
                         const d = new Date(year, month, day);
                         const iso = d.toISOString().split('T')[0];
                         setInspectionDate(iso); setInspectionTime(''); setAvailableSlots([]); setSlotsLoading(true);
-                        try { const r = await fetch(`/api/inspection-slots?date=${iso}`); const json = await r.json(); setAvailableSlots(json.slots ?? []); }
-                        catch { setAvailableSlots([]); } finally { setSlotsLoading(false); }
+                        try {
+                          const r = await fetch(`/api/inspection-slots?date=${iso}`);
+                          if (!r.ok) throw new Error("Erreur créneaux");
+                          const json = await r.json();
+                          setAvailableSlots(json.slots ?? []);
+                        } catch (err) {
+                          setAvailableSlots([]);
+                          console.error("Inspection slots fetch failed:", err);
+                        } finally { setSlotsLoading(false); }
                       }
                       return (
                         <div className="border-t border-gray-100 pt-3 space-y-3">

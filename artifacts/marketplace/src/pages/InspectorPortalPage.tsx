@@ -148,7 +148,13 @@ export default function InspectorPortalPage() {
     try {
       const date = dateFilter === 'today' ? `?date=${todayStr()}` : '';
       const res  = await fetch(`/api/inspector/bookings${date}`);
-      if (res.ok) setBookings(await res.json());
+      if (res.ok) {
+        setBookings(await res.json());
+      } else {
+        console.error('Inspector bookings fetch failed:', res.status);
+      }
+    } catch (err) {
+      console.error('Inspector bookings fetch error:', err);
     } finally { setLoading(false); }
   };
 

@@ -16,6 +16,7 @@ import {
   savedListingsTable,
   dealerOffersTable,
   listingFeesTable,
+  inspectionBookingsTable,
 } from "@workspace/db";
 
 /** Shape returned by queries that join listing + seller + dealer. */
@@ -26,7 +27,7 @@ export interface ListingWithRelations {
 }
 
 /** Valid sort keys accepted by the browse endpoint. */
-export type ListingSortKey = "price_asc" | "price_desc" | "mileage_asc" | "newest";
+export type ListingSortKey = "price_asc" | "price_desc" | "mileage_asc" | "newest" | "views";
 
 /** Filter parameters for the main listings browse query. */
 export interface ListingFilters {
@@ -55,6 +56,8 @@ export interface ListingFilters {
   firstOwner?:   boolean;
   /** Sous garantie uniquement */
   hasWarranty?:  boolean;
+  /** Nombre de portes (2, 3, 4, 5) */
+  doors?:        number;
 }
 
 // ── Public / unauthenticated reads ────────────────────────────────────────────
@@ -146,6 +149,19 @@ export async function findDistinctMakes(vehicleType?: string): Promise<string[]>
   return rows.map(r => r.make);
 }
 
+/** Returns distinct models from live listings, optionally filtered by make and/or vehicle type. */
+export async function findDistinctModels(make?: string, vehicleType?: string): Promise<string[]> {
+  const conditions: any[] = [eq(listingsTable.status, "live")];
+  if (make) conditions.push(like(listingsTable.make, `%${make}%`));
+  if (vehicleType) conditions.push(eq(listingsTable.vehicleType, vehicleType as "car" | "van" | "motorbike" | "ev"));
+  const rows = await db
+    .selectDistinct({ model: listingsTable.model })
+    .from(listingsTable)
+    .where(and(...conditions))
+    .orderBy(asc(listingsTable.model));
+  return rows.map(r => r.model).filter(Boolean);
+}
+
 /**
  * Paginated browse query with optional filters and sorting.
  * Returns both the matching page and the total un-paginated count.
@@ -183,6 +199,7 @@ export async function browseListings(
     filters.color        ? eq(listingsTable.color,        filters.color)                   : undefined,
     filters.firstOwner   ? eq(listingsTable.firstOwner,   true)                            : undefined,
     filters.hasWarranty  ? eq(listingsTable.hasWarranty,  true)                            : undefined,
+    filters.doors        ? eq(listingsTable.doors,        filters.doors)                   : undefined,
     filters.search
       ? sql`(${listingsTable.title} ILIKE ${'%' + filters.search + '%'} OR ${listingsTable.make} ILIKE ${'%' + filters.search + '%'} OR ${listingsTable.model} ILIKE ${'%' + filters.search + '%'})`
       : undefined,
@@ -194,6 +211,7 @@ export async function browseListings(
     sort === "price_asc"   ? asc(listingsTable.price)   :
     sort === "price_desc"  ? desc(listingsTable.price)  :
     sort === "mileage_asc" ? asc(listingsTable.mileage) :
+    sort === "views"       ? desc(listingsTable.views)  :
     desc(listingsTable.createdAt);
 
   const [items, [{ total }]] = await Promise.all([
@@ -223,7 +241,26 @@ export async function findListingById(id: number): Promise<ListingWithRelations 
     .leftJoin(dealersTable, eq(listingsTable.dealerId, dealersTable.id))
     .where(eq(listingsTable.id, id))
     .limit(1);
-  return row;
+  if (!row) return undefined;
+
+  // Attach the most recent completed inspection booking so the detail page can show results
+  const [inspection] = await db
+    .select({
+      completedAt:     inspectionBookingsTable.completedAt,
+      checklistJson:   inspectionBookingsTable.checklistJson,
+      scannerResultUrl: inspectionBookingsTable.scannerResultUrl,
+      inspectorNotes:  inspectionBookingsTable.inspectorNotes,
+      inspectorName:   inspectionBookingsTable.inspectorName,
+    })
+    .from(inspectionBookingsTable)
+    .where(and(
+      eq(inspectionBookingsTable.listingId, id),
+      eq(inspectionBookingsTable.status, "completed"),
+    ))
+    .orderBy(desc(inspectionBookingsTable.completedAt))
+    .limit(1);
+
+  return { ...row, inspection: inspection ?? null } as ListingWithRelations & { inspection: typeof inspection | null };
 }
 
 /** Returns a single raw listing row without joins.  Used for ownership checks. */
@@ -254,9 +291,12 @@ export async function findMyListings(
     ? and(eq(listingsTable.userId, userId), statusFilter)
     : eq(listingsTable.userId, userId);
 
-  const [items, [{ total }]] = await Promise.all([
+  const [rows, [{ total }]] = await Promise.all([
     db
-      .select()
+      .select({
+        listing: listingsTable,
+        savedCount: sql<number>`(SELECT COUNT(*)::int FROM ${savedListingsTable} WHERE ${savedListingsTable.listingId} = ${listingsTable.id})`,
+      })
       .from(listingsTable)
       .where(where)
       .orderBy(desc(listingsTable.createdAt))
@@ -264,6 +304,9 @@ export async function findMyListings(
       .offset(offset),
     db.select({ total: count() }).from(listingsTable).where(where),
   ]);
+
+  // Flatten each row so callers get a normal listing object with a savedCount field appended
+  const items = rows.map(r => ({ ...r.listing, savedCount: r.savedCount }));
 
   return { items, total: Number(total) };
 }

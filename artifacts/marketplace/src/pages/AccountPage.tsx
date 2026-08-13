@@ -27,7 +27,7 @@ import {
   Newspaper, BookOpen, LayoutDashboard, Bell,
 } from 'lucide-react';
 
-type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes';
+type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications';
 
 // ── MesPaiements ─────────────────────────────────────────────────────────────
 function MesPaiements() {
@@ -94,7 +94,7 @@ function MesPaiements() {
               <div className="flex-1 min-w-0">
                 <p className="font-medium text-sm leading-tight">{TYPE_LABELS[p.type] ?? p.type}</p>
                 {p.listingId && (
-                  <p className="text-xs text-muted-foreground mt-0.5">Annonce #{p.listingId}</p>
+                  <a href={`/listings/${p.listingId}`} className="text-xs text-accent hover:underline mt-0.5 block">Annonce #{p.listingId}</a>
                 )}
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {new Date(p.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
@@ -787,6 +787,12 @@ function MesAnnonces() {
                 {listing.rejectionReason && (
                   <p className="text-xs text-red-600 mt-1 line-clamp-1">Motif : {listing.rejectionReason}</p>
                 )}
+                {listing.status === 'pending' && (
+                  <div className="mt-2 flex items-start gap-2 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
+                    <svg className="w-3.5 h-3.5 text-blue-500 flex-shrink-0 mt-0.5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 102 0V6zm-1 8a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd"/></svg>
+                    <p className="text-xs text-blue-800">En cours d'examen par notre équipe. Délai habituel : 24 à 48 h. Vous serez notifié dès qu'elle sera publiée.</p>
+                  </div>
+                )}
                 {listing.availabilityCheckSentAt && listing.status === 'live' && (
                   <div className="mt-2 flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                     <AlertTriangle className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
@@ -809,6 +815,11 @@ function MesAnnonces() {
                   <span className="flex items-center gap-1 text-xs text-muted-foreground">
                     <Eye className="w-3 h-3" />{listing.views} vues
                   </span>
+                  {(listing.savedCount ?? 0) > 0 && (
+                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <Heart className="w-3 h-3" />{listing.savedCount} favori{listing.savedCount > 1 ? 's' : ''}
+                    </span>
+                  )}
                   <span className="flex items-center gap-1 text-xs text-muted-foreground">
                     <MapPin className="w-3 h-3" />{listing.location}
                   </span>
@@ -2056,29 +2067,54 @@ const NOTIF_PREF_LABELS = [
   { key: 'messages',       label: 'Nouveaux messages',      desc: 'Notifications pour les conversations acheteurs' },
   { key: 'offers',         label: 'Offres reçues',          desc: 'Quand un concessionnaire vous fait une offre' },
   { key: 'availability',   label: 'Alertes disponibilité',  desc: 'Véhicules suivis qui redeviennent disponibles' },
+  { key: 'price_drop',     label: 'Baisses de prix',        desc: 'Quand un véhicule en favoris baisse de prix' },
+  { key: 'search_alerts',   label: 'Nouvelles annonces',      desc: 'Quand une annonce correspond à une de vos alertes' },
+  { key: 'listing_approved', label: 'Validation d\'annonce',  desc: 'Quand votre annonce est approuvée ou rejetée' },
 ] as const;
 
 function NotifPrefsPanel() {
   const [prefs, setPrefs]       = React.useState<Record<string, boolean> | null>(null);
   const [saving, setSaving]     = React.useState<string | null>(null);
+  const [loading, setLoading]   = React.useState(true);
+  const [loadError, setLoadError] = React.useState(false);
 
   React.useEffect(() => {
+    setLoading(true);
+    setLoadError(false);
     fetch('/api/notifications/prefs')
-      .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data) setPrefs(data); })
-      .catch(() => {});
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(data => { setPrefs(data); setLoading(false); })
+      .catch(() => { setLoadError(true); setLoading(false); });
   }, []);
 
   const toggle = async (key: string, val: boolean) => {
     setSaving(key);
-    setPrefs(prev => prev ? { ...prev, [key]: val } : prev);
-    await fetch('/api/notifications/prefs', {
-      method:  'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ [key]: val }),
-    }).catch(() => {});
+    const prev = prefs;
+    setPrefs(p => p ? { ...p, [key]: val } : p);
+    try {
+      const r = await fetch('/api/notifications/prefs', {
+        method:  'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ [key]: val }),
+      });
+      if (!r.ok) throw new Error();
+    } catch {
+      setPrefs(prev); // revert on error
+    }
     setSaving(null);
   };
+
+  if (loading) return (
+    <div className="border-t pt-6 space-y-4 animate-pulse">
+      {[1,2,3].map(i => <div key={i} className="h-10 bg-muted rounded-xl" />)}
+    </div>
+  );
+
+  if (loadError) return (
+    <div className="border-t pt-6">
+      <p className="text-xs text-destructive">Impossible de charger les préférences. Réessayez plus tard.</p>
+    </div>
+  );
 
   if (!prefs) return null;
 
@@ -2894,6 +2930,9 @@ function MesAlertes() {
   const [alerts, setAlerts] = React.useState<any[] | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [deleting, setDeleting] = React.useState<number | null>(null);
+  const [editingId, setEditingId] = React.useState<number | null>(null);
+  const [editLabel, setEditLabel] = React.useState('');
+  const [saving, setSaving] = React.useState(false);
   const token = localStorage.getItem('automoto_token') ?? '';
 
   React.useEffect(() => {
@@ -2915,6 +2954,23 @@ function MesAlertes() {
     } finally {
       setDeleting(null);
     }
+  };
+
+  const handleRename = async (id: number) => {
+    if (!editLabel.trim()) return;
+    setSaving(true);
+    try {
+      const r = await fetch(`/api/search-alerts/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ label: editLabel.trim() }),
+      });
+      if (!r.ok) throw new Error();
+      setAlerts(prev => (prev ?? []).map(a => a.id === id ? { ...a, label: editLabel.trim() } : a));
+      setEditingId(null);
+      toast({ title: 'Alerte renommée ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSaving(false);
   };
 
   const buildUrl = (a: any) => {
@@ -2953,7 +3009,23 @@ function MesAlertes() {
         alerts!.map(a => (
           <div key={a.id} className="rounded-2xl border border-border bg-card p-4 flex items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <p className="font-medium text-sm truncate">{a.label}</p>
+              {editingId === a.id ? (
+                <form className="flex items-center gap-2" onSubmit={e => { e.preventDefault(); handleRename(a.id); }}>
+                  <input
+                    autoFocus
+                    className="text-sm font-medium border border-border rounded px-2 py-1 flex-1 bg-background"
+                    value={editLabel}
+                    onChange={e => setEditLabel(e.target.value)}
+                    maxLength={80}
+                  />
+                  <button type="submit" disabled={saving} className="text-xs px-2 py-1 rounded bg-primary text-primary-foreground font-medium disabled:opacity-50">
+                    {saving ? '…' : '✓'}
+                  </button>
+                  <button type="button" onClick={() => setEditingId(null)} className="text-xs px-2 py-1 rounded border border-border hover:bg-muted">✕</button>
+                </form>
+              ) : (
+                <p className="font-medium text-sm truncate">{a.label}</p>
+              )}
               {/* Criteria chips */}
               {(() => {
                 const chips: string[] = [];
@@ -2989,6 +3061,13 @@ function MesAlertes() {
                 Voir les résultats
               </a>
               <button
+                onClick={() => { setEditingId(a.id); setEditLabel(a.label); }}
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                title="Renommer l'alerte"
+              >
+                <Edit3 className="w-4 h-4" />
+              </button>
+              <button
                 disabled={deleting === a.id}
                 onClick={() => handleDelete(a.id)}
                 className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
@@ -3004,6 +3083,93 @@ function MesAlertes() {
   );
 }
 
+// ── MesNotifications ─────────────────────────────────────────────────────────
+function MesNotifications() {
+  const { toast } = useToast();
+  const [notifs, setNotifs] = React.useState<any[] | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [markingAll, setMarkingAll] = React.useState(false);
+  const token = localStorage.getItem('automoto_token') ?? '';
+
+  React.useEffect(() => {
+    fetch('/api/notifications', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.json())
+      .then(d => setNotifs(Array.isArray(d) ? d : []))
+      .catch(() => setNotifs([]))
+      .finally(() => setLoading(false));
+  }, [token]);
+
+  const handleMarkAll = async () => {
+    setMarkingAll(true);
+    try {
+      await fetch('/api/notifications/read-all', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+      setNotifs(prev => (prev ?? []).map(n => ({ ...n, read: true })));
+      toast({ title: 'Toutes les notifications lues ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setMarkingAll(false);
+  };
+
+  const TYPE_LABELS: Record<string, string> = {
+    new_message: '💬 Message',
+    listing_sold: '✅ Vendu',
+    listing_expired: '⏰ Expiré',
+    boost_expired: '⚡ Boost expiré',
+    price_drop: '📉 Baisse de prix',
+    search_alert: '🔔 Nouvelle annonce',
+    booking_confirmed: '📅 RDV confirmé',
+    booking_request: '📅 Demande de RDV',
+    identity_verified: '🪪 Identité vérifiée',
+  };
+
+  if (loading) return <div className="py-8 text-center"><Loader2 className="w-5 h-5 animate-spin mx-auto text-muted-foreground" /></div>;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold mb-0.5">Mes notifications</h2>
+          <p className="text-sm text-muted-foreground">Les 30 dernières notifications</p>
+        </div>
+        {(notifs ?? []).some(n => !n.read) && (
+          <button
+            onClick={handleMarkAll}
+            disabled={markingAll}
+            className="text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors font-medium flex items-center gap-1.5 shrink-0"
+          >
+            {markingAll ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCheck className="w-3.5 h-3.5" />}
+            Tout marquer lu
+          </button>
+        )}
+      </div>
+      {!notifs || notifs.length === 0 ? (
+        <div className="py-12 text-center space-y-3">
+          <Bell className="w-10 h-10 mx-auto text-muted-foreground/40" />
+          <p className="font-semibold text-foreground">Aucune notification</p>
+          <p className="text-sm text-muted-foreground">Vos notifications apparaîtront ici.</p>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {notifs.map(n => (
+            <div key={n.id} className={`rounded-xl border p-3 flex items-start gap-3 transition-colors ${n.read ? 'border-border bg-card' : 'border-primary/30 bg-primary/5'}`}>
+              {!n.read && <span className="mt-1.5 w-2 h-2 rounded-full bg-primary shrink-0" />}
+              {n.read && <span className="mt-1.5 w-2 h-2 rounded-full bg-transparent shrink-0" />}
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-muted-foreground mb-0.5">{TYPE_LABELS[n.type] ?? n.type}</p>
+                <p className="font-medium text-sm">{n.title}</p>
+                {n.body && <p className="text-sm text-muted-foreground mt-0.5 leading-snug">{n.body}</p>}
+                <p className="text-xs text-muted-foreground mt-1">{new Date(n.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</p>
+              </div>
+              {n.url && (
+                <a href={n.url} className="text-xs shrink-0 text-primary hover:underline font-medium mt-0.5">Voir →</a>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function AccountPage() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
@@ -3011,7 +3177,7 @@ export default function AccountPage() {
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     const p = new URLSearchParams(window.location.search);
     const t = p.get('tab');
-    return (['annonces','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie'].includes(t ?? '') ? t : 'annonces') as Tab;
+    return (['annonces','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications'].includes(t ?? '') ? t : 'annonces') as Tab;
   });
 
   // Sync tab when query string changes (e.g. already on /account and user clicks
@@ -3019,7 +3185,7 @@ export default function AccountPage() {
   useEffect(() => {
     const p = new URLSearchParams(search);
     const t = p.get('tab');
-    if (t && (['annonces','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie'] as string[]).includes(t)) {
+    if (t && (['annonces','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications'] as string[]).includes(t)) {
       setActiveTab(t as Tab);
     } else {
       setActiveTab('annonces' as Tab);
@@ -3061,6 +3227,7 @@ export default function AccountPage() {
     { key: 'rendez-vous',   label: 'Rendez-vous',             icon: CalendarCheck },
     { key: 'conciergerie',  label: 'Conciergerie',            icon: Shield },
     { key: 'alertes',       label: 'Mes alertes',             icon: Bell },
+    { key: 'notifications', label: 'Notifications',            icon: Bell },
   ];
 
   return (
@@ -3136,6 +3303,7 @@ export default function AccountPage() {
           {activeTab === 'rendez-vous'   && <MesRendezVous />}
           {activeTab === 'conciergerie'  && <MesConciergerie />}
           {activeTab === 'alertes'       && <MesAlertes />}
+          {activeTab === 'notifications' && <MesNotifications />}
         </div>
       </div>
     </div>

@@ -24,7 +24,7 @@ import {
   Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
   AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe, Upload, Play, ChevronUp, ChevronDown, Pencil,
   CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
-  Search, Link2, Server, Info, Share2, Newspaper, MessageCircle, Store,
+  Search, Link2, Copy, Server, Info, Share2, Newspaper, MessageCircle, Store, AlertCircle, ArrowUpDown,
 } from 'lucide-react';
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, horizontalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
@@ -2299,9 +2299,11 @@ function BannerColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
     setSaving(true);
     try {
       const cur = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+      const bannerOpts = JSON.stringify({ ...cur, bannerColor: color, bannerOpacity: opacity });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: bannerOpts }); } catch {}
       await customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, bannerColor: color, bannerOpacity: opacity }) }),
+        body: JSON.stringify({ displayOptions: bannerOpts }),
       });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
@@ -2403,14 +2405,16 @@ function FooterColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
     setSaving(true);
     try {
       const cur = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+      const footerOpts = JSON.stringify({
+        ...cur,
+        footerColor: color, footerTagline: tagline,
+        footerFontSize: ftSize, footerBold: ftBold, footerItalic: ftItalic, footerCaps: ftCaps,
+        footerFont: ftFont, footerTextColor: ftColor,
+      });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: footerOpts }); } catch {}
       await customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ displayOptions: JSON.stringify({
-          ...cur,
-          footerColor: color, footerTagline: tagline,
-          footerFontSize: ftSize, footerBold: ftBold, footerItalic: ftItalic, footerCaps: ftCaps,
-          footerFont: ftFont, footerTextColor: ftColor,
-        }) }),
+        body: JSON.stringify({ displayOptions: footerOpts }),
       });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
@@ -2739,6 +2743,7 @@ function SeoSection({ dealerId, displayOptions, dealerName, dealerCity }: { deal
         seoKeywords:    keywords.trim() || undefined,
         seoH1:          h1.trim()       || undefined,
       });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
@@ -3904,11 +3909,27 @@ function InfoPageBlockEditor({
       const saveTitle = st.charAt(0).toUpperCase() + st.slice(1);
       const cleanCards = cards.map(({ _id, ...rest }) => rest);
       const content = JSON.stringify({ __infoPage: true, titleBold, titleCaps, descTitle, descTitleBold, descTitleCaps, descTitleSize, descTitleFont, descSubtitle, descSubtitleBold, descSubtitleCaps, description: aboutText, descSize, descFont, infoCards: cleanCards });
+      const newSlug = slugify(title);
+      const oldSlug = slugify(pageTitle);
       if (pageId) {
-        await customFetch(`/api/dealers/my/pages/${pageId}`, { method: 'PATCH', body: JSON.stringify({ title: saveTitle, content, slug: slugify(title) }) });
+        await customFetch(`/api/dealers/my/pages/${pageId}`, { method: 'PATCH', body: JSON.stringify({ title: saveTitle, content, slug: newSlug }) });
+        // Migrate per-page banner key if slug changed
+        if (newSlug !== oldSlug && displayOptions) {
+          try {
+            const cur = JSON.parse(displayOptions);
+            const banners: Record<string, string> = { ...(cur.pageBanners ?? {}) };
+            if (banners[oldSlug]) {
+              banners[newSlug] = banners[oldSlug];
+              delete banners[oldSlug];
+              const migOpts = JSON.stringify({ ...cur, pageBanners: banners });
+              try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: migOpts }); } catch {}
+              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: migOpts }) });
+            }
+          } catch { /* non-fatal — banner stays under old key */ }
+        }
         toast({ title: 'Page enregistrée ✓' });
       } else {
-        await customFetch('/api/dealers/my/pages', { method: 'POST', body: JSON.stringify({ title: saveTitle, content, slug: slugify(title) }) });
+        await customFetch('/api/dealers/my/pages', { method: 'POST', body: JSON.stringify({ title: saveTitle, content, slug: newSlug }) });
         toast({ title: 'Page créée ✓' });
       }
       await Promise.all([qc.invalidateQueries({ queryKey: ['myDealerPages'] }), qc.invalidateQueries({ queryKey: ['dealerCustomPages'] })]);
@@ -4369,7 +4390,9 @@ function PageBannerUploader({ dealerId, slug, label, displayOptions }: {
     try {
       const cur = (() => { try { return JSON.parse(displayOptions ?? '{}'); } catch { return {}; } })();
       const pageBanners = { ...(cur.pageBanners ?? {}), [slug]: url };
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, pageBanners }) }) });
+      const bannerOpts = JSON.stringify({ ...cur, pageBanners });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: bannerOpts }); } catch {}
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: bannerOpts }) });
       qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
     } catch { /* non-critical */ }
   };
@@ -4493,6 +4516,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     }
   }, [editingSystem]);
   const currentDispOpts = (() => { try { return dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {}; } catch { return {}; } })();
+  const getLatestDispOpts = () => { try { return dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {}; } catch { return {}; } };
   // backward-compat: old data stored 'carousel' in listingsColumns
   const _rawCols = currentDispOpts.listingsColumns;
   const [selectedColumns, setSelectedColumns] = useState<ListingsColumns>(
@@ -4770,6 +4794,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setSavingContact(true);
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), contactCardShadow });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ city: contactCity.trim() || null, address: contactAddress.trim() || null, phone: contactPhone.trim() || null, email: contactEmail.trim() || null, displayOptions: newOpts }) });
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
@@ -4780,8 +4805,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingContact(false);
   };
-
-  const getLatestDispOpts = () => { try { return dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {}; } catch { return {}; } };
 
   // ── Footer link sections ──
   const parseFooterSections = (raw: unknown): FooterSection[] => {
@@ -8061,7 +8084,7 @@ function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { dealerId: nu
           </div>
         ));
       })()}
-      {pastSellerBookings.length > 0 && (
+      {rvView === 'list' && pastSellerBookings.length > 0 && (
         <details className="mt-2">
           <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground transition-colors py-1">
             Afficher les {pastSellerBookings.length} rendez-vous passés
@@ -8209,6 +8232,7 @@ function StaffManager({ dealerId }: { dealerId: number }) {
   const [role, setRole] = useState<'seller' | 'manager'>('seller');
   const [adding, setAdding] = useState(false);
   const [removingId, setRemovingId] = useState<number | null>(null);
+  const [updatingRoleId, setUpdatingRoleId] = useState<number | null>(null);
 
   const fetchStaff = async () => {
     setLoadingStaff(true);
@@ -8276,8 +8300,31 @@ function StaffManager({ dealerId }: { dealerId: number }) {
             <div key={m.id} className="flex items-center justify-between py-2.5 gap-3">
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium truncate">{m.user?.name ?? m.user?.phone ?? `Utilisateur #${m.userId}`}</p>
-                <p className="text-xs text-muted-foreground">{m.user?.phone} · {m.role === 'manager' ? 'Manager' : 'Vendeur'}</p>
+                <p className="text-xs text-muted-foreground">{m.user?.phone}</p>
               </div>
+              <select
+                value={m.role}
+                disabled={updatingRoleId === m.id}
+                onChange={async e => {
+                  const newRole = e.target.value as 'seller' | 'manager';
+                  setUpdatingRoleId(m.id);
+                  try {
+                    const r = await fetch(`/api/dealers/${dealerId}/staff/${m.id}`, {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                      body: JSON.stringify({ role: newRole }),
+                    });
+                    if (!r.ok) throw new Error();
+                    setStaff(s => s.map(x => x.id === m.id ? { ...x, role: newRole } : x));
+                    toast({ title: 'Rôle mis à jour ✓' });
+                  } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+                  setUpdatingRoleId(null);
+                }}
+                className="text-xs rounded-lg border border-border bg-background px-2 py-1 focus:outline-none disabled:opacity-50"
+              >
+                <option value="seller">Vendeur</option>
+                <option value="manager">Manager</option>
+              </select>
               <button
                 onClick={() => removeStaff(m.id)}
                 disabled={removingId === m.id}
@@ -8336,9 +8383,11 @@ function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl,
   const [listVehType, setListVehType] = useState('');
   const [listPage, setListPage] = useState(1);
   const [listSearch, setListSearch] = useState('');
+  const [listSort, setListSort] = useState<'newest' | 'price_asc' | 'price_desc' | 'views'>('newest');
 
   const { data, isLoading, refetch } = useGetDealerListings(dealerId, {
     limit: 12, page: listPage,
+    sort: listSort as any,
     ...(listStatus  !== 'all' ? { status:      listStatus  as any } : {}),
     ...(listVehType             ? { vehicleType: listVehType as any } : {}),
   } as any);
@@ -8356,6 +8405,15 @@ function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl,
     : allFetched;
   const total: number   = (data as any)?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / 12));
+
+  // Listings expiring within 7 days (only counted when status filter is 'all' or 'live')
+  const expiringSoon: any[] = (listStatus === 'all' || listStatus === 'live')
+    ? allFetched.filter((l: any) => {
+        if (l.status !== 'live' || !l.expiresAt) return false;
+        const msLeft = new Date(l.expiresAt).getTime() - Date.now();
+        return msLeft > 0 && msLeft < 7 * 24 * 60 * 60 * 1000;
+      })
+    : [];
 
   const STATUS_BADGE: Record<string, string> = {
     live:     'bg-green-100 text-green-700',
@@ -8384,10 +8442,10 @@ function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl,
             type="button"
             title="Télécharger CSV"
             onClick={() => {
-              const rows: string[][] = [['ID','Titre','Statut','Prix','Kilométrage','Année','Localisation','Créé le']];
+              const rows: string[][] = [['ID','Titre','Statut','Prix','Kilométrage','Année','Localisation','Vues','Favoris','Boost actif','Créé le']];
               const csvSource = allExportListings && allExportListings.length > 0 ? allExportListings : (allFetched as any[]);
               csvSource.forEach(l => rows.push([
-                String(l.id ?? ''), l.title ?? '', l.status ?? '', String(l.price ?? ''), String(l.mileage ?? ''), String(l.year ?? ''), l.location ?? '', l.createdAt ? new Date(l.createdAt).toLocaleDateString('fr-FR') : '',
+                String(l.id ?? ''), l.title ?? '', l.status ?? '', String(l.price ?? ''), String(l.mileage ?? ''), String(l.year ?? ''), l.location ?? '', String(l.views ?? 0), String(l.savedCount ?? 0), l.isFeatured ? 'Oui' : 'Non', l.createdAt ? new Date(l.createdAt).toLocaleDateString('fr-FR') : '',
               ]));
               const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
               const a = document.createElement('a');
@@ -8439,8 +8497,8 @@ function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl,
         )}
       </div>
 
-      {/* Vehicle type filter */}
-      <div className="flex gap-2 flex-wrap">
+      {/* Vehicle type filter + sort row */}
+      <div className="flex gap-2 flex-wrap items-center">
         {[
           { v: '', label: 'Tous types' },
           { v: 'car', label: 'Voitures' },
@@ -8453,7 +8511,30 @@ function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl,
             {label}
           </button>
         ))}
+        <select
+          value={listSort}
+          onChange={e => { setListSort(e.target.value as any); setListPage(1); }}
+          className="ml-auto text-xs rounded-lg border border-border bg-background px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent/50 flex items-center gap-1"
+        >
+          <option value="newest">Plus récents</option>
+          <option value="views">Plus vus</option>
+          <option value="price_asc">Prix croissant</option>
+          <option value="price_desc">Prix décroissant</option>
+        </select>
       </div>
+
+      {/* Expiring soon warning */}
+      {expiringSoon.length > 0 && (
+        <div className="flex items-start gap-2.5 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-4 py-3 text-sm">
+          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-amber-500" />
+          <div>
+            <span className="font-semibold">{expiringSoon.length} annonce{expiringSoon.length > 1 ? 's expirent' : ' expire'} dans moins de 7 jours&nbsp;:</span>
+            {' '}{expiringSoon.map((l: any, i: number) => (
+              <span key={l.id}>{i > 0 ? ', ' : ''}<button onClick={() => { setListStatus('all'); setListPage(1); }} className="underline hover:text-amber-900 font-medium">{l.title || `${l.make} ${l.model}`}</button></span>
+            ))}. Renouvelez-les pour garder leur visibilité.
+          </div>
+        </div>
+      )}
 
       {isLoading ? (
         <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
@@ -8514,6 +8595,10 @@ function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl,
                     <p className={`text-xs mt-0.5 ${l.status === 'expired' ? 'text-amber-600' : 'text-muted-foreground'}`}>
                       {l.status === 'expired' ? '⚠ Expirée le ' : 'Expire le '}
                       {new Date(l.expiresAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      {(() => {
+                        const days = Math.ceil((new Date(l.expiresAt).getTime() - Date.now()) / 86400000);
+                        return l.status === 'live' && days >= 0 && days <= 30 ? ` (${days}j restants)` : '';
+                      })()}
                     </p>
                   )}
                   {l.status === 'rejected' && l.rejectionReason && (
@@ -8807,7 +8892,7 @@ export default function DealerDashboardPage() {
   const { data: dealer, isLoading } = useGetMyDealer();
   const dealerId = (dealer as any)?.id as number | undefined;
   const { data: stats } = useGetDealerStats(dealerId!, { query: { enabled: !!dealerId } });
-  const { data: allListingsForStats } = useGetDealerListings(dealerId!, { limit: 100, page: 1 }, { query: { enabled: !!dealerId } });
+  const { data: allListingsForStats } = useGetDealerListings(dealerId!, { limit: 500, page: 1 }, { query: { enabled: !!dealerId } });
   const { data: customPages } = useQuery<any[]>({
     queryKey: ['myDealerPages'],
     queryFn: () => customFetch('/api/dealers/my/pages'),
@@ -8977,6 +9062,36 @@ export default function DealerDashboardPage() {
           {/* ── VITRINE ── */}
           {section === 'vitrine' && hasDealer && (
             <div className="space-y-8">
+              {/* ── Readable storefront URL ── */}
+              {d?.slug && (
+                <div className="bg-card border border-border rounded-2xl p-5">
+                  <h2 className="text-sm font-semibold mb-1 flex items-center gap-2">
+                    <Link2 className="w-4 h-4 text-accent" />Votre URL de vitrine
+                  </h2>
+                  <p className="text-xs text-muted-foreground mb-3">Partagez ce lien avec vos clients. Il est indexé par Google avec votre nom et votre ville.</p>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <code className="flex-1 min-w-0 text-xs bg-muted rounded-lg px-3 py-2 font-mono truncate border border-border">
+                      {typeof window !== 'undefined' ? `${window.location.origin}/dealers/${d.slug}` : `/dealers/${d.slug}`}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => { navigator.clipboard.writeText(`${window.location.origin}/dealers/${d.slug}`); toast({ title: 'Lien copié ✓' }); }}
+                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none"
+                    >
+                      <Copy className="w-3.5 h-3.5" />Copier
+                    </button>
+                    <a
+                      href={`/dealers/${d.slug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />Voir
+                    </a>
+                  </div>
+                </div>
+              )}
+
               <div>
                 <h2 className="text-lg font-bold mb-1">Photos de couverture</h2>
                 <p className="text-sm text-muted-foreground mb-3">Ajoutez jusqu'à 5 photos. Elles s'affichent en carousel sur votre vitrine publique.</p>
@@ -8997,12 +9112,16 @@ export default function DealerDashboardPage() {
                   onActiveChange={setActivePhotoIdx}
                   onSaveDisplayMode={async (mode) => {
                     const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
-                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, coverDisplayMode: mode }) }) });
+                    const modeOpts = JSON.stringify({ ...cur, coverDisplayMode: mode });
+                    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: modeOpts }); } catch {}
+                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: modeOpts }) });
                     qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                   }}
                   onSaveDarken={async (v) => {
                     const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
-                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, coverDarken: v }) }) });
+                    const darkenOpts = JSON.stringify({ ...cur, coverDarken: v });
+                    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: darkenOpts }); } catch {}
+                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: darkenOpts }) });
                     qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                   }}
                   onSaveHeroSize={async (v) => {
@@ -9052,7 +9171,9 @@ export default function DealerDashboardPage() {
                   const pageBanners: Record<string, string | null> = cur.pageBanners ?? {};
                   const savePageBanner = async (pageKey: string, url: string | null) => {
                     const next = { ...pageBanners, [pageKey]: url };
-                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, pageBanners: next }) }) });
+                    const pbOpts = JSON.stringify({ ...cur, pageBanners: next });
+                    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: pbOpts }); } catch {}
+                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: pbOpts }) });
                     qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                   };
                   const PAGE_SLOTS = [
@@ -9334,7 +9455,9 @@ export default function DealerDashboardPage() {
                           <button key={p.value} type="button"
                             onClick={async () => {
                               const c = getLatestDispOpts();
-                              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...c, menuBgColor: p.value }) }) });
+                              const menuOpts = JSON.stringify({ ...c, menuBgColor: p.value });
+                              try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: menuOpts }); } catch {}
+                              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: menuOpts }) });
                               qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                             }}
                             className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${menuBg === p.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
@@ -9348,7 +9471,9 @@ export default function DealerDashboardPage() {
                         <input type="color" defaultValue={menuBg && menuBg !== 'accent' ? menuBg : '#ffffff'}
                           onBlur={async (e) => {
                             const c = getLatestDispOpts();
-                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...c, menuBgColor: e.target.value }) }) });
+                            const menuCustomOpts = JSON.stringify({ ...c, menuBgColor: e.target.value });
+                            try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: menuCustomOpts }); } catch {}
+                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: menuCustomOpts }) });
                             qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                           }}
                           className="w-9 h-8 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent focus:outline-none" />
@@ -9376,7 +9501,9 @@ export default function DealerDashboardPage() {
                           placeholder="https://www.youtube.com/watch?v=…"
                           onBlur={async (e) => {
                             const cur = getLatestDispOpts();
-                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, heroVideoUrl: e.target.value.trim() }) }) });
+                            const heroVidOpts = JSON.stringify({ ...cur, heroVideoUrl: e.target.value.trim() });
+                            try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: heroVidOpts }); } catch {}
+                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: heroVidOpts }) });
                             qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                           }}
                           className="flex-1 h-9 rounded-lg border border-border bg-background text-sm px-3 focus:outline-none focus:ring-1 focus:ring-accent"
@@ -9423,7 +9550,9 @@ export default function DealerDashboardPage() {
                   ];
                   const saveHeroBg = async (val: string) => {
                     const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
-                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, heroBgColor: val }) }) });
+                    const heroBgOpts = JSON.stringify({ ...cur, heroBgColor: val });
+                    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: heroBgOpts }); } catch {}
+                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: heroBgOpts }) });
                     qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                   };
                   return (
@@ -9768,7 +9897,9 @@ export default function DealerDashboardPage() {
                           <button key={val} type="button"
                             onClick={async () => {
                               const cur = getLatestDispOpts();
-                              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, sectionSpacing: val }) }) });
+                              const spacingOpts = JSON.stringify({ ...cur, sectionSpacing: val });
+                              try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: spacingOpts }); } catch {}
+                              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: spacingOpts }) });
                               qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                             }}
                             className={`flex-1 h-9 text-xs font-medium rounded-lg border transition-colors focus:outline-none ${(getLatestDispOpts() as any).sectionSpacing === val || (!((getLatestDispOpts() as any).sectionSpacing) && val === 40) ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
@@ -9798,7 +9929,9 @@ export default function DealerDashboardPage() {
                           onMouseUp={async (e) => {
                             const val = parseInt((e.target as HTMLInputElement).value, 10);
                             const cur = getLatestDispOpts();
-                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, cardRadius: val }) }) });
+                            const radiusOpts = JSON.stringify({ ...cur, cardRadius: val });
+                            try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: radiusOpts }); } catch {}
+                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: radiusOpts }) });
                             qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                           }}
                           className="flex-1 accent-accent cursor-pointer"
@@ -9810,7 +9943,9 @@ export default function DealerDashboardPage() {
                           <button key={r} type="button"
                             onClick={async () => {
                               const cur = getLatestDispOpts();
-                              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, cardRadius: r }) }) });
+                              const radiusPresetOpts = JSON.stringify({ ...cur, cardRadius: r });
+                              try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: radiusPresetOpts }); } catch {}
+                              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: radiusPresetOpts }) });
                               qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                             }}
                             className={`flex-1 h-8 border text-xs font-medium transition-colors focus:outline-none ${(getLatestDispOpts() as any).cardRadius === r ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}
@@ -10041,6 +10176,70 @@ export default function DealerDashboardPage() {
                 {dealerId && <SocialLinksEditor dealerId={dealerId} displayOptions={d?.displayOptions} />}
               </div>
 
+              {/* ── Annonces épinglées (À la une) ── */}
+              {(() => {
+                const allItems: any[] = (allListingsForStats as any)?.items ?? [];
+                if (allItems.length === 0) return null;
+                const parsed = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                const pinnedIds: number[] = Array.isArray(parsed.pinnedListingIds) ? parsed.pinnedListingIds : [];
+
+                const savePinned = async (ids: number[]) => {
+                  const newOpts = JSON.stringify({ ...parsed, pinnedListingIds: ids });
+                  await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                  qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                };
+
+                const toggle = async (id: number) => {
+                  if (pinnedIds.includes(id)) {
+                    await savePinned(pinnedIds.filter(x => x !== id));
+                  } else if (pinnedIds.length < 5) {
+                    await savePinned([...pinnedIds, id]);
+                  }
+                };
+
+                return (
+                  <div>
+                    <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                      <Star className="w-4 h-4 text-amber-500" />Annonces épinglées — <span className="text-muted-foreground">&ldquo;À la une&rdquo;</span>
+                    </h2>
+                    <p className="text-sm text-muted-foreground mb-3">Sélectionnez jusqu'à 5 annonces à mettre en avant sur la page d'accueil de votre vitrine. Elles s'affichent dans un carrousel doré en haut de la liste.</p>
+                    <div className="bg-card border border-border rounded-2xl p-5">
+                      {pinnedIds.length >= 5 && (
+                        <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-4 flex items-center gap-1.5">
+                          <Star className="w-3 h-3" />Maximum de 5 annonces épinglées atteint.
+                        </p>
+                      )}
+                      <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                        {allItems.filter((l: any) => l.status === 'active' || pinnedIds.includes(l.id)).map((l: any) => {
+                          const isPinned = pinnedIds.includes(l.id);
+                          const disabled = !isPinned && pinnedIds.length >= 5;
+                          return (
+                            <button
+                              key={l.id}
+                              type="button"
+                              disabled={disabled}
+                              onClick={() => toggle(l.id)}
+                              className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-colors focus:outline-none ${isPinned ? 'border-amber-400 bg-amber-50' : 'border-border hover:border-accent/50 hover:bg-muted/40'} ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
+                            >
+                              {l.photos?.[0] ? (
+                                <img src={l.photos[0]} alt="" className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
+                              ) : (
+                                <div className="w-10 h-10 rounded-lg bg-muted flex-shrink-0" />
+                              )}
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium truncate">{l.make} {l.model}</p>
+                                <p className="text-xs text-muted-foreground">{l.year} · {l.price ? `${Number(l.price).toLocaleString('fr-FR')} FCFA` : 'Prix non renseigné'}</p>
+                              </div>
+                              {isPinned && <Star className="w-4 h-4 text-amber-500 fill-amber-400 flex-shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
                   <Palette className="w-4 h-4 text-muted-foreground" />Pied de page
@@ -10108,7 +10307,9 @@ export default function DealerDashboardPage() {
                         onClick={async () => {
                           const cur = getLatestDispOpts();
                           const next = (cur as any).dealerType === type ? '' : type;
-                          await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, dealerType: next }) }) });
+                          const dtOpts = JSON.stringify({ ...cur, dealerType: next });
+                          try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: dtOpts }); } catch {}
+                          await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: dtOpts }) });
                           qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                         }}
                         className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors focus:outline-none ${(getLatestDispOpts() as any).dealerType === type ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
@@ -10270,7 +10471,9 @@ export default function DealerDashboardPage() {
                             const val = (e.target as HTMLInputElement).value.trim().replace(/,$/, '');
                             if (!val || brands.includes(val)) return;
                             const next = [...brands, val];
-                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...getLatestDispOpts(), representedBrands: next }) }) });
+                            const brandAddOpts = JSON.stringify({ ...getLatestDispOpts(), representedBrands: next });
+                            try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: brandAddOpts }); } catch {}
+                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: brandAddOpts }) });
                             (e.target as HTMLInputElement).value = '';
                             qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                           }
@@ -10283,7 +10486,9 @@ export default function DealerDashboardPage() {
                           const val = inp.value.trim();
                           if (!val || brands.includes(val)) return;
                           const next = [...brands, val];
-                          await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...getLatestDispOpts(), representedBrands: next }) }) });
+                          const brandBtnOpts = JSON.stringify({ ...getLatestDispOpts(), representedBrands: next });
+                          try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: brandBtnOpts }); } catch {}
+                          await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: brandBtnOpts }) });
                           inp.value = '';
                           qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                         }}
@@ -10395,6 +10600,7 @@ export default function DealerDashboardPage() {
       { label: 'Vues de la vitrine', value: (stats as any).storefrontViews ?? 0, color: 'text-violet-600', bg: 'bg-violet-50', icon: Store },
                       { label: 'Annonces vendues', value: (stats as any).soldListings ?? 0, color: 'text-orange-600', bg: 'bg-orange-50', icon: CheckCircle2 },
                       { label: 'Messages reçus', value: (stats as any).totalConversations ?? 0, color: 'text-indigo-600', bg: 'bg-indigo-50', icon: MessageCircle },
+                      { label: 'Contacts (7 jours)', value: (stats as any).conversationsLast7Days ?? 0, color: 'text-teal-600', bg: 'bg-teal-50', icon: MessageCircle },
                       { label: 'Favoris ajoutés', value: (stats as any).totalSaved ?? 0, color: 'text-pink-600', bg: 'bg-pink-50', icon: Heart },
                     ].map(({ label, value, color, bg, icon: Icon }) => (
                       <div key={label} className={`${bg} rounded-2xl p-5`}>
@@ -10403,6 +10609,17 @@ export default function DealerDashboardPage() {
                         <p className="text-xs text-muted-foreground mt-1">{label}</p>
                       </div>
                     ))}
+                    {/* Response rate — computed separately */}
+                    {(() => {
+                      const rate = (stats as any).responseRate;
+                      return rate !== null && rate !== undefined ? (
+                        <div className="bg-cyan-50 rounded-2xl p-5">
+                          <MessageCircle className="w-5 h-5 text-cyan-600 mb-3" />
+                          <p className="text-3xl font-bold text-cyan-600">{rate}%</p>
+                          <p className="text-xs text-muted-foreground mt-1">Taux de réponse</p>
+                        </div>
+                      ) : null;
+                    })()}
                     {/* Conversion rate — computed separately as it renders a string not a number */}
                     {(() => {
                       const views = (stats as any).totalViews ?? 0;
@@ -10473,6 +10690,39 @@ export default function DealerDashboardPage() {
                               <span className="text-xs font-medium w-20 truncate">{make}</span>
                               <div className="flex-grow h-2 bg-muted rounded-full overflow-hidden">
                                 <div className="h-full bg-blue-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
+                              </div>
+                              <span className="text-xs text-muted-foreground w-6 text-right flex-shrink-0">{count}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Top villes breakdown */}
+                {allListings.length > 0 && (() => {
+                  const cityCounts: Record<string, number> = {};
+                  for (const l of allListings) {
+                    const city = l.location?.split(',')[0]?.trim();
+                    if (city) cityCounts[city] = (cityCounts[city] || 0) + 1;
+                  }
+                  const topCities = Object.entries(cityCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+                  const maxCity = Math.max(1, ...topCities.map(([, c]) => c));
+                  if (topCities.length < 2) return null;
+                  return (
+                    <div className="bg-card border border-border rounded-2xl p-5">
+                      <h3 className="text-sm font-semibold mb-4 flex items-center gap-2">
+                        <MapPin className="w-4 h-4 text-emerald-500" />Top villes
+                      </h3>
+                      <div className="space-y-2.5">
+                        {topCities.map(([city, count]) => {
+                          const pct = Math.round((count / maxCity) * 100);
+                          return (
+                            <div key={city} className="flex items-center gap-3">
+                              <span className="text-xs font-medium w-20 truncate">{city}</span>
+                              <div className="flex-grow h-2 bg-muted rounded-full overflow-hidden">
+                                <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
                               </div>
                               <span className="text-xs text-muted-foreground w-6 text-right flex-shrink-0">{count}</span>
                             </div>

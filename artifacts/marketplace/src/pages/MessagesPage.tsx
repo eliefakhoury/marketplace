@@ -27,7 +27,7 @@ export default function MessagesPage() {
     query: { refetchInterval: 10000 } as any,
   });
 
-  const { data: messages = [], isError: msgError, refetch: refetchMessages } = useGetConversationMessages(
+  const { data: messages = [], isLoading: isLoadingMessages, isError: msgError, refetch: refetchMessages } = useGetConversationMessages(
     activeId ?? 0,
     { query: { enabled: !!activeId, refetchInterval: 5000 } as any },
   );
@@ -335,6 +335,13 @@ export default function MessagesPage() {
                       <p className="text-xs text-primary/80 truncate">📌 {activeConv.listing.title}</p>
                     </div>
                   )}
+                  {(activeConv as any)?.listing?.status && (activeConv as any).listing.status !== 'live' && (
+                    <div className={`mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${(activeConv as any).listing.status === 'sold' ? 'bg-orange-100 text-orange-700' : 'bg-muted text-muted-foreground'}`}>
+                      {(activeConv as any).listing.status === 'sold' ? '✓ Vendu' :
+                       (activeConv as any).listing.status === 'expired' ? '⏱ Annonce expirée' :
+                       (activeConv as any).listing.status === 'rejected' ? '✗ Annonce retirée' : 'Annonce inactive'}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1.5 flex-shrink-0 mt-0.5">
@@ -367,6 +374,21 @@ export default function MessagesPage() {
 
             {/* Messages */}
             <div ref={messagesRef} className="flex-1 overflow-y-auto p-4 space-y-1">
+              {(messages as any[]).length === 0 && !isLoadingMessages && (
+                <div className="flex flex-col items-center justify-center h-full py-12 text-center gap-3">
+                  <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center">
+                    <MessageCircle className="w-7 h-7 text-muted-foreground" />
+                  </div>
+                  <div>
+                    <p className="font-medium text-sm">Démarrez la conversation</p>
+                    <p className="text-xs text-muted-foreground mt-1 max-w-[220px]">
+                      {activeConv?.listing?.title
+                        ? `Posez vos questions sur "${activeConv.listing.title}"`
+                        : 'Envoyez votre premier message ci-dessous'}
+                    </p>
+                  </div>
+                </div>
+              )}
               {(() => {
                 const dateLabel = (iso: string) => {
                   const d = new Date(iso);

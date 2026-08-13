@@ -21,6 +21,7 @@ import {
   findRecentListings,
   getListingsSummary,
   findDistinctMakes,
+  findDistinctModels,
   browseListings,
   findListingById,
   findMyListings,
@@ -43,8 +44,8 @@ import {
 } from "../services/listing.service";
 import { formatListing } from "../formatters/listing.formatter";
 import { parseIntParam, parseIntQuery } from "../lib/parseIntParam";
-import { db, dealersTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { db, dealersTable, listingsTable, usersTable } from "@workspace/db";
+import { eq, and, inArray } from "drizzle-orm";
 import type { AuthenticatedRequest } from "../middlewares/auth";
 import type { ListingSortKey } from "../repositories/listing.repository";
 
@@ -78,6 +79,30 @@ export async function handleGetMakes(req: Request, res: Response): Promise<void>
   res.json(await findDistinctMakes(req.query.vehicleType as string | undefined));
 }
 
+/** GET /listings/models */
+export async function handleGetModels(req: Request, res: Response): Promise<void> {
+  const make        = req.query.make        as string | undefined;
+  const vehicleType = req.query.vehicleType as string | undefined;
+  res.json(await findDistinctModels(make, vehicleType));
+}
+
+/** GET /listings/batch?ids=1,2,3 — fetch up to 20 listings by ID */
+export async function handleBatchListings(req: Request, res: Response): Promise<void> {
+  const raw = String(req.query.ids ?? "");
+  const ids = raw.split(",").map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n) && n > 0).slice(0, 20);
+  if (ids.length === 0) { res.json([]); return; }
+  const rows = await db
+    .select({ listing: listingsTable, seller: usersTable, dealer: dealersTable })
+    .from(listingsTable)
+    .leftJoin(usersTable, eq(listingsTable.userId, usersTable.id))
+    .leftJoin(dealersTable, eq(listingsTable.dealerId, dealersTable.id))
+    .where(inArray(listingsTable.id, ids));
+  // Preserve requested order
+  const map = new Map(rows.map(r => [r.listing.id, r]));
+  const ordered = ids.map(id => map.get(id)).filter((r): r is NonNullable<typeof r> => r != null);
+  res.json(ordered.map(r => formatListing(r.listing, r.seller, r.dealer)));
+}
+
 /** GET /listings */
 export async function handleBrowseListings(req: Request, res: Response): Promise<void> {
   const q     = req.query;
@@ -86,7 +111,8 @@ export async function handleBrowseListings(req: Request, res: Response): Promise
   const sort: ListingSortKey =
     q.sort === "price_asc"   ? "price_asc"  :
     q.sort === "price_desc"  ? "price_desc" :
-    q.sort === "mileage_asc" ? "mileage_asc": "newest";
+    q.sort === "mileage_asc" ? "mileage_asc":
+    q.sort === "views"       ? "views"      : "newest";
 
   // Use parseIntQuery/parseIntParam for all numeric filters — handles
   // Express 5's string|string[] type and guards against NaN propagation.
@@ -101,6 +127,7 @@ export async function handleBrowseListings(req: Request, res: Response): Promise
   const color        = q.color        ? (q.color        as string) : undefined;
   const firstOwner  = q.firstOwner  === 'true' ? true : undefined;
   const hasWarranty = q.hasWarranty === 'true' ? true : undefined;
+  const doors       = q.doors       ? parseIntQuery(q.doors as string, 2, 5) || undefined : undefined;
 
   const { items, total } = await browseListings(
     {
@@ -121,6 +148,7 @@ export async function handleBrowseListings(req: Request, res: Response): Promise
       color,
       firstOwner,
       hasWarranty,
+      doors,
       search:      q.q           as string | undefined,
     },
     sort,
@@ -139,7 +167,7 @@ export async function handleGetListing(req: Request, res: Response): Promise<voi
   const row = await findListingById(id);
   if (!row) { res.status(404).json({ error: "Listing not found" }); return; }
 
-  res.json(formatListing(row.listing, row.seller, row.dealer));
+  res.json(formatListing(row.listing, row.seller, row.dealer, (row as any).inspection));
 }
 
 // ── Authenticated reads ───────────────────────────────────────────────────────

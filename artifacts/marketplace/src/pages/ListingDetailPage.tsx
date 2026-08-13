@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import PriceDisplay from '@/components/PriceDisplay';
 import VerificationRequiredGate from '@/components/VerificationRequiredGate';
 import BookingModal from '@/components/BookingModal';
-import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Zap, Building2, ExternalLink, CalendarCheck, Flag, X, ChevronDown, Share2, Copy, Check, Eye, Heart, Tag, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Zap, Building2, ExternalLink, CalendarCheck, Flag, X, ChevronDown, Share2, Copy, Check, Eye, Heart, Tag, AlertTriangle, CheckCircle2, ClipboardCheck, XCircle, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -33,16 +33,61 @@ function DescriptionBlock({ text }: { text: string }) {
   );
 }
 
+// ── Other listings from same seller ──────────────────────────────────────────
+function SellerListings({ listing }: { listing: any }) {
+  const sellerId = (listing as any).userId;
+  const dealerId = (listing as any).dealerId;
+  const { data } = useGetListings(
+    dealerId ? { dealerId, limit: 5 } : { sellerId, limit: 5 },
+  );
+  const items: any[] = (data?.items ?? []).filter((l: any) => l.id !== listing.id).slice(0, 4);
+  if (items.length === 0) return null;
+  const seeAllUrl = dealerId
+    ? `/dealers/${dealerId}/storefront`
+    : `/listings?sellerId=${sellerId}`;
+  return (
+    <div className="mt-10 pt-8 border-t">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg font-bold">Plus de ce {dealerId ? 'concessionnaire' : 'vendeur'}</h2>
+        <a href={seeAllUrl} className="text-sm text-accent hover:underline font-medium">Voir tout →</a>
+      </div>
+      <div className="flex gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-4 sm:overflow-visible sm:pb-0 snap-x snap-mandatory sm:snap-none">
+        {items.map((l: any) => {
+          const img = l.images?.[0];
+          return (
+            <a key={l.id} href={`/listings/${l.id}`}
+              className="bg-card border border-border rounded-xl overflow-hidden hover:shadow-md hover:border-accent/40 transition-all group flex-shrink-0 w-52 sm:w-auto snap-start">
+              <div className="aspect-[4/3] bg-muted overflow-hidden">
+                {img
+                  ? <img src={`/api/objects/${img}`} alt={l.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                  : <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">Pas d'image</div>}
+              </div>
+              <div className="p-3">
+                <p className="text-sm font-semibold truncate">{l.title}</p>
+                <p className="text-xs text-muted-foreground">{l.year}{l.mileage ? ` · ${l.mileage.toLocaleString('fr-FR')} km` : ''}</p>
+                <p className="text-sm font-bold text-accent mt-1">{l.price?.toLocaleString('fr-FR')} FCFA</p>
+              </div>
+            </a>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // ── Similar listings ──────────────────────────────────────────────────────────
 function SimilarListings({ listing }: { listing: any }) {
+  const price = Number(listing.price);
   const { data } = useGetListings({
     vehicleType: listing.vehicleType,
     make: listing.make,
+    location: listing.location ?? undefined,
+    ...(price > 0 ? { minPrice: Math.round(price * 0.75), maxPrice: Math.round(price * 1.25) } : {}),
     limit: 6,
-  });
+  } as any);
   const items: any[] = (data?.items ?? []).filter((l: any) => l.id !== listing.id).slice(0, 4);
   if (items.length === 0) return null;
-  const seeAllUrl = `/listings?make=${encodeURIComponent(listing.make ?? '')}&vehicleType=${encodeURIComponent(listing.vehicleType ?? '')}`;
+  const seeAllUrl = `/listings?make=${encodeURIComponent(listing.make ?? '')}&vehicleType=${encodeURIComponent(listing.vehicleType ?? '')}${listing.location ? `&location=${encodeURIComponent(listing.location)}` : ''}`;
   return (
     <div className="mt-10 pt-8 border-t">
       <div className="flex items-center justify-between mb-4">
@@ -240,8 +285,21 @@ export default function ListingDetailPage() {
   };
 
   useEffect(() => {
-    if (id) incrementView.mutate({ listingId: Number(id) });
-  }, [id]);
+    if (!id || !listing) return;
+    // Skip view increment if the viewer is the listing owner
+    const isOwner = isAuthenticated && user?.id === (listing as any).userId;
+    if (!isOwner) {
+      incrementView.mutate({ listingId: Number(id) });
+    }
+    // Track recently viewed (always, even for owners)
+    try {
+      const key = 'recently_viewed_listings';
+      const numId = Number(id);
+      const prev: number[] = JSON.parse(localStorage.getItem(key) ?? '[]');
+      const next = [numId, ...prev.filter(x => x !== numId)].slice(0, 8);
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {}
+  }, [id, listing?.id]);
 
   if (isLoading) return (
     <div className="p-8 text-center">
@@ -426,6 +484,36 @@ export default function ListingDetailPage() {
               </div>
             </div>
           )}
+          {/* Inspection report summary — shown when a completed inspection exists */}
+          {(listing as any).inspection?.completedAt && (() => {
+            const insp = (listing as any).inspection;
+            let checklist: Record<string, { status: string; note: string }> = {};
+            try { checklist = JSON.parse(insp.checklistJson ?? '{}'); } catch { /* ignore */ }
+            const items = Object.values(checklist) as { status: string; note: string }[];
+            const ok = items.filter(i => i.status === 'ok').length;
+            const warn = items.filter(i => i.status === 'attention').length;
+            const bad = items.filter(i => i.status === 'defaut').length;
+            return (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <ClipboardCheck className="w-4 h-4 text-emerald-600" />
+                  <p className="font-semibold text-sm text-emerald-800">Rapport d'inspection AutoMoto</p>
+                  {insp.inspectorName && <span className="text-xs text-emerald-600 ml-auto">{insp.inspectorName}</span>}
+                </div>
+                <div className="flex gap-3 text-xs mb-2">
+                  {ok > 0 && <span className="flex items-center gap-1 text-emerald-700"><CheckCircle2 className="w-3 h-3" />{ok} OK</span>}
+                  {warn > 0 && <span className="flex items-center gap-1 text-amber-700"><AlertCircle className="w-3 h-3" />{warn} à surveiller</span>}
+                  {bad > 0 && <span className="flex items-center gap-1 text-red-700"><XCircle className="w-3 h-3" />{bad} défaut{bad > 1 ? 's' : ''}</span>}
+                  {items.length === 0 && <span className="text-muted-foreground">Checklist non disponible</span>}
+                </div>
+                {insp.inspectorNotes && <p className="text-xs text-emerald-700 italic mt-1">"{insp.inspectorNotes}"</p>}
+                {insp.scannerResultUrl && (
+                  <a href={insp.scannerResultUrl} target="_blank" rel="noreferrer" className="text-xs text-emerald-700 underline mt-1 block">Voir le rapport scanner OBD →</a>
+                )}
+                <p className="text-[10px] text-emerald-600 mt-1">Inspecté le {new Date(insp.completedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+              </div>
+            );
+          })()}
           <div className="bg-card rounded-2xl p-4 sm:p-6 border shadow-sm lg:sticky lg:top-24">
             <div className="mb-4">
               <div className="flex flex-wrap items-center gap-2 mb-2">
@@ -591,6 +679,15 @@ export default function ListingDetailPage() {
                   <div className="font-medium font-mono">REF-{String(listing.id).padStart(6, '0')}</div>
                 </div>
               </div>
+              {(listing as any).vin && isAuthenticated && (
+                <div className="flex items-center gap-2 text-sm">
+                  <div className="w-4 h-4 flex items-center justify-center text-primary font-bold text-xs">V</div>
+                  <div>
+                    <div className="text-muted-foreground text-xs">Numéro VIN</div>
+                    <div className="font-medium font-mono text-xs tracking-wide">{(listing as any).vin}</div>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Make / Model tag line */}
@@ -611,18 +708,70 @@ export default function ListingDetailPage() {
                 </p>
               </div>
             ) : isOwner ? (
-              <div className="text-sm text-center text-muted-foreground py-2 space-y-1">
-                <p>C'est votre annonce</p>
-                {(listing as any).views != null && (
-                  <p className="flex items-center justify-center gap-1.5 text-xs">
-                    <Eye className="w-3.5 h-3.5" />
-                    {(listing as any).views} vue{(listing as any).views !== 1 ? 's' : ''}
-                  </p>
+              <div className="space-y-3">
+                <div className="text-sm text-center text-muted-foreground space-y-1 pb-1">
+                  <p className="font-medium text-foreground">Votre annonce</p>
+                  {(listing as any).views != null && (
+                    <p className="flex items-center justify-center gap-1.5 text-xs">
+                      <Eye className="w-3.5 h-3.5" />
+                      {(listing as any).views} vue{(listing as any).views !== 1 ? 's' : ''}
+                    </p>
+                  )}
+                  {listing.createdAt && (
+                    <p className="text-xs">
+                      Publiée le {new Date(listing.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                    </p>
+                  )}
+                </div>
+                <Button
+                  className="w-full h-10 text-sm"
+                  variant="outline"
+                  onClick={() => setLocation(`/sell/modifier/${listing.id}`)}
+                >
+                  <Settings className="w-3.5 h-3.5 mr-1.5" />Modifier l'annonce
+                </Button>
+                {listing.status === 'live' && (
+                  <>
+                    <Button
+                      className="w-full h-10 text-sm bg-amber-500 hover:bg-amber-600 text-white border-transparent"
+                      onClick={() => setLocation(`/sell/boost/${listing.id}`)}
+                    >
+                      <Zap className="w-3.5 h-3.5 mr-1.5" />Booster l'annonce
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="w-full h-10 text-sm border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                      onClick={async () => {
+                        if (!confirm('Marquer cette annonce comme vendue ?')) return;
+                        try {
+                          await customFetch(`/api/listings/${listing.id}/sold`, { method: 'POST' });
+                          toast({ title: 'Annonce marquée comme vendue' });
+                          setLocation('/account?tab=annonces');
+                        } catch {
+                          toast({ title: 'Erreur', description: 'Impossible de marquer comme vendu', variant: 'destructive' });
+                        }
+                      }}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />Marquer comme vendu
+                    </Button>
+                  </>
                 )}
-                {listing.createdAt && (
-                  <p className="text-xs">
-                    Publiée le {new Date(listing.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
-                  </p>
+                {listing.status === 'expired' && (
+                  <Button
+                    className="w-full h-10 text-sm bg-primary hover:bg-primary/90 text-primary-foreground border-transparent"
+                    onClick={() => setLocation(`/sell/modifier/${listing.id}`)}
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 mr-1.5" />Renouveler l'annonce
+                  </Button>
+                )}
+                {listing.status === 'sold' && (
+                  <Button
+                    variant="outline"
+                    className="w-full h-10 text-sm"
+                    onClick={() => setLocation(`/sell/modifier/${listing.id}`)}
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 mr-1.5" />Remettre en vente
+                  </Button>
                 )}
               </div>
             ) : (!user?.identityVerifiedAt || showVerifGate) ? (
@@ -655,6 +804,12 @@ export default function ListingDetailPage() {
                 >
                   Vérifier mon identité
                 </button>
+              </div>
+            ) : listing.status !== 'live' ? (
+              <div className="rounded-xl bg-muted/60 border border-border p-4 text-center text-sm text-muted-foreground">
+                {listing.status === 'sold' ? '✓ Ce véhicule a été vendu.' :
+                 listing.status === 'expired' ? '⏱ Cette annonce a expiré et n\'est plus disponible.' :
+                 'Cette annonce n\'est plus disponible.'}
               </div>
             ) : (
               <div className="space-y-3">
@@ -731,6 +886,16 @@ export default function ListingDetailPage() {
                     <ExternalLink className="w-3 h-3 text-muted-foreground inline flex-shrink-0" />
                   </p>
                   <p className="text-xs text-muted-foreground">Concessionnaire professionnel</p>
+                  {(dealer as any).responseRate != null && (
+                    <p className="text-xs text-muted-foreground">
+                      Taux de réponse : <span className="font-medium text-foreground">{(dealer as any).responseRate}%</span>
+                    </p>
+                  )}
+                  {(dealer as any).address && (
+                    <p className="text-xs text-muted-foreground truncate">
+                      <MapPin className="w-2.5 h-2.5 inline mr-0.5" />{(dealer as any).address}
+                    </p>
+                  )}
                   <p className="text-xs text-accent mt-0.5">Visiter la vitrine →</p>
                 </div>
               </div>
@@ -816,6 +981,9 @@ export default function ListingDetailPage() {
 
       </div>
 
+      {/* Other listings from same seller/dealer */}
+      <SellerListings listing={listing} />
+
       {/* Similar listings */}
       <SimilarListings listing={listing} />
 
@@ -826,7 +994,15 @@ export default function ListingDetailPage() {
 
       {/* Mobile floating contact bar — hidden on desktop (lg) */}
       {isAuthenticated && !isOwner && listing.status === 'live' && user?.identityVerifiedAt && (
-        <div className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-background/95 backdrop-blur-sm border-t border-border px-4 py-3 flex gap-3 shadow-lg">
+        <div className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-background/95 backdrop-blur-sm border-t border-border px-4 py-3 flex items-center gap-3 shadow-lg">
+          <div className="shrink-0 self-center">
+            <span className="text-sm font-bold text-primary leading-tight block">
+              {Number(listing.price).toLocaleString('fr-FR')} <span className="text-xs font-normal text-muted-foreground">FCFA</span>
+            </span>
+            {(listing as any).originalPrice && (
+              <span className="text-xs line-through text-muted-foreground">{Number((listing as any).originalPrice).toLocaleString('fr-FR')}</span>
+            )}
+          </div>
           <Button
             className="flex-1 h-11 text-sm bg-primary text-primary-foreground hover:bg-primary/90"
             onClick={handleContact}
@@ -834,6 +1010,15 @@ export default function ListingDetailPage() {
           >
             {startConversation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <MessageCircle className="w-4 h-4 mr-1" />}
             Message
+          </Button>
+          <Button
+            variant="outline"
+            className="h-11 w-11 p-0 shrink-0"
+            onClick={handleToggleSave}
+            disabled={savingListing}
+            title={isSaved ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+          >
+            <Heart className={`w-5 h-5 ${isSaved ? 'fill-red-500 text-red-500' : 'text-muted-foreground'}`} />
           </Button>
           <Button
             variant="outline"
