@@ -10132,57 +10132,6 @@ export default function DealerDashboardPage() {
                 </div>
               )}
 
-              {/* ── Votre forfait ── */}
-              {(() => {
-                const plan: string = (d as any)?.plan ?? 'basic';
-                const PLAN_CONFIG: Record<string, { label: string; color: string; bg: string; listings: string; boosts: string }> = {
-                  basic:      { label: 'Standard',      color: 'text-slate-700 dark:text-slate-300',   bg: 'bg-slate-100 dark:bg-slate-800',   listings: '10 annonces',    boosts: '2 boosts / mois' },
-                  premium:    { label: 'Professionnel', color: 'text-blue-700 dark:text-blue-300',     bg: 'bg-blue-100 dark:bg-blue-900/40',   listings: '50 annonces',    boosts: '10 boosts / mois' },
-                  enterprise: { label: 'Entreprise',    color: 'text-emerald-700 dark:text-emerald-300', bg: 'bg-emerald-100 dark:bg-emerald-900/40', listings: 'Illimité', boosts: 'Boosts illimités' },
-                };
-                const cfg = PLAN_CONFIG[plan] ?? PLAN_CONFIG['basic'];
-                const isBasic = plan === 'basic';
-                return (
-                  <div className="bg-card border border-border rounded-2xl p-5">
-                    <h2 className="text-sm font-semibold mb-3 flex items-center gap-2">
-                      <Star className="w-4 h-4 text-muted-foreground" />Votre forfait
-                    </h2>
-                    <div className="flex flex-wrap items-start gap-4">
-                      {/* Plan badge + limits */}
-                      <div className="flex-1 min-w-0 space-y-3">
-                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${cfg.bg} ${cfg.color}`}>
-                          <Award className="w-3.5 h-3.5" />{cfg.label}
-                        </span>
-                        <div className="grid grid-cols-2 gap-2 mt-2">
-                          <div className="bg-muted/50 rounded-xl px-3 py-2.5">
-                            <p className="text-[10px] text-muted-foreground mb-0.5">Annonces actives</p>
-                            <p className="text-sm font-bold text-foreground">{cfg.listings}</p>
-                          </div>
-                          <div className="bg-muted/50 rounded-xl px-3 py-2.5">
-                            <p className="text-[10px] text-muted-foreground mb-0.5">Mises en avant</p>
-                            <p className="text-sm font-bold text-foreground">{cfg.boosts}</p>
-                          </div>
-                        </div>
-                      </div>
-                      {/* Upgrade CTA for basic plan */}
-                      {isBasic && (
-                        <div className="flex-shrink-0 flex flex-col items-end justify-between gap-3">
-                          <a
-                            href="/dealer/register"
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-accent text-accent-foreground text-xs font-semibold hover:bg-accent/90 transition-colors whitespace-nowrap"
-                          >
-                            <Zap className="w-3.5 h-3.5" />Passer au forfait Pro
-                          </a>
-                          <p className="text-[10px] text-muted-foreground text-right max-w-[160px]">
-                            Plus d'annonces, plus de boosts, plus de visibilité.
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })()}
-
               <div>
                 <h2 className="text-lg font-bold mb-1">Photos de couverture</h2>
                 <p className="text-sm text-muted-foreground mb-3">Ajoutez jusqu'à 5 photos. Elles s'affichent en carousel sur votre vitrine publique.</p>
@@ -11746,6 +11695,51 @@ export default function DealerDashboardPage() {
                     </div>
                   </div>
                 </div>
+                {/* ── Votre forfait ── */}
+                {(() => {
+                  const plan: string = (dealer as any)?.plan ?? 'basic';
+                  const PLAN_CONFIG: Record<string, { label: string; color: string; bg: string; listings: string; boosts: string }> = {
+                    basic:      { label: 'Standard',      color: 'text-slate-700 dark:text-slate-300',   bg: 'bg-slate-100 dark:bg-slate-800',   listings: '10 annonces',    boosts: '2 boosts / mois' },
+                    premium:    { label: 'Professionnel', color: 'text-blue-700 dark:text-blue-300',     bg: 'bg-blue-100 dark:bg-blue-900/40',   listings: '50 annonces',    boosts: '10 boosts / mois' },
+                    enterprise: { label: 'Entreprise',    color: 'text-emerald-700 dark:text-emerald-300', bg: 'bg-emerald-100 dark:bg-emerald-900/40', listings: 'Illimité', boosts: 'Boosts illimités' },
+                  };
+                  const cfg = PLAN_CONFIG[plan] ?? PLAN_CONFIG['basic'];
+                  const isBasic = plan === 'basic';
+                  return (
+                    <div className="bg-card border border-border rounded-2xl p-5">
+                      <div className="flex flex-wrap items-center justify-between gap-4">
+                        {/* Plan badge */}
+                        <div className="flex items-center gap-3">
+                          <Star className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                          <span className="text-sm font-semibold">Votre forfait</span>
+                          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${cfg.bg} ${cfg.color}`}>
+                            <Award className="w-3.5 h-3.5" />{cfg.label}
+                          </span>
+                        </div>
+                        {/* Limits pills */}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <div className="bg-muted/50 rounded-xl px-3 py-2 flex items-center gap-2">
+                            <p className="text-[10px] text-muted-foreground">Annonces actives</p>
+                            <p className="text-sm font-bold text-foreground">{cfg.listings}</p>
+                          </div>
+                          <div className="bg-muted/50 rounded-xl px-3 py-2 flex items-center gap-2">
+                            <p className="text-[10px] text-muted-foreground">Mises en avant</p>
+                            <p className="text-sm font-bold text-foreground">{cfg.boosts}</p>
+                          </div>
+                          {isBasic && (
+                            <a
+                              href="/dealer/register"
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-accent text-accent-foreground text-xs font-semibold hover:bg-accent/90 transition-colors whitespace-nowrap"
+                            >
+                              <Zap className="w-3.5 h-3.5" />Passer au forfait Pro
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {stats ? (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                     {[
