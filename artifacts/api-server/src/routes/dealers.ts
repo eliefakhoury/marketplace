@@ -151,8 +151,26 @@ router.get("/dealers/my", requireAuth, async (req, res): Promise<void> => {
   const [dealer] = await db.select().from(dealersTable)
     .where(eq(dealersTable.userId, user.id)).limit(1);
 
-  if (!dealer) { res.status(404).json({ error: "No dealership found for this account" }); return; }
-  res.json(await formatDealerFull(dealer));
+  if (dealer) {
+    // User is the owner — full access
+    res.json({ ...(await formatDealerFull(dealer)), isOwner: true });
+    return;
+  }
+
+  // Check if user is a staff member on any dealership
+  const [staffRow] = await db
+    .select({ dealerId: dealerStaffTable.dealerId, role: dealerStaffTable.role, permissions: dealerStaffTable.permissions })
+    .from(dealerStaffTable)
+    .where(eq(dealerStaffTable.userId, user.id))
+    .limit(1);
+
+  if (!staffRow) { res.status(404).json({ error: "No dealership found for this account" }); return; }
+
+  const [staffDealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, staffRow.dealerId)).limit(1);
+  if (!staffDealer) { res.status(404).json({ error: "No dealership found for this account" }); return; }
+
+  const staffPermissions: string[] | null = staffRow.permissions ? JSON.parse(staffRow.permissions) : null;
+  res.json({ ...(await formatDealerFull(staffDealer)), isOwner: false, staffRole: staffRow.role, staffPermissions });
 });
 
 // GET /dealers
@@ -597,14 +615,15 @@ router.get("/dealers/:dealerId/staff", async (req, res): Promise<void> => {
   } catch {}
 
   const staffRows = await db
-    .select({ id: dealerStaffTable.id, dealerId: dealerStaffTable.dealerId, userId: dealerStaffTable.userId, role: dealerStaffTable.role, name: usersTable.name, phone: usersTable.phone })
+    .select({ id: dealerStaffTable.id, dealerId: dealerStaffTable.dealerId, userId: dealerStaffTable.userId, role: dealerStaffTable.role, permissions: dealerStaffTable.permissions, name: usersTable.name, phone: usersTable.phone })
     .from(dealerStaffTable)
     .leftJoin(usersTable, eq(dealerStaffTable.userId, usersTable.id))
     .where(eq(dealerStaffTable.dealerId, dealerId));
 
-  // Public view: name + role only. Owner/admin: include phone.
+  // Public view: name + role only. Owner/admin: include phone + permissions.
   res.json(staffRows.map(r => ({
     id: r.id, dealerId: r.dealerId, userId: r.userId, role: r.role,
+    permissions: isOwner ? (r.permissions ? JSON.parse(r.permissions) : null) : undefined,
     user: { id: r.userId, name: r.name, ...(isOwner ? { phone: r.phone } : {}) },
   })));
 });
@@ -639,7 +658,7 @@ router.post("/dealers/:dealerId/staff", requireAuth, async (req, res): Promise<v
   });
 });
 
-// PATCH /dealers/:id/staff/:staffId — change role
+// PATCH /dealers/:id/staff/:staffId — change role and/or permissions
 router.patch("/dealers/:dealerId/staff/:staffId", requireAuth, async (req, res): Promise<void> => {
   const rawDealer = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
   const rawStaff = Array.isArray(req.params.staffId) ? req.params.staffId[0] : req.params.staffId;
@@ -647,17 +666,23 @@ router.patch("/dealers/:dealerId/staff/:staffId", requireAuth, async (req, res):
   const staffId = parseInt(rawStaff, 10);
   if (isNaN(dealerId) || isNaN(staffId)) { res.status(400).json({ error: "Invalid params" }); return; }
 
-  const { role } = req.body as { role?: string };
-  if (role !== "seller" && role !== "manager") { res.status(400).json({ error: "role must be 'seller' or 'manager'" }); return; }
+  const { role, permissions } = req.body as { role?: string; permissions?: string[] | null };
+  if (role !== undefined && role !== "seller" && role !== "manager") {
+    res.status(400).json({ error: "role must be 'seller' or 'manager'" }); return;
+  }
 
   const user = (req as AuthenticatedRequest).user;
   const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
   if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
   if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
 
-  const [updated] = await db.update(dealerStaffTable).set({ role }).where(and(eq(dealerStaffTable.id, staffId), eq(dealerStaffTable.dealerId, dealerId))).returning();
+  const patch: Record<string, any> = {};
+  if (role !== undefined) patch.role = role;
+  if (permissions !== undefined) patch.permissions = permissions === null ? null : JSON.stringify(permissions);
+
+  const [updated] = await db.update(dealerStaffTable).set(patch as any).where(and(eq(dealerStaffTable.id, staffId), eq(dealerStaffTable.dealerId, dealerId))).returning();
   if (!updated) { res.status(404).json({ error: "Staff member not found" }); return; }
-  res.json(updated);
+  res.json({ ...updated, permissions: updated.permissions ? JSON.parse(updated.permissions) : null });
 });
 
 // DELETE /dealers/:id/staff/:staffId

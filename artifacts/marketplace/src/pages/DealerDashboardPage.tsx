@@ -8686,6 +8686,19 @@ function BranchLocator({ branch, onLocated }: {
 }
 
 // ── Staff management ─────────────────────────────────────────────────────────
+const STAFF_SECTIONS: { id: Section; label: string }[] = [
+  { id: 'vitrine',     label: 'Vitrine hero' },
+  { id: 'logo',        label: 'Logo et thème' },
+  { id: 'pages',       label: 'Pages' },
+  { id: 'content',     label: 'Contenu' },
+  { id: 'stats',       label: 'Statistiques' },
+  { id: 'annonces',    label: 'Annonces' },
+  { id: 'rendez-vous', label: 'Rendez-vous' },
+  { id: 'leads',       label: 'Leads' },
+  { id: 'domaine',     label: 'Domaine' },
+  { id: 'seo',         label: 'SEO' },
+];
+
 function StaffManager({ dealerId }: { dealerId: number }) {
   const { toast } = useToast();
   const token = localStorage.getItem('automoto_token') ?? '';
@@ -8696,6 +8709,9 @@ function StaffManager({ dealerId }: { dealerId: number }) {
   const [adding, setAdding] = useState(false);
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [updatingRoleId, setUpdatingRoleId] = useState<number | null>(null);
+  const [permEditing, setPermEditing] = useState<number | null>(null); // staffId being edited
+  const [permDraft, setPermDraft] = useState<string[] | null>(null);   // null = full access
+  const [savingPerms, setSavingPerms] = useState(false);
 
   const fetchStaff = async () => {
     setLoadingStaff(true);
@@ -8745,13 +8761,46 @@ function StaffManager({ dealerId }: { dealerId: number }) {
     setRemovingId(null);
   };
 
+  const openPermEditor = (m: any) => {
+    setPermEditing(m.id);
+    // null = full access; array = specific sections
+    setPermDraft(m.permissions ?? null);
+  };
+
+  const toggleSection = (id: string) => {
+    setPermDraft(prev => {
+      if (prev === null) {
+        // Was full access → restrict to all except this one
+        return STAFF_SECTIONS.map(s => s.id).filter(s => s !== id);
+      }
+      return prev.includes(id) ? prev.filter(s => s !== id) : [...prev, id];
+    });
+  };
+
+  const savePerms = async () => {
+    if (permEditing === null) return;
+    setSavingPerms(true);
+    try {
+      const r = await fetch(`/api/dealers/${dealerId}/staff/${permEditing}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ permissions: permDraft }),
+      });
+      if (!r.ok) throw new Error();
+      setStaff(s => s.map(x => x.id === permEditing ? { ...x, permissions: permDraft } : x));
+      toast({ title: 'Droits mis à jour ✓' });
+      setPermEditing(null);
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingPerms(false);
+  };
+
   return (
     <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
       <div>
         <h3 className="text-sm font-semibold flex items-center gap-1.5 mb-0.5">
           <Users className="w-3.5 h-3.5 text-muted-foreground" />Équipe
         </h3>
-        <p className="text-xs text-muted-foreground">Ajoutez des vendeurs ou managers à votre concession.</p>
+        <p className="text-xs text-muted-foreground">Ajoutez des collaborateurs et définissez les sections auxquelles ils ont accès.</p>
       </div>
 
       {/* Current staff */}
@@ -8760,45 +8809,121 @@ function StaffManager({ dealerId }: { dealerId: number }) {
       ) : staff.length > 0 ? (
         <div className="divide-y divide-border">
           {staff.map(m => (
-            <div key={m.id} className="flex items-center justify-between py-2.5 gap-3">
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate">{m.user?.name ?? m.user?.phone ?? `Utilisateur #${m.userId}`}</p>
-                <p className="text-xs text-muted-foreground">
-                  {m.user?.phone}
-                  {m.createdAt && <span className="ml-2 text-muted-foreground/60">· Ajouté le {new Date(m.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}</span>}
-                </p>
+            <div key={m.id} className="py-3 space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{m.user?.name ?? m.user?.phone ?? `Utilisateur #${m.userId}`}</p>
+                  <p className="text-xs text-muted-foreground">{m.user?.phone}</p>
+                </div>
+                <select
+                  value={m.role}
+                  disabled={updatingRoleId === m.id}
+                  onChange={async e => {
+                    const newRole = e.target.value as 'seller' | 'manager';
+                    setUpdatingRoleId(m.id);
+                    try {
+                      const r = await fetch(`/api/dealers/${dealerId}/staff/${m.id}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                        body: JSON.stringify({ role: newRole }),
+                      });
+                      if (!r.ok) throw new Error();
+                      setStaff(s => s.map(x => x.id === m.id ? { ...x, role: newRole } : x));
+                      toast({ title: 'Rôle mis à jour ✓' });
+                    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+                    setUpdatingRoleId(null);
+                  }}
+                  className="text-xs rounded-lg border border-border bg-background px-2 py-1 focus:outline-none disabled:opacity-50"
+                >
+                  <option value="seller">Vendeur</option>
+                  <option value="manager">Manager</option>
+                </select>
+                <button
+                  onClick={() => permEditing === m.id ? setPermEditing(null) : openPermEditor(m)}
+                  className={`text-xs px-2.5 py-1 rounded-lg border transition-colors focus:outline-none flex items-center gap-1 ${permEditing === m.id ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:text-foreground'}`}
+                >
+                  <ShieldCheck className="w-3 h-3" />Droits
+                </button>
+                <button
+                  onClick={() => removeStaff(m.id)}
+                  disabled={removingId === m.id}
+                  className="text-xs text-destructive hover:text-destructive/80 transition-colors flex items-center gap-1 disabled:opacity-50"
+                >
+                  {removingId === m.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+                </button>
               </div>
-              <select
-                value={m.role}
-                disabled={updatingRoleId === m.id}
-                onChange={async e => {
-                  const newRole = e.target.value as 'seller' | 'manager';
-                  setUpdatingRoleId(m.id);
-                  try {
-                    const r = await fetch(`/api/dealers/${dealerId}/staff/${m.id}`, {
-                      method: 'PATCH',
-                      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                      body: JSON.stringify({ role: newRole }),
-                    });
-                    if (!r.ok) throw new Error();
-                    setStaff(s => s.map(x => x.id === m.id ? { ...x, role: newRole } : x));
-                    toast({ title: 'Rôle mis à jour ✓' });
-                  } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
-                  setUpdatingRoleId(null);
-                }}
-                className="text-xs rounded-lg border border-border bg-background px-2 py-1 focus:outline-none disabled:opacity-50"
-              >
-                <option value="seller">Vendeur</option>
-                <option value="manager">Manager</option>
-              </select>
-              <button
-                onClick={() => removeStaff(m.id)}
-                disabled={removingId === m.id}
-                className="text-xs text-destructive hover:text-destructive/80 transition-colors flex items-center gap-1 disabled:opacity-50"
-              >
-                {removingId === m.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
-                Retirer
-              </button>
+
+              {/* Permissions editor — inline, expands per row */}
+              {permEditing === m.id && (
+                <div className="ml-0 bg-muted/40 border border-border rounded-xl p-3 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-semibold text-foreground">Sections accessibles</p>
+                    <button
+                      onClick={() => setPermDraft(permDraft === null ? [] : null)}
+                      className="text-[10px] text-accent hover:underline focus:outline-none"
+                    >
+                      {permDraft === null ? 'Tout restreindre' : 'Accès total'}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {STAFF_SECTIONS.map(({ id, label }) => {
+                      const checked = permDraft === null || permDraft.includes(id);
+                      return (
+                        <label key={id} className="flex items-center gap-2 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleSection(id)}
+                            className="w-3.5 h-3.5 rounded accent-accent"
+                          />
+                          <span className="text-xs text-foreground">{label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  {permDraft !== null && (
+                    <p className="text-[10px] text-muted-foreground">
+                      {permDraft.length === 0
+                        ? 'Aucune section — ce collaborateur ne pourra rien voir.'
+                        : `${permDraft.length} section${permDraft.length > 1 ? 's' : ''} autorisée${permDraft.length > 1 ? 's' : ''}`}
+                    </p>
+                  )}
+                  <div className="flex gap-2">
+                    <button
+                      onClick={savePerms}
+                      disabled={savingPerms}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none"
+                    >
+                      {savingPerms ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}Enregistrer
+                    </button>
+                    <button
+                      onClick={() => setPermEditing(null)}
+                      className="px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted rounded-lg transition-colors focus:outline-none"
+                    >
+                      Annuler
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Permissions summary badge */}
+              {permEditing !== m.id && (
+                <div className="flex flex-wrap gap-1 ml-0">
+                  {m.permissions === null || m.permissions === undefined ? (
+                    <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium">
+                      <ShieldCheck className="w-2.5 h-2.5" />Accès complet
+                    </span>
+                  ) : m.permissions.length === 0 ? (
+                    <span className="text-[10px] text-muted-foreground italic">Aucun accès</span>
+                  ) : (
+                    m.permissions.map((p: string) => (
+                      <span key={p} className="text-[10px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                        {STAFF_SECTIONS.find(s => s.id === p)?.label ?? p}
+                      </span>
+                    ))
+                  )}
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -9973,7 +10098,15 @@ export default function DealerDashboardPage() {
   }
 
   const d = dealer as any;
-  const visibleNav = NAV_ITEMS.filter(n => !n.adminOnly || isAdmin);
+  // Staff access: owner sees everything; staff sees only their permitted sections
+  const isOwner: boolean = (d?.isOwner !== false); // true if isOwner field absent (old API) or explicitly true
+  const staffPermissions: string[] | null = d?.staffPermissions ?? null; // null = all sections
+  const visibleNav = NAV_ITEMS.filter(n => {
+    if (n.adminOnly) return isAdmin;
+    if (isOwner) return true; // owner always has full access
+    if (staffPermissions === null) return true; // null = all sections granted
+    return staffPermissions.includes(n.id);
+  });
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
