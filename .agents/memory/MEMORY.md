@@ -11,3 +11,5 @@
 - [Photo slot diagram system](slot-image-diagram-system.md) — SLOT_IMAGE/SLOT_IMG_V pattern; profile views need wizardScale:1.9 (not 1.35) to match 3/4 views; background fix command; mirror-flip recipe
 - [Enterprise API server architecture](enterprise-api-architecture.md) — Repository/Service/Controller/Route layers; barrel exports; deleteOtpById barrel conflict fix; device platform enum cast; lib/db must be rebuilt before tsc
 - [Renewal payment pattern](renewal-payment-pattern.md) — listing_fee type + "renewal:{dur}" reference avoids DB enum migration; withRetry wraps sendSms/sendWhatsAppMessage (3 attempts, not OTP)
+- [Notification prefs defaults](notif-prefs-defaults.md) — every NotificationPrefs key must be in DEFAULT_NOTIFICATION_PREFS; missing key = undefined = silent no-op
+- [API server import conventions](api-server-import-conventions.md) — folder is middlewares/ (plural); no .js suffix; use @workspace/db alias not relative path

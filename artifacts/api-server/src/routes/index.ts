@@ -17,6 +17,7 @@ import procurationsRouter from "./procurations";
 import bookingsRouter from "./bookings";
 import inspectorRouter from "./inspector";
 import searchAlertsRouter from "./searchAlerts";
+import auctionsRouter from "./auctions";
 
 const router: IRouter = Router();
 
@@ -38,5 +39,6 @@ router.use(procurationsRouter);
 router.use(bookingsRouter);
 router.use(inspectorRouter);
 router.use(searchAlertsRouter);
+router.use(auctionsRouter);
 
 export default router;

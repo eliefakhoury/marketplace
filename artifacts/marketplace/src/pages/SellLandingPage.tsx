@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'wouter';
 import { useGetSiteSetting } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
-import { Shield, Users, Zap, CheckCircle, ChevronRight, ChevronLeft, Check, Tag, Gavel } from 'lucide-react';
+import { Shield, Users, Zap, CheckCircle, ChevronRight, ChevronLeft, Check, Tag, Gavel, Building2 } from 'lucide-react';
 import SeoHead from '@/components/SeoHead';
 
 const BENEFITS = [
@@ -139,9 +139,9 @@ export default function SellLandingPage() {
         </div>
       </div>
 
-      {/* ── Two selling-option cards ──────────────────────────────────── */}
+      {/* ── Three selling-option cards ─────────────────────────────────── */}
       <section className="py-10 px-4 sm:px-6">
-        <div className="max-w-[1320px] mx-auto grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="max-w-[1320px] mx-auto grid grid-cols-1 md:grid-cols-3 gap-4">
 
           {/* Card 1 — Advertise */}
           <div className="rounded-2xl border border-gray-200 bg-white flex flex-col overflow-hidden shadow-sm transition-all duration-300 hover:shadow-xl hover:-translate-y-1 cursor-default">
@@ -196,7 +196,7 @@ export default function SellLandingPage() {
             <div className="p-5 sm:p-10 flex flex-col flex-1 gap-8">
               <div>
                 <div className="w-20 h-20 rounded-xl bg-gray-100 flex items-center justify-center mb-4 mx-auto">
-                  <Gavel className="w-10 h-10 text-blue-400" />
+                  <Building2 className="w-10 h-10 text-blue-400" />
                 </div>
                 <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-3 text-center">Option 2</p>
                 <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground text-center">
@@ -235,6 +235,54 @@ export default function SellLandingPage() {
                   className="flex items-center justify-center gap-1 text-sm text-muted-foreground hover:text-foreground hover:underline font-medium"
                 >
                   En savoir plus sur la vente à un concessionnaire <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 3 — Auction */}
+          <div className="rounded-2xl border border-gray-200 bg-white flex flex-col overflow-hidden shadow-sm transition-all duration-300 hover:shadow-xl hover:-translate-y-1 cursor-default">
+            <div className="p-5 sm:p-10 flex flex-col flex-1 gap-8">
+              <div>
+                <div className="w-20 h-20 rounded-xl bg-amber-50 flex items-center justify-center mb-4 mx-auto">
+                  <Gavel className="w-10 h-10 text-amber-500" />
+                </div>
+                <p className="text-xs font-semibold uppercase tracking-widest text-amber-500 mb-3 text-center">Option 3</p>
+                <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-foreground text-center">
+                  Vendez par enchère
+                </h2>
+                <p className="text-muted-foreground text-sm mt-2 text-center">Laissez les acheteurs enchérir pour le meilleur prix</p>
+              </div>
+
+              <ul className="space-y-3 flex-1">
+                <li className="flex gap-3 items-start">
+                  <span className="mt-0.5 w-5 h-5 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0" aria-hidden="true">
+                    <Check className="w-3 h-3 text-amber-600" />
+                  </span>
+                  <span className="text-sm leading-relaxed text-muted-foreground">Fixez un prix de départ et laissez la concurrence faire monter les offres</span>
+                </li>
+                <li className="flex gap-3 items-start">
+                  <span className="mt-0.5 w-5 h-5 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0" aria-hidden="true">
+                    <Check className="w-3 h-3 text-amber-600" />
+                  </span>
+                  <span className="text-sm leading-relaxed text-muted-foreground">Prix de réserve confidentiel — vendez uniquement si le meilleur prix vous convient</span>
+                </li>
+              </ul>
+
+              <div className="flex flex-col gap-3 pt-2">
+                <Link href="/sell/enchere">
+                  <Button
+                    size="lg"
+                    className="w-full h-12 text-base bg-amber-500 text-white hover:bg-amber-600 border-transparent rounded-xl"
+                  >
+                    Lancer une enchère
+                  </Button>
+                </Link>
+                <Link
+                  href="/encheres"
+                  className="flex items-center justify-center gap-1 text-sm text-amber-600 hover:underline font-medium"
+                >
+                  Voir les enchères en cours <ChevronRight className="w-4 h-4" aria-hidden="true" />
                 </Link>
               </div>
             </div>

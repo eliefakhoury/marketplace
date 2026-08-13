@@ -22,3 +22,4 @@ export * from "./dealerReviews";
 export * from "./dealerCustomPages";
 export * from "./bookings";
 export * from "./searchAlerts";
+export * from "./auctions";

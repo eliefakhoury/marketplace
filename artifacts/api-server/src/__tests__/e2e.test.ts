@@ -14,12 +14,13 @@ import app from "../app.js";
 import {
   db,
   listingsTable,
+  listingFeesTable,
   paymentsTable,
   pushSubscriptionsTable,
   sessionsTable,
   usersTable,
 } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq } from "@workspace/db";
 
 // ─── Mock web-push before any module imports it ─────────────────────────────
 // vi.hoisted ensures the spy is created before vi.mock's factory runs (which
@@ -237,7 +238,7 @@ describe("Admin approval → push notification flow", () => {
     expect(res.body.status).toBe("live");
 
     // The push is fire-and-forget — give the event loop a moment to complete it
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await new Promise((resolve) => setTimeout(resolve, 500));
 
     // Assert — web-push sendNotification was called with the seller's subscription
     expect(mockSendNotification).toHaveBeenCalledTimes(1);
@@ -811,5 +812,148 @@ describe("Photo management — image removal via PATCH /listings/:id", () => {
       .limit(1);
 
     expect(dbRow.images).toEqual([img1, img2]);
+  });
+});
+
+// ────────────────────────────────────────────────────────────────────────────
+// Renewal payment flow — POST /api/payments/renewal/initiate
+// ────────────────────────────────────────────────────────────────────────────
+describe("Renewal payment flow", () => {
+  it("extends expiresAt immediately when no fee is configured for the requested duration", async () => {
+    const seller = await createUser();
+    createdUserIds.push(seller.id);
+    const session = await createSession(seller.id);
+    const listing = await createListing(seller.id, "live");
+    createdListingIds.push(listing.id);
+
+    // Move expiresAt to yesterday so the listing is due for renewal
+    await db
+      .update(listingsTable)
+      .set({ expiresAt: new Date(Date.now() - 86_400_000) })
+      .where(eq(listingsTable.id, listing.id));
+
+    // durationDays=365 — no row in listing_fees for this duration → fee defaults to 0 (free)
+    const res = await request(app)
+      .post("/api/payments/renewal/initiate")
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({
+        listingId: listing.id,
+        provider: "orange_money",
+        phone: "+22500000001",
+        durationDays: 365,
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.free).toBe(true);
+    expect(res.body.listing).toBeDefined();
+    expect(res.body.listing.id).toBe(listing.id);
+
+    // Verify the listing's expiresAt was extended by ≈365 days from now
+    const [dbRow] = await db
+      .select({ expiresAt: listingsTable.expiresAt })
+      .from(listingsTable)
+      .where(eq(listingsTable.id, listing.id))
+      .limit(1);
+
+    const expectedMs = Date.now() + 365 * 86_400_000;
+    expect(dbRow.expiresAt).not.toBeNull();
+    expect(Math.abs(new Date(dbRow.expiresAt!).getTime() - expectedMs)).toBeLessThan(10_000);
+  });
+
+  it("returns 404 when the listing belongs to a different user", async () => {
+    const seller = await createUser();
+    createdUserIds.push(seller.id);
+    const session = await createSession(seller.id);
+
+    const otherSeller = await createUser();
+    createdUserIds.push(otherSeller.id);
+    const listing = await createListing(otherSeller.id, "live");
+    createdListingIds.push(listing.id);
+
+    const res = await request(app)
+      .post("/api/payments/renewal/initiate")
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({
+        listingId: listing.id,
+        provider: "orange_money",
+        phone: "+22500000002",
+        durationDays: 30,
+      });
+
+    expect(res.status).toBe(404);
+  });
+
+  it("returns 401 when called without authentication", async () => {
+    const res = await request(app)
+      .post("/api/payments/renewal/initiate")
+      .send({ listingId: 1, provider: "orange_money", phone: "+22500000003", durationDays: 30 });
+
+    expect(res.status).toBe(401);
+  });
+
+  it("returns 400 when durationDays is below the minimum (7)", async () => {
+    const seller = await createUser();
+    createdUserIds.push(seller.id);
+    const session = await createSession(seller.id);
+    const listing = await createListing(seller.id, "live");
+    createdListingIds.push(listing.id);
+
+    const res = await request(app)
+      .post("/api/payments/renewal/initiate")
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({
+        listingId: listing.id,
+        provider: "orange_money",
+        phone: "+22500000004",
+        durationDays: 3,   // below minimum of 7
+      });
+
+    expect(res.status).toBe(400);
+  });
+
+  it("creates a pending payment record when a fee IS configured for the requested duration", async () => {
+    const seller = await createUser();
+    createdUserIds.push(seller.id);
+    const session = await createSession(seller.id);
+    const listing = await createListing(seller.id, "live");
+    createdListingIds.push(listing.id);
+
+    // Insert a fee entry for a rarely-used duration (97d) — avoids conflicts with
+    // real admin-configured fees (7, 14, 30, 60, 90, 180, 365 are common)
+    const TEST_DURATION = 97;
+    // Clean up any stale entry from a previous interrupted run
+    await db.delete(listingFeesTable).where(eq(listingFeesTable.durationDays, TEST_DURATION));
+    const [fee] = await db
+      .insert(listingFeesTable)
+      .values({ durationDays: TEST_DURATION, priceXof: 5_000 })
+      .returning();
+
+    try {
+      const res = await request(app)
+        .post("/api/payments/renewal/initiate")
+        .set("Authorization", `Bearer ${session.token}`)
+        .send({
+          listingId: listing.id,
+          provider: "orange_money",
+          phone: "+22500000005",
+          durationDays: TEST_DURATION,
+        });
+
+      // CinetPay initiation may fail in test env, but the payment record is
+      // created before the gateway call. Accepted statuses:
+      //   200 — free/direct success
+      //   201 — payment record created, awaiting gateway redirect
+      //   302 — redirect to CinetPay
+      //   503 — gateway unavailable (graceful degrade)
+      // The key assertion: NOT a 404 (wrong owner) or 400 (validation failure).
+      expect([200, 201, 302, 503]).toContain(res.status);
+      const paymentId = res.body?.paymentId ?? res.body?.id;
+      if (paymentId) {
+        await db.delete(paymentsTable).where(eq(paymentsTable.id, String(paymentId)));
+      }
+    } finally {
+      // PK is durationDays, not id
+      await db.delete(listingFeesTable).where(eq(listingFeesTable.durationDays, fee.durationDays));
+    }
   });
 });

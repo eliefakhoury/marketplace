@@ -36,6 +36,9 @@ import AdminPage from '@/pages/AdminPage';
 import InspectorPortalPage from '@/pages/InspectorPortalPage';
 import UserProfilePage from '@/pages/UserProfilePage';
 import NotFound from '@/pages/not-found';
+import AuctionSellPage from '@/pages/AuctionSellPage';
+import AuctionDetailPage from '@/pages/AuctionDetailPage';
+import AuctionBrowsePage from '@/pages/AuctionBrowsePage';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30000, retry: 1 } },
@@ -70,6 +73,9 @@ function MarketplaceRouter() {
       <Route path="/sell/concessionnaire" component={() => <ProtectedRoute><SellToDealerPage /></ProtectedRoute>} />
       <Route path="/sell/modifier/:id" component={() => <ProtectedRoute><EditListingPage /></ProtectedRoute>} />
       <Route path="/sell/boost/:id" component={() => <ProtectedRoute><BoostPage /></ProtectedRoute>} />
+      <Route path="/sell/enchere" component={() => <ProtectedRoute><AuctionSellPage /></ProtectedRoute>} />
+      <Route path="/encheres" component={AuctionBrowsePage} />
+      <Route path="/encheres/:id" component={AuctionDetailPage} />
       <Route path="/profile/:userId" component={UserProfilePage} />
       <Route path="/admin" component={() => <ProtectedRoute requireAdmin><AdminPage /></ProtectedRoute>} />
       <Route path="/inspector" component={() => <ProtectedRoute requireAdmin><InspectorPortalPage /></ProtectedRoute>} />

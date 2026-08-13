@@ -16,13 +16,14 @@ export interface NotificationPrefs {
 }
 
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
-  listing_expiry: true,
-  boost_expiry:   true,
-  messages:       true,
-  offers:         true,
-  availability:   true,
-  price_drop:     true,
-  search_alerts:  true,
+  listing_expiry:   true,
+  boost_expiry:     true,
+  messages:         true,
+  offers:           true,
+  availability:     true,
+  price_drop:       true,
+  listing_approved: true,
+  search_alerts:    true,
 };
 
 /** Parse the raw JSON string stored in users.notification_prefs. */
