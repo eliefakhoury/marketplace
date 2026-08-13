@@ -2547,7 +2547,7 @@ export default function DealerPage() {
                         <div className="space-y-3">
                           {pageItems.map((listing: any) => (
                             <div key={listing.id} className="bg-card border border-border rounded-xl overflow-hidden hover:border-primary/30 transition-colors cursor-pointer flex gap-3 p-3"
-                              onClick={() => { const slug = listing.dealer?.slug ?? listing.dealerId ?? dealerId; setLocation(`/dealers/${slug}/annonces/${listing.id}`); }}>
+                              onClick={() => { const slug = listing.dealer?.slug ?? listing.dealerId ?? dealerId; setLocation(`/dealers/${slug}/annonces/${listing.id}?vitrine`); }}>
                               {listing.images?.[0]
                                 ? <img src={`/api/objects/${listing.images[0]}`} alt={listing.title} className="w-24 h-20 object-cover rounded-lg flex-shrink-0" loading="lazy" />
                                 : <div className="w-24 h-20 rounded-lg bg-muted flex items-center justify-center flex-shrink-0"><Car className="w-8 h-8 text-muted-foreground/40" /></div>

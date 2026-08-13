@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useLocation } from 'wouter';
+import { useQuery } from '@tanstack/react-query';
 import SeoHead from '@/components/SeoHead';
 import {
   useGetListing,
   useIncrementListingView,
   useStartConversation,
   useInitiateCall,
-  useGetDealer,
+  customFetch,
 } from '@workspace/api-client-react';
 import { useAuth } from '@/hooks/useAuth';
 import PriceDisplay from '@/components/PriceDisplay';
@@ -24,9 +25,14 @@ export default function DealerListingDetailPage() {
   const [, setLocation] = useLocation();
   const { user, isAuthenticated } = useAuth();
   const { toast } = useToast();
-  const dealerId = Number(rawDealerId);
 
-  const { data: dealer, isLoading: dealerLoading } = useGetDealer(dealerId);
+  // The dealer segment may be a slug (e.g. "mon-garage") or a numeric id.
+  // GET /api/dealers/:id already accepts both — never cast to Number() here.
+  const { data: dealer, isLoading: dealerLoading } = useQuery({
+    queryKey: ['dealer', rawDealerId],
+    queryFn: () => customFetch<any>(`/api/dealers/${rawDealerId}`),
+    enabled: !!rawDealerId,
+  });
   const { data: listing, isLoading: listingLoading } = useGetListing(Number(listingId));
   const incrementView = useIncrementListingView();
   const startConversation = useStartConversation();
@@ -143,7 +149,7 @@ export default function DealerListingDetailPage() {
         <div className="container mx-auto px-4 h-14 flex items-center gap-3">
           <button
             type="button"
-            onClick={() => setLocation(`/dealers/${dealerId}`)}
+            onClick={() => window.history.back()}
             className="flex items-center gap-2 font-medium text-sm transition-opacity hover:opacity-70 focus:outline-none"
             style={brandPrimary ? { color: '#fff' } : undefined}
           >
@@ -332,10 +338,13 @@ export default function DealerListingDetailPage() {
                 </div>
               )}
 
-              {/* Dealer card */}
+              {/* Dealer card — navigates to storefront if opened from there, profile page otherwise */}
               <div
                 className="mt-4 pt-4 border-t flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity"
-                onClick={() => setLocation(`/dealers/${dealerId}`)}
+                onClick={() => {
+                  const fromStorefront = window.location.search.includes('vitrine');
+                  setLocation(fromStorefront ? `/dealers/${rawDealerId}/storefront` : `/dealers/${rawDealerId}`);
+                }}
               >
                 <div className="w-10 h-10 rounded-xl overflow-hidden flex-shrink-0 flex items-center justify-center text-sm font-bold"
                   style={brandPrimary

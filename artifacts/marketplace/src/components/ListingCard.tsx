@@ -100,7 +100,7 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
 
   return (
     <div
-      onClick={() => setLocation(fromDealerId ? `/dealers/${fromDealerSlug ?? fromDealerId}/annonces/${listing.id}` : `/listings/${listing.id}`)}
+      onClick={() => setLocation(fromDealerId ? `/dealers/${fromDealerSlug ?? fromDealerId}/annonces/${listing.id}?vitrine` : `/listings/${listing.id}`)}
       className="group bg-card rounded-xl border border-border overflow-hidden hover:shadow-lg transition-all duration-300 hover:border-accent/50 cursor-pointer flex flex-col h-full"
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-muted">

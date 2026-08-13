@@ -9106,7 +9106,7 @@ export default function DealerDashboardPage() {
                 Messages
               </button>
               <a
-                href={`/dealers/${dealerId}/storefront`}
+                href={`/dealers/${(d as any).slug ?? dealerId}/storefront`}
                 target="_blank"
                 rel="noreferrer"
                 className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs text-white/40 hover:text-white/70 hover:bg-white/5 transition-colors"

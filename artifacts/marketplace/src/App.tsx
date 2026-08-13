@@ -100,12 +100,15 @@ function MarketplaceShell() {
 // ── Storefront shell — no AutoMoto navbar or footer ─────────────────────────
 // This is the dealer's own branded page, designed for their own domain.
 // Header and footer will be custom-designed per dealer.
+// The listing-detail route is also included so buyers can browse listings
+// without leaving the dealer's branded experience (no AutoMoto nav).
 function StorefrontShell() {
   return (
     <>
       <ScrollToTop />
       <Switch>
         <Route path="/dealers/:id/storefront" component={DealerPage} />
+        <Route path="/dealers/:dealerId/annonces/:listingId" component={DealerListingDetailPage} />
       </Switch>
       <Toaster />
     </>
@@ -113,9 +116,15 @@ function StorefrontShell() {
 }
 
 // ── Root — decides which shell to use based on the path ────────────────────
+// Storefront shell is used for:
+//   • /dealers/:id/storefront          — the dealer's branded page
+//   • /dealers/:id/annonces/:listingId?vitrine — listing detail reached from storefront
 function RootRouter() {
   const [location] = useLocation();
-  const isStorefront = /^\/dealers\/[^/]+\/storefront(\/|$)/.test(location);
+  const isStorefrontPath = /^\/dealers\/[^/]+\/storefront(\/|$)/.test(location);
+  const isStorefrontListing = /^\/dealers\/[^/]+\/annonces\//.test(location)
+    && (typeof window !== 'undefined' ? window.location.search.includes('vitrine') : location.includes('vitrine'));
+  const isStorefront = isStorefrontPath || isStorefrontListing;
   return isStorefront ? <StorefrontShell /> : <MarketplaceShell />;
 }
 
