@@ -670,6 +670,24 @@ export default function SellPage() {
     }
   }, [images, draftKey]);
 
+  // Task #47 / #48 — Warn seller before they lose uploaded photos if they
+  // navigate away mid-form.  We only block if at least one photo has been
+  // successfully uploaded (i.e. it already lives on our storage backend and
+  // would become an orphan), not merely selected.  Once the listing is
+  // submitted successfully the guard is cleared via the `submitted` flag.
+  const [submitted, setSubmitted] = useState(false);
+  useEffect(() => {
+    const hasDoneImages = images.some(m => m.status === 'done');
+    if (!hasDoneImages || submitted) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      // Modern browsers require returnValue to be set to show the dialog.
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [images, submitted]);
+
   const restoreDraft = () => {
     if (!draftKey) return;
     try {
@@ -1102,7 +1120,10 @@ export default function SellPage() {
         setSubmitting(false);
       };
 
-      // Draft successfully submitted — clear local photo draft
+      // Draft successfully submitted — clear local photo draft and lift the
+      // beforeunload guard so the browser doesn't prompt the seller as they
+      // are redirected to the payment page.
+      setSubmitted(true);
       clearDraft();
 
       if (wantsManagedService) {

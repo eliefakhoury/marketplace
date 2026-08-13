@@ -30,7 +30,7 @@ import {
 } from 'lucide-react';
 
 type ReportStatus = 'pending' | 'reviewed' | 'dismissed';
-type AdminTab = 'stats' | 'listings' | 'boosts' | 'reports' | 'appearance' | 'dealers' | 'services' | 'conciergerie' | 'users' | 'verification' | 'reviews' | 'payments' | 'broadcast';
+type AdminTab = 'stats' | 'listings' | 'boosts' | 'reports' | 'appearance' | 'dealers' | 'services' | 'conciergerie' | 'users' | 'verification' | 'reviews' | 'payments' | 'broadcast' | 'devtools';
 
 const PROVIDER_LABELS: Record<string, string> = {
   wave:         'Wave',
@@ -2753,6 +2753,16 @@ export default function AdminPage() {
         >
           <Send className="w-4 h-4" />Broadcast
         </button>
+        <button
+          onClick={() => setTab('devtools')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
+            tab === 'devtools'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Wrench className="w-4 h-4" />Dev Tools
+        </button>
       </div>
 
       {tab === 'stats'        && <StatsPanel />}
@@ -2768,6 +2778,7 @@ export default function AdminPage() {
       {tab === 'reviews'      && <DealerReviewsPanel />}
       {tab === 'payments'     && <AdminPaymentsPanel />}
       {tab === 'broadcast'    && <BroadcastPanel />}
+      {tab === 'devtools'     && <DevToolsPanel />}
     </div>
   );
 }
@@ -2981,6 +2992,69 @@ function BroadcastPanel() {
           </Button>
           <p className="text-xs text-muted-foreground">⚠ Action irréversible — tous les utilisateurs seront notifiés.</p>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Dev Tools Panel ───────────────────────────────────────────────────────────
+// Task #43 — Give admins a one-tap button to trigger the availability check in dev.
+// Calls POST /admin/dev/trigger-availability-check which runs one full cycle of
+// the background availability checker immediately, without waiting for the
+// 1-hour scheduler. Useful for verifying push/SMS delivery on real devices.
+function DevToolsPanel() {
+  const { toast } = useToast();
+  const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('automoto_token') ?? '') : '';
+  const [running, setRunning] = useState(false);
+
+  const triggerAvailabilityCheck = async () => {
+    if (!confirm('Lancer une vérification de disponibilité immédiate ?\n\nCela enverra des notifications push/SMS aux vendeurs dont les annonces sont en ligne depuis plus de 7 jours sans confirmation récente.')) return;
+    setRunning(true);
+    try {
+      const res = await fetch('/api/admin/dev/trigger-availability-check', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? 'Erreur');
+      toast({ title: '✓ Vérification de disponibilité lancée', description: data.message });
+    } catch (e: any) {
+      toast({ title: 'Erreur', description: e.message, variant: 'destructive' });
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-xl font-bold mb-1">Outils de développement</h2>
+        <p className="text-sm text-muted-foreground">Actions réservées aux administrateurs pour tester les flux en arrière-plan sans attendre le planificateur automatique.</p>
+      </div>
+
+      <div className="bg-card border border-border rounded-2xl p-6 space-y-4 max-w-lg">
+        <div className="flex items-start gap-4">
+          <div className="w-10 h-10 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center flex-shrink-0">
+            <RefreshCw className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h3 className="font-semibold text-sm">Vérification de disponibilité</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Lance immédiatement un cycle du vérificateur de disponibilité des annonces.
+              En production, ce job tourne toutes les heures et envoie un push + WhatsApp
+              aux vendeurs dont l'annonce est en ligne depuis plus de 7 jours sans confirmation.
+            </p>
+          </div>
+        </div>
+        <button
+          onClick={triggerAvailabilityCheck}
+          disabled={running}
+          className="w-full flex items-center justify-center gap-2 h-10 rounded-lg bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white text-sm font-medium transition-colors"
+        >
+          {running ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+          {running ? 'Vérification en cours…' : 'Lancer la vérification maintenant'}
+        </button>
+        <p className="text-xs text-muted-foreground/70">⚠ N'envoie des notifications qu'aux annonces éligibles (en ligne depuis &gt; 7 jours, pas déjà vérifiées dans les 7 derniers jours).</p>
       </div>
     </div>
   );

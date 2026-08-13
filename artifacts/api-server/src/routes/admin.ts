@@ -14,6 +14,7 @@ import { sendWebPushToUser } from "../lib/webPush";
 import { sendSms } from "../lib/twilio";
 import { createNotification } from "../lib/notifications";
 import { parseNotifPrefs } from "../lib/notificationPrefs";
+import { runAvailabilityCheck } from "../lib/listingAvailabilityChecker";
 
 const VALID_DURATIONS = [7, 15, 30, 45, 60, 90] as const;
 
@@ -1026,6 +1027,20 @@ router.put("/admin/settings/:key", requireAdmin, async (req, res): Promise<void>
     .onConflictDoUpdate({ target: siteSettingsTable.key, set: { value, updatedAt: new Date() } })
     .returning();
   res.json({ key: row.key, value: row.value, updatedAt: row.updatedAt });
+});
+
+// POST /admin/dev/trigger-availability-check
+// Dev/admin-only: immediately run one availability-check cycle without waiting
+// for the 1-hour scheduler.  Useful for verifying the notification pipeline on
+// real devices without having to manipulate timestamps in the database.
+router.post("/admin/dev/trigger-availability-check", requireAdmin, async (req, res): Promise<void> => {
+  try {
+    await runAvailabilityCheck();
+    res.json({ ok: true, message: "Availability check cycle completed" });
+  } catch (err) {
+    req.log.error({ err }, "Manual availability check failed");
+    res.status(500).json({ error: "Availability check failed" });
+  }
 });
 
 // POST /admin/broadcast — send a push notification to all users

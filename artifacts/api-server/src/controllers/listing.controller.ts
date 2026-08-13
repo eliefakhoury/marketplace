@@ -282,6 +282,22 @@ export async function handleCreateListing(req: Request, res: Response): Promise<
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
   const { user } = req as AuthenticatedRequest;
+
+  // Task #44 — Prevent silent failures when a seller has no phone number.
+  // A seller without a phone number cannot receive SMS/WhatsApp notifications
+  // (offer alerts, availability checks, boost confirmations, etc.).  Reject
+  // listing creation early with a clear error so the seller is prompted to add
+  // their number before submitting, rather than silently missing every alert.
+  if (!user.phone) {
+    res.status(422).json({
+      error:
+        "Votre numéro de téléphone est requis pour publier une annonce. " +
+        "Ajoutez-le dans votre profil avant de continuer.",
+      code: "PHONE_REQUIRED",
+    });
+    return;
+  }
+
   const listing  = await createNewListing(
     {
       ...parsed.data,
