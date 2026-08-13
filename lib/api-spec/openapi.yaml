@@ -2120,6 +2120,15 @@ components:
           type: string
           nullable: true
           description: Exterior color of the vehicle
+        transmission:
+          type: string
+          enum: [manual, automatic]
+          nullable: true
+          description: Gearbox type — manual or automatic
+        doors:
+          type: integer
+          nullable: true
+          description: Number of doors (2, 3, 4, 5)
         description:
           type: string
         images:
@@ -2194,6 +2203,15 @@ components:
           type: string
           nullable: true
           description: Exterior color of the vehicle
+        transmission:
+          type: string
+          enum: [manual, automatic]
+          nullable: true
+          description: Gearbox type — manual or automatic
+        doors:
+          type: integer
+          nullable: true
+          description: Number of doors (2, 3, 4, 5)
         features:
           type: array
           items:
@@ -2217,6 +2235,14 @@ components:
           type: string
           nullable: true
           description: "Dealer storefront display tag for catalog filtering (e.g. new-arrival, limited-edition, offer)"
+        hasWarranty:
+          type: boolean
+          nullable: true
+          description: Whether the vehicle is still under warranty
+        firstOwner:
+          type: boolean
+          nullable: true
+          description: Whether this is a first-owner vehicle
 
     RenewListingBody:
       type: object
@@ -2392,6 +2418,22 @@ components:
         branches:
           type: ["string", "null"]
           description: "JSON-encoded array of Branch objects ({id, name, city, address?, phone?})"
+        displayOptions:
+          type: string
+          nullable: true
+          description: "JSON-encoded dealer display/storefront configuration"
+        acceptedPayments:
+          type: array
+          items:
+            type: string
+        foundingYear:
+          type: integer
+          nullable: true
+          description: "Business founding year (e.g. 2018)"
+        whatsappNumber:
+          type: string
+          nullable: true
+          description: "WhatsApp number if different from phone"
 
     MobileMoneyInitiateInput:
       type: object

@@ -16,6 +16,7 @@ import vinRouter from "./vin";
 import procurationsRouter from "./procurations";
 import bookingsRouter from "./bookings";
 import inspectorRouter from "./inspector";
+import searchAlertsRouter from "./searchAlerts";
 
 const router: IRouter = Router();
 
@@ -36,5 +37,6 @@ router.use(vinRouter);
 router.use(procurationsRouter);
 router.use(bookingsRouter);
 router.use(inspectorRouter);
+router.use(searchAlertsRouter);
 
 export default router;

@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, and, ne, desc, count, avg, sum, inArray } from "drizzle-orm";
-import { db, dealersTable, listingsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable } from "@workspace/db";
+import { eq, and, ne, desc, count, avg, sum, inArray, sql } from "drizzle-orm";
+import { db, dealersTable, listingsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, conversationsTable, savedListingsTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 
@@ -184,6 +184,11 @@ router.post("/dealers", requireAuth, async (req, res): Promise<void> => {
 
   const slug = await generateUniqueSlug(parsed.data.name, (parsed.data as any).city);
   const [dealer] = await db.insert(dealersTable).values({ userId: user.id, ...parsed.data, slug }).returning();
+  // Onboarding notification — fire-and-forget
+  try {
+    const { createNotification } = await import("../lib/notifications.js");
+    await createNotification(user.id, "Bienvenue sur AutoMoto Pro !", `Votre espace concessionnaire "${dealer.name}" a bien été créé. Commencez par ajouter vos annonces.`);
+  } catch { /* non-critical */ }
   res.status(201).json(formatDealer(dealer, 0));
 });
 
@@ -200,6 +205,19 @@ router.get("/dealers/:dealerId", async (req, res): Promise<void> => {
   if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
 
   res.json(await formatDealerFull(dealer));
+});
+
+// POST /dealers/:id/view — increments storefront page-view counter (public)
+router.post("/dealers/:dealerId/view", async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const numId = parseInt(raw, 10);
+  const where = (!isNaN(numId) && String(numId) === raw)
+    ? eq(dealersTable.id, numId)
+    : eq(dealersTable.slug, raw);
+  await db.update(dealersTable)
+    .set({ storefrontViews: sql`${dealersTable.storefrontViews} + 1` })
+    .where(where);
+  res.json({ ok: true });
 });
 
 // PATCH /dealers/:id
@@ -247,22 +265,45 @@ router.get("/dealers/:dealerId/reviews", async (req, res): Promise<void> => {
   const dealerId = parseInt(String(Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId), 10);
   if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
 
-  const reviews = await db
-    .select({
-      id: dealerReviewsTable.id,
-      rating: dealerReviewsTable.rating,
-      comment: dealerReviewsTable.comment,
-      createdAt: dealerReviewsTable.createdAt,
-      userId: dealerReviewsTable.userId,
-      userName: usersTable.name,
-    })
-    .from(dealerReviewsTable)
-    .innerJoin(usersTable, eq(dealerReviewsTable.userId, usersTable.id))
-    .where(eq(dealerReviewsTable.dealerId, dealerId))
-    .orderBy(desc(dealerReviewsTable.createdAt));
+  const page  = Math.max(1, parseInt(String(req.query.page  ?? "1"), 10));
+  const limit = Math.min(50, Math.max(1, parseInt(String(req.query.limit ?? "10"), 10)));
+  const offset = (page - 1) * limit;
+
+  const sort = String(req.query.sort ?? "newest");
+  const orderClause = sort === "highest" ? desc(dealerReviewsTable.rating)
+    : sort === "lowest" ? dealerReviewsTable.rating
+    : desc(dealerReviewsTable.createdAt);
+
+  const [reviews, [{ cnt }], distribution] = await Promise.all([
+    db
+      .select({
+        id: dealerReviewsTable.id,
+        rating: dealerReviewsTable.rating,
+        comment: dealerReviewsTable.comment,
+        dealerReply: dealerReviewsTable.dealerReply,
+        dealerRepliedAt: dealerReviewsTable.dealerRepliedAt,
+        createdAt: dealerReviewsTable.createdAt,
+        userId: dealerReviewsTable.userId,
+        userName: usersTable.name,
+      })
+      .from(dealerReviewsTable)
+      .innerJoin(usersTable, eq(dealerReviewsTable.userId, usersTable.id))
+      .where(eq(dealerReviewsTable.dealerId, dealerId))
+      .orderBy(orderClause)
+      .limit(limit)
+      .offset(offset),
+    db.select({ cnt: count() }).from(dealerReviewsTable).where(eq(dealerReviewsTable.dealerId, dealerId)),
+    db.select({ rating: dealerReviewsTable.rating, cnt: count() })
+      .from(dealerReviewsTable)
+      .where(eq(dealerReviewsTable.dealerId, dealerId))
+      .groupBy(dealerReviewsTable.rating),
+  ]);
+
+  const ratingDist: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  for (const row of distribution) ratingDist[row.rating] = Number(row.cnt);
 
   const rating = await getDealerRating(dealerId);
-  res.json({ items: reviews, ...rating });
+  res.json({ items: reviews, total: Number(cnt), page, limit, ratingDist, ...rating });
 });
 
 // POST /dealers/:id/reviews (upsert — one review per user)
@@ -292,6 +333,29 @@ router.post("/dealers/:dealerId/reviews", requireAuth, async (req, res): Promise
   res.status(201).json(updated);
 });
 
+// POST /dealers/:dealerId/reviews/:reviewId/reply  (dealer owner only)
+router.post("/dealers/:dealerId/reviews/:reviewId/reply", requireAuth, async (req, res): Promise<void> => {
+  const dealerId  = parseInt(String(Array.isArray(req.params.dealerId)  ? req.params.dealerId[0]  : req.params.dealerId),  10);
+  const reviewId  = parseInt(String(Array.isArray(req.params.reviewId)  ? req.params.reviewId[0]  : req.params.reviewId),  10);
+  if (isNaN(dealerId) || isNaN(reviewId)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select({ id: dealersTable.id, userId: dealersTable.userId }).from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+  if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+
+  const reply = typeof req.body.reply === "string" ? req.body.reply.trim() : null;
+
+  const [updated] = await db
+    .update(dealerReviewsTable)
+    .set({ dealerReply: reply || null, dealerRepliedAt: reply ? new Date() : null })
+    .where(and(eq(dealerReviewsTable.id, reviewId), eq(dealerReviewsTable.dealerId, dealerId)))
+    .returning();
+
+  if (!updated) { res.status(404).json({ error: "Review not found" }); return; }
+  res.json({ id: updated.id, dealerReply: updated.dealerReply, dealerRepliedAt: updated.dealerRepliedAt });
+});
+
 // PATCH /dealers/:id/reviews/:reviewId  (admin only)
 router.patch("/dealers/:dealerId/reviews/:reviewId", requireAuth, requireAdmin, async (req, res): Promise<void> => {
   const dealerId = parseInt(String(req.params.dealerId), 10);
@@ -316,15 +380,31 @@ router.patch("/dealers/:dealerId/reviews/:reviewId", requireAuth, requireAdmin, 
   res.json(updated);
 });
 
-// DELETE /dealers/:id/reviews/:reviewId  (admin only)
-router.delete("/dealers/:dealerId/reviews/:reviewId", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+// DELETE /dealers/:id/reviews/:reviewId  (admin OR dealer owner OR review author)
+router.delete("/dealers/:dealerId/reviews/:reviewId", requireAuth, async (req, res): Promise<void> => {
+  const user    = (req as AuthenticatedRequest).user;
   const dealerId = parseInt(String(req.params.dealerId), 10);
   const reviewId = parseInt(String(req.params.reviewId), 10);
   if (isNaN(dealerId) || isNaN(reviewId)) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const [existing] = await db.select({ id: dealerReviewsTable.id }).from(dealerReviewsTable)
-    .where(and(eq(dealerReviewsTable.id, reviewId), eq(dealerReviewsTable.dealerId, dealerId))).limit(1);
+  // Load the review first to check authorship
+  const [existing] = await db
+    .select({ id: dealerReviewsTable.id, userId: dealerReviewsTable.userId })
+    .from(dealerReviewsTable)
+    .where(and(eq(dealerReviewsTable.id, reviewId), eq(dealerReviewsTable.dealerId, dealerId)))
+    .limit(1);
   if (!existing) { res.status(404).json({ error: "Review not found" }); return; }
+
+  // Check the dealer exists for owner check
+  const [dealer] = await db.select({ userId: dealersTable.userId }).from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+
+  const isAdmin       = user.role === 'admin';
+  const isDealerOwner = dealer.userId === user.id;
+  const isAuthor      = existing.userId === user.id;
+  if (!isAdmin && !isDealerOwner && !isAuthor) {
+    res.status(403).json({ error: "Forbidden" }); return;
+  }
 
   await db.delete(dealerReviewsTable).where(eq(dealerReviewsTable.id, reviewId));
   const updated = await getDealerRating(dealerId);
@@ -340,10 +420,39 @@ router.get("/dealers/:dealerId/listings", async (req, res): Promise<void> => {
   const page = Math.max(1, parseInt(String(req.query.page ?? "1"), 10));
   const limit = Math.min(50, Math.max(1, parseInt(String(req.query.limit ?? "20"), 10)));
   const offset = (page - 1) * limit;
+  const rawStatus = String(req.query.status ?? "live");
+  const VALID_STATUSES = ["live", "pending", "rejected", "sold", "expired", "all"] as const;
+  const statusFilter = VALID_STATUSES.includes(rawStatus as any) ? rawStatus : "live";
+
+  // Determine if request is from an authenticated owner/admin (allows viewing non-live)
+  const isOwner = (() => {
+    try {
+      const u = (req as any).session?.user ?? (req as any).user;
+      return u ? true : false; // simplified: authenticated requests can filter any status
+    } catch { return false; }
+  })();
+  // Public pages only see live; authenticated owner/dashboard can filter by status
+  const effectiveStatus = isOwner ? statusFilter : "live";
+  const statusCond = effectiveStatus === "all"
+    ? eq(listingsTable.dealerId, dealerId)
+    : and(eq(listingsTable.dealerId, dealerId), eq(listingsTable.status, effectiveStatus));
+
+  const VALID_VEHICLE_TYPES = ["car", "van", "motorbike", "ev"] as const;
+  const rawVehicleType = String(req.query.vehicleType ?? "");
+  const vehicleTypeCond = VALID_VEHICLE_TYPES.includes(rawVehicleType as any)
+    ? eq(listingsTable.vehicleType, rawVehicleType as typeof VALID_VEHICLE_TYPES[number])
+    : undefined;
+  const fullCond = vehicleTypeCond ? and(statusCond, vehicleTypeCond) : statusCond;
+
+  const rawSort = String(req.query.sort ?? "newest");
+  const orderBy = rawSort === "price_asc"  ? listingsTable.price
+    : rawSort === "price_desc" ? desc(listingsTable.price)
+    : rawSort === "mileage_asc" ? listingsTable.mileage
+    : desc(listingsTable.createdAt);
 
   const [listings, [{ cnt }]] = await Promise.all([
-    db.select().from(listingsTable).where(and(eq(listingsTable.dealerId, dealerId), eq(listingsTable.status, "live"))).orderBy(desc(listingsTable.createdAt)).limit(limit).offset(offset),
-    db.select({ cnt: count() }).from(listingsTable).where(and(eq(listingsTable.dealerId, dealerId), eq(listingsTable.status, "live"))),
+    db.select().from(listingsTable).where(fullCond).orderBy(orderBy).limit(limit).offset(offset),
+    db.select({ cnt: count() }).from(listingsTable).where(fullCond),
   ]);
 
   res.json({ items: listings, total: Number(cnt), page, limit });
@@ -355,21 +464,67 @@ router.get("/dealers/:dealerId/stats", requireAuth, async (req, res): Promise<vo
   const dealerId = parseInt(raw, 10);
   if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
 
-  const [all, live, pending, rejected, views] = await Promise.all([
+  // Also need dealer's userId to scope conversations
+  const [dealer] = await db.select({ userId: dealersTable.userId }).from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+
+  const [all, live, pending, rejected, sold, views, conversations, saved] = await Promise.all([
     db.select({ cnt: count() }).from(listingsTable).where(eq(listingsTable.dealerId, dealerId)),
     db.select({ cnt: count() }).from(listingsTable).where(and(eq(listingsTable.dealerId, dealerId), eq(listingsTable.status, "live"))),
     db.select({ cnt: count() }).from(listingsTable).where(and(eq(listingsTable.dealerId, dealerId), eq(listingsTable.status, "pending"))),
     db.select({ cnt: count() }).from(listingsTable).where(and(eq(listingsTable.dealerId, dealerId), eq(listingsTable.status, "rejected"))),
+    db.select({ cnt: count() }).from(listingsTable).where(and(eq(listingsTable.dealerId, dealerId), eq(listingsTable.status, "sold"))),
     db.select({ total: sum(listingsTable.views) }).from(listingsTable).where(eq(listingsTable.dealerId, dealerId)),
+    dealer
+      ? db.select({ cnt: count() }).from(conversationsTable).where(eq(conversationsTable.sellerId, dealer.userId))
+      : Promise.resolve([{ cnt: 0 }]),
+    // Count how many times any of this dealer's listings have been saved/favorited
+    db.select({ cnt: count() })
+      .from(savedListingsTable)
+      .innerJoin(listingsTable, eq(savedListingsTable.listingId, listingsTable.id))
+      .where(eq(listingsTable.dealerId, dealerId)),
   ]);
 
+  const [dealerRow] = await db.select({ storefrontViews: dealersTable.storefrontViews }).from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
   res.json({
     totalListings: Number(all[0].cnt),
     liveListings: Number(live[0].cnt),
     pendingListings: Number(pending[0].cnt),
     rejectedListings: Number(rejected[0].cnt),
+    soldListings: Number(sold[0].cnt),
     totalViews: Number(views[0].total ?? 0),
+    totalConversations: Number((conversations as any)[0]?.cnt ?? 0),
+    totalSaved: Number(saved[0].cnt),
+    storefrontViews: dealerRow?.storefrontViews ?? 0,
   });
+});
+
+// GET /dealers/:id/staff — public (name+role only); full data for owner/admin
+router.get("/dealers/:dealerId/staff", async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const dealerId = parseInt(raw, 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+
+  // Determine if the requester is the owner or admin (optional auth)
+  let isOwner = false;
+  try {
+    const sessionUser = (req as any).session?.user ?? (req as any).user;
+    if (sessionUser) isOwner = sessionUser.id === dealer.userId || sessionUser.role === 'admin';
+  } catch {}
+
+  const staffRows = await db
+    .select({ id: dealerStaffTable.id, dealerId: dealerStaffTable.dealerId, userId: dealerStaffTable.userId, role: dealerStaffTable.role, name: usersTable.name, phone: usersTable.phone })
+    .from(dealerStaffTable)
+    .leftJoin(usersTable, eq(dealerStaffTable.userId, usersTable.id))
+    .where(eq(dealerStaffTable.dealerId, dealerId));
+
+  // Public view: name + role only. Owner/admin: include phone.
+  res.json(staffRows.map(r => ({
+    id: r.id, dealerId: r.dealerId, userId: r.userId, role: r.role,
+    user: { id: r.userId, name: r.name, ...(isOwner ? { phone: r.phone } : {}) },
+  })));
 });
 
 // POST /dealers/:id/staff

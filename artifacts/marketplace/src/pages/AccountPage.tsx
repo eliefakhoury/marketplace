@@ -6,7 +6,7 @@ import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import React, { useState, useRef, useCallback, useEffect, useImperativeHandle } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, useGetConversations, useGetMyDealer, RenewListingBodyDurationDays, customFetch } from '@workspace/api-client-react';
+import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, useGetConversations, useGetMyDealer, useGetMyPayments, RenewListingBodyDurationDays, customFetch } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -21,13 +21,98 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   User, Heart, Settings, Plus, Trash2, Edit3, Eye, CalendarCheck,
-  Clock, CheckCircle, XCircle, Building2, ChevronLeft, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle,
+  Clock, CheckCircle, CheckCircle2, XCircle, Building2, ChevronLeft, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle,
   Zap, Star, TrendingUp, Tag, Pencil, Info, Loader2, ImagePlus, X, AlertCircle, GripVertical, Camera,
   ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare, FileText, Shield, ShieldCheck, ScanFace, CreditCard, Upload,
-  Newspaper, BookOpen, LayoutDashboard,
+  Newspaper, BookOpen, LayoutDashboard, Bell,
 } from 'lucide-react';
 
-type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous';
+type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes';
+
+// ── MesPaiements ─────────────────────────────────────────────────────────────
+function MesPaiements() {
+  const { data: payments, isLoading, isError } = useGetMyPayments();
+  const TYPE_LABELS: Record<string, string> = {
+    listing_fee:      'Publication d\'annonce',
+    sponsored_banner: 'Boost · À la une',
+    top_category:     'Boost · Top catégorie',
+    both_boosts:      'Boost · À la une + Top catégorie',
+    inspection_fee:   'Contrôle mécanique',
+    premium:          'Premium',
+    conciergerie:     'Service conciergerie',
+    concierge_fee:    'Service conciergerie',
+    delivery_fee:     'Livraison',
+    transfer_fee:     'Transfert de propriété',
+    renewal:          'Renouvellement d\'annonce',
+  };
+  const STATUS_CFG: Record<string, { label: string; cls: string }> = {
+    completed: { label: 'Réussi',    cls: 'bg-green-100 text-green-700' },
+    pending:   { label: 'En cours',  cls: 'bg-amber-100 text-amber-700' },
+    failed:    { label: 'Échoué',    cls: 'bg-red-100 text-red-700'     },
+    cancelled: { label: 'Annulé',    cls: 'bg-slate-100 text-slate-600' },
+  };
+
+  if (isLoading) return (
+    <div className="flex justify-center py-16">
+      <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+  if (isError) return (
+    <div className="py-12 text-center text-destructive">Impossible de charger l'historique.</div>
+  );
+  if (!payments || payments.length === 0) return (
+    <div className="py-16 text-center space-y-3">
+      <CreditCard className="w-10 h-10 text-muted-foreground mx-auto" />
+      <p className="font-semibold">Aucun paiement pour l'instant</p>
+      <p className="text-sm text-muted-foreground">Vos paiements apparaîtront ici après votre première publication d'annonce.</p>
+    </div>
+  );
+
+  const totalSpent = payments
+    .filter((p: any) => p.status === 'completed')
+    .reduce((acc: number, p: any) => acc + (p.amount ?? 0), 0);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-base font-semibold">Historique des paiements</h2>
+        {totalSpent > 0 && (
+          <div className="text-right">
+            <p className="text-xs text-muted-foreground">Total dépensé</p>
+            <p className="text-sm font-bold">{new Intl.NumberFormat('fr-FR').format(totalSpent)}&nbsp;FCFA</p>
+          </div>
+        )}
+      </div>
+      <div className="divide-y divide-border">
+        {payments.map(p => {
+          const cfg = STATUS_CFG[p.status] ?? { label: p.status, cls: 'bg-muted text-muted-foreground' };
+          return (
+            <div key={p.id} className="flex items-start sm:items-center gap-4 py-4 flex-col sm:flex-row">
+              <div className="w-9 h-9 rounded-xl bg-accent/10 text-accent flex items-center justify-center flex-shrink-0">
+                <CreditCard className="w-4 h-4" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-medium text-sm leading-tight">{TYPE_LABELS[p.type] ?? p.type}</p>
+                {p.listingId && (
+                  <p className="text-xs text-muted-foreground mt-0.5">Annonce #{p.listingId}</p>
+                )}
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {new Date(p.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                </p>
+              </div>
+              <div className="flex items-center gap-3 self-start sm:self-auto">
+                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${cfg.cls}`}>{cfg.label}</span>
+                <span className="text-sm font-bold tabular-nums">
+                  {new Intl.NumberFormat('fr-FR').format(p.amount)}&nbsp;FCFA
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 // ── DealerOffersPanel — shown under listings with dealer broadcast ────────────
 function DealerOffersPanel({ listingId }: { listingId: number }) {
@@ -569,7 +654,9 @@ function OfferModal({ listing, onClose, onSaved }: { listing: any; onClose: () =
 
 
 function MesAnnonces() {
+  const { user } = useAuth();
   const [statusFilter, setStatusFilter] = useState<string>('live');
+  const [searchQuery, setSearchQuery] = useState('');
   const { data, isLoading, refetch } = useGetMyListings(
     { status: statusFilter as any, limit: 50 },
     { query: { refetchInterval: (query) => {
@@ -620,8 +707,25 @@ function MesAnnonces() {
     { key: 'sold',     label: 'Vendues' },
   ];
 
+  const filteredItems = (data?.items ?? []).filter((l: any) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (l.title ?? '').toLowerCase().includes(q) || (l.make ?? '').toLowerCase().includes(q) || (l.model ?? '').toLowerCase().includes(q);
+  });
+
   return (
     <div>
+      {/* Search bar */}
+      <div className="relative mb-4">
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={e => setSearchQuery(e.target.value)}
+          placeholder="Rechercher par titre, marque, modèle…"
+          className="w-full px-4 py-2.5 pl-10 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
+        />
+        <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      </div>
       <div className="flex items-center justify-between mb-6">
         <div className="flex gap-2 flex-wrap">
           {filters.map(f => (
@@ -638,7 +742,7 @@ function MesAnnonces() {
             </button>
           ))}
         </div>
-        <Button size="sm" className="bg-accent text-accent-foreground hover:bg-accent/90 border-transparent hidden sm:flex" onClick={() => setLocation('/sell')}>
+        <Button size="sm" className="bg-accent text-accent-foreground hover:bg-accent/90 border-transparent hidden sm:flex" onClick={() => { if (!user?.phone) { toast({ title: 'Numéro requis', description: 'Ajoutez un numéro de téléphone avant de déposer une annonce.', variant: 'destructive' }); setLocation('/account?tab=parametres'); return; } setLocation('/sell'); }}>
           <Plus className="w-4 h-4 mr-1.5" />Nouvelle annonce
         </Button>
       </div>
@@ -657,9 +761,11 @@ function MesAnnonces() {
             Déposer ma première annonce
           </Button>
         </div>
+      ) : filteredItems.length === 0 ? (
+        <div className="text-center py-12 text-muted-foreground text-sm">Aucune annonce correspondante.</div>
       ) : (
         <div className="space-y-3">
-          {data.items.map((listing: any) => (
+          {filteredItems.map((listing: any) => (
             <div key={listing.id} className="bg-card border border-border rounded-xl overflow-hidden hover:border-primary/30 transition-colors">
               <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 p-4">
               <img
@@ -733,7 +839,11 @@ function MesAnnonces() {
                         <Zap className="w-3 h-3" />Booster
                       </Button>
                     )}
-
+                    <Button size="sm" variant="outline"
+                      className="h-9 text-sm px-5 gap-1.5 border-muted-foreground/30 text-muted-foreground hover:text-foreground"
+                      onClick={() => handleMarkSold(listing.id, listing.title)}>
+                      <CheckCircle2 className="w-3 h-3" />Vendu
+                    </Button>
                   </>
                 )}
                 {/* Modifier button — available for live, pending, and rejected listings */}
@@ -764,6 +874,17 @@ function MesAnnonces() {
                     <Trash2 className="w-3 h-3" />Supprimer
                   </Button>
                 )}
+                <Button size="sm" variant="outline"
+                  className="h-9 text-sm px-5 gap-1.5"
+                  onClick={async () => {
+                    if (!confirm('Dupliquer cette annonce ? Une copie sera créée en attente de validation.')) return;
+                    try {
+                      const dup: any = await customFetch(`/api/listings/${listing.id}/duplicate`, { method: 'POST' });
+                      setLocation(`/sell/modifier/${dup.id}`);
+                    } catch { alert('Erreur lors de la duplication.'); }
+                  }}>
+                  Dupliquer
+                </Button>
               </div>
               </div>
             </div>
@@ -773,7 +894,7 @@ function MesAnnonces() {
 
       {/* Mobile CTA */}
       <div className="sm:hidden mt-6">
-        <Button className="w-full bg-accent text-accent-foreground hover:bg-accent/90 border-transparent" onClick={() => setLocation('/sell')}>
+        <Button className="w-full bg-accent text-accent-foreground hover:bg-accent/90 border-transparent" onClick={() => { if (!user?.phone) { toast({ title: 'Numéro requis', description: 'Ajoutez un numéro de téléphone avant de déposer une annonce.', variant: 'destructive' }); setLocation('/account?tab=parametres'); return; } setLocation('/sell'); }}>
           <Plus className="w-4 h-4 mr-2" />Nouvelle annonce
         </Button>
       </div>
@@ -1063,13 +1184,23 @@ function MessagesTab({ conversations }: { conversations: any[] }) {
         return (
           <button key={conv.id} type="button"
             onClick={() => setLocation('/messages')}
-            className={`w-full flex items-center gap-4 px-5 py-4 text-left hover:bg-muted/50 transition-colors ${i > 0 ? 'border-t border-border' : ''}`}>
-            {/* Avatar */}
-            <div className={`w-11 h-11 rounded-full flex-shrink-0 flex items-center justify-center text-sm font-bold overflow-hidden ${hasUnread ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
-              {conv.otherUser?.avatarUrl
-                ? <img src={conv.otherUser.avatarUrl} alt="" className="w-full h-full object-cover" />
-                : initials}
-            </div>
+            className={`w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/50 transition-colors ${i > 0 ? 'border-t border-border' : ''}`}>
+            {/* Listing thumbnail */}
+            {conv.listing?.images?.[0] && (
+              <img
+                src={conv.listing.images[0]}
+                alt={conv.listing.title ?? ''}
+                className="w-12 h-9 rounded-lg object-cover flex-shrink-0 border border-border"
+              />
+            )}
+            {/* Avatar (fallback when no image) */}
+            {!conv.listing?.images?.[0] && (
+              <div className={`w-11 h-11 rounded-full flex-shrink-0 flex items-center justify-center text-sm font-bold overflow-hidden ${hasUnread ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
+                {conv.otherUser?.avatarUrl
+                  ? <img src={conv.otherUser.avatarUrl} alt="" className="w-full h-full object-cover" />
+                  : initials}
+              </div>
+            )}
             {/* Content */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
@@ -1078,7 +1209,10 @@ function MessagesTab({ conversations }: { conversations: any[] }) {
                   <span className="text-xs text-muted-foreground flex-shrink-0">{formatTime(conv.lastMessage.createdAt)}</span>
                 )}
               </div>
-              <p className={`text-xs truncate mt-0.5 ${hasUnread ? 'text-foreground font-medium' : 'text-muted-foreground'}`}>
+              {conv.listing?.title && (
+                <p className="text-xs text-muted-foreground truncate">{conv.listing.title}</p>
+              )}
+              <p className={`text-xs truncate ${hasUnread ? 'text-foreground font-medium' : 'text-muted-foreground'}`}>
                 {conv.lastMessage?.body ?? 'Démarrez la conversation…'}
               </p>
             </div>
@@ -2471,7 +2605,7 @@ function Parametres() {
         )}
       </div>
 
-      <div className="border-t pt-6">
+      <div className="border-t pt-6 flex items-center justify-between">
         <button
           onClick={handleLogout}
           className="flex items-center gap-2 text-destructive hover:text-destructive/80 transition-colors text-sm font-medium"
@@ -2479,7 +2613,48 @@ function Parametres() {
           <LogOut className="w-4 h-4" />
           Se déconnecter
         </button>
+        <DeleteAccountButton />
       </div>
+    </div>
+  );
+}
+
+function DeleteAccountButton() {
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDelete = async () => {
+    if (!confirming) { setConfirming(true); return; }
+    setDeleting(true);
+    try {
+      await customFetch('/api/users/me', { method: 'DELETE' });
+      toast({ title: 'Compte supprimé', description: 'Votre compte a été définitivement supprimé.' });
+      // Force logout by reloading
+      setTimeout(() => { window.location.href = '/'; }, 1500);
+    } catch (e: any) {
+      toast({ title: 'Erreur', description: e?.data?.error ?? 'Impossible de supprimer le compte.', variant: 'destructive' });
+      setDeleting(false);
+      setConfirming(false);
+    }
+  };
+
+  if (!confirming) {
+    return (
+      <button onClick={handleDelete} className="text-xs text-muted-foreground hover:text-destructive transition-colors">
+        Supprimer mon compte
+      </button>
+    );
+  }
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-xs text-destructive font-medium">Confirmer ?</span>
+      <button onClick={handleDelete} disabled={deleting}
+        className="text-xs px-2 py-1 rounded-lg bg-destructive text-white hover:bg-destructive/90 disabled:opacity-50 transition-colors">
+        {deleting ? '…' : 'Oui, supprimer'}
+      </button>
+      <button onClick={() => setConfirming(false)} className="text-xs text-muted-foreground hover:text-foreground transition-colors">Annuler</button>
     </div>
   );
 }
@@ -2596,6 +2771,239 @@ function MesRendezVous() {
 }
 
 
+// ── MesConciergerie ──────────────────────────────────────────────────────────
+function MesConciergerie() {
+  const [items, setItems] = React.useState<any[] | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [signingId, setSigningId] = React.useState<number | null>(null);
+  const [signName, setSignName] = React.useState('');
+  const [signing, setSigning] = React.useState(false);
+  const { toast } = useToast();
+
+  const token = localStorage.getItem('automoto_token') ?? '';
+
+  React.useEffect(() => {
+    fetch('/api/procurations/my', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.json())
+      .then(d => { setItems(Array.isArray(d) ? d : []); })
+      .catch(() => setItems([]))
+      .finally(() => setLoading(false));
+  }, [token]);
+
+  async function sign(id: number) {
+    if (!signName.trim()) return;
+    setSigning(true);
+    try {
+      const res = await fetch(`/api/procurations/${id}/sign`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ name: signName.trim() }),
+      });
+      if (!res.ok) { const e = await res.json(); throw new Error(e.error ?? 'Erreur'); }
+      setItems(prev => (prev ?? []).map(p => p.id === id ? { ...p, status: 'signed', signedAt: new Date().toISOString(), signedName: signName.trim() } : p));
+      setSigningId(null);
+      setSignName('');
+      toast({ title: '✅ Procuration signée', description: 'Votre accord a été enregistré.' });
+    } catch (e: any) {
+      toast({ title: 'Erreur', description: e.message, variant: 'destructive' });
+    } finally {
+      setSigning(false);
+    }
+  }
+
+  const statusLabel = (s: string) => ({ pending: 'En attente', sent: 'À signer', signed: 'Signé' }[s] ?? s);
+  const statusClass = (s: string) => ({
+    pending: 'bg-yellow-50 text-yellow-700 border-yellow-200',
+    sent:    'bg-blue-50 text-blue-700 border-blue-200',
+    signed:  'bg-green-50 text-green-700 border-green-200',
+  }[s] ?? 'bg-muted text-muted-foreground');
+
+  if (loading) return <div className="py-8 text-center text-sm text-muted-foreground">Chargement…</div>;
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-lg font-bold mb-0.5">Conciergerie AutoMoto</h2>
+        <p className="text-sm text-muted-foreground">Suivez vos demandes de vente confiée. Notre équipe gère la transaction à votre place.</p>
+      </div>
+      {items!.length === 0 ? (
+        <div className="py-10 text-center text-sm text-muted-foreground">
+          <Shield className="w-10 h-10 mx-auto mb-3 text-muted-foreground/40" />
+          <p className="font-medium mb-1">Aucune demande en cours</p>
+          <p>Lorsque vous soumettez une annonce pour la conciergerie, elle apparaîtra ici.</p>
+        </div>
+      ) : (
+        items!.map(p => (
+          <div key={p.id} className="rounded-2xl border border-border bg-card p-5 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="font-semibold text-sm">{p.listing?.title ?? `Annonce #${p.listingId}`}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Créée le {new Date(p.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+              </div>
+              <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${statusClass(p.status)}`}>
+                {statusLabel(p.status)}
+              </span>
+            </div>
+            {p.status === 'sent' && signingId !== p.id && (
+              <button
+                onClick={() => { setSigningId(p.id); setSignName(''); }}
+                className="text-sm px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium"
+              >
+                Signer la procuration
+              </button>
+            )}
+            {p.status === 'sent' && signingId === p.id && (
+              <div className="space-y-2.5 pt-1">
+                <p className="text-xs text-muted-foreground">Saisissez votre nom complet pour confirmer la procuration :</p>
+                <input
+                  autoFocus
+                  type="text"
+                  value={signName}
+                  onChange={e => setSignName(e.target.value)}
+                  placeholder="Votre nom complet"
+                  className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+                />
+                <div className="flex gap-2">
+                  <button disabled={signing || !signName.trim()} onClick={() => sign(p.id)}
+                    className="text-sm px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors font-medium">
+                    {signing ? 'Envoi…' : 'Confirmer'}
+                  </button>
+                  <button onClick={() => setSigningId(null)}
+                    className="text-sm px-4 py-2 rounded-lg border border-border text-muted-foreground hover:bg-muted transition-colors">
+                    Annuler
+                  </button>
+                </div>
+              </div>
+            )}
+            {p.status === 'signed' && (
+              <p className="text-xs text-green-700">
+                <CheckCircle className="w-3.5 h-3.5 inline mr-1" />
+                Signé le {new Date(p.signedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} par <span className="font-medium">{p.signedName}</span>
+              </p>
+            )}
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
+// ── MesAlertes ───────────────────────────────────────────────────────────────
+function MesAlertes() {
+  const { toast } = useToast();
+  const [alerts, setAlerts] = React.useState<any[] | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [deleting, setDeleting] = React.useState<number | null>(null);
+  const token = localStorage.getItem('automoto_token') ?? '';
+
+  React.useEffect(() => {
+    fetch('/api/search-alerts', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.json())
+      .then(d => setAlerts(Array.isArray(d) ? d : []))
+      .catch(() => setAlerts([]))
+      .finally(() => setLoading(false));
+  }, [token]);
+
+  const handleDelete = async (id: number) => {
+    setDeleting(id);
+    try {
+      await fetch(`/api/search-alerts/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+      setAlerts(prev => (prev ?? []).filter(a => a.id !== id));
+      toast({ title: 'Alerte supprimée' });
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    } finally {
+      setDeleting(null);
+    }
+  };
+
+  const buildUrl = (a: any) => {
+    const p = new URLSearchParams();
+    if (a.vehicleType) p.set('vehicleType', a.vehicleType);
+    if (a.make)        p.set('make', a.make);
+    if (a.model)       p.set('model', a.model);
+    if (a.condition)   p.set('condition', a.condition);
+    if (a.fuelType)    p.set('fuelType', a.fuelType);
+    if (a.minPrice)    p.set('minPrice', String(a.minPrice));
+    if (a.maxPrice)    p.set('maxPrice', String(a.maxPrice));
+    if (a.minYear)     p.set('minYear', String(a.minYear));
+    if (a.maxYear)     p.set('maxYear', String(a.maxYear));
+    if (a.location)    p.set('location', a.location);
+    if (a.maxMileage)  p.set('maxMileage', String(a.maxMileage));
+    if (a.q)           p.set('q', a.q);
+    return `/listings?${p.toString()}`;
+  };
+
+  if (loading) return <div className="py-8 text-center"><Loader2 className="w-5 h-5 animate-spin mx-auto text-muted-foreground" /></div>;
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-lg font-bold mb-0.5">Mes alertes de recherche</h2>
+        <p className="text-sm text-muted-foreground">Vous pouvez créer des alertes depuis la page de recherche en cliquant sur <Bell className="w-3.5 h-3.5 inline" /> Créer une alerte.</p>
+      </div>
+      {alerts!.length === 0 ? (
+        <div className="py-12 text-center space-y-3">
+          <Bell className="w-10 h-10 mx-auto text-muted-foreground/40" />
+          <p className="font-semibold text-foreground">Aucune alerte</p>
+          <p className="text-sm text-muted-foreground">Recherchez des véhicules et cliquez sur « Créer une alerte » pour être notifié des nouvelles annonces.</p>
+          <a href="/listings" className="inline-block mt-2 text-sm font-medium text-primary hover:underline">Parcourir les annonces →</a>
+        </div>
+      ) : (
+        alerts!.map(a => (
+          <div key={a.id} className="rounded-2xl border border-border bg-card p-4 flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="font-medium text-sm truncate">{a.label}</p>
+              {/* Criteria chips */}
+              {(() => {
+                const chips: string[] = [];
+                if (a.vehicleType) chips.push({ car: 'Voitures', motorbike: 'Motos', van: 'Vans', ev: 'Électriques' }[a.vehicleType as string] ?? a.vehicleType);
+                if (a.make) chips.push(a.make);
+                if (a.model) chips.push(a.model);
+                if (a.condition) chips.push(a.condition === 'new' ? 'Neuf' : 'Occasion');
+                if (a.fuelType) chips.push(a.fuelType);
+                if (a.location) chips.push(a.location);
+                if (a.maxPrice) chips.push(`≤ ${Number(a.maxPrice).toLocaleString('fr-FR')} FCFA`);
+                if (a.minYear && a.maxYear) chips.push(`${a.minYear}–${a.maxYear}`);
+                else if (a.minYear) chips.push(`≥ ${a.minYear}`);
+                else if (a.maxYear) chips.push(`≤ ${a.maxYear}`);
+                if (a.maxMileage) chips.push(`≤ ${Number(a.maxMileage).toLocaleString('fr-FR')} km`);
+                if (a.q) chips.push(`"${a.q}"`);
+                return chips.length > 0 ? (
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {chips.map(c => (
+                      <span key={c} className="text-[10px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-medium">{c}</span>
+                    ))}
+                  </div>
+                ) : null;
+              })()}
+              <p className="text-xs text-muted-foreground mt-1">
+                Créée le {new Date(a.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href={buildUrl(a)}
+                className="text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors font-medium"
+              >
+                Voir les résultats
+              </a>
+              <button
+                disabled={deleting === a.id}
+                onClick={() => handleDelete(a.id)}
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                title="Supprimer l'alerte"
+              >
+                {deleting === a.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
 export default function AccountPage() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
@@ -2603,7 +3011,7 @@ export default function AccountPage() {
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     const p = new URLSearchParams(window.location.search);
     const t = p.get('tab');
-    return (['annonces','offres','favoris','parametres','documentation','rendez-vous'].includes(t ?? '') ? t : 'annonces') as Tab;
+    return (['annonces','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie'].includes(t ?? '') ? t : 'annonces') as Tab;
   });
 
   // Sync tab when query string changes (e.g. already on /account and user clicks
@@ -2611,7 +3019,7 @@ export default function AccountPage() {
   useEffect(() => {
     const p = new URLSearchParams(search);
     const t = p.get('tab');
-    if (t && (['annonces','offres','favoris','parametres','documentation','rendez-vous'] as string[]).includes(t)) {
+    if (t && (['annonces','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie'] as string[]).includes(t)) {
       setActiveTab(t as Tab);
     } else {
       setActiveTab('annonces' as Tab);
@@ -2648,8 +3056,11 @@ export default function AccountPage() {
     { key: 'annonces',      label: 'Mes annonces',            icon: Edit3,     count: myListings?.total },
     { key: 'offres',        label: 'Offres concessionnaires', icon: Building2, count: pendingOfferCount || undefined },
     { key: 'favoris',       label: 'Mes favoris',             icon: Heart,     count: saved?.length },
+    { key: 'paiements',     label: 'Paiements',               icon: CreditCard },
     { key: 'documentation', label: 'Documentation',           icon: FileText },
     { key: 'rendez-vous',   label: 'Rendez-vous',             icon: CalendarCheck },
+    { key: 'conciergerie',  label: 'Conciergerie',            icon: Shield },
+    { key: 'alertes',       label: 'Mes alertes',             icon: Bell },
   ];
 
   return (
@@ -2674,7 +3085,7 @@ export default function AccountPage() {
           <Button
             size="sm"
             className="self-start sm:self-auto bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
-            onClick={() => setLocation('/sell')}
+            onClick={() => { if (!user?.phone) { toast({ title: 'Numéro requis', description: 'Ajoutez un numéro de téléphone avant de déposer une annonce.', variant: 'destructive' }); setLocation('/account?tab=parametres'); return; } setLocation('/sell'); }}
           >
             <Plus className="w-4 h-4 mr-1.5" />Déposer une annonce
           </Button>
@@ -2719,9 +3130,12 @@ export default function AccountPage() {
           {activeTab === 'annonces'      && <MesAnnonces />}
           {activeTab === 'offres'        && <OffresConcessionnaires />}
           {activeTab === 'favoris'       && <MesFavoris />}
+          {activeTab === 'paiements'     && <MesPaiements />}
           {activeTab === 'parametres'    && <Parametres />}
           {activeTab === 'documentation' && <Documentation />}
           {activeTab === 'rendez-vous'   && <MesRendezVous />}
+          {activeTab === 'conciergerie'  && <MesConciergerie />}
+          {activeTab === 'alertes'       && <MesAlertes />}
         </div>
       </div>
     </div>

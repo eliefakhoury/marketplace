@@ -22,6 +22,7 @@ import {
   handleBrowseListings,
   handleGetListing,
   handleCreateListing,
+  handleDuplicateListing,
   handleUpdateListing,
   handleDeleteListing,
   handleMarkSold,
@@ -57,6 +58,7 @@ router.get("/listings/:listingId", handleGetListing);
 
 // ── Mutations ─────────────────────────────────────────────────────────────────
 
+router.post("/listings/:listingId/duplicate",         requireAuth, handleDuplicateListing);
 router.post("/listings",                              requireAuth, handleCreateListing);
 router.patch("/listings/:listingId",                  requireAuth, handleUpdateListing);
 router.delete("/listings/:listingId",                 requireAuth, handleDeleteListing);

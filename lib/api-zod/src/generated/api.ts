@@ -311,13 +311,18 @@ export const CreateListingBody = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omit or null for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omit for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "transmission": zod.enum(['manual', 'automatic']).nullish().describe('Gearbox type — manual or automatic'),
+  "doors": zod.number().int().nullish().describe('Number of doors (2, 3, 4, 5)'),
   "description": zod.string().optional(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes'),
   "paymentMethods": zod.array(zod.string()).optional().describe('Payment methods accepted by the seller'),
   "dealerId": zod.number().optional(),
   "dealerRadiusKm": zod.number().int().min(createListingBodyDealerRadiusKmMin).nullish().describe('Dealer broadcast radius in km (25, 50, 100). Use 0 for national broadcast. Omit to not broadcast.'),
-  "storefrontTag": zod.string().nullish().describe('Dealer storefront display tag for catalog filtering (e.g. new-arrival, limited-edition, offer)')
+  "storefrontTag": zod.string().nullish().describe('Dealer storefront display tag for catalog filtering (e.g. new-arrival, limited-edition, offer)'),
+  "hasWarranty": zod.boolean().optional().describe('True when the vehicle is still under warranty'),
+  "firstOwner": zod.boolean().optional().describe('True when the seller is the first and only owner'),
+  "wantsManagedService": zod.boolean().optional(),
 })
 
 export const CreateListingResponse = zod.object({
@@ -654,11 +659,15 @@ export const UpdateListingBody = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omit or null for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omit for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "transmission": zod.enum(['manual', 'automatic']).nullish().describe('Gearbox type — manual or automatic'),
+  "doors": zod.number().int().nullish().describe('Number of doors (2, 3, 4, 5)'),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes'),
   "paymentMethods": zod.array(zod.string()).optional().describe('Payment methods the seller accepts'),
   "minPrice": zod.number().int().nullish().describe('Minimum price the seller will accept (private)'),
   "dealerRadiusKm": zod.number().int().min(updateListingBodyDealerRadiusKmMin).nullish().describe('Dealer broadcast radius in km (25, 50, 100). 0 = national. null = stop broadcasting.'),
-  "storefrontTag": zod.string().nullish().describe('Dealer storefront display tag for catalog filtering (e.g. new-arrival, limited-edition, offer)')
+  "storefrontTag": zod.string().nullish().describe('Dealer storefront display tag for catalog filtering (e.g. new-arrival, limited-edition, offer)'),
+  "hasWarranty": zod.boolean().nullish().describe('Whether the vehicle is still under warranty'),
+  "firstOwner": zod.boolean().nullish().describe('Whether this is a first-owner vehicle')
 })
 
 export const UpdateListingResponse = zod.object({
@@ -1081,31 +1090,22 @@ export const UpdateDealerParams = zod.object({
 
 export const UpdateDealerBody = zod.object({
   "name": zod.string().optional(),
-  "description": zod.string().nullish(),
-  "logoUrl": zod.string().nullish(),
-  "coverUrl": zod.string().nullish(),
-  "coverPhotos": zod.array(zod.string()).optional(),
-  "address": zod.string().nullish(),
-  "city": zod.string().nullish(),
-  "phone": zod.string().nullish(),
-  "email": zod.string().nullish(),
-  "licenseNumber": zod.string().nullish(),
-  "openingHours": zod.string().nullish(),
-  "displayOptions": zod.string().nullish(),
-  "primaryColor": zod.string().nullish(),
-  "secondaryColor": zod.string().nullish(),
-  "heroText": zod.string().nullish(),
-  "tagline": zod.string().nullish(),
-  "ctaEnabled": zod.boolean().optional(),
-  "ctaText": zod.string().nullish(),
-  "ctaUrl": zod.string().nullish(),
-  "ctaColor": zod.string().nullish(),
-  "ctaShape": zod.string().nullish(),
-  "ctaSlideIndex": zod.number().int().optional(),
+  "description": zod.string().optional(),
+  "logoUrl": zod.string().optional(),
+  "coverUrl": zod.string().optional(),
+  "address": zod.string().optional(),
+  "city": zod.string().optional(),
+  "phone": zod.string().optional(),
+  "email": zod.string().optional(),
+  "licenseNumber": zod.string().optional(),
   "notifyNewListings": zod.boolean().optional(),
   "notifyRadiusKm": zod.number().nullish(),
   "branches": zod.string().nullish().describe('JSON-encoded array of Branch objects ({id, name, city, address?, phone?})'),
-  "slug": zod.string().nullish(),
+  "acceptedPayments": zod.array(zod.string()).optional(),
+  "displayOptions": zod.string().nullish().describe('JSON-encoded dealer display/storefront configuration'),
+  "foundingYear": zod.number().int().nullish().describe('Business founding year (e.g. 2018)'),
+  "whatsappNumber": zod.string().nullish().describe('WhatsApp number if different from phone'),
+  "websiteUrl": zod.string().nullish(),
 })
 
 export const UpdateDealerResponse = zod.object({
@@ -1826,8 +1826,9 @@ export const AdminUpdateListingStatusParams = zod.object({
 })
 
 export const AdminUpdateListingStatusBody = zod.object({
-  "status": zod.enum(['live', 'rejected']),
-  "rejectionReason": zod.string().optional()
+  "status": zod.enum(['live', 'rejected']).optional(),
+  "rejectionReason": zod.string().optional(),
+  "isFeatured": zod.boolean().optional(),
 })
 
 export const AdminUpdateListingStatusResponse = zod.object({
@@ -1917,7 +1918,8 @@ export const AdminUpdateUserParams = zod.object({
 export const AdminUpdateUserBody = zod.object({
   "role": zod.enum(['user', 'admin']).optional(),
   "isBanned": zod.boolean().optional(),
-  "name": zod.string().optional()
+  "name": zod.string().optional(),
+  "forceVerify": zod.boolean().optional().describe('When true, sets identityVerifiedAt to now'),
 })
 
 export const AdminUpdateUserResponse = zod.object({

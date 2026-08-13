@@ -354,9 +354,9 @@ export default function EditListingPage() {
   // ── Form state ──────────────────────────────────────────────────────────
   const [form, setForm] = useState({
     make: '', model: '', year: String(new Date().getFullYear()),
-    price: '', minPrice: '', mileage: '', location: '',
+    price: '', minPrice: '', originalPrice: '', mileage: '', location: '',
     vehicleType: 'car', condition: 'used', fuelType: 'essence',
-    engineSize: '', description: '',
+    engineSize: '', transmission: '', doors: '', description: '',
   });
   const [features, setFeatures] = useState<string[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<string[]>([]);
@@ -372,13 +372,16 @@ export default function EditListingPage() {
       model:       listing.model ?? '',
       year:        String(listing.year ?? new Date().getFullYear()),
       price:       String(listing.price ?? ''),
-      minPrice:    listing.minPrice ? String(listing.minPrice) : '',
-      mileage:     listing.mileage ? String(listing.mileage) : '',
+      minPrice:      listing.minPrice ? String(listing.minPrice) : '',
+      originalPrice: listing.originalPrice ? String(listing.originalPrice) : '',
+      mileage:       listing.mileage ? String(listing.mileage) : '',
       location:    listing.location ?? '',
       vehicleType: listing.vehicleType ?? 'car',
       condition:   listing.condition ?? 'used',
       fuelType:    listing.fuelType ?? 'essence',
       engineSize:  listing.engineSize ?? '',
+      transmission: (listing as any).transmission ?? '',
+      doors:        (listing as any).doors ? String((listing as any).doors) : '',
       description: listing.description ?? '',
     });
     setFeatures(listing.features ?? []);
@@ -509,13 +512,16 @@ export default function EditListingPage() {
           model:       form.model,
           year:        parseInt(form.year),
           price:       parseInt(form.price),
-          minPrice:    form.minPrice ? parseInt(form.minPrice) : undefined,
-          mileage:     form.mileage ? parseInt(form.mileage) : undefined,
+          minPrice:      form.minPrice ? parseInt(form.minPrice) : undefined,
+          originalPrice: (form as any).originalPrice ? parseInt((form as any).originalPrice) : undefined,
+          mileage:       form.mileage ? parseInt(form.mileage) : undefined,
           location:    form.location,
           vehicleType: form.vehicleType as any,
           condition:   form.condition as any,
           fuelType:    form.vehicleType !== 'ev' ? form.fuelType as any : null,
           engineSize:  form.vehicleType !== 'ev' ? (form.engineSize || undefined) : null,
+          transmission: (form as any).transmission || undefined,
+          doors:         (form as any).doors ? parseInt((form as any).doors) : undefined,
           description: form.description,
           features,
           paymentMethods,
@@ -997,6 +1003,30 @@ export default function EditListingPage() {
               <Input type="number" min="0" value={form.mileage}
                 onChange={e => setForm(f => ({ ...f, mileage: e.target.value }))} placeholder="Ex: 45 000" />
             </Field>
+            {form.vehicleType !== 'motorbike' && (
+              <Field label="Boîte de vitesses">
+                <Select value={(form as any).transmission || ''} onValueChange={v => setForm(f => ({ ...f, transmission: v }))}>
+                  <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="manual">Manuelle</SelectItem>
+                    <SelectItem value="automatic">Automatique</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
+            {(form.vehicleType === 'car' || form.vehicleType === 'van') && (
+              <Field label="Nombre de portes">
+                <Select value={(form as any).doors || ''} onValueChange={v => setForm(f => ({ ...f, doors: v }))}>
+                  <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="2">2 portes</SelectItem>
+                    <SelectItem value="3">3 portes</SelectItem>
+                    <SelectItem value="4">4 portes</SelectItem>
+                    <SelectItem value="5">5 portes</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
           </div>
         </SectionCard>
 
@@ -1016,6 +1046,10 @@ export default function EditListingPage() {
             <Field label="Prix minimum accepté (FCFA)" hint="Confidentiel — visible uniquement par vous.">
               <Input type="number" min="0" value={form.minPrice}
                 onChange={e => setForm(f => ({ ...f, minPrice: e.target.value }))} placeholder="Ex: 6 500 000" />
+            </Field>
+            <Field label="Ancien prix / barré (FCFA)" hint="Facultatif — affiche un prix barré pour mettre en avant une réduction." className="col-span-2">
+              <Input type="number" min="0" value={(form as any).originalPrice ?? ''}
+                onChange={e => setForm(f => ({ ...f, originalPrice: e.target.value }))} placeholder="Ex: 8 000 000" />
             </Field>
           </div>
         </SectionCard>

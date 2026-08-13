@@ -275,6 +275,15 @@ router.post("/conversations/:id/call", requireAuth, async (req, res): Promise<vo
 
   if (!buyer || !seller) { res.status(500).json({ error: "Could not find participants" }); return; }
 
+  if (!seller.phone) {
+    res.status(422).json({ error: "Le vendeur n'a pas encore renseigné son numéro de téléphone. Contactez-le par message." });
+    return;
+  }
+  if (!buyer.phone) {
+    res.status(422).json({ error: "Veuillez ajouter un numéro de téléphone à votre profil avant d'initier un appel." });
+    return;
+  }
+
   const session = await createCallSession(convId, buyer.phone, seller.phone);
 
   // Return only the dial-in number appropriate to the caller — never expose both

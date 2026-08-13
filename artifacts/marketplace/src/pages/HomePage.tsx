@@ -98,6 +98,21 @@ export default function HomePage() {
               </Button>
             </form>
           </div>
+
+          {/* Popular brands quick-filter strip */}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2 max-w-3xl mx-auto">
+            <span className="text-xs text-primary-foreground/60 mr-1 hidden sm:inline">Marques populaires :</span>
+            {(['Toyota', 'Hyundai', 'Mercedes', 'BMW', 'Honda', 'Renault', 'Kia', 'Volkswagen'] as const).map(brand => (
+              <button
+                key={brand}
+                type="button"
+                onClick={() => setLocation(`/listings?make=${encodeURIComponent(brand)}`)}
+                className="px-3 py-1 rounded-full text-xs font-medium bg-primary-foreground/10 hover:bg-primary-foreground/20 text-primary-foreground border border-primary-foreground/20 transition-colors"
+              >
+                {brand}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -267,6 +282,135 @@ export default function HomePage() {
           </div>
         </section>
       )}
+
+      {/* FAQ Section */}
+      <section className="py-12 sm:py-16 bg-muted/30">
+        <div className="container mx-auto px-4 max-w-3xl">
+          <div className="text-center mb-10">
+            <h2 className="text-2xl sm:text-3xl font-bold">Questions fréquentes</h2>
+            <p className="text-muted-foreground mt-2">Tout ce que vous devez savoir sur AutoMoto</p>
+          </div>
+          <div className="space-y-3">
+            {([
+              { q: 'Comment déposer une annonce ?', a: "Créez un compte gratuit, cliquez sur \"Déposer une annonce\" et remplissez le formulaire en quelques minutes. Ajoutez des photos de qualité pour attirer plus d'acheteurs." },
+              { q: 'AutoMoto est-il gratuit ?', a: "La publication d'une annonce de base est gratuite. Des options payantes (boost, mise en avant) sont disponibles pour augmenter la visibilité de votre annonce." },
+              { q: 'Comment contacter un vendeur ?', a: "Vérifiez votre identité dans les paramètres de votre compte, puis utilisez le bouton \"Envoyer un message\" sur l'annonce pour ouvrir une conversation sécurisée." },
+              { q: 'Mes paiements sont-ils sécurisés ?', a: "Oui. Tous les paiements passent par notre partenaire CinetPay, une solution certifiée utilisée par des milliers de marchands en Afrique de l'Ouest." },
+              { q: 'Puis-je vendre en tant que professionnel ?', a: "Absolument. Créez une vitrine concessionnaire pour présenter votre parc, personnaliser votre page, et accéder à des outils dédiés aux professionnels de l'automobile." },
+            ] as { q: string; a: string }[]).map((item, i) => (
+              <details key={i} className="bg-card border border-border rounded-xl group open:shadow-sm transition-shadow">
+                <summary className="flex items-center justify-between gap-4 px-5 py-4 cursor-pointer list-none font-medium text-sm sm:text-base select-none">
+                  {item.q}
+                  <span className="text-muted-foreground group-open:rotate-45 transition-transform text-xl font-light flex-shrink-0">+</span>
+                </summary>
+                <p className="px-5 pb-4 text-sm text-muted-foreground leading-relaxed">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* How it works */}
+      <section className="py-10 sm:py-14 bg-muted/30">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-10">
+            <h2 className="text-2xl sm:text-3xl font-bold">Comment ça marche&nbsp;?</h2>
+            <p className="text-muted-foreground mt-2">Achetez ou vendez votre véhicule en 3 étapes simples</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-3xl mx-auto">
+            {[
+              { step: '1', title: 'Cherchez', desc: 'Parcourez des milliers d\'annonces avec des filtres avancés : marque, budget, kilométrage, localisation.' },
+              { step: '2', title: 'Contactez', desc: 'Vérifiez votre identité, puis échangez directement avec le vendeur par messagerie sécurisée ou appel masqué.' },
+              { step: '3', title: 'Concluez', desc: 'Prenez rendez-vous pour voir le véhicule, négociez le prix, et finalisez l\'achat en toute confiance.' },
+            ].map(item => (
+              <div key={item.step} className="flex flex-col items-center text-center gap-3">
+                <div className="w-12 h-12 rounded-full bg-primary text-primary-foreground font-bold text-xl flex items-center justify-center flex-shrink-0 shadow-md">
+                  {item.step}
+                </div>
+                <div>
+                  <h3 className="font-semibold text-lg mb-1">{item.title}</h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">{item.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Platform services */}
+      <section className="py-10 sm:py-16 bg-background">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-10">
+            <h2 className="text-2xl sm:text-3xl font-bold">Pourquoi choisir AutoMoto&nbsp;?</h2>
+            <p className="text-muted-foreground mt-2">La marketplace automobile de confiance en Côte d&apos;Ivoire</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {([
+              { title: 'Sécurisé', desc: 'Paiements protégés et vendeurs vérifiés par notre équipe.' },
+              { title: 'Photos HD', desc: 'Annonces avec photos haute qualité pour voir chaque détail.' },
+              { title: 'Certifiés', desc: 'Professionnels sélectionnés et évalués par nos acheteurs.' },
+              { title: 'Support 7j/7', desc: 'Notre équipe répond à vos questions du lundi au dimanche.' },
+            ] as { title: string; desc: string }[]).map(s => (
+              <div key={s.title} className="bg-card border border-border rounded-2xl p-6 text-center hover:shadow-md transition-shadow">
+                <h3 className="font-bold text-base mb-1.5">{s.title}</h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">{s.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Sell CTA banner */}
+      {/* Testimonials */}
+      <section className="py-10 sm:py-16 bg-muted/30">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-10">
+            <h2 className="text-2xl sm:text-3xl font-bold">Ce qu'ils disent de nous</h2>
+            <p className="text-muted-foreground mt-2">Des milliers d'utilisateurs satisfaits à travers la Côte d'Ivoire</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-5xl mx-auto">
+            {[
+              { name: 'Kouassi J.', location: 'Abidjan', text: 'J\'ai vendu ma Toyota en 3 jours grâce à AutoMoto. Le processus était simple et j\'ai eu plusieurs contacts sérieux dès le premier jour.', stars: 5 },
+              { name: 'Fatou D.', location: 'Bouaké', text: 'Excellente plateforme ! J\'ai trouvé le véhicule idéal à un bon prix. La vérification du vendeur m\'a rassurée. Je recommande vivement.', stars: 5 },
+              { name: 'Armand K.', location: 'San-Pédro', text: 'Service impeccable. Le concessionnaire avec qui j\'ai traité était professionnel et la transaction s\'est faite sans problème.', stars: 4 },
+            ].map(t => (
+              <div key={t.name} className="bg-card border border-border rounded-2xl p-6 space-y-4">
+                <div className="flex items-center gap-0.5">
+                  {[1,2,3,4,5].map(i => (
+                    <svg key={i} viewBox="0 0 16 16" className={`w-4 h-4 ${i <= t.stars ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25 fill-current'}`}>
+                      <path d="M8 1l1.8 3.6L14 5.4l-3 2.9.7 4.1L8 10.4l-3.7 1.9.7-4.1-3-2.9 4.2-.8z"/>
+                    </svg>
+                  ))}
+                </div>
+                <p className="text-sm text-muted-foreground leading-relaxed">"{t.text}"</p>
+                <div className="flex items-center gap-2 pt-1">
+                  <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold flex-shrink-0">
+                    {t.name.charAt(0)}
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold">{t.name}</p>
+                    <p className="text-xs text-muted-foreground">{t.location}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="py-12 sm:py-20 bg-primary text-primary-foreground">
+        <div className="container mx-auto px-4 text-center max-w-2xl">
+          <h2 className="text-2xl sm:text-3xl font-bold mb-4">Vous avez un véhicule à vendre&nbsp;?</h2>
+          <p className="text-primary-foreground/80 mb-8 text-base">Déposez votre annonce en quelques minutes et touchez des milliers d&apos;acheteurs potentiels.</p>
+          <button
+            type="button"
+            onClick={() => setLocation('/sell')}
+            className="inline-flex items-center gap-2 px-8 py-3.5 rounded-2xl bg-accent text-accent-foreground font-bold text-base hover:bg-accent/90 transition-colors shadow-lg"
+          >
+            Déposer une annonce gratuite
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

@@ -16,18 +16,21 @@ import {
   useGetSiteSetting,
   useGetListingFees,
   useAdminUpdateListingFees,
+  useAdminGetDealers,
+  useAdminUpdateDealerStatus,
+  useAdminGetListings,
   customFetch,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import {
-  Shield, Flag, Ban, CheckCircle, XCircle, User, AlertTriangle, ShieldAlert,
-  Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush, Building2, Wrench, MapPin, Handshake, Power, DollarSign, FileText, Send,
+  Shield, Flag, Ban, CheckCircle, XCircle, User, AlertTriangle, ShieldAlert, ShieldCheck,
+  Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush, Building2, Wrench, MapPin, Handshake, Power, DollarSign, FileText, Send, BarChart2, Users, Car, RefreshCw, Trash2, ExternalLink,
 } from 'lucide-react';
 
 type ReportStatus = 'pending' | 'reviewed' | 'dismissed';
-type AdminTab = 'boosts' | 'reports' | 'appearance' | 'dealers' | 'services' | 'conciergerie' | 'users' | 'verification';
+type AdminTab = 'stats' | 'listings' | 'boosts' | 'reports' | 'appearance' | 'dealers' | 'services' | 'conciergerie' | 'users' | 'verification' | 'reviews' | 'payments';
 
 const PROVIDER_LABELS: Record<string, string> = {
   wave:         'Wave',
@@ -47,6 +50,94 @@ const FEATURE_CONFIG = {
 const HERO_BG_DEFAULT  = '#040e24';
 const HERO_H1_DEFAULT  = 'Vendez votre véhicule simplement';
 const HERO_SUB_DEFAULT = "Des milliers d'acheteurs vous attendent sur AutoMoto — la marketplace automobile de Côte d'Ivoire.";
+
+// ── Stats panel ──────────────────────────────────────────────────────────────
+function StatsPanel() {
+  const { data: stats, isLoading, refetch, isFetching } = useQuery<{
+    totalUsers: number; totalListings: number; pendingListings: number;
+    liveListings: number; rejectedListings: number; totalDealers: number;
+    pendingDealers: number; approvedDealers: number; totalRevenue: number;
+    revenueThisMonth: number; newUsersThisWeek: number;
+    listingsByType: { type: string; count: number }[];
+  }>({
+    queryKey: ['/api/admin/stats'],
+    queryFn: async () => {
+      const r = await fetch('/api/admin/stats', { headers: { Authorization: `Bearer ${localStorage.getItem('automoto_token') ?? ''}` } });
+      if (!r.ok) throw new Error('Erreur');
+      return r.json();
+    },
+    staleTime: 60_000,
+  });
+
+  const fmt   = (n: number) => new Intl.NumberFormat('fr-FR').format(n);
+  const money = (n: number) => new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0 }).format(n) + ' FCFA';
+
+  const VEHICLE_LABELS: Record<string, string> = {
+    car: 'Voitures', moto: 'Motos', van: 'Utilitaires', truck: 'Camions',
+    boat: 'Bateaux', tractor: 'Tracteurs', other: 'Autres',
+  };
+
+  const StatCard = ({ label, value, sub, icon: Icon, color }: { label: string; value: string; sub?: string; icon: React.ElementType; color: string }) => (
+    <div className={`bg-card border border-border rounded-2xl p-5 flex items-start gap-4`}>
+      <div className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 ${color}`}>
+        <Icon className="w-5 h-5" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-xs text-muted-foreground font-medium mb-0.5">{label}</p>
+        <p className="text-2xl font-bold tabular-nums leading-tight">{isLoading ? '…' : value}</p>
+        {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-bold">Vue d'ensemble</h2>
+        <button onClick={() => refetch()} disabled={isFetching}
+          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
+          <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />Actualiser
+        </button>
+      </div>
+
+      {/* Revenue */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <StatCard label="Revenus total" value={isLoading ? '…' : money(stats?.totalRevenue ?? 0)} sub="Paiements complétés" icon={DollarSign} color="bg-green-100 text-green-700" />
+        <StatCard label="Revenus ce mois" value={isLoading ? '…' : money(stats?.revenueThisMonth ?? 0)} sub="Depuis le 1er du mois" icon={TrendingUp} color="bg-emerald-100 text-emerald-700" />
+      </div>
+
+      {/* Users + Listings */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard label="Utilisateurs" value={isLoading ? '…' : fmt(stats?.totalUsers ?? 0)} sub={`+${stats?.newUsersThisWeek ?? 0} cette semaine`} icon={Users} color="bg-blue-100 text-blue-700" />
+        <StatCard label="Concessionnaires" value={isLoading ? '…' : fmt(stats?.approvedDealers ?? 0)} sub={`${stats?.pendingDealers ?? 0} en attente`} icon={Building2} color="bg-purple-100 text-purple-700" />
+        <StatCard label="Annonces actives" value={isLoading ? '…' : fmt(stats?.liveListings ?? 0)} sub={`${stats?.pendingListings ?? 0} en attente · ${stats?.rejectedListings ?? 0} rejetées`} icon={Car} color="bg-amber-100 text-amber-700" />
+        <StatCard label="Annonces total" value={isLoading ? '…' : fmt(stats?.totalListings ?? 0)} sub="Toutes statuts confondus" icon={BarChart2} color="bg-slate-100 text-slate-700" />
+      </div>
+
+      {/* Listings by type */}
+      {stats?.listingsByType && stats.listingsByType.length > 0 && (
+        <div className="bg-card border border-border rounded-2xl p-5">
+          <h3 className="text-sm font-semibold mb-4">Annonces actives par type</h3>
+          <div className="space-y-2.5">
+            {[...stats.listingsByType].sort((a, b) => b.count - a.count).map(({ type, count }) => {
+              const max = Math.max(...stats.listingsByType.map(r => r.count));
+              const pct = max > 0 ? Math.round((count / max) * 100) : 0;
+              return (
+                <div key={type} className="flex items-center gap-3">
+                  <div className="w-24 text-xs text-muted-foreground text-right shrink-0">{VEHICLE_LABELS[type] ?? type}</div>
+                  <div className="flex-1 bg-muted rounded-full h-2 overflow-hidden">
+                    <div className="h-2 rounded-full bg-accent transition-all" style={{ width: `${pct}%` }} />
+                  </div>
+                  <div className="w-8 text-xs font-semibold tabular-nums text-right shrink-0">{count}</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 // ── Appearance tab ────────────────────────────────────────────────────────────
 function AppearancePanel() {
@@ -308,6 +399,125 @@ const SLIDER_SETTINGS = [
   { key: 'dealer_radius_price_max',      label: 'Prix au rayon maximum',        defaultVal: '30000', unit: 'FCFA', hint: 'Prix affiché quand le curseur est au maximum' },
   { key: 'dealer_radius_national_price', label: 'Prix — Toute la Côte d\'Ivoire', defaultVal: '35000', unit: 'FCFA', hint: 'Prix pour la couverture nationale complète' },
 ] as const;
+
+// ── Dealer applications (approve/reject) ─────────────────────────────────────
+function DealerApplicationsPanel() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [status, setStatus] = useState<'pending' | 'approved' | 'rejected'>('pending');
+  const [page, setPage] = useState(1);
+  const { data, isLoading, refetch } = useAdminGetDealers({ status, page, limit: 20 } as any);
+  const updateStatus = useAdminUpdateDealerStatus();
+
+  const handle = async (dealerId: number, nextStatus: 'approved' | 'rejected') => {
+    try {
+      await updateStatus.mutateAsync({ dealerId, data: { status: nextStatus } });
+      toast({ title: nextStatus === 'approved' ? 'Concession approuvée ✓' : 'Concession refusée' });
+      refetch();
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    }
+  };
+
+  const dealers: any[] = (data as any)?.items ?? [];
+  const total: number  = (data as any)?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / 20));
+
+  return (
+    <div className="space-y-5 max-w-3xl">
+      <div>
+        <h2 className="text-lg font-semibold flex items-center gap-2"><Building2 className="w-5 h-5" />Demandes concessionnaires</h2>
+        <p className="text-sm text-muted-foreground mt-1">Approuvez ou refusez les demandes d'inscription concessionnaire.</p>
+      </div>
+
+      {/* Filter tabs */}
+      <div className="flex gap-2 flex-wrap">
+        {(['pending','approved','rejected'] as const).map(s => (
+          <button key={s} onClick={() => { setStatus(s); setPage(1); }}
+            className={`text-sm px-3 py-1.5 rounded-lg border transition-colors ${status === s ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-muted-foreground hover:text-foreground'}`}>
+            {s === 'pending' ? 'En attente' : s === 'approved' ? 'Approuvées' : 'Refusées'}
+          </button>
+        ))}
+      </div>
+
+      {isLoading ? (
+        <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
+      ) : dealers.length === 0 ? (
+        <div className="text-center py-10 bg-muted/20 rounded-xl border border-dashed">
+          <p className="text-sm text-muted-foreground">Aucune demande {status === 'pending' ? 'en attente' : status === 'approved' ? 'approuvée' : 'refusée'}</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {dealers.map((d: any) => (
+            <div key={d.id} className="bg-card border border-border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-4">
+              <div className="flex-1 min-w-0 space-y-0.5">
+                <p className="font-semibold">{d.name || `Concession #${d.id}`}</p>
+                <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                  {d.city && <span className="flex items-center gap-0.5"><MapPin className="w-3 h-3" />{d.city}</span>}
+                  {d.phone && <span>{d.phone}</span>}
+                  {d.email && <span>{d.email}</span>}
+                  {d.licenseNumber && <span>Lic: {d.licenseNumber}</span>}
+                </div>
+                <p className="text-xs text-muted-foreground">{d.description?.slice(0, 100) || 'Aucune description'}{d.description?.length > 100 ? '…' : ''}</p>
+                <p className="text-xs text-muted-foreground">Inscrit le {new Date(d.createdAt).toLocaleDateString('fr-FR')}</p>
+              </div>
+              {status === 'pending' && (
+                <div className="flex gap-2 shrink-0">
+                  <Button size="sm" variant="outline" className="border-destructive text-destructive hover:bg-destructive/10"
+                    disabled={updateStatus.isPending}
+                    onClick={() => handle(d.id, 'rejected')}>
+                    <XCircle className="w-4 h-4 mr-1" />Refuser
+                  </Button>
+                  <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white"
+                    disabled={updateStatus.isPending}
+                    onClick={() => handle(d.id, 'approved')}>
+                    <CheckCircle className="w-4 h-4 mr-1" />Approuver
+                  </Button>
+                </div>
+              )}
+              {status !== 'pending' && (
+                <div className="flex items-center gap-2 shrink-0">
+                  {status === 'approved' && (
+                    <button
+                      title={d.isFeatured ? 'Retirer de la une' : 'Mettre en avant'}
+                      onClick={async () => {
+                        try {
+                          await customFetch(`/api/admin/dealers/${d.id}/status`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ status: 'approved', isFeatured: !d.isFeatured }),
+                          });
+                          toast({ title: d.isFeatured ? 'Retiré de la une' : 'Mis en avant ⭐' });
+                          refetch();
+                        } catch {
+                          toast({ title: 'Erreur', variant: 'destructive' });
+                        }
+                      }}
+                      className={`p-1.5 rounded-lg border transition-colors ${d.isFeatured ? 'bg-amber-50 border-amber-300 text-amber-500 hover:bg-amber-100' : 'border-border text-muted-foreground hover:text-amber-500 hover:border-amber-300'}`}
+                    >
+                      <Star className="w-4 h-4" />
+                    </button>
+                  )}
+                  <Badge variant={status === 'approved' ? 'default' : 'destructive'} className="shrink-0">
+                    {status === 'approved' ? (d.isFeatured ? '⭐ Approuvée' : 'Approuvée') : 'Refusée'}
+                  </Badge>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Pagination */}
+      {pages > 1 && (
+        <div className="flex gap-2 justify-center pt-2">
+          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Précédent</Button>
+          <span className="text-sm self-center text-muted-foreground">Page {page}/{pages}</span>
+          <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage(p => p + 1)}>Suivant</Button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function DealersPanel() {
   const { toast } = useToast();
@@ -925,7 +1135,12 @@ function UsersPanel() {
                 <div className="flex-1 min-w-0 space-y-0.5">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-semibold text-sm">{u.name ?? <span className="text-muted-foreground italic">Sans nom</span>}</span>
+                    {u.role === 'admin' && <Badge className="text-[10px] bg-purple-100 text-purple-700 border-purple-200">Admin</Badge>}
                     {u.isBanned && <Badge variant="destructive" className="text-[10px]">Suspendu</Badge>}
+                    {u.identityVerifiedAt
+                      ? <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700 flex items-center gap-1"><CheckCircle className="w-3 h-3" />Identité vérifiée</span>
+                      : <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">Non vérifié</span>
+                    }
                     {mismatch && (
                       <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-700 flex items-center gap-1">
                         <AlertTriangle className="w-3 h-3" />Nom non vérifié
@@ -938,11 +1153,47 @@ function UsersPanel() {
                       Nom dans le registre : <span className="font-medium">«&nbsp;{u.phoneRegisteredName}&nbsp;»</span>
                     </p>
                   )}
-                  <p className="text-xs text-muted-foreground">
-                    Inscrit le {new Date(u.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
-                  </p>
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <p className="text-xs text-muted-foreground">
+                      Inscrit le {new Date(u.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                    </p>
+                    {(u as any).listingCount > 0 && (
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-100">
+                        {(u as any).listingCount} annonce{(u as any).listingCount !== 1 ? 's' : ''}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  {!u.identityVerifiedAt && (
+                    <Button size="sm" variant="outline" className="gap-1.5 text-blue-600 border-blue-200 hover:bg-blue-50"
+                      onClick={() => updateUser.mutate({ userId: u.id, data: { forceVerify: true } as any }, {
+                        onSuccess: () => { toast({ title: '✅ Identité vérifiée manuellement' }); refetch(); },
+                      })}>
+                      <ShieldCheck className="w-3.5 h-3.5" /> Vérifier
+                    </Button>
+                  )}
+                  {u.role !== 'admin' ? (
+                    <Button size="sm" variant="outline" className="gap-1.5 text-purple-600 border-purple-200 hover:bg-purple-50"
+                      onClick={() => updateUser.mutate({ userId: u.id, data: { role: 'admin' } }, {
+                        onSuccess: () => { toast({ title: '⭐ Utilisateur promu admin' }); refetch(); },
+                      })}>
+                      Promouvoir admin
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="outline" className="gap-1.5 text-muted-foreground"
+                      onClick={() => updateUser.mutate({ userId: u.id, data: { role: 'user' } }, {
+                        onSuccess: () => { toast({ title: 'Rôle réinitialisé à utilisateur' }); refetch(); },
+                      })}>
+                      Rétrograder
+                    </Button>
+                  )}
+                  {(u as any).listingCount > 0 && (
+                    <Button size="sm" variant="outline" className="gap-1.5 text-blue-600 border-blue-200 hover:bg-blue-50"
+                      onClick={() => window.open(`/listings?sellerId=${u.id}`, '_blank')}>
+                      <ExternalLink className="w-3.5 h-3.5" /> Voir ses annonces
+                    </Button>
+                  )}
                   {!u.isBanned ? (
                     <Button size="sm" variant="destructive" className="gap-1.5" onClick={() => handleBan(u.id, true)}>
                       <Ban className="w-3.5 h-3.5" /> Suspendre
@@ -2033,6 +2284,141 @@ function ConciergeriePanel() {
   );
 }
 
+// ── Admin listings panel ──────────────────────────────────────────────────────
+function AdminListingsPanel() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [status, setStatus] = useState<'all' | 'pending' | 'live' | 'rejected' | 'sold'>('pending');
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 400);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const params: any = { page, limit: 15, ...(status !== 'all' ? { status } : {}), ...(debouncedSearch ? { q: debouncedSearch } : {}) };
+  const { data, isLoading } = useAdminGetListings(params);
+  const items: any[] = (data as any)?.items ?? [];
+  const total: number = (data as any)?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / 15));
+
+  const approve = useMutation({ mutationFn: (id: number) => customFetch(`/api/admin/listings/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status: 'live' }), headers: { 'Content-Type': 'application/json' } }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['/api/admin/listings'] }); toast({ title: 'Annonce approuvée ✓' }); }, onError: () => toast({ title: 'Erreur', variant: 'destructive' }) });
+  const reject  = useMutation({ mutationFn: ({ id, reason }: { id: number; reason: string }) => customFetch(`/api/admin/listings/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status: 'rejected', rejectionReason: reason }), headers: { 'Content-Type': 'application/json' } }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['/api/admin/listings'] }); toast({ title: 'Annonce refusée' }); }, onError: () => toast({ title: 'Erreur', variant: 'destructive' }) });
+
+  const [rejectId, setRejectId] = useState<number | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+
+  const STATUS_BADGE: Record<string, string> = { pending: 'bg-amber-100 text-amber-700', live: 'bg-green-100 text-green-700', rejected: 'bg-red-100 text-red-700', sold: 'bg-muted text-muted-foreground' };
+  const STATUS_LABEL: Record<string, string> = { pending: 'En attente', live: 'Active', rejected: 'Refusée', sold: 'Vendue' };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-bold mb-1">Annonces</h2>
+        <p className="text-sm text-muted-foreground">Modérer les annonces soumises par les vendeurs.</p>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap gap-3 items-center">
+        <div className="flex gap-1">
+          {(['pending', 'all', 'live', 'rejected', 'sold'] as const).map(s => (
+            <button key={s} onClick={() => { setStatus(s); setPage(1); }}
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${status === s ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}>
+              {s === 'all' ? 'Toutes' : STATUS_LABEL[s] ?? s}
+            </button>
+          ))}
+        </div>
+        <input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }}
+          placeholder="Rechercher…" className="flex-1 min-w-[180px] text-sm px-3 py-1.5 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/20" />
+        <span className="text-sm text-muted-foreground">{total} annonce{total !== 1 ? 's' : ''}</span>
+      </div>
+
+      {isLoading ? (
+        <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
+      ) : items.length === 0 ? (
+        <div className="text-center py-12 text-muted-foreground">Aucune annonce</div>
+      ) : (
+        <div className="space-y-3">
+          {items.map((l: any) => {
+            const img = (() => { try { const imgs = JSON.parse(l.images || '[]'); return imgs[0] ? `/api/objects/${imgs[0]}` : null; } catch { return null; } })();
+            return (
+              <div key={l.id} className="bg-card border border-border rounded-xl p-4 flex gap-4 items-start">
+                <div className="w-20 h-14 rounded-lg bg-muted flex-shrink-0 overflow-hidden">
+                  {img ? <img src={img} alt="" className="w-full h-full object-cover" /> : <Car className="w-5 h-5 text-muted-foreground m-auto mt-4" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 mb-0.5">
+                    <a href={`/listings/${l.id}`} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold hover:underline truncate max-w-[260px]">{l.title || `${l.make} ${l.model}`}</a>
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_BADGE[l.status] ?? 'bg-muted text-muted-foreground'}`}>{STATUS_LABEL[l.status] ?? l.status}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{l.make} {l.model} {l.year} · {l.price?.toLocaleString('fr-FR')} FCFA · {l.city}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Vendeur : <a href={`/listings?sellerId=${l.userId}`} target="_blank" rel="noopener noreferrer" className="hover:underline text-foreground">{l.seller?.name ?? l.seller?.phone ?? `#${l.userId}`}</a></p>
+                  {l.createdAt && <p className="text-xs text-muted-foreground">Déposée le {new Date(l.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}</p>}
+                  {l.rejectionReason && <p className="text-xs text-red-600 mt-0.5">↳ {l.rejectionReason}</p>}
+                </div>
+                <div className="flex gap-2 shrink-0 flex-wrap justify-end">
+                  {l.status === 'pending' && (
+                    <button disabled={approve.isPending} onClick={() => approve.mutate(l.id)}
+                      className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg bg-green-600 text-white hover:bg-green-700 transition-colors disabled:opacity-50">
+                      <CheckCircle className="w-3.5 h-3.5" />Approuver
+                    </button>
+                  )}
+                  {l.status === 'live' && (
+                    <button
+                      onClick={() => customFetch(`/api/admin/listings/${l.id}/status`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ isFeatured: !l.isFeatured }),
+                        headers: { 'Content-Type': 'application/json' },
+                      }).then(() => {
+                        qc.invalidateQueries({ queryKey: ['/api/admin/listings'] });
+                        toast({ title: l.isFeatured ? 'Annonce retirée de la une' : '⭐ Mise en avant activée' });
+                      }).catch(() => toast({ title: 'Erreur', variant: 'destructive' }))}
+                      className={`flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg border transition-colors ${l.isFeatured ? 'bg-amber-50 border-amber-300 text-amber-600 hover:bg-amber-100' : 'border-border text-muted-foreground hover:text-amber-600 hover:border-amber-300'}`}
+                    >
+                      <Star className="w-3.5 h-3.5" />{l.isFeatured ? 'À la une ✓' : 'Mettre en avant'}
+                    </button>
+                  )}
+                  {(l.status === 'pending' || l.status === 'live') && (
+                    rejectId === l.id ? (
+                      <div className="flex flex-col gap-1.5">
+                        <input value={rejectReason} onChange={e => setRejectReason(e.target.value)}
+                          placeholder="Motif du refus…" className="text-xs px-2 py-1 rounded-lg border border-border w-48 focus:outline-none focus:ring-2 focus:ring-primary/20" />
+                        <div className="flex gap-1">
+                          <button disabled={reject.isPending || !rejectReason.trim()}
+                            onClick={() => { reject.mutate({ id: l.id, reason: rejectReason }); setRejectId(null); setRejectReason(''); }}
+                            className="flex-1 text-xs px-2 py-1 rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50">
+                            Confirmer
+                          </button>
+                          <button onClick={() => { setRejectId(null); setRejectReason(''); }}
+                            className="text-xs px-2 py-1 rounded-lg border border-border hover:bg-muted transition-colors">Annuler</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button onClick={() => { setRejectId(l.id); setRejectReason(''); }}
+                        className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-colors">
+                        <XCircle className="w-3.5 h-3.5" />Refuser
+                      </button>
+                    )
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {pages > 1 && (
+        <div className="flex gap-2 items-center justify-center pt-2">
+          <button disabled={page <= 1} onClick={() => setPage(p => p - 1)} className="text-sm px-3 py-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-40">←</button>
+          <span className="text-sm text-muted-foreground">Page {page} / {pages}</span>
+          <button disabled={page >= pages} onClick={() => setPage(p => p + 1)} className="text-sm px-3 py-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-40">→</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function AdminPage() {
   const { user, isAuthenticated } = useAuth();
@@ -2056,6 +2442,26 @@ export default function AdminPage() {
 
       {/* Tab bar */}
       <div className="flex gap-1 mb-8 border-b overflow-x-auto">
+        <button
+          onClick={() => setTab('stats')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
+            tab === 'stats'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <BarChart2 className="w-4 h-4" />Statistiques
+        </button>
+        <button
+          onClick={() => setTab('listings')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
+            tab === 'listings'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Car className="w-4 h-4" />Annonces
+        </button>
         <button
           onClick={() => setTab('boosts')}
           className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
@@ -2136,16 +2542,301 @@ export default function AdminPage() {
         >
           <ShieldAlert className="w-4 h-4" />Vérification
         </button>
+        <button
+          onClick={() => setTab('reviews')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
+            tab === 'reviews'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Star className="w-4 h-4" />Avis
+        </button>
+        <button
+          onClick={() => setTab('payments')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
+            tab === 'payments'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <DollarSign className="w-4 h-4" />Paiements
+        </button>
       </div>
 
+      {tab === 'stats'        && <StatsPanel />}
+      {tab === 'listings'     && <AdminListingsPanel />}
       {tab === 'boosts'       && <BoostsPanel />}
       {tab === 'reports'      && <ReportsPanel />}
       {tab === 'appearance'   && <AppearancePanel />}
-      {tab === 'dealers'      && <DealersPanel />}
+      {tab === 'dealers'      && <><DealerApplicationsPanel /><div className="mt-8 border-t pt-8"><DealersPanel /></div></>}
       {tab === 'services'     && <ServicesPanel />}
       {tab === 'conciergerie' && <ConciergeriePanel />}
       {tab === 'users'        && <UsersPanel />}
       {tab === 'verification' && <VerificationReviewPanel />}
+      {tab === 'reviews'      && <DealerReviewsPanel />}
+      {tab === 'payments'     && <AdminPaymentsPanel />}
+    </div>
+  );
+}
+
+// ── Admin Payments Panel ──────────────────────────────────────────────────────
+function AdminPaymentsPanel() {
+  const { toast } = useToast();
+  const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('automoto_token') ?? '') : '';
+  const [payments, setPayments] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [page, setPage] = React.useState(1);
+  const [total, setTotal] = React.useState(0);
+  const [status, setStatus] = React.useState('all');
+  const [type, setType] = React.useState('all');
+  const [search, setSearch] = React.useState('');
+  const LIMIT = 30;
+  const pages = Math.max(1, Math.ceil(total / LIMIT));
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({ page: String(page), limit: String(LIMIT) });
+      if (status !== 'all') params.set('status', status);
+      if (type !== 'all') params.set('type', type);
+      if (search.trim()) params.set('q', search.trim());
+      const res = await fetch(`/api/admin/payments?${params}`, { headers: { Authorization: `Bearer ${token}` } });
+      const data = await res.json();
+      setPayments(data.items ?? []);
+      setTotal(data.total ?? 0);
+    } catch {
+      toast({ title: 'Erreur de chargement', variant: 'destructive' });
+    } finally {
+      setLoading(false);
+    }
+  }, [page, status, type, token]);
+
+  React.useEffect(() => { load(); }, [load]);
+
+  // Debounce search so we don't fire on every keystroke
+  const [debouncedSearch, setDebouncedSearch] = React.useState('');
+  React.useEffect(() => {
+    const t = setTimeout(() => { setDebouncedSearch(search); setPage(1); }, 350);
+    return () => clearTimeout(t);
+  }, [search]);
+  // Re-create load callback when debouncedSearch changes
+  // (we use debouncedSearch inside load via closure — update deps)
+  React.useEffect(() => { load(); }, [debouncedSearch, status, type, page]); // eslint-disable-line
+
+  const STATUS_BADGE: Record<string, string> = {
+    pending:   'bg-amber-100 text-amber-700',
+    completed: 'bg-green-100 text-green-700',
+    failed:    'bg-red-100 text-red-700',
+    cancelled: 'bg-muted text-muted-foreground',
+  };
+  const TYPE_LABEL: Record<string, string> = {
+    listing_fee: 'Frais d\'annonce',
+    sponsored_banner: 'Boost bannière',
+    top_category: 'Top catégorie',
+    premium_boost: 'Premium boost',
+  };
+  const fmtMoney = (n: number) => new Intl.NumberFormat('fr-FR').format(n) + ' FCFA';
+
+  const completedTotal = payments.filter(p => p.status === 'completed').reduce((acc, p) => acc + (p.amount ?? 0), 0);
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h2 className="text-lg font-bold mb-0.5">Paiements</h2>
+        <p className="text-sm text-muted-foreground">Historique de toutes les transactions de la plateforme.</p>
+      </div>
+
+      {/* Summary */}
+      {!loading && payments.length > 0 && (
+        <div className="p-4 bg-green-50 border border-green-200 rounded-xl text-sm">
+          <span className="font-semibold text-green-800">Total complété (page) : {fmtMoney(completedTotal)}</span>
+          <span className="text-green-600 ml-3">{payments.filter(p => p.status === 'completed').length} transactions</span>
+        </div>
+      )}
+
+      {/* Filters */}
+      <div className="flex flex-wrap gap-2 items-center">
+        <div className="relative">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={e => { setSearch(e.target.value); setPage(1); }}
+            placeholder="Rechercher par nom ou téléphone…"
+            className="h-8 pl-8 pr-3 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none w-60"
+          />
+        </div>
+        <select value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}
+          className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none">
+          <option value="all">Tous statuts</option>
+          <option value="pending">En attente</option>
+          <option value="completed">Complété</option>
+          <option value="failed">Échoué</option>
+          <option value="cancelled">Annulé</option>
+        </select>
+        <select value={type} onChange={e => { setType(e.target.value); setPage(1); }}
+          className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none">
+          <option value="all">Tous types</option>
+          <option value="listing_fee">Frais d'annonce</option>
+          <option value="sponsored_banner">Boost bannière</option>
+          <option value="top_category">Top catégorie</option>
+        </select>
+        <span className="text-xs text-muted-foreground">{total} transaction{total !== 1 ? 's' : ''}</span>
+      </div>
+
+      {loading ? (
+        <div className="py-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
+      ) : payments.length === 0 ? (
+        <p className="py-8 text-center text-sm text-muted-foreground">Aucun paiement trouvé.</p>
+      ) : (
+        <div className="space-y-2">
+          {payments.map((p: any) => (
+            <div key={p.id} className="flex items-start justify-between gap-3 p-4 bg-card border border-border rounded-xl">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-sm font-semibold">{fmtMoney(p.amount)}</span>
+                  <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${STATUS_BADGE[p.status] ?? 'bg-muted text-muted-foreground'}`}>{p.status}</span>
+                  <span className="text-xs text-muted-foreground">{TYPE_LABEL[p.type] ?? p.type}</span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {p.user?.name ?? p.user?.phone ?? `User #${p.userId}`}
+                  {p.listing?.title && <> · <a href={`/listings/${p.listingId}`} target="_blank" rel="noopener noreferrer" className="hover:underline">{p.listing.title}</a></>}
+                </p>
+                {p.reference && <p className="text-xs font-mono text-muted-foreground/70">Réf: {p.reference}</p>}
+                {p.provider && <p className="text-xs text-muted-foreground/70">Via {p.provider}</p>}
+              </div>
+              <p className="text-xs text-muted-foreground shrink-0">{new Date(p.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {pages > 1 && (
+        <div className="flex gap-2 items-center justify-center pt-2">
+          <button disabled={page <= 1} onClick={() => setPage(p => p - 1)} className="text-sm px-3 py-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-40">←</button>
+          <span className="text-sm text-muted-foreground">Page {page} / {pages}</span>
+          <button disabled={page >= pages} onClick={() => setPage(p => p + 1)} className="text-sm px-3 py-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-40">→</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DealerReviewsPanel() {
+  const { toast } = useToast();
+  const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('automoto_token') ?? '') : '';
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [deleting, setDeleting] = useState<number | null>(null);
+
+  React.useEffect(() => {
+    const t = setTimeout(() => { setDebouncedSearch(search); setPage(1); }, 350);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const { data, isLoading, refetch } = useQuery<{ items: any[]; total: number; page: number; limit: number }>({
+    queryKey: ['/api/admin/dealer-reviews', debouncedSearch, page],
+    queryFn: async () => {
+      const params = new URLSearchParams({ page: String(page), limit: '20' });
+      if (debouncedSearch) params.set('search', debouncedSearch);
+      const r = await fetch(`/api/admin/dealer-reviews?${params}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error('Erreur');
+      return r.json();
+    },
+    staleTime: 30_000,
+  });
+
+  const reviews: any[] = data?.items ?? [];
+  const total = data?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / 20));
+
+  const handleDelete = async (reviewId: number) => {
+    if (!confirm('Supprimer cet avis ?')) return;
+    setDeleting(reviewId);
+    try {
+      const r = await fetch(`/api/admin/dealer-reviews/${reviewId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!r.ok) throw new Error('Erreur');
+      toast({ title: 'Avis supprimé' });
+      refetch();
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible de supprimer', variant: 'destructive' });
+    } finally {
+      setDeleting(null);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h2 className="text-lg font-bold mb-0.5">Avis concessionnaires</h2>
+          <p className="text-sm text-muted-foreground">{total.toLocaleString('fr-FR')} avis au total</p>
+        </div>
+        <input
+          type="text"
+          placeholder="Rechercher par concessionnaire ou auteur…"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          className="h-9 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 min-w-[240px]"
+        />
+      </div>
+
+      {isLoading ? (
+        <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
+      ) : reviews.length === 0 ? (
+        <div className="py-16 text-center text-muted-foreground text-sm">Aucun avis trouvé.</div>
+      ) : (
+        <div className="space-y-2">
+          {reviews.map((rev: any) => (
+            <div key={rev.id} className="flex items-start gap-3 p-4 bg-card border border-border rounded-xl">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap mb-1">
+                  <span className="font-medium text-sm">{rev.userName}</span>
+                  <span className="text-muted-foreground text-xs">→</span>
+                  <a href={`/dealers/${rev.dealerId}/storefront`} target="_blank" rel="noopener noreferrer"
+                    className="text-xs text-accent hover:underline font-medium">{rev.dealerName}</a>
+                  <span className="flex items-center gap-0.5 text-amber-500">
+                    {Array.from({ length: 5 }, (_, i) => (
+                      <Star key={i} className={`w-3 h-3 ${i < rev.rating ? 'fill-amber-400' : 'fill-muted stroke-muted-foreground'}`} />
+                    ))}
+                    <span className="text-xs text-muted-foreground ml-1">{rev.rating}/5</span>
+                  </span>
+                  <span className="text-[10px] text-muted-foreground ml-auto">
+                    {new Date(rev.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  </span>
+                </div>
+                {rev.comment && (
+                  <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">{rev.comment}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                title="Supprimer cet avis"
+                onClick={() => handleDelete(rev.id)}
+                disabled={deleting === rev.id}
+                className="flex-shrink-0 p-2 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50"
+              >
+                {deleting === rev.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {pages > 1 && (
+        <div className="flex items-center justify-center gap-2 pt-2">
+          <button disabled={page <= 1} onClick={() => setPage(p => p - 1)}
+            className="w-8 h-8 flex items-center justify-center rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 text-sm">‹</button>
+          <span className="text-sm text-muted-foreground">{page} / {pages}</span>
+          <button disabled={page >= pages} onClick={() => setPage(p => p + 1)}
+            className="w-8 h-8 flex items-center justify-center rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 text-sm">›</button>
+        </div>
+      )}
     </div>
   );
 }

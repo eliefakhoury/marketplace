@@ -599,9 +599,9 @@ export default function SellPage() {
   const [formData, setFormData] = useState({
     make: '', model: '',
     year: new Date().getFullYear().toString(),
-    price: '', minPrice: '', mileage: '', location: '',
-    vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', color: '', description: '',
-    durationDays: 0,
+    price: '', minPrice: '', originalPrice: '', mileage: '', location: '',
+    vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', color: '', transmission: '', doors: '', description: '',
+    durationDays: 0, hasWarranty: false, firstOwner: false,
   });
   const technicianCities: string[] = ((technicianCitiesData as any)?.value ?? 'Abidjan')
     .split(',').map((c: string) => c.trim()).filter(Boolean);
@@ -644,6 +644,58 @@ export default function SellPage() {
   // ── Photo drag-and-drop (reorder) ────────────────────────────────────────
   const dragIndexRef  = useRef<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+
+  // ── Photo upload draft (localStorage persistence) ────────────────────────
+  const draftKey = user ? `sell_photo_draft_${user.id}` : null;
+  const [draftBannerDismissed, setDraftBannerDismissed] = useState(false);
+  const [hasDraft, setHasDraft] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const uid = (JSON.parse(localStorage.getItem('automoto_user') ?? 'null') as any)?.id;
+      if (!uid) return false;
+      const raw = localStorage.getItem(`sell_photo_draft_${uid}`);
+      if (!raw) return false;
+      const saved = JSON.parse(raw) as { paths: string[] };
+      return Array.isArray(saved?.paths) && saved.paths.length > 0;
+    } catch { return false; }
+  });
+
+  // Save done image objectPaths to localStorage whenever images change
+  useEffect(() => {
+    if (!draftKey) return;
+    const donePaths = images.filter(m => m.status === 'done' && m.objectPath).map(m => m.objectPath!);
+    if (donePaths.length > 0) {
+      try { localStorage.setItem(draftKey, JSON.stringify({ paths: donePaths, savedAt: new Date().toISOString() })); } catch {}
+    }
+  }, [images, draftKey]);
+
+  const restoreDraft = () => {
+    if (!draftKey) return;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { paths: string[] };
+      if (!Array.isArray(saved?.paths)) return;
+      const restored: MediaFile[] = saved.paths.map(path => ({
+        id: crypto.randomUUID(),
+        file: new File([], path.split('/').pop() ?? 'image.jpg'),
+        previewUrl: `/api/storage/objects${path.replace(/^\/objects/, '')}`,
+        objectPath: path,
+        status: 'done' as const,
+        progress: 100,
+      }));
+      setImages(restored);
+      if (restored.length > 0) setMainImageId(restored[0].id);
+      setHasDraft(false);
+      setDraftBannerDismissed(true);
+    } catch {}
+  };
+
+  const clearDraft = () => {
+    if (draftKey) { try { localStorage.removeItem(draftKey); } catch {} }
+    setHasDraft(false);
+    setDraftBannerDismissed(true);
+  };
 
   // ── Phone warning banner ─────────────────────────────────────────────────
   const [phoneBannerDismissed, setPhoneBannerDismissed] = useState(false);
@@ -906,6 +958,8 @@ export default function SellPage() {
 
   const validateStep3 = () => {
     if (!formData.price) { toast({ title: 'Prix requis', description: 'Veuillez saisir un prix', variant: 'destructive' }); return false; }
+    const priceNum = parseInt(formData.price, 10);
+    if (isNaN(priceNum) || priceNum <= 0) { toast({ title: 'Prix invalide', description: 'Le prix doit être un nombre positif', variant: 'destructive' }); return false; }
     return true;
   };
 
@@ -920,6 +974,10 @@ export default function SellPage() {
   const handleNext = () => {
     if (!import.meta.env.DEV) {
       if (step === 1 && !validateStep1()) return;
+      if (step === 2 && images.length === 0) {
+        toast({ title: 'Photo requise', description: 'Ajoutez au moins une photo de votre véhicule pour continuer.', variant: 'destructive' });
+        return;
+      }
       if (step === 3 && !validateStep3()) return;
       if (step === 4 && !validateStep4()) return;
       if (step === 5 && wantsManagedService === true && !(inspectionConfirmed && inspectionDate && inspectionTime)) {
@@ -942,6 +1000,7 @@ export default function SellPage() {
 
   const handleSubmit = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
+    if (!user?.phone) { toast({ title: 'Numéro requis', description: 'Ajoutez un numéro de téléphone dans votre profil avant de publier une annonce.', variant: 'destructive' }); setLocation('/account?tab=parametres'); return; }
     if (allUploading) { toast({ title: 'Upload en cours', description: 'Veuillez attendre la fin des uploads', variant: 'destructive' }); return; }
     // Listing fee is always collected unless concierge waives it; inspection adds to the total
     const needsPayment = !wantsManagedService || Boolean(wantsVehicleCheck);
@@ -963,6 +1022,9 @@ export default function SellPage() {
             fuelType: formData.vehicleType !== 'ev' ? formData.fuelType as any : undefined,
             engineSize: formData.vehicleType !== 'ev' ? (formData.engineSize || undefined) : undefined,
             color: formData.color || undefined,
+            transmission: formData.vehicleType !== 'ev' ? (formData.transmission || undefined) : undefined,
+            doors: (formData.vehicleType === 'car' || formData.vehicleType === 'van') && formData.doors ? parseInt(formData.doors) : undefined,
+            originalPrice: formData.originalPrice ? parseInt(formData.originalPrice) : undefined,
             description: formData.description,
             durationDays: formData.durationDays as any,
             features,
@@ -970,6 +1032,8 @@ export default function SellPage() {
             ...(broadcastDealers ? { dealerRadiusKm: dealerRadius } : {}),
             ...(wantsManagedService === true ? { wantsManagedService: true } : {}),
             ...(myDealerProfile && storefrontTag ? { storefrontTag } : {}),
+            ...(formData.hasWarranty ? { hasWarranty: true } : {}),
+            ...(formData.firstOwner ? { firstOwner: true } : {}),
           }
         }, { onSuccess: resolve, onError: reject });
       });
@@ -1009,6 +1073,9 @@ export default function SellPage() {
         toast({ title: 'Erreur paiement', description: msg, variant: 'destructive' });
         setSubmitting(false);
       };
+
+      // Draft successfully submitted — clear local photo draft
+      clearDraft();
 
       if (wantsManagedService) {
         if (wantsVehicleCheck) {
@@ -1127,6 +1194,26 @@ export default function SellPage() {
       {/* Content */}
       <div className="max-w-[1320px] mx-auto px-6 py-8 space-y-5">
 
+        {/* ── Photo draft restore banner ────────────────────────────────────── */}
+        {hasDraft && !draftBannerDismissed && (
+          <div className="flex items-start gap-3 bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 text-sm text-blue-800">
+            <div className="w-4 h-4 mt-0.5 shrink-0 text-blue-500">📸</div>
+            <div className="flex-1 min-w-0">
+              <span className="font-semibold">Photos sauvegardées détectées.</span>{' '}
+              Vous avez des photos déjà uploadées lors d'une session précédente.{' '}
+              <button type="button" onClick={restoreDraft}
+                className="underline font-medium hover:text-blue-900 transition-colors">
+                Restaurer mes photos
+              </button>
+            </div>
+            <button type="button" onClick={clearDraft}
+              aria-label="Ignorer"
+              className="shrink-0 text-blue-400 hover:text-blue-700 transition-colors">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
         {/* ── No-phone warning banner ───────────────────────────────────────── */}
         {user && !user.phone && !phoneBannerDismissed && (
           <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-800">
@@ -1238,6 +1325,27 @@ export default function SellPage() {
                     </SelectContent>
                   </Select>
                 </Field>
+                <div className="col-span-2 flex flex-wrap gap-3 pt-1">
+                  {([
+                    { key: 'firstOwner', label: 'Première main' },
+                    { key: 'hasWarranty', label: 'Sous garantie' },
+                  ] as const).map(({ key, label }) => {
+                    const active = formData[key] as boolean;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setFormData(f => ({ ...f, [key]: !f[key] }))}
+                        className={`flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-medium transition-all ${active ? 'bg-gray-900 text-white border-gray-900' : 'border-border text-muted-foreground hover:border-gray-400 hover:text-foreground'}`}
+                      >
+                        <span className={`w-4 h-4 rounded-sm border flex items-center justify-center flex-shrink-0 ${active ? 'bg-accent border-accent' : 'border-border'}`}>
+                          {active && <svg viewBox="0 0 10 8" className="w-2.5 h-2.5 text-accent-foreground fill-current"><path d="M1 4l2.5 2.5L9 1" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round"/></svg>}
+                        </span>
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
                 {formData.vehicleType !== 'ev' && (
                   <Field label="Carburant" required>
                     <Select value={formData.fuelType} onValueChange={v => setFormData(f => ({ ...f, fuelType: v }))}>
@@ -1325,6 +1433,30 @@ export default function SellPage() {
                 <Field label="Kilométrage">
                   <Input type="number" min="0" value={formData.mileage} onChange={e => setFormData(f => ({ ...f, mileage: e.target.value }))} placeholder="Ex: 45 000" />
                 </Field>
+                {formData.vehicleType !== 'motorbike' && (
+                  <Field label="Boîte de vitesses">
+                    <Select value={formData.transmission} onValueChange={v => setFormData(f => ({ ...f, transmission: v }))}>
+                      <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="manual">Manuelle</SelectItem>
+                        <SelectItem value="automatic">Automatique</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+                {(formData.vehicleType === 'car' || formData.vehicleType === 'van') && (
+                  <Field label="Nombre de portes">
+                    <Select value={formData.doors} onValueChange={v => setFormData(f => ({ ...f, doors: v }))}>
+                      <SelectTrigger><SelectValue placeholder="Sélectionner" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="2">2 portes</SelectItem>
+                        <SelectItem value="3">3 portes</SelectItem>
+                        <SelectItem value="4">4 portes</SelectItem>
+                        <SelectItem value="5">5 portes</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
               </div>
             </SectionCard>
 
@@ -1756,6 +1888,9 @@ export default function SellPage() {
                 <Field label="Prix minimum accepté (FCFA)" hint="Confidentiel — visible uniquement par vous. Sert à guider vos négociations.">
                   <Input type="number" min="0" value={formData.minPrice} onChange={e => setFormData(f => ({ ...f, minPrice: e.target.value }))} placeholder="Ex: 6 500 000" />
                 </Field>
+                <Field label="Ancien prix / barré (FCFA)" hint="Facultatif — affiche un prix barré pour mettre en avant une réduction." className="col-span-2">
+                  <Input type="number" min="0" value={formData.originalPrice} onChange={e => setFormData(f => ({ ...f, originalPrice: e.target.value }))} placeholder="Ex: 8 000 000" />
+                </Field>
               </div>
             </SectionCard>
 
@@ -1800,6 +1935,8 @@ export default function SellPage() {
                   ['État', formData.condition === 'new' ? 'Neuf' : 'Occasion'],
                   ['Kilométrage', formData.mileage ? `${Number(formData.mileage).toLocaleString('fr-FR')} km` : '—'],
                   ['Localisation', formData.location || '—'],
+                  ...(formData.firstOwner ? [['Première main', '✓ Oui']] : []),
+                  ...(formData.hasWarranty ? [['Sous garantie', '✓ Oui']] : []),
                   ['Photos', `${images.length} photo${images.length !== 1 ? 's' : ''}`],
                   ['Options', `${features.length} sélectionnée${features.length !== 1 ? 's' : ''}`],
                   ['Durée', formData.durationDays > 0 ? `${formData.durationDays} jours` : '—'],

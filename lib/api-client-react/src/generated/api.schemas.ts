@@ -302,6 +302,17 @@ export const ListingInputFuelType = {
   autre: 'autre',
 } as const;
 
+/**
+ * Gearbox type — manual or automatic
+ */
+export type ListingInputTransmission = typeof ListingInputTransmission[keyof typeof ListingInputTransmission] | null;
+
+
+export const ListingInputTransmission = {
+  manual: 'manual',
+  automatic: 'automatic',
+} as const;
+
 export interface ListingInput {
   /** @minLength 3 */
   title: string;
@@ -332,6 +343,10 @@ export interface ListingInput {
   engineSize?: string | null;
   /** Exterior color of the vehicle */
   color?: string | null;
+  /** Gearbox type — manual or automatic */
+  transmission?: ListingInputTransmission;
+  /** Number of doors (2, 3, 4, 5) */
+  doors?: number | null;
   description?: string;
   images?: string[];
   /** List of vehicle option codes */
@@ -380,6 +395,17 @@ export const ListingUpdateFuelType = {
   autre: 'autre',
 } as const;
 
+/**
+ * Gearbox type — manual or automatic
+ */
+export type ListingUpdateTransmission = typeof ListingUpdateTransmission[keyof typeof ListingUpdateTransmission] | null;
+
+
+export const ListingUpdateTransmission = {
+  manual: 'manual',
+  automatic: 'automatic',
+} as const;
+
 export interface ListingUpdate {
   title?: string;
   make?: string;
@@ -400,6 +426,10 @@ export interface ListingUpdate {
   engineSize?: string | null;
   /** Exterior color of the vehicle */
   color?: string | null;
+  /** Gearbox type — manual or automatic */
+  transmission?: ListingUpdateTransmission;
+  /** Number of doors (2, 3, 4, 5) */
+  doors?: number | null;
   /** List of vehicle option codes */
   features?: string[];
   /** Payment methods the seller accepts */

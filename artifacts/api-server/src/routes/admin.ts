@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
-import { eq, and, ilike, desc, count, sum, gte, or, isNull } from "drizzle-orm";
+import { eq, and, ilike, desc, count, sum, gte, or, isNull, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { db, listingsTable, usersTable, dealersTable, paymentsTable, listingFeesTable, reportsTable, siteSettingsTable, inspectionBookingsTable } from "@workspace/db";
+import { db, listingsTable, usersTable, dealersTable, paymentsTable, listingFeesTable, reportsTable, siteSettingsTable, inspectionBookingsTable, dealerReviewsTable } from "@workspace/db";
 import {
   AdminUpdateListingStatusBody,
   AdminUpdateUserBody,
@@ -24,18 +24,24 @@ router.get("/admin/listings", requireAdmin, async (req, res): Promise<void> => {
   const page = Math.max(1, parseInt(String(req.query.page ?? "1"), 10));
   const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit ?? "30"), 10)));
   const offset = (page - 1) * limit;
+  const q = (req.query.q as string)?.trim() || undefined;
 
   const statusFilter = status !== "all" ? eq(listingsTable.status, status as "pending" | "live" | "rejected") : undefined;
+  const searchFilter = q
+    ? sql`(${listingsTable.title} ILIKE ${'%' + q + '%'} OR ${listingsTable.make} ILIKE ${'%' + q + '%'} OR ${listingsTable.model} ILIKE ${'%' + q + '%'})`
+    : undefined;
+  const where = [statusFilter, searchFilter].filter(Boolean);
+  const whereClause = where.length > 1 ? and(...(where as [typeof where[0], ...typeof where])) : where[0];
 
   const [listings, [{ cnt }]] = await Promise.all([
     db.select({ listing: listingsTable, seller: usersTable })
       .from(listingsTable)
       .leftJoin(usersTable, eq(listingsTable.userId, usersTable.id))
-      .where(statusFilter)
+      .where(whereClause)
       .orderBy(desc(listingsTable.createdAt))
       .limit(limit)
       .offset(offset),
-    db.select({ cnt: count() }).from(listingsTable).where(statusFilter),
+    db.select({ cnt: count() }).from(listingsTable).where(whereClause),
   ]);
 
   res.json({
@@ -70,12 +76,15 @@ router.patch("/admin/listings/:listingId/status", requireAdmin, async (req, res)
     }
   }
 
+  const setFields: Record<string, unknown> = {
+    rejectionReason: parsed.data.rejectionReason ?? null,
+    ...(expiresAt ? { expiresAt } : {}),
+  };
+  if (parsed.data.status !== undefined) setFields.status = parsed.data.status;
+  if (typeof (parsed.data as any).isFeatured === 'boolean') setFields.isFeatured = (parsed.data as any).isFeatured;
+
   const [updated] = await db.update(listingsTable)
-    .set({
-      status: parsed.data.status,
-      rejectionReason: parsed.data.rejectionReason ?? null,
-      ...(expiresAt ? { expiresAt } : {}),
-    })
+    .set(setFields as any)
     .where(eq(listingsTable.id, listingId))
     .returning();
 
@@ -170,18 +179,33 @@ router.get("/admin/users", requireAdmin, async (req, res): Promise<void> => {
   const page = Math.max(1, parseInt(String(req.query.page ?? "1"), 10));
   const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit ?? "30"), 10)));
   const offset = (page - 1) * limit;
-  const search = req.query.search as string | undefined;
+  const search = (req.query.search ?? req.query.q) as string | undefined;
 
   const where = search
-    ? ilike(usersTable.phone, `%${search}%`)
+    ? or(ilike(usersTable.phone, `%${search}%`), ilike(usersTable.name, `%${search}%`))
     : undefined;
 
-  const [users, [{ cnt }]] = await Promise.all([
+  const userAlias = alias(usersTable, "u");
+  const [users, [{ cnt }], listingCounts] = await Promise.all([
     db.select().from(usersTable).where(where).orderBy(desc(usersTable.createdAt)).limit(limit).offset(offset),
     db.select({ cnt: count() }).from(usersTable).where(where),
+    db.select({ userId: listingsTable.sellerId, cnt: count() })
+      .from(listingsTable)
+      .where(eq(listingsTable.status, "live"))
+      .groupBy(listingsTable.sellerId),
   ]);
 
-  res.json({ items: users, total: Number(cnt), page, limit });
+  const countByUser: Record<number, number> = {};
+  for (const row of listingCounts) {
+    if (row.userId != null) countByUser[row.userId] = Number(row.cnt);
+  }
+
+  res.json({
+    items: users.map(u => ({ ...u, listingCount: countByUser[u.id] ?? 0 })),
+    total: Number(cnt),
+    page,
+    limit,
+  });
 });
 
 // GET /admin/users/pending-review — MUST come before /:userId to avoid param clash
@@ -216,6 +240,7 @@ router.patch("/admin/users/:userId", requireAdmin, async (req, res): Promise<voi
   if (parsed.data.role !== undefined) updates.role = parsed.data.role;
   if (parsed.data.isBanned !== undefined) updates.isBanned = parsed.data.isBanned;
   if (parsed.data.name !== undefined) updates.name = parsed.data.name;
+  if ((parsed.data as any).forceVerify === true) updates.identityVerifiedAt = new Date();
 
   const [updated] = await db.update(usersTable).set(updates).where(eq(usersTable.id, userId)).returning();
   if (!updated) { res.status(404).json({ error: "User not found" }); return; }
@@ -291,8 +316,13 @@ router.patch("/admin/dealers/:dealerId/status", requireAdmin, async (req, res): 
   const parsed = AdminUpdateDealerStatusBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
+  const setData: Record<string, unknown> = { status: parsed.data.status };
+  if (typeof (parsed.data as any).isFeatured === 'boolean') {
+    setData.isFeatured = (parsed.data as any).isFeatured;
+  }
+
   const [updated] = await db.update(dealersTable)
-    .set({ status: parsed.data.status })
+    .set(setData as any)
     .where(eq(dealersTable.id, dealerId))
     .returning();
 
@@ -496,6 +526,66 @@ router.patch("/admin/reports/:id/status", requireAdmin, async (req, res): Promis
   res.json(updated);
 });
 
+// GET /admin/payments — list all payment transactions
+router.get("/admin/payments", requireAdmin, async (req, res): Promise<void> => {
+  const page   = Math.max(1, parseInt(String(req.query.page  ?? "1"), 10));
+  const limit  = Math.min(100, Math.max(1, parseInt(String(req.query.limit ?? "30"), 10)));
+  const offset = (page - 1) * limit;
+  const status = (req.query.status as string) ?? "all";
+  const type   = (req.query.type   as string) ?? "all";
+  const q      = (req.query.q      as string | undefined)?.trim();
+
+  // When searching by user name/phone, first resolve matching userIds
+  let userIdFilter: number[] | undefined;
+  if (q) {
+    const matchedUsers = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(or(ilike(usersTable.phone, `%${q}%`), ilike(usersTable.name, `%${q}%`)));
+    userIdFilter = matchedUsers.map(u => u.id);
+    if (userIdFilter.length === 0) {
+      res.json({ items: [], total: 0, page, limit });
+      return;
+    }
+  }
+
+  const conditions: any[] = [];
+  if (status !== "all") conditions.push(eq(paymentsTable.status, status as any));
+  if (type   !== "all") conditions.push(eq(paymentsTable.type,   type   as any));
+  if (userIdFilter)     conditions.push(
+    userIdFilter.length === 1
+      ? eq(paymentsTable.userId, userIdFilter[0])
+      : inArray(paymentsTable.userId, userIdFilter)
+  );
+  const buildWhere = () =>
+    conditions.length === 0 ? undefined :
+    conditions.length === 1 ? conditions[0] :
+    and(...(conditions as [any, any, ...any[]]));
+
+  const [rows, [{ cnt }]] = await Promise.all([
+    db.select({ payment: paymentsTable, user: usersTable, listing: listingsTable })
+      .from(paymentsTable)
+      .leftJoin(usersTable,    eq(paymentsTable.userId,    usersTable.id))
+      .leftJoin(listingsTable, eq(paymentsTable.listingId, listingsTable.id))
+      .where(buildWhere())
+      .orderBy(desc(paymentsTable.createdAt))
+      .limit(limit)
+      .offset(offset),
+    db.select({ cnt: count() }).from(paymentsTable).where(buildWhere()),
+  ]);
+
+  res.json({
+    items: rows.map(r => ({
+      ...r.payment,
+      user:    r.user    ? { id: r.user.id, phone: r.user.phone, name: r.user.name } : null,
+      listing: r.listing ? { id: r.listing.id, title: r.listing.title }             : null,
+    })),
+    total: Number(cnt),
+    page,
+    limit,
+  });
+});
+
 // GET /admin/boosts — list boost payment requests
 router.get("/admin/boosts", requireAdmin, async (req, res): Promise<void> => {
   const status = (req.query.status as string) ?? "pending";
@@ -697,6 +787,59 @@ router.post("/admin/settings/upload-url", requireAdmin, async (req, res): Promis
   } catch (err) {
     res.status(500).json({ error: "Failed to generate upload URL" });
   }
+});
+
+// GET /admin/dealer-reviews  (admin only — list all reviews across dealers)
+router.get("/admin/dealer-reviews", requireAdmin, async (req, res): Promise<void> => {
+  const page  = Math.max(1, parseInt(String(req.query.page  ?? "1"), 10));
+  const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit ?? "20"), 10)));
+  const offset = (page - 1) * limit;
+  const search = req.query.search ? String(req.query.search) : undefined;
+
+  const dealerAlias  = alias(dealersTable, 'dr_dealer');
+  const reviewerAlias = alias(usersTable, 'dr_reviewer');
+
+  const whereClause = search
+    ? or(
+        ilike(reviewerAlias.name, `%${search}%`),
+        ilike(dealerAlias.businessName, `%${search}%`),
+      )
+    : undefined;
+
+  const [reviews, [{ total }]] = await Promise.all([
+    db
+      .select({
+        id: dealerReviewsTable.id,
+        dealerId: dealerReviewsTable.dealerId,
+        dealerName: dealerAlias.businessName,
+        userId: dealerReviewsTable.userId,
+        userName: reviewerAlias.name,
+        rating: dealerReviewsTable.rating,
+        comment: dealerReviewsTable.comment,
+        createdAt: dealerReviewsTable.createdAt,
+      })
+      .from(dealerReviewsTable)
+      .innerJoin(dealerAlias, eq(dealerReviewsTable.dealerId, dealerAlias.id))
+      .innerJoin(reviewerAlias, eq(dealerReviewsTable.userId, reviewerAlias.id))
+      .where(whereClause)
+      .orderBy(desc(dealerReviewsTable.createdAt))
+      .limit(limit)
+      .offset(offset),
+    db.select({ total: count() }).from(dealerReviewsTable)
+      .innerJoin(dealerAlias, eq(dealerReviewsTable.dealerId, dealerAlias.id))
+      .innerJoin(reviewerAlias, eq(dealerReviewsTable.userId, reviewerAlias.id))
+      .where(whereClause),
+  ]);
+
+  res.json({ items: reviews, total: Number(total), page, limit });
+});
+
+// DELETE /admin/dealer-reviews/:reviewId  (admin only)
+router.delete("/admin/dealer-reviews/:reviewId", requireAdmin, async (req, res): Promise<void> => {
+  const reviewId = parseInt(String(req.params.reviewId), 10);
+  if (isNaN(reviewId)) { res.status(400).json({ error: "Invalid reviewId" }); return; }
+  await db.delete(dealerReviewsTable).where(eq(dealerReviewsTable.id, reviewId));
+  res.json({ success: true });
 });
 
 // PUT /admin/settings/:key  (admin only — save setting value)

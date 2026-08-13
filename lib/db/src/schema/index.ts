@@ -21,3 +21,4 @@ export * from "./procurations";
 export * from "./dealerReviews";
 export * from "./dealerCustomPages";
 export * from "./bookings";
+export * from "./searchAlerts";

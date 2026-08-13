@@ -29,7 +29,11 @@ interface ListingCardProps {
     vehicleType?: string;
     images?: string[];
     isFeatured?: boolean;
+    boostType?: string | null;
     status?: string;
+    firstOwner?: boolean;
+    hasWarranty?: boolean;
+    createdAt?: string | null;
   };
   /** When true the save/heart button is hidden (e.g. inside the saved list itself) */
   hideSave?: boolean;
@@ -37,9 +41,11 @@ interface ListingCardProps {
   accentColor?: string | null;
   /** When set the card was rendered inside a dealer storefront; clicking navigates with ?from=dealer so the detail page can offer a back link */
   fromDealerId?: number;
+  /** Human-readable slug for the dealer — used instead of numeric id in the URL when available */
+  fromDealerSlug?: string | null;
 }
 
-export default function ListingCard({ listing, hideSave = false, accentColor, fromDealerId }: ListingCardProps) {
+export default function ListingCard({ listing, hideSave = false, accentColor, fromDealerId, fromDealerSlug }: ListingCardProps) {
   const [, setLocation] = useLocation();
   const { isAuthenticated, user } = useAuth();
   const { toast } = useToast();
@@ -93,7 +99,7 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
 
   return (
     <div
-      onClick={() => setLocation(fromDealerId ? `/dealers/${fromDealerId}/annonces/${listing.id}` : `/listings/${listing.id}`)}
+      onClick={() => setLocation(fromDealerId ? `/dealers/${fromDealerSlug ?? fromDealerId}/annonces/${listing.id}` : `/listings/${listing.id}`)}
       className="group bg-card rounded-xl border border-border overflow-hidden hover:shadow-lg transition-all duration-300 hover:border-accent/50 cursor-pointer flex flex-col h-full"
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-muted">
@@ -105,7 +111,7 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
 
         {/* Badges — top left */}
         <div className="absolute top-2 left-2 flex flex-col gap-1">
-          {listing.isFeatured && (
+          {(listing.isFeatured || listing.boostType === 'sponsored_banner' || listing.boostType === 'both_boosts') && (
             <Badge
               className="border-none font-semibold"
               style={accentColor
@@ -113,15 +119,30 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
                 : { backgroundColor: 'hsl(var(--accent))', color: 'hsl(var(--accent-foreground))' }
               }
             >
-              À la Une
+              ★ À la Une
             </Badge>
           )}
-          <Badge
-            variant="secondary"
-            className="backdrop-blur-sm bg-background/80 capitalize"
-          >
-            {listing.condition === 'new' ? 'Neuf' : 'Occasion'}
-          </Badge>
+          {(listing.boostType === 'top_category' || listing.boostType === 'both_boosts') && (
+            <Badge className="border-none font-semibold bg-blue-600 text-white">
+              ↑ Top catégorie
+            </Badge>
+          )}
+          {(() => {
+            const isNew = listing.createdAt && (Date.now() - new Date(listing.createdAt as any).getTime()) < 48 * 60 * 60 * 1000;
+            return isNew ? (
+              <Badge className="border-none font-semibold bg-emerald-500 text-white">Nouveau</Badge>
+            ) : (
+              <Badge variant="secondary" className="backdrop-blur-sm bg-background/80 capitalize">
+                {listing.condition === 'new' ? 'Neuf' : 'Occasion'}
+              </Badge>
+            );
+          })()}
+          {listing.firstOwner && (
+            <Badge className="border-none font-semibold bg-teal-600 text-white text-[10px] px-2 py-0.5">1re main</Badge>
+          )}
+          {listing.hasWarranty && (
+            <Badge className="border-none font-semibold bg-blue-600 text-white text-[10px] px-2 py-0.5">Garantie</Badge>
+          )}
         </div>
 
         {/* Save button — top right */}
@@ -171,6 +192,11 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
             <div className="flex items-center gap-1.5 min-w-0">
               <Fuel className="w-4 h-4 text-primary/70 shrink-0" />
               <span className="capitalize truncate">{listing.fuelType === 'gpl' ? 'GPL' : listing.fuelType.charAt(0).toUpperCase() + listing.fuelType.slice(1)}</span>
+            </div>
+          )}
+          {(listing as any).transmission && (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="truncate text-xs">{(listing as any).transmission === 'automatic' ? 'Auto' : 'Manuelle'}</span>
             </div>
           )}
           {listing.engineSize && (

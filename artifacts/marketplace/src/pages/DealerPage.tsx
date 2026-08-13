@@ -6,12 +6,13 @@ import ListingCard from '@/components/ListingCard';
 import DealerMap, { DealerMapGeocoded } from '@/components/DealerMap';
 import BookingModal from '@/components/BookingModal';
 import { useAuth } from '@/hooks/useAuth';
+import { useToast } from '@/hooks/use-toast';
 import SeoHead from '@/components/SeoHead';
 import {
   AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2,
   FileText, Car, Info, Clock, ChevronLeft, ChevronRight, Star, Send, Loader2, ExternalLink,
   ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap, CalendarCheck, CalendarDays, Play, BookOpen,
-  LayoutGrid, SlidersHorizontal, X, MessageCircle, Eye, Link2, Check, Building2,
+  LayoutGrid, SlidersHorizontal, X, MessageCircle, Eye, Link2, Check, Building2, Share2, List, Download, QrCode,
 } from 'lucide-react';
 
 // ── Social platform definitions (shared with storefront footer) ───────────────
@@ -173,7 +174,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                     {group.h2 && <h2 className={`text-lg tracking-wide ${_h2Cls} ${group.cards[0]?.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${group.cards[0]?.subtitleCaps !== false ? 'uppercase' : ''}`}>{group.h2}</h2>}
                     <div className={`grid gap-3 ${group.cards.length === 1 ? 'grid-cols-1 max-w-sm' : group.cards.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
                       {group.cards.map((card: any, i: number) => (
-                        <div key={i} className={`bg-card border border-border rounded-2xl p-4 flex items-start gap-3${card.shadow ? ' shadow-md' : ''}`}>
+                        <div key={i} className={`bg-card border border-border rounded-2xl p-4 flex items-start gap-3${card.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
                           <div className={`rounded-xl ${_H2C}`} style={{ ..._H2S, marginTop: '0.125rem' }}>
                             {renderWhyIcon(card.icon, _H2I)}
                           </div>
@@ -200,7 +201,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                     {card.title && <h2 className={`text-xl tracking-wide ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
                   </div>
                 )}
-                <div className={`bg-card border border-border rounded-2xl overflow-hidden${card.shadow ? ' shadow-md' : ''}`}>
+                <div className={`bg-card border border-border rounded-2xl overflow-hidden${card.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
                   {card.image && <div className="relative w-full" style={{ height: imgH }}><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
                   <div className="flex flex-col justify-center p-6">
                     {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
@@ -250,6 +251,43 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
               </div>
             );
           }
+          if (card.size === 'cta-strip') {
+            const bgCol = (card as any).bgColor || null;
+            return (
+              <div key={gi} className="rounded-2xl overflow-hidden py-10 px-6 text-center flex flex-col items-center gap-4" style={{ background: bgCol ?? 'var(--accent)', color: '#fff' }}>
+                {card.icon && <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0 mx-auto">{renderWhyIcon(card.icon, 'w-5 h-5')}</div>}
+                {card.title && <h2 className={`text-2xl ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps ? 'uppercase tracking-wide' : ''} drop-shadow-sm`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
+                {card.text && <p className="text-white/85 max-w-lg leading-relaxed" style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
+                {card.cta && card.ctaUrl && (
+                  <a href={card.ctaUrl} {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                    className="mt-2 inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white text-foreground text-sm font-bold shadow hover:opacity-90 transition-opacity">
+                    {card.cta}
+                  </a>
+                )}
+              </div>
+            );
+          }
+          // testimonial
+          if (card.size === 'testimonial') {
+            const stars = Math.min(5, Math.max(1, parseInt((card.icon || '').replace(/[^0-9]/g, '') || '5', 10)));
+            const ratingLabel = '★'.repeat(stars) + '☆'.repeat(5 - stars);
+            const authorName = card.title || 'Client satisfait';
+            const quote = card.text || '';
+            const initials = authorName.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase();
+            return (
+              <div key={gi} className={`p-6 rounded-2xl border border-border bg-card${card.shadow ? ' shadow-md' : ''}`} style={(card as any).bgColor ? { background: (card as any).bgColor } : undefined}>
+                <div className={`flex flex-col items-${card.ctaAlign === 'center' ? 'center text-center' : card.ctaAlign === 'right' ? 'end text-right' : 'start text-left'} gap-3`}>
+                  <div className="text-amber-400 text-lg tracking-widest">{ratingLabel}</div>
+                  {quote && <p className={`text-sm italic leading-relaxed text-muted-foreground`} style={{ fontFamily: card.textFont || undefined }}>"{quote}"</p>}
+                  <div className={`flex items-center gap-2 ${card.ctaAlign === 'center' ? 'justify-center' : card.ctaAlign === 'right' ? 'justify-end' : ''}`}>
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0 ${_H2C}`} style={_H2S}>{initials}</div>
+                    <span className="text-sm font-semibold" style={{ fontFamily: card.titleFont || undefined }}>{authorName}</span>
+                    {card.subtitle && <span className="text-xs text-muted-foreground">— {card.subtitle}</span>}
+                  </div>
+                </div>
+              </div>
+            );
+          }
           // lg
           return (
             <div key={gi}>
@@ -259,7 +297,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                   {card.title && <h2 className={`text-xl tracking-wide ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
                 </div>
               )}
-              <div className={`bg-card border border-border rounded-2xl p-5${card.shadow ? ' shadow-md' : ''}`}>
+              <div className={`bg-card border border-border rounded-2xl p-5${card.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
                 {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${_h3Cls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
                 {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                 {card.cta && card.ctaUrl && <div className={`mt-4 flex ${{ center: 'justify-center', right: 'justify-end' }[(card as any).ctaAlign as string] ?? 'justify-start'}`}><a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors">{card.cta}</a></div>}
@@ -294,7 +332,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                         ? 'bg-muted'
                         : 'bg-white dark:bg-zinc-900';
                     return (
-                      <div key={ri} className={`py-10 ${bgCls}`}>
+                      <div key={ri} className={`${bgCls}`} style={{ paddingTop: `${(disp as any).sectionSpacing ?? 40}px`, paddingBottom: `${(disp as any).sectionSpacing ?? 40}px` }}>
                         <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
                           <div className="space-y-8">{sec.map(_renderGrp)}</div>
                         </div>
@@ -453,7 +491,7 @@ function ctaHoverCls(hover?: string | null) {
   return 'hover:opacity-80 transition-opacity duration-200'; // lighten (default)
 }
 
-function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, compact, compactBannerUrl, dealerName, dealerCity, heroSize }: { photos: string[]; heroText?: string | null; cta?: CtaProps; coverDisplayMode?: string; coverDarken?: number; compact?: boolean; compactBannerUrl?: string | null; dealerName?: string; dealerCity?: string; heroSize?: string }) {
+function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, compact, compactBannerUrl, dealerName, dealerCity, heroSize, heroBgColor }: { photos: string[]; heroText?: string | null; cta?: CtaProps; coverDisplayMode?: string; coverDarken?: number; compact?: boolean; compactBannerUrl?: string | null; dealerName?: string; dealerCity?: string; heroSize?: string; heroBgColor?: string }) {
   const isRandom = coverDisplayMode === 'random';
   const [idx, setIdx] = useState(() => isRandom && photos.length > 1 ? Math.floor(Math.random() * photos.length) : 0);
   const [paused, setPaused] = useState(false);
@@ -486,7 +524,8 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
 
   if (photos.length === 0) {
     return (
-      <div className={`relative w-full bg-gradient-to-br from-slate-700 to-slate-900 flex items-center transition-all duration-500 ${compact ? 'h-[240px] sm:h-[380px]' : fullHeightCls}`}>
+      <div className={`relative w-full flex items-center transition-all duration-500 ${compact ? 'h-[240px] sm:h-[380px]' : fullHeightCls}`}
+        style={heroBgColor ? { backgroundColor: heroBgColor } : { background: 'linear-gradient(135deg, #334155, #0f172a)' }}>
         {(firstCfg || showCta) && (
           <div className="w-full max-w-[1320px] mx-auto px-4 sm:px-6" style={{ textAlign: firstCfg?.align ?? 'left' }}>
             {firstCfg && (
@@ -655,6 +694,191 @@ const TAB_HASH_MAP: Record<string, string> = {
   '#contact':  'contact',
 };
 
+// ── Paginated reviews list ────────────────────────────────────────────────────
+function ReviewsList({ reviewsData: initial, dealerId, isOwnDealer }: { reviewsData: any; dealerId: number; isOwnDealer?: boolean }) {
+  const { user } = useAuth();
+  const PAGE = 8;
+  const [page, setPage] = React.useState(1);
+  const [sort, setSort] = React.useState<'newest' | 'highest' | 'lowest'>('newest');
+  const [data, setData] = React.useState<any>(initial);
+  const [loading, setLoading] = React.useState(false);
+  const [replyingId, setReplyingId] = React.useState<number | null>(null);
+  const [replyText, setReplyText] = React.useState('');
+  const [replySaving, setReplySaving] = React.useState(false);
+  const [deletingId, setDeletingId] = React.useState<number | null>(null);
+  // Sync when initial prop changes (e.g. after react-query refresh)
+  React.useEffect(() => { setData(initial); setPage(1); }, [initial]);
+
+  const load = async (p: number, s: 'newest' | 'highest' | 'lowest' = sort) => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/dealers/${dealerId}/reviews?page=${p}&limit=${PAGE}&sort=${s}`);
+      const json = await res.json();
+      setData(json);
+      setPage(p);
+    } catch {} finally { setLoading(false); }
+  };
+
+  const handleSort = (s: 'newest' | 'highest' | 'lowest') => {
+    setSort(s);
+    load(1, s);
+  };
+
+  // On initial render, if no pagination yet, use initial data
+  const items: any[] = data?.items ?? initial?.items ?? [];
+  const total: number = data?.total ?? items.length;
+  const pages = Math.max(1, Math.ceil(total / PAGE));
+
+  return (
+    <div className="space-y-3">
+      {/* Sort controls */}
+      {(data?.total ?? 0) > 1 && (
+        <div className="flex items-center gap-2 justify-end flex-wrap">
+          <span className="text-xs text-muted-foreground">Trier par :</span>
+          {([
+            { value: 'newest',  label: 'Plus récents' },
+            { value: 'highest', label: 'Meilleures notes' },
+            { value: 'lowest',  label: 'Notes basses' },
+          ] as const).map(opt => (
+            <button key={opt.value} type="button" onClick={() => handleSort(opt.value)}
+              className={`text-xs px-2.5 py-1 rounded-full border font-medium transition-colors ${sort === opt.value ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-muted-foreground hover:border-primary'}`}>
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {loading ? (
+        <div className="h-20 flex items-center justify-center"><span className="text-sm text-muted-foreground">Chargement…</span></div>
+      ) : items.map((r: any) => (
+        <div key={r.id} className="bg-card border border-border rounded-2xl px-5 py-4">
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold flex-shrink-0">
+                {(r.userName ?? 'U').charAt(0).toUpperCase()}
+              </div>
+              <div>
+                <p className="text-sm font-medium">{r.userName ?? 'Utilisateur'}</p>
+                <div className="flex items-center gap-0.5">
+                  {[1,2,3,4,5].map(i => (
+                    <Star key={i} className={`w-3 h-3 ${i <= r.rating ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <span className="text-xs text-muted-foreground">
+                {new Date(r.createdAt).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' })}
+              </span>
+              {/* Delete button for review author */}
+              {user && r.userId === user.id && (
+                <button
+                  disabled={deletingId === r.id}
+                  onClick={async () => {
+                    if (!confirm('Supprimer cet avis ?')) return;
+                    setDeletingId(r.id);
+                    try {
+                      const token = localStorage.getItem('automoto_token') ?? '';
+                      await fetch(`/api/dealers/${dealerId}/reviews/${r.id}`, {
+                        method: 'DELETE',
+                        headers: { Authorization: `Bearer ${token}` },
+                      });
+                      setData((prev: any) => ({
+                        ...prev,
+                        items: (prev?.items ?? []).filter((rv: any) => rv.id !== r.id),
+                        total: Math.max(0, (prev?.total ?? 1) - 1),
+                      }));
+                    } catch { alert('Erreur lors de la suppression'); }
+                    setDeletingId(null);
+                  }}
+                  className="text-xs text-muted-foreground/60 hover:text-destructive transition-colors leading-none"
+                  title="Supprimer mon avis"
+                >
+                  {deletingId === r.id ? '…' : '✕'}
+                </button>
+              )}
+            </div>
+          </div>
+          {r.comment && <p className="text-sm text-muted-foreground pl-10 mt-1">{r.comment}</p>}
+          {/* Dealer reply */}
+          {r.dealerReply && (
+            <div className="ml-10 mt-2 bg-primary/5 border border-primary/15 rounded-xl px-4 py-2.5">
+              <p className="text-xs font-semibold text-primary mb-0.5">Réponse du concessionnaire</p>
+              <p className="text-sm text-foreground/90">{r.dealerReply}</p>
+            </div>
+          )}
+          {/* Reply form for dealer owner */}
+          {isOwnDealer && replyingId === r.id ? (
+            <div className="ml-10 mt-2 space-y-2">
+              <textarea
+                autoFocus
+                rows={3}
+                value={replyText}
+                onChange={e => setReplyText(e.target.value)}
+                placeholder="Rédigez votre réponse…"
+                className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none"
+              />
+              <div className="flex gap-2">
+                <button
+                  disabled={replySaving || !replyText.trim()}
+                  onClick={async () => {
+                    setReplySaving(true);
+                    try {
+                      await fetch(`/api/dealers/${dealerId}/reviews/${r.id}/reply`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('automoto_token') ?? ''}` },
+                        body: JSON.stringify({ reply: replyText.trim() }),
+                      });
+                      setData((prev: any) => ({
+                        ...prev,
+                        items: (prev?.items ?? []).map((rv: any) =>
+                          rv.id === r.id ? { ...rv, dealerReply: replyText.trim(), dealerRepliedAt: new Date().toISOString() } : rv
+                        ),
+                      }));
+                      setReplyingId(null);
+                      setReplyText('');
+                    } catch { alert('Erreur lors de l\'enregistrement'); }
+                    setReplySaving(false);
+                  }}
+                  className="text-xs px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                >
+                  {replySaving ? 'Enregistrement…' : 'Publier la réponse'}
+                </button>
+                <button onClick={() => { setReplyingId(null); setReplyText(''); }}
+                  className="text-xs px-3 py-1.5 rounded-lg border border-border text-muted-foreground hover:bg-muted transition-colors">
+                  Annuler
+                </button>
+              </div>
+            </div>
+          ) : isOwnDealer && !r.dealerReply ? (
+            <button
+              onClick={() => { setReplyingId(r.id); setReplyText(''); }}
+              className="ml-10 mt-1.5 text-xs text-primary hover:underline"
+            >
+              + Répondre à cet avis
+            </button>
+          ) : isOwnDealer && r.dealerReply ? (
+            <button
+              onClick={() => { setReplyingId(r.id); setReplyText(r.dealerReply ?? ''); }}
+              className="ml-10 mt-1 text-xs text-muted-foreground hover:text-primary hover:underline"
+            >
+              Modifier la réponse
+            </button>
+          ) : null}
+        </div>
+      ))}
+      {pages > 1 && (
+        <div className="flex items-center justify-center gap-2 pt-2">
+          <button disabled={page <= 1 || loading} onClick={() => load(page - 1)}
+            className="text-sm px-3 py-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-40 transition-colors">←</button>
+          <span className="text-sm text-muted-foreground">{page} / {pages}</span>
+          <button disabled={page >= pages || loading} onClick={() => load(page + 1)}
+            className="text-sm px-3 py-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-40 transition-colors">→</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function renderLinkedText(
   text: string,
   accentColor?: string | null,
@@ -704,6 +928,7 @@ export default function DealerPage() {
   const [tab, setTab] = useState<string>(initialTab);
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const { user } = useAuth();
+  const { toast } = useToast();
   const qc = useQueryClient();
 
   const { data: dealer, isLoading: dealerLoading, isError: dealerError } = useGetDealer(dealerId, { query: { enabled: !!dealerId } } as any);
@@ -749,24 +974,62 @@ export default function DealerPage() {
     enabled: !!dealerId,
   });
 
+  // Staff (public — name+role only)
+  const { data: staffData } = useQuery<any[]>({
+    queryKey: ['dealerStaff', dealerId],
+    queryFn: () => customFetch<any[]>(`/api/dealers/${dealerId}/staff`),
+    enabled: !!dealerId,
+  });
+
   const [myRating, setMyRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [myComment, setMyComment] = useState('');
+  const [copiedShare, setCopiedShare] = useState(false);
+  // Pre-populate review form from user's existing review
+  useEffect(() => {
+    if (!user || !reviewsData?.items) return;
+    const existing = reviewsData.items.find((r: any) => r.userId === user.id);
+    if (existing) {
+      setMyRating(existing.rating ?? 0);
+      setMyComment(existing.comment ?? '');
+    }
+  }, [reviewsData, user?.id]);
 
   // ── Véhicules catalogue filters (must be before early returns) ──
-  const [vehMake,     setVehMake]     = useState('');
-  const [vehType,     setVehType]     = useState(''); // vehicleType (car/van/motorbike/ev/truck…)
-  const [vehEngine,   setVehEngine]   = useState(''); // fuelType or 'ev'
-  const [vehYear,     setVehYear]     = useState('');
-  const [vehMaxPrice, setVehMaxPrice] = useState('');
-  const [vehPage,      setVehPage]      = useState(0);
+  const [vehMake,      setVehMake]      = useState('');
+  const [vehType,      setVehType]      = useState(''); // vehicleType (car/van/motorbike/ev/truck…)
+  const [vehEngine,    setVehEngine]    = useState(''); // fuelType or 'ev'
+  const [vehCondition, setVehCondition] = useState(''); // 'new' | 'used'
+  const [vehYear,      setVehYear]      = useState('');
+  const [vehMaxPrice,  setVehMaxPrice]  = useState('');
+  const [vehMinPrice,  setVehMinPrice]  = useState('');
+  const [vehMaxKm,     setVehMaxKm]     = useState('');
+  const [vehSort,      setVehSort]      = useState(''); // price_asc | price_desc | year_desc | newest
+  const [vehView,       setVehView]       = useState<'grid' | 'list'>('grid');
+  const [vehSearch,     setVehSearch]     = useState('');
+  const [vehFirstOwner, setVehFirstOwner] = useState(false);
+  const [vehWarranty,   setVehWarranty]   = useState(false);
+  const [vehGearbox,    setVehGearbox]    = useState('');
+  const [vehPage,       setVehPage]       = useState(0);
   const [annoncesPage, setAnnoncesPage] = useState(0);
+  const [annoncesSearch, setAnnoncesSearch] = useState('');
+  const [annoncesSort, setAnnoncesSort] = useState<'newest' | 'price_asc' | 'price_desc'>('newest');
   const [blogPage,     setBlogPage]     = useState(0);
   const [guidePage,    setGuidePage]    = useState(0);
+  const [blogSearch,   setBlogSearch]   = useState('');
+  const [guideSearch,  setGuideSearch]  = useState('');
   // Reset to page 0 whenever any filter changes
-  useEffect(() => { setVehPage(0); }, [vehMake, vehType, vehEngine, vehYear, vehMaxPrice]);
+  useEffect(() => { setVehPage(0); }, [vehMake, vehType, vehEngine, vehCondition, vehYear, vehMaxPrice, vehSort, vehSearch]);
   // Reset annonces page when switching tabs
   useEffect(() => { setAnnoncesPage(0); }, [tab]);
+
+  // ── Storefront view tracking — fire once when a real dealerId is resolved ──
+  const viewTrackedRef = useRef(false);
+  useEffect(() => {
+    if (!dealerId || viewTrackedRef.current) return;
+    viewTrackedRef.current = true;
+    customFetch(`/api/dealers/${dealerId}/view`, { method: 'POST' }).catch(() => {/* silent */});
+  }, [dealerId]);
 
 
   // ── Listings carousel autoscroll (must be before early returns) ──
@@ -777,6 +1040,7 @@ export default function DealerPage() {
   const [inlineBookingSaving, setInlineBookingSaving] = useState(false);
   const [inlineBookingDone, setInlineBookingDone] = useState(false);
   const [inlineBookingBranchId, setInlineBookingBranchId] = useState('');
+  const [inlineBookingPurpose, setInlineBookingPurpose] = useState('');
   const [selectedBranch, setSelectedBranch] = useState(''); // branch id selected on horaires card
   const [locationIndex, setLocationIndex] = useState(0);   // which location is shown in the horaires address slider
 
@@ -803,6 +1067,14 @@ export default function DealerPage() {
     if (locationIndex === 0) setSelectedBranch('');
     else setSelectedBranch(branches[locationIndex - 1]?.id ?? '');
   }, [locationIndex, branches]);
+
+  // ── Sticky nav on scroll ──
+  const [navScrolled, setNavScrolled] = React.useState(false);
+  useEffect(() => {
+    const onScroll = () => setNavScrolled(window.scrollY > 140);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const carouselRef = useRef<HTMLDivElement>(null);
   const carouselPaused = useRef(false);
@@ -863,6 +1135,8 @@ export default function DealerPage() {
       customFetch(`/api/dealers/${dealerId}/reviews`, { method: 'POST', body: JSON.stringify({ rating, comment }) }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['dealerReviews', dealerId] });
+      toast({ title: 'Avis publié ✓', description: 'Merci pour votre retour !' });
+      setMyRating(0);
       qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       setMyComment('');
     },
@@ -905,6 +1179,7 @@ export default function DealerPage() {
     ...branches,
   ];
   const liveCount = (stats as any)?.liveListings ?? 0;
+  const minStockPrice = ((listings?.items ?? []) as any[]).reduce((min: number, l: any) => (l.price > 0 && (min === 0 || l.price < min)) ? l.price : min, 0);
   const totalViews = (stats as any)?.totalViews ?? 0;
 
   const reviewCount = (d.reviewCount as number) ?? (reviewsData as any)?.reviewCount ?? 0;
@@ -916,6 +1191,9 @@ export default function DealerPage() {
     const rawOpts = previewDisplayOptions ?? (d as any).displayOptions;
     try { return rawOpts ? { ...def, ...JSON.parse(rawOpts) } : def; } catch { return def; }
   })();
+  // Global card border-radius (px) — 16 = rounded-2xl default
+  const _cardRad: number = (disp as any).cardRadius ?? 16;
+  const _cardRadStyle = _cardRad !== 16 ? { borderRadius: `${_cardRad}px` } : undefined;
 
   // Build tab list, honouring the drag order saved in the dashboard
   const _sysTabs: { id: string; label: string; icon: React.ElementType; count?: number }[] = [
@@ -1033,6 +1311,15 @@ export default function DealerPage() {
   const brandSecondary: string | null = (d as any).secondaryColor || null;
   // Button colour for listing cards: global buttonColor (display options) → hero ctaColor → secondaryColor
   const brandCta: string | null = (disp as any).buttonColor || (d as any).ctaColor || brandSecondary;
+  // Nav background colour (for sticky secondary nav) — derived from banner settings
+  const _navBgColor: string = (() => {
+    const hex = (disp.bannerColor as string | undefined) ?? brandPrimary ?? '#0f172a';
+    const alpha = typeof disp.bannerOpacity === 'number' ? Math.max(disp.bannerOpacity, 0.92) : 0.95;
+    const r = parseInt(hex.replace('#', '').slice(0, 2), 16) || 0;
+    const g = parseInt(hex.replace('#', '').slice(2, 4), 16) || 0;
+    const b = parseInt(hex.replace('#', '').slice(4, 6), 16) || 0;
+    return `rgba(${r},${g},${b},${alpha})`;
+  })();
 
   // Alternating bottom-section backgrounds — fixed display order: horaires → avis → contenus
   // Home page (annonces): the white "Pourquoi nous choisir" band sits just above → idx=0 starts gray
@@ -1126,6 +1413,16 @@ export default function DealerPage() {
   const seoTitle       = _tabSeo.title       || (tab === 'annonces' ? ((disp as any).seoTitle       || _tabFallbacks.annonces) : (_tabFallbacks[tab] || `${d.name}${d.city ? ` à ${d.city}` : ''}`));
   const seoDescription = _tabSeo.description || (tab === 'annonces' ? ((disp as any).seoDescription || d.description?.slice(0, 160) || `Découvrez les véhicules et offres de ${d.name}${d.city ? ` à ${d.city}` : ''}.`) : `Découvrez la page ${tab} de ${d.name}${d.city ? ` à ${d.city}` : ''}.`);
   const firstCoverUrl  = Array.isArray(d.coverPhotos) && d.coverPhotos[0]?.url ? d.coverPhotos[0].url : undefined;
+  const breadcrumbJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Accueil', item: 'https://automoto.ci/' },
+      { '@type': 'ListItem', position: 2, name: 'Concessionnaires', item: 'https://automoto.ci/dealers' },
+      { '@type': 'ListItem', position: 3, name: d.name, item: `https://automoto.ci/dealers/${d.slug ?? d.id}/storefront` },
+    ],
+  };
+
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'AutoDealer',
@@ -1136,7 +1433,7 @@ export default function DealerPage() {
     ...(d.email  ? { email:     d.email }  : {}),
     ...(d.logoUrl ? { logo: d.logoUrl }    : {}),
     ...(firstCoverUrl ? { image: firstCoverUrl } : {}),
-    url: `https://automoto.ci/dealers/${d.id}/storefront`,
+    url: `https://automoto.ci/dealers/${d.slug ?? d.id}/storefront`,
     ...(avgRating != null && reviewCount > 0 ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: avgRating.toFixed(1), reviewCount } } : {}),
   };
 
@@ -1145,11 +1442,12 @@ export default function DealerPage() {
       <SeoHead
         title={seoTitle}
         description={seoDescription}
-        canonicalPath={`/dealers/${d.id}/storefront`}
+        canonicalPath={`/dealers/${d.slug ?? d.id}/storefront`}
         ogType="website"
         ogImage={firstCoverUrl ?? undefined}
       />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
       {/* Visually hidden H1 — read by Google as primary heading, invisible to users */}
       <h1 className="sr-only">{_tabSeo.h1 || (tab === 'annonces' ? ((disp as any).seoH1 || d.name) : (_tabFallbacks[tab] || d.name))}</h1>
     <div data-dealer-content className="min-h-screen bg-background flex flex-col" style={(() => {
@@ -1356,7 +1654,12 @@ export default function DealerPage() {
                     <button
                       key={id}
                       type="button"
-                      onClick={() => setTab(id)}
+                      onClick={() => {
+                        setTab(id);
+                        const url = new URL(window.location.href);
+                        url.searchParams.set('tab', id);
+                        window.history.replaceState({}, '', url.toString());
+                      }}
                       className={`${navCfg.btnBase} ${tab === id ? navCfg.active : navCfg.inactive}`}
                       style={{ ...navTextStyle, ...(tab !== id && menuTextColor ? { color: menuTextColor } : {}), ...(tab === id && navCfg.activeStyle ? navCfg.activeStyle : {}) }}
                     >
@@ -1378,6 +1681,21 @@ export default function DealerPage() {
                   >
                     <MessageCircle className="w-5 h-5" />
                   </button>
+
+                  {/* WhatsApp */}
+                  {((d as any).whatsappNumber || d.phone) && (
+                    <a
+                      href={`https://wa.me/${String((d as any).whatsappNumber || d.phone).replace(/[^0-9]/g, '')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="WhatsApp"
+                      className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors focus:outline-none ${isDark ? 'text-white/75 hover:text-white hover:bg-white/20 active:bg-white/30' : 'text-gray-700 hover:text-gray-900 hover:bg-black/10 active:bg-black/15'}`}
+                    >
+                      <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current" aria-hidden="true">
+                        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/>
+                      </svg>
+                    </a>
+                  )}
 
                   {/* Call us */}
                   {d.phone && (
@@ -1402,8 +1720,50 @@ export default function DealerPage() {
                       <MapPin className="w-5 h-5" />
                     </a>
                   )}
+
+                  {/* Share storefront */}
+                  <button
+                    type="button"
+                    aria-label="Partager la vitrine"
+                    onClick={() => {
+                      const url = window.location.href;
+                      if (navigator.share) {
+                        navigator.share({ title: d.name, text: `Découvrez la vitrine de ${d.name} sur AutoMoto`, url }).catch(() => {});
+                      } else {
+                        navigator.clipboard?.writeText(url).then(() => {
+                          setCopiedShare(true);
+                          setTimeout(() => setCopiedShare(false), 2000);
+                        }).catch(() => {});
+                      }
+                    }}
+                    className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors focus:outline-none ${isDark ? 'text-white/75 hover:text-white hover:bg-white/20 active:bg-white/30' : 'text-gray-700 hover:text-gray-900 hover:bg-black/10 active:bg-black/15'}`}
+                    title={copiedShare ? 'Lien copié !' : 'Partager la vitrine'}
+                  >
+                    {copiedShare ? <Check className="w-5 h-5 text-green-400" /> : <Share2 className="w-5 h-5" />}
+                  </button>
                 </div>
               </div>
+            </div>
+          );
+        })()}
+        {/* Hero video background (YouTube, plays when no cover photos set) */}
+        {(disp as any).heroVideoUrl && !d.coverPhotos?.length && (() => {
+          const ytId = (() => {
+            const u = (disp as any).heroVideoUrl as string;
+            const m = u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{11})/);
+            return m?.[1] ?? '';
+          })();
+          if (!ytId) return null;
+          return (
+            <div className="absolute inset-0 overflow-hidden z-0">
+              <iframe
+                src={`https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&loop=1&playlist=${ytId}&controls=0&showinfo=0&rel=0&modestbranding=1&iv_load_policy=3`}
+                allow="autoplay"
+                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                style={{ width: '177.78vh', height: '100%', minWidth: '100%', minHeight: '56.25vw', border: 'none' }}
+                title="Hero video"
+              />
+              <div className="absolute inset-0 bg-black/40" />
             </div>
           );
         })()}
@@ -1422,6 +1782,7 @@ export default function DealerPage() {
           dealerName={d.name}
           dealerCity={d.city ?? undefined}
           heroSize={(disp as any).coverHeroSize}
+          heroBgColor={(disp as any).heroBgColor ?? ''}
           compact={tab !== 'annonces'}
           compactBannerUrl={(() => {
             const banners = (disp.pageBanners as Record<string, string> | undefined) ?? {};
@@ -1447,8 +1808,8 @@ export default function DealerPage() {
             }
           })();
           return (
-            <div className="absolute pointer-events-none" style={{ ...posStyle, zIndex: 25 }}>
-              <div className="flex items-center gap-1.5 bg-black/50 backdrop-blur-sm rounded-full px-3 py-1.5">
+            <div className="absolute" style={{ ...posStyle, zIndex: 25 }} onClick={() => setTab('avis')} role="button" aria-label="Voir les avis">
+              <div className="flex items-center gap-1.5 bg-black/50 backdrop-blur-sm rounded-full px-3 py-1.5 cursor-pointer hover:bg-black/70 transition-colors">
                 {[1,2,3,4,5].map(i => (
                   <Star key={i} className={`w-3 h-3 flex-shrink-0 ${i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-white/25 fill-white/10'}`} />
                 ))}
@@ -1478,12 +1839,33 @@ export default function DealerPage() {
                 };
                 return <p className="text-sm drop-shadow" style={st}>{(d as any).tagline}</p>;
               })()}
+              {(disp as any).dealerType && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/20 backdrop-blur-sm text-white/90 self-start">
+                  <ShieldCheck className="w-3 h-3 flex-shrink-0" />
+                  {(disp as any).dealerType}
+                </span>
+              )}
               <div className="flex items-center gap-3 flex-wrap mt-0.5">
                 {(d.address || d.city) && (
                   <p className="flex items-center gap-1 text-xs text-white/80 drop-shadow">
                     <MapPin className="w-3 h-3 flex-shrink-0" />
                     {[d.address, d.city].filter(Boolean).join(', ')}
                   </p>
+                )}
+                {liveCount > 0 && (
+                  <span className="text-xs text-white/80 drop-shadow">
+                    {liveCount} annonce{liveCount !== 1 ? 's' : ''} en stock
+                  </span>
+                )}
+                {minStockPrice > 0 && (
+                  <span className="text-xs text-white/70 drop-shadow">
+                    À partir de {minStockPrice.toLocaleString('fr-FR')} FCFA
+                  </span>
+                )}
+                {(d as any).status === 'approved' && (
+                  <span className="flex items-center gap-1 text-xs bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 rounded-full px-2.5 py-0.5 backdrop-blur-sm">
+                    <ShieldCheck className="w-3 h-3 flex-shrink-0" />Concessionnaire vérifié
+                  </span>
                 )}
               </div>
             </div>
@@ -1507,7 +1889,55 @@ export default function DealerPage() {
             )}
           </div>
         </div>
+
+        {/* ── Scroll indicator ── */}
+        {(d.coverPhotos?.length ?? 0) > 0 && (
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none select-none animate-bounce">
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-white/55 drop-shadow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </div>
+        )}
       </div>
+
+      {/* ── Sticky secondary nav — appears after scrolling past hero ── */}
+      {navScrolled && (
+        <div className="fixed top-0 inset-x-0 z-50 border-b border-border/60 shadow-sm" style={{ backgroundColor: _navBgColor }}>
+          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 h-14 flex items-center gap-4">
+            {d.logoUrl
+              ? <img src={d.logoUrl} alt={d.name} className="h-7 w-auto object-contain flex-shrink-0" />
+              : <span className="font-bold text-sm flex-shrink-0 truncate max-w-[120px]">{d.name}</span>
+            }
+            <nav className="flex gap-0.5 overflow-x-auto scrollbar-none flex-1">
+              {TABS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    setTab(id);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('tab', id);
+                    window.history.replaceState({}, '', url.toString());
+                  }}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap flex-shrink-0 transition-colors focus:outline-none ${tab === id ? 'bg-black/10 font-semibold' : 'hover:bg-black/5 opacity-70 hover:opacity-100'}`}
+                  style={brandPrimary && tab === id ? { color: brandPrimary } : undefined}
+                >
+                  {label}
+                </button>
+              ))}
+            </nav>
+            {d.phone && (
+              <a href={`tel:${d.phone}`}
+                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-border hover:bg-muted transition-colors flex-shrink-0"
+                style={brandCta ? { borderColor: brandCta + '80', color: brandCta } : undefined}
+              >
+                <Phone className="w-3.5 h-3.5" /> Appeler
+              </a>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ── Sub-hero band — carousel (hero position) or reserved white space ── */}
       {_brandPosition === 'hero' && _brandCarouselEl
@@ -1518,13 +1948,15 @@ export default function DealerPage() {
       {avisBadgePos === 'bandeau' && avgRating != null && (
         <div className="bg-card border-b border-border">
           <div className={`max-w-[1320px] mx-auto px-4 sm:px-6 py-3 flex items-center gap-2 ${avisBadgeBandeauAlign === 'center' ? 'justify-center' : avisBadgeBandeauAlign === 'right' ? 'justify-end' : 'justify-start'}`}>
-            <div className="flex items-center gap-0.5">
-              {[1,2,3,4,5].map(i => (
-                <Star key={i} className={`w-4 h-4 ${i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
-              ))}
-            </div>
-            <span className="text-sm font-semibold" style={{ color: avisColor || undefined }}>{avgRating.toFixed(1)}</span>
-            <span className="text-sm text-muted-foreground" style={{ color: avisColor ? avisColor + 'bb' : undefined }}>({reviewCount} avis)</span>
+            <button type="button" onClick={() => setTab('avis')} className="flex items-center gap-2 hover:opacity-80 transition-opacity focus:outline-none">
+              <div className="flex items-center gap-0.5">
+                {[1,2,3,4,5].map(i => (
+                  <Star key={i} className={`w-4 h-4 ${i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
+                ))}
+              </div>
+              <span className="text-sm font-semibold" style={{ color: avisColor || undefined }}>{avgRating.toFixed(1)}</span>
+              <span className="text-sm text-muted-foreground" style={{ color: avisColor ? avisColor + 'bb' : undefined }}>({reviewCount} avis)</span>
+            </button>
           </div>
         </div>
       )}
@@ -1664,6 +2096,22 @@ export default function DealerPage() {
         {/* Annonces */}
         {tab === 'annonces' && (
           <>
+            {/* Description preview on home tab */}
+            {disp.showDescOnHome && d?.description && (
+              <div className={`mb-6 p-5 rounded-2xl border border-border bg-card${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
+                <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3" style={{ fontFamily: (disp as any).descriptionFont || undefined }}>
+                  {d.description}
+                </p>
+              </div>
+            )}
+            {/* Promotional text strip */}
+            {(disp as any).promoText && (
+              <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white"
+                style={{ backgroundColor: (disp as any).primaryColor || '#f59e0b' }}>
+                <Zap className="w-4 h-4 flex-shrink-0" />
+                {(disp as any).promoText}
+              </div>
+            )}
             {listingsLoading ? (
               <div className={isCarousel ? 'flex gap-4 overflow-x-hidden' : listingsGridClass}>
                 {[1,2,3,4].map(i => <div key={i} className={`rounded-xl bg-muted animate-pulse ${isCarousel ? 'flex-shrink-0 h-72' : 'h-72'}`} style={isCarousel ? { width: carouselCardWidth } : undefined} />)}
@@ -1677,16 +2125,24 @@ export default function DealerPage() {
                 <div className="overflow-hidden">
                   <div
                     ref={carouselRef}
-                    className="flex gap-4 overflow-x-auto"
+                    className="flex gap-4 overflow-x-auto focus:outline-none"
                     style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' } as React.CSSProperties}
+                    tabIndex={0}
                     onMouseEnter={() => { carouselPaused.current = true; }}
                     onMouseLeave={() => { carouselPaused.current = false; }}
                     onTouchStart={() => { carouselPaused.current = true; }}
                     onTouchEnd={() => { setTimeout(() => { carouselPaused.current = false; }, 2000); }}
+                    onKeyDown={e => {
+                      const el = carouselRef.current;
+                      if (!el) return;
+                      const step = ((el.firstElementChild as HTMLElement)?.offsetWidth ?? 0) + 16;
+                      if (e.key === 'ArrowRight') { e.preventDefault(); carouselCardIndex.current = Math.min(carouselCardIndex.current + 1, carouselItemCount.current - 1); el.scrollTo({ left: carouselCardIndex.current * step, behavior: 'smooth' }); }
+                      if (e.key === 'ArrowLeft')  { e.preventDefault(); carouselCardIndex.current = Math.max(carouselCardIndex.current - 1, 0); el.scrollTo({ left: carouselCardIndex.current * step, behavior: 'smooth' }); }
+                    }}
                   >
                     {loopedListings.map((listing, idx) => (
                       <div key={`${listing.id}-${idx}`} className="flex-shrink-0 pb-3" style={{ width: carouselCardWidth }}>
-                        <ListingCard listing={listing} accentColor={brandCta} fromDealerId={dealerId} />
+                        <ListingCard listing={listing} accentColor={brandCta} fromDealerId={dealerId} fromDealerSlug={d.slug} />
                       </div>
                     ))}
                   </div>
@@ -1700,14 +2156,57 @@ export default function DealerPage() {
                     } else if (annoncesShowBy === 'random') {
                       allItems = [...allItems].sort(() => Math.random() - 0.5);
                     }
+                    if (annoncesSearch.trim()) {
+                      const _q = annoncesSearch.toLowerCase();
+                      allItems = allItems.filter((l: any) => (l.title ?? '').toLowerCase().includes(_q) || (l.make ?? '').toLowerCase().includes(_q) || (l.model ?? '').toLowerCase().includes(_q));
+                    }
+                    if (annoncesSort === 'price_asc') allItems = [...allItems].sort((a, b) => (a.price ?? 0) - (b.price ?? 0));
+                    else if (annoncesSort === 'price_desc') allItems = [...allItems].sort((a, b) => (b.price ?? 0) - (a.price ?? 0));
                     const pageSize  = listingsLimit ?? allItems.length; // null = show all on one page
                     const totalPages = pageSize > 0 ? Math.ceil(allItems.length / pageSize) : 1;
                     const safePage  = Math.min(annoncesPage, Math.max(0, totalPages - 1));
                     const pageItems = allItems.slice(safePage * pageSize, (safePage + 1) * pageSize);
+                    const showAnnoncesSearch = (listings?.items?.length ?? 0) > 4;
                     return (
                       <>
+                        {showAnnoncesSearch && (
+                          <div className="flex items-center gap-3 mb-4 flex-wrap">
+                            <div className="relative flex-1 min-w-[180px] max-w-sm">
+                              <input type="text" value={annoncesSearch} onChange={e => { setAnnoncesSearch(e.target.value); setAnnoncesPage(0); }}
+                                placeholder="Rechercher une annonce\u2026"
+                                className="w-full pl-9 pr-3 py-2 text-sm border border-border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-accent/50" />
+                              <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                            </div>
+                            <select value={annoncesSort} onChange={e => { setAnnoncesSort(e.target.value as any); setAnnoncesPage(0); }}
+                              className="text-sm border border-border rounded-xl px-3 py-2 bg-background focus:outline-none cursor-pointer">
+                              <option value="newest">Plus récents</option>
+                              <option value="price_asc">Prix croissant</option>
+                              <option value="price_desc">Prix décroissant</option>
+                            </select>
+                          </div>
+                        )}
+                        {/* À la une — featured listings strip */}
+                        {(() => {
+                          const featured = listings.items.filter(l => l.isFeatured);
+                          if (!featured.length) return null;
+                          return (
+                            <div className="mb-6">
+                              <p className="text-xs font-bold uppercase tracking-widest text-amber-500 mb-3 flex items-center gap-1.5">
+                                <Star className="w-3.5 h-3.5 fill-amber-400" />À la une
+                              </p>
+                              <div className="flex gap-4 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' } as React.CSSProperties}>
+                                {featured.map(listing => (
+                                  <div key={listing.id} className="flex-shrink-0 w-64">
+                                    <ListingCard listing={listing} accentColor={brandCta} fromDealerId={dealerId} fromDealerSlug={d.slug} />
+                                  </div>
+                                ))}
+                              </div>
+                              <hr className="mt-4 border-border/60" />
+                            </div>
+                          );
+                        })()}
                         <div className={listingsGridClass}>
-                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandCta} fromDealerId={dealerId} />)}
+                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandCta} fromDealerId={dealerId} fromDealerSlug={d.slug} />)}
                         </div>
                         {totalPages > 1 && (
                           <div className="mt-6 flex items-center justify-center gap-3">
@@ -1743,6 +2242,28 @@ export default function DealerPage() {
                 <p className="text-sm italic">Aucune annonce active pour le moment.</p>
               </div>
             )}
+            {/* Voir tout */}
+            {(listings?.items?.length ?? 0) > 0 && (
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-4">
+                <button
+                  type="button"
+                  onClick={() => setTab('vehicules')}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none"
+                  style={brandPrimary ? { borderColor: brandPrimary + '60', color: brandPrimary } : undefined}
+                >
+                  Voir tout le catalogue <ChevronRight className="w-4 h-4" />
+                </button>
+                <a
+                  href={`/listings?sellerId=${d.userId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Voir sur AutoMoto
+                </a>
+              </div>
+            )}
           </>
         )}
 
@@ -1766,6 +2287,7 @@ export default function DealerPage() {
             ...stockFuels,
             ...(stockTypes.includes('ev') && !stockFuels.includes('ev') ? ['ev'] : []),
           ];
+          const gearboxOptions: string[] = [...new Set(allItems.map((l:any) => l.gearbox).filter(Boolean))].sort() as string[];
 
           const maxStock = allItems.reduce((m:number, l:any) => Math.max(m, l.price ?? 0), 0);
           const budgetBuckets: { label: string; value: string }[] = [];
@@ -1780,18 +2302,37 @@ export default function DealerPage() {
 
           // ── Apply filters ──
           const filtered = allItems.filter((l:any) => {
+            if (vehSearch.trim()) {
+              const q = vehSearch.toLowerCase();
+              if (!((l.title ?? '').toLowerCase().includes(q) || (l.make ?? '').toLowerCase().includes(q) || (l.model ?? '').toLowerCase().includes(q))) return false;
+            }
             if (vehMake && l.make !== vehMake) return false;
             if (vehType && l.vehicleType !== vehType) return false;
             if (vehEngine) {
               if (vehEngine === 'ev') { if (l.vehicleType !== 'ev') return false; }
               else                    { if (l.fuelType !== vehEngine) return false; }
             }
+            if (vehGearbox && l.gearbox !== vehGearbox) return false;
+            if (vehCondition && l.condition !== vehCondition) return false;
+            if ((vehFirstOwner as boolean) && !l.firstOwner)  return false;
+            if ((vehWarranty   as boolean) && !l.hasWarranty) return false;
             if (vehYear     && String(l.year) !== vehYear) return false;
+            if (vehMinPrice && l.price < Number(vehMinPrice)) return false;
             if (vehMaxPrice && l.price > Number(vehMaxPrice)) return false;
+            if (vehMaxKm && (l.mileage ?? 999999) > Number(vehMaxKm)) return false;
             return true;
           });
-          const clearAll = () => { setVehMake(''); setVehType(''); setVehEngine(''); setVehYear(''); setVehMaxPrice(''); };
-          const hasFilters = !!(vehMake || vehType || vehEngine || vehYear || vehMaxPrice);
+          const clearAll = () => { setVehMake(''); setVehType(''); setVehEngine(''); setVehGearbox(''); setVehCondition(''); setVehYear(''); setVehMinPrice(''); setVehMaxPrice(''); setVehSort(''); setVehSearch(''); setVehMaxKm(''); setVehFirstOwner(false); setVehWarranty(false); };
+          const hasFilters = !!(vehMake || vehType || vehEngine || vehGearbox || vehCondition || vehYear || vehMinPrice || vehMaxPrice || vehSort || vehSearch.trim() || vehMaxKm || vehFirstOwner || vehWarranty);
+          // Apply sort
+          const sortedFiltered = [...filtered].sort((a: any, b: any) => {
+            if (vehSort === 'price_asc')  return (a.price ?? 0) - (b.price ?? 0);
+            if (vehSort === 'price_desc') return (b.price ?? 0) - (a.price ?? 0);
+            if (vehSort === 'year_desc')  return (b.year  ?? 0) - (a.year  ?? 0);
+            if (vehSort === 'year_asc')   return (a.year  ?? 0) - (b.year  ?? 0);
+            return 0; // default: server order
+          });
+          const displayItems = vehSort ? sortedFiltered : filtered;
 
           const chipClass = (active: boolean) =>
             `h-8 px-3 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${
@@ -1830,6 +2371,34 @@ export default function DealerPage() {
                     </button>
                   ))}
 
+                  {/* Gearbox chips */}
+                  {gearboxOptions.length > 1 && gearboxOptions.map(g => (
+                    <button key={g} type="button" onClick={() => setVehGearbox(vehGearbox === g ? '' : g)} className={chipClass(vehGearbox === g)}>
+                      {g === 'automatic' ? 'Automatique' : g === 'manual' ? 'Manuelle' : g === 'semi-automatic' ? 'Semi-auto' : g}
+                    </button>
+                  ))}
+
+                  {/* Condition chips (Neuf / Occasion) — only if both exist in stock */}
+                  {(() => {
+                    const hasNew  = allItems.some((l: any) => l.condition === 'new');
+                    const hasUsed = allItems.some((l: any) => l.condition === 'used');
+                    if (!hasNew || !hasUsed) return null;
+                    return (
+                      <>
+                        <button type="button" onClick={() => setVehCondition(vehCondition === 'new'  ? '' : 'new')}  className={chipClass(vehCondition === 'new')}>Neuf</button>
+                        <button type="button" onClick={() => setVehCondition(vehCondition === 'used' ? '' : 'used')} className={chipClass(vehCondition === 'used')}>Occasion</button>
+                      </>
+                    );
+                  })()}
+
+                  {/* Première main / Sous garantie chips */}
+                  {allItems.some((l: any) => l.firstOwner) && (
+                    <button type="button" onClick={() => setVehFirstOwner(v => !v)} className={chipClass(vehFirstOwner)}>Première main</button>
+                  )}
+                  {allItems.some((l: any) => l.hasWarranty) && (
+                    <button type="button" onClick={() => setVehWarranty(v => !v)} className={chipClass(vehWarranty)}>Sous garantie</button>
+                  )}
+
                   {/* Year */}
                   {years.length > 1 && (
                     <select value={vehYear} onChange={e => setVehYear(e.target.value)}
@@ -1841,12 +2410,40 @@ export default function DealerPage() {
 
                   {/* Budget */}
                   {budgetBuckets.length > 0 && (
-                    <select value={vehMaxPrice} onChange={e => setVehMaxPrice(e.target.value)}
+                    <select value={vehMinPrice} onChange={e => setVehMinPrice(e.target.value)}
                       className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
-                      <option value="">Tout budget</option>
+                      <option value="">Prix min</option>
                       {budgetBuckets.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}
                     </select>
                   )}
+                  {budgetBuckets.length > 0 && (
+                    <select value={vehMaxPrice} onChange={e => setVehMaxPrice(e.target.value)}
+                      className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                      <option value="">Prix max</option>
+                      {budgetBuckets.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}
+                    </select>
+                  )}
+
+                  {/* Km max */}
+                  <select value={vehMaxKm} onChange={e => setVehMaxKm(e.target.value)}
+                    className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                    <option value="">Tous km</option>
+                    <option value="30000">&lt; 30 000 km</option>
+                    <option value="60000">&lt; 60 000 km</option>
+                    <option value="100000">&lt; 100 000 km</option>
+                    <option value="150000">&lt; 150 000 km</option>
+                    <option value="200000">&lt; 200 000 km</option>
+                  </select>
+
+                  {/* Sort */}
+                  <select value={vehSort} onChange={e => setVehSort(e.target.value)}
+                    className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring ml-auto">
+                    <option value="">Trier par</option>
+                    <option value="price_asc">Prix croissant</option>
+                    <option value="price_desc">Prix décroissant</option>
+                    <option value="year_desc">Plus récent</option>
+                    <option value="year_asc">Plus ancien</option>
+                  </select>
 
                   {hasFilters && (
                     <button type="button" onClick={clearAll}
@@ -1854,7 +2451,22 @@ export default function DealerPage() {
                       <X className="w-3 h-3" /> Effacer
                     </button>
                   )}
-                  <span className="ml-auto text-xs text-muted-foreground">{filtered.length} véhicule{filtered.length !== 1 ? 's' : ''}</span>
+                  <div className="relative">
+                    <input type="text" value={vehSearch} onChange={e => setVehSearch(e.target.value)}
+                      placeholder="Titre, marque…"
+                      className="h-8 pl-7 pr-3 text-xs border border-border rounded-lg bg-background focus:outline-none focus:ring-1 focus:ring-accent/40 w-36" />
+                    <svg className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                    {vehSearch && <button type="button" onClick={() => setVehSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="w-3 h-3"/></button>}
+                  </div>
+                  <span className="text-xs text-muted-foreground">{displayItems.length} véhicule{displayItems.length !== 1 ? 's' : ''}</span>
+                  <div className="flex items-center border border-border rounded-lg overflow-hidden h-8 ml-1">
+                    <button type="button" onClick={() => setVehView('grid')}
+                      className={`px-2 h-full flex items-center transition-colors ${vehView === 'grid' ? 'bg-accent text-accent-foreground' : 'bg-background text-muted-foreground hover:bg-muted'}`}
+                      title="Vue grille"><LayoutGrid className="w-3.5 h-3.5" /></button>
+                    <button type="button" onClick={() => setVehView('list')}
+                      className={`px-2 h-full flex items-center border-l border-border transition-colors ${vehView === 'list' ? 'bg-accent text-accent-foreground' : 'bg-background text-muted-foreground hover:bg-muted'}`}
+                      title="Vue liste"><List className="w-3.5 h-3.5" /></button>
+                  </div>
                 </div>
               )}
 
@@ -1865,19 +2477,38 @@ export default function DealerPage() {
                 </div>
               ) : listingsError ? (
                 <div className="text-center py-10 text-muted-foreground text-sm">Impossible de charger les annonces.</div>
-              ) : filtered.length > 0 ? (
+              ) : displayItems.length > 0 ? (
                 (() => {
-                  const pageSize   = vehiculesLimit ?? filtered.length;
-                  const totalPages = Math.ceil(filtered.length / pageSize);
+                  const pageSize   = vehiculesLimit ?? displayItems.length;
+                  const totalPages = Math.ceil(displayItems.length / pageSize);
                   const safePage   = Math.min(vehPage, totalPages - 1);
-                  const pageItems  = filtered.slice(safePage * pageSize, (safePage + 1) * pageSize);
+                  const pageItems  = displayItems.slice(safePage * pageSize, (safePage + 1) * pageSize);
                   return (
                     <>
+                      {vehView === 'list' ? (
+                        <div className="space-y-3">
+                          {pageItems.map((listing: any) => (
+                            <div key={listing.id} className="bg-card border border-border rounded-xl overflow-hidden hover:border-primary/30 transition-colors cursor-pointer flex gap-3 p-3"
+                              onClick={() => { const slug = listing.dealer?.slug ?? listing.dealerId ?? dealerId; setLocation(`/dealers/${slug}/annonces/${listing.id}`); }}>
+                              {listing.images?.[0]
+                                ? <img src={`/api/objects/${listing.images[0]}`} alt={listing.title} className="w-24 h-20 object-cover rounded-lg flex-shrink-0" loading="lazy" />
+                                : <div className="w-24 h-20 rounded-lg bg-muted flex items-center justify-center flex-shrink-0"><Car className="w-8 h-8 text-muted-foreground/40" /></div>
+                              }
+                              <div className="flex-1 min-w-0">
+                                <p className="font-semibold text-sm leading-snug line-clamp-1">{listing.title || `${listing.make} ${listing.model}`}</p>
+                                <p className="text-xs text-muted-foreground mt-0.5">{listing.year} · {listing.mileage ? listing.mileage.toLocaleString('fr-FR') + ' km' : 'Km N/A'} · {listing.location}</p>
+                                <p className="text-sm font-bold mt-1" style={{ color: brandCta ?? undefined }}>{listing.price?.toLocaleString('fr-FR')} FCFA</p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
                       <div className={vehiculesGridClass}>
                         {pageItems.map((listing: any) => (
-                          <ListingCard key={listing.id} listing={listing} accentColor={brandCta} fromDealerId={dealerId} />
+                          <ListingCard key={listing.id} listing={listing} accentColor={brandCta} fromDealerId={dealerId} fromDealerSlug={d.slug} />
                         ))}
                       </div>
+                      )}
                       {totalPages > 1 && (
                         <div className="flex items-center justify-center gap-3 mt-6">
                           <button
@@ -1918,6 +2549,27 @@ export default function DealerPage() {
                       className="mt-3 text-xs text-accent underline focus:outline-none"
                     >Effacer les filtres</button>
                   )}
+                  {!hasFilters && (
+                    <button
+                      type="button"
+                      onClick={() => setTab('contact')}
+                      className="mt-4 text-xs px-4 py-2 rounded-lg bg-accent text-accent-foreground hover:bg-accent/90 transition-colors focus:outline-none"
+                    >Contacter le concessionnaire</button>
+                  )}
+                </div>
+              )}
+              {/* External AutoMoto link at bottom of full catalogue */}
+              {(listings?.items?.length ?? 0) > 0 && (
+                <div className="flex justify-center mt-6 pt-4 border-t border-border/40">
+                  <a
+                    href={`/listings?sellerId=${d.userId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Voir toutes les annonces sur AutoMoto
+                  </a>
                 </div>
               )}
             </div>
@@ -1989,7 +2641,7 @@ export default function DealerPage() {
                           )}
                           <div className={`grid gap-3 ${group.cards.length === 1 ? 'grid-cols-1 max-w-sm' : group.cards.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
                             {group.cards.map((card: any, i: number) => (
-                              <div key={i} className={`bg-card border border-border rounded-2xl p-4 flex items-start gap-3${card.shadow ? ' shadow-md' : ''}`}>
+                              <div key={i} className={`bg-card border border-border rounded-2xl p-4 flex items-start gap-3${card.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
                                 <div className={`rounded-xl ${icoH2Cls}`} style={{ ...icoH2BoxStyle, marginTop: '0.125rem' }}>
                                   {renderWhyIcon(card.icon, icoH2IcnCls)}
                                 </div>
@@ -2011,7 +2663,7 @@ export default function DealerPage() {
                   return (
                     <div key={gi}>
                       {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
-                      <div className={`bg-card border border-border rounded-2xl overflow-hidden${card.shadow ? ' shadow-md' : ''}`}>
+                      <div className={`bg-card border border-border rounded-2xl overflow-hidden${card.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
                         {card.image && <div className="relative w-full" style={{ height: imgH }}><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
                         <div className="flex flex-col justify-center p-6">
                           {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
@@ -2167,6 +2819,67 @@ export default function DealerPage() {
               );
             })()}
 
+            {/* Accepted payment methods */}
+            {(d.acceptedPayments as any as string[] | undefined)?.length ? (
+              <div>
+                <h2 className={`text-xl font-bold mb-4 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
+                  <CreditCard className="w-5 h-5" />Paiements acceptés
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  {(d.acceptedPayments as any as string[]).map((method: string) => (
+                    <span key={method} className="text-sm px-3 py-1.5 rounded-full border border-border bg-card font-medium">
+                      {method}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {/* Notre équipe — staff */}
+            {staffData && staffData.length > 0 && (
+              <div>
+                <h2 className={`text-xl font-bold mb-6 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
+                  <Users className="w-5 h-5" />Notre équipe
+                </h2>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                  {staffData.map((s: any) => {
+                    const name: string = s.user?.name ?? `Membre #${s.id}`;
+                    const initials = name.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase();
+                    const roleLabel = s.role === 'manager' ? 'Manager' : 'Vendeur';
+                    return (
+                      <div key={s.id} className="flex flex-col items-center gap-2 p-4 rounded-2xl border border-border bg-card text-center">
+                        <div className={`w-14 h-14 rounded-full flex items-center justify-center text-lg font-bold text-white flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
+                          {initials || <Users className="w-6 h-6" />}
+                        </div>
+                        <div>
+                          <p className="text-sm font-semibold leading-tight">{name}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{roleLabel}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Marques représentées */}
+            {(() => {
+              const brands: string[] = Array.isArray((disp as any).representedBrands) ? (disp as any).representedBrands : [];
+              if (!brands.length) return null;
+              return (
+                <div>
+                  <h2 className={`text-xl font-bold mb-4 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
+                    <Car className="w-5 h-5" />Marques représentées
+                  </h2>
+                  <div className="flex flex-wrap gap-2">
+                    {brands.map((b: string, i: number) => (
+                      <span key={i} className="px-4 py-2 rounded-full border border-border bg-card text-sm font-medium">{b}</span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Stats */}
             {stats && (
               <div>
@@ -2189,11 +2902,91 @@ export default function DealerPage() {
                         <p className="text-xs text-muted-foreground mt-0.5">Total annonces</p>
                       </div>
                     )}
+                    {(d as any).foundingYear && (
+                      <div>
+                        <p className="text-2xl font-bold text-orange-600">{new Date().getFullYear() - (d as any).foundingYear}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">Ans d'expérience</p>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
             )}
 
+            {/* Opening hours — shown in À propos when displayOptions.showOpeningHours is on */}
+            {disp.showOpeningHours && d.openingHours && (() => {
+              let rows: { day: string; open: boolean; from: string; to: string }[] = [];
+              try { rows = JSON.parse(d.openingHours); } catch {}
+              if (!rows.length) return null;
+              const _now = new Date();
+              const FR_DAYS_AP = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+              const todayAbbrAP = FR_DAYS_AP[_now.getDay()];
+              const todayRowAP = rows.find(r => r.day === todayAbbrAP);
+              let isOpenNowAP = false;
+              if (todayRowAP?.open && todayRowAP.from && todayRowAP.to) {
+                const [fh, fm] = todayRowAP.from.split(':').map(Number);
+                const [th, tm] = todayRowAP.to.split(':').map(Number);
+                const cur = _now.getHours() * 60 + _now.getMinutes();
+                isOpenNowAP = cur >= fh * 60 + (fm || 0) && cur < th * 60 + (tm || 0);
+              }
+              return (
+                <div>
+                  <h2 className={`text-xl font-bold mb-6 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
+                    <Clock className="w-5 h-5" />Horaires d'ouverture
+                  </h2>
+                  <div className={`bg-card border border-border rounded-2xl p-6${(disp as any).descriptionCardShadow ? ' shadow-md' : ''}`}>
+                    <div className="flex items-center gap-3 mb-4">
+                      {todayRowAP && (
+                        <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${isOpenNowAP ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'}`}>
+                          {isOpenNowAP ? 'Ouvert maintenant' : 'Fermé'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2 gap-x-6">
+                      {rows.map(r => (
+                        <div key={r.day} className={`flex items-center justify-between gap-2 text-sm ${r.day === todayAbbrAP ? 'font-semibold' : ''}`}>
+                          <span className="font-medium text-foreground w-8">{r.day}</span>
+                          {r.open
+                            ? <span className="text-muted-foreground">{r.from} – {r.to}</span>
+                            : <span className="text-muted-foreground italic">Fermé</span>
+                          }
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+              {/* Langues parlées */}
+              {(() => {
+                const langs: string[] = (() => { try { return JSON.parse((disp as any).languesParlees || '[]'); } catch { return []; } })();
+                if (!langs.length) return null;
+                return (
+                  <div>
+                    <h2 className={`text-xl font-bold mb-4 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
+                      <Globe className="w-5 h-5" />Langues parlées
+                    </h2>
+                    <div className="flex flex-wrap gap-2">
+                      {langs.map((l: string, i: number) => (
+                        <span key={i} className="px-4 py-2 rounded-full border border-border bg-card text-sm font-medium">{l}</span>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Certifications */}
+              {(disp as any).certifications && (
+                <div>
+                  <h2 className={`text-xl font-bold mb-4 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
+                    <ShieldCheck className="w-5 h-5" />Certifications
+                  </h2>
+                  <div className={`bg-card border border-border rounded-2xl p-5${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
+                    <p className="text-sm text-muted-foreground leading-relaxed">{(disp as any).certifications}</p>
+                  </div>
+                </div>
+              )}
           </div>
         )}
 
@@ -2208,8 +3001,57 @@ export default function DealerPage() {
                 {(disp as any).contactPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'contact')?.label}
               </h2>
             )}
+            {/* QR code & vCard */}
+            {(() => {
+              const storefrontUrl = `${window.location.origin}/dealers/${(d as any).slug ?? d.id}/storefront`;
+              const vCardData = [
+                'BEGIN:VCARD', 'VERSION:3.0',
+                `FN:${d.name}`,
+                d.phone ? `TEL;TYPE=WORK:${d.phone}` : '',
+                d.email ? `EMAIL;TYPE=WORK:${d.email}` : '',
+                (d.address || d.city) ? `ADR;TYPE=WORK:;;${d.address ?? ''};${d.city ?? ''};;;` : '',
+                `URL:${storefrontUrl}`,
+                'END:VCARD',
+              ].filter(Boolean).join('\n');
+              return (
+                <div className={`bg-card border border-border rounded-2xl p-5 flex flex-col sm:flex-row items-center gap-5${disp.contactCardShadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
+                  <div className="flex flex-col items-center gap-2 flex-shrink-0">
+                    <img
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&qzone=1&data=${encodeURIComponent(storefrontUrl)}`}
+                      alt="QR Code"
+                      width={140}
+                      height={140}
+                      className="rounded-xl border border-border"
+                    />
+                    <p className="text-[10px] text-muted-foreground text-center">Scanner pour accéder à la vitrine</p>
+                  </div>
+                  <div className="flex-1 flex flex-col gap-2 items-start">
+                    <p className="text-sm font-semibold">{d.name}</p>
+                    <p className="text-xs text-muted-foreground break-all">{storefrontUrl}</p>
+                    <div className="flex gap-2 flex-wrap mt-1">
+                      <button type="button"
+                        onClick={() => {
+                          const blob = new Blob([vCardData], { type: 'text/vcard;charset=utf-8' });
+                          const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+                          a.download = `${d.name?.replace(/[^a-z0-9]/gi, '_') || 'contact'}.vcf`;
+                          a.click(); URL.revokeObjectURL(a.href);
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:opacity-90 transition-opacity focus:outline-none">
+                        <Download className="w-3.5 h-3.5" />vCard
+                      </button>
+                      <a href={`https://api.qrserver.com/v1/create-qr-code/?size=400x400&qzone=2&data=${encodeURIComponent(storefrontUrl)}`}
+                        download={`qr-${(d as any).slug ?? d.id}.png`} target="_blank" rel="noreferrer"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-medium hover:bg-muted transition-colors focus:outline-none">
+                        <QrCode className="w-3.5 h-3.5" />Télécharger le QR
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             {((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours) || (disp.showLicense && d.licenseNumber)) ? (
-              <div className={`bg-card border border-border rounded-2xl divide-y divide-border overflow-hidden${disp.contactCardShadow ? ' shadow-md' : ''}`}>
+              <div className={`bg-card border border-border rounded-2xl divide-y divide-border overflow-hidden${disp.contactCardShadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
                 {disp.showPhone && d.phone && (
                   <div className="flex items-center gap-2 px-6 py-4">
                     <a href={`tel:${d.phone}`} className="flex items-center gap-4 flex-1 hover:bg-muted/40 rounded-xl transition-colors -mx-2 px-2">
@@ -2221,24 +3063,38 @@ export default function DealerPage() {
                         <p className="font-medium" style={brandLinkStyle ?? { color: 'inherit' }}>{d.phone}</p>
                       </div>
                     </a>
-                    <button
-                      onClick={async () => {
-                        if (!user) { setLocation('/login'); return; }
-                        try {
-                          const conv = await startConversation.mutateAsync({ data: { dealerId: d.id } });
-                          setLocation(`/messages/${conv.id}`);
-                        } catch {
-                          toast({ title: 'Erreur', description: "Impossible d'ouvrir la conversation.", variant: 'destructive' });
-                        }
-                      }}
-                      disabled={startConversation.isPending}
-                      className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-border bg-muted/50 hover:bg-muted transition-colors disabled:opacity-50 flex-shrink-0"
-                    >
-                      {startConversation.isPending
-                        ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        : <MessageCircle className="w-3.5 h-3.5" />}
-                      Nous écrire
-                    </button>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      {/* WhatsApp direct contact */}
+                      <a
+                        href={`https://wa.me/${String((d as any).whatsappNumber || d.phone).replace(/[^0-9]/g, '')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-semibold bg-emerald-500 text-white hover:bg-emerald-600 transition-colors"
+                      >
+                        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current flex-shrink-0" aria-hidden="true">
+                          <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/>
+                        </svg>
+                        WhatsApp
+                      </a>
+                      <button
+                        onClick={async () => {
+                          if (!user) { setLocation('/login'); return; }
+                          try {
+                            const conv = await startConversation.mutateAsync({ data: { dealerId: d.id } });
+                            setLocation(`/messages/${conv.id}`);
+                          } catch {
+                            toast({ title: 'Erreur', description: "Impossible d'ouvrir la conversation.", variant: 'destructive' });
+                          }
+                        }}
+                        disabled={startConversation.isPending}
+                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-border bg-muted/50 hover:bg-muted transition-colors disabled:opacity-50"
+                      >
+                        {startConversation.isPending
+                          ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          : <MessageCircle className="w-3.5 h-3.5" />}
+                        Message
+                      </button>
+                    </div>
                   </div>
                 )}
                 {disp.showEmail && d.email && (
@@ -2252,8 +3108,23 @@ export default function DealerPage() {
                     </div>
                   </a>
                 )}
+                {(d as any)?.websiteUrl && (
+                  <a href={(d as any).websiteUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-4 px-6 py-4 hover:bg-muted/40 transition-colors">
+                    <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
+                      <ExternalLink className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Site web</p>
+                      <p className="font-medium" style={brandLinkStyle ?? { color: 'inherit' }}>{(d as any).websiteUrl.replace(/^https?:\/\//, '')}</p>
+                    </div>
+                  </a>
+                )}
                 {disp.showAddress && (d.address || d.city) && (
-                  <div className="flex items-center gap-4 px-6 py-4">
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([d.address, d.city].filter(Boolean).join(', '))}`}
+                    target="_blank" rel="noopener noreferrer"
+                    className="flex items-center gap-4 px-6 py-4 hover:bg-muted/40 transition-colors"
+                  >
                     <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
                       <MapPin className="w-4 h-4" />
                     </div>
@@ -2262,12 +3133,23 @@ export default function DealerPage() {
                       {d.address && <p className="font-medium text-foreground leading-snug">{d.address}</p>}
                       {d.city    && <p className="text-sm text-muted-foreground">{d.city}</p>}
                     </div>
-                  </div>
+                  </a>
                 )}
                 {disp.showOpeningHours && d.openingHours && (() => {
                   let rows: { day: string; open: boolean; from: string; to: string }[] = [];
                   try { rows = JSON.parse(d.openingHours); } catch {}
                   if (!rows.length) return null;
+                  const _now = new Date();
+                  const FR_DAYS_CT = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+                  const todayAbbrCT = FR_DAYS_CT[_now.getDay()];
+                  const todayRowCT = rows.find(r => r.day === todayAbbrCT);
+                  let isOpenNowCT = false;
+                  if (todayRowCT?.open && todayRowCT.from && todayRowCT.to) {
+                    const [fh, fm] = todayRowCT.from.split(':').map(Number);
+                    const [th, tm] = todayRowCT.to.split(':').map(Number);
+                    const cur = _now.getHours() * 60 + _now.getMinutes();
+                    isOpenNowCT = cur >= fh * 60 + (fm || 0) && cur < th * 60 + (tm || 0);
+                  }
                   return (
                     <div className="px-6 py-4">
                       <div className="flex items-center gap-3 mb-3">
@@ -2275,10 +3157,15 @@ export default function DealerPage() {
                           <Clock className="w-4 h-4" />
                         </div>
                         <p className="text-xs text-muted-foreground">Horaires d'ouverture</p>
+                        {todayRowCT && (
+                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${isOpenNowCT ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'}`}>
+                            {isOpenNowCT ? 'Ouvert maintenant' : 'Fermé'}
+                          </span>
+                        )}
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-1.5 gap-x-6 pl-12">
                         {rows.map(r => (
-                          <div key={r.day} className="flex items-center justify-between gap-2 text-sm">
+                          <div key={r.day} className={`flex items-center justify-between gap-2 text-sm ${r.day === todayAbbrCT ? 'font-semibold' : ''}`}>
                             <span className="font-medium text-foreground w-8">{r.day}</span>
                             {r.open
                               ? <span className="text-muted-foreground">{r.from} – {r.to}</span>
@@ -2301,11 +3188,51 @@ export default function DealerPage() {
                     </div>
                   </div>
                 )}
+                {/* Social links in contact tab */}
+                {(() => {
+                  const sl = ((disp as any).socialLinks ?? {}) as Record<string, string>;
+                  const active = SOCIAL_PLATFORMS_FT.filter(p => sl[p.id]?.trim());
+                  if (!active.length) return null;
+                  return (
+                    <div className="flex items-center gap-4 px-6 py-4">
+                      <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
+                        <Share2 className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-2">Réseaux sociaux</p>
+                        <div className="flex items-center gap-3 flex-wrap">
+                          {active.map(p => (
+                            <a key={p.id} href={sl[p.id]} target="_blank" rel="noopener noreferrer"
+                              className="w-8 h-8 rounded-full flex items-center justify-center hover:opacity-80 transition-opacity"
+                              style={{ backgroundColor: p.color }}
+                              title={p.label}
+                            >
+                              <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white" xmlns="http://www.w3.org/2000/svg">
+                                <path d={p.svg} />
+                              </svg>
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             ) : (
               <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-8 text-center text-muted-foreground">
                 <Phone className="w-8 h-8 mx-auto mb-2 opacity-30" />
                 <p className="text-sm">Aucune information de contact renseignée.</p>
+              </div>
+            )}
+
+            {/* ── Map embed ── */}
+            {(d.address || d.city) && (
+              <div className="rounded-2xl overflow-hidden border border-border">
+                <div style={{ height: 260 }} className="relative">
+                  <DealerMapGeocoded
+                    address={[d.address, d.city].filter(Boolean).join(', ')}
+                  />
+                </div>
               </div>
             )}
 
@@ -2322,10 +3249,15 @@ export default function DealerPage() {
                 <div className="py-6 text-center space-y-2">
                   <CalendarCheck className="w-10 h-10 mx-auto text-green-500" />
                   <p className="font-semibold text-sm">Demande envoyée ✓</p>
+                  {inlineBookingDate && inlineBookingTime && (
+                    <p className="text-xs font-medium text-foreground/80">
+                      {new Date(`${inlineBookingDate}T${inlineBookingTime}:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} à {inlineBookingTime}
+                    </p>
+                  )}
                   <p className="text-xs text-muted-foreground">Le concessionnaire sera informé de votre demande.</p>
                   <button
                     className="mt-2 text-xs underline text-muted-foreground"
-                    onClick={() => { setInlineBookingDone(false); setInlineBookingDate(''); setInlineBookingNote(''); }}
+                    onClick={() => { setInlineBookingDone(false); setInlineBookingDate(''); setInlineBookingTime(''); setInlineBookingNote(''); setInlineBookingPurpose(''); }}
                   >Faire une autre demande</button>
                 </div>
               ) : !user ? (
@@ -2347,7 +3279,9 @@ export default function DealerPage() {
                     try {
                       const scheduledAt = new Date(`${inlineBookingDate}T${inlineBookingTime}:00`).toISOString();
                       const selB = branches.find(b => b.id === inlineBookingBranchId);
+                      const _purposeLabels: Record<string, string> = { essai: 'Essai routier', achat: 'Finalisation achat', sav: 'Service après-vente', autre: 'Autre' };
                       const finalNote = [
+                        inlineBookingPurpose ? `Motif : ${_purposeLabels[inlineBookingPurpose] || 'Visite / Inspection'}` : '',
                         selB ? `Succursale : ${selB.name}${selB.city ? ` (${selB.city})` : ''}` : '',
                         inlineBookingNote.trim(),
                       ].filter(Boolean).join('\n');
@@ -2389,6 +3323,17 @@ export default function DealerPage() {
                       )}
                     </div>
                   )}
+                  <div>
+                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Type de rendez-vous</label>
+                    <select value={inlineBookingPurpose} onChange={e => setInlineBookingPurpose(e.target.value)}
+                      className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
+                      <option value="">Visite / Inspection</option>
+                      <option value="essai">Essai routier</option>
+                      <option value="achat">Finalisation achat</option>
+                      <option value="sav">Service après-vente</option>
+                      <option value="autre">Autre</option>
+                    </select>
+                  </div>
                   <div>
                     <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Date</label>
                     <input type="date" value={inlineBookingDate} min={new Date().toISOString().slice(0,10)}
@@ -2544,17 +3489,23 @@ export default function DealerPage() {
                   onChange={e => setMyComment(e.target.value)}
                   placeholder="Décrivez votre expérience avec ce concessionnaire (optionnel)…"
                   rows={3}
-                  className="w-full text-sm border border-border rounded-xl px-3 py-2 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent mb-3"
+                  maxLength={500}
+                  className="w-full text-sm border border-border rounded-xl px-3 py-2 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent mb-1"
                 />
-                <button
-                  onClick={() => myRating > 0 && submitReview.mutate({ rating: myRating, comment: myComment })}
-                  disabled={myRating === 0 || submitReview.isPending}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-40 transition-colors focus:outline-none ${brandPrimary ? '' : 'bg-accent text-accent-foreground hover:bg-accent/90'}`}
-                  style={brandBtnStyle}
-                >
-                  {submitReview.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                  Publier l'avis
-                </button>
+                <p className="text-[10px] text-muted-foreground text-right mb-2">{myComment.length}/500</p>
+                {isOwnDealer ? (
+                  <p className="text-xs text-muted-foreground italic">Vous ne pouvez pas noter votre propre concessionnaire.</p>
+                ) : (
+                  <button
+                    onClick={() => myRating > 0 && submitReview.mutate({ rating: myRating, comment: myComment })}
+                    disabled={myRating === 0 || submitReview.isPending}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-40 transition-colors focus:outline-none ${brandPrimary ? '' : 'bg-accent text-accent-foreground hover:bg-accent/90'}`}
+                    style={brandBtnStyle}
+                  >
+                    {submitReview.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                    {myRating > 0 && reviewsData?.items?.some((r: any) => r.userId === user?.id) ? 'Modifier mon avis' : "Publier l'avis"}
+                  </button>
+                )}
               </div>
             ) : (
               <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-6 text-center text-sm text-muted-foreground">
@@ -2565,35 +3516,47 @@ export default function DealerPage() {
               </div>
             )}
 
+            {/* Rating distribution */}
+            {avgRating != null && reviewCount > 0 && (() => {
+              const serverDist: Record<number, number> = (reviewsData as any)?.ratingDist ?? {};
+              const counts = [5,4,3,2,1].map(star => ({
+                star,
+                count: serverDist[star] ?? 0,
+              }));
+              const max = Math.max(...counts.map(c => c.count), 1);
+              return (
+                <div className="bg-card border border-border rounded-2xl p-5">
+                  <div className="flex items-center gap-5">
+                    <div className="text-center shrink-0">
+                      <p className="text-4xl font-bold">{avgRating.toFixed(1)}</p>
+                      <div className="flex items-center justify-center gap-0.5 my-1">
+                        {[1,2,3,4,5].map(i => (
+                          <Star key={i} className={`w-4 h-4 ${i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/30'}`} />
+                        ))}
+                      </div>
+                      <p className="text-xs text-muted-foreground">{reviewCount} avis</p>
+                    </div>
+                    <div className="flex-1 space-y-1">
+                      {counts.map(({ star, count: c }) => (
+                        <div key={star} className="flex items-center gap-2 text-xs">
+                          <span className="w-5 text-right text-muted-foreground shrink-0">{star}★</span>
+                          <div className="flex-1 bg-muted rounded-full h-2 overflow-hidden">
+                            <div className="h-2 rounded-full bg-amber-400 transition-all" style={{ width: `${(c / max) * 100}%` }} />
+                          </div>
+                          <span className="w-4 text-muted-foreground shrink-0">{c}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Reviews list */}
             {reviewsLoading ? (
               <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="h-24 bg-muted animate-pulse rounded-2xl" />)}</div>
             ) : (reviewsData as any)?.items?.length > 0 ? (
-              <div className="space-y-3">
-                {(reviewsData as any).items.map((r: any) => (
-                  <div key={r.id} className="bg-card border border-border rounded-2xl px-5 py-4">
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold flex-shrink-0">
-                          {(r.userName ?? 'U').charAt(0).toUpperCase()}
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium">{r.userName ?? 'Utilisateur'}</p>
-                          <div className="flex items-center gap-0.5">
-                            {[1,2,3,4,5].map(i => (
-                              <Star key={i} className={`w-3 h-3 ${i <= r.rating ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                      <span className="text-xs text-muted-foreground flex-shrink-0">
-                        {new Date(r.createdAt).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' })}
-                      </span>
-                    </div>
-                    {r.comment && <p className="text-sm text-muted-foreground pl-10">{r.comment}</p>}
-                  </div>
-                ))}
-              </div>
+              <ReviewsList reviewsData={reviewsData} dealerId={dealerId} isOwnDealer={isOwnDealer} />
             ) : (
               <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-8 text-center text-muted-foreground">
                 <Star className="w-8 h-8 mx-auto mb-2 opacity-30" />
@@ -2618,16 +3581,25 @@ export default function DealerPage() {
           );
           // ── Card grid with inline reader ──
           const BLOG_PAGE_SIZE = 6;
-          const totalBlogPages = Math.ceil(posts.length / BLOG_PAGE_SIZE);
+          const filteredPosts  = blogSearch.trim() ? posts.filter((p: any) => (p.title + ' ' + (p.intro ?? '') + ' ' + (p.body ?? '')).toLowerCase().includes(blogSearch.toLowerCase())) : posts;
+          const totalBlogPages = Math.ceil(filteredPosts.length / BLOG_PAGE_SIZE);
           const safeBlogPage   = Math.min(blogPage, Math.max(0, totalBlogPages - 1));
-          const pagePosts      = posts.slice(safeBlogPage * BLOG_PAGE_SIZE, (safeBlogPage + 1) * BLOG_PAGE_SIZE);
+          const pagePosts      = filteredPosts.slice(safeBlogPage * BLOG_PAGE_SIZE, (safeBlogPage + 1) * BLOG_PAGE_SIZE);
           return (
             <div className="space-y-6">
             <div>
               <h2 className={`text-2xl font-bold ${h2AlignCls}`}>{_tabSeo.h1 || (disp as any).blogTitle || 'Blog'}</h2>
               {(disp as any).blogSubtitle && <p className={`text-sm text-muted-foreground mt-1 ${h2AlignCls}`}>{(disp as any).blogSubtitle}</p>}
-              {posts.length > 0 && <p className={`text-xs text-muted-foreground mt-1 ${h2AlignCls}`}>{posts.length} article{posts.length > 1 ? 's' : ''}</p>}
+              {posts.length > 0 && <p className={`text-xs text-muted-foreground mt-1 ${h2AlignCls}`}>{blogSearch.trim() ? `${filteredPosts.length} sur ${posts.length}` : posts.length} article{posts.length > 1 ? 's' : ''}</p>}
             </div>
+            {posts.length > 3 && (
+              <div className="relative max-w-sm">
+                <input type="text" value={blogSearch} onChange={e => { setBlogSearch(e.target.value); setBlogPage(0); }}
+                  placeholder="Rechercher un article…"
+                  className="w-full pl-9 pr-3 py-2 text-sm border border-border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-accent/50" />
+                <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {pagePosts.map(post => {
                 const isOpen = post.id === selectedPostId;
@@ -2697,9 +3669,10 @@ export default function DealerPage() {
                             </div>
                           )}
                           <div className="flex items-center justify-between mt-3">
-                            <p className="text-xs text-muted-foreground opacity-60">
-                              {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
-                            </p>
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground opacity-60">
+                              <span>{(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}</span>
+                              {(() => { const words = [post.intro, post.body, ...(post.sections ?? []).map((s: any) => s.text)].filter(Boolean).join(' ').split(/\s+/).length; const mins = Math.max(1, Math.round(words / 200)); return <span>· {mins} min</span>; })()}
+                            </div>
                             <button type="button" onClick={e => { e.stopPropagation(); setSelectedPostId(post.id); }} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-lg hover:bg-muted">
                               <Eye className="w-3.5 h-3.5" />
                               Lire
@@ -2754,16 +3727,25 @@ export default function DealerPage() {
           );
           // ── Card grid with inline reader ──
           const GUIDE_PAGE_SIZE  = 6;
-          const totalGuidePages  = Math.ceil(posts.length / GUIDE_PAGE_SIZE);
+          const filteredPosts    = guideSearch.trim() ? posts.filter((p: any) => (p.title + ' ' + (p.intro ?? '') + ' ' + (p.body ?? '')).toLowerCase().includes(guideSearch.toLowerCase())) : posts;
+          const totalGuidePages  = Math.ceil(filteredPosts.length / GUIDE_PAGE_SIZE);
           const safeGuidePage    = Math.min(guidePage, Math.max(0, totalGuidePages - 1));
-          const pagePosts        = posts.slice(safeGuidePage * GUIDE_PAGE_SIZE, (safeGuidePage + 1) * GUIDE_PAGE_SIZE);
+          const pagePosts        = filteredPosts.slice(safeGuidePage * GUIDE_PAGE_SIZE, (safeGuidePage + 1) * GUIDE_PAGE_SIZE);
           return (
             <div className="space-y-6">
             <div>
               <h2 className={`text-2xl font-bold ${h2AlignCls}`}>{_tabSeo.h1 || (disp as any).guideTitle || 'Guide'}</h2>
               {(disp as any).guideSubtitle && <p className={`text-sm text-muted-foreground mt-1 ${h2AlignCls}`}>{(disp as any).guideSubtitle}</p>}
-              {posts.length > 0 && <p className={`text-xs text-muted-foreground mt-1 ${h2AlignCls}`}>{posts.length} guide{posts.length > 1 ? 's' : ''}</p>}
+              {posts.length > 0 && <p className={`text-xs text-muted-foreground mt-1 ${h2AlignCls}`}>{guideSearch.trim() ? `${filteredPosts.length} sur ${posts.length}` : posts.length} guide{posts.length > 1 ? 's' : ''}</p>}
             </div>
+            {posts.length > 3 && (
+              <div className="relative max-w-sm">
+                <input type="text" value={guideSearch} onChange={e => { setGuideSearch(e.target.value); setGuidePage(0); }}
+                  placeholder="Rechercher un guide…"
+                  className="w-full pl-9 pr-3 py-2 text-sm border border-border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-accent/50" />
+                <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {pagePosts.map(post => {
                 const isOpen = post.id === selectedPostId;
@@ -2934,6 +3916,13 @@ export default function DealerPage() {
                         marginTop: '0.3rem',
                         lineHeight: '1.65',
                       }}>{item.text}</p>}
+                      {item.ctaUrl && item.ctaLabel && (
+                        <a href={item.ctaUrl} {...(/^https?:\/\//.test(item.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                          className="inline-flex items-center gap-1 mt-2 text-xs font-semibold transition-colors"
+                          style={{ color: brandPrimary || 'hsl(var(--accent))' }}>
+                          {item.ctaLabel} →
+                        </a>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -3060,15 +4049,32 @@ export default function DealerPage() {
                   let rows: { day: string; open: boolean; from: string; to: string }[] = [];
                   try { rows = JSON.parse(rawHours); } catch {}
                   if (!rows.length) return null;
+                  // Compute open-now status
+                  const now = new Date();
+                  const FR_DAYS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+                  const todayAbbr = FR_DAYS[now.getDay()];
+                  const todayRow = rows.find(r => r.day === todayAbbr);
+                  let isOpenNow = false;
+                  if (todayRow?.open && todayRow.from && todayRow.to) {
+                    const [fh, fm] = todayRow.from.split(':').map(Number);
+                    const [th, tm] = todayRow.to.split(':').map(Number);
+                    const cur = now.getHours() * 60 + now.getMinutes();
+                    isOpenNow = cur >= fh * 60 + (fm || 0) && cur < th * 60 + (tm || 0);
+                  }
                   return (
                     <div className="w-full">
                       <div className="flex items-center justify-center gap-2 mb-3">
                         <Clock className="w-4 h-4 text-muted-foreground" />
                         <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">Horaires d'ouverture</p>
+                        {todayRow && (
+                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${isOpenNow ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'}`}>
+                            {isOpenNow ? 'Ouvert maintenant' : 'Fermé'}
+                          </span>
+                        )}
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-1.5 gap-x-6">
                         {rows.map(r => (
-                          <div key={r.day} className="flex items-center justify-between gap-3 text-sm">
+                          <div key={r.day} className={`flex items-center justify-between gap-3 text-sm ${r.day === todayAbbr ? 'font-semibold' : ''}`}>
                             <span className="font-semibold text-foreground w-8 shrink-0">{r.day}</span>
                             {r.open
                               ? <span className="text-muted-foreground tabular-nums">{r.from} – {r.to}</span>
@@ -3078,6 +4084,27 @@ export default function DealerPage() {
                         ))}
                       </div>
                     </div>
+                  );
+                })()}
+
+                {/* Get directions */}
+                {(() => {
+                  const loc2 = locations[locationIndex] ?? locations[0];
+                  const mapsQuery = loc2.lat && loc2.lng && !isNaN(Number(loc2.lat)) && !isNaN(Number(loc2.lng))
+                    ? `${loc2.lat},${loc2.lng}`
+                    : encodeURIComponent([loc2.address, loc2.city].filter(Boolean).join(', '));
+                  if (!mapsQuery) return null;
+                  return (
+                    <a
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${mapsQuery}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-medium border border-border bg-background hover:bg-muted transition-colors"
+                    >
+                      <MapPin className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
+                      Itinéraire
+                      <ExternalLink className="w-3.5 h-3.5 text-muted-foreground" />
+                    </a>
                   );
                 })()}
 
@@ -3314,6 +4341,11 @@ export default function DealerPage() {
                 <div className="space-y-3">
                   <p className="text-xs font-semibold uppercase tracking-widest" style={{ ...ftStyle, opacity: 0.5 }}>Pages</p>
                   <ul className="space-y-2">
+                    {(customPages ?? []).map((cp: any) => (
+                      <li key={cp.id}>
+                        <button type="button" onClick={() => setTab(cp.slug)} className="block text-left hover:opacity-100 transition-opacity opacity-80" style={ftStyle}>{cp.title}</button>
+                      </li>
+                    ))}
                     <li>
                       <button type="button" onClick={() => setTab('blog')} className="block text-left hover:opacity-100 transition-opacity opacity-80" style={ftStyle}>Blog</button>
                     </li>
@@ -3338,6 +4370,14 @@ export default function DealerPage() {
                         <a href={`tel:${d.phone}`} className="flex items-center gap-2 hover:opacity-100 transition-opacity opacity-80" style={ftStyle}>
                           <Phone className="w-4 h-4 flex-shrink-0 opacity-60" />
                           {d.phone}
+                        </a>
+                      </li>
+                    )}
+                    {(d as any).whatsappNumber && (d as any).whatsappNumber !== d.phone && (
+                      <li>
+                        <a href={`https://wa.me/${String((d as any).whatsappNumber).replace(/[^0-9]/g, '')}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:opacity-100 transition-opacity opacity-80" style={ftStyle}>
+                          <svg viewBox="0 0 24 24" className="w-4 h-4 flex-shrink-0 fill-current opacity-60" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/></svg>
+                          WhatsApp
                         </a>
                       </li>
                     )}
@@ -3440,6 +4480,59 @@ export default function DealerPage() {
           preselectedBranchId={selectedBranch || undefined}
           onClose={() => setShowBooking(false)}
         />
+      )}
+
+      {/* Sticky mobile CTA bar */}
+      {d && (
+        <div className="fixed bottom-0 left-0 right-0 z-50 md:hidden safe-area-pb bg-background/95 backdrop-blur-sm border-t border-border shadow-lg px-4 py-3 flex items-center gap-2">
+          {d.phone && (
+            <a
+              href={`tel:${d.phone}`}
+              className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-colors"
+            >
+              <Phone className="w-4 h-4 flex-shrink-0" />
+              Appeler
+            </a>
+          )}
+          {((d as any).whatsappNumber || d.phone) && (
+            <a
+              href={`https://wa.me/${String((d as any).whatsappNumber || d.phone).replace(/[^0-9]/g, '')}`}
+              target="_blank" rel="noopener noreferrer"
+              className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium text-white transition-opacity hover:opacity-90"
+              style={{ backgroundColor: '#25D366' }}
+            >
+              <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white flex-shrink-0" xmlns="http://www.w3.org/2000/svg"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824zm-3.423-14.416c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm.029 18.88c-1.161 0-2.305-.292-3.318-.844l-3.677.964.984-3.595c-.607-1.052-.927-2.246-.926-3.468.001-3.825 3.113-6.937 6.937-6.937 1.856.001 3.598.723 4.907 2.034 1.31 1.311 2.031 3.054 2.03 4.908-.001 3.825-3.113 6.938-6.937 6.938z"/></svg>
+              WhatsApp
+            </a>
+          )}
+          {(disp as any).showBookingTab !== false && (
+            <button type="button" onClick={() => setShowBooking(true)}
+              className="flex-shrink-0 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-medium border border-border hover:bg-muted transition-colors">
+              <CalendarDays className="w-4 h-4 flex-shrink-0" />
+              <span className="hidden sm:inline">RDV</span>
+            </button>
+          )}
+          <button
+            onClick={() => setTab('contact')}
+            className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium text-white transition-opacity hover:opacity-90"
+            style={{ backgroundColor: brandCta ?? brandPrimary ?? '#0f172a' }}
+          >
+            <MessageCircle className="w-4 h-4 flex-shrink-0" />
+            Message
+          </button>
+        </div>
+      )}
+
+      {/* Back-to-top button */}
+      {navScrolled && (
+        <button
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          className="fixed bottom-6 right-6 z-50 w-10 h-10 rounded-full shadow-lg flex items-center justify-center transition-opacity hover:opacity-80 focus:outline-none"
+          style={{ backgroundColor: brandCta ?? '#0f172a', color: '#fff' }}
+          aria-label="Retour en haut"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+        </button>
       )}
     </div>
     </>

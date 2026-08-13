@@ -6,31 +6,117 @@ import ListingCard from '@/components/ListingCard';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Filter, Loader2, ChevronLeft } from 'lucide-react';
+import { Filter, Loader2, ChevronLeft, ChevronRight, X, Bell, BellOff, Check } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import { useToast } from '@/hooks/use-toast';
+
+const CITY_OPTIONS = ['Abidjan', 'Bouaké', 'Daloa', 'Korhogo', 'Yamoussoukro', 'San-Pédro', 'Man', 'Divo', 'Gagnoa', 'Abengourou'];
 
 export default function ListingsPage() {
   const [locationStr] = useLocation();
+  const { isAuthenticated } = useAuth();
+  const { toast } = useToast();
+  const [alertSaved, setAlertSaved] = useState(false);
+  const [alertSaving, setAlertSaving] = useState(false);
   const searchParams = new URLSearchParams(window.location.search);
-  
+
   const [filters, setFilters] = useState({
     vehicleType: searchParams.get('vehicleType') || '',
-    make: searchParams.get('make') || '',
-    condition: searchParams.get('condition') || '',
-    fuelType: searchParams.get('fuelType') || '',
-    minPrice: searchParams.get('minPrice') || '',
-    maxPrice: searchParams.get('maxPrice') || '',
+    make:        searchParams.get('make')        || '',
+    model:       searchParams.get('model')       || '',
+    condition:   searchParams.get('condition')   || '',
+    fuelType:    searchParams.get('fuelType')    || '',
+    minPrice:    searchParams.get('minPrice')    || '',
+    maxPrice:    searchParams.get('maxPrice')    || '',
+    minYear:     searchParams.get('minYear')     || '',
+    maxYear:     searchParams.get('maxYear')     || '',
+    location:    searchParams.get('location')    || '',
+    sort:        searchParams.get('sort')        || '',
+    q:           searchParams.get('q')           || '',
+    sellerId:    searchParams.get('sellerId')    || '',
+    maxMileage:  searchParams.get('maxMileage')  || '',
+    transmission: searchParams.get('transmission') || '',
+    color:        searchParams.get('color')        || '',
+    firstOwner:  searchParams.get('firstOwner')  || '',
+    hasWarranty: searchParams.get('hasWarranty') || '',
   });
+  const [searchInput, setSearchInput] = useState(searchParams.get('q') || '');
+  const [page, setPage] = useState(1);
+  const [showFilters, setShowFilters] = useState(false);
 
-  const { data: listingsData, isLoading, isError } = useGetListings(
-    {
-      vehicleType: (filters.vehicleType as any) || undefined,
-      make: filters.make || undefined,
-      condition: (filters.condition as any) || undefined,
-      fuelType: (filters.fuelType as any) || undefined,
-      minPrice: filters.minPrice ? Number(filters.minPrice) : undefined,
-      maxPrice: filters.maxPrice ? Number(filters.maxPrice) : undefined,
-    }
-  );
+  // Sync from URL on navigation
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    setFilters({
+      vehicleType: sp.get('vehicleType') || '',
+      make:        sp.get('make')        || '',
+      model:       sp.get('model')       || '',
+      condition:   sp.get('condition')   || '',
+      fuelType:    sp.get('fuelType')    || '',
+      minPrice:    sp.get('minPrice')    || '',
+      maxPrice:    sp.get('maxPrice')    || '',
+      minYear:     sp.get('minYear')     || '',
+      maxYear:     sp.get('maxYear')     || '',
+      location:    sp.get('location')    || '',
+      sort:        sp.get('sort')        || '',
+      q:           sp.get('q')           || '',
+      sellerId:    sp.get('sellerId')    || '',
+      maxMileage:  sp.get('maxMileage')  || '',
+      transmission: sp.get('transmission') || '',
+      color:        sp.get('color')        || '',
+      firstOwner:  sp.get('firstOwner')  || '',
+      hasWarranty: sp.get('hasWarranty') || '',
+    });
+    setSearchInput(sp.get('q') || '');
+    setPage(1);
+  }, [locationStr]);
+
+  // Debounce free-text search
+  useEffect(() => {
+    const t = setTimeout(() => { set('q', searchInput); }, 400);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  const set = (k: keyof typeof filters, v: string) => {
+    setFilters(f => ({ ...f, [k]: v === 'all' ? '' : v }));
+    setPage(1);
+  };
+
+  const resetAll = () => {
+    setFilters({ vehicleType:'', make:'', model:'', condition:'', fuelType:'', minPrice:'', maxPrice:'', minYear:'', maxYear:'', location:'', sort:'', q:'', sellerId:'', maxMileage:'', transmission:'', color:'', firstOwner:'', hasWarranty:'' });
+    setSearchInput('');
+    setPage(1);
+  };
+
+  const { data: listingsData, isLoading, isError } = useGetListings({
+    vehicleType: (filters.vehicleType as any) || undefined,
+    make:        filters.make       || undefined,
+    model:       filters.model      || undefined,
+    condition:   (filters.condition as any) || undefined,
+    fuelType:    (filters.fuelType  as any) || undefined,
+    minPrice:    filters.minPrice   ? Number(filters.minPrice)  : undefined,
+    maxPrice:    filters.maxPrice   ? Number(filters.maxPrice)  : undefined,
+    minYear:     filters.minYear    ? Number(filters.minYear)   : undefined,
+    maxYear:     filters.maxYear    ? Number(filters.maxYear)   : undefined,
+    location:    filters.location   || undefined,
+    sort:        (filters.sort      as any) || undefined,
+    q:           filters.q          || undefined,
+    sellerId:    filters.sellerId   ? Number(filters.sellerId) : undefined,
+    maxMileage:  filters.maxMileage  ? Number(filters.maxMileage) : undefined,
+    transmission: filters.transmission && filters.transmission !== 'all' ? filters.transmission : undefined,
+    color:        filters.color      || undefined,
+    firstOwner:  filters.firstOwner  === 'true' ? true : undefined,
+    hasWarranty: filters.hasWarranty === 'true' ? true : undefined,
+    page,
+    limit:       24,
+  } as any);
+
+  const total  = listingsData?.total ?? 0;
+  const pages  = Math.max(1, Math.ceil(total / 24));
+  const hasAnyFilter = Object.values(filters).some(Boolean);
+
+  const currentYear = new Date().getFullYear();
+  const YEARS = Array.from({ length: currentYear - 1989 }, (_, i) => (currentYear - i).toString());
 
   return (
     <div className="container mx-auto px-4 py-5 sm:py-8 flex flex-col md:flex-row gap-8">
@@ -39,18 +125,67 @@ export default function ListingsPage() {
         description="Parcourez des milliers d'annonces de voitures, motos et utilitaires en Côte d'Ivoire. Filtrez par marque, modèle, prix et localisation."
         canonicalPath="/listings"
       />
+      {/* Mobile filter toggle */}
+      <div className="md:hidden flex items-center justify-between mb-3">
+        <button type="button" onClick={() => setShowFilters(f => !f)}
+          className="flex items-center gap-2 px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-colors">
+          <Filter className="w-4 h-4" />
+          {showFilters ? 'Masquer les filtres' : 'Afficher les filtres'}
+          {hasAnyFilter && <span className="ml-1 w-4 h-4 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">{Object.values(filters).filter(Boolean).length}</span>}
+        </button>
+        {hasAnyFilter && (
+          <button onClick={resetAll} className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-0.5 transition-colors">
+            <X className="w-3 h-3" />Effacer
+          </button>
+        )}
+      </div>
+
       {/* Sidebar Filters */}
-      <aside className="w-full md:w-64 shrink-0 space-y-6">
-        <div className="bg-card border rounded-xl p-5 shadow-sm sticky top-20">
-          <div className="flex items-center gap-2 font-bold text-lg mb-4 border-b pb-2">
-            <Filter className="w-5 h-5" /> Filtres
+      <aside className={`w-full md:w-64 shrink-0 space-y-4 ${showFilters ? 'block' : 'hidden'} md:block`}>
+        <div className="bg-card border rounded-xl p-5 shadow-sm sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto">
+          <div className="flex items-center justify-between mb-4 border-b pb-2">
+            <div className="flex items-center gap-2 font-bold text-base">
+              <Filter className="w-4 h-4" /> Filtres
+            </div>
+            {hasAnyFilter && (
+              <button onClick={resetAll} className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-0.5 transition-colors">
+                <X className="w-3 h-3" />Effacer
+              </button>
+            )}
           </div>
-          
+
           <div className="space-y-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Type</label>
-              <Select value={filters.vehicleType} onValueChange={(v) => setFilters({...filters, vehicleType: v === 'all' ? '' : v})}>
-                <SelectTrigger><SelectValue placeholder="Tous" /></SelectTrigger>
+
+            {/* Free-text search */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Recherche libre</label>
+              <Input
+                className="text-sm h-9"
+                placeholder="Ex: Lexus RX, Toyota…"
+                value={searchInput}
+                onChange={e => setSearchInput(e.target.value)}
+              />
+            </div>
+
+            {/* Sort */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Tri</label>
+              <Select value={filters.sort || 'newest'} onValueChange={v => set('sort', v === 'newest' ? '' : v)}>
+                <SelectTrigger className="text-sm h-9"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="newest">Plus récents</SelectItem>
+                  <SelectItem value="price_asc">Prix croissant</SelectItem>
+                  <SelectItem value="price_desc">Prix décroissant</SelectItem>
+                  <SelectItem value="mileage_asc">Km croissant</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Type */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Type</label>
+              <Select value={filters.vehicleType || 'all'} onValueChange={v => set('vehicleType', v)}>
+                <SelectTrigger className="text-sm h-9"><SelectValue placeholder="Tous" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tous</SelectItem>
                   <SelectItem value="car">Voiture</SelectItem>
@@ -61,10 +196,11 @@ export default function ListingsPage() {
               </Select>
             </div>
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium">État</label>
-              <Select value={filters.condition} onValueChange={(v) => setFilters({...filters, condition: v === 'all' ? '' : v})}>
-                <SelectTrigger><SelectValue placeholder="Tous" /></SelectTrigger>
+            {/* Condition */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">État</label>
+              <Select value={filters.condition || 'all'} onValueChange={v => set('condition', v)}>
+                <SelectTrigger className="text-sm h-9"><SelectValue placeholder="Tous" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tous</SelectItem>
                   <SelectItem value="new">Neuf</SelectItem>
@@ -72,13 +208,13 @@ export default function ListingsPage() {
                 </SelectContent>
               </Select>
             </div>
-            
-            {/* Hide fuel filter for electric-only browsing */}
+
+            {/* Fuel — hide for EV filter */}
             {filters.vehicleType !== 'ev' && (
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Carburant</label>
-                <Select value={filters.fuelType} onValueChange={(v) => setFilters({...filters, fuelType: v === 'all' ? '' : v})}>
-                  <SelectTrigger><SelectValue placeholder="Tous" /></SelectTrigger>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Carburant</label>
+                <Select value={filters.fuelType || 'all'} onValueChange={v => set('fuelType', v)}>
+                  <SelectTrigger className="text-sm h-9"><SelectValue placeholder="Tous" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">Tous</SelectItem>
                     <SelectItem value="essence">Essence</SelectItem>
@@ -91,34 +227,238 @@ export default function ListingsPage() {
               </div>
             )}
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Marque</label>
-              <Input 
-                placeholder="Ex: Toyota" 
-                value={filters.make}
-                onChange={(e) => setFilters({...filters, make: e.target.value})}
-              />
+            {/* Make */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Marque</label>
+              <Input className="text-sm h-9" placeholder="Ex: Toyota" value={filters.make} onChange={e => set('make', e.target.value)} />
             </div>
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Prix Max (FCFA)</label>
-              <Input 
-                type="number"
-                placeholder="Ex: 5000000" 
-                value={filters.maxPrice}
-                onChange={(e) => setFilters({...filters, maxPrice: e.target.value})}
-              />
+            {/* Model */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Modèle</label>
+              <Input className="text-sm h-9" placeholder="Ex: Corolla" value={filters.model} onChange={e => set('model', e.target.value)} />
             </div>
+
+            {/* Price range */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Prix (FCFA)</label>
+              <div className="flex gap-2">
+                <Input className="text-sm h-9" type="number" placeholder="Min" value={filters.minPrice} onChange={e => set('minPrice', e.target.value)} />
+                <Input className="text-sm h-9" type="number" placeholder="Max" value={filters.maxPrice} onChange={e => set('maxPrice', e.target.value)} />
+              </div>
+            </div>
+
+            {/* Year range */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Année</label>
+              <div className="flex gap-2">
+                <Select value={filters.minYear || 'any'} onValueChange={v => set('minYear', v === 'any' ? '' : v)}>
+                  <SelectTrigger className="text-sm h-9"><SelectValue placeholder="De" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="any">De</SelectItem>
+                    {YEARS.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <Select value={filters.maxYear || 'any'} onValueChange={v => set('maxYear', v === 'any' ? '' : v)}>
+                  <SelectTrigger className="text-sm h-9"><SelectValue placeholder="À" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="any">À</SelectItem>
+                    {YEARS.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* City */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Ville</label>
+              <Select value={filters.location || 'any'} onValueChange={v => set('location', v === 'any' ? '' : v)}>
+                <SelectTrigger className="text-sm h-9"><SelectValue placeholder="Toutes villes" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any">Toutes villes</SelectItem>
+                  {CITY_OPTIONS.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Km max */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Kilométrage max</label>
+              <Select value={filters.maxMileage || 'any'} onValueChange={v => set('maxMileage', v === 'any' ? '' : v)}>
+                <SelectTrigger className="text-sm h-9"><SelectValue placeholder="Tous km" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any">Tous km</SelectItem>
+                  <SelectItem value="30000">Moins de 30 000 km</SelectItem>
+                  <SelectItem value="60000">Moins de 60 000 km</SelectItem>
+                  <SelectItem value="100000">Moins de 100 000 km</SelectItem>
+                  <SelectItem value="150000">Moins de 150 000 km</SelectItem>
+                  <SelectItem value="200000">Moins de 200 000 km</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Transmission */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Boîte de vitesse</label>
+              <Select value={filters.transmission || 'all'} onValueChange={v => set('transmission', v)}>
+                <SelectTrigger className="text-sm h-9"><SelectValue placeholder="Toutes" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Toutes</SelectItem>
+                  <SelectItem value="manual">Manuelle</SelectItem>
+                  <SelectItem value="automatic">Automatique</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Color */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Couleur</label>
+              <Select value={filters.color || 'all'} onValueChange={v => set('color', v === 'all' ? '' : v)}>
+                <SelectTrigger className="text-sm h-9"><SelectValue placeholder="Toutes" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Toutes</SelectItem>
+                  {[
+                    { value: 'blanc',  label: 'Blanc',             hex: '#FFFFFF' },
+                    { value: 'noir',   label: 'Noir',              hex: '#1a1a1a' },
+                    { value: 'gris',   label: 'Gris / Argent',     hex: '#9ca3af' },
+                    { value: 'rouge',  label: 'Rouge',             hex: '#dc2626' },
+                    { value: 'bleu',   label: 'Bleu',              hex: '#2563eb' },
+                    { value: 'vert',   label: 'Vert',              hex: '#16a34a' },
+                    { value: 'beige',  label: 'Beige / Champagne', hex: '#d4b896' },
+                    { value: 'marron', label: 'Marron / Bordeaux', hex: '#7c3a2d' },
+                    { value: 'orange', label: 'Orange',            hex: '#ea580c' },
+                    { value: 'jaune',  label: 'Jaune',             hex: '#eab308' },
+                    { value: 'autre',  label: 'Autre',             hex: '#e5e7eb' },
+                  ].map(c => (
+                    <SelectItem key={c.value} value={c.value}>
+                      <span className="flex items-center gap-2">
+                        <span className="w-3 h-3 rounded-full flex-shrink-0 border border-gray-300" style={{ backgroundColor: c.hex }} />
+                        {c.label}
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Première main / Sous garantie */}
+            <div className="space-y-2">
+              <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Options</label>
+              <div className="flex flex-col gap-1.5">
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={filters.firstOwner === 'true'}
+                    onChange={e => set('firstOwner', e.target.checked ? 'true' : '')}
+                    className="rounded border-border"
+                  />
+                  <span className="text-sm">Première main</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={filters.hasWarranty === 'true'}
+                    onChange={e => set('hasWarranty', e.target.checked ? 'true' : '')}
+                    className="rounded border-border"
+                  />
+                  <span className="text-sm">Sous garantie</span>
+                </label>
+              </div>
+            </div>
+
           </div>
         </div>
       </aside>
 
       {/* Main Content */}
-      <main className="flex-grow">
-        <div className="mb-6 flex flex-col sm:flex-row sm:justify-between sm:items-end gap-2">
-          <h1 className="text-3xl font-bold">Toutes les annonces</h1>
-          <span className="text-muted-foreground text-sm sm:text-base">{listingsData?.total || 0} résultats</span>
+      <main className="flex-grow min-w-0">
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <h1 className="text-2xl font-bold">
+            {filters.vehicleType === 'car'       ? 'Voitures' :
+             filters.vehicleType === 'motorbike' ? 'Motos' :
+             filters.vehicleType === 'van'        ? 'Vans & Camions' :
+             filters.vehicleType === 'ev'         ? 'Véhicules électriques' :
+             'Toutes les annonces'}
+          </h1>
+          <div className="flex items-center gap-2">
+            <span className="text-muted-foreground text-sm hidden sm:inline">{total.toLocaleString('fr-FR')} résultat{total !== 1 ? 's' : ''}</span>
+            {/* Save search as alert */}
+            {isAuthenticated && (
+              <button
+                type="button"
+                disabled={alertSaving || alertSaved}
+                onClick={async () => {
+                  const activeFilters = Object.entries(filters).filter(([, v]) => v !== '');
+                  if (activeFilters.length === 0) {
+                    toast({ title: 'Ajoutez des filtres pour créer une alerte', variant: 'destructive' });
+                    return;
+                  }
+                  const parts: string[] = [];
+                  if (filters.vehicleType) parts.push({ car: 'Voitures', motorbike: 'Motos', van: 'Vans', ev: 'Électriques' }[filters.vehicleType] ?? filters.vehicleType);
+                  if (filters.make) parts.push(filters.make);
+                  if (filters.condition) parts.push(filters.condition === 'new' ? 'Neuf' : 'Occasion');
+                  if (filters.maxPrice) parts.push(`≤ ${Number(filters.maxPrice).toLocaleString('fr-FR')} FCFA`);
+                  if (filters.location) parts.push(filters.location);
+                  if (filters.q) parts.push(`"${filters.q}"`);
+                  const label = parts.length ? parts.join(' · ') : 'Recherche personnalisée';
+                  setAlertSaving(true);
+                  try {
+                    await fetch('/api/search-alerts', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('automoto_token') ?? ''}` },
+                      body: JSON.stringify({ label, ...filters }),
+                    });
+                    setAlertSaved(true);
+                    toast({ title: '🔔 Alerte créée', description: 'Retrouvez-la dans Mon Compte → Mes alertes.' });
+                    setTimeout(() => setAlertSaved(false), 4000);
+                  } catch {
+                    toast({ title: 'Erreur lors de la création de l\'alerte', variant: 'destructive' });
+                  } finally {
+                    setAlertSaving(false);
+                  }
+                }}
+                className={`flex items-center gap-1.5 h-8 px-3 rounded-lg border text-xs font-medium transition-colors ${alertSaved ? 'border-green-300 bg-green-50 text-green-700' : 'border-border text-muted-foreground hover:border-accent hover:text-accent'}`}
+                title="Créer une alerte pour ces filtres"
+              >
+                {alertSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : alertSaved ? <Check className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
+                {alertSaved ? 'Alerte créée' : 'Créer une alerte'}
+              </button>
+            )}
+            {/* Sort selector — visible on all screens so mobile doesn't need to open sidebar */}
+            <select
+              value={filters.sort || ''}
+              onChange={e => set('sort', e.target.value)}
+              className="text-xs h-8 rounded-lg border border-border bg-card px-2 pr-6 cursor-pointer focus:outline-none focus:ring-1 focus:ring-accent appearance-none"
+              aria-label="Trier par"
+            >
+              <option value="">Trier par</option>
+              <option value="recent">Plus récents</option>
+              <option value="price_asc">Prix croissant</option>
+              <option value="price_desc">Prix décroissant</option>
+              <option value="km_asc">Km croissant</option>
+            </select>
+          </div>
         </div>
+        <span className="text-muted-foreground text-xs sm:hidden mb-3 block">{total.toLocaleString('fr-FR')} résultat{total !== 1 ? 's' : ''}</span>
+
+        {/* Active filter chips — shown on mobile when filters are applied */}
+        {hasAnyFilter && (
+          <div className="md:hidden flex flex-wrap gap-2 mb-4">
+            {filters.make        && <button type="button" onClick={() => set('make', '')}        className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />{filters.make}</button>}
+            {filters.model       && <button type="button" onClick={() => set('model', '')}       className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />{filters.model}</button>}
+            {filters.condition   && <button type="button" onClick={() => set('condition', '')}   className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />{filters.condition === 'new' ? 'Neuf' : 'Occasion'}</button>}
+            {filters.fuelType    && <button type="button" onClick={() => set('fuelType', '')}    className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />{filters.fuelType.charAt(0).toUpperCase() + filters.fuelType.slice(1)}</button>}
+            {filters.minPrice    && <button type="button" onClick={() => set('minPrice', '')}    className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />Min {Number(filters.minPrice).toLocaleString('fr-FR')} F</button>}
+            {filters.maxPrice    && <button type="button" onClick={() => set('maxPrice', '')}    className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />Max {Number(filters.maxPrice).toLocaleString('fr-FR')} F</button>}
+            {filters.minYear     && <button type="button" onClick={() => set('minYear', '')}     className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />Après {filters.minYear}</button>}
+            {filters.maxYear     && <button type="button" onClick={() => set('maxYear', '')}     className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />Avant {filters.maxYear}</button>}
+            {filters.location    && <button type="button" onClick={() => set('location', '')}    className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />{filters.location}</button>}
+            {filters.maxMileage  && <button type="button" onClick={() => set('maxMileage', '')}  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />{'<'} {Number(filters.maxMileage).toLocaleString('fr-FR')} km</button>}
+            {filters.transmission && filters.transmission !== 'all' && <button type="button" onClick={() => set('transmission', '')} className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />{filters.transmission === 'automatic' ? 'Automatique' : 'Manuelle'}</button>}
+            {filters.color       && <button type="button" onClick={() => set('color', '')}       className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />{filters.color.charAt(0).toUpperCase() + filters.color.slice(1)}</button>}
+            {filters.q           && <button type="button" onClick={() => set('q', '')}           className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-primary/10 text-primary text-xs font-medium border border-primary/20 hover:bg-primary/20 transition-colors"><X className="w-3 h-3" />&quot;{filters.q}&quot;</button>}
+          </div>
+        )}
 
         {isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -131,17 +471,45 @@ export default function ListingsPage() {
             <Button variant="outline" className="mt-4" onClick={() => window.location.reload()}>Réessayer</Button>
           </div>
         ) : listingsData?.items && listingsData.items.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {listingsData.items.map(listing => (
-              <ListingCard key={listing.id} listing={listing} />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {listingsData.items.map(listing => (
+                <ListingCard key={listing.id} listing={listing} />
+              ))}
+            </div>
+
+            {/* Pagination */}
+            {pages > 1 && (
+              <div className="flex items-center justify-center gap-2 mt-10">
+                <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
+                  <ChevronLeft className="w-4 h-4 mr-1" />Précédent
+                </Button>
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: Math.min(pages, 7) }, (_, i) => {
+                    const p = pages <= 7 ? i + 1 : page <= 4 ? i + 1 : page >= pages - 3 ? pages - 6 + i : page - 3 + i;
+                    if (p < 1 || p > pages) return null;
+                    return (
+                      <button key={p} onClick={() => setPage(p)}
+                        className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${p === page ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}>
+                        {p}
+                      </button>
+                    );
+                  })}
+                </div>
+                <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage(p => p + 1)}>
+                  Suivant<ChevronRight className="w-4 h-4 ml-1" />
+                </Button>
+              </div>
+            )}
+          </>
         ) : (
           <div className="text-center py-20 bg-muted/30 rounded-xl border border-dashed">
             <p className="text-lg text-muted-foreground">Aucune annonce ne correspond à vos critères.</p>
-            <Button variant="outline" className="mt-4" onClick={() => setFilters({vehicleType:'', make:'', condition:'', fuelType:'', minPrice:'', maxPrice:''})}>
-              Réinitialiser les filtres
-            </Button>
+            {hasAnyFilter && (
+              <Button variant="outline" className="mt-4" onClick={resetAll}>
+                Réinitialiser les filtres
+              </Button>
+            )}
           </div>
         )}
       </main>

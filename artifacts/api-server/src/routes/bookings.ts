@@ -64,8 +64,9 @@ router.get("/bookings/my", requireAuth, async (req, res): Promise<void> => {
         name: dealersTable.name,
       },
       buyer: {
-        id:   usersTable.id,
-        name: usersTable.name,
+        id:    usersTable.id,
+        name:  usersTable.name,
+        phone: usersTable.phone,
       },
     })
     .from(bookingsTable)
@@ -102,7 +103,7 @@ router.get("/bookings/my", requireAuth, async (req, res): Promise<void> => {
 router.patch("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
   const user    = (req as AuthenticatedRequest).user;
   const id      = Number(req.params.id);
-  const { status } = req.body as { status: "confirmed" | "cancelled" };
+  const { status, sellerNote } = req.body as { status: "confirmed" | "cancelled"; sellerNote?: string };
 
   if (!["confirmed", "cancelled"].includes(status)) {
     res.status(400).json({ error: "status must be confirmed or cancelled" }); return;
@@ -117,11 +118,24 @@ router.patch("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
     res.status(403).json({ error: "Only the seller can confirm" }); return;
   }
 
+  const setData: Record<string, unknown> = { status };
+  if (typeof sellerNote === 'string') setData.sellerNote = sellerNote.trim().slice(0, 500);
+
   const [updated] = await db
     .update(bookingsTable)
-    .set({ status })
+    .set(setData)
     .where(eq(bookingsTable.id, id))
     .returning();
+
+  // Notify buyer when seller confirms; notify seller when buyer cancels
+  try {
+    const { createNotification } = await import("../lib/notifications.js");
+    if (status === "confirmed" && booking.buyerId !== user.id) {
+      await createNotification(booking.buyerId, "Rendez-vous confirmé", "Votre rendez-vous a été confirmé par le vendeur.");
+    } else if (status === "cancelled" && booking.sellerId !== user.id) {
+      await createNotification(booking.sellerId, "Rendez-vous annulé", "Un rendez-vous a été annulé par l'acheteur.");
+    }
+  } catch { /* non-critical — log silently */ }
 
   res.json(updated);
 });

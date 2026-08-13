@@ -12,6 +12,7 @@ export const bookingsTable = pgTable("bookings", {
   scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
   status:      text("status").notNull().default("pending"), // pending | confirmed | cancelled
   note:        text("note"),
+  sellerNote:  text("seller_note"),
   createdAt:   timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("idx_bookings_buyer_id").on(t.buyerId),

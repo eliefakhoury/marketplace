@@ -37,6 +37,10 @@ export const listingsTable = pgTable("listings", {
   fuelType: fuelTypeEnum("fuel_type"),
   engineSize: text("engine_size"),
   color: text("color"),
+  /** Boîte de vitesses: manual | automatic */
+  transmission: text("transmission"),
+  /** Number of doors (2, 3, 4, 5) */
+  doors: integer("doors"),
   description: text("description"),
   images: text("images").array().notNull().default([]),
   features: text("features").array().notNull().default([]),
@@ -61,6 +65,10 @@ export const listingsTable = pgTable("listings", {
   dealerRadiusKm: integer("dealer_radius_km"),
   /** Dealer-assigned storefront display tag used to filter the catalog (e.g. 'new-arrival', 'limited-edition'). */
   storefrontTag: text("storefront_tag"),
+  /** True when the vehicle is still under manufacturer or dealer warranty. */
+  hasWarranty:         boolean("has_warranty").notNull().default(false),
+  /** True when the seller is the vehicle's first and only owner. */
+  firstOwner:          boolean("first_owner").notNull().default(false),
   /** True when the seller opted into the concierge (managed) service for this listing. */
   wantsManagedService: boolean("wants_managed_service").notNull().default(false),
   /** Admin user assigned to manage this listing when wantsManagedService is true. */

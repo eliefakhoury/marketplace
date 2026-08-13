@@ -30,17 +30,31 @@ export type ListingSortKey = "price_asc" | "price_desc" | "mileage_asc" | "newes
 
 /** Filter parameters for the main listings browse query. */
 export interface ListingFilters {
-  vehicleType?: string;
-  make?:        string;
-  model?:       string;
-  minPrice?:    number;
-  maxPrice?:    number;
-  minYear?:     number;
-  maxYear?:     number;
-  condition?:   string;
-  fuelType?:    string;
-  location?:    string;
-  dealerId?:    number;
+  vehicleType?:  string;
+  make?:         string;
+  model?:        string;
+  minPrice?:     number;
+  maxPrice?:     number;
+  minYear?:      number;
+  maxYear?:      number;
+  condition?:    string;
+  fuelType?:     string;
+  location?:     string;
+  dealerId?:     number;
+  /** Free-text search across title, make, and model */
+  search?:       string;
+  /** Filter by seller (private user) id */
+  sellerId?:     number;
+  /** Maximum mileage (km) */
+  maxMileage?:   number;
+  /** Boîte de vitesses: manual | automatic */
+  transmission?: string;
+  /** Couleur extérieure */
+  color?:        string;
+  /** Première main uniquement */
+  firstOwner?:   boolean;
+  /** Sous garantie uniquement */
+  hasWarranty?:  boolean;
 }
 
 // ── Public / unauthenticated reads ────────────────────────────────────────────
@@ -162,7 +176,16 @@ export async function browseListings(
       ? eq(listingsTable.fuelType, filters.fuelType as "essence" | "diesel" | "hybride" | "gpl" | "autre")
       : undefined,
     filters.location ? like(listingsTable.location, `%${filters.location}%`) : undefined,
-    filters.dealerId ? eq(listingsTable.dealerId, filters.dealerId)          : undefined,
+    filters.dealerId  ? eq(listingsTable.dealerId, filters.dealerId)           : undefined,
+    filters.sellerId     ? eq(listingsTable.userId,    filters.sellerId)             : undefined,
+    filters.maxMileage   ? lte(listingsTable.mileage,  filters.maxMileage)           : undefined,
+    filters.transmission ? eq(listingsTable.transmission, filters.transmission)            : undefined,
+    filters.color        ? eq(listingsTable.color,        filters.color)                   : undefined,
+    filters.firstOwner   ? eq(listingsTable.firstOwner,   true)                            : undefined,
+    filters.hasWarranty  ? eq(listingsTable.hasWarranty,  true)                            : undefined,
+    filters.search
+      ? sql`(${listingsTable.title} ILIKE ${'%' + filters.search + '%'} OR ${listingsTable.make} ILIKE ${'%' + filters.search + '%'} OR ${listingsTable.model} ILIKE ${'%' + filters.search + '%'})`
+      : undefined,
   ].filter((c): c is NonNullable<typeof c> => c != null);
 
   const where = conditions.length ? and(...(conditions as [typeof conditions[0], ...typeof conditions])) : undefined;

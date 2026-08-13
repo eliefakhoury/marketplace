@@ -94,7 +94,13 @@ export async function handleBrowseListings(req: Request, res: Response): Promise
   const maxPrice = q.maxPrice ? parseIntQuery(q.maxPrice as string, 0, 0) || undefined : undefined;
   const minYear  = q.minYear  ? parseIntQuery(q.minYear  as string, 0, 0) || undefined : undefined;
   const maxYear  = q.maxYear  ? parseIntQuery(q.maxYear  as string, 0, 0) || undefined : undefined;
-  const dealerId = q.dealerId ? parseIntParam(q.dealerId as string)        ?? undefined : undefined;
+  const dealerId     = q.dealerId  ? parseIntParam(q.dealerId  as string) ?? undefined : undefined;
+  const sellerId     = q.sellerId  ? parseIntParam(q.sellerId  as string) ?? undefined : undefined;
+  const maxMileage   = q.maxMileage ? parseIntQuery(q.maxMileage as string, 0, 0) || undefined : undefined;
+  const transmission = q.transmission ? (q.transmission as string) : undefined;
+  const color        = q.color        ? (q.color        as string) : undefined;
+  const firstOwner  = q.firstOwner  === 'true' ? true : undefined;
+  const hasWarranty = q.hasWarranty === 'true' ? true : undefined;
 
   const { items, total } = await browseListings(
     {
@@ -109,6 +115,13 @@ export async function handleBrowseListings(req: Request, res: Response): Promise
       fuelType:    q.fuelType    as string | undefined,
       location:    q.location    as string | undefined,
       dealerId,
+      sellerId,
+      maxMileage,
+      transmission,
+      color,
+      firstOwner,
+      hasWarranty,
+      search:      q.q           as string | undefined,
     },
     sort,
     page,
@@ -205,6 +218,35 @@ export async function handleGetBroadcastListings(req: Request, res: Response): P
 }
 
 // ── Mutations ─────────────────────────────────────────────────────────────────
+
+/** POST /listings/:listingId/duplicate */
+export async function handleDuplicateListing(req: Request, res: Response): Promise<void> {
+  const id = parseIntParam(req.params.listingId);
+  if (id === null) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  const { user } = req as AuthenticatedRequest;
+
+  const originalListing = await findListingById(id);
+  if (!originalListing) { res.status(404).json({ error: "Listing not found" }); return; }
+  if (originalListing.userId !== user.id && user.role !== "admin") {
+    res.status(403).json({ error: "Forbidden" }); return;
+  }
+
+  // Strip lifecycle/system columns; copy vehicle/content fields only
+  const {
+    id: _id, createdAt: _c, views: _v, status: _s, expiresAt: _e,
+    featuredUntil: _fu, isFeatured: _if, isTopCategory: _itc,
+    rejectionReason: _rr, originalPrice: _op, priceReductionUsed: _pru,
+    expiryWarningSent: _ew, availabilityCheckSentAt: _ac, managedByAdminId: _ma,
+    ...copyFields
+  } = originalListing as any;
+
+  const duplicate = await createNewListing(
+    { ...copyFields, userId: user.id },
+    req.log,
+  );
+  res.status(201).json(formatListing(duplicate));
+}
 
 /** POST /listings */
 export async function handleCreateListing(req: Request, res: Response): Promise<void> {

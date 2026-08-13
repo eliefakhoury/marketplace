@@ -1,15 +1,188 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useLocation } from 'wouter';
 import SeoHead from '@/components/SeoHead';
-import { useGetListing, useIncrementListingView, useStartConversation, useInitiateCall, useGetDealer } from '@workspace/api-client-react';
+import { useGetListing, useIncrementListingView, useStartConversation, useInitiateCall, useGetDealer, useGetListings, useSendMessage, customFetch } from '@workspace/api-client-react';
 import { useAuth } from '@/hooks/useAuth';
 import PriceDisplay from '@/components/PriceDisplay';
 import VerificationRequiredGate from '@/components/VerificationRequiredGate';
 import BookingModal from '@/components/BookingModal';
-import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Zap, Building2, ExternalLink, CalendarCheck } from 'lucide-react';
+import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Zap, Building2, ExternalLink, CalendarCheck, Flag, X, ChevronDown, Share2, Copy, Check, Eye, Heart, Tag, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+
+// ── Description with "Voir plus" expand ──────────────────────────────────────
+const DESCRIPTION_LIMIT = 400;
+function DescriptionBlock({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const long = text.length > DESCRIPTION_LIMIT;
+  const shown = long && !expanded ? text.slice(0, DESCRIPTION_LIMIT).trimEnd() + '…' : text;
+  return (
+    <div>
+      <p className="text-muted-foreground whitespace-pre-wrap leading-relaxed">{shown}</p>
+      {long && (
+        <button
+          type="button"
+          onClick={() => setExpanded(v => !v)}
+          className="mt-2 text-sm font-medium text-accent hover:underline focus:outline-none"
+        >
+          {expanded ? 'Voir moins ↑' : 'Voir plus ↓'}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ── Similar listings ──────────────────────────────────────────────────────────
+function SimilarListings({ listing }: { listing: any }) {
+  const { data } = useGetListings({
+    vehicleType: listing.vehicleType,
+    make: listing.make,
+    limit: 6,
+  });
+  const items: any[] = (data?.items ?? []).filter((l: any) => l.id !== listing.id).slice(0, 4);
+  if (items.length === 0) return null;
+  const seeAllUrl = `/listings?make=${encodeURIComponent(listing.make ?? '')}&vehicleType=${encodeURIComponent(listing.vehicleType ?? '')}`;
+  return (
+    <div className="mt-10 pt-8 border-t">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-xl font-bold">Annonces similaires</h2>
+        <a href={seeAllUrl} className="text-sm text-accent hover:underline font-medium">Voir toutes →</a>
+      </div>
+      {/* Horizontal scroll on mobile, grid on sm+ */}
+      <div className="flex gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-4 sm:overflow-visible sm:pb-0 snap-x snap-mandatory sm:snap-none">
+        {items.map((l: any) => {
+          const img = l.images?.[0];
+          return (
+            <a key={l.id} href={`/listings/${l.id}`}
+              className="bg-card border border-border rounded-xl overflow-hidden hover:shadow-md hover:border-accent/40 transition-all group flex-shrink-0 w-52 sm:w-auto snap-start">
+              <div className="aspect-[4/3] bg-muted overflow-hidden">
+                {img
+                  ? <img src={`/api/objects/${img}`} alt={l.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                  : <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">Pas d'image</div>}
+              </div>
+              <div className="p-3">
+                <p className="text-sm font-semibold truncate">{l.title}</p>
+                <p className="text-xs text-muted-foreground">{l.year} · {l.mileage?.toLocaleString('fr-FR')} km</p>
+                <p className="text-sm font-bold text-accent mt-1">{l.price?.toLocaleString('fr-FR')} FCFA</p>
+              </div>
+            </a>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ── Share button ───────────────────────────────────────────────────────────────
+function ShareButton({ title, listingId }: { title: string; listingId: number }) {
+  const [copied, setCopied] = useState(false);
+  const url = `${window.location.origin}/listings/${listingId}`;
+  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(`${title} — ${url}`)}`;
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(url).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
+  return (
+    <div className="flex items-center gap-1.5">
+      <button
+        onClick={handleCopy}
+        className="w-9 h-9 rounded-xl border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors"
+        title="Copier le lien"
+      >
+        {copied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
+      </button>
+      <a
+        href={whatsappUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="w-9 h-9 rounded-xl border border-border flex items-center justify-center hover:border-green-600 hover:text-green-600 transition-colors"
+        title="Partager sur WhatsApp"
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
+          <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+        </svg>
+      </a>
+    </div>
+  );
+}
+
+// ── Loan Calculator ──────────────────────────────────────────────────────────
+function LoanCalculator({ price }: { price: number }) {
+  const [open, setOpen] = React.useState(false);
+  const [apport, setApport] = React.useState(20);
+  const [duree, setDuree] = React.useState(36);
+  const [taux, setTaux] = React.useState(12);
+
+  const principal = price * (1 - apport / 100);
+  const r = taux / 100 / 12;
+  const n = duree;
+  const mensualite = r === 0 ? principal / n : (principal * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
+  const coutTotal = mensualite * n;
+  const apportXof = price * apport / 100;
+
+  const fmt = (v: number) => Math.round(v).toLocaleString('fr-FR');
+
+  return (
+    <div className="mt-8 pt-6 border-t">
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        className="flex items-center gap-2 text-sm font-semibold text-foreground hover:text-accent transition-colors"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M6 8h.01M6 12h.01M10 8h4M10 12h4"/></svg>
+        Simulateur de financement
+        <svg xmlns="http://www.w3.org/2000/svg" className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+
+      {open && (
+        <div className="mt-4 bg-muted/40 border border-border rounded-xl p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Apport initial ({apport}%)</label>
+              <input type="range" min={0} max={50} step={5} value={apport} onChange={e => setApport(Number(e.target.value))}
+                className="w-full accent-primary" />
+              <p className="text-xs text-muted-foreground text-right">{fmt(apportXof)} FCFA</p>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Durée : {duree} mois</label>
+              <input type="range" min={12} max={84} step={12} value={duree} onChange={e => setDuree(Number(e.target.value))}
+                className="w-full accent-primary" />
+              <p className="text-xs text-muted-foreground text-right">{duree / 12} an{duree > 12 ? 's' : ''}</p>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Taux annuel ({taux}%)</label>
+              <input type="range" min={6} max={24} step={1} value={taux} onChange={e => setTaux(Number(e.target.value))}
+                className="w-full accent-primary" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-border">
+            <div className="bg-background rounded-lg p-3 border border-border">
+              <p className="text-xs text-muted-foreground mb-0.5">Mensualité estimée</p>
+              <p className="text-xl font-bold text-primary">{fmt(mensualite)} <span className="text-xs font-normal">FCFA</span></p>
+            </div>
+            <div className="bg-background rounded-lg p-3 border border-border">
+              <p className="text-xs text-muted-foreground mb-0.5">Montant financé</p>
+              <p className="text-base font-semibold">{fmt(principal)} <span className="text-xs font-normal">FCFA</span></p>
+            </div>
+            <div className="bg-background rounded-lg p-3 border border-border col-span-2 sm:col-span-1">
+              <p className="text-xs text-muted-foreground mb-0.5">Coût total du crédit</p>
+              <p className="text-base font-semibold">{fmt(coutTotal)} <span className="text-xs font-normal">FCFA</span></p>
+            </div>
+          </div>
+
+          <p className="text-[10px] text-muted-foreground">* Simulation indicative. Les conditions réelles dépendent de votre établissement bancaire.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 
 export default function ListingDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -19,14 +192,52 @@ export default function ListingDetailPage() {
   const { data: listing, isLoading } = useGetListing(Number(id));
   const incrementView = useIncrementListingView();
   const startConversation = useStartConversation();
+  const sendMsgMutation = useSendMessage();
   const initiateCall = useInitiateCall();
   const [callingConvId, setCallingConvId] = useState<number | null>(null);
   const [activeIdx, setActiveIdx] = useState(0);
   const [showVerifGate, setShowVerifGate] = useState(false);
   const [showBooking, setShowBooking] = useState(false);
+  const [showReport, setShowReport] = useState(false);
+  const [reportReason, setReportReason] = useState('');
+  const [reporting, setReporting] = useState(false);
+  const [showOffer, setShowOffer] = useState(false);
+  const [offerPrice, setOfferPrice] = useState('');
+  const [offerSending, setOfferSending] = useState(false);
+  const [reported, setReported] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
+  const [savingListing, setSavingListing] = useState(false);
   const dealerId = (listing as any)?.dealerId as number | undefined;
   const { data: dealer } = useGetDealer(dealerId!, { query: { enabled: !!dealerId } } as any);
   const isDealer = !!dealerId;
+
+  // Load saved state
+  useEffect(() => {
+    if (!isAuthenticated || !listing?.id) return;
+    customFetch<any[]>('/api/listings/saved').then(saved => {
+      setIsSaved((saved ?? []).some((s: any) => s.listingId === listing.id || s.id === listing.id));
+    }).catch(() => {});
+  }, [isAuthenticated, listing?.id]);
+
+  const handleToggleSave = async () => {
+    if (!isAuthenticated) { setLocation('/login'); return; }
+    setSavingListing(true);
+    try {
+      if (isSaved) {
+        await customFetch(`/api/listings/${listing.id}/save`, { method: 'DELETE' });
+        setIsSaved(false);
+        toast({ title: 'Retiré des favoris' });
+      } else {
+        await customFetch(`/api/listings/${listing.id}/save`, { method: 'PUT' });
+        setIsSaved(true);
+        toast({ title: 'Ajouté aux favoris ♥' });
+      }
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible de modifier les favoris.', variant: 'destructive' });
+    } finally {
+      setSavingListing(false);
+    }
+  };
 
   useEffect(() => {
     if (id) incrementView.mutate({ listingId: Number(id) });
@@ -50,10 +261,32 @@ export default function ListingDetailPage() {
     if (!isAuthenticated) { setLocation('/login'); return; }
     try {
       const conv = await startConversation.mutateAsync({ data: { listingId: listing.id } });
+      // Pre-fill a greeting template the buyer can edit before sending
+      const template = `Bonjour, je suis intéressé(e) par votre annonce "${listing.title}". Pouvez-vous me donner plus d'informations ?`;
+      try { sessionStorage.setItem(`draft_conv_${conv.id}`, template); } catch {}
       setLocation(`/messages/${conv.id}`);
     } catch (err: any) {
       if (err?.status === 403) { setShowVerifGate(true); return; }
       toast({ title: 'Erreur', description: "Impossible d'ouvrir la conversation", variant: 'destructive' });
+    }
+  };
+
+  const handleOffer = async () => {
+    if (!isAuthenticated) { setLocation('/login'); return; }
+    const price = parseInt(offerPrice.replace(/[^0-9]/g, ''));
+    if (!price || price <= 0) { toast({ title: 'Prix invalide', description: 'Entrez un montant valide.', variant: 'destructive' }); return; }
+    setOfferSending(true);
+    try {
+      const conv = await startConversation.mutateAsync({ data: { listingId: listing.id } });
+      await sendMsgMutation.mutateAsync({ conversationId: conv.id, data: { body: `🤝 Offre de prix\n\nBonjour, je vous propose ${price.toLocaleString('fr-FR')} FCFA pour votre ${listing.title}. Êtes-vous d'accord ?` } });
+      setShowOffer(false);
+      setOfferPrice('');
+      setLocation(`/messages/${conv.id}`);
+    } catch (err: any) {
+      if (err?.status === 403) { setShowVerifGate(true); return; }
+      toast({ title: 'Erreur', description: "Impossible d'envoyer l'offre", variant: 'destructive' });
+    } finally {
+      setOfferSending(false);
     }
   };
 
@@ -99,6 +332,20 @@ export default function ListingDetailPage() {
 
   return (
     <div className="container mx-auto px-4 py-5 sm:py-8">
+      {/* Breadcrumb */}
+      <nav className="flex items-center gap-1.5 text-xs text-muted-foreground mb-4 flex-wrap">
+        <a href="/" className="hover:text-foreground transition-colors">Accueil</a>
+        <span>/</span>
+        <a href="/listings" className="hover:text-foreground transition-colors">Véhicules</a>
+        {listing.make && (
+          <>
+            <span>/</span>
+            <a href={`/listings?make=${encodeURIComponent(listing.make)}`} className="hover:text-foreground transition-colors">{listing.make}</a>
+          </>
+        )}
+        <span>/</span>
+        <span className="text-foreground font-medium truncate max-w-[180px]">{listing.title}</span>
+      </nav>
       <SeoHead
         title={listing.title}
         description={metaDesc}
@@ -106,6 +353,28 @@ export default function ListingDetailPage() {
         ogType="article"
         {...(ogImage ? { ogImage } : {})}
       />
+      {/* JSON-LD structured data — Vehicle + Offer */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": listing.vehicleType === 'motorbike' ? "Motorcycle" : "Car",
+        "name": listing.title,
+        "description": metaDesc,
+        "brand": { "@type": "Brand", "name": listing.make },
+        "model": listing.model,
+        "vehicleModelDate": String(listing.year),
+        "mileageFromOdometer": listing.mileage ? { "@type": "QuantitativeValue", "value": listing.mileage, "unitCode": "KMT" } : undefined,
+        "fuelType": listing.fuelType ?? undefined,
+        "itemCondition": listing.condition === 'new' ? "https://schema.org/NewCondition" : "https://schema.org/UsedCondition",
+        "image": images[0] ?? undefined,
+        "offers": {
+          "@type": "Offer",
+          "price": listing.price,
+          "priceCurrency": "XOF",
+          "availability": "https://schema.org/InStock",
+          "url": `https://automoto.ci/listings/${listing.id}`,
+        },
+        "seller": listing.seller?.name ? { "@type": "Person", "name": listing.seller.name } : undefined,
+      }) }} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
@@ -129,20 +398,78 @@ export default function ListingDetailPage() {
 
           <div className="bg-card rounded-2xl p-4 sm:p-6 border shadow-sm">
             <h2 className="text-2xl font-bold mb-4">Description</h2>
-            <p className="text-muted-foreground whitespace-pre-wrap leading-relaxed">
-              {listing.description || "Aucune description fournie."}
-            </p>
+            {listing.description
+              ? <DescriptionBlock text={listing.description} />
+              : <p className="text-muted-foreground">Aucune description fournie.</p>
+            }
           </div>
         </div>
 
         {/* Right Column — Price & Actions */}
         <div className="space-y-6">
+          {/* Sold / Expired status banner */}
+          {listing.status === 'sold' && (
+            <div className="flex items-start gap-3 bg-gray-100 border border-gray-300 rounded-xl p-4 text-gray-700">
+              <CheckCircle2 className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold text-sm">Ce véhicule a été vendu</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Cette annonce n'est plus disponible. Consultez les annonces similaires ci-dessous.</p>
+              </div>
+            </div>
+          )}
+          {listing.status === 'expired' && (
+            <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-800">
+              <AlertTriangle className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold text-sm">Cette annonce a expiré</p>
+                <p className="text-xs text-amber-700 mt-0.5">Le vendeur peut la renouveler. Consultez les annonces similaires ci-dessous.</p>
+              </div>
+            </div>
+          )}
           <div className="bg-card rounded-2xl p-4 sm:p-6 border shadow-sm lg:sticky lg:top-24">
             <div className="mb-4">
-              <Badge className="mb-2 capitalize" variant={listing.condition === 'new' ? 'default' : 'secondary'}>
-                {listing.condition === 'new' ? 'Neuf' : 'Occasion'}
-              </Badge>
-              <h1 className="text-2xl font-bold leading-tight mb-2">{listing.title}</h1>
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <Badge className="capitalize" variant={listing.condition === 'new' ? 'default' : 'secondary'}>
+                  {listing.condition === 'new' ? 'Neuf' : 'Occasion'}
+                </Badge>
+                {(listing as any).firstOwner && (
+                  <Badge variant="outline" className="gap-1 text-emerald-700 border-emerald-300 bg-emerald-50">
+                    <CheckCircle2 className="w-3 h-3" />Première main
+                  </Badge>
+                )}
+                {(listing as any).minPrice && (
+                  <Badge variant="outline" className="text-violet-700 border-violet-300 bg-violet-50">
+                    Prix négociable
+                  </Badge>
+                )}
+                {(listing as any).hasWarranty && (
+                  <Badge variant="outline" className="gap-1 text-blue-700 border-blue-300 bg-blue-50">
+                    <ShieldCheck className="w-3 h-3" />Sous garantie
+                  </Badge>
+                )}
+                {(listing as any).boostedUntil && new Date((listing as any).boostedUntil) > new Date() && (
+                  <Badge className="bg-amber-500 text-white border-0 gap-1">
+                    <Zap className="w-3 h-3" />
+                    En vedette
+                  </Badge>
+                )}
+              </div>
+              <div className="flex items-start justify-between gap-2 mb-2">
+                <h1 className="text-2xl font-bold leading-tight flex-1">{listing.title}</h1>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {!isOwner && (
+                    <button
+                      onClick={handleToggleSave}
+                      disabled={savingListing}
+                      title={isSaved ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                      className="p-2 rounded-full hover:bg-muted transition-colors"
+                    >
+                      <Heart className={`w-5 h-5 ${isSaved ? 'fill-red-500 text-red-500' : 'text-muted-foreground'}`} />
+                    </button>
+                  )}
+                  <ShareButton title={listing.title} listingId={listing.id} />
+                </div>
+              </div>
               {isAuthenticated
                 ? <PriceDisplay price={listing.price} originalPrice={listing.originalPrice} className="text-3xl" />
                 : (
@@ -153,6 +480,24 @@ export default function ListingDetailPage() {
                 )
               }
             </div>
+
+            {/* Relative date + views for non-owners */}
+            {listing.createdAt && (
+              <p className="text-xs text-muted-foreground flex items-center gap-2 mt-1 mb-2">
+                {(() => {
+                  const diffMs = Date.now() - new Date(listing.createdAt).getTime();
+                  const diffDays = Math.floor(diffMs / 86400000);
+                  if (diffDays === 0) return 'Publiée aujourd\'hui';
+                  if (diffDays === 1) return 'Publiée il y a 1 jour';
+                  if (diffDays < 30) return `Publiée il y a ${diffDays} jours`;
+                  const diffMonths = Math.floor(diffDays / 30);
+                  return `Publiée il y a ${diffMonths} mois`;
+                })()}
+                {(listing as any).views != null && !isOwner && (
+                  <><span>·</span><Eye className="w-3 h-3" />{(listing as any).views} vue{(listing as any).views !== 1 ? 's' : ''}</>
+                )}
+              </p>
+            )}
 
             <div className="grid grid-cols-2 gap-4 py-6 border-y my-6">
               <div className="flex items-center gap-2 text-sm">
@@ -190,20 +535,69 @@ export default function ListingDetailPage() {
                   </div>
                 </div>
               )}
-              <div className="flex items-center gap-2 text-sm">
-                <Settings className="w-4 h-4 text-primary" />
-                <div>
-                  <div className="text-muted-foreground text-xs">Transmission</div>
-                  <div className="font-medium capitalize">Auto</div>
+              {(listing as any).transmission && (
+                <div className="flex items-center gap-2 text-sm">
+                  <Settings className="w-4 h-4 text-primary" />
+                  <div>
+                    <div className="text-muted-foreground text-xs">Transmission</div>
+                    <div className="font-medium capitalize">
+                      {(listing as any).transmission === 'automatic' ? 'Automatique'
+                        : (listing as any).transmission === 'manual' ? 'Manuelle'
+                        : (listing as any).transmission}
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
+              {(listing as any).color && (
+                <div className="flex items-center gap-2 text-sm">
+                  <div className="w-4 h-4 rounded-full border border-border flex-shrink-0" style={{ backgroundColor: (listing as any).color }} />
+                  <div>
+                    <div className="text-muted-foreground text-xs">Couleur</div>
+                    <div className="font-medium capitalize">{(listing as any).color}</div>
+                  </div>
+                </div>
+              )}
+              {(listing as any).doors && (
+                <div className="flex items-center gap-2 text-sm">
+                  <Settings className="w-4 h-4 text-primary" />
+                  <div>
+                    <div className="text-muted-foreground text-xs">Portes</div>
+                    <div className="font-medium">{(listing as any).doors}</div>
+                  </div>
+                </div>
+              )}
               <div className="flex items-center gap-2 text-sm">
                 <MapPin className="w-4 h-4 text-primary" />
                 <div>
                   <div className="text-muted-foreground text-xs">Lieu</div>
-                  <div className="font-medium">{listing.location || 'Non précisé'}</div>
+                  {listing.location ? (
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(listing.location)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium hover:underline text-primary"
+                    >
+                      {listing.location}
+                    </a>
+                  ) : (
+                    <div className="font-medium">Non précisé</div>
+                  )}
                 </div>
               </div>
+              <div className="flex items-center gap-2 text-sm">
+                <div className="w-4 h-4 flex items-center justify-center text-primary font-bold text-xs">#</div>
+                <div>
+                  <div className="text-muted-foreground text-xs">Référence</div>
+                  <div className="font-medium font-mono">REF-{String(listing.id).padStart(6, '0')}</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Make / Model tag line */}
+            <div className="flex flex-wrap gap-2 mt-2">
+              {[listing.make, listing.model, listing.year?.toString()].filter(Boolean).map(tag => (
+                <span key={tag} className="text-xs px-2.5 py-1 rounded-full bg-muted text-muted-foreground font-medium">{tag}</span>
+              ))}
             </div>
 
             {!isAuthenticated ? (
@@ -217,7 +611,20 @@ export default function ListingDetailPage() {
                 </p>
               </div>
             ) : isOwner ? (
-              <p className="text-sm text-center text-muted-foreground py-2">C'est votre annonce</p>
+              <div className="text-sm text-center text-muted-foreground py-2 space-y-1">
+                <p>C'est votre annonce</p>
+                {(listing as any).views != null && (
+                  <p className="flex items-center justify-center gap-1.5 text-xs">
+                    <Eye className="w-3.5 h-3.5" />
+                    {(listing as any).views} vue{(listing as any).views !== 1 ? 's' : ''}
+                  </p>
+                )}
+                {listing.createdAt && (
+                  <p className="text-xs">
+                    Publiée le {new Date(listing.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                  </p>
+                )}
+              </div>
             ) : (!user?.identityVerifiedAt || showVerifGate) ? (
               <div className="bg-white rounded-2xl border border-border p-6 text-center space-y-4">
                 <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mx-auto">
@@ -262,6 +669,16 @@ export default function ListingDetailPage() {
                   }
                   Envoyer un message
                 </Button>
+                {listing.condition !== 'new' && (
+                  <Button
+                    variant="outline"
+                    className="w-full h-12 text-base border-accent/40 text-accent hover:bg-accent/5"
+                    onClick={() => setShowOffer(true)}
+                  >
+                    <Tag className="w-4 h-4 mr-2" />
+                    Faire une offre
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   className="w-full h-12 text-base"
@@ -282,6 +699,17 @@ export default function ListingDetailPage() {
                   }
                   Appel masqué
                 </Button>
+                {isDealer && (dealer as any)?.phone && (
+                  <a
+                    href={`https://wa.me/${String((dealer as any).phone).replace(/[^0-9]/g, '')}?text=${encodeURIComponent('Bonjour, je suis intéressé par l\'annonce "' + listing.title + '" sur AutoMoto.')}`}
+                    target="_blank" rel="noopener noreferrer"
+                    className="flex w-full h-10 items-center justify-center gap-2 rounded-xl text-sm font-medium text-white transition-opacity hover:opacity-90"
+                    style={{ backgroundColor: '#25D366' }}
+                  >
+                    <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white flex-shrink-0" xmlns="http://www.w3.org/2000/svg"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824zm-3.423-14.416c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm.029 18.88c-1.161 0-2.305-.292-3.318-.844l-3.677.964.984-3.595c-.607-1.052-.927-2.246-.926-3.468.001-3.825 3.113-6.937 6.937-6.937 1.856.001 3.598.723 4.907 2.034 1.31 1.311 2.031 3.054 2.03 4.908-.001 3.825-3.113 6.938-6.937 6.938z"/></svg>
+                    WhatsApp
+                  </a>
+                )}
               </div>
             )}
 
@@ -303,13 +731,46 @@ export default function ListingDetailPage() {
                     <ExternalLink className="w-3 h-3 text-muted-foreground inline flex-shrink-0" />
                   </p>
                   <p className="text-xs text-muted-foreground">Concessionnaire professionnel</p>
+                  <p className="text-xs text-accent mt-0.5">Visiter la vitrine →</p>
                 </div>
+              </div>
+            )}
+
+            {/* "All listings by seller" link */}
+            {isAuthenticated && !isOwner && (listing as any).userId && (
+              <div className="mt-3">
+                <button
+                  onClick={() => setLocation(`/listings?sellerId=${(listing as any).userId}`)}
+                  className="text-xs text-muted-foreground hover:text-foreground transition-colors underline underline-offset-2"
+                >
+                  Voir toutes les annonces de ce vendeur
+                </button>
+              </div>
+            )}
+
+            {/* Report listing */}
+            {isAuthenticated && !isOwner && (
+              <div className="mt-2 text-center">
+                <button
+                  onClick={() => {
+                    const sub = encodeURIComponent(`Signalement annonce #${listing.id}`);
+                    const bod = encodeURIComponent(`Bonjour,\nJe souhaite signaler l\'annonce "${listing.title}" (ID: ${listing.id}) pour le motif suivant :\n\n`);
+                    window.open(`mailto:contact@automoto.ci?subject=${sub}&body=${bod}`, '_blank');
+                  }}
+                  className="text-[11px] text-muted-foreground hover:text-destructive transition-colors flex items-center justify-center gap-1 mx-auto"
+                >
+                  <Flag className="w-3 h-3" />
+                  Signaler cette annonce
+                </button>
               </div>
             )}
 
             {/* Private seller card */}
             {!isDealer && isAuthenticated && listing.seller && (
-              <div className="mt-4 pt-4 border-t flex items-center gap-3">
+              <div
+                className="mt-4 pt-4 border-t flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity"
+                onClick={() => setLocation(`/profile/${(listing as any).userId}`)}
+              >
                 <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 overflow-hidden">
                   {listing.seller.avatarUrl
                     ? <img src={listing.seller.avatarUrl} alt="" className="w-full h-full object-cover" />
@@ -321,7 +782,10 @@ export default function ListingDetailPage() {
                   }
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold truncate">{listing.seller.name ?? 'Vendeur particulier'}</p>
+                  <p className="text-sm font-semibold truncate flex items-center gap-1">
+                    {listing.seller.name ?? 'Vendeur particulier'}
+                    <ExternalLink className="w-3 h-3 text-muted-foreground inline flex-shrink-0" />
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     Membre depuis {new Date(listing.seller.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
                   </p>
@@ -335,10 +799,130 @@ export default function ListingDetailPage() {
                 Numéros masqués — votre vie privée est protégée
               </div>
             )}
+
+            {/* Report listing — only for authenticated non-owners */}
+            {isAuthenticated && !isOwner && (
+              <div className="mt-4 pt-3 border-t flex justify-center">
+                <button
+                  onClick={() => setShowReport(true)}
+                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-destructive transition-colors"
+                >
+                  <Flag className="w-3.5 h-3.5" />Signaler cette annonce
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
       </div>
+
+      {/* Similar listings */}
+      <SimilarListings listing={listing} />
+
+      {/* Finance calculator */}
+      {listing.price && Number(listing.price) > 0 && (
+        <LoanCalculator price={Number(listing.price)} />
+      )}
+
+      {/* Mobile floating contact bar — hidden on desktop (lg) */}
+      {isAuthenticated && !isOwner && listing.status === 'live' && user?.identityVerifiedAt && (
+        <div className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-background/95 backdrop-blur-sm border-t border-border px-4 py-3 flex gap-3 shadow-lg">
+          <Button
+            className="flex-1 h-11 text-sm bg-primary text-primary-foreground hover:bg-primary/90"
+            onClick={handleContact}
+            disabled={startConversation.isPending}
+          >
+            {startConversation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <MessageCircle className="w-4 h-4 mr-1" />}
+            Message
+          </Button>
+          <Button
+            variant="outline"
+            className="flex-1 h-11 text-sm"
+            onClick={handleCall}
+            disabled={callingConvId !== null}
+          >
+            {callingConvId !== null ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Phone className="w-4 h-4 mr-1" />}
+            Appel
+          </Button>
+        </div>
+      )}
+      {/* Padding so content isn't hidden behind mobile bar */}
+      <div className="h-20 lg:hidden" />
+
+      {/* Report modal */}
+      {showReport && !isOwner && isAuthenticated && (listing as any).userId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-md shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold flex items-center gap-2"><Flag className="w-4 h-4 text-destructive" />Signaler cette annonce</h3>
+              <button onClick={() => { setShowReport(false); setReportReason(''); }} className="text-muted-foreground hover:text-foreground">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            {reported ? (
+              <div className="text-center py-4 space-y-2">
+                <div className="w-12 h-12 rounded-full bg-green-100 text-green-600 flex items-center justify-center mx-auto">
+                  <Flag className="w-5 h-5" />
+                </div>
+                <p className="font-medium">Signalement envoyé</p>
+                <p className="text-sm text-muted-foreground">Notre équipe examinera cette annonce. Merci de contribuer à la sécurité de la plateforme.</p>
+                <Button onClick={() => { setShowReport(false); setReportReason(''); setReported(false); }} variant="outline" size="sm" className="mt-2">Fermer</Button>
+              </div>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">Pourquoi signalez-vous cette annonce ?</p>
+                <div className="space-y-2">
+                  {[
+                    'Prix suspect / arnaque potentielle',
+                    'Véhicule inexistant ou non disponible',
+                    'Photos non conformes ou volées',
+                    'Informations mensongères',
+                    'Contenu inapproprié',
+                    'Autre',
+                  ].map(reason => (
+                    <button
+                      key={reason}
+                      onClick={() => setReportReason(reason)}
+                      className={`w-full text-left px-4 py-2.5 rounded-xl border text-sm transition-colors ${
+                        reportReason === reason
+                          ? 'border-accent bg-accent/10 text-accent font-medium'
+                          : 'border-border hover:border-foreground/30'
+                      }`}
+                    >
+                      {reason}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-3 pt-2">
+                  <Button variant="outline" className="flex-1" onClick={() => { setShowReport(false); setReportReason(''); }}>
+                    Annuler
+                  </Button>
+                  <Button
+                    className="flex-1 bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+                    disabled={!reportReason || reporting}
+                    onClick={async () => {
+                      if (!reportReason) return;
+                      setReporting(true);
+                      try {
+                        await customFetch(`/api/users/${(listing as any).userId}/report`, {
+                          method: 'POST',
+                          body: JSON.stringify({ reason: `[Annonce #${listing.id}] ${reportReason}` }),
+                        });
+                        setReported(true);
+                      } catch {
+                        toast({ title: 'Erreur', description: 'Impossible d\'envoyer le signalement.', variant: 'destructive' });
+                      }
+                      setReporting(false);
+                    }}
+                  >
+                    {reporting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Signaler'}
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {showBooking && (
         <BookingModal
@@ -346,6 +930,49 @@ export default function ListingDetailPage() {
           title={listing.title}
           onClose={() => setShowBooking(false)}
         />
+      )}
+
+      {/* Faire une offre modal */}
+      {showOffer && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-card rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold">Faire une offre</h3>
+              <button type="button" onClick={() => { setShowOffer(false); setOfferPrice(''); }} className="text-muted-foreground hover:text-foreground transition-colors">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Prix affiché&nbsp;: <span className="font-semibold text-foreground">{listing.price?.toLocaleString('fr-FR')} FCFA</span>
+            </p>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">Votre offre (FCFA)</label>
+              <input
+                type="number"
+                min="0"
+                value={offerPrice}
+                onChange={e => setOfferPrice(e.target.value)}
+                placeholder="Ex : 4 500 000"
+                className="w-full px-4 py-3 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-accent/40"
+                autoFocus
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">Votre offre sera envoyée au vendeur par message. Il reste libre d&apos;accepter ou de refuser.</p>
+            <div className="flex gap-3">
+              <Button variant="outline" className="flex-1" onClick={() => { setShowOffer(false); setOfferPrice(''); }}>
+                Annuler
+              </Button>
+              <Button
+                className="flex-1 bg-accent text-accent-foreground hover:bg-accent/90"
+                disabled={!offerPrice || offerSending}
+                onClick={handleOffer}
+              >
+                {offerSending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Tag className="w-4 h-4 mr-2" />}
+                Envoyer l&apos;offre
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
 

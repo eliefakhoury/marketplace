@@ -1,4 +1,5 @@
 import { pgTable, serial, text, integer, boolean, timestamp, pgEnum, index } from "drizzle-orm/pg-core";
+// Note: acceptedPayments stored as text[] column added via ALTER TABLE migration
 import { usersTable } from "./users";
 
 export const dealerStatusEnum = pgEnum("dealer_status", ["pending", "approved", "rejected"]);
@@ -35,7 +36,12 @@ export const dealersTable = pgTable("dealers", {
   notifyNewListings: boolean("notify_new_listings").notNull().default(true),
   notifyRadiusKm:    integer("notify_radius_km"),
   branches:          text("branches"),  // JSON: Branch[] — serialised array of branch locations
+  acceptedPayments:  text("accepted_payments").array().notNull().default([]),
   slug:              text("slug").unique(),
+  foundingYear:      integer("founding_year"),         // Business founding year (e.g. 2018)
+  whatsappNumber:    text("whatsapp_number"),           // Separate WhatsApp number (if different from phone)
+  websiteUrl:        text("website_url"),                 // Dealer website URL
+  storefrontViews:   integer("storefront_views").notNull().default(0), // Total storefront page views
   createdAt:         timestamp("created_at").notNull().defaultNow(),
 }, (t) => [
   index("idx_dealers_user_id").on(t.userId),

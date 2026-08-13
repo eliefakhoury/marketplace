@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useLocation, useSearch } from 'wouter';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { customFetch } from '@workspace/api-client-react';
+import { customFetch, useGetDealerListings, useMarkListingAsSold, useDeleteListing, useRenewListing } from '@workspace/api-client-react';
 import LocationPicker from '@/components/LocationPicker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,11 +20,11 @@ import {
 import {
   ChevronLeft, ChevronRight, Camera, Loader2, Building2, MapPin, Phone, Mail, FileText, GripVertical,
   ExternalLink, Settings2, Zap, ZapOff, Tag, TrendingDown, RotateCcw,
-  CheckCircle, XCircle, Clock, Eye, EyeOff, BarChart2, Edit2, Check, X,
+  CheckCircle, CheckCircle2, XCircle, Clock, Eye, EyeOff, BarChart2, Edit2, Check, X,
   Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
   AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe, Upload, Play, ChevronUp, ChevronDown, Pencil,
   CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
-  Search, Link2, Server, Info, Share2, Newspaper,
+  Search, Link2, Server, Info, Share2, Newspaper, MessageCircle, Store,
 } from 'lucide-react';
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, horizontalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
@@ -426,6 +426,36 @@ function SortableCoverThumb({ url, isActive, hasText, onSelect, onRemove }: {
         onClick={onRemove}
         className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white text-[10px] flex items-center justify-center hover:bg-red-600 transition-colors z-10"
       >×</button>
+    </div>
+  );
+}
+
+type PostItem = { id: string; title: string; coverImage?: string; body?: string; intro?: string; sections?: unknown[]; seoTitle?: string; seoDescription?: string; createdAt?: string };
+type PostKind = 'blog' | 'guide';
+function SortablePostRow({ post, kind, onEdit, onDelete }: {
+  post: PostItem; kind: PostKind; onEdit: () => void; onDelete: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: post.id });
+  return (
+    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 }}
+      className="flex items-center gap-3 bg-card border border-border rounded-xl p-3">
+      <button type="button" {...attributes} {...listeners}
+        className="cursor-grab active:cursor-grabbing text-muted-foreground/40 hover:text-muted-foreground flex-shrink-0 focus:outline-none touch-none select-none">
+        <GripVertical className="w-4 h-4" />
+      </button>
+      {post.coverImage && <img src={post.coverImage} alt="" className="w-14 h-10 object-cover rounded-lg flex-shrink-0" />}
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold truncate">{post.title}</p>
+        {post.body && <p className="text-xs text-muted-foreground truncate">{post.body.slice(0, 70)}</p>}
+      </div>
+      <button type="button" onClick={onEdit}
+        className="w-7 h-7 flex items-center justify-center text-muted-foreground hover:text-accent rounded-lg flex-shrink-0 transition-colors">
+        <Pencil className="w-3.5 h-3.5" />
+      </button>
+      <button type="button" onClick={onDelete}
+        className="w-7 h-7 flex items-center justify-center text-muted-foreground hover:text-destructive rounded-lg flex-shrink-0 transition-colors">
+        <Trash2 className="w-4 h-4" />
+      </button>
     </div>
   );
 }
@@ -1150,6 +1180,7 @@ function OpeningHoursEditor({ value, onSave }: { value?: string | null; onSave: 
 
 type DisplayOptions = {
   showDescription: boolean;
+  showDescOnHome: boolean;
   showPhone: boolean;
   showEmail: boolean;
   showAddress: boolean;
@@ -1159,6 +1190,7 @@ type DisplayOptions = {
 
 const DISPLAY_DEFAULTS: DisplayOptions = {
   showDescription: true,
+  showDescOnHome: false,
   showPhone: true,
   showEmail: true,
   showAddress: true,
@@ -1167,12 +1199,13 @@ const DISPLAY_DEFAULTS: DisplayOptions = {
 };
 
 const DISPLAY_LABELS: { key: keyof DisplayOptions; label: string; desc: string }[] = [
-  { key: 'showDescription',  label: 'À propos',          desc: 'Description de la concession' },
-  { key: 'showPhone',        label: 'Téléphone',          desc: 'Numéro de téléphone cliquable' },
-  { key: 'showEmail',        label: 'Email',              desc: 'Adresse email cliquable' },
-  { key: 'showAddress',      label: 'Adresse',            desc: 'Ville et adresse physique' },
-  { key: 'showOpeningHours', label: "Horaires d'ouverture", desc: 'Grille des jours et heures' },
-  { key: 'showLicense',      label: 'Numéro de licence',  desc: 'Numéro de licence professionnelle' },
+  { key: 'showDescription',  label: 'À propos',                  desc: 'Description de la concession' },
+  { key: 'showDescOnHome',   label: 'Description sur l\'accueil', desc: 'Aperçu de la description dans l\'onglet Annonces' },
+  { key: 'showPhone',        label: 'Téléphone',                  desc: 'Numéro de téléphone cliquable' },
+  { key: 'showEmail',        label: 'Email',                      desc: 'Adresse email cliquable' },
+  { key: 'showAddress',      label: 'Adresse',                    desc: 'Ville et adresse physique' },
+  { key: 'showOpeningHours', label: "Horaires d'ouverture",       desc: 'Grille des jours et heures' },
+  { key: 'showLicense',      label: 'Numéro de licence',          desc: 'Numéro de licence professionnelle' },
 ];
 
 function parseDisplayOptions(raw: string | null | undefined): DisplayOptions {
@@ -1783,6 +1816,17 @@ function HeroTextEditor({
   const [cfg, setCfg] = useState<HeroTextConfig>(() => parse(value));
   const [saving, setSaving] = useState(false);
   const [activeLine, setActiveLine] = useState<1 | 2>(1);
+  const [fontOpen, setFontOpen] = useState(false);
+  const fontPickerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!fontOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (fontPickerRef.current && !fontPickerRef.current.contains(e.target as Node)) setFontOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [fontOpen]);
 
   // Load fonts when they change
   useEffect(() => {
@@ -1872,16 +1916,38 @@ function HeroTextEditor({
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex-1 min-w-[180px]">
             <p className="text-xs text-muted-foreground font-medium mb-1.5">Police</p>
-            <select
-              value={lFont}
-              onChange={e => setL('font', 'font2', e.target.value)}
-              className="w-full text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring"
-              style={{ fontFamily: lFont }}
-            >
-              {HERO_FONTS.map(f => (
-                <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>{f.label}</option>
-              ))}
-            </select>
+            {/* Custom font picker — each option rendered in its own typeface */}
+            <div ref={fontPickerRef} className="relative">
+              <button
+                type="button"
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => setFontOpen(v => !v)}
+                className="w-full text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring flex items-center justify-between gap-2"
+                style={{ fontFamily: lFont }}
+              >
+                <span>{lFont || 'Inter'}</span>
+                <svg className="w-4 h-4 text-muted-foreground flex-shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.085l3.71-3.855a.75.75 0 111.08 1.04l-4.25 4.42a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clipRule="evenodd"/></svg>
+              </button>
+              {fontOpen && (
+                <div className="absolute z-50 left-0 top-full mt-1 w-full max-h-64 overflow-y-auto rounded-xl border border-border bg-background shadow-xl py-1">
+                  {HERO_FONTS.map(f => {
+                    if (f.google) loadGoogleFont(f.value);
+                    return (
+                      <button
+                        key={f.value}
+                        type="button"
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => { setL('font', 'font2', f.value); setFontOpen(false); }}
+                        className={`w-full text-left px-4 py-2 text-sm transition-colors hover:bg-muted/60 ${lFont === f.value ? 'bg-muted font-semibold' : ''}`}
+                        style={{ fontFamily: f.value }}
+                      >
+                        {f.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
           <div>
             <p className="text-xs text-muted-foreground font-medium mb-1.5">Taille</p>
@@ -3064,15 +3130,15 @@ const TEXT_SIZES = [
 ] as const;
 
 const FONT_FAMILIES = [
-  { value: '', label: 'Défaut' },
-  { value: 'Inter', label: 'Inter' },
-  { value: 'Roboto', label: 'Roboto' },
-  { value: 'Poppins', label: 'Poppins' },
-  { value: 'Montserrat', label: 'Montserrat' },
-  { value: 'DM Sans', label: 'DM Sans' },
-  { value: 'Lato', label: 'Lato' },
-  { value: 'Playfair Display', label: 'Playfair Display' },
-  { value: 'Merriweather', label: 'Merriweather' },
+  { value: '',                label: 'Défaut',           google: false },
+  { value: 'Inter',           label: 'Inter',            google: false },
+  { value: 'Roboto',          label: 'Roboto',           google: true  },
+  { value: 'Poppins',         label: 'Poppins',          google: true  },
+  { value: 'Montserrat',      label: 'Montserrat',       google: true  },
+  { value: 'DM Sans',         label: 'DM Sans',          google: true  },
+  { value: 'Lato',            label: 'Lato',             google: true  },
+  { value: 'Playfair Display',label: 'Playfair Display', google: true  },
+  { value: 'Merriweather',    label: 'Merriweather',     google: true  },
 ] as const;
 
 function TypographySection({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
@@ -3324,12 +3390,17 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
       <div>
         <p className="text-sm font-semibold mb-2">Police de caractères</p>
         <div className="flex gap-1.5 flex-wrap">
-          {FONT_FAMILIES.map(f => (
-            <button key={f.value} type="button" onClick={() => setGlobalFontFamily(f.value)}
-              className={`px-2.5 py-1 text-xs rounded-lg border transition-all focus:outline-none ${globalFontFamily === f.value ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
-              {f.label}
-            </button>
-          ))}
+          {FONT_FAMILIES.map(f => {
+            if (f.google && f.value) loadGoogleFont(f.value);
+            return (
+              <button key={f.value} type="button"
+                onClick={() => setGlobalFontFamily(f.value)}
+                style={f.value ? { fontFamily: `'${f.value}', system-ui, sans-serif` } : undefined}
+                className={`px-2.5 py-1 text-xs rounded-lg border transition-all focus:outline-none ${globalFontFamily === f.value ? 'border-accent bg-accent/10 text-accent font-semibold' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+                {f.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -3783,6 +3854,7 @@ function InfoPageBlockEditor({
 
   const addCard    = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'lg',      titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
   const addDivider = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '',     subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'divider', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
+  const addTestimonial = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '5', subtitleIcon: '', title: 'Client satisfait', subtitle: 'Achat vérifié', text: 'Service impeccable, je recommande vivement cette concession.', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'testimonial', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
   const updateCard = (id: number, field: string, value: string | boolean) => setCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
   const removeCard = (id: number) => setCards(prev => prev.filter(c => c._id !== id));
   const cardSensors = useSensors(
@@ -3895,6 +3967,11 @@ function InfoPageBlockEditor({
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-dashed border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none"
               title="Insérer un séparateur de section">
               <span className="text-sm leading-none font-bold tracking-widest select-none">—</span>Séparateur
+            </button>
+            <button type="button" onClick={addTestimonial}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none"
+              title="Ajouter un avis client">
+              <Star className="w-3.5 h-3.5" />Témoignage
             </button>
           </div>
         </div>
@@ -4182,7 +4259,7 @@ function InfoPageBlockEditor({
                 )}
                 <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center">
                   <div className="flex gap-1">
-                    {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière'],['vertical-lg','Verticale G'],['vertical-md','Verticale M']] as const).map(([s, label]) => (
+                    {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière'],['vertical-lg','Verticale G'],['vertical-md','Verticale M'],['cta-strip','Bandeau CTA'],['testimonial','Témoignage']] as const).map(([s, label]) => (
                       <button key={s} type="button" onClick={() => updateCard(card._id, 'size', s)}
                         className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                         {label}
@@ -4533,6 +4610,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'À propos enregistré ✓' });
@@ -4784,6 +4862,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       toast({ title: 'Enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingPageMeta(null);
@@ -4815,6 +4894,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Mise en page enregistrée ✓' });
@@ -4828,12 +4908,13 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       toast({ title: 'Mise en page enregistrée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean };
+  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial'; bgColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean };
   const INFO_FONT_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
@@ -4931,6 +5012,11 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'divider', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
     setLastAddedInfoId(id);
   };
+  const addCtaStrip = () => {
+    const id = nextInfoId.current++;
+    setInfoCards(prev => [...prev, { _id: id, icon: 'Zap', subtitleIcon: '', title: 'Offre spéciale', subtitle: '', text: 'Découvrez nos promotions du moment !', cta: 'En savoir plus', ctaUrl: '', ctaAlign: 'center', size: 'cta-strip', bgColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
+    setLastAddedInfoId(id);
+  };
   const updateInfoCard = (id: number, field: keyof Omit<InfoCard, '_id'>, value: string | boolean) =>
     setInfoCards(prev => prev.map(x => x._id === id ? { ...x, [field]: value } : x));
   const removeInfoCard = (id: number) => setInfoCards(prev => prev.filter(x => x._id !== id));
@@ -4948,7 +5034,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
 
   // ── "Pourquoi nous choisir ?" editor ──
   type WhyStyle = { bold: boolean; italic: boolean; size: string; font: string };
-  type WhyItem = { _id: number; icon: string; title: string; text: string; bold: boolean; caps: boolean };
+  type WhyItem = { _id: number; icon: string; title: string; text: string; bold: boolean; caps: boolean; ctaLabel?: string; ctaUrl?: string };
   const DEFAULT_WHY_ITEMS: Omit<WhyItem, '_id'>[] = [
     { icon: 'ShieldCheck', title: 'Véhicules vérifiés',    text: 'Tous nos véhicules sont inspectés avant mise en vente.' },
     { icon: 'CreditCard',  title: 'Financement disponible', text: 'Des solutions adaptées à chaque budget.' },
@@ -4997,28 +5083,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     }
   };
 
-  // ── Bottom section (Avis / Carte) ──
-  const [bottomSections, setBottomSections] = useState<('avis' | 'horaires' | 'blog' | 'guide' | 'contenus')[]>(() => {
-    const saved = currentDispOpts.bottomSections;
-    if (Array.isArray(saved)) return saved;
-    // backward-compat: old single value
-    const old = currentDispOpts.bottomSection as string | undefined;
-    return old ? [old as 'avis' | 'horaires'] : ['avis'];
-  });
-  const toggleBottomSection = (key: 'avis' | 'horaires' | 'blog' | 'guide' | 'contenus') =>
-    setBottomSections(prev => prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]);
-  const [savingBottom, setSavingBottom] = useState(false);
-  const saveBottomSection = async () => {
-    setSavingBottom(true);
-    try {
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), bottomSections });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
-      toast({ title: 'Section mise à jour ✓' });
-    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
-    setSavingBottom(false);
-  };
-
   const saveWhySection = async () => {
     setSavingWhy(true);
     try {
@@ -5035,6 +5099,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
         whySectionCaps,
       });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Section mise à jour ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
@@ -5042,7 +5107,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
 
   const addWhyItem = () => {
-    const item: WhyItem = { _id: nextWhyId.current++, icon: 'Star', title: '', text: '', bold: true, caps: false };
+    const item: WhyItem = { _id: nextWhyId.current++, icon: 'Star', title: '', text: '', bold: true, caps: false, ctaLabel: '', ctaUrl: '' };
     setWhyItems(prev => [...prev, item]);
   };
 
@@ -5069,9 +5134,10 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editContent, setEditContent] = useState('');
+  const [editOrigSlug, setEditOrigSlug] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
 
-  const startEdit = (p: any) => { setEditingId(p.id); setEditTitle(p.title); setEditContent(p.content ?? ''); };
+  const startEdit = (p: any) => { setEditingId(p.id); setEditTitle(p.title); setEditContent(p.content ?? ''); setEditOrigSlug(p.slug ?? ''); };
 
   const createPage = async () => {
     if (!newTitle.trim()) return;
@@ -5100,10 +5166,26 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setSavingEdit(true);
     try {
       const saveEditTitle = editTitle.trim().charAt(0).toUpperCase() + editTitle.trim().slice(1);
-      await customFetch(`/api/dealers/my/pages/${editingId}`, { method: 'PATCH', body: JSON.stringify({ title: saveEditTitle, content: editContent.trim() || null, slug: slugify(editTitle) }) });
+      const newSlug = slugify(editTitle);
+      await customFetch(`/api/dealers/my/pages/${editingId}`, { method: 'PATCH', body: JSON.stringify({ title: saveEditTitle, content: editContent.trim() || null, slug: newSlug }) });
+
+      // Migrate the banner key when the slug changed
+      if (editOrigSlug && newSlug !== editOrigSlug && dealerId) {
+        try {
+          const cur = dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {};
+          if (cur.pageBanners && editOrigSlug in cur.pageBanners) {
+            const bannerUrl = cur.pageBanners[editOrigSlug];
+            const { [editOrigSlug]: _old, ...rest } = cur.pageBanners;
+            const next = bannerUrl ? { ...rest, [newSlug]: bannerUrl } : rest;
+            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, pageBanners: next }) }) });
+          }
+        } catch { /* non-critical — banner migration is best-effort */ }
+      }
+
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['myDealerPages'] }),
         qc.invalidateQueries({ queryKey: ['dealerCustomPages'] }),
+        qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }),
       ]);
       setEditingId(null);
       toast({ title: 'Page mise à jour ✓' });
@@ -5495,6 +5577,28 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                     </p>
                   )}
 
+                  {/* Texte promotionnel */}
+                  <div className="border-t border-border/60 pt-4">
+                    <p className="text-xs font-semibold text-muted-foreground mb-2">Bandeau promotionnel</p>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        defaultValue={(getLatestDispOpts() as any).promoText ?? ''}
+                        key={(getLatestDispOpts() as any).promoText ?? 'promo'}
+                        placeholder="Ex : ⚡ Promotion -10% ce mois-ci !"
+                        className="flex-1 h-8 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                        onBlur={async (e) => {
+                          const val = e.target.value.trim();
+                          const cur = getLatestDispOpts();
+                          const newOpts = JSON.stringify({ ...cur, promoText: val || undefined });
+                          await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                          qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                        }}
+                      />
+                    </div>
+                    <p className="text-[10px] text-muted-foreground mt-1">Laissez vide pour désactiver. Affiché en bandeau coloré au-dessus des annonces.</p>
+                  </div>
+
                   {/* Pourquoi nous choisir ? */}
                   <div className="border-t border-border/60 pt-4">
                   <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
@@ -5699,6 +5803,21 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                               autoCapitalize="sentences"
                               className="text-sm h-8"
                             />
+                            <div className="flex gap-1.5 mt-1">
+                              <Input
+                                value={item.ctaLabel ?? ''}
+                                onChange={e => updateWhyItem(item._id, 'ctaLabel', e.target.value)}
+                                placeholder="Texte du bouton (ex : En savoir plus)"
+                                autoCapitalize="sentences"
+                                className="text-xs h-7 flex-1"
+                              />
+                              <Input
+                                value={item.ctaUrl ?? ''}
+                                onChange={e => updateWhyItem(item._id, 'ctaUrl', e.target.value)}
+                                placeholder="URL du lien"
+                                className="text-xs h-7 flex-1"
+                              />
+                            </div>
                           </div>
                           <button
                             type="button"
@@ -5986,6 +6105,17 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                           className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
                           <Plus className="w-3.5 h-3.5" />Ajouter une fiche
                         </button>
+                        <button type="button" onClick={addCtaStrip}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                          <Zap className="w-3.5 h-3.5" />Bandeau CTA
+                        </button>
+                        <button type="button" onClick={() => {
+                          const newCard = { _id: Date.now(), icon: '5', subtitleIcon: '', title: 'Client satisfait', subtitle: 'Achat vérifié', text: 'Service impeccable, je recommande vivement.', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'testimonial' as const, titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false };
+                          setInfoCards(prev => [...prev, newCard]);
+                        }}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                          <Star className="w-3.5 h-3.5" />Témoignage
+                        </button>
                       </div>
                     </div>
                     {infoCards.length === 0 && (
@@ -6270,7 +6400,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                             <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center">
                               {/* Compacte / Grande / Bannière */}
                               <div className="flex gap-1">
-                                {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière'],['vertical-lg','Verticale G'],['vertical-md','Verticale M']] as const).map(([s, label]) => (
+                                {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière'],['vertical-lg','Verticale G'],['vertical-md','Verticale M'],['cta-strip','Bandeau CTA'],['testimonial','Témoignage']] as const).map(([s, label]) => (
                                   <button key={s} type="button"
                                     onClick={() => updateInfoCard(card._id, 'size', s)}
                                     className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
@@ -6583,6 +6713,18 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                 <div className="w-12 h-12 rounded-xl border-2 border-dashed border-border/60 flex items-center justify-center">
                                   <Image className="w-5 h-5 opacity-30" />
                                 </div>
+                               {card.size === 'cta-strip' && (
+                                 <div className="flex items-center gap-2 mt-2">
+                                   <span className="text-[10px] text-muted-foreground shrink-0">Fond</span>
+                                   <input type="color" value={(card as any).bgColor || '#1d4ed8'}
+                                     onChange={e => updateInfoCard(card._id, 'bgColor', e.target.value)}
+                                     className="w-7 h-7 rounded cursor-pointer border border-border p-0.5 bg-background" />
+                                   <input type="text" value={(card as any).bgColor || ''}
+                                     onChange={e => updateInfoCard(card._id, 'bgColor', e.target.value)}
+                                     placeholder="#1d4ed8 ou toute couleur CSS"
+                                     className="flex-1 h-7 px-2 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
+                                 </div>
+                               )}
                                 <div className="text-center">
                                   <p className="text-sm font-medium">Cliquer pour uploader la bannière</p>
                                   <p className="text-xs opacity-50 mt-0.5">Format 16:9 recommandé · JPG, PNG, WebP</p>
@@ -6750,36 +6892,37 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                   {blogPosts.length === 0 && addingPost !== 'blog' ? (
                     <p className="text-sm text-muted-foreground text-center py-6 border border-dashed border-border rounded-xl">Aucun article. Cliquez sur « Nouvel article » pour commencer.</p>
                   ) : blogPosts.length > 0 && addingPost !== 'blog' ? (
-                    <div className="space-y-2">
-                      {blogPosts.map(post => (
-                        <div key={post.id} className="flex items-center gap-3 bg-card border border-border rounded-xl p-3">
-                          {post.coverImage && <img src={post.coverImage} alt="" className="w-14 h-10 object-cover rounded-lg flex-shrink-0" />}
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-semibold truncate">{post.title}</p>
-                            {post.body && <p className="text-xs text-muted-foreground truncate">{post.body.slice(0, 70)}</p>}
-                          </div>
-                          <button type="button" onClick={() => {
-                            setNewPostTitle(post.title);
-                            setNewPostImage(post.coverImage ?? '');
-                            setNewPostIntro(post.intro ?? '');
-                            setNewPostBody(post.body ?? '');
-                            setNewPostSections(post.sections ?? []);
-                            setNewPostSeoTitle(post.seoTitle ?? '');
-                            setNewPostSeoDescription(post.seoDescription ?? '');
-                            setEditingPostId(post.id);
-                            setAddingPost('blog');
-                          }} className="w-7 h-7 flex items-center justify-center text-muted-foreground hover:text-accent rounded-lg flex-shrink-0 transition-colors">
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button type="button" onClick={async () => {
-                            const next = blogPosts.filter(pp => pp.id !== post.id);
-                            await savePostList('blog', next);
-                          }} className="w-7 h-7 flex items-center justify-center text-muted-foreground hover:text-destructive rounded-lg flex-shrink-0 transition-colors">
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
+                      if (!over || active.id === over.id) return;
+                      const oldIdx = blogPosts.findIndex(p => p.id === active.id);
+                      const newIdx = blogPosts.findIndex(p => p.id === over.id);
+                      if (oldIdx < 0 || newIdx < 0) return;
+                      savePostList('blog', arrayMove(blogPosts, oldIdx, newIdx));
+                    }}>
+                      <SortableContext items={blogPosts.map(p => p.id)} strategy={verticalListSortingStrategy}>
+                        <div className="space-y-2">
+                          {blogPosts.map(post => (
+                            <SortablePostRow key={post.id} post={post} kind="blog"
+                              onEdit={() => {
+                                setNewPostTitle(post.title);
+                                setNewPostImage(post.coverImage ?? '');
+                                setNewPostIntro(post.intro ?? '');
+                                setNewPostBody(post.body ?? '');
+                                setNewPostSections(post.sections ?? []);
+                                setNewPostSeoTitle(post.seoTitle ?? '');
+                                setNewPostSeoDescription(post.seoDescription ?? '');
+                                setEditingPostId(post.id);
+                                setAddingPost('blog');
+                              }}
+                              onDelete={async () => {
+                                const next = blogPosts.filter(pp => pp.id !== post.id);
+                                await savePostList('blog', next);
+                              }}
+                            />
+                          ))}
                         </div>
-                      ))}
-                    </div>
+                      </SortableContext>
+                    </DndContext>
                   ) : null}
                   <PageBottomSectionsEditor dealerId={dealerId} pageKey="blog" displayOptions={dealer?.displayOptions} />
                 </div>
@@ -7024,36 +7167,37 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                   {guidePosts.length === 0 && addingPost !== 'guide' ? (
                     <p className="text-sm text-muted-foreground text-center py-6 border border-dashed border-border rounded-xl">Aucun guide. Cliquez sur « Nouveau guide » pour commencer.</p>
                   ) : guidePosts.length > 0 && addingPost !== 'guide' ? (
-                    <div className="space-y-2">
-                      {guidePosts.map(post => (
-                        <div key={post.id} className="flex items-center gap-3 bg-card border border-border rounded-xl p-3">
-                          {post.coverImage && <img src={post.coverImage} alt="" className="w-14 h-10 object-cover rounded-lg flex-shrink-0" />}
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-semibold truncate">{post.title}</p>
-                            {post.body && <p className="text-xs text-muted-foreground truncate">{post.body.slice(0, 70)}</p>}
-                          </div>
-                          <button type="button" onClick={() => {
-                            setNewPostTitle(post.title);
-                            setNewPostImage(post.coverImage ?? '');
-                            setNewPostIntro(post.intro ?? '');
-                            setNewPostBody(post.body ?? '');
-                            setNewPostSections(post.sections ?? []);
-                            setNewPostSeoTitle(post.seoTitle ?? '');
-                            setNewPostSeoDescription(post.seoDescription ?? '');
-                            setEditingPostId(post.id);
-                            setAddingPost('guide');
-                          }} className="w-7 h-7 flex items-center justify-center text-muted-foreground hover:text-accent rounded-lg flex-shrink-0 transition-colors">
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button type="button" onClick={async () => {
-                            const next = guidePosts.filter(pp => pp.id !== post.id);
-                            await savePostList('guide', next);
-                          }} className="w-7 h-7 flex items-center justify-center text-muted-foreground hover:text-destructive rounded-lg flex-shrink-0 transition-colors">
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
+                      if (!over || active.id === over.id) return;
+                      const oldIdx = guidePosts.findIndex(p => p.id === active.id);
+                      const newIdx = guidePosts.findIndex(p => p.id === over.id);
+                      if (oldIdx < 0 || newIdx < 0) return;
+                      savePostList('guide', arrayMove(guidePosts, oldIdx, newIdx));
+                    }}>
+                      <SortableContext items={guidePosts.map(p => p.id)} strategy={verticalListSortingStrategy}>
+                        <div className="space-y-2">
+                          {guidePosts.map(post => (
+                            <SortablePostRow key={post.id} post={post} kind="guide"
+                              onEdit={() => {
+                                setNewPostTitle(post.title);
+                                setNewPostImage(post.coverImage ?? '');
+                                setNewPostIntro(post.intro ?? '');
+                                setNewPostBody(post.body ?? '');
+                                setNewPostSections(post.sections ?? []);
+                                setNewPostSeoTitle(post.seoTitle ?? '');
+                                setNewPostSeoDescription(post.seoDescription ?? '');
+                                setEditingPostId(post.id);
+                                setAddingPost('guide');
+                              }}
+                              onDelete={async () => {
+                                const next = guidePosts.filter(pp => pp.id !== post.id);
+                                await savePostList('guide', next);
+                              }}
+                            />
+                          ))}
                         </div>
-                      ))}
-                    </div>
+                      </SortableContext>
+                    </DndContext>
                   ) : null}
                   <PageBottomSectionsEditor dealerId={dealerId} pageKey="guide" displayOptions={dealer?.displayOptions} />
                 </div>
@@ -7212,7 +7356,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                           <button onClick={() => startEdit(p)} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
                             <Edit2 className="w-4 h-4" />
                           </button>
-                          <button onClick={() => deletePage(p.id, p.slug)} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none">
+                          <button onClick={() => { if (window.confirm(`Supprimer la page "${p.title}" ? Cette action est irréversible.`)) deletePage(p.id, p.slug); }} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none">
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
@@ -7339,9 +7483,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'stats' | 'annonces' | 'rendez-vous' | 'domaine' | 'seo' | 'admin';
+type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'stats' | 'annonces' | 'rendez-vous' | 'domaine' | 'seo' | 'avis' | 'admin';
 
-const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean }[] = [
+const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean }[] = [
   { id: 'profil',    label: 'Profil',             icon: User },
   { id: 'vitrine',   label: 'Vitrine hero',       icon: Image },
   { id: 'logo',      label: 'Logo et thème',      icon: Palette },
@@ -7349,9 +7493,10 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
   { id: 'content',   label: 'Contenu',            icon: Newspaper },
   { id: 'stats',     label: 'Statistiques',       icon: BarChart2 },
   { id: 'annonces',  label: 'Annonces',           icon: Car },
-  { id: 'rendez-vous', label: 'Rendez-vous',      icon: CalendarCheck },
+  { id: 'rendez-vous', label: 'Rendez-vous',      icon: CalendarCheck, badge: true },
   { id: 'domaine',   label: 'Domaine',            icon: Globe },
   { id: 'seo',       label: 'SEO',               icon: Search },
+  { id: 'avis',      label: 'Avis clients',       icon: Star },
   { id: 'admin',     label: 'Administration',     icon: ShieldCheck, adminOnly: true },
 ];
 
@@ -7679,7 +7824,7 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
 }
 
 // ── Tab: Rendez-vous (dealer admin) ──────────────────────────────────────────
-function DealerRendezVous({ dealerId, sellerId }: { dealerId: number; sellerId?: number }) {
+function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { dealerId: number; sellerId?: number; onPendingCount?: (n: number) => void }) {
   const { toast } = useToast();
   const [bookings, setBookings] = React.useState<any[]>([]);
   const [loading, setLoading]   = React.useState(true);
@@ -7693,20 +7838,26 @@ function DealerRendezVous({ dealerId, sellerId }: { dealerId: number; sellerId?:
           (b.dealerId === dealerId) || (b.listingId === null && b.role === 'seller')
         );
         setBookings(data); // show all seller-side bookings
+        onPendingCount?.(data.filter((b: any) => b.role === 'seller' && b.status === 'pending').length);
       })
       .catch(() => toast({ title: 'Erreur', description: 'Impossible de charger les rendez-vous.', variant: 'destructive' }))
       .finally(() => setLoading(false));
   }, [dealerId]);
 
-  const updateStatus = async (id: number, status: 'confirmed' | 'cancelled') => {
+  const [confirmNoteId, setConfirmNoteId] = React.useState<number | null>(null);
+  const [confirmNote, setConfirmNote] = React.useState('');
+
+  const updateStatus = async (id: number, status: 'confirmed' | 'cancelled', sellerNote?: string) => {
     setUpdating(id);
     try {
       const updated: any = await customFetch(`/api/bookings/${id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ status, ...(sellerNote ? { sellerNote } : {}) }),
       });
-      setBookings(prev => prev.map(b => b.id === id ? { ...b, status: updated.status } : b));
+      setBookings(prev => prev.map(b => b.id === id ? { ...b, status: updated.status, sellerNote: updated.sellerNote } : b));
       toast({ title: status === 'confirmed' ? 'Rendez-vous confirmé ✓' : 'Rendez-vous annulé' });
+      setConfirmNoteId(null);
+      setConfirmNote('');
     } catch {
       toast({ title: 'Erreur', variant: 'destructive' });
     } finally {
@@ -7714,7 +7865,12 @@ function DealerRendezVous({ dealerId, sellerId }: { dealerId: number; sellerId?:
     }
   };
 
-  const sellerBookings = bookings.filter((b: any) => b.role === 'seller');
+  const now = Date.now();
+  const allSellerBookings = bookings
+    .filter((b: any) => b.role === 'seller')
+    .sort((a: any, b: any) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
+  const sellerBookings = allSellerBookings.filter((b: any) => new Date(b.scheduledAt).getTime() >= now || b.status === 'pending');
+  const pastSellerBookings = allSellerBookings.filter((b: any) => new Date(b.scheduledAt).getTime() < now && b.status !== 'pending');
 
   if (loading) return (
     <div className="flex justify-center py-16">
@@ -7736,59 +7892,185 @@ function DealerRendezVous({ dealerId, sellerId }: { dealerId: number; sellerId?:
     return <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">En attente</span>;
   };
 
-  return (
-    <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-bold mb-1">Rendez-vous</h2>
-        <p className="text-sm text-muted-foreground">{sellerBookings.length} demande{sellerBookings.length > 1 ? 's' : ''} reçue{sellerBookings.length > 1 ? 's' : ''}</p>
-      </div>
-      {sellerBookings.map((b: any) => {
-        const dt = new Date(b.scheduledAt);
-        const dateStr = dt.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-        const timeStr = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-        const subject = b.dealer ? `Visite concessionnaire` : (b.listing?.title ?? `Annonce #${b.listingId}`);
-        return (
-          <div key={b.id} className="bg-card border border-border rounded-2xl p-5 space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="font-semibold text-sm leading-snug">{subject}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Client : {b.buyer?.name ?? '—'}</p>
-              </div>
-              {statusBadge(b.status)}
-            </div>
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <CalendarCheck className="w-4 h-4 text-primary flex-shrink-0" />
-              <span className="capitalize">{dateStr} à {timeStr}</span>
-            </div>
-            {b.note && (
-              <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg px-3 py-2 italic">"{b.note}"</p>
+  const BookingCard = ({ b }: { b: any }) => {
+    const dt = new Date(b.scheduledAt);
+    const dateStr = dt.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const timeStr = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const subject = b.dealer ? `Visite concessionnaire` : (b.listing?.title ?? `Annonce #${b.listingId}`);
+    const buyerPhone = b.buyer?.phone;
+    return (
+      <div key={b.id} className="bg-card border border-border rounded-2xl p-5 space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            {b.listingId ? (
+              <a href={`/listings/${b.listingId}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-sm leading-snug hover:underline text-foreground">{subject}</a>
+            ) : (
+              <p className="font-semibold text-sm leading-snug">{subject}</p>
             )}
-            {b.status === 'pending' && (
-              <div className="flex gap-2 pt-1">
-                <Button
-                  size="sm"
-                  className="flex-1 h-8 text-xs"
-                  disabled={updating === b.id}
-                  onClick={() => updateStatus(b.id, 'confirmed')}
-                >
-                  {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
-                  Confirmer
+            <p className="text-xs text-muted-foreground mt-0.5">Client : {b.buyer?.name ?? '—'}</p>
+          </div>
+          {statusBadge(b.status)}
+        </div>
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <CalendarCheck className="w-4 h-4 text-primary flex-shrink-0" />
+          <span className="capitalize">{dateStr} à {timeStr}</span>
+        </div>
+        {buyerPhone && (
+          <div className="flex items-center gap-2">
+            <a href={`tel:${buyerPhone}`}
+              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors">
+              <Phone className="w-3 h-3" /> {buyerPhone}
+            </a>
+            <a href={`https://wa.me/${buyerPhone.replace(/[^0-9]/g, '')}`} target="_blank" rel="noopener noreferrer"
+              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-emerald-500 text-white hover:bg-emerald-600 transition-colors">
+              WhatsApp
+            </a>
+          </div>
+        )}
+        {b.note && (
+          <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg px-3 py-2 italic">"{b.note}"</p>
+        )}
+        {b.sellerNote && (
+          <p className="text-xs text-blue-700 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2">
+            <span className="font-semibold">Note interne :</span> {b.sellerNote}
+          </p>
+        )}
+        {b.status === 'pending' && (
+          <div className="space-y-2 pt-1">
+            {confirmNoteId === b.id ? (
+              <div className="space-y-2">
+                <textarea
+                  value={confirmNote}
+                  onChange={e => setConfirmNote(e.target.value)}
+                  placeholder="Note de confirmation (optionnel, visible par l'acheteur)…"
+                  rows={2}
+                  className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent"
+                />
+                <div className="flex gap-2">
+                  <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === b.id}
+                    onClick={() => updateStatus(b.id, 'confirmed', confirmNote)}>
+                    {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
+                    Confirmer
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => { setConfirmNoteId(null); setConfirmNote(''); }}>Annuler</Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === b.id}
+                  onClick={() => setConfirmNoteId(b.id)}>
+                  <CheckCircle className="w-3 h-3 mr-1" /> Confirmer
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
+                <Button size="sm" variant="outline"
                   className="flex-1 h-8 text-xs text-destructive border-destructive/30 hover:bg-destructive/5"
                   disabled={updating === b.id}
-                  onClick={() => updateStatus(b.id, 'cancelled')}
-                >
+                  onClick={() => updateStatus(b.id, 'cancelled')}>
                   {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3 mr-1" />}
                   Annuler
                 </Button>
               </div>
             )}
           </div>
+        )}
+      </div>
+    );
+  };
+
+  const [rvView, setRvView] = React.useState<'list' | 'calendar'>('list');
+  const [calMonth, setCalMonth] = React.useState(() => { const d = new Date(); d.setDate(1); return d; });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h2 className="text-lg font-bold mb-1">Rendez-vous</h2>
+          <p className="text-sm text-muted-foreground">{sellerBookings.length} à venir · {pastSellerBookings.length} passé{pastSellerBookings.length > 1 ? 's' : ''}</p>
+        </div>
+        <div className="flex rounded-xl border border-border overflow-hidden text-xs flex-shrink-0">
+          {(['list', 'calendar'] as const).map((v, i) => (
+            <button key={v} type="button" onClick={() => setRvView(v)}
+              className={`px-3 py-2 transition-colors focus:outline-none ${i > 0 ? 'border-l border-border' : ''} ${rvView === v ? 'bg-accent text-accent-foreground font-medium' : 'text-muted-foreground hover:bg-muted'}`}>
+              {v === 'list' ? 'Liste' : 'Calendrier'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Calendar view */}
+      {rvView === 'calendar' && (() => {
+        const year = calMonth.getFullYear();
+        const month = calMonth.getMonth();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const firstDay = (new Date(year, month, 1).getDay() + 6) % 7; // Mon=0
+        const bookingDays = new Set(
+          [...sellerBookings, ...pastSellerBookings].map(b => new Date(b.scheduledAt).toISOString().slice(0, 10))
         );
-      })}
+        const prev = () => setCalMonth(d => { const n = new Date(d); n.setMonth(n.getMonth() - 1); return n; });
+        const next = () => setCalMonth(d => { const n = new Date(d); n.setMonth(n.getMonth() + 1); return n; });
+        const today = new Date().toISOString().slice(0, 10);
+        return (
+          <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <button type="button" onClick={prev} className="p-1 rounded hover:bg-muted focus:outline-none"><ChevronLeft className="w-4 h-4" /></button>
+              <p className="text-sm font-semibold capitalize">
+                {calMonth.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
+              </p>
+              <button type="button" onClick={next} className="p-1 rounded hover:bg-muted focus:outline-none"><ChevronRight className="w-4 h-4" /></button>
+            </div>
+            <div className="grid grid-cols-7 gap-0.5 text-center">
+              {['L','M','M','J','V','S','D'].map((d, i) => (
+                <div key={i} className="text-[10px] font-semibold text-muted-foreground py-1">{d}</div>
+              ))}
+              {Array.from({ length: firstDay }, (_, i) => <div key={`e${i}`} />)}
+              {Array.from({ length: daysInMonth }, (_, i) => {
+                const day = i + 1;
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const hasBooking = bookingDays.has(dateStr);
+                const isToday = dateStr === today;
+                return (
+                  <div key={day} className={`relative flex flex-col items-center justify-center h-9 w-full rounded-lg text-sm cursor-default transition-colors ${isToday ? 'bg-accent/15 font-bold text-accent' : hasBooking ? 'bg-primary/10 font-semibold text-primary' : 'text-muted-foreground hover:bg-muted'}`}>
+                    {day}
+                    {hasBooking && <span className="absolute bottom-1 w-1 h-1 rounded-full bg-primary" />}
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-[10px] text-muted-foreground text-center">Les jours avec rendez-vous sont surlignés en bleu.</p>
+          </div>
+        );
+      })()}
+
+      {sellerBookings.length === 0 && rvView === 'list' && (
+        <p className="text-sm text-muted-foreground py-4 text-center">Aucun rendez-vous à venir.</p>
+      )}
+      {/* Upcoming — grouped by day */}
+      {rvView === 'list' && (() => {
+        const groups: { dateKey: string; label: string; items: any[] }[] = [];
+        for (const b of sellerBookings) {
+          const dt = new Date(b.scheduledAt);
+          const dateKey = dt.toISOString().slice(0, 10);
+          const label = dt.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+          const existing = groups.find(g => g.dateKey === dateKey);
+          if (existing) existing.items.push(b);
+          else groups.push({ dateKey, label, items: [b] });
+        }
+        return groups.map(g => (
+          <div key={g.dateKey} className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1 capitalize">{g.label}</p>
+            {g.items.map((b: any) => <BookingCard key={b.id} b={b} />)}
+          </div>
+        ));
+      })()}
+      {pastSellerBookings.length > 0 && (
+        <details className="mt-2">
+          <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground transition-colors py-1">
+            Afficher les {pastSellerBookings.length} rendez-vous passés
+          </summary>
+          <div className="space-y-3 mt-3 opacity-70">
+            {pastSellerBookings.map((b: any) => <BookingCard key={b.id} b={b} />)}
+          </div>
+        </details>
+      )}
     </div>
   );
 }
@@ -7912,6 +8194,442 @@ function BranchLocator({ branch, onLocated }: {
         <p className="text-[10px] text-green-600/80 mt-1.5 flex items-center gap-1">
           <CheckCircle className="w-3 h-3" />Coordonnées enregistrées : {branch.lat}, {branch.lng}
         </p>
+      )}
+    </div>
+  );
+}
+
+// ── Staff management ─────────────────────────────────────────────────────────
+function StaffManager({ dealerId }: { dealerId: number }) {
+  const { toast } = useToast();
+  const token = localStorage.getItem('automoto_token') ?? '';
+  const [staff, setStaff] = useState<any[]>([]);
+  const [loadingStaff, setLoadingStaff] = useState(true);
+  const [phone, setPhone] = useState('');
+  const [role, setRole] = useState<'seller' | 'manager'>('seller');
+  const [adding, setAdding] = useState(false);
+  const [removingId, setRemovingId] = useState<number | null>(null);
+
+  const fetchStaff = async () => {
+    setLoadingStaff(true);
+    try {
+      const r = await fetch(`/api/dealers/${dealerId}/staff`, { headers: { Authorization: `Bearer ${token}` } });
+      if (r.ok) setStaff(await r.json());
+    } catch {}
+    setLoadingStaff(false);
+  };
+
+  useEffect(() => { fetchStaff(); }, [dealerId]);
+
+  const addStaff = async () => {
+    if (!phone.trim()) return;
+    setAdding(true);
+    try {
+      const r = await fetch(`/api/dealers/${dealerId}/staff`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ phone: phone.trim(), role }),
+      });
+      if (!r.ok) {
+        const body = await r.json().catch(() => ({}));
+        throw new Error(body.error ?? `Erreur ${r.status}`);
+      }
+      setPhone('');
+      toast({ title: 'Collaborateur ajouté ✓' });
+      fetchStaff();
+    } catch (e: any) {
+      toast({ title: 'Erreur', description: e.message, variant: 'destructive' });
+    }
+    setAdding(false);
+  };
+
+  const removeStaff = async (staffId: number) => {
+    setRemovingId(staffId);
+    try {
+      await fetch(`/api/dealers/${dealerId}/staff/${staffId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      toast({ title: 'Collaborateur retiré' });
+      setStaff(s => s.filter(m => m.id !== staffId));
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    }
+    setRemovingId(null);
+  };
+
+  return (
+    <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
+      <div>
+        <h3 className="text-sm font-semibold flex items-center gap-1.5 mb-0.5">
+          <Users className="w-3.5 h-3.5 text-muted-foreground" />Équipe
+        </h3>
+        <p className="text-xs text-muted-foreground">Ajoutez des vendeurs ou managers à votre concession.</p>
+      </div>
+
+      {/* Current staff */}
+      {loadingStaff ? (
+        <div className="flex justify-center py-4"><Loader2 className="w-4 h-4 animate-spin text-muted-foreground" /></div>
+      ) : staff.length > 0 ? (
+        <div className="divide-y divide-border">
+          {staff.map(m => (
+            <div key={m.id} className="flex items-center justify-between py-2.5 gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium truncate">{m.user?.name ?? m.user?.phone ?? `Utilisateur #${m.userId}`}</p>
+                <p className="text-xs text-muted-foreground">{m.user?.phone} · {m.role === 'manager' ? 'Manager' : 'Vendeur'}</p>
+              </div>
+              <button
+                onClick={() => removeStaff(m.id)}
+                disabled={removingId === m.id}
+                className="text-xs text-destructive hover:text-destructive/80 transition-colors flex items-center gap-1 disabled:opacity-50"
+              >
+                {removingId === m.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+                Retirer
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground italic">Aucun collaborateur pour l'instant.</p>
+      )}
+
+      {/* Add staff form */}
+      <div className="pt-3 border-t border-border space-y-2.5">
+        <p className="text-xs font-semibold text-muted-foreground">Ajouter un collaborateur</p>
+        <div className="flex gap-2">
+          <input
+            type="tel"
+            value={phone}
+            onChange={e => setPhone(e.target.value)}
+            placeholder="Numéro de téléphone"
+            className="flex-1 text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent/40"
+          />
+          <select
+            value={role}
+            onChange={e => setRole(e.target.value as 'seller' | 'manager')}
+            className="text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none"
+          >
+            <option value="seller">Vendeur</option>
+            <option value="manager">Manager</option>
+          </select>
+        </div>
+        <button
+          onClick={addStaff}
+          disabled={!phone.trim() || adding}
+          className="w-full text-sm py-2 rounded-xl bg-accent text-accent-foreground hover:bg-accent/90 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50"
+        >
+          {adding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+          Ajouter
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Dealer listings manager ────────────────────────────────────────────────────
+function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl, allExportListings }: {
+  dealerId: number; onSell: () => void; onMarketplace: () => void; storefrontUrl: string; allExportListings?: any[];
+}) {
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
+  const [listStatus,  setListStatus]  = useState<'all' | 'live' | 'pending' | 'rejected' | 'expired' | 'sold'>('all');
+  const [listVehType, setListVehType] = useState('');
+  const [listPage, setListPage] = useState(1);
+  const [listSearch, setListSearch] = useState('');
+
+  const { data, isLoading, refetch } = useGetDealerListings(dealerId, {
+    limit: 12, page: listPage,
+    ...(listStatus  !== 'all' ? { status:      listStatus  as any } : {}),
+    ...(listVehType             ? { vehicleType: listVehType as any } : {}),
+  } as any);
+  const markSold      = useMarkListingAsSold();
+  const deleteListing = useDeleteListing();
+  const renewListing  = useRenewListing();
+  const [actionId, setActionId] = useState<number | null>(null);
+
+  const allFetched: any[] = (data as any)?.items ?? [];
+  const listings: any[] = listSearch.trim()
+    ? allFetched.filter((l: any) => {
+        const q = listSearch.toLowerCase();
+        return (l.title ?? '').toLowerCase().includes(q) || (l.make ?? '').toLowerCase().includes(q) || (l.model ?? '').toLowerCase().includes(q);
+      })
+    : allFetched;
+  const total: number   = (data as any)?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / 12));
+
+  const STATUS_BADGE: Record<string, string> = {
+    live:     'bg-green-100 text-green-700',
+    pending:  'bg-amber-100 text-amber-700',
+    rejected: 'bg-red-100 text-red-700',
+    sold:     'bg-muted text-muted-foreground',
+    expired:  'bg-orange-100 text-orange-700',
+  };
+  const STATUS_LABEL: Record<string, string> = {
+    all: 'Toutes', live: 'Active', pending: 'En attente', rejected: 'Refusée', sold: 'Vendue', expired: 'Expirée',
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold mb-0.5">Annonces</h2>
+          <p className="text-sm text-muted-foreground">Gérez vos véhicules en vente.{total > 0 && <> · <span className="font-medium text-foreground">{total}</span> au total</>}</p>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={onSell}
+            className="flex items-center gap-1.5 text-sm px-4 py-2 rounded-xl bg-accent text-accent-foreground hover:bg-accent/90 transition-colors font-medium">
+            <Plus className="w-4 h-4" />Déposer
+          </button>
+          <button
+            type="button"
+            title="Télécharger CSV"
+            onClick={() => {
+              const rows: string[][] = [['ID','Titre','Statut','Prix','Kilométrage','Année','Localisation','Créé le']];
+              const csvSource = allExportListings && allExportListings.length > 0 ? allExportListings : (allFetched as any[]);
+              csvSource.forEach(l => rows.push([
+                String(l.id ?? ''), l.title ?? '', l.status ?? '', String(l.price ?? ''), String(l.mileage ?? ''), String(l.year ?? ''), l.location ?? '', l.createdAt ? new Date(l.createdAt).toLocaleDateString('fr-FR') : '',
+              ]));
+              const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+              const a = document.createElement('a');
+              a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+              a.download = 'annonces.csv';
+              a.click();
+            }}
+            className="flex items-center gap-1.5 text-sm px-3 py-2 rounded-xl border border-border hover:bg-muted transition-colors"
+          >
+            <Download className="w-3.5 h-3.5" />CSV
+          </button>
+          <a href={storefrontUrl} target="_blank" rel="noreferrer"
+            className="flex items-center gap-1.5 text-sm px-3 py-2 rounded-xl border border-border hover:bg-muted transition-colors">
+            <ExternalLink className="w-3.5 h-3.5" />Vitrine
+          </a>
+          <button onClick={onMarketplace}
+            className="flex items-center gap-1.5 text-sm px-3 py-2 rounded-xl border border-border hover:bg-muted transition-colors">
+            <Building2 className="w-3.5 h-3.5" />Place de marché
+          </button>
+        </div>
+      </div>
+
+      {/* Search */}
+      <div className="relative">
+        <input
+          type="text"
+          value={listSearch}
+          onChange={e => setListSearch(e.target.value)}
+          placeholder="Rechercher par titre, marque, modèle…"
+          className="w-full px-4 py-2 pl-9 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
+        />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+      </div>
+
+      {/* Status filter */}
+      <div className="flex gap-2 flex-wrap items-center">
+        {(['all','live','pending','rejected','expired','sold'] as const).map(s => (
+          <button key={s} onClick={() => { setListStatus(s as any); setListPage(1); }}
+            className={`text-xs px-3 py-1.5 rounded-lg border transition-colors ${listStatus === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:text-foreground hover:border-foreground/30'}`}>
+            {STATUS_LABEL[s] ?? 'Toutes'}
+            {s !== 'all' && data && ` (${listings.length})`}
+          </button>
+        ))}
+        {(listStatus !== 'all' || listSearch || listVehType) && (
+          <button onClick={() => { setListStatus('all'); setListSearch(''); setListVehType(''); setListPage(1); }}
+            className="ml-auto flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground border border-border rounded-lg px-2.5 py-1.5 hover:bg-muted transition-colors focus:outline-none">
+            <X className="w-3 h-3" /> Effacer
+          </button>
+        )}
+      </div>
+
+      {/* Vehicle type filter */}
+      <div className="flex gap-2 flex-wrap">
+        {[
+          { v: '', label: 'Tous types' },
+          { v: 'car', label: 'Voitures' },
+          { v: 'motorbike', label: 'Motos' },
+          { v: 'van', label: 'Vans' },
+          { v: 'ev', label: 'Électriques' },
+        ].map(({ v, label }) => (
+          <button key={v} onClick={() => { setListVehType(v); setListPage(1); }}
+            className={`text-xs px-3 py-1.5 rounded-lg border transition-colors ${listVehType === v ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:text-foreground hover:border-foreground/30'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {isLoading ? (
+        <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
+      ) : listings.length === 0 ? (
+        <div className="text-center py-16 bg-muted/20 rounded-2xl border border-dashed">
+          <Car className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
+          <p className="font-medium">Aucune annonce {listStatus !== 'all' ? `(${STATUS_LABEL[listStatus]})` : ''}</p>
+          <button onClick={onSell} className="mt-3 text-sm text-accent hover:underline">Déposer ma première annonce →</button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {listings.map((l: any) => {
+            const thumb = (() => { try { const imgs = JSON.parse(l.images || '[]'); return imgs[0] ? `/api/objects/${imgs[0]}` : null; } catch { return null; } })();
+            return (
+              <div key={l.id} className="flex items-center gap-4 bg-card border border-border rounded-xl p-3 hover:border-accent/40 transition-colors">
+                <div className="w-16 h-12 rounded-lg bg-muted flex-shrink-0 overflow-hidden">
+                  {thumb ? <img src={thumb} alt="" className="w-full h-full object-cover" /> : <Car className="w-5 h-5 text-muted-foreground m-auto mt-3" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-sm font-medium truncate">{l.title || `${l.make} ${l.model}`}</p>
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_BADGE[l.status] ?? 'bg-muted text-muted-foreground'}`}>
+                      {STATUS_LABEL[l.status] ?? l.status}
+                    </span>
+                    {l.isFeatured && l.featuredUntil && new Date(l.featuredUntil) > new Date() && (
+                      <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-amber-100 text-amber-700 flex items-center gap-1">
+                        ⚡ Boosté
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground flex items-center gap-2">
+                    {l.price?.toLocaleString('fr-FR')} FCFA · {l.views ?? 0} vues
+                    {l.status === 'live' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const newPriceStr = prompt(`Nouveau prix pour "${l.title || `${l.make} ${l.model}`}" (actuel : ${l.price?.toLocaleString('fr-FR')} FCFA) :`, String(l.price ?? ''));
+                          if (!newPriceStr) return;
+                          const newPrice = parseInt(newPriceStr.replace(/\s/g, ''), 10);
+                          if (isNaN(newPrice) || newPrice <= 0) { alert('Prix invalide'); return; }
+                          customFetch(`/api/listings/${l.id}`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ price: newPrice }),
+                            headers: { 'Content-Type': 'application/json' },
+                          }).then(() => {
+                            toast({ title: '✓ Prix mis à jour', description: `Nouveau prix : ${newPrice.toLocaleString('fr-FR')} FCFA` });
+                            refetch();
+                          }).catch(() => toast({ title: 'Erreur', variant: 'destructive' }));
+                        }}
+                        className="text-[10px] px-1.5 py-0.5 rounded border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                        title="Modifier le prix"
+                      >
+                        Modifier prix
+                      </button>
+                    )}
+                  </p>
+                  {(l.status === 'live' || l.status === 'expired') && l.expiresAt && (
+                    <p className={`text-xs mt-0.5 ${l.status === 'expired' ? 'text-amber-600' : 'text-muted-foreground'}`}>
+                      {l.status === 'expired' ? '⚠ Expirée le ' : 'Expire le '}
+                      {new Date(l.expiresAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </p>
+                  )}
+                  {l.status === 'rejected' && l.rejectionReason && (
+                    <p className="text-xs text-red-600 mt-0.5">↳ {l.rejectionReason}</p>
+                  )}
+                </div>
+                <div className="flex gap-1.5 shrink-0 flex-wrap justify-end">
+                  <button
+                    onClick={() => window.open(`/listings/${l.id}`, '_blank')}
+                    className="text-xs px-2.5 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors flex items-center gap-1"
+                    title="Voir l'annonce publique"
+                  >
+                    <Eye className="w-3 h-3" /> Aperçu
+                  </button>
+                  <button onClick={() => setLocation(`/sell/modifier/${l.id}`)}
+                    className="text-xs px-2.5 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors">
+                    Modifier
+                  </button>
+                  {l.status === 'live' && (
+                    <button onClick={() => setLocation(`/sell/boost/${l.id}`)}
+                      className="text-xs px-2.5 py-1.5 rounded-lg border border-accent text-accent hover:bg-accent/10 transition-colors">
+                      Booster
+                    </button>
+                  )}
+                  {l.status === 'live' && (
+                    <button
+                      disabled={actionId === l.id}
+                      onClick={async () => {
+                        if (!confirm('Marquer cet véhicule comme vendu ?')) return;
+                        setActionId(l.id);
+                        try {
+                          await markSold.mutateAsync({ listingId: l.id });
+                          toast({ title: 'Annonce marquée comme vendue ✓' });
+                          refetch();
+                        } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+                        setActionId(null);
+                      }}
+                      className="text-xs px-2.5 py-1.5 rounded-lg border border-border text-muted-foreground hover:border-muted-foreground transition-colors disabled:opacity-50"
+                    >
+                      {actionId === l.id ? <Loader2 className="w-3 h-3 animate-spin inline" /> : 'Vendu'}
+                    </button>
+                  )}
+                  {l.status === 'expired' && (
+                    <button
+                      disabled={actionId === l.id}
+                      onClick={async () => {
+                        if (!confirm('Prolonger cette annonce ? Elle sera remise en attente de validation.')) return;
+                        setActionId(l.id);
+                        try {
+                          await renewListing.mutateAsync({ listingId: l.id, data: {} });
+                          toast({ title: 'Annonce prolongée ✓', description: 'Elle est en attente de validation.' });
+                          refetch();
+                        } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+                        setActionId(null);
+                      }}
+                      className="text-xs px-2.5 py-1.5 rounded-lg border border-accent text-accent hover:bg-accent/10 transition-colors disabled:opacity-50"
+                    >
+                      {actionId === l.id ? <Loader2 className="w-3 h-3 animate-spin inline" /> : 'Prolonger'}
+                    </button>
+                  )}
+                  <button
+                    disabled={actionId === l.id}
+                    onClick={async () => {
+                      if (!confirm('Dupliquer cette annonce ? Elle sera créée en brouillon (en attente de validation).')) return;
+                      setActionId(l.id);
+                      try {
+                        const dup: any = await customFetch(`/api/listings/${l.id}/duplicate`, { method: 'POST' });
+                        toast({ title: 'Annonce dupliquée ✓', description: 'Elle est en attente de validation.' });
+                        refetch();
+                        setLocation(`/sell/modifier/${dup.id}`);
+                      } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+                      setActionId(null);
+                    }}
+                    className="text-xs px-2.5 py-1.5 rounded-lg border border-border text-muted-foreground hover:border-muted-foreground transition-colors disabled:opacity-50"
+                  >
+                    Dupliquer
+                  </button>
+                  {/* Delete listing — only for non-live/non-pending (sold, rejected, expired) */}
+                  {['sold', 'rejected', 'expired'].includes(l.status) && (
+                    <button
+                      disabled={actionId === l.id}
+                      onClick={async () => {
+                        if (!confirm('Supprimer définitivement cette annonce ? Cette action est irréversible.')) return;
+                        setActionId(l.id);
+                        try {
+                          await deleteListing.mutateAsync({ listingId: l.id });
+                          toast({ title: 'Annonce supprimée ✓' });
+                          refetch();
+                        } catch { toast({ title: 'Erreur lors de la suppression', variant: 'destructive' }); }
+                        setActionId(null);
+                      }}
+                      className="text-xs px-2.5 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+                    >
+                      {actionId === l.id ? <Loader2 className="w-3 h-3 animate-spin inline" /> : 'Supprimer'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Pagination */}
+      {pages > 1 && (
+        <div className="flex gap-2 items-center justify-center pt-2">
+          <button disabled={listPage <= 1} onClick={() => setListPage(p => p - 1)}
+            className="text-sm px-3 py-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-40 transition-colors">
+            ← Précédent
+          </button>
+          <span className="text-sm text-muted-foreground">{listPage}/{pages}</span>
+          <button disabled={listPage >= pages} onClick={() => setListPage(p => p + 1)}
+            className="text-sm px-3 py-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-40 transition-colors">
+            Suivant →
+          </button>
+        </div>
       )}
     </div>
   );
@@ -8089,6 +8807,7 @@ export default function DealerDashboardPage() {
   const { data: dealer, isLoading } = useGetMyDealer();
   const dealerId = (dealer as any)?.id as number | undefined;
   const { data: stats } = useGetDealerStats(dealerId!, { query: { enabled: !!dealerId } });
+  const { data: allListingsForStats } = useGetDealerListings(dealerId!, { limit: 100, page: 1 }, { query: { enabled: !!dealerId } });
   const { data: customPages } = useQuery<any[]>({
     queryKey: ['myDealerPages'],
     queryFn: () => customFetch('/api/dealers/my/pages'),
@@ -8113,9 +8832,12 @@ export default function DealerDashboardPage() {
       const current = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
       const newOpts = JSON.stringify({ ...current, pageBackground: color || undefined });
       await update.mutateAsync({ dealerId, data: { displayOptions: newOpts } });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
+
+  const [pendingBookingsCount, setPendingBookingsCount] = React.useState(0);
 
   if (isLoading) {
     return (
@@ -8182,7 +8904,7 @@ export default function DealerDashboardPage() {
         {/* ── Sidebar ── */}
         <aside className="hidden md:flex flex-col w-56 flex-shrink-0 bg-[#040e24] min-h-full">
           <nav className="flex flex-col gap-0.5 p-3 pt-6">
-            {visibleNav.map(({ id, label, icon: Icon }) => (
+            {visibleNav.map(({ id, label, icon: Icon, badge }) => (
               <button
                 key={id}
                 onClick={() => setSection(id)}
@@ -8193,7 +8915,12 @@ export default function DealerDashboardPage() {
                 }`}
               >
                 <Icon className="w-4 h-4 flex-shrink-0" />
-                {label}
+                <span className="flex-1">{label}</span>
+                {badge && pendingBookingsCount > 0 && (
+                  <span className="ml-auto flex-shrink-0 w-4 h-4 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
+                    {pendingBookingsCount > 9 ? '9+' : pendingBookingsCount}
+                  </span>
+                )}
               </button>
             ))}
           </nav>
@@ -8201,6 +8928,11 @@ export default function DealerDashboardPage() {
           {/* Bottom: vitrine link */}
           {d && (
             <div className="mt-auto p-3 pb-6">
+              <button type="button" onClick={() => setLocation('/messages')}
+                className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs text-white/40 hover:text-white/70 hover:bg-white/5 transition-colors w-full text-left focus:outline-none mb-0.5">
+                <MessageCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                Messages
+              </button>
               <a
                 href={`/dealers/${dealerId}/storefront`}
                 target="_blank"
@@ -8216,7 +8948,7 @@ export default function DealerDashboardPage() {
 
         {/* ── Mobile tab bar ── */}
         <div className="md:hidden flex overflow-x-auto bg-[#040e24] border-b border-white/10 flex-shrink-0 w-full">
-          {visibleNav.map(({ id, label, icon: Icon }) => (
+          {visibleNav.map(({ id, label, icon: Icon, badge }) => (
             <button
               key={id}
               onClick={() => setSection(id)}
@@ -8226,7 +8958,14 @@ export default function DealerDashboardPage() {
                   : 'text-white/45 border-transparent hover:text-white/70'
               }`}
             >
-              <Icon className="w-4 h-4" />
+              <div className="relative">
+                <Icon className="w-4 h-4" />
+                {badge && pendingBookingsCount > 0 && (
+                  <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-500 text-[8px] text-white font-bold flex items-center justify-center">
+                    {pendingBookingsCount > 9 ? '9' : pendingBookingsCount}
+                  </span>
+                )}
+              </div>
               {label}
             </button>
           ))}
@@ -8541,11 +9280,16 @@ export default function DealerDashboardPage() {
                         {/* Font + size row */}
                         <div className="flex items-center gap-2">
                           <div className="flex-1">
-                            <p className="text-[10px] text-muted-foreground mb-1">Police (Google Fonts)</p>
-                            <input type="text" value={ts.font || ''}
-                              placeholder="Ex: Roboto, Playfair Display"
-                              onChange={e => saveTs({ font: e.target.value })}
-                              className="w-full text-xs rounded-lg border border-border bg-background px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent" />
+                            <p className="text-[10px] text-muted-foreground mb-1">Police</p>
+                            <select value={ts.font || ''}
+                              onChange={e => { const v = e.target.value; if (v) loadGoogleFont(v); saveTs({ font: v || undefined }); }}
+                              style={{ fontFamily: ts.font ? `'${ts.font}', system-ui` : undefined }}
+                              className="w-full text-xs rounded-lg border border-border bg-background px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent">
+                              <option value="">Défaut</option>
+                              {HERO_FONTS.map(f => (
+                                <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>{f.label}</option>
+                              ))}
+                            </select>
                           </div>
                           <div className="w-20 flex-shrink-0">
                             <p className="text-[10px] text-muted-foreground mb-1">Taille (px)</p>
@@ -8567,12 +9311,141 @@ export default function DealerDashboardPage() {
                 </div>
               </div>
 
+              {/* ── Fond de la navigation ── */}
+              {(() => {
+                const cur = getLatestDispOpts();
+                const menuBg = (cur as any).menuBgColor || '';
+                const presets = [
+                  { label: 'Transparent', value: '' },
+                  { label: 'Blanc', value: '#ffffff' },
+                  { label: 'Noir', value: '#0f172a' },
+                  { label: 'Gris', value: '#f8fafc' },
+                  { label: 'Accent', value: 'accent' },
+                ];
+                return (
+                  <div>
+                    <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                      <Palette className="w-4 h-4 text-muted-foreground" />Fond de la navigation
+                    </h2>
+                    <p className="text-sm text-muted-foreground mb-3">Couleur de fond de la barre de navigation principale sur votre vitrine.</p>
+                    <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
+                      <div className="flex flex-wrap gap-2">
+                        {presets.map(p => (
+                          <button key={p.value} type="button"
+                            onClick={async () => {
+                              const c = getLatestDispOpts();
+                              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...c, menuBgColor: p.value }) }) });
+                              qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                            }}
+                            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${menuBg === p.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                            {p.value && p.value !== 'accent' && <span className="w-3.5 h-3.5 rounded-full border border-border/50 flex-shrink-0" style={{ background: p.value }} />}
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <label className="text-xs text-muted-foreground">Personnalisée</label>
+                        <input type="color" defaultValue={menuBg && menuBg !== 'accent' ? menuBg : '#ffffff'}
+                          onBlur={async (e) => {
+                            const c = getLatestDispOpts();
+                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...c, menuBgColor: e.target.value }) }) });
+                            qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                          }}
+                          className="w-9 h-8 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent focus:outline-none" />
+                        {menuBg && <button type="button" onClick={async () => { const c = getLatestDispOpts(); await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...c, menuBgColor: '' }) }) }); qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }); }} className="text-xs text-muted-foreground underline hover:text-foreground transition-colors">Réinitialiser</button>}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* ── Vidéo de présentation du hero ── */}
+              {(() => {
+                const heroVidUrl: string = (getLatestDispOpts() as any).heroVideoUrl || '';
+                return (
+                  <div>
+                    <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                      <Play className="w-4 h-4 text-muted-foreground" />Vidéo du hero
+                    </h2>
+                    <p className="text-sm text-muted-foreground mb-3">URL d'une vidéo YouTube qui se lit en arrière-plan du hero lorsqu'aucune photo de couverture n'est définie.</p>
+                    <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
+                      <div className="flex gap-3">
+                        <input type="url"
+                          defaultValue={heroVidUrl}
+                          key={heroVidUrl}
+                          placeholder="https://www.youtube.com/watch?v=…"
+                          onBlur={async (e) => {
+                            const cur = getLatestDispOpts();
+                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, heroVideoUrl: e.target.value.trim() }) }) });
+                            qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                          }}
+                          className="flex-1 h-9 rounded-lg border border-border bg-background text-sm px-3 focus:outline-none focus:ring-1 focus:ring-accent"
+                        />
+                        {heroVidUrl && (
+                          <button type="button" onClick={async () => {
+                            const cur = getLatestDispOpts();
+                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, heroVideoUrl: '' }) }) });
+                            qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                          }} className="text-xs text-muted-foreground hover:text-foreground underline px-2 transition-colors">Retirer</button>
+                        )}
+                      </div>
+                      {heroVidUrl && (
+                        <p className="text-xs text-muted-foreground">La vidéo se lira en sourdine, en boucle, sans commandes visibles.</p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
                   <Palette className="w-4 h-4 text-muted-foreground" />Bandeau supérieur
                 </h2>
                 <p className="text-sm text-muted-foreground mb-3">Bande colorée qui se superpose en haut de la photo de couverture. Choisissez la couleur et l'opacité.</p>
                 {dealerId && <BannerColorPicker dealerId={dealerId} displayOptions={d?.displayOptions} />}
+              </div>
+
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-muted-foreground" />Fond du hero sans photo
+                </h2>
+                <p className="text-sm text-muted-foreground mb-3">Couleur de fond affichée sur le hero lorsqu'aucune photo de couverture n'est ajoutée.</p>
+                {(() => {
+                  const heroBgColor: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).heroBgColor ?? '' : ''; } catch { return ''; } })();
+                  const HERO_BG_PRESETS = [
+                    { label: 'Défaut', value: '' },
+                    { label: 'Ardoise', value: '#334155' },
+                    { label: 'Noir', value: '#0f172a' },
+                    { label: 'Marine', value: '#1e3a5f' },
+                    { label: 'Vert foncé', value: '#14532d' },
+                    { label: 'Bordeaux', value: '#7f1d1d' },
+                    { label: 'Violet', value: '#4c1d95' },
+                  ];
+                  const saveHeroBg = async (val: string) => {
+                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, heroBgColor: val }) }) });
+                    qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                  };
+                  return (
+                    <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
+                      <div className="flex flex-wrap gap-2">
+                        {HERO_BG_PRESETS.map(p => (
+                          <button key={p.value} type="button" onClick={() => saveHeroBg(p.value)}
+                            className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${heroBgColor === p.value ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}
+                            style={p.value ? { borderLeftColor: p.value, borderLeftWidth: 3 } : undefined}>
+                            {p.label}
+                          </button>
+                        ))}
+                        <div className="flex items-center gap-2 ml-auto">
+                          <input type="color" value={heroBgColor || '#334155'}
+                            onChange={e => saveHeroBg(e.target.value)}
+                            className="w-8 h-8 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent" title="Couleur personnalisée" />
+                          <span className="text-xs text-muted-foreground">Personnalisée</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div>
@@ -8880,6 +9753,77 @@ export default function DealerDashboardPage() {
 
 
 
+              {/* ── Espacement des sections ── */}
+              {(() => {
+                const curSpacing = (getLatestDispOpts() as any).sectionSpacing ?? 40;
+                return (
+                  <div>
+                    <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                      <AlignLeft className="w-4 h-4 text-muted-foreground" />Espacement des sections
+                    </h2>
+                    <p className="text-sm text-muted-foreground mb-3">Espace vertical entre les blocs de contenu sur votre vitrine.</p>
+                    <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
+                      <div className="flex gap-2">
+                        {([['Compact', 24], ['Normal', 40], ['Aéré', 64], ['Large', 80]] as const).map(([label, val]) => (
+                          <button key={val} type="button"
+                            onClick={async () => {
+                              const cur = getLatestDispOpts();
+                              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, sectionSpacing: val }) }) });
+                              qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                            }}
+                            className={`flex-1 h-9 text-xs font-medium rounded-lg border transition-colors focus:outline-none ${(getLatestDispOpts() as any).sectionSpacing === val || (!((getLatestDispOpts() as any).sectionSpacing) && val === 40) ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* ── Rayon des coins (global card border-radius) ── */}
+              {(() => {
+                const curRadius = (getLatestDispOpts() as any).cardRadius ?? 16;
+                return (
+                  <div>
+                    <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                      <Settings2 className="w-4 h-4 text-muted-foreground" />Rayon des coins
+                    </h2>
+                    <p className="text-sm text-muted-foreground mb-3">Ajuste l'arrondi des cartes et des boutons sur votre vitrine.</p>
+                    <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
+                      <div className="flex items-center gap-4">
+                        <input type="range" min={0} max={32} step={2}
+                          defaultValue={curRadius}
+                          key={curRadius}
+                          onMouseUp={async (e) => {
+                            const val = parseInt((e.target as HTMLInputElement).value, 10);
+                            const cur = getLatestDispOpts();
+                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, cardRadius: val }) }) });
+                            qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                          }}
+                          className="flex-1 accent-accent cursor-pointer"
+                        />
+                        <span className="text-sm font-mono w-8 text-right text-muted-foreground">{(getLatestDispOpts() as any).cardRadius ?? 16}px</span>
+                      </div>
+                      <div className="flex gap-3">
+                        {[0, 8, 16, 24, 32].map(r => (
+                          <button key={r} type="button"
+                            onClick={async () => {
+                              const cur = getLatestDispOpts();
+                              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, cardRadius: r }) }) });
+                              qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                            }}
+                            className={`flex-1 h-8 border text-xs font-medium transition-colors focus:outline-none ${(getLatestDispOpts() as any).cardRadius === r ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}
+                            style={{ borderRadius: `${r}px` }}>
+                            {r}px
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
                   <Star className="w-4 h-4 text-muted-foreground" />Badge d'avis clients
@@ -9056,8 +10000,15 @@ export default function DealerDashboardPage() {
                         </button>
                       ))}
                       <span className="text-xs text-muted-foreground ml-1">
-                        {BG_OPTIONS.find(o => o.value === currentPageBg)?.label ?? 'Défaut'}
+                        {BG_OPTIONS.find(o => o.value === currentPageBg)?.label ?? (currentPageBg && !BG_OPTIONS.find(o => o.value === currentPageBg) ? 'Personnalisée' : 'Défaut')}
                       </span>
+                      <div className="flex items-center gap-1.5 ml-auto">
+                        <input type="color" value={currentPageBg || '#f7f6f4'}
+                          onChange={e => savePageBackground(e.target.value)}
+                          className="w-7 h-7 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent"
+                          title="Couleur personnalisée" />
+                        <span className="text-xs text-muted-foreground">Perso</span>
+                      </div>
                     </div>
                   );
                 })()}
@@ -9108,6 +10059,39 @@ export default function DealerDashboardPage() {
           {/* ── PROFIL ── */}
           {section === 'profil' && hasDealer && (
             <div className="space-y-6">
+              {/* Profile completeness bar */}
+              {(() => {
+                const checks = [
+                  { label: 'Nom',           done: !!d?.name },
+                  { label: 'Description',   done: !!d?.description },
+                  { label: 'Ville',         done: !!d?.city },
+                  { label: 'Téléphone',     done: !!d?.phone },
+                  { label: 'Logo',          done: !!d?.logoUrl },
+                  { label: 'Photo couv.',   done: !!(d?.coverPhotos || d?.coverUrl) },
+                  { label: 'Adresse',       done: !!d?.address },
+                  { label: 'Email',         done: !!d?.email },
+                  { label: 'Horaires',      done: !!d?.openingHours },
+                  { label: 'Licence',       done: !!d?.licenseNumber },
+                ];
+                const done = checks.filter(c => c.done).length;
+                const pct  = Math.round((done / checks.length) * 100);
+                const color = pct >= 80 ? 'bg-green-500' : pct >= 50 ? 'bg-amber-500' : 'bg-red-400';
+                const missing = checks.filter(c => !c.done).map(c => c.label);
+                return (
+                  <div className="bg-card border border-border rounded-2xl p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-semibold">Complétude du profil</p>
+                      <span className={`text-sm font-bold ${pct >= 80 ? 'text-green-600' : pct >= 50 ? 'text-amber-600' : 'text-red-500'}`}>{pct}%</span>
+                    </div>
+                    <div className="h-2 bg-muted rounded-full overflow-hidden">
+                      <div className={`h-full rounded-full transition-all ${color}`} style={{ width: `${pct}%` }} />
+                    </div>
+                    {missing.length > 0 && (
+                      <p className="text-xs text-muted-foreground">Manque : {missing.join(', ')}</p>
+                    )}
+                  </div>
+                );
+              })()}
               <div>
                 <h2 className="text-lg font-bold mb-1">Informations de la concession</h2>
                 <p className="text-sm text-muted-foreground">Cliquez sur un champ pour le modifier. Les acheteurs voient ces informations sur votre vitrine.</p>
@@ -9117,13 +10101,97 @@ export default function DealerDashboardPage() {
                   <EditableField label="Nom de la concession" value={d?.name} placeholder="Nom de votre concession" icon={Building2} onSave={v => save('name', v)} />
                 </div>
                 <div className="sm:col-span-2">
+                  <p className="text-xs text-muted-foreground font-medium mb-1.5 flex items-center gap-1.5"><Car className="w-3.5 h-3.5" />Type de concession</p>
+                  <div className="flex flex-wrap gap-2">
+                    {(['Concessionnaire officiel', 'Indépendant', 'Importateur', 'Négociant', 'Enchères', 'Location'] as const).map(type => (
+                      <button key={type} type="button"
+                        onClick={async () => {
+                          const cur = getLatestDispOpts();
+                          const next = (cur as any).dealerType === type ? '' : type;
+                          await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, dealerType: next }) }) });
+                          qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                        }}
+                        className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors focus:outline-none ${(getLatestDispOpts() as any).dealerType === type ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                        {type}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="sm:col-span-2">
                   <EditableField label="À propos de nous" value={d?.description} placeholder="Décrivez votre concession (spécialités, années d'expérience, services…)" multiline icon={FileText} onSave={v => save('description', v)} />
                 </div>
+                <EditableField label="Slogan / Phrase d'accroche" value={(d as any)?.tagline ?? ''} placeholder="Ex : Votre partenaire auto de confiance depuis 2010" icon={Star} onSave={v => save('tagline', v || null)} />
                 <EditableField label="Ville" value={d?.city} placeholder="Ex : Abidjan" icon={MapPin} onSave={v => save('city', v)} />
                 <EditableField label="Adresse" value={d?.address} placeholder="Ex : Rue des Jardins, Zone 4" icon={MapPin} onSave={v => save('address', v)} />
                 <EditableField label="Téléphone" value={d?.phone} placeholder="Ex : +225 07 00 00 00 00" icon={Phone} onSave={v => save('phone', v)} />
                 <EditableField label="Email" value={d?.email} placeholder="Ex : contact@maconcession.ci" icon={Mail} onSave={v => save('email', v)} />
                 <EditableField label="Numéro de licence" value={d?.licenseNumber} placeholder="Numéro de licence professionnelle" icon={FileText} onSave={v => save('licenseNumber', v)} />
+                <EditableField label="Année de création" value={(d as any)?.foundingYear ? String((d as any).foundingYear) : ''} placeholder="Ex : 2018" icon={Calendar} onSave={v => { const yr = parseInt(v, 10); (save as any)('foundingYear', isNaN(yr) ? null : yr); }} />
+                <EditableField label="WhatsApp (si différent du tél.)" value={(d as any)?.whatsappNumber ?? ''} placeholder="Ex : +225 07 00 00 00 00" icon={Phone} onSave={v => save('whatsappNumber', v || null)} />
+                <EditableField label="Site web" value={(d as any)?.websiteUrl ?? ''} placeholder="Ex : https://maconcession.ci" icon={ExternalLink} onSave={v => (save as any)('websiteUrl', v || null)} />
+                {/* Langues parlées */}
+                <div className="sm:col-span-2">
+                  <p className="text-xs text-muted-foreground font-medium mb-2 flex items-center gap-1.5"><Globe className="w-3.5 h-3.5" />Langues parlées</p>
+                  <div className="flex flex-wrap gap-2">
+                    {(['Français', 'Anglais', 'Arabe', 'Dioula', 'Baoulé', 'Éwé', 'Haoussa', 'Wolof', 'Portugais', 'Espagnol', 'Allemand', 'Chinois'] as const).map(lang => {
+                      const langs: string[] = JSON.parse((getLatestDispOpts() as any).languesParlees || '[]');
+                      const active = langs.includes(lang);
+                      return (
+                        <button key={lang} type="button"
+                          onClick={async () => {
+                            const cur = getLatestDispOpts();
+                            const prev: string[] = JSON.parse((cur as any).languesParlees || '[]');
+                            const next = active ? prev.filter(l => l !== lang) : [...prev, lang];
+                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, languesParlees: JSON.stringify(next) }) }) });
+                            qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                          }}
+                          className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors focus:outline-none ${active ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                          {lang}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                {/* Certifications / Accréditations */}
+                <div className="sm:col-span-2">
+                  <p className="text-xs text-muted-foreground font-medium mb-2 flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5" />Certifications & accréditations</p>
+                  <input
+                    type="text"
+                    defaultValue={(getLatestDispOpts() as any).certifications || ''}
+                    placeholder="Ex : Agrément DGSN, ISO 9001, Membre OICA…"
+                    onBlur={async (e) => {
+                      const cur = getLatestDispOpts();
+                      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, certifications: e.target.value.trim() }) }) });
+                      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                    }}
+                    className="w-full h-9 rounded-lg border border-border bg-background text-sm px-3 focus:outline-none focus:ring-1 focus:ring-accent"
+                  />
+                </div>
+                {/* Accepted payment methods */}
+                <div className="sm:col-span-2">
+                  <p className="text-xs text-muted-foreground font-medium mb-2 flex items-center gap-1.5"><CreditCard className="w-3.5 h-3.5" />Moyens de paiement acceptés</p>
+                  <div className="flex flex-wrap gap-2">
+                    {(['Espèces', 'Virement bancaire', 'CinetPay', 'Wave', 'Orange Money', 'MTN Mobile Money', 'Chèque', 'PayCard'] as const).map(method => {
+                      const current: string[] = (d as any)?.acceptedPayments ?? [];
+                      const active = current.includes(method);
+                      return (
+                        <button
+                          key={method}
+                          type="button"
+                          onClick={async () => {
+                            const next = active ? current.filter((m: string) => m !== method) : [...current, method];
+                            const updated = await update.mutateAsync({ dealerId: dealerId!, data: { acceptedPayments: next } as any });
+                            qc.setQueryData(['/api/dealers/my'], updated);
+                            qc.setQueryData([`/api/dealers/${dealerId}`], updated);
+                          }}
+                          className={`text-xs px-3 py-1.5 rounded-full border font-medium transition-colors ${active ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-muted-foreground hover:border-primary hover:text-primary'}`}
+                        >
+                          {method}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <LocationPicker
                   initialLat={(() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).mapLat ?? null : null; } catch { return null; } })()}
                   initialLng={(() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).mapLng ?? null : null; } catch { return null; } })()}
@@ -9162,6 +10230,133 @@ export default function DealerDashboardPage() {
                 />
               </div>
 
+              {/* Marques représentées */}
+              {(() => {
+                const cur = getLatestDispOpts();
+                const brands: string[] = Array.isArray(cur.representedBrands) ? cur.representedBrands : [];
+                const removeBrand = async (b: string) => {
+                  const next = brands.filter(x => x !== b);
+                  await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, representedBrands: next }) }) });
+                  qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                };
+                return (
+                  <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
+                    <div>
+                      <h3 className="text-sm font-semibold flex items-center gap-1.5 mb-0.5">
+                        <Car className="w-3.5 h-3.5 text-muted-foreground" />
+                        Marques représentées
+                      </h3>
+                      <p className="text-xs text-muted-foreground">Saisissez chaque marque que vous proposez et appuyez sur Entrée.</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {brands.map((b, i) => (
+                        <span key={i} className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-full border border-border bg-muted font-medium">
+                          {b}
+                          <button type="button" onClick={() => removeBrand(b)} className="ml-0.5 text-muted-foreground hover:text-foreground focus:outline-none">
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        id="brand-input-field"
+                        type="text"
+                        placeholder="Ex : Toyota, BMW, Mercedes…"
+                        className="flex-1 h-8 px-3 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                        onKeyDown={async (e) => {
+                          if (e.key === 'Enter' || e.key === ',') {
+                            e.preventDefault();
+                            const val = (e.target as HTMLInputElement).value.trim().replace(/,$/, '');
+                            if (!val || brands.includes(val)) return;
+                            const next = [...brands, val];
+                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...getLatestDispOpts(), representedBrands: next }) }) });
+                            (e.target as HTMLInputElement).value = '';
+                            qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                          }
+                        }}
+                      />
+                      <button type="button"
+                        onClick={async () => {
+                          const inp = document.getElementById('brand-input-field') as HTMLInputElement | null;
+                          if (!inp) return;
+                          const val = inp.value.trim();
+                          if (!val || brands.includes(val)) return;
+                          const next = [...brands, val];
+                          await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...getLatestDispOpts(), representedBrands: next }) }) });
+                          inp.value = '';
+                          qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                        }}
+                        className="px-3 h-8 rounded-lg bg-accent text-accent-foreground text-xs font-medium hover:bg-accent/90 transition-colors focus:outline-none">
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Notification preferences */}
+              <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
+                <div>
+                  <h3 className="text-sm font-semibold flex items-center gap-1.5 mb-0.5">
+                    <Newspaper className="w-3.5 h-3.5 text-muted-foreground" />
+                    Notifications
+                  </h3>
+                  <p className="text-xs text-muted-foreground">Choisissez quand vous souhaitez être notifié.</p>
+                </div>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-sm font-medium">Nouvelles annonces autour de moi</p>
+                      <p className="text-xs text-muted-foreground">Alertes lorsqu'un vendeur publie un véhicule dans votre zone de recherche.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const updated = await update.mutateAsync({ dealerId: dealerId!, data: { notifyNewListings: !(d as any)?.notifyNewListings } as any });
+                        qc.setQueryData(['/api/dealers/my'], updated);
+                        qc.setQueryData([`/api/dealers/${dealerId}`], updated);
+                      }}
+                      className={`relative w-11 h-6 rounded-full transition-colors flex-shrink-0 ${(d as any)?.notifyNewListings ? 'bg-primary' : 'bg-muted-foreground/30'}`}
+                    >
+                      <span className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-transform ${(d as any)?.notifyNewListings ? 'left-6' : 'left-1'}`} />
+                    </button>
+                  </div>
+                  {(d as any)?.notifyNewListings && (
+                    <div className="pl-0 flex items-center gap-3">
+                      <p className="text-xs text-muted-foreground flex-shrink-0">Rayon de recherche :</p>
+                      <div className="flex gap-1.5 flex-wrap">
+                        {([25, 50, 100, 200] as const).map(km => (
+                          <button
+                            key={km}
+                            type="button"
+                            onClick={async () => {
+                              const updated = await update.mutateAsync({ dealerId: dealerId!, data: { notifyRadiusKm: km } as any });
+                              qc.setQueryData(['/api/dealers/my'], updated);
+                              qc.setQueryData([`/api/dealers/${dealerId}`], updated);
+                            }}
+                            className={`text-xs px-2.5 py-1 rounded-full border font-medium transition-colors ${(d as any)?.notifyRadiusKm === km ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-muted-foreground hover:border-primary'}`}
+                          >
+                            {km} km
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const updated = await update.mutateAsync({ dealerId: dealerId!, data: { notifyRadiusKm: null } as any });
+                            qc.setQueryData(['/api/dealers/my'], updated);
+                            qc.setQueryData([`/api/dealers/${dealerId}`], updated);
+                          }}
+                          className={`text-xs px-2.5 py-1 rounded-full border font-medium transition-colors ${!(d as any)?.notifyRadiusKm ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-muted-foreground hover:border-primary'}`}
+                        >
+                          National
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
               <div>
                 <h2 className="text-lg font-bold mb-1">Affichage sur la vitrine</h2>
                 <p className="text-sm text-muted-foreground mb-3">Choisissez quelles informations sont visibles par les acheteurs sur votre page publique.</p>
@@ -9173,90 +10368,162 @@ export default function DealerDashboardPage() {
                   }} />
                 </div>
               </div>
+
+              {/* ── Staff management ── */}
+              {dealerId && <StaffManager dealerId={dealerId} />}
             </div>
           )}
 
           {/* ── STATS ── */}
-          {section === 'stats' && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-lg font-bold mb-1">Statistiques</h2>
-                <p className="text-sm text-muted-foreground">Performance de votre vitrine en temps réel.</p>
-              </div>
-              {stats ? (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  {[
-                    { label: 'Annonces actives', value: (stats as any).liveListings ?? 0, color: 'text-green-600', bg: 'bg-green-50', icon: CheckCircle },
-                    { label: 'En attente', value: (stats as any).pendingListings ?? 0, color: 'text-yellow-600', bg: 'bg-yellow-50', icon: Clock },
-                    { label: 'Total annonces', value: (stats as any).totalListings ?? 0, color: 'text-blue-600', bg: 'bg-blue-50', icon: BarChart2 },
-                    { label: 'Vues totales', value: (stats as any).totalViews ?? 0, color: 'text-purple-600', bg: 'bg-purple-50', icon: Eye },
-                  ].map(({ label, value, color, bg, icon: Icon }) => (
-                    <div key={label} className={`${bg} rounded-2xl p-5`}>
-                      <Icon className={`w-5 h-5 ${color} mb-3`} />
-                      <p className={`text-3xl font-bold ${color}`}>{value.toLocaleString('fr-FR')}</p>
-                      <p className="text-xs text-muted-foreground mt-1">{label}</p>
-                    </div>
-                  ))}
+          {section === 'stats' && (() => {
+            const allListings: any[] = (allListingsForStats as any)?.items ?? [];
+            const topByViews = [...allListings].sort((a, b) => (b.views ?? 0) - (a.views ?? 0)).slice(0, 8);
+            const maxViews = Math.max(1, ...topByViews.map(l => l.views ?? 0));
+            return (
+              <div className="space-y-6">
+                <div>
+                  <h2 className="text-lg font-bold mb-1">Statistiques</h2>
+                  <p className="text-sm text-muted-foreground">Performance de votre vitrine en temps réel.</p>
                 </div>
-              ) : (
-                <div className="text-sm text-muted-foreground">Chargement…</div>
-              )}
-            </div>
-          )}
+                {stats ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    {[
+                      { label: 'Annonces actives', value: (stats as any).liveListings ?? 0, color: 'text-green-600', bg: 'bg-green-50', icon: CheckCircle },
+                      { label: 'En attente', value: (stats as any).pendingListings ?? 0, color: 'text-yellow-600', bg: 'bg-yellow-50', icon: Clock },
+                      { label: 'Total annonces', value: (stats as any).totalListings ?? 0, color: 'text-blue-600', bg: 'bg-blue-50', icon: BarChart2 },
+                      { label: 'Vues totales annonces', value: (stats as any).totalViews ?? 0, color: 'text-purple-600', bg: 'bg-purple-50', icon: Eye },
+      { label: 'Vues de la vitrine', value: (stats as any).storefrontViews ?? 0, color: 'text-violet-600', bg: 'bg-violet-50', icon: Store },
+                      { label: 'Annonces vendues', value: (stats as any).soldListings ?? 0, color: 'text-orange-600', bg: 'bg-orange-50', icon: CheckCircle2 },
+                      { label: 'Messages reçus', value: (stats as any).totalConversations ?? 0, color: 'text-indigo-600', bg: 'bg-indigo-50', icon: MessageCircle },
+                      { label: 'Favoris ajoutés', value: (stats as any).totalSaved ?? 0, color: 'text-pink-600', bg: 'bg-pink-50', icon: Heart },
+                    ].map(({ label, value, color, bg, icon: Icon }) => (
+                      <div key={label} className={`${bg} rounded-2xl p-5`}>
+                        <Icon className={`w-5 h-5 ${color} mb-3`} />
+                        <p className={`text-3xl font-bold ${color}`}>{value.toLocaleString('fr-FR')}</p>
+                        <p className="text-xs text-muted-foreground mt-1">{label}</p>
+                      </div>
+                    ))}
+                    {/* Conversion rate — computed separately as it renders a string not a number */}
+                    {(() => {
+                      const views = (stats as any).totalViews ?? 0;
+                      const convs = (stats as any).totalConversations ?? 0;
+                      const rate  = views > 0 ? ((convs / views) * 100).toFixed(1) + '%' : '—';
+                      return (
+                        <div className="bg-teal-50 rounded-2xl p-5">
+                          <TrendingUp className="w-5 h-5 text-teal-600 mb-3" />
+                          <p className="text-3xl font-bold text-teal-600">{rate}</p>
+                          <p className="text-xs text-muted-foreground mt-1">Taux de conversion</p>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                ) : (
+                  <div className="text-sm text-muted-foreground">Chargement…</div>
+                )}
+
+                {/* Top listings by views bar chart */}
+                {topByViews.length > 0 && (
+                  <div className="bg-card border border-border rounded-2xl p-5">
+                    <h3 className="text-sm font-semibold mb-4 flex items-center gap-2">
+                      <Eye className="w-4 h-4 text-purple-500" />
+                      Top annonces par vues
+                    </h3>
+                    <div className="space-y-3">
+                      {topByViews.map((l, i) => {
+                        const pct = Math.round(((l.views ?? 0) / maxViews) * 100);
+                        return (
+                          <div key={l.id} className="flex items-center gap-3">
+                            <span className="text-xs text-muted-foreground w-4 text-right flex-shrink-0">{i + 1}</span>
+                            <div className="flex-grow min-w-0">
+                              <div className="flex items-center justify-between mb-1">
+                                <span className="text-xs font-medium truncate max-w-[200px]">{l.make} {l.model} {l.year}</span>
+                                <span className="text-xs text-muted-foreground ml-2 flex-shrink-0">{(l.views ?? 0).toLocaleString('fr-FR')} vues</span>
+                              </div>
+                              <div className="h-2 bg-muted rounded-full overflow-hidden">
+                                <div
+                                  className="h-full bg-purple-500 rounded-full transition-all"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Top marques breakdown */}
+                {allListings.length > 0 && (() => {
+                  const mkCounts: Record<string, number> = {};
+                  for (const l of allListings) if (l.make) mkCounts[l.make] = (mkCounts[l.make] || 0) + 1;
+                  const topMakes = Object.entries(mkCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
+                  const maxMk = Math.max(1, ...topMakes.map(([, c]) => c));
+                  if (!topMakes.length) return null;
+                  return (
+                    <div className="bg-card border border-border rounded-2xl p-5">
+                      <h3 className="text-sm font-semibold mb-4 flex items-center gap-2">
+                        <Car className="w-4 h-4 text-blue-500" />Top marques en stock
+                      </h3>
+                      <div className="space-y-2.5">
+                        {topMakes.map(([make, count]) => {
+                          const pct = Math.round((count / maxMk) * 100);
+                          return (
+                            <div key={make} className="flex items-center gap-3">
+                              <span className="text-xs font-medium w-20 truncate">{make}</span>
+                              <div className="flex-grow h-2 bg-muted rounded-full overflow-hidden">
+                                <div className="h-full bg-blue-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
+                              </div>
+                              <span className="text-xs text-muted-foreground w-6 text-right flex-shrink-0">{count}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Status distribution mini-chart */}
+                {stats && (
+                  <div className="bg-card border border-border rounded-2xl p-5">
+                    <h3 className="text-sm font-semibold mb-4 flex items-center gap-2">
+                      <BarChart2 className="w-4 h-4 text-blue-500" />
+                      Répartition par statut
+                    </h3>
+                    <div className="flex items-end gap-3 h-24">
+                      {[
+                        { label: 'Actives', value: (stats as any).liveListings ?? 0, color: 'bg-green-500' },
+                        { label: 'Attente', value: (stats as any).pendingListings ?? 0, color: 'bg-yellow-500' },
+                        { label: 'Vendues', value: (stats as any).soldListings ?? 0, color: 'bg-orange-500' },
+                        { label: 'Refusées', value: (stats as any).rejectedListings ?? 0, color: 'bg-red-500' },
+                      ].map(({ label, value, color }) => {
+                        const total = Math.max(1, (stats as any).totalListings ?? 1);
+                        const h = Math.max(4, Math.round((value / total) * 80));
+                        return (
+                          <div key={label} className="flex flex-col items-center gap-1 flex-1">
+                            <span className="text-xs font-bold">{value}</span>
+                            <div className="w-full flex items-end justify-center" style={{ height: 64 }}>
+                              <div className={`w-full rounded-t-md ${color} transition-all`} style={{ height: `${h}px` }} />
+                            </div>
+                            <span className="text-[10px] text-muted-foreground text-center leading-tight">{label}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* ── ANNONCES ── */}
-          {section === 'annonces' && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-lg font-bold mb-1">Annonces</h2>
-                <p className="text-sm text-muted-foreground">Gérez vos véhicules en vente et consultez les offres de la place de marché.</p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <button
-                  onClick={() => setLocation('/sell')}
-                  className="flex items-center gap-4 bg-accent/5 border border-accent/30 rounded-2xl px-5 py-4 hover:bg-accent/10 transition-colors text-left focus:outline-none"
-                >
-                  <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center flex-shrink-0">
-                    <Car className="w-5 h-5 text-accent" />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-sm">Déposer une annonce</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">Mettre un véhicule en vente</p>
-                  </div>
-                </button>
-                <button
-                  onClick={() => setLocation('/dealer/marketplace')}
-                  className="flex items-center gap-4 bg-muted/40 border border-border rounded-2xl px-5 py-4 hover:bg-muted/60 transition-colors text-left focus:outline-none"
-                >
-                  <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
-                    <Building2 className="w-5 h-5 text-muted-foreground" />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-sm">Place de marché</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">Véhicules diffusés aux concessionnaires</p>
-                  </div>
-                </button>
-                <a
-                  href={`/dealers/${dealerId}/storefront`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-4 bg-muted/40 border border-border rounded-2xl px-5 py-4 hover:bg-muted/60 transition-colors focus:outline-none"
-                >
-                  <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
-                    <ExternalLink className="w-5 h-5 text-muted-foreground" />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-sm">Voir ma vitrine publique</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">Ce que les acheteurs voient</p>
-                  </div>
-                </a>
-              </div>
-            </div>
+          {section === 'annonces' && dealerId && (
+            <DealerListingsManager dealerId={dealerId} onSell={() => setLocation('/sell')} onMarketplace={() => setLocation('/dealer/marketplace')} storefrontUrl={`/dealers/${dealerId}/storefront`} allExportListings={(allListingsForStats as any)?.items} />
           )}
 
           {/* ── RENDEZ-VOUS ── */}
           {section === 'rendez-vous' && (
-            <DealerRendezVous dealerId={dealerId!} sellerId={(dealer as any)?.userId} />
+            <DealerRendezVous dealerId={dealerId!} sellerId={(dealer as any)?.userId} onPendingCount={setPendingBookingsCount} />
           )}
 
           {/* ── DOMAINE PERSONNALISÉ ── */}
@@ -9349,6 +10616,132 @@ export default function DealerDashboardPage() {
             );
           })()}
 
+
+          {/* ── AVIS CLIENTS ── */}
+          {section === 'avis' && hasDealer && (() => {
+            const DealerAvisSection = () => {
+              const qcA = useQueryClient();
+              const { data: avisData, isLoading: avisLoading } = useQuery({
+                queryKey: ['dealerAvisDashboard', dealerId],
+                queryFn: () => customFetch<any>(`/api/dealers/${dealerId}/reviews`),
+                enabled: !!dealerId,
+              });
+              const [replyTexts, setReplyTexts] = React.useState<Record<number, string>>({});
+              const [replyActive, setReplyActive] = React.useState<number | null>(null);
+              const [replyLoading, setReplyLoading] = React.useState<number | null>(null);
+              const reviewsList: any[] = (avisData as any)?.items ?? [];
+              const invalidateAvis = () => {
+                qcA.invalidateQueries({ queryKey: ['dealerAvisDashboard', dealerId] });
+                qcA.invalidateQueries({ queryKey: ['dealerReviews', dealerId] });
+                qcA.invalidateQueries({ queryKey: ['adminDealerReviews', dealerId] });
+              };
+              const submitReply = async (reviewId: number) => {
+                const text = replyTexts[reviewId] ?? '';
+                if (!text.trim()) return;
+                setReplyLoading(reviewId);
+                try {
+                  await customFetch(`/api/dealers/${dealerId}/reviews/${reviewId}/reply`, {
+                    method: 'POST',
+                    body: JSON.stringify({ reply: text }),
+                  });
+                  invalidateAvis();
+                  setReplyActive(null);
+                  setReplyTexts(t => ({ ...t, [reviewId]: '' }));
+                  toast({ title: 'Réponse publiée ✓' });
+                } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+                setReplyLoading(null);
+              };
+              if (avisLoading) return <div className="flex items-center gap-2 text-muted-foreground text-sm"><Loader2 className="w-4 h-4 animate-spin" />Chargement des avis…</div>;
+              return (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm text-muted-foreground">{reviewsList.length} avis reçu{reviewsList.length !== 1 ? 's' : ''}</p>
+                    {reviewsList.length > 0 && (() => {
+                      const avg = reviewsList.reduce((s: number, r: any) => s + (r.rating ?? 0), 0) / reviewsList.length;
+                      return (
+                        <span className="flex items-center gap-1 text-sm font-semibold text-amber-500">
+                          <Star className="w-4 h-4 fill-amber-400" />{avg.toFixed(1)}
+                        </span>
+                      );
+                    })()}
+                  </div>
+                  {reviewsList.length === 0 && (
+                    <div className="bg-card border border-border rounded-2xl p-8 text-center text-muted-foreground text-sm">
+                      Aucun avis pour le moment.
+                    </div>
+                  )}
+                  {reviewsList.map((r: any) => (
+                    <div key={r.id} className="bg-card border border-border rounded-2xl p-5 space-y-3">
+                      <div className="flex items-start gap-3">
+                        <div className="w-9 h-9 rounded-full bg-accent/20 flex items-center justify-center text-accent font-semibold text-sm flex-shrink-0">
+                          {(r.userName ?? 'A')[0].toUpperCase()}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="text-sm font-semibold">{r.userName ?? 'Anonyme'}</p>
+                            <div className="flex items-center gap-0.5">
+                              {[1,2,3,4,5].map(i => (
+                                <Star key={i} className={`w-3.5 h-3.5 ${i <= r.rating ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/20'}`} />
+                              ))}
+                            </div>
+                            <span className="text-xs text-muted-foreground ml-auto">
+                              {new Date(r.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
+                            </span>
+                          </div>
+                          {r.comment && <p className="text-sm text-muted-foreground mt-1">{r.comment}</p>}
+                        </div>
+                      </div>
+                      {r.dealerReply && replyActive !== r.id && (
+                        <div className="ml-12 bg-muted/40 rounded-xl p-3 border border-border/60">
+                          <p className="text-xs font-semibold text-foreground mb-1">Votre réponse</p>
+                          <p className="text-sm text-muted-foreground">{r.dealerReply}</p>
+                          <button onClick={() => { setReplyActive(r.id); setReplyTexts(t => ({ ...t, [r.id]: r.dealerReply })); }}
+                            className="text-xs text-accent hover:underline mt-1 focus:outline-none">Modifier</button>
+                        </div>
+                      )}
+                      {replyActive === r.id ? (
+                        <div className="ml-12 space-y-2">
+                          <textarea
+                            value={replyTexts[r.id] ?? ''}
+                            onChange={e => setReplyTexts(t => ({ ...t, [r.id]: e.target.value }))}
+                            placeholder="Rédigez votre réponse publique…"
+                            rows={3}
+                            className="w-full text-sm border border-border rounded-xl px-3 py-2 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent"
+                          />
+                          <div className="flex gap-2">
+                            <button onClick={() => submitReply(r.id)} disabled={!replyTexts[r.id]?.trim() || replyLoading === r.id}
+                              className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                              {replyLoading === r.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}Publier
+                            </button>
+                            <button onClick={() => setReplyActive(null)}
+                              className="px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted rounded-lg transition-colors focus:outline-none">Annuler</button>
+                          </div>
+                        </div>
+                      ) : (
+                        !r.dealerReply && (
+                          <div className="ml-12">
+                            <button onClick={() => { setReplyActive(r.id); setReplyTexts(t => ({ ...t, [r.id]: '' })); }}
+                              className="text-xs text-accent hover:underline focus:outline-none">+ Répondre à cet avis</button>
+                          </div>
+                        )
+                      )}
+                    </div>
+                  ))}
+                </div>
+              );
+            };
+            return (
+              <div className="space-y-6">
+                <div>
+                  <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                    <Star className="w-4 h-4 text-amber-400" />Avis clients
+                  </h2>
+                  <p className="text-sm text-muted-foreground">Consultez les avis laissés par vos acheteurs et répondez publiquement.</p>
+                </div>
+                <DealerAvisSection />
+              </div>
+            );
+          })()}
 
           {section === 'admin' && isAdmin && (
             <div className="space-y-6">

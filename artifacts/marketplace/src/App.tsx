@@ -33,6 +33,7 @@ import DealerListingDetailPage from '@/pages/DealerListingDetailPage';
 import MessagesPage from '@/pages/MessagesPage';
 import AdminPage from '@/pages/AdminPage';
 import InspectorPortalPage from '@/pages/InspectorPortalPage';
+import UserProfilePage from '@/pages/UserProfilePage';
 import NotFound from '@/pages/not-found';
 
 const queryClient = new QueryClient({
@@ -68,6 +69,7 @@ function MarketplaceRouter() {
       <Route path="/sell/concessionnaire" component={() => <ProtectedRoute><SellToDealerPage /></ProtectedRoute>} />
       <Route path="/sell/modifier/:id" component={() => <ProtectedRoute><EditListingPage /></ProtectedRoute>} />
       <Route path="/sell/boost/:id" component={() => <ProtectedRoute><BoostPage /></ProtectedRoute>} />
+      <Route path="/profile/:userId" component={UserProfilePage} />
       <Route path="/admin" component={() => <ProtectedRoute requireAdmin><AdminPage /></ProtectedRoute>} />
       <Route path="/inspector" component={() => <ProtectedRoute requireAdmin><InspectorPortalPage /></ProtectedRoute>} />
       <Route component={NotFound} />
