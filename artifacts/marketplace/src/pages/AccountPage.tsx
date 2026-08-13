@@ -27,10 +27,10 @@ import {
   Zap, Star, TrendingUp, Tag, Pencil, Info, Loader2, ImagePlus, X, AlertCircle, GripVertical, Camera,
   ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare, FileText, Shield, ShieldCheck, ScanFace, CreditCard, Upload,
   Newspaper, BookOpen, LayoutDashboard, Bell, MessageCircle, Share2, PhoneCall, FolderPlus, Folder, FolderOpen, ArrowUp,
-  Gift, Copy, Users, Pause, CheckSquare, Square,
+  Gift, Copy, Users, Pause, CheckSquare, Square, Check,
 } from 'lucide-react';
 
-type Tab = 'tableau-de-bord' | 'annonces' | 'encheres' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages';
+type Tab = 'tableau-de-bord' | 'annonces' | 'encheres' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages' | 'avis';
 
 // ── MesPaiements ─────────────────────────────────────────────────────────────
 function MesPaiements() {
@@ -4854,7 +4854,133 @@ function SellerOverview({ onTabChange }: { onTabChange: (tab: Tab) => void }) {
   );
 }
 
-const VALID_TABS = ['tableau-de-bord','annonces','encheres','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages'];
+const VALID_TABS = ['tableau-de-bord','annonces','encheres','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages','avis'];
+
+// ── Avis clients tab (dealer reviews) ────────────────────────────────────────
+function AvisClientsTab() {
+  const { data: myDealer } = useGetMyDealer();
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const dealerId = (myDealer as any)?.id as number | undefined;
+  const { data: avisData, isLoading } = useQuery({
+    queryKey: ['accountAvis', dealerId],
+    queryFn: () => customFetch<any>(`/api/dealers/${dealerId}/reviews`),
+    enabled: !!dealerId,
+  });
+  const [replyTexts, setReplyTexts] = React.useState<Record<number, string>>({});
+  const [replyActive, setReplyActive] = React.useState<number | null>(null);
+  const [replyLoading, setReplyLoading] = React.useState<number | null>(null);
+  const reviewsList: any[] = (avisData as any)?.items ?? [];
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['accountAvis', dealerId] });
+    qc.invalidateQueries({ queryKey: ['dealerReviews', dealerId] });
+  };
+  const submitReply = async (reviewId: number) => {
+    const text = replyTexts[reviewId] ?? '';
+    if (!text.trim()) return;
+    setReplyLoading(reviewId);
+    try {
+      await customFetch(`/api/dealers/${dealerId}/reviews/${reviewId}/reply`, {
+        method: 'POST',
+        body: JSON.stringify({ reply: text }),
+      });
+      invalidate();
+      setReplyActive(null);
+      setReplyTexts(t => ({ ...t, [reviewId]: '' }));
+      toast({ title: 'Réponse publiée ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setReplyLoading(null);
+  };
+
+  if (!myDealer) return <div className="text-sm text-muted-foreground">Aucune concession associée à ce compte.</div>;
+  if (isLoading) return <div className="flex items-center gap-2 text-muted-foreground text-sm"><Loader2 className="w-4 h-4 animate-spin" />Chargement des avis…</div>;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+          <Star className="w-4 h-4 text-amber-400" />Avis clients
+        </h2>
+        <p className="text-sm text-muted-foreground">Consultez les avis laissés par vos acheteurs et répondez publiquement.</p>
+      </div>
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">{reviewsList.length} avis reçu{reviewsList.length !== 1 ? 's' : ''}</p>
+          {reviewsList.length > 0 && (() => {
+            const avg = reviewsList.reduce((s: number, r: any) => s + (r.rating ?? 0), 0) / reviewsList.length;
+            return (
+              <span className="flex items-center gap-1 text-sm font-semibold text-amber-500">
+                <Star className="w-4 h-4 fill-amber-400" />{avg.toFixed(1)}
+              </span>
+            );
+          })()}
+        </div>
+        {reviewsList.length === 0 && (
+          <div className="bg-card border border-border rounded-2xl p-8 text-center text-muted-foreground text-sm">
+            Aucun avis pour le moment.
+          </div>
+        )}
+        {reviewsList.map((r: any) => (
+          <div key={r.id} className="bg-card border border-border rounded-2xl p-5 space-y-3">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-full bg-accent/20 flex items-center justify-center text-accent font-semibold text-sm flex-shrink-0">
+                {(r.userName ?? 'A')[0].toUpperCase()}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="text-sm font-semibold">{r.userName ?? 'Anonyme'}</p>
+                  <div className="flex items-center gap-0.5">
+                    {[1,2,3,4,5].map(i => (
+                      <Star key={i} className={`w-3.5 h-3.5 ${i <= r.rating ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/20'}`} />
+                    ))}
+                  </div>
+                  <span className="text-xs text-muted-foreground ml-auto">
+                    {new Date(r.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
+                  </span>
+                </div>
+                {r.comment && <p className="text-sm text-muted-foreground mt-1">{r.comment}</p>}
+              </div>
+            </div>
+            {r.dealerReply && replyActive !== r.id && (
+              <div className="ml-12 bg-muted/40 rounded-xl p-3 border border-border/60">
+                <p className="text-xs font-semibold text-foreground mb-1">Votre réponse</p>
+                <p className="text-sm text-muted-foreground">{r.dealerReply}</p>
+                <button onClick={() => { setReplyActive(r.id); setReplyTexts(t => ({ ...t, [r.id]: r.dealerReply })); }}
+                  className="text-xs text-accent hover:underline mt-1 focus:outline-none">Modifier</button>
+              </div>
+            )}
+            {replyActive === r.id ? (
+              <div className="ml-12 space-y-2">
+                <textarea
+                  value={replyTexts[r.id] ?? ''}
+                  onChange={e => setReplyTexts(t => ({ ...t, [r.id]: e.target.value }))}
+                  placeholder="Rédigez votre réponse publique…"
+                  rows={3}
+                  className="w-full text-sm border border-border rounded-xl px-3 py-2 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent"
+                />
+                <div className="flex gap-2">
+                  <button onClick={() => submitReply(r.id)} disabled={!replyTexts[r.id]?.trim() || replyLoading === r.id}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                    {replyLoading === r.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}Publier
+                  </button>
+                  <button onClick={() => setReplyActive(null)}
+                    className="px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted rounded-lg transition-colors focus:outline-none">Annuler</button>
+                </div>
+              </div>
+            ) : (
+              !r.dealerReply && (
+                <div className="ml-12">
+                  <button onClick={() => { setReplyActive(r.id); setReplyTexts(t => ({ ...t, [r.id]: '' })); }}
+                    className="text-xs text-accent hover:underline focus:outline-none">+ Répondre à cet avis</button>
+                </div>
+              )
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 // ── Main AccountPage component ───────────────────────────────────────────────
 export default function AccountPage() {
@@ -4905,6 +5031,7 @@ export default function AccountPage() {
     .flatMap(g => g.offers)
     .filter((o: any) => o.status === 'pending').length;
 
+  const { data: myDealer } = useGetMyDealer();
   const { data: convData } = useGetConversations({} as any);
   const allConversations: any[] = (convData as any) ?? [];
   const totalUnread = allConversations.filter((c: any) => c.unreadCount > 0).length;
@@ -4922,6 +5049,7 @@ export default function AccountPage() {
     { key: 'conciergerie',  label: 'Conciergerie',            icon: Shield },
     { key: 'alertes',       label: 'Mes alertes',             icon: Bell },
     { key: 'notifications', label: 'Notifications',            icon: Bell },
+    ...(myDealer ? [{ key: 'avis' as Tab, label: 'Avis clients', icon: Star }] : []),
   ];
 
   return (
@@ -5006,6 +5134,7 @@ export default function AccountPage() {
           {activeTab === 'conciergerie'  && <MesConciergerie />}
           {activeTab === 'alertes'       && <MesAlertes />}
           {activeTab === 'notifications' && <MesNotifications />}
+          {activeTab === 'avis'          && <AvisClientsTab />}
         </div>
       </div>
     </div>
