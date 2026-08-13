@@ -1,8 +1,8 @@
 /**
  * AuctionDetailPage — shows a single auction with countdown, current bid,
- * bid history, and the "place bid" form.
+ * bid history, watch/follow button, and winner next-steps panel.
  *
- * Route: /encheres/:id  (public — bid requires auth)
+ * Route: /encheres/:id  (public — bid/watch require auth)
  */
 import React, { useState, useEffect } from 'react';
 import { useParams, useLocation } from 'wouter';
@@ -15,6 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import {
   Loader2, ChevronLeft, Gavel, Clock, Users, TrendingUp,
   AlertCircle, CheckCircle2, MapPin, Fuel, Gauge, ChevronRight,
+  Bell, BellOff, MessageCircle, Trophy,
 } from 'lucide-react';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -70,15 +71,15 @@ function useCountdown(endTime: string | undefined) {
       hours:   Math.floor((diff % 86_400_000) / 3_600_000),
       minutes: Math.floor((diff % 3_600_000) / 60_000),
       seconds: Math.floor((diff % 60_000) / 1_000),
-      ended:   false,
+      ended: false,
     };
   };
-  const [remaining, setRemaining] = useState(compute);
+  const [r, setR] = useState(compute);
   useEffect(() => {
-    const id = setInterval(() => setRemaining(compute), 1_000);
+    const id = setInterval(() => setR(compute), 1_000);
     return () => clearInterval(id);
   }, [endTime]);
-  return remaining;
+  return r;
 }
 
 function CountdownDisplay({ endTime, status }: { endTime?: string; status: string }) {
@@ -119,9 +120,7 @@ function formatXOF(n: number) {
 }
 
 function formatDate(s: string) {
-  return new Date(s).toLocaleString('fr-CI', {
-    dateStyle: 'medium', timeStyle: 'short',
-  });
+  return new Date(s).toLocaleString('fr-CI', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 export default function AuctionDetailPage() {
@@ -133,13 +132,44 @@ export default function AuctionDetailPage() {
 
   const [photoIndex, setPhotoIndex] = useState(0);
   const [bidAmount, setBidAmount] = useState('');
+  const [contactingBuyer, setContactingBuyer] = useState(false);
 
+  // ── Auction data ───────────────────────────────────────────────────────────
   const { data: auction, isLoading, error } = useQuery<AuctionDetail>({
     queryKey: ['auction', id],
     queryFn: () => customFetch(`/api/auctions/${id}`),
-    refetchInterval: 30_000,  // refresh every 30 s
+    refetchInterval: 15_000,
   });
 
+  // ── Watch status ───────────────────────────────────────────────────────────
+  const { data: watchData, refetch: refetchWatch } = useQuery<{ watching: boolean }>({
+    queryKey: ['auction-watch', id],
+    queryFn: () => customFetch(`/api/auctions/${id}/watch`),
+    enabled: !!user && !!id,
+    retry: false,
+  });
+  const isWatching = watchData?.watching ?? false;
+
+  const toggleWatch = useMutation({
+    mutationFn: () =>
+      customFetch<{ watching: boolean }>(`/api/auctions/${id}/watch`, {
+        method: isWatching ? 'DELETE' : 'POST',
+      }),
+    onSuccess: (data) => {
+      qc.setQueryData(['auction-watch', id], data);
+      toast({
+        title: data.watching ? '🔔 Enchère suivie' : '🔕 Enchère retirée',
+        description: data.watching
+          ? 'Vous serez notifié en cas de nouvelle offre.'
+          : 'Vous ne recevrez plus de notifications pour cette enchère.',
+      });
+    },
+    onError: () => {
+      if (!user) navigate('/login');
+    },
+  });
+
+  // ── Place bid ──────────────────────────────────────────────────────────────
   const placeBid = useMutation({
     mutationFn: (amount: number) =>
       customFetch<any>(`/api/auctions/${id}/bids`, {
@@ -150,14 +180,36 @@ export default function AuctionDetailPage() {
       toast({ title: '✅ Offre placée !', description: `Votre offre de ${formatXOF(Number(bidAmount))} est enregistrée.` });
       setBidAmount(String(data.minNextBid));
       qc.invalidateQueries({ queryKey: ['auction', id] });
+      // Auto-follow after bidding
+      if (!isWatching) toggleWatch.mutate();
     },
     onError: (e: any) => {
       toast({ title: 'Erreur', description: e?.data?.error ?? e?.message ?? 'Erreur inattendue', variant: 'destructive' });
     },
   });
 
+  // ── Contact seller (winner flow) ───────────────────────────────────────────
+  const handleContactSeller = async () => {
+    if (!auction) return;
+    setContactingBuyer(true);
+    try {
+      const conv = await customFetch<{ id: number }>('/api/conversations', {
+        method: 'POST',
+        body: JSON.stringify({
+          listingId: auction.listingId,
+          message: `Bonjour, j'ai remporté votre enchère pour « ${auction.listing.title} » avec une offre de ${formatXOF(auction.currentBidAmount ?? 0)}. Pouvons-nous finaliser la transaction ?`,
+        }),
+      });
+      navigate(`/messages/${conv.id}`);
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible de démarrer la conversation.', variant: 'destructive' });
+    } finally {
+      setContactingBuyer(false);
+    }
+  };
+
   const handleBid = () => {
-    if (!user) { toast({ title: 'Connexion requise', description: 'Connectez-vous pour enchérir.', variant: 'destructive' }); return; }
+    if (!user) { toast({ title: 'Connexion requise', description: 'Connectez-vous pour enchérir.', variant: 'destructive' }); navigate('/login'); return; }
     const amount = Number(bidAmount);
     if (!bidAmount || isNaN(amount) || amount < 1) {
       toast({ title: 'Montant invalide', variant: 'destructive' }); return;
@@ -182,23 +234,66 @@ export default function AuctionDetailPage() {
   const l = auction.listing;
   const images = l.images ?? [];
   const currentBid = auction.currentBidAmount ?? auction.startPrice;
-  const isActive = auction.status === 'active';
-  const isEnded  = auction.status === 'ended';
-  const isSeller = user?.id === l.userId;
+  const isActive   = auction.status === 'active';
+  const isEnded    = auction.status === 'ended';
+  const isScheduled = auction.status === 'scheduled';
+  const isSeller   = user?.id === l.userId;
+  const isWinner   = isEnded && auction.winnerUserId === user?.id;
   const minNextBid = (auction.currentBidAmount ?? auction.startPrice - 1) + 1;
 
   return (
     <div className="min-h-screen bg-background">
       {/* Back nav */}
       <div className="border-b bg-white sticky top-0 z-10">
-        <div className="max-w-5xl mx-auto px-4 h-14 flex items-center gap-3">
-          <button onClick={() => navigate('/encheres')} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-          <Gavel className="w-5 h-5 text-amber-500" />
-          <span className="font-semibold text-sm truncate">{l.title}</span>
+        <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <button onClick={() => navigate('/encheres')} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <Gavel className="w-5 h-5 text-amber-500 flex-shrink-0" />
+            <span className="font-semibold text-sm truncate max-w-[200px] sm:max-w-none">{l.title}</span>
+          </div>
+
+          {/* Watch button — top nav (desktop) */}
+          {!isSeller && !isEnded && user && (
+            <button
+              onClick={() => toggleWatch.mutate()}
+              disabled={toggleWatch.isPending}
+              className={`hidden sm:flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-lg border transition-colors ${
+                isWatching
+                  ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
+                  : 'border-border text-muted-foreground hover:border-amber-300 hover:text-amber-700'
+              }`}
+            >
+              {isWatching ? <BellOff className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+              {isWatching ? 'Ne plus suivre' : 'Suivre'}
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Winner banner */}
+      {isWinner && (
+        <div className="bg-gradient-to-r from-amber-500 to-amber-600 text-white">
+          <div className="max-w-5xl mx-auto px-4 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <Trophy className="w-6 h-6 flex-shrink-0" />
+              <div>
+                <p className="font-bold">🏆 Vous avez remporté cette enchère !</p>
+                <p className="text-amber-100 text-sm">Prix final : {formatXOF(auction.currentBidAmount ?? 0)} — Contactez le vendeur pour finaliser la transaction.</p>
+              </div>
+            </div>
+            <Button
+              onClick={handleContactSeller}
+              disabled={contactingBuyer}
+              className="bg-white text-amber-700 hover:bg-amber-50 font-semibold flex-shrink-0 gap-2"
+            >
+              {contactingBuyer ? <Loader2 className="w-4 h-4 animate-spin" /> : <MessageCircle className="w-4 h-4" />}
+              Contacter le vendeur
+            </Button>
+          </div>
+        </div>
+      )}
 
       <div className="max-w-5xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-5 gap-6">
         {/* ── Left: photos + details ────────────────────────────── */}
@@ -206,11 +301,7 @@ export default function AuctionDetailPage() {
           {/* Photo carousel */}
           <div className="relative rounded-2xl overflow-hidden bg-gray-100 aspect-[4/3]">
             {images.length > 0 ? (
-              <img
-                src={images[photoIndex]}
-                alt={l.title}
-                className="w-full h-full object-cover"
-              />
+              <img src={images[photoIndex]} alt={l.title} className="w-full h-full object-cover" />
             ) : (
               <div className="w-full h-full flex items-center justify-center">
                 <Gavel className="w-12 h-12 text-gray-300" />
@@ -232,18 +323,11 @@ export default function AuctionDetailPage() {
                 </button>
                 <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
                   {images.map((_, i) => (
-                    <button
-                      key={i}
-                      onClick={() => setPhotoIndex(i)}
-                      className={`w-1.5 h-1.5 rounded-full transition-colors ${i === photoIndex ? 'bg-white' : 'bg-white/40'}`}
-                    />
+                    <button key={i} onClick={() => setPhotoIndex(i)}
+                      className={`w-1.5 h-1.5 rounded-full transition-colors ${i === photoIndex ? 'bg-white' : 'bg-white/40'}`} />
                   ))}
                 </div>
               </>
-            )}
-            {/* Thumbnail strip */}
-            {images.length > 1 && (
-              <div className="absolute bottom-0 left-0 right-0 flex gap-1 overflow-x-auto p-2 pointer-events-none" />
             )}
           </div>
 
@@ -251,13 +335,8 @@ export default function AuctionDetailPage() {
           {images.length > 1 && (
             <div className="flex gap-2 overflow-x-auto pb-1">
               {images.map((src, i) => (
-                <button
-                  key={i}
-                  onClick={() => setPhotoIndex(i)}
-                  className={`flex-shrink-0 w-16 h-12 rounded-lg overflow-hidden border-2 transition-colors ${
-                    i === photoIndex ? 'border-amber-500' : 'border-transparent'
-                  }`}
-                >
+                <button key={i} onClick={() => setPhotoIndex(i)}
+                  className={`flex-shrink-0 w-16 h-12 rounded-lg overflow-hidden border-2 transition-colors ${i === photoIndex ? 'border-amber-500' : 'border-transparent'}`}>
                   <img src={src} alt="" className="w-full h-full object-cover" />
                 </button>
               ))}
@@ -279,13 +358,9 @@ export default function AuctionDetailPage() {
               )}
               {l.color && <span>· {l.color}</span>}
               {l.transmission && <span>· {l.transmission === 'automatic' ? 'Automatique' : 'Manuelle'}</span>}
-              <span className="px-2 py-0.5 rounded-full bg-gray-100 text-xs">
-                {l.condition === 'new' ? 'Neuf' : 'Occasion'}
-              </span>
+              <span className="px-2 py-0.5 rounded-full bg-gray-100 text-xs">{l.condition === 'new' ? 'Neuf' : 'Occasion'}</span>
             </div>
-            {l.description && (
-              <p className="text-sm text-muted-foreground leading-relaxed">{l.description}</p>
-            )}
+            {l.description && <p className="text-sm text-muted-foreground leading-relaxed">{l.description}</p>}
           </div>
 
           {/* Bid history */}
@@ -306,7 +381,7 @@ export default function AuctionDetailPage() {
                       </div>
                       <span className="text-muted-foreground">
                         {bid.bidderName ?? 'Enchérisseur anonyme'}
-                        {user?.id === bid.bidderId && <span className="ml-1 text-amber-600">(vous)</span>}
+                        {user?.id === bid.bidderId && <span className="ml-1 text-amber-600 font-medium">(vous)</span>}
                       </span>
                     </div>
                     <div className="text-right">
@@ -327,11 +402,11 @@ export default function AuctionDetailPage() {
             <div className="rounded-2xl border border-border p-4 space-y-4">
               <div className="flex items-center justify-between">
                 <span className={`text-xs font-semibold uppercase tracking-widest px-2 py-0.5 rounded-full ${
-                  isActive ? 'bg-green-100 text-green-700' :
-                  isEnded  ? 'bg-gray-100 text-gray-600' :
-                  'bg-amber-100 text-amber-700'
+                  isActive    ? 'bg-green-100 text-green-700' :
+                  isEnded     ? 'bg-gray-100 text-gray-600' :
+                  isScheduled ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-600'
                 }`}>
-                  {isActive ? '🟢 En cours' : isEnded ? '✅ Terminée' : '⏳ Programmée'}
+                  {isActive ? '🟢 En cours' : isEnded ? '✅ Terminée' : isScheduled ? '⏳ Bientôt' : 'Annulée'}
                 </span>
                 <div className="flex items-center gap-1 text-muted-foreground text-xs">
                   <Users className="w-3.5 h-3.5" /> {auction.bidCount} offre{auction.bidCount !== 1 ? 's' : ''}
@@ -399,17 +474,38 @@ export default function AuctionDetailPage() {
                 </p>
               )}
 
-              {isEnded && auction.winnerUserId && (
-                <div className="rounded-xl bg-green-50 border border-green-200 p-3 text-sm text-green-800">
-                  <span className="font-semibold">🏆 Enchère remportée</span>
-                  {' '}au prix de <strong>{formatXOF(auction.currentBidAmount ?? 0)}</strong>.
+              {/* Ended — no winner */}
+              {isEnded && !auction.winnerUserId && !isWinner && (
+                <div className="rounded-xl bg-gray-50 border border-border p-3 text-sm text-muted-foreground">
+                  Aucun enchérisseur n'a atteint le prix de réserve. Le vendeur peut remettre le véhicule en vente.
                 </div>
               )}
 
-              {isEnded && !auction.winnerUserId && (
+              {/* Ended — someone else won */}
+              {isEnded && auction.winnerUserId && !isWinner && !isSeller && (
                 <div className="rounded-xl bg-gray-50 border border-border p-3 text-sm text-muted-foreground">
-                  Aucun enchérisseur n'a atteint le prix de réserve.
+                  Enchère remportée à {formatXOF(auction.currentBidAmount ?? 0)}.
                 </div>
+              )}
+
+              {/* Watch button — mobile / non-bidding */}
+              {!isSeller && !isEnded && (
+                <button
+                  onClick={() => {
+                    if (!user) { navigate('/login'); return; }
+                    toggleWatch.mutate();
+                  }}
+                  disabled={toggleWatch.isPending}
+                  className={`w-full flex items-center justify-center gap-2 text-sm font-medium py-2 rounded-xl border transition-colors ${
+                    isWatching
+                      ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
+                      : 'border-border text-muted-foreground hover:border-amber-300 hover:text-amber-700'
+                  }`}
+                >
+                  {toggleWatch.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> :
+                   isWatching ? <BellOff className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+                  {isWatching ? 'Ne plus suivre cette enchère' : 'Suivre cette enchère'}
+                </button>
               )}
             </div>
 

@@ -6,6 +6,9 @@
  * - GET  /auctions              — browse live/scheduled auctions (public)
  * - GET  /auctions/:id          — single auction with bid history (public)
  * - POST /auctions/:id/bids     — authenticated buyer places a bid
+ * - GET  /auctions/:id/watch    — check if authenticated user is watching (auth)
+ * - POST /auctions/:id/watch    — follow an auction (auth)
+ * - DELETE /auctions/:id/watch  — unfollow an auction (auth)
  * - GET  /listings/:id/auction  — get auction record for a listing (public)
  */
 import { Router } from "express";
@@ -23,6 +26,14 @@ import { createNotification } from "../lib/notifications";
 
 const router = Router();
 
+// ─── Helper: get watcher user IDs for an auction ─────────────────────────────
+async function getWatcherIds(auctionId: number): Promise<number[]> {
+  const result = await db.execute(
+    sql`SELECT user_id FROM auction_watchers WHERE auction_id = ${auctionId}`,
+  );
+  return (result.rows as { user_id: number }[]).map((r) => Number(r.user_id));
+}
+
 // ─── Helper: activate auction if startTime has passed ────────────────────────
 async function maybeActivate(auctionId: number) {
   await db
@@ -37,7 +48,7 @@ async function maybeActivate(auctionId: number) {
     );
 }
 
-// ─── Helper: close expired auctions ──────────────────────────────────────────
+// ─── Helper: close expired auctions, notify all parties ──────────────────────
 async function maybeClose(auctionId: number) {
   const [auction] = await db
     .select()
@@ -59,47 +70,99 @@ async function maybeClose(auctionId: number) {
     .orderBy(desc(bidsTable.amount))
     .limit(1);
 
-  const reserveMet = !auction.reservePrice ||
-    (topBid && topBid.amount >= auction.reservePrice);
+  const [listing] = await db
+    .select({ title: listingsTable.title, userId: listingsTable.userId })
+    .from(listingsTable)
+    .where(eq(listingsTable.id, auction.listingId))
+    .limit(1);
+
+  const reserveMet =
+    !auction.reservePrice || (topBid && topBid.amount >= auction.reservePrice);
 
   if (topBid && reserveMet) {
-    await db.update(auctionsTable).set({
-      status: "ended",
-      winnerUserId: topBid.userId,
-    }).where(eq(auctionsTable.id, auctionId));
+    await db
+      .update(auctionsTable)
+      .set({ status: "ended", winnerUserId: topBid.userId })
+      .where(eq(auctionsTable.id, auctionId));
 
     // Mark listing as sold
-    await db.update(listingsTable).set({ status: "sold" })
+    await db
+      .update(listingsTable)
+      .set({ status: "sold" })
       .where(eq(listingsTable.id, auction.listingId));
 
-    // Notify winner
-    const [listing] = await db.select({ title: listingsTable.title, userId: listingsTable.userId })
-      .from(listingsTable).where(eq(listingsTable.id, auction.listingId)).limit(1);
     if (listing) {
+      const priceStr = topBid.amount.toLocaleString("fr-CI");
+
+      // Notify winner
       createNotification({
         userId: topBid.userId,
         type: "listing_approved",
         title: "🏆 Vous avez remporté l'enchère !",
-        body: `Félicitations ! Vous avez remporté l'enchère pour « ${listing.title} » avec une offre de ${topBid.amount.toLocaleString("fr-CI")} FCFA.`,
-        url: `/annonces/${auction.listingId}`,
+        body: `Félicitations ! Vous avez remporté « ${listing.title} » avec une offre de ${priceStr} FCFA. Contactez le vendeur pour finaliser la transaction.`,
+        url: `/encheres/${auctionId}`,
       });
+
       // Notify seller
       createNotification({
         userId: listing.userId,
         type: "listing_approved",
-        title: "🎉 Enchère terminée",
-        body: `L'enchère pour « ${listing.title} » est terminée. Prix de vente : ${topBid.amount.toLocaleString("fr-CI")} FCFA.`,
-        url: `/account`,
+        title: "🎉 Enchère terminée — véhicule vendu !",
+        body: `L'enchère pour « ${listing.title} » est terminée. Prix de vente : ${priceStr} FCFA. Contactez l'acheteur pour finaliser.`,
+        url: `/encheres/${auctionId}`,
       });
+
+      // Notify watchers (excluding winner and seller already notified)
+      const alreadyNotified = new Set([topBid.userId, listing.userId]);
+      const watcherIds = await getWatcherIds(auctionId);
+      for (const watcherId of watcherIds) {
+        if (!alreadyNotified.has(watcherId)) {
+          createNotification({
+            userId: watcherId,
+            type: "listing_approved",
+            title: "🏁 Enchère terminée",
+            body: `L'enchère pour « ${listing.title} » s'est terminée à ${priceStr} FCFA.`,
+            url: `/encheres/${auctionId}`,
+          });
+        }
+      }
     }
   } else {
     // No valid winner — ended without a sale
-    await db.update(auctionsTable).set({ status: "ended" })
+    await db
+      .update(auctionsTable)
+      .set({ status: "ended" })
       .where(eq(auctionsTable.id, auctionId));
 
     // Return listing to live so seller can relist
-    await db.update(listingsTable).set({ status: "live" })
+    await db
+      .update(listingsTable)
+      .set({ status: "live" })
       .where(eq(listingsTable.id, auction.listingId));
+
+    if (listing) {
+      const watcherIds = await getWatcherIds(auctionId);
+      const notifiedIds = new Set([listing.userId]);
+      for (const watcherId of [listing.userId, ...watcherIds]) {
+        if (notifiedIds.has(watcherId)) continue;
+        notifiedIds.add(watcherId);
+        createNotification({
+          userId: watcherId,
+          type: "listing_approved",
+          title: "🔚 Enchère sans résultat",
+          body: `L'enchère pour « ${listing.title} » s'est terminée sans acquéreur.`,
+          url: `/encheres/${auctionId}`,
+        });
+      }
+      // Notify seller too
+      createNotification({
+        userId: listing.userId,
+        type: "listing_approved",
+        title: "🔚 Enchère terminée sans vente",
+        body: `L'enchère pour « ${listing.title} » n'a pas atteint le prix de réserve ou n'a reçu aucune offre. Vous pouvez la remettre en vente.`,
+        url: `/account`,
+      });
+    }
   }
 }
 
@@ -312,6 +375,54 @@ router.get("/auctions/:id", async (req, res): Promise<void> => {
   res.json({ ...row.auction, listing: row.listing, bids });
 });
 
+// ─── GET /auctions/:id/watch ── Check watch status ───────────────────────────
+router.get("/auctions/:id/watch", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const auctionId = Number(req.params["id"]);
+  if (isNaN(auctionId)) { res.status(400).json({ error: "ID invalide" }); return; }
+
+  const result = await db.execute(
+    sql`SELECT 1 FROM auction_watchers WHERE user_id = ${user.id} AND auction_id = ${auctionId}`,
+  );
+  res.json({ watching: result.rows.length > 0 });
+});
+
+// ─── POST /auctions/:id/watch ── Follow an auction ───────────────────────────
+router.post("/auctions/:id/watch", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const auctionId = Number(req.params["id"]);
+  if (isNaN(auctionId)) { res.status(400).json({ error: "ID invalide" }); return; }
+
+  // Verify auction exists
+  const [auction] = await db
+    .select({ id: auctionsTable.id })
+    .from(auctionsTable)
+    .where(eq(auctionsTable.id, auctionId))
+    .limit(1);
+  if (!auction) { res.status(404).json({ error: "Enchère introuvable" }); return; }
+
+  await db.execute(
+    sql`INSERT INTO auction_watchers (user_id, auction_id)
+        VALUES (${user.id}, ${auctionId})
+        ON CONFLICT (user_id, auction_id) DO NOTHING`,
+  );
+
+  res.json({ watching: true });
+});
+
+// ─── DELETE /auctions/:id/watch ── Unfollow an auction ───────────────────────
+router.delete("/auctions/:id/watch", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const auctionId = Number(req.params["id"]);
+  if (isNaN(auctionId)) { res.status(400).json({ error: "ID invalide" }); return; }
+
+  await db.execute(
+    sql`DELETE FROM auction_watchers WHERE user_id = ${user.id} AND auction_id = ${auctionId}`,
+  );
+
+  res.json({ watching: false });
+});
+
 // ─── GET /listings/:id/auction ── Auction for a listing ──────────────────────
 router.get("/listings/:id/auction", async (req, res): Promise<void> => {
   const listingId = Number(req.params["id"]);
@@ -357,7 +468,7 @@ router.post("/auctions/:id/bids", requireAuth, async (req, res): Promise<void> =
 
   // Seller cannot bid on their own auction
   const [listing] = await db
-    .select({ userId: listingsTable.userId })
+    .select({ userId: listingsTable.userId, title: listingsTable.title })
     .from(listingsTable)
     .where(eq(listingsTable.id, auction.listingId))
     .limit(1);
@@ -379,34 +490,82 @@ router.post("/auctions/:id/bids", requireAuth, async (req, res): Promise<void> =
     return;
   }
 
+  // Remember previous top bidder before inserting (for outbid alert)
+  let prevTopBidderId: number | null = null;
+  if (auction.currentBidAmount) {
+    const [prevTop] = await db
+      .select({ userId: bidsTable.userId })
+      .from(bidsTable)
+      .where(
+        and(
+          eq(bidsTable.auctionId, auctionId),
+          eq(bidsTable.amount, auction.currentBidAmount),
+        ),
+      )
+      .orderBy(desc(bidsTable.createdAt))
+      .limit(1);
+    prevTopBidderId = prevTop?.userId ?? null;
+  }
+
   const [bid] = await db
     .insert(bidsTable)
-    .values({
-      auctionId,
-      userId: user.id,
-      amount: Number(amount),
-    })
+    .values({ auctionId, userId: user.id, amount: Number(amount) })
     .returning();
 
   // Update auction cache
-  await db.update(auctionsTable).set({
-    currentBidAmount: Number(amount),
-    bidCount: sql`${auctionsTable.bidCount} + 1`,
-  }).where(eq(auctionsTable.id, auctionId));
+  await db
+    .update(auctionsTable)
+    .set({
+      currentBidAmount: Number(amount),
+      bidCount: sql`${auctionsTable.bidCount} + 1`,
+    })
+    .where(eq(auctionsTable.id, auctionId));
 
-  // Notify the seller
-  if (listing) {
-    const [auctionListing] = await db
-      .select({ title: listingsTable.title })
-      .from(listingsTable).where(eq(listingsTable.id, auction.listingId)).limit(1);
-    createNotification({
-      userId: listing.userId,
-      type: "offer_received",
-      title: "💰 Nouvelle offre sur votre enchère",
-      body: `Une offre de ${Number(amount).toLocaleString("fr-CI")} FCFA a été placée sur « ${auctionListing?.title ?? "votre annonce"} ».`,
-      url: `/encheres/${auctionId}`,
-    });
-  }
+  const listingTitle = listing?.title ?? "votre annonce";
+  const amountStr = Number(amount).toLocaleString("fr-CI");
+
+  // Fire-and-forget notifications (don't block the response)
+  Promise.resolve().then(async () => {
+    const watcherIds = await getWatcherIds(auctionId);
+    const alreadyNotified = new Set<number>([user.id]);
+
+    // Outbid alert — previous top bidder
+    if (prevTopBidderId && prevTopBidderId !== user.id) {
+      alreadyNotified.add(prevTopBidderId);
+      createNotification({
+        userId: prevTopBidderId,
+        type: "offer_received",
+        title: "⬆️ Vous avez été surenchéri !",
+        body: `Une offre de ${amountStr} FCFA dépasse votre mise sur « ${listingTitle} ». Enchérissez à nouveau avant la fin !`,
+        url: `/encheres/${auctionId}`,
+      });
+    }
+
+    // Seller alert — new bid on their auction
+    if (listing?.userId && !alreadyNotified.has(listing.userId)) {
+      alreadyNotified.add(listing.userId);
+      createNotification({
+        userId: listing.userId,
+        type: "offer_received",
+        title: "💰 Nouvelle offre sur votre enchère",
+        body: `Une offre de ${amountStr} FCFA a été placée sur « ${listingTitle} ».`,
+        url: `/encheres/${auctionId}`,
+      });
+    }
+
+    // Watchers alert — new bid on a followed auction
+    for (const watcherId of watcherIds) {
+      if (alreadyNotified.has(watcherId)) continue;
+      alreadyNotified.add(watcherId);
+      createNotification({
+        userId: watcherId,
+        type: "offer_received",
+        title: "🔔 Nouvelle offre sur une enchère suivie",
+        body: `Une offre de ${amountStr} FCFA vient d'être placée sur « ${listingTitle} ».`,
+        url: `/encheres/${auctionId}`,
+      });
+    }
+  }).catch(() => {});
 
   req.log.info({ auctionId, userId: user.id, amount }, "Bid placed");
   res.status(201).json({ ...bid, minNextBid: Number(amount) + 1 });

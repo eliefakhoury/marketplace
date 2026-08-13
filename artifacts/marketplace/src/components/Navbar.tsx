@@ -79,6 +79,9 @@ export default function Navbar() {
           <Link href="/dealers" className="hover:text-foreground transition-colors">
             Concessionnaires
           </Link>
+          <Link href="/encheres" className="hover:text-foreground transition-colors">
+            Enchères
+          </Link>
         </div>
 
         {/* Desktop right side */}
@@ -250,6 +253,9 @@ export default function Navbar() {
           </Link>
           <Link href="/dealers" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
             Concessionnaires
+          </Link>
+          <Link href="/encheres" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
+            Enchères
           </Link>
 
           <div className="h-px bg-border my-1" />

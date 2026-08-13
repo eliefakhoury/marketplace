@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useLocation } from 'wouter';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import SeoHead from '@/components/SeoHead';
 import { useGetListing, useIncrementListingView, useStartConversation, useInitiateCall, useGetDealer, useGetListings, useSendMessage, customFetch } from '@workspace/api-client-react';
 import { useAuth } from '@/hooks/useAuth';
 import PriceDisplay from '@/components/PriceDisplay';
 import VerificationRequiredGate from '@/components/VerificationRequiredGate';
 import BookingModal from '@/components/BookingModal';
-import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Zap, Building2, ExternalLink, CalendarCheck, Flag, X, ChevronDown, ChevronLeft, Share2, Copy, Check, Eye, Heart, Tag, AlertTriangle, CheckCircle2, ClipboardCheck, XCircle, AlertCircle } from 'lucide-react';
+import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Zap, Building2, ExternalLink, CalendarCheck, Flag, X, ChevronDown, ChevronLeft, ChevronRight, Share2, Copy, Check, Eye, Heart, Tag, AlertTriangle, CheckCircle2, ClipboardCheck, XCircle, AlertCircle, Gavel, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -285,6 +285,15 @@ export default function ListingDetailPage() {
     }).catch(() => {});
   }, [isAuthenticated, listing?.id]);
 
+  // Fetch any active/scheduled auction for this listing
+  const { data: listingAuction } = useQuery<any>({
+    queryKey: ['listing-auction', listing?.id],
+    queryFn: () => customFetch<any>(`/api/listings/${listing!.id}/auction`).catch(() => null),
+    enabled: !!listing?.id,
+    retry: false,
+    staleTime: 30_000,
+  });
+
   const handleToggleSave = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
     // Optimistic update — flip immediately so the UI feels instant
@@ -482,6 +491,35 @@ export default function ListingDetailPage() {
         },
         "seller": listing.seller?.name ? { "@type": "Person", "name": listing.seller.name } : undefined,
       }) }} />
+
+      {/* ── Auction badge ─────────────────────────────────────────────── */}
+      {listingAuction && ['active', 'scheduled'].includes(listingAuction.status) && (
+        <a
+          href={`/encheres/${listingAuction.id}`}
+          className="flex items-center justify-between gap-4 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 mb-4 hover:bg-amber-100 transition-colors group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-amber-500 flex items-center justify-center flex-shrink-0">
+              <Gavel className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <p className="font-semibold text-amber-900 text-sm">
+                {listingAuction.status === 'active' ? '🔨 Enchère en cours' : '⏳ Enchère à venir'}
+              </p>
+              <p className="text-xs text-amber-700">
+                {listingAuction.currentBidAmount
+                  ? `Meilleure offre : ${Number(listingAuction.currentBidAmount).toLocaleString('fr-CI')} FCFA`
+                  : `Départ : ${Number(listingAuction.startPrice).toLocaleString('fr-CI')} FCFA`}
+                {' · '}
+                {listingAuction.bidCount ?? 0} offre{(listingAuction.bidCount ?? 0) !== 1 ? 's' : ''}
+              </p>
+            </div>
+          </div>
+          <span className="text-amber-700 font-medium text-sm flex items-center gap-1 group-hover:gap-2 transition-all flex-shrink-0">
+            Enchérir <ChevronRight className="w-4 h-4" />
+          </span>
+        </a>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
