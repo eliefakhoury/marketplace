@@ -9905,6 +9905,9 @@ export default function DealerDashboardPage() {
   const isAdmin  = user?.role === 'admin';
   const hasDealer = !!dealer;
 
+  // Helper used in real-time preview panels — reads the latest parsed displayOptions
+  const getLatestDispOpts = () => { try { return (dealer as any)?.displayOptions ? JSON.parse((dealer as any).displayOptions) : {}; } catch { return {}; } };
+
   // Task #227 — clean up orphaned pageBanner keys after pages load
   useEffect(() => {
     if (!dealerId || !dealer || !Array.isArray(customPages)) return;

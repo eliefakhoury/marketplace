@@ -106,7 +106,7 @@ function parseInfoBlocksForView(content: string | null): InfoBlock[] | null {
   return null;
 }
 
-function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls, h2Align, h3Align, altSectionColor }: {
+function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls, h2Align, h3Align, altSectionColor, cardRadius, sectionSpacing }: {
   content: string | null;
   icoH2BoxStyle?: React.CSSProperties;
   icoH3BoxStyle?: React.CSSProperties;
@@ -117,7 +117,12 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
   h2Align?: string;
   h3Align?: string;
   altSectionColor?: string | null;
+  cardRadius?: number;
+  sectionSpacing?: number;
 }) {
+  const _cardRad = cardRadius ?? 16;
+  const _cardRadStyle: React.CSSProperties | undefined = _cardRad !== 16 ? { borderRadius: `${_cardRad}px` } : undefined;
+  const _sectionSpacing = sectionSpacing ?? 40;
   const _a2 = h2Align ?? 'center';
   const _a3 = h3Align ?? 'left';
   const _h2Cls      = _a2 === 'right' ? 'text-right'    : _a2 === 'left' ? 'text-left'    : 'text-center';
@@ -4353,7 +4358,7 @@ export default function DealerPage() {
         {(customPages as any[]).map(p => tab === p.slug && (
           <div key={p.id} className="max-w-none text-foreground">
             {(() => { let tb = true, tc = false, isInfo = false; try { const c = JSON.parse(p.content || '{}'); tb = c.titleBold ?? true; tc = c.titleCaps ?? false; isInfo = c.__infoPage === true; } catch {} return isInfo ? null : <h2 className={`text-xl mb-6 tracking-wide ${h2AlignCls} ${tb ? 'font-bold' : 'font-normal'} ${tc ? 'uppercase' : ''}`}>{p.title}</h2>; })()}
-            <InfoPageBlocks content={p.content ?? null} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} />
+            <InfoPageBlocks content={p.content ?? null} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} cardRadius={_cardRad} sectionSpacing={(disp as any).sectionSpacing ?? 40} />
           </div>
         ))}
       </div>
