@@ -1,574 +1,832 @@
 /**
  * @module routes/auctions
  *
- * Third selling path: auction listings.
- * - POST /auctions              — seller creates an auction for an approved listing
- * - GET  /auctions              — browse live/scheduled auctions (public)
- * - GET  /auctions/:id          — single auction with bid history (public)
- * - POST /auctions/:id/bids     — authenticated buyer places a bid
- * - GET  /auctions/:id/watch    — check if authenticated user is watching (auth)
- * - POST /auctions/:id/watch    — follow an auction (auth)
- * - DELETE /auctions/:id/watch  — unfollow an auction (auth)
- * - GET  /listings/:id/auction  — get auction record for a listing (public)
+ * Full auction system API endpoints.
+ *
+ * Routes (specific before wildcard):
+ *   GET    /auctions              — browse live/scheduled auctions (public)
+ *   GET    /auctions/my           — seller's own auctions (auth)
+ *   GET    /admin/auctions        — all auctions (admin)
+ *   PATCH  /admin/auctions/:id    — admin status override (admin)
+ *   GET    /auctions/:id          — single auction detail (public)
+ *   POST   /auctions              — create auction (auth)
+ *   PATCH  /auctions/:id          — update auction draft (auth, seller)
+ *   DELETE /auctions/:id          — cancel auction (auth, seller/admin)
+ *   POST   /auctions/:id/bid      — place a bid (auth)
+ *   POST   /auctions/:id/watch    — toggle watch (auth)
  */
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
+import { eq, and, sql, desc, count, inArray } from "drizzle-orm";
 import {
   db,
   auctionsTable,
-  bidsTable,
+  auctionBidsTable,
+  auctionWatchersTable,
   listingsTable,
   usersTable,
 } from "@workspace/db";
-import { eq, desc, and, gt, sql } from "@workspace/db";
-import { requireAuth } from "../middlewares/auth";
-import type { AuthenticatedRequest } from "../middlewares/auth";
-import { createNotification } from "../lib/notifications";
+import { requireAuth, requireAdmin, type AuthenticatedRequest } from "../middlewares/auth";
+import { logger } from "../lib/logger";
+import { sendWhatsAppMessage } from "../lib/twilio";
 
 const router = Router();
 
-// ─── Helper: get watcher user IDs for an auction ─────────────────────────────
-async function getWatcherIds(auctionId: number): Promise<number[]> {
-  const result = await db.execute(
-    sql`SELECT user_id FROM auction_watchers WHERE auction_id = ${auctionId}`,
-  );
-  return (result.rows as { user_id: number }[]).map((r) => Number(r.user_id));
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function parseId(s: string | string[] | undefined): number | null {
+  const str = Array.isArray(s) ? s[0] : s;
+  if (!str) return null;
+  const n = Number(str);
+  return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-// ─── Helper: activate auction if startTime has passed ────────────────────────
-async function maybeActivate(auctionId: number) {
-  await db
-    .update(auctionsTable)
-    .set({ status: "active" })
+async function getBidCount(auctionId: number): Promise<number> {
+  const [row] = await db
+    .select({ cnt: count() })
+    .from(auctionBidsTable)
+    .where(eq(auctionBidsTable.auctionId, auctionId));
+  return Number(row?.cnt ?? 0);
+}
+
+async function isWatchingAuction(auctionId: number, userId: number | undefined): Promise<boolean> {
+  if (!userId) return false;
+  const [row] = await db
+    .select({ auctionId: auctionWatchersTable.auctionId })
+    .from(auctionWatchersTable)
     .where(
       and(
-        eq(auctionsTable.id, auctionId),
-        eq(auctionsTable.status, "scheduled"),
-        gt(sql`NOW()`, auctionsTable.startTime),
+        eq(auctionWatchersTable.auctionId, auctionId),
+        eq(auctionWatchersTable.userId, userId),
       ),
-    );
+    )
+    .limit(1);
+  return !!row;
 }
 
-// ─── Helper: close expired auctions, notify all parties ──────────────────────
-async function maybeClose(auctionId: number) {
-  const [auction] = await db
-    .select()
+// ── GET /auctions ─────────────────────────────────────────────────────────────
+router.get("/auctions", async (req: Request, res: Response): Promise<void> => {
+  const authUser = (req as AuthenticatedRequest).user;
+  const rawStatus = (req.query["status"] as string) ?? "live,scheduled";
+  const statusList = rawStatus.split(",").map((s) => s.trim()).filter(Boolean);
+  const page = Math.max(1, Number(req.query["page"] ?? 1));
+  const limit = Math.min(50, Math.max(1, Number(req.query["limit"] ?? 20)));
+  const offset = (page - 1) * limit;
+
+  const rows = await db
+    .select({
+      id: auctionsTable.id,
+      listingId: auctionsTable.listingId,
+      startingBid: auctionsTable.startingBid,
+      currentBid: auctionsTable.currentBid,
+      incrementMin: auctionsTable.incrementMin,
+      reservePrice: auctionsTable.reservePrice,
+      startsAt: auctionsTable.startsAt,
+      endsAt: auctionsTable.endsAt,
+      status: auctionsTable.status,
+      sellerId: auctionsTable.sellerId,
+      listingTitle: listingsTable.title,
+      listingMake: listingsTable.make,
+      listingModel: listingsTable.model,
+      listingYear: listingsTable.year,
+      listingImages: listingsTable.images,
+      sellerName: usersTable.name,
+    })
     .from(auctionsTable)
-    .where(eq(auctionsTable.id, auctionId))
-    .limit(1);
+    .innerJoin(listingsTable, eq(auctionsTable.listingId, listingsTable.id))
+    .innerJoin(usersTable, eq(auctionsTable.sellerId, usersTable.id))
+    .where(
+      sql`${auctionsTable.status}::text = ANY(ARRAY[${sql.join(
+        statusList.map((s) => sql`${s}`),
+        sql`, `,
+      )}])`,
+    )
+    .orderBy(auctionsTable.endsAt)
+    .limit(limit)
+    .offset(offset);
 
-  if (!auction) return;
-  if (auction.status === "ended" || auction.status === "cancelled") return;
+  const [{ total }] = await db
+    .select({ total: count() })
+    .from(auctionsTable)
+    .where(
+      sql`${auctionsTable.status}::text = ANY(ARRAY[${sql.join(
+        statusList.map((s) => sql`${s}`),
+        sql`, `,
+      )}])`,
+    );
 
-  const now = new Date();
-  if (auction.endTime > now) return;
+  const auctionIds = rows.map((r) => r.id);
+  const bidCounts: Record<number, number> = {};
+  const watchingSet = new Set<number>();
 
-  // Find the winning bid (highest amount)
-  const [topBid] = await db
-    .select({ id: bidsTable.id, userId: bidsTable.userId, amount: bidsTable.amount })
-    .from(bidsTable)
-    .where(eq(bidsTable.auctionId, auctionId))
-    .orderBy(desc(bidsTable.amount))
-    .limit(1);
-
-  const [listing] = await db
-    .select({ title: listingsTable.title, userId: listingsTable.userId })
-    .from(listingsTable)
-    .where(eq(listingsTable.id, auction.listingId))
-    .limit(1);
-
-  const reserveMet =
-    !auction.reservePrice || (topBid && topBid.amount >= auction.reservePrice);
-
-  if (topBid && reserveMet) {
-    await db
-      .update(auctionsTable)
-      .set({ status: "ended", winnerUserId: topBid.userId })
-      .where(eq(auctionsTable.id, auctionId));
-
-    // Mark listing as sold
-    await db
-      .update(listingsTable)
-      .set({ status: "sold" })
-      .where(eq(listingsTable.id, auction.listingId));
-
-    if (listing) {
-      const priceStr = topBid.amount.toLocaleString("fr-CI");
-
-      // Notify winner
-      createNotification({
-        userId: topBid.userId,
-        type: "listing_approved",
-        title: "🏆 Vous avez remporté l'enchère !",
-        body: `Félicitations ! Vous avez remporté « ${listing.title} » avec une offre de ${priceStr} FCFA. Contactez le vendeur pour finaliser la transaction.`,
-        url: `/encheres/${auctionId}`,
-      });
-
-      // Notify seller
-      createNotification({
-        userId: listing.userId,
-        type: "listing_approved",
-        title: "🎉 Enchère terminée — véhicule vendu !",
-        body: `L'enchère pour « ${listing.title} » est terminée. Prix de vente : ${priceStr} FCFA. Contactez l'acheteur pour finaliser.`,
-        url: `/encheres/${auctionId}`,
-      });
-
-      // Notify watchers (excluding winner and seller already notified)
-      const alreadyNotified = new Set([topBid.userId, listing.userId]);
-      const watcherIds = await getWatcherIds(auctionId);
-      for (const watcherId of watcherIds) {
-        if (!alreadyNotified.has(watcherId)) {
-          createNotification({
-            userId: watcherId,
-            type: "listing_approved",
-            title: "🏁 Enchère terminée",
-            body: `L'enchère pour « ${listing.title} » s'est terminée à ${priceStr} FCFA.`,
-            url: `/encheres/${auctionId}`,
-          });
-        }
-      }
+  if (auctionIds.length > 0) {
+    const bidCountRows = await db
+      .select({ auctionId: auctionBidsTable.auctionId, cnt: count() })
+      .from(auctionBidsTable)
+      .where(inArray(auctionBidsTable.auctionId, auctionIds))
+      .groupBy(auctionBidsTable.auctionId);
+    for (const r of bidCountRows) {
+      bidCounts[r.auctionId] = Number(r.cnt);
     }
-  } else {
-    // No valid winner — ended without a sale
-    await db
-      .update(auctionsTable)
-      .set({ status: "ended" })
-      .where(eq(auctionsTable.id, auctionId));
 
-    // Return listing to live so seller can relist
-    await db
-      .update(listingsTable)
-      .set({ status: "live" })
-      .where(eq(listingsTable.id, auction.listingId));
-
-    if (listing) {
-      const watcherIds = await getWatcherIds(auctionId);
-      const notifiedIds = new Set([listing.userId]);
-      for (const watcherId of [listing.userId, ...watcherIds]) {
-        if (notifiedIds.has(watcherId)) continue;
-        notifiedIds.add(watcherId);
-        createNotification({
-          userId: watcherId,
-          type: "listing_approved",
-          title: "🔚 Enchère sans résultat",
-          body: `L'enchère pour « ${listing.title} » s'est terminée sans acquéreur.`,
-          url: `/encheres/${auctionId}`,
-        });
+    if (authUser?.id) {
+      const watchRows = await db
+        .select({ auctionId: auctionWatchersTable.auctionId })
+        .from(auctionWatchersTable)
+        .where(
+          and(
+            inArray(auctionWatchersTable.auctionId, auctionIds),
+            eq(auctionWatchersTable.userId, authUser.id),
+          ),
+        );
+      for (const r of watchRows) {
+        watchingSet.add(r.auctionId);
       }
-      // Notify seller too
-      createNotification({
-        userId: listing.userId,
-        type: "listing_approved",
-        title: "🔚 Enchère terminée sans vente",
-        body: `L'enchère pour « ${listing.title} » n'a pas atteint le prix de réserve ou n'a reçu aucune offre. Vous pouvez la remettre en vente.`,
-        url: `/account`,
-      });
     }
   }
-}
 
-// ─── POST /auctions ── Create auction for a listing ──────────────────────────
-router.post("/auctions", requireAuth, async (req, res): Promise<void> => {
+  const items = rows.map((r) => ({
+    id: r.id,
+    listingId: r.listingId,
+    listing: {
+      title: r.listingTitle,
+      make: r.listingMake,
+      model: r.listingModel,
+      year: r.listingYear,
+      images: r.listingImages,
+    },
+    startingBid: r.startingBid,
+    currentBid: r.currentBid,
+    incrementMin: r.incrementMin,
+    isReserveSet: r.reservePrice !== null,
+    startsAt: r.startsAt,
+    endsAt: r.endsAt,
+    status: r.status,
+    bidCount: bidCounts[r.id] ?? 0,
+    isWatching: watchingSet.has(r.id),
+  }));
+
+  res.json({ items, total: Number(total), page, limit });
+});
+
+// ── GET /auctions/my ─────────────────────────────────────────────────────────
+router.get("/auctions/my", requireAuth, async (req: Request, res: Response): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
-  const {
-    listingId,
-    startPrice,
-    reservePrice,
-    durationDays = 7,
-    startDelayHours = 0,
-  } = req.body ?? {};
 
-  if (!listingId || startPrice == null) {
-    res.status(400).json({ error: "listingId et startPrice sont requis" });
+  const rows = await db
+    .select({
+      id: auctionsTable.id,
+      listingId: auctionsTable.listingId,
+      sellerId: auctionsTable.sellerId,
+      startingBid: auctionsTable.startingBid,
+      reservePrice: auctionsTable.reservePrice,
+      currentBid: auctionsTable.currentBid,
+      currentBidderId: auctionsTable.currentBidderId,
+      incrementMin: auctionsTable.incrementMin,
+      startsAt: auctionsTable.startsAt,
+      endsAt: auctionsTable.endsAt,
+      status: auctionsTable.status,
+      winnerId: auctionsTable.winnerId,
+      extensionCount: auctionsTable.extensionCount,
+      createdAt: auctionsTable.createdAt,
+      updatedAt: auctionsTable.updatedAt,
+      listingTitle: listingsTable.title,
+      listingMake: listingsTable.make,
+      listingModel: listingsTable.model,
+      listingYear: listingsTable.year,
+      listingImages: listingsTable.images,
+    })
+    .from(auctionsTable)
+    .innerJoin(listingsTable, eq(auctionsTable.listingId, listingsTable.id))
+    .where(eq(auctionsTable.sellerId, user.id))
+    .orderBy(desc(auctionsTable.createdAt));
+
+  const auctionIds = rows.map((r) => r.id);
+  const bidCounts: Record<number, number> = {};
+  if (auctionIds.length > 0) {
+    const bidCountRows = await db
+      .select({ auctionId: auctionBidsTable.auctionId, cnt: count() })
+      .from(auctionBidsTable)
+      .where(inArray(auctionBidsTable.auctionId, auctionIds))
+      .groupBy(auctionBidsTable.auctionId);
+    for (const r of bidCountRows) {
+      bidCounts[r.auctionId] = Number(r.cnt);
+    }
+  }
+
+  const items = rows.map((r) => ({
+    id: r.id,
+    listingId: r.listingId,
+    sellerId: r.sellerId,
+    startingBid: r.startingBid,
+    reservePrice: r.reservePrice,
+    currentBid: r.currentBid,
+    currentBidderId: r.currentBidderId,
+    incrementMin: r.incrementMin,
+    startsAt: r.startsAt,
+    endsAt: r.endsAt,
+    status: r.status,
+    winnerId: r.winnerId,
+    extensionCount: r.extensionCount,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+    listing: {
+      title: r.listingTitle,
+      make: r.listingMake,
+      model: r.listingModel,
+      year: r.listingYear,
+      images: r.listingImages,
+    },
+    bidCount: bidCounts[r.id] ?? 0,
+  }));
+
+  res.json({ items });
+});
+
+// ── GET /admin/auctions ───────────────────────────────────────────────────────
+router.get("/admin/auctions", requireAdmin, async (_req: Request, res: Response): Promise<void> => {
+  const rows = await db
+    .select({
+      id: auctionsTable.id,
+      listingId: auctionsTable.listingId,
+      sellerId: auctionsTable.sellerId,
+      startingBid: auctionsTable.startingBid,
+      reservePrice: auctionsTable.reservePrice,
+      currentBid: auctionsTable.currentBid,
+      incrementMin: auctionsTable.incrementMin,
+      startsAt: auctionsTable.startsAt,
+      endsAt: auctionsTable.endsAt,
+      status: auctionsTable.status,
+      winnerId: auctionsTable.winnerId,
+      createdAt: auctionsTable.createdAt,
+      listingTitle: listingsTable.title,
+      sellerName: usersTable.name,
+    })
+    .from(auctionsTable)
+    .innerJoin(listingsTable, eq(auctionsTable.listingId, listingsTable.id))
+    .innerJoin(usersTable, eq(auctionsTable.sellerId, usersTable.id))
+    .orderBy(desc(auctionsTable.createdAt));
+
+  const auctionIds = rows.map((r) => r.id);
+  const bidCounts: Record<number, number> = {};
+  if (auctionIds.length > 0) {
+    const bidCountRows = await db
+      .select({ auctionId: auctionBidsTable.auctionId, cnt: count() })
+      .from(auctionBidsTable)
+      .where(inArray(auctionBidsTable.auctionId, auctionIds))
+      .groupBy(auctionBidsTable.auctionId);
+    for (const r of bidCountRows) {
+      bidCounts[r.auctionId] = Number(r.cnt);
+    }
+  }
+
+  const items = rows.map((r) => ({
+    ...r,
+    bidCount: bidCounts[r.id] ?? 0,
+  }));
+
+  res.json({ items });
+});
+
+// ── PATCH /admin/auctions/:id ─────────────────────────────────────────────────
+router.patch("/admin/auctions/:id", requireAdmin, async (req: Request, res: Response): Promise<void> => {
+  const id = parseId(req.params["id"]);
+  if (!id) { res.status(400).json({ error: "ID invalide" }); return; }
+
+  const { status } = req.body ?? {};
+  const allowed = ["cancelled", "live", "ended"];
+  if (!status || !allowed.includes(status)) {
+    res.status(400).json({ error: `status doit être parmi : ${allowed.join(", ")}` });
     return;
   }
 
-  const dur = Number(durationDays);
-  if (![1, 2, 3, 5, 7, 14].includes(dur)) {
-    res.status(400).json({ error: "durationDays doit être 1, 2, 3, 5, 7 ou 14" });
+  const [auction] = await db
+    .select({ id: auctionsTable.id })
+    .from(auctionsTable)
+    .where(eq(auctionsTable.id, id))
+    .limit(1);
+  if (!auction) { res.status(404).json({ error: "Enchère introuvable" }); return; }
+
+  const [updated] = await db
+    .update(auctionsTable)
+    .set({ status: status as "cancelled" | "live" | "ended", updatedAt: new Date() })
+    .where(eq(auctionsTable.id, id))
+    .returning();
+
+  res.json(updated);
+});
+
+// ── GET /auctions/:id ─────────────────────────────────────────────────────────
+router.get("/auctions/:id", async (req: Request, res: Response): Promise<void> => {
+  const authUser = (req as AuthenticatedRequest).user;
+  const id = parseId(req.params["id"]);
+  if (!id) { res.status(400).json({ error: "ID invalide" }); return; }
+
+  const [row] = await db
+    .select({
+      id: auctionsTable.id,
+      listingId: auctionsTable.listingId,
+      sellerId: auctionsTable.sellerId,
+      startingBid: auctionsTable.startingBid,
+      reservePrice: auctionsTable.reservePrice,
+      currentBid: auctionsTable.currentBid,
+      currentBidderId: auctionsTable.currentBidderId,
+      incrementMin: auctionsTable.incrementMin,
+      startsAt: auctionsTable.startsAt,
+      endsAt: auctionsTable.endsAt,
+      status: auctionsTable.status,
+      winnerId: auctionsTable.winnerId,
+      winnerNotifiedAt: auctionsTable.winnerNotifiedAt,
+      extensionCount: auctionsTable.extensionCount,
+      createdAt: auctionsTable.createdAt,
+      updatedAt: auctionsTable.updatedAt,
+      listingTitle: listingsTable.title,
+      listingMake: listingsTable.make,
+      listingModel: listingsTable.model,
+      listingYear: listingsTable.year,
+      listingMileage: listingsTable.mileage,
+      listingFuelType: listingsTable.fuelType,
+      listingLocation: listingsTable.location,
+      listingImages: listingsTable.images,
+      listingCondition: listingsTable.condition,
+      listingUserId: listingsTable.userId,
+    })
+    .from(auctionsTable)
+    .innerJoin(listingsTable, eq(auctionsTable.listingId, listingsTable.id))
+    .where(eq(auctionsTable.id, id))
+    .limit(1);
+
+  if (!row) { res.status(404).json({ error: "Enchère introuvable" }); return; }
+
+  // Bid history: last 20 bids ordered by amount DESC
+  const bids = await db
+    .select({
+      id: auctionBidsTable.id,
+      amount: auctionBidsTable.amount,
+      userId: auctionBidsTable.userId,
+      createdAt: auctionBidsTable.createdAt,
+    })
+    .from(auctionBidsTable)
+    .where(eq(auctionBidsTable.auctionId, id))
+    .orderBy(desc(auctionBidsTable.amount))
+    .limit(20);
+
+  // Mask bidders — label by rank
+  const bidHistory = bids.map((b, idx) => ({
+    amount: b.amount,
+    bidderLabel: `Enchérisseur #${idx + 1}`,
+    createdAt: b.createdAt,
+    isYours: authUser?.id === b.userId,
+  }));
+
+  const totalBidCount = await getBidCount(id);
+
+  // User's highest bid
+  let userHighestBid: number | null = null;
+  if (authUser?.id) {
+    const [userBid] = await db
+      .select({ amount: auctionBidsTable.amount })
+      .from(auctionBidsTable)
+      .where(
+        and(
+          eq(auctionBidsTable.auctionId, id),
+          eq(auctionBidsTable.userId, authUser.id),
+        ),
+      )
+      .orderBy(desc(auctionBidsTable.amount))
+      .limit(1);
+    userHighestBid = userBid?.amount ?? null;
+  }
+
+  const watching = await isWatchingAuction(id, authUser?.id);
+  const isSeller = authUser?.id === row.sellerId;
+
+  res.json({
+    id: row.id,
+    listingId: row.listingId,
+    sellerId: row.sellerId,
+    startingBid: row.startingBid,
+    ...(isSeller ? { reservePrice: row.reservePrice } : { isReserveSet: row.reservePrice !== null }),
+    currentBid: row.currentBid,
+    currentBidderId: row.currentBidderId,
+    incrementMin: row.incrementMin,
+    startsAt: row.startsAt,
+    endsAt: row.endsAt,
+    status: row.status,
+    winnerId: row.winnerId,
+    winnerNotifiedAt: row.winnerNotifiedAt,
+    extensionCount: row.extensionCount,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    listing: {
+      title: row.listingTitle,
+      make: row.listingMake,
+      model: row.listingModel,
+      year: row.listingYear,
+      mileage: row.listingMileage,
+      fuelType: row.listingFuelType,
+      location: row.listingLocation,
+      images: row.listingImages,
+      condition: row.listingCondition,
+    },
+    bidHistory,
+    bidCount: totalBidCount,
+    isWatching: watching,
+    userHighestBid,
+    timeLeftMs: row.endsAt.getTime() - Date.now(),
+  });
+});
+
+// ── POST /auctions ────────────────────────────────────────────────────────────
+router.post("/auctions", requireAuth, async (req: Request, res: Response): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const { listingId, startingBid, reservePrice, startsAt, endsAt } = req.body ?? {};
+
+  if (!listingId || startingBid == null || !startsAt || !endsAt) {
+    res.status(400).json({ error: "listingId, startingBid, startsAt et endsAt sont requis" });
     return;
   }
 
-  if (Number(startPrice) < 1) {
-    res.status(400).json({ error: "startPrice doit être ≥ 1 XOF" });
+  const startingBidNum = Number(startingBid);
+  if (isNaN(startingBidNum) || startingBidNum < 100000) {
+    res.status(400).json({ error: "startingBid doit être >= 100 000 FCFA" });
     return;
   }
 
-  // Listing must belong to this user and be live or pending
+  const startsAtDate = new Date(startsAt);
+  if (isNaN(startsAtDate.getTime())) {
+    res.status(400).json({ error: "startsAt est invalide" });
+    return;
+  }
+
+  const endsAtDate = new Date(endsAt);
+  if (isNaN(endsAtDate.getTime())) {
+    res.status(400).json({ error: "endsAt est invalide" });
+    return;
+  }
+
+  if (endsAtDate <= startsAtDate) {
+    res.status(400).json({ error: "endsAt doit être après startsAt" });
+    return;
+  }
+
+  const maxEnd = new Date(startsAtDate.getTime() + 7 * 24 * 60 * 60 * 1000);
+  if (endsAtDate > maxEnd) {
+    res.status(400).json({ error: "La durée de l'enchère ne peut pas dépasser 7 jours" });
+    return;
+  }
+
   const [listing] = await db
-    .select()
+    .select({ id: listingsTable.id, userId: listingsTable.userId, status: listingsTable.status })
     .from(listingsTable)
     .where(and(eq(listingsTable.id, Number(listingId)), eq(listingsTable.userId, user.id)))
     .limit(1);
-  if (!listing) { res.status(404).json({ error: "Annonce introuvable" }); return; }
-  if (!["live", "pending"].includes(listing.status)) {
-    res.status(400).json({ error: "Seules les annonces actives ou en attente peuvent être mises aux enchères" });
+
+  if (!listing) {
+    res.status(404).json({ error: "Annonce introuvable ou ne vous appartient pas" });
+    return;
+  }
+  if (listing.status !== "live") {
+    res.status(400).json({ error: "Seules les annonces actives peuvent être mises aux enchères" });
     return;
   }
 
-  // Check no existing active/scheduled auction for this listing
   const [existing] = await db
     .select({ id: auctionsTable.id })
     .from(auctionsTable)
     .where(
       and(
         eq(auctionsTable.listingId, Number(listingId)),
-        sql`${auctionsTable.status} IN ('scheduled','active')`,
+        sql`${auctionsTable.status}::text IN ('live','scheduled','draft')`,
       ),
     )
     .limit(1);
+
   if (existing) {
-    res.status(409).json({ error: "Une enchère est déjà active pour cette annonce" });
+    res.status(409).json({ error: "Une enchère est déjà active ou planifiée pour cette annonce" });
     return;
   }
 
-  const startTime = new Date();
-  startTime.setHours(startTime.getHours() + Math.max(0, Number(startDelayHours)));
-
-  const endTime = new Date(startTime);
-  endTime.setDate(endTime.getDate() + dur);
-
-  const status = startTime <= new Date() ? "active" : "scheduled";
+  const now = new Date();
+  const oneMinuteFromNow = new Date(now.getTime() + 60 * 1000);
+  const status: "live" | "scheduled" = startsAtDate <= oneMinuteFromNow ? "live" : "scheduled";
+  const effectiveStartsAt = status === "live" ? now : startsAtDate;
 
   const [auction] = await db
     .insert(auctionsTable)
     .values({
       listingId: Number(listingId),
-      startPrice: Number(startPrice),
+      sellerId: user.id,
+      startingBid: startingBidNum,
       reservePrice: reservePrice != null ? Number(reservePrice) : null,
-      startTime,
-      endTime,
+      incrementMin: 50000,
+      startsAt: effectiveStartsAt,
+      endsAt: endsAtDate,
       status,
     })
     .returning();
 
-  req.log.info({ auctionId: auction.id, listingId, userId: user.id }, "Auction created");
+  logger.info({ auctionId: auction.id, listingId, userId: user.id }, "Auction created");
   res.status(201).json(auction);
 });
 
-// ─── GET /auctions ── Browse live + scheduled auctions ───────────────────────
-router.get("/auctions", async (req, res): Promise<void> => {
-  const page  = Math.max(1, Number(req.query["page"] ?? 1));
-  const limit = Math.min(50, Math.max(1, Number(req.query["limit"] ?? 20)));
-  const offset = (page - 1) * limit;
-
-  // Auto-close any expired auctions before listing
-  const expired = await db
-    .select({ id: auctionsTable.id })
-    .from(auctionsTable)
-    .where(
-      and(
-        sql`${auctionsTable.status} IN ('scheduled','active')`,
-        sql`${auctionsTable.endTime} < NOW()`,
-      ),
-    );
-  await Promise.all(expired.map((a) => maybeClose(a.id)));
-
-  // Auto-activate any scheduled auctions whose startTime has passed
-  await db
-    .update(auctionsTable)
-    .set({ status: "active" })
-    .where(
-      and(
-        eq(auctionsTable.status, "scheduled"),
-        sql`${auctionsTable.startTime} <= NOW()`,
-      ),
-    );
-
-  const rows = await db
-    .select({
-      auction: auctionsTable,
-      listing: {
-        id: listingsTable.id,
-        title: listingsTable.title,
-        make: listingsTable.make,
-        model: listingsTable.model,
-        year: listingsTable.year,
-        images: listingsTable.images,
-        location: listingsTable.location,
-        vehicleType: listingsTable.vehicleType,
-        condition: listingsTable.condition,
-        mileage: listingsTable.mileage,
-      },
-    })
-    .from(auctionsTable)
-    .innerJoin(listingsTable, eq(auctionsTable.listingId, listingsTable.id))
-    .where(
-      and(
-        sql`${auctionsTable.status} IN ('scheduled','active')`,
-        eq(listingsTable.status, "live"),
-      ),
-    )
-    .orderBy(auctionsTable.endTime)
-    .limit(limit)
-    .offset(offset);
-
-  const [{ total }] = await db
-    .select({ total: sql<number>`count(*)` })
-    .from(auctionsTable)
-    .innerJoin(listingsTable, eq(auctionsTable.listingId, listingsTable.id))
-    .where(
-      and(
-        sql`${auctionsTable.status} IN ('scheduled','active')`,
-        eq(listingsTable.status, "live"),
-      ),
-    );
-
-  res.json({
-    items: rows.map((r) => ({ ...r.auction, listing: r.listing })),
-    total: Number(total),
-    page,
-    limit,
-  });
-});
-
-// ─── GET /auctions/:id ── Single auction with recent bids ────────────────────
-router.get("/auctions/:id", async (req, res): Promise<void> => {
-  const auctionId = Number(req.params["id"]);
-  if (isNaN(auctionId)) { res.status(400).json({ error: "ID invalide" }); return; }
-
-  await maybeActivate(auctionId);
-  await maybeClose(auctionId);
-
-  const [row] = await db
-    .select({
-      auction: auctionsTable,
-      listing: {
-        id: listingsTable.id,
-        title: listingsTable.title,
-        make: listingsTable.make,
-        model: listingsTable.model,
-        year: listingsTable.year,
-        images: listingsTable.images,
-        location: listingsTable.location,
-        vehicleType: listingsTable.vehicleType,
-        condition: listingsTable.condition,
-        mileage: listingsTable.mileage,
-        description: listingsTable.description,
-        fuelType: listingsTable.fuelType,
-        transmission: listingsTable.transmission,
-        color: listingsTable.color,
-        userId: listingsTable.userId,
-      },
-    })
-    .from(auctionsTable)
-    .innerJoin(listingsTable, eq(auctionsTable.listingId, listingsTable.id))
-    .where(eq(auctionsTable.id, auctionId))
-    .limit(1);
-
-  if (!row) { res.status(404).json({ error: "Enchère introuvable" }); return; }
-
-  // Last 50 bids with bidder name
-  const bids = await db
-    .select({
-      id: bidsTable.id,
-      amount: bidsTable.amount,
-      createdAt: bidsTable.createdAt,
-      bidderName: usersTable.name,
-      bidderId: bidsTable.userId,
-    })
-    .from(bidsTable)
-    .leftJoin(usersTable, eq(bidsTable.userId, usersTable.id))
-    .where(eq(bidsTable.auctionId, auctionId))
-    .orderBy(desc(bidsTable.createdAt))
-    .limit(50);
-
-  res.json({ ...row.auction, listing: row.listing, bids });
-});
-
-// ─── GET /auctions/:id/watch ── Check watch status ───────────────────────────
-router.get("/auctions/:id/watch", requireAuth, async (req, res): Promise<void> => {
+// ── PATCH /auctions/:id ───────────────────────────────────────────────────────
+router.patch("/auctions/:id", requireAuth, async (req: Request, res: Response): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
-  const auctionId = Number(req.params["id"]);
-  if (isNaN(auctionId)) { res.status(400).json({ error: "ID invalide" }); return; }
-
-  const result = await db.execute(
-    sql`SELECT 1 FROM auction_watchers WHERE user_id = ${user.id} AND auction_id = ${auctionId}`,
-  );
-  res.json({ watching: result.rows.length > 0 });
-});
-
-// ─── POST /auctions/:id/watch ── Follow an auction ───────────────────────────
-router.post("/auctions/:id/watch", requireAuth, async (req, res): Promise<void> => {
-  const user = (req as AuthenticatedRequest).user;
-  const auctionId = Number(req.params["id"]);
-  if (isNaN(auctionId)) { res.status(400).json({ error: "ID invalide" }); return; }
-
-  // Verify auction exists
-  const [auction] = await db
-    .select({ id: auctionsTable.id })
-    .from(auctionsTable)
-    .where(eq(auctionsTable.id, auctionId))
-    .limit(1);
-  if (!auction) { res.status(404).json({ error: "Enchère introuvable" }); return; }
-
-  await db.execute(
-    sql`INSERT INTO auction_watchers (user_id, auction_id)
-        VALUES (${user.id}, ${auctionId})
-        ON CONFLICT (user_id, auction_id) DO NOTHING`,
-  );
-
-  res.json({ watching: true });
-});
-
-// ─── DELETE /auctions/:id/watch ── Unfollow an auction ───────────────────────
-router.delete("/auctions/:id/watch", requireAuth, async (req, res): Promise<void> => {
-  const user = (req as AuthenticatedRequest).user;
-  const auctionId = Number(req.params["id"]);
-  if (isNaN(auctionId)) { res.status(400).json({ error: "ID invalide" }); return; }
-
-  await db.execute(
-    sql`DELETE FROM auction_watchers WHERE user_id = ${user.id} AND auction_id = ${auctionId}`,
-  );
-
-  res.json({ watching: false });
-});
-
-// ─── GET /listings/:id/auction ── Auction for a listing ──────────────────────
-router.get("/listings/:id/auction", async (req, res): Promise<void> => {
-  const listingId = Number(req.params["id"]);
-  if (isNaN(listingId)) { res.status(400).json({ error: "ID invalide" }); return; }
+  const id = parseId(req.params["id"]);
+  if (!id) { res.status(400).json({ error: "ID invalide" }); return; }
 
   const [auction] = await db
     .select()
     .from(auctionsTable)
-    .where(eq(auctionsTable.listingId, listingId))
-    .orderBy(desc(auctionsTable.id))
+    .where(eq(auctionsTable.id, id))
     .limit(1);
 
-  if (!auction) { res.status(404).json({ error: "Aucune enchère pour cette annonce" }); return; }
-  res.json(auction);
+  if (!auction) { res.status(404).json({ error: "Enchère introuvable" }); return; }
+  if (auction.sellerId !== user.id) { res.status(403).json({ error: "Accès refusé" }); return; }
+  if (!["draft", "scheduled"].includes(auction.status)) {
+    res.status(400).json({ error: "Seules les enchères en brouillon ou planifiées peuvent être modifiées" });
+    return;
+  }
+
+  const bidCount = await getBidCount(id);
+  if (bidCount > 0) {
+    res.status(400).json({ error: "Impossible de modifier une enchère qui a déjà reçu des offres" });
+    return;
+  }
+
+  const { startingBid, reservePrice, startsAt, endsAt } = req.body ?? {};
+
+  const updates: {
+    startingBid?: number;
+    reservePrice?: number | null;
+    startsAt?: Date;
+    endsAt?: Date;
+    updatedAt: Date;
+  } = { updatedAt: new Date() };
+
+  if (startingBid !== undefined) {
+    const v = Number(startingBid);
+    if (isNaN(v) || v < 100000) { res.status(400).json({ error: "startingBid doit être >= 100 000 FCFA" }); return; }
+    updates.startingBid = v;
+  }
+  if (reservePrice !== undefined) {
+    updates.reservePrice = reservePrice === null ? null : Number(reservePrice);
+  }
+  if (startsAt !== undefined) {
+    const d = new Date(startsAt);
+    if (isNaN(d.getTime())) { res.status(400).json({ error: "startsAt invalide" }); return; }
+    updates.startsAt = d;
+  }
+  if (endsAt !== undefined) {
+    const d = new Date(endsAt);
+    if (isNaN(d.getTime())) { res.status(400).json({ error: "endsAt invalide" }); return; }
+    updates.endsAt = d;
+  }
+
+  const [updated] = await db
+    .update(auctionsTable)
+    .set(updates)
+    .where(eq(auctionsTable.id, id))
+    .returning();
+
+  res.json(updated);
 });
 
-// ─── POST /auctions/:id/bids ── Place a bid ───────────────────────────────────
-router.post("/auctions/:id/bids", requireAuth, async (req, res): Promise<void> => {
+// ── DELETE /auctions/:id ──────────────────────────────────────────────────────
+router.delete("/auctions/:id", requireAuth, async (req: Request, res: Response): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
-  const auctionId = Number(req.params["id"]);
-  if (isNaN(auctionId)) { res.status(400).json({ error: "ID invalide" }); return; }
+  const id = parseId(req.params["id"]);
+  if (!id) { res.status(400).json({ error: "ID invalide" }); return; }
 
-  const { amount } = req.body ?? {};
-  if (!amount || Number(amount) < 1) {
+  const [auction] = await db
+    .select()
+    .from(auctionsTable)
+    .where(eq(auctionsTable.id, id))
+    .limit(1);
+
+  if (!auction) { res.status(404).json({ error: "Enchère introuvable" }); return; }
+
+  const isAdmin = user.role === "admin";
+  const isSeller = auction.sellerId === user.id;
+  if (!isAdmin && !isSeller) { res.status(403).json({ error: "Accès refusé" }); return; }
+
+  if (auction.status === "live") {
+    const bidCount = await getBidCount(id);
+    if (bidCount > 0) {
+      res.status(409).json({ error: "Impossible d'annuler une enchère avec des offres actives" });
+      return;
+    }
+  }
+
+  await db
+    .update(auctionsTable)
+    .set({ status: "cancelled", updatedAt: new Date() })
+    .where(eq(auctionsTable.id, id));
+
+  res.json({ success: true });
+});
+
+// ── POST /auctions/:id/bid ────────────────────────────────────────────────────
+router.post("/auctions/:id/bid", requireAuth, async (req: Request, res: Response): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const id = parseId(req.params["id"]);
+  if (!id) { res.status(400).json({ error: "ID invalide" }); return; }
+
+  const { amount, maxAutoBid } = req.body ?? {};
+  const amountNum = Number(amount);
+  if (!amount || isNaN(amountNum) || amountNum < 1) {
     res.status(400).json({ error: "Montant invalide" });
     return;
   }
 
-  await maybeActivate(auctionId);
-  await maybeClose(auctionId);
-
   const [auction] = await db
     .select()
     .from(auctionsTable)
-    .where(eq(auctionsTable.id, auctionId))
+    .where(eq(auctionsTable.id, id))
     .limit(1);
 
   if (!auction) { res.status(404).json({ error: "Enchère introuvable" }); return; }
-  if (auction.status !== "active") {
-    res.status(400).json({ error: "Cette enchère n'est pas ouverte" });
+  if (auction.status !== "live") {
+    res.status(400).json({ error: "Cette enchère n'est pas ouverte aux offres" });
     return;
   }
 
-  // Seller cannot bid on their own auction
-  const [listing] = await db
-    .select({ userId: listingsTable.userId, title: listingsTable.title })
-    .from(listingsTable)
-    .where(eq(listingsTable.id, auction.listingId))
-    .limit(1);
-
-  if (listing?.userId === user.id) {
+  if (auction.sellerId === user.id) {
     res.status(403).json({ error: "Vous ne pouvez pas enchérir sur votre propre annonce" });
     return;
   }
 
-  const minBid = auction.currentBidAmount
-    ? auction.currentBidAmount + 1
-    : auction.startPrice;
+  const minimumBid =
+    auction.currentBid !== null
+      ? auction.currentBid + auction.incrementMin
+      : auction.startingBid;
 
-  if (Number(amount) < minBid) {
+  if (amountNum < minimumBid) {
     res.status(400).json({
-      error: `L'offre doit être ≥ ${minBid.toLocaleString("fr-CI")} FCFA`,
-      minBid,
+      error: `L'offre minimale est de ${minimumBid.toLocaleString("fr-CI")} FCFA`,
+      minimumBid,
     });
     return;
   }
 
-  // Remember previous top bidder before inserting (for outbid alert)
-  let prevTopBidderId: number | null = null;
-  if (auction.currentBidAmount) {
-    const [prevTop] = await db
-      .select({ userId: bidsTable.userId })
-      .from(bidsTable)
-      .where(
-        and(
-          eq(bidsTable.auctionId, auctionId),
-          eq(bidsTable.amount, auction.currentBidAmount),
-        ),
-      )
-      .orderBy(desc(bidsTable.createdAt))
-      .limit(1);
-    prevTopBidderId = prevTop?.userId ?? null;
+  const prevBidderId = auction.currentBidderId;
+
+  await db
+    .insert(auctionBidsTable)
+    .values({
+      auctionId: id,
+      userId: user.id,
+      amount: amountNum,
+      isAutoBid: false,
+      maxAutoBid: maxAutoBid != null ? Number(maxAutoBid) : null,
+    });
+
+  const now = new Date();
+  let newEndsAt = auction.endsAt;
+  let newExtensionCount = auction.extensionCount;
+
+  const twoMinutesMs = 2 * 60 * 1000;
+  if (newEndsAt.getTime() - now.getTime() < twoMinutesMs && newExtensionCount < 5) {
+    newEndsAt = new Date(newEndsAt.getTime() + twoMinutesMs);
+    newExtensionCount += 1;
   }
 
-  const [bid] = await db
-    .insert(bidsTable)
-    .values({ auctionId, userId: user.id, amount: Number(amount) })
-    .returning();
-
-  // Update auction cache
   await db
     .update(auctionsTable)
     .set({
-      currentBidAmount: Number(amount),
-      bidCount: sql`${auctionsTable.bidCount} + 1`,
+      currentBid: amountNum,
+      currentBidderId: user.id,
+      endsAt: newEndsAt,
+      extensionCount: newExtensionCount,
+      updatedAt: now,
     })
-    .where(eq(auctionsTable.id, auctionId));
+    .where(eq(auctionsTable.id, id));
 
-  const listingTitle = listing?.title ?? "votre annonce";
-  const amountStr = Number(amount).toLocaleString("fr-CI");
+  // Auto-bid counter
+  if (prevBidderId && prevBidderId !== user.id) {
+    const [prevTopBid] = await db
+      .select({ maxAutoBid: auctionBidsTable.maxAutoBid })
+      .from(auctionBidsTable)
+      .where(
+        and(
+          eq(auctionBidsTable.auctionId, id),
+          eq(auctionBidsTable.userId, prevBidderId),
+        ),
+      )
+      .orderBy(desc(auctionBidsTable.createdAt))
+      .limit(1);
 
-  // Fire-and-forget notifications (don't block the response)
-  Promise.resolve().then(async () => {
-    const watcherIds = await getWatcherIds(auctionId);
-    const alreadyNotified = new Set<number>([user.id]);
-
-    // Outbid alert — previous top bidder
-    if (prevTopBidderId && prevTopBidderId !== user.id) {
-      alreadyNotified.add(prevTopBidderId);
-      createNotification({
-        userId: prevTopBidderId,
-        type: "offer_received",
-        title: "⬆️ Vous avez été surenchéri !",
-        body: `Une offre de ${amountStr} FCFA dépasse votre mise sur « ${listingTitle} ». Enchérissez à nouveau avant la fin !`,
-        url: `/encheres/${auctionId}`,
-      });
+    if (prevTopBid?.maxAutoBid && prevTopBid.maxAutoBid > amountNum) {
+      const counterAmount = Math.min(
+        amountNum + auction.incrementMin,
+        prevTopBid.maxAutoBid,
+      );
+      if (counterAmount > amountNum) {
+        await db.insert(auctionBidsTable).values({
+          auctionId: id,
+          userId: prevBidderId,
+          amount: counterAmount,
+          isAutoBid: true,
+          maxAutoBid: prevTopBid.maxAutoBid,
+        });
+        await db
+          .update(auctionsTable)
+          .set({
+            currentBid: counterAmount,
+            currentBidderId: prevBidderId,
+            updatedAt: new Date(),
+          })
+          .where(eq(auctionsTable.id, id));
+      }
     }
+  }
 
-    // Seller alert — new bid on their auction
-    if (listing?.userId && !alreadyNotified.has(listing.userId)) {
-      alreadyNotified.add(listing.userId);
-      createNotification({
-        userId: listing.userId,
-        type: "offer_received",
-        title: "💰 Nouvelle offre sur votre enchère",
-        body: `Une offre de ${amountStr} FCFA a été placée sur « ${listingTitle} ».`,
-        url: `/encheres/${auctionId}`,
-      });
-    }
+  // Notify previous highest bidder (outbid) — fire and forget
+  if (prevBidderId && prevBidderId !== user.id) {
+    Promise.resolve().then(async () => {
+      try {
+        const [prevUser] = await db
+          .select({ phone: usersTable.phone })
+          .from(usersTable)
+          .where(eq(usersTable.id, prevBidderId))
+          .limit(1);
+        if (prevUser?.phone) {
+          const [listing] = await db
+            .select({ title: listingsTable.title })
+            .from(listingsTable)
+            .where(eq(listingsTable.id, auction.listingId))
+            .limit(1);
+          const title = listing?.title ?? "votre annonce";
+          await sendWhatsAppMessage(
+            prevUser.phone,
+            `Vous avez ete surencheri sur « ${title} » ! Une offre de ${amountNum.toLocaleString("fr-CI")} FCFA depasse votre mise. Encherissez a nouveau avant la fin !`,
+          );
+        }
+      } catch (err) {
+        logger.warn({ err }, "Failed to send outbid WhatsApp notification");
+      }
+    }).catch(() => {});
+  }
 
-    // Watchers alert — new bid on a followed auction
-    for (const watcherId of watcherIds) {
-      if (alreadyNotified.has(watcherId)) continue;
-      alreadyNotified.add(watcherId);
-      createNotification({
-        userId: watcherId,
-        type: "offer_received",
-        title: "🔔 Nouvelle offre sur une enchère suivie",
-        body: `Une offre de ${amountStr} FCFA vient d'être placée sur « ${listingTitle} ».`,
-        url: `/encheres/${auctionId}`,
-      });
-    }
-  }).catch(() => {});
+  logger.info({ auctionId: id, userId: user.id, amount: amountNum }, "Bid placed");
 
-  req.log.info({ auctionId, userId: user.id, amount }, "Bid placed");
-  res.status(201).json({ ...bid, minNextBid: Number(amount) + 1 });
+  const [updatedAuction] = await db
+    .select()
+    .from(auctionsTable)
+    .where(eq(auctionsTable.id, id))
+    .limit(1);
+
+  const bidCount = await getBidCount(id);
+  const watching = await isWatchingAuction(id, user.id);
+
+  res.status(201).json({
+    ...updatedAuction,
+    bidCount,
+    isWatching: watching,
+    timeLeftMs: updatedAuction ? updatedAuction.endsAt.getTime() - Date.now() : 0,
+  });
+});
+
+// ── POST /auctions/:id/watch ── Toggle watch ──────────────────────────────────
+router.post("/auctions/:id/watch", requireAuth, async (req: Request, res: Response): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const id = parseId(req.params["id"]);
+  if (!id) { res.status(400).json({ error: "ID invalide" }); return; }
+
+  const [auction] = await db
+    .select({ id: auctionsTable.id })
+    .from(auctionsTable)
+    .where(eq(auctionsTable.id, id))
+    .limit(1);
+  if (!auction) { res.status(404).json({ error: "Enchère introuvable" }); return; }
+
+  const [existing] = await db
+    .select({ auctionId: auctionWatchersTable.auctionId })
+    .from(auctionWatchersTable)
+    .where(
+      and(
+        eq(auctionWatchersTable.auctionId, id),
+        eq(auctionWatchersTable.userId, user.id),
+      ),
+    )
+    .limit(1);
+
+  if (existing) {
+    await db
+      .delete(auctionWatchersTable)
+      .where(
+        and(
+          eq(auctionWatchersTable.auctionId, id),
+          eq(auctionWatchersTable.userId, user.id),
+        ),
+      );
+    res.json({ watching: false });
+  } else {
+    await db
+      .insert(auctionWatchersTable)
+      .values({ auctionId: id, userId: user.id });
+    res.json({ watching: true });
+  }
 });
 
 export default router;

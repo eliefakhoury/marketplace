@@ -32,7 +32,7 @@ import {
 } from 'lucide-react';
 
 type ReportStatus = 'pending' | 'reviewed' | 'dismissed';
-type AdminTab = 'stats' | 'listings' | 'boosts' | 'reports' | 'listing-reports' | 'appearance' | 'dealers' | 'services' | 'conciergerie' | 'users' | 'verification' | 'reviews' | 'payments' | 'broadcast' | 'announcement' | 'inspection-requests' | 'disputes' | 'makes' | 'campaigns' | 'devtools';
+type AdminTab = 'stats' | 'listings' | 'boosts' | 'reports' | 'listing-reports' | 'appearance' | 'dealers' | 'services' | 'conciergerie' | 'users' | 'verification' | 'reviews' | 'payments' | 'broadcast' | 'announcement' | 'inspection-requests' | 'disputes' | 'makes' | 'campaigns' | 'auctions' | 'devtools';
 
 const PROVIDER_LABELS: Record<string, string> = {
   wave:         'Wave',
@@ -3616,6 +3616,16 @@ export default function AdminPage() {
           <Zap className="w-4 h-4" />Campagnes
         </button>
         <button
+          onClick={() => setTab('auctions')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
+            tab === 'auctions'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          🔨 Enchères
+        </button>
+        <button
           onClick={() => setTab('devtools')}
           className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
             tab === 'devtools'
@@ -3653,6 +3663,7 @@ export default function AdminPage() {
       {tab === 'disputes'         && <DisputesPanel />}
       {tab === 'makes'            && <VehicleMakesPanel />}
       {tab === 'campaigns'        && <DiscountCampaignsPanel />}
+      {tab === 'auctions'         && <AuctionsAdminPanel />}
       {tab === 'devtools'         && <DevToolsPanel />}
     </div>
   );
@@ -4533,6 +4544,148 @@ function DealerReviewsPanel() {
           <span className="text-sm text-muted-foreground">{page} / {pages}</span>
           <button disabled={page >= pages} onClick={() => setPage(p => p + 1)}
             className="w-8 h-8 flex items-center justify-center rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 text-sm">›</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Auctions Admin Panel ──────────────────────────────────────────────────────
+function AuctionsAdminPanel() {
+  const { toast } = useToast();
+  const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('automoto_token') ?? '') : '';
+  const [auctions, setAuctions] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  const fetchAuctions = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/admin/auctions', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setAuctions(Array.isArray(data) ? data : data.auctions ?? []);
+      }
+    } catch {}
+    setLoading(false);
+  };
+
+  React.useEffect(() => { fetchAuctions(); }, []);
+
+  const cancelAuction = async (id: number) => {
+    const res = await fetch(`/api/auctions/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.ok) {
+      toast({ title: 'Enchère annulée' });
+      fetchAuctions();
+    } else {
+      toast({ title: 'Erreur', description: "Impossible d'annuler.", variant: 'destructive' });
+    }
+  };
+
+  const endAuction = async (id: number) => {
+    const res = await fetch(`/api/admin/auctions/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ status: 'ended' }),
+    });
+    if (res.ok) {
+      toast({ title: 'Enchère terminée' });
+      fetchAuctions();
+    } else {
+      toast({ title: 'Erreur', description: 'Impossible de terminer.', variant: 'destructive' });
+    }
+  };
+
+  const statusBadge = (status: string) => {
+    switch (status) {
+      case 'live':      return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700">En direct</span>;
+      case 'scheduled': return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-700">Planifiée</span>;
+      case 'draft':     return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-700">Brouillon</span>;
+      case 'ended':     return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">Terminée</span>;
+      case 'cancelled': return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-600">Annulée</span>;
+      default:          return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">{status}</span>;
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-bold">Gestion des enchères</h2>
+        <button onClick={fetchAuctions} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
+          <RefreshCw className="w-3.5 h-3.5" />Actualiser
+        </button>
+      </div>
+      {auctions.length === 0 ? (
+        <div className="text-center py-12 text-muted-foreground text-sm">Aucune enchère trouvée.</div>
+      ) : (
+        <div className="rounded-xl border border-border overflow-hidden overflow-x-auto">
+          <table className="w-full text-sm min-w-[700px]">
+            <thead className="bg-muted/50">
+              <tr>
+                <th className="text-left px-4 py-3 font-medium">ID</th>
+                <th className="text-left px-4 py-3 font-medium">Annonce</th>
+                <th className="text-left px-4 py-3 font-medium">Vendeur</th>
+                <th className="text-left px-4 py-3 font-medium">Statut</th>
+                <th className="text-right px-4 py-3 font-medium">Enchère actuelle</th>
+                <th className="text-right px-4 py-3 font-medium">Offres</th>
+                <th className="text-left px-4 py-3 font-medium">Fin</th>
+                <th className="px-4 py-3" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {auctions.map((a: any) => (
+                <tr key={a.id} className="hover:bg-muted/30 transition-colors">
+                  <td className="px-4 py-3 font-mono text-xs text-muted-foreground">#{a.id}</td>
+                  <td className="px-4 py-3">
+                    <span className="font-medium line-clamp-1">{a.listing?.title ?? `Annonce #${a.listingId}`}</span>
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground text-xs">
+                    {a.seller?.name ?? a.listing?.user?.name ?? '—'}
+                  </td>
+                  <td className="px-4 py-3">{statusBadge(a.status)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums font-semibold">
+                    {a.currentBid ? `${Number(a.currentBid).toLocaleString('fr-FR')} FCFA` : '—'}
+                  </td>
+                  <td className="px-4 py-3 text-right tabular-nums">{a.bidCount ?? 0}</td>
+                  <td className="px-4 py-3 text-muted-foreground text-xs">
+                    {a.endsAt ? new Date(a.endsAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2 justify-end">
+                      {a.status !== 'ended' && a.status !== 'cancelled' && (
+                        <button
+                          onClick={() => cancelAuction(a.id)}
+                          className="text-xs px-2 py-1 rounded-lg border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
+                        >
+                          Annuler
+                        </button>
+                      )}
+                      {a.status === 'live' && (
+                        <button
+                          onClick={() => endAuction(a.id)}
+                          className="text-xs px-2 py-1 rounded-lg border border-orange-200 bg-orange-50 text-orange-600 hover:bg-orange-100 transition-colors"
+                        >
+                          Terminer
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

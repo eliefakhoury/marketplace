@@ -23,6 +23,8 @@ export * from "./dealerCustomPages";
 export * from "./bookings";
 export * from "./searchAlerts";
 export * from "./auctions";
+export * from "./auctionBids";
+export * from "./auctionWatchers";
 export * from "./listingReports";
 export * from "./dealerFollowers";
 export * from "./sellerRatings";

@@ -1020,6 +1020,14 @@ export default function SellPage() {
   const [boostProvider, setBoostProvider] = useState('');
   const [boostPhone,    setBoostPhone]    = useState(() => (user as any)?.phone ?? '');
 
+  // ── Auction state ─────────────────────────────────────────────────────────
+  const [auctionEnabled,   setAuctionEnabled]   = useState(false);
+  const [auctionStartingBid, setAuctionStartingBid] = useState('');
+  const [auctionReservePrice, setAuctionReservePrice] = useState('');
+  const [auctionDuration,  setAuctionDuration]  = useState(24);
+  const [auctionScheduleNow, setAuctionScheduleNow] = useState(true);
+  const [auctionScheduledAt, setAuctionScheduledAt] = useState('');
+
   const toggleBoostType = (t: 'sponsored_banner' | 'top_category') =>
     setBoostTypes(prev => {
       const next = new Set(prev);
@@ -1376,6 +1384,24 @@ export default function SellPage() {
         });
       }
 
+      // Create auction if enabled
+      if (auctionEnabled && auctionStartingBid) {
+        const startsAt = auctionScheduleNow ? new Date() : new Date(auctionScheduledAt);
+        const endsAt = new Date(startsAt.getTime() + auctionDuration * 60 * 60 * 1000);
+        await fetch('/api/auctions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            listingId: listing.id,
+            startingBid: parseInt(auctionStartingBid),
+            reservePrice: auctionReservePrice ? parseInt(auctionReservePrice) : undefined,
+            startsAt,
+            endsAt,
+          }),
+          credentials: 'include',
+        });
+      }
+
       const onPaymentSuccess = (result: any) => {
         const redirectUrl: string = result.redirectUrl ?? '';
         if (redirectUrl.includes('/dev-complete/')) {
@@ -1408,7 +1434,7 @@ export default function SellPage() {
           );
         } else {
           // Concierge with no inspection — truly free
-          toast({ title: '🎉 Annonce soumise !', description: "Notre équipe la vérifie et vous notifiera dès qu'elle sera publiée.", duration: 6000 });
+          toast({ title: '🎉 Annonce soumise !', description: auctionEnabled ? "Votre enchère a été créée. Notre équipe vérifiera l'annonce avant publication." : "Notre équipe la vérifie et vous notifiera dès qu'elle sera publiée.", duration: 6000 });
           handleClose();
           setLocation(`/listings/${listing.id}`);
         }
@@ -2420,6 +2446,104 @@ export default function SellPage() {
                 ))}
               </div>
             </SectionCard>
+
+            {/* Auction toggle */}
+            {(formData.listingType === 'sale' || formData.listingType === 'both') && (
+              <SectionCard title="Enchères" subtitle="Mettez ce véhicule aux enchères pour maximiser son prix de vente">
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <p className="font-medium text-foreground">Mettre en vente aux enchères</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Les acheteurs s'affrontent pour obtenir ce véhicule</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAuctionEnabled(v => !v)}
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${auctionEnabled ? 'bg-gray-800' : 'bg-gray-300'}`}
+                  >
+                    <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${auctionEnabled ? 'translate-x-6' : 'translate-x-1'}`} />
+                  </button>
+                </div>
+                {auctionEnabled && (
+                  <div className="space-y-4 pt-2 border-t border-border">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="col-span-2 sm:col-span-1">
+                        <label className="block text-sm font-medium text-foreground mb-1">Mise de départ (FCFA) <span className="text-red-500">*</span></label>
+                        <input
+                          type="number"
+                          min={100000}
+                          step={5000}
+                          required={auctionEnabled}
+                          value={auctionStartingBid}
+                          onChange={e => setAuctionStartingBid(e.target.value)}
+                          placeholder="Ex: 500 000"
+                          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30"
+                        />
+                        <p className="text-xs text-muted-foreground mt-1">Montant minimum pour débuter les enchères</p>
+                      </div>
+                      <div className="col-span-2 sm:col-span-1">
+                        <label className="block text-sm font-medium text-foreground mb-1">Prix de réserve (FCFA)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={5000}
+                          value={auctionReservePrice}
+                          onChange={e => setAuctionReservePrice(e.target.value)}
+                          placeholder="Optionnel"
+                          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30"
+                        />
+                        <p className="text-xs text-muted-foreground mt-1">Le véhicule ne sera vendu que si ce montant est atteint (optionnel)</p>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-foreground mb-1">Durée de l'enchère</label>
+                      <select
+                        value={auctionDuration}
+                        onChange={e => setAuctionDuration(Number(e.target.value))}
+                        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30"
+                      >
+                        <option value={24}>24 heures</option>
+                        <option value={48}>48 heures</option>
+                        <option value={72}>72 heures</option>
+                        <option value={168}>7 jours</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-foreground mb-2">Début</label>
+                      <div className="flex flex-col gap-2">
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="auctionStart"
+                            checked={auctionScheduleNow}
+                            onChange={() => setAuctionScheduleNow(true)}
+                            className="text-primary"
+                          />
+                          <span className="text-sm">Immédiatement</span>
+                        </label>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="auctionStart"
+                            checked={!auctionScheduleNow}
+                            onChange={() => setAuctionScheduleNow(false)}
+                            className="text-primary"
+                          />
+                          <span className="text-sm">Planifier</span>
+                        </label>
+                        {!auctionScheduleNow && (
+                          <input
+                            type="datetime-local"
+                            value={auctionScheduledAt}
+                            onChange={e => setAuctionScheduledAt(e.target.value)}
+                            className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30"
+                          />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </SectionCard>
+            )}
 
             <SectionCard title="Prix" subtitle={formData.listingType === 'rental' ? 'Définissez votre tarif de location' : formData.listingType === 'both' ? 'Définissez vos prix de vente et de location' : 'Définissez votre prix de vente'}>
               <div className="grid grid-cols-2 gap-4">

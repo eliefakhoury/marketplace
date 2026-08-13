@@ -14,6 +14,7 @@ import router from "./routes";
 import { logger } from "./lib/logger";
 import { errorHandler } from "./middlewares/errorHandler";
 import { startCampaignExpiryChecker } from "./lib/campaignExpiry";
+import { startAuctionScheduler } from "./lib/auctionScheduler";
 import { initSentry, setupSentryRequestHandlers, setupSentryErrorHandler } from "./lib/sentry";
 import { db, listingsTable, dealersTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
@@ -115,6 +116,7 @@ app.get("/robots.txt", (_req, res) => {
 
 // ── Background jobs ───────────────────────────────────────────────────────────
 startCampaignExpiryChecker();
+startAuctionScheduler();
 
 // ── API routes ────────────────────────────────────────────────────────────────
 app.use("/api", router);

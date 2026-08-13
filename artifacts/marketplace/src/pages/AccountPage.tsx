@@ -30,7 +30,7 @@ import {
   Gift, Copy, Users, Pause, CheckSquare, Square,
 } from 'lucide-react';
 
-type Tab = 'tableau-de-bord' | 'annonces' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages';
+type Tab = 'tableau-de-bord' | 'annonces' | 'encheres' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages';
 
 // ── MesPaiements ─────────────────────────────────────────────────────────────
 function MesPaiements() {
@@ -632,6 +632,130 @@ function UserAvatar({ user, dark }: { user: { name?: string | null; phone: strin
           Supprimer
         </button>
       )}
+    </div>
+  );
+}
+
+// ── Tab: Mes Enchères ─────────────────────────────────────────────────────────
+function MesEncheres() {
+  const { toast } = useToast();
+  const [auctions, setAuctions] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchAuctions = async () => {
+    setLoading(true);
+    try {
+      const token = localStorage.getItem('automoto_token') ?? '';
+      const res = await fetch('/api/auctions/my', {
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'include',
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setAuctions(Array.isArray(data) ? data : data.auctions ?? []);
+      }
+    } catch {}
+    setLoading(false);
+  };
+
+  useEffect(() => { fetchAuctions(); }, []);
+
+  const cancelAuction = async (id: number) => {
+    const token = localStorage.getItem('automoto_token') ?? '';
+    const res = await fetch(`/api/auctions/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'include',
+    });
+    if (res.ok) {
+      toast({ title: 'Enchère annulée' });
+      fetchAuctions();
+    } else {
+      toast({ title: 'Erreur', description: "Impossible d'annuler l'enchère.", variant: 'destructive' });
+    }
+  };
+
+  const statusBadge = (status: string) => {
+    switch (status) {
+      case 'live':      return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700">En direct</span>;
+      case 'scheduled': return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-700">Planifiée</span>;
+      case 'draft':     return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-700">Planifiée</span>;
+      case 'ended':     return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">Terminée</span>;
+      case 'cancelled': return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-600">Annulée</span>;
+      default:          return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">{status}</span>;
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (auctions.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <Tag className="w-10 h-10 mx-auto mb-4 text-muted-foreground opacity-40" />
+        <p className="text-muted-foreground font-medium mb-2">Vous n'avez pas encore d'enchères.</p>
+        <p className="text-sm text-muted-foreground">Créez une annonce et activez les enchères lors de la publication.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-lg font-bold">Mes enchères</h2>
+      <div className="rounded-xl border border-border overflow-hidden overflow-x-auto">
+        <table className="w-full text-sm min-w-[640px]">
+          <thead className="bg-muted/50">
+            <tr>
+              <th className="text-left px-4 py-3 font-medium">Annonce</th>
+              <th className="text-left px-4 py-3 font-medium">Statut</th>
+              <th className="text-right px-4 py-3 font-medium">Enchère actuelle</th>
+              <th className="text-left px-4 py-3 font-medium">Fin</th>
+              <th className="text-right px-4 py-3 font-medium">Offres</th>
+              <th className="px-4 py-3" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {auctions.map((a: any) => (
+              <tr key={a.id} className="hover:bg-muted/30 transition-colors">
+                <td className="px-4 py-3">
+                  <span className="font-medium line-clamp-1">{a.listing?.title ?? `Annonce #${a.listingId}`}</span>
+                </td>
+                <td className="px-4 py-3">{statusBadge(a.status)}</td>
+                <td className="px-4 py-3 text-right tabular-nums font-semibold">
+                  {a.currentBid ? `${Number(a.currentBid).toLocaleString('fr-FR')} FCFA` : '—'}
+                </td>
+                <td className="px-4 py-3 text-muted-foreground text-xs">
+                  {a.endsAt ? new Date(a.endsAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}
+                </td>
+                <td className="px-4 py-3 text-right tabular-nums">{a.bidCount ?? 0}</td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-2 justify-end">
+                    <a
+                      href={`/encheres/${a.id}`}
+                      className="text-xs px-2 py-1 rounded-lg border border-border hover:bg-muted transition-colors"
+                    >
+                      Voir
+                    </a>
+                    {['draft','scheduled','live'].includes(a.status) && (
+                      <button
+                        onClick={() => cancelAuction(a.id)}
+                        className="text-xs px-2 py-1 rounded-lg border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
+                      >
+                        Annuler
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -4697,7 +4821,7 @@ function SellerOverview({ onTabChange }: { onTabChange: (tab: Tab) => void }) {
   );
 }
 
-const VALID_TABS = ['tableau-de-bord','annonces','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages'];
+const VALID_TABS = ['tableau-de-bord','annonces','encheres','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages'];
 
 // ── Main AccountPage component ───────────────────────────────────────────────
 export default function AccountPage() {
@@ -4755,6 +4879,7 @@ export default function AccountPage() {
   const tabs: { key: Tab; label: string; icon: React.ElementType; count?: number }[] = [
     { key: 'tableau-de-bord', label: 'Tableau de bord',         icon: LayoutDashboard },
     { key: 'annonces',      label: 'Mes annonces',            icon: Edit3,     count: myListings?.total },
+    { key: 'encheres',      label: 'Mes enchères',            icon: Tag },
     { key: 'offres',        label: 'Offres concessionnaires', icon: Building2, count: pendingOfferCount || undefined },
     { key: 'favoris',       label: 'Mes favoris',             icon: Heart,     count: saved?.length },
     { key: 'messages',      label: 'Messages',                icon: MessageSquare, count: totalUnread || undefined },
@@ -4837,6 +4962,7 @@ export default function AccountPage() {
         <div className="bg-card border border-border rounded-2xl p-6">
           {activeTab === 'tableau-de-bord' && <SellerOverview onTabChange={(t) => { setActiveTab(t); setLocation('/account?tab=' + t, { replace: true }); }} />}
           {activeTab === 'annonces'      && <MesAnnonces />}
+          {activeTab === 'encheres'      && <MesEncheres />}
           {activeTab === 'offres'        && <OffresConcessionnaires />}
           {activeTab === 'favoris'       && <MesFavoris />}
           {activeTab === 'messages'      && <MessagesTab conversations={allConversations} />}

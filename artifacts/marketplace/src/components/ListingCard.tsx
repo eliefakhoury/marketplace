@@ -61,6 +61,10 @@ interface ListingCardProps {
     sellerResponseLabel?: string | null;
     listingType?: string | null;
     dailyRate?: number | null;
+    auctionEndsAt?: string | null;
+    auctionCurrentBid?: number | null;
+    auctionStatus?: string | null;
+    auctionBidCount?: number | null;
   };
   /** When true the save/heart button is hidden (e.g. inside the saved list itself) */
   hideSave?: boolean;
@@ -206,8 +210,15 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
           )}
         </div>
 
+        {/* Auction badge — top right */}
+        {listing.auctionStatus === 'live' && (
+          <span className="absolute top-2 right-2 z-10 bg-red-600 text-white text-xs px-2 py-0.5 rounded-full font-bold">
+            🔨 ENCHÈRE
+          </span>
+        )}
+
         {/* Urgent badge — top right */}
-        {listing.isUrgent && (
+        {listing.isUrgent && !listing.auctionStatus && (
           <span className="absolute top-2 right-2 z-10 bg-red-600 text-white text-xs px-2 py-0.5 rounded-full font-bold">
             🔴 Urgent
           </span>
@@ -301,6 +312,23 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
             </div>
           )
         }
+        {/* Auction info */}
+        {listing.auctionStatus === 'live' && (
+          <div className="flex items-center justify-between -mt-2 mb-3 text-xs">
+            <span className="text-red-600 font-semibold">
+              {listing.auctionCurrentBid
+                ? `Enchère: ${Number(listing.auctionCurrentBid).toLocaleString('fr-FR')} FCFA`
+                : 'Mise de départ'}
+            </span>
+            {listing.auctionEndsAt && (() => {
+              const ms = new Date(listing.auctionEndsAt).getTime() - Date.now();
+              if (ms <= 0) return <span className="text-muted-foreground">Terminée</span>;
+              const h = Math.floor(ms / 3600000);
+              const m = Math.floor((ms % 3600000) / 60000);
+              return <span className="text-muted-foreground font-medium">{h}h {m}m restant</span>;
+            })()}
+          </div>
+        )}
 
         <div className="mt-auto grid grid-cols-2 gap-2 text-sm text-muted-foreground">
           <div className="flex items-center gap-1.5 min-w-0">

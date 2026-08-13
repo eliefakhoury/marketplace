@@ -1,25 +1,25 @@
 /**
- * AuctionDetailPage — shows a single auction with countdown, current bid,
+ * AuctionDetailPage — full auction view with countdown, bid panel, gallery,
  * bid history, watch/follow button, and winner next-steps panel.
  *
  * Route: /encheres/:id  (public — bid/watch require auth)
  */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useLocation } from 'wouter';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { customFetch } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import {
   Loader2, ChevronLeft, Gavel, Clock, Users, TrendingUp,
-  AlertCircle, CheckCircle2, MapPin, Fuel, Gauge, ChevronRight,
-  Bell, BellOff, MessageCircle, Trophy,
+  AlertCircle, CheckCircle2, MapPin, Fuel, Gauge,
+  Bell, BellOff, Trophy,
 } from 'lucide-react';
 
 // ── Types ────────────────────────────────────────────────────────────────────
-interface Bid {
+type AuctionStatus = 'scheduled' | 'active' | 'ended' | 'cancelled';
+
+interface BidRecord {
   id: number;
   amount: number;
   createdAt: string;
@@ -52,178 +52,274 @@ interface AuctionDetail {
   reservePrice: number | null;
   startTime: string;
   endTime: string;
-  status: 'scheduled' | 'active' | 'ended' | 'cancelled';
+  status: AuctionStatus;
   currentBidAmount: number | null;
   bidCount: number;
   winnerUserId: number | null;
   listing: AuctionListing;
-  bids: Bid[];
+  bids: BidRecord[];
 }
 
-// ── Countdown hook ────────────────────────────────────────────────────────────
-function useCountdown(endTime: string | undefined) {
+// ── Helpers ──────────────────────────────────────────────────────────────────
+function formatFCFA(n: number): string {
+  return n.toLocaleString('fr-FR') + ' FCFA';
+}
+
+function timeAgo(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime();
+  const s = Math.floor(diff / 1000);
+  if (s < 60) return 'à l\'instant';
+  const m = Math.floor(s / 60);
+  if (m < 60) return `il y a ${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `il y a ${h}h`;
+  const d = Math.floor(h / 24);
+  return `il y a ${d}j`;
+}
+
+// ── Live countdown hook ───────────────────────────────────────────────────────
+function useCountdown(targetIso: string | undefined) {
   const compute = () => {
-    if (!endTime) return { days: 0, hours: 0, minutes: 0, seconds: 0, ended: true };
-    const diff = new Date(endTime).getTime() - Date.now();
+    if (!targetIso) return { days: 0, hours: 0, minutes: 0, seconds: 0, ended: true };
+    const diff = new Date(targetIso).getTime() - Date.now();
     if (diff <= 0) return { days: 0, hours: 0, minutes: 0, seconds: 0, ended: true };
     return {
       days:    Math.floor(diff / 86_400_000),
       hours:   Math.floor((diff % 86_400_000) / 3_600_000),
-      minutes: Math.floor((diff % 3_600_000) / 60_000),
-      seconds: Math.floor((diff % 60_000) / 1_000),
+      minutes: Math.floor((diff % 3_600_000)  / 60_000),
+      seconds: Math.floor((diff % 60_000)      / 1_000),
       ended: false,
     };
   };
   const [r, setR] = useState(compute);
   useEffect(() => {
-    const id = setInterval(() => setR(compute), 1_000);
+    const id = setInterval(() => setR(compute()), 1_000);
     return () => clearInterval(id);
-  }, [endTime]);
+  }, [targetIso]);
   return r;
 }
 
-function CountdownDisplay({ endTime, status }: { endTime?: string; status: string }) {
-  const r = useCountdown(endTime);
-  if (status === 'scheduled') return (
-    <div className="flex items-center gap-2 text-muted-foreground text-sm">
-      <Clock className="w-4 h-4" />
-      <span>Démarrage bientôt</span>
-    </div>
-  );
-  if (status === 'ended' || r.ended) return (
+// ── Countdown display panel ───────────────────────────────────────────────────
+function CountdownDisplay({ targetIso, label }: { targetIso?: string; label?: string }) {
+  const r = useCountdown(targetIso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  if (r.ended || !targetIso) return (
     <div className="flex items-center gap-2 text-muted-foreground text-sm">
       <CheckCircle2 className="w-4 h-4 text-green-500" />
       <span>Enchère terminée</span>
     </div>
   );
+
   return (
-    <div className="flex gap-2">
-      {[
-        { v: r.days,    l: 'j' },
-        { v: r.hours,   l: 'h' },
-        { v: r.minutes, l: 'm' },
-        { v: r.seconds, l: 's' },
-      ].map(({ v, l }) => (
-        <div key={l} className="flex flex-col items-center bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 min-w-[44px]">
-          <span className="text-lg font-bold text-amber-700 leading-none tabular-nums">
-            {String(v).padStart(2, '0')}
-          </span>
-          <span className="text-[10px] text-amber-500">{l}</span>
-        </div>
-      ))}
+    <div>
+      {label && <p className="text-xs text-muted-foreground mb-2 flex items-center gap-1"><Clock className="w-3.5 h-3.5" />{label}</p>}
+      <div className="flex gap-2">
+        {r.days > 0 && (
+          <div className="flex flex-col items-center bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 min-w-[44px]">
+            <span className="text-lg font-bold text-amber-700 leading-none tabular-nums">{r.days}</span>
+            <span className="text-[10px] text-amber-500">jour{r.days > 1 ? 's' : ''}</span>
+          </div>
+        )}
+        {[
+          { v: r.hours,   l: 'h' },
+          { v: r.minutes, l: 'm' },
+          { v: r.seconds, l: 's' },
+        ].map(({ v, l }) => (
+          <div key={l} className="flex flex-col items-center bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 min-w-[44px]">
+            <span className="text-lg font-bold text-amber-700 leading-none tabular-nums">{pad(v)}</span>
+            <span className="text-[10px] text-amber-500">{l}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
-function formatXOF(n: number) {
-  return n.toLocaleString('fr-CI') + ' FCFA';
-}
-
-function formatDate(s: string) {
-  return new Date(s).toLocaleString('fr-CI', { dateStyle: 'medium', timeStyle: 'short' });
-}
-
+// ── Main Page ─────────────────────────────────────────────────────────────────
 export default function AuctionDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [, navigate] = useLocation();
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const { toast } = useToast();
-  const qc = useQueryClient();
 
-  const [photoIndex, setPhotoIndex] = useState(0);
-  const [bidAmount, setBidAmount] = useState('');
-  const [contactingBuyer, setContactingBuyer] = useState(false);
+  const [auction, setAuction]           = useState<AuctionDetail | null>(null);
+  const [loading, setLoading]           = useState(true);
+  const [fetchError, setFetchError]     = useState(false);
+  const [photoIndex, setPhotoIndex]     = useState(0);
+  const [isWatching, setIsWatching]     = useState(false);
+  const [watchLoading, setWatchLoading] = useState(false);
+  const [bidAmount, setBidAmount]       = useState('');
+  const [autoBidOn, setAutoBidOn]       = useState(false);
+  const [maxAutoBid, setMaxAutoBid]     = useState('');
+  const [bidLoading, setBidLoading]     = useState(false);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // ── Auction data ───────────────────────────────────────────────────────────
-  const { data: auction, isLoading, error } = useQuery<AuctionDetail>({
-    queryKey: ['auction', id],
-    queryFn: () => customFetch(`/api/auctions/${id}`),
-    refetchInterval: 15_000,
-  });
-
-  // ── Watch status ───────────────────────────────────────────────────────────
-  const { data: watchData, refetch: refetchWatch } = useQuery<{ watching: boolean }>({
-    queryKey: ['auction-watch', id],
-    queryFn: () => customFetch(`/api/auctions/${id}/watch`),
-    enabled: !!user && !!id,
-    retry: false,
-  });
-  const isWatching = watchData?.watching ?? false;
-
-  const toggleWatch = useMutation({
-    mutationFn: () =>
-      customFetch<{ watching: boolean }>(`/api/auctions/${id}/watch`, {
-        method: isWatching ? 'DELETE' : 'POST',
-      }),
-    onSuccess: (data) => {
-      qc.setQueryData(['auction-watch', id], data);
-      toast({
-        title: data.watching ? '🔔 Enchère suivie' : '🔕 Enchère retirée',
-        description: data.watching
-          ? 'Vous serez notifié en cas de nouvelle offre.'
-          : 'Vous ne recevrez plus de notifications pour cette enchère.',
-      });
-    },
-    onError: () => {
-      if (!user) navigate('/login');
-    },
-  });
-
-  // ── Place bid ──────────────────────────────────────────────────────────────
-  const placeBid = useMutation({
-    mutationFn: (amount: number) =>
-      customFetch<any>(`/api/auctions/${id}/bids`, {
-        method: 'POST',
-        body: JSON.stringify({ amount }),
-      }),
-    onSuccess: (data) => {
-      toast({ title: '✅ Offre placée !', description: `Votre offre de ${formatXOF(Number(bidAmount))} est enregistrée.` });
-      setBidAmount(String(data.minNextBid));
-      qc.invalidateQueries({ queryKey: ['auction', id] });
-      // Auto-follow after bidding
-      if (!isWatching) toggleWatch.mutate();
-    },
-    onError: (e: any) => {
-      toast({ title: 'Erreur', description: e?.data?.error ?? e?.message ?? 'Erreur inattendue', variant: 'destructive' });
-    },
-  });
-
-  // ── Contact seller (winner flow) ───────────────────────────────────────────
-  const handleContactSeller = async () => {
-    if (!auction) return;
-    setContactingBuyer(true);
+  // ── Fetch auction ──────────────────────────────────────────────────────────
+  const fetchAuction = useCallback(async () => {
+    if (!id) return;
     try {
-      const conv = await customFetch<{ id: number }>('/api/conversations', {
-        method: 'POST',
-        body: JSON.stringify({
-          listingId: auction.listingId,
-          message: `Bonjour, j'ai remporté votre enchère pour « ${auction.listing.title} » avec une offre de ${formatXOF(auction.currentBidAmount ?? 0)}. Pouvons-nous finaliser la transaction ?`,
-        }),
-      });
-      navigate(`/messages/${conv.id}`);
+      const res = await fetch(`/api/auctions/${id}`);
+      if (!res.ok) throw new Error('not found');
+      const data: AuctionDetail = await res.json();
+      setAuction(data);
+      setFetchError(false);
     } catch {
-      toast({ title: 'Erreur', description: 'Impossible de démarrer la conversation.', variant: 'destructive' });
+      setFetchError(true);
     } finally {
-      setContactingBuyer(false);
+      setLoading(false);
+    }
+  }, [id]);
+
+  // ── Fetch watch status ─────────────────────────────────────────────────────
+  const fetchWatchStatus = useCallback(async () => {
+    if (!id || !isAuthenticated) return;
+    try {
+      const res = await fetch(`/api/auctions/${id}/watch`);
+      if (res.ok) {
+        const data = await res.json();
+        setIsWatching(data.watching ?? false);
+      }
+    } catch { /* noop */ }
+  }, [id, isAuthenticated]);
+
+  useEffect(() => {
+    fetchAuction();
+    fetchWatchStatus();
+  }, [fetchAuction, fetchWatchStatus]);
+
+  // Poll every 10s while live
+  useEffect(() => {
+    if (auction?.status === 'active') {
+      pollRef.current = setInterval(fetchAuction, 10_000);
+    }
+    return () => {
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+    };
+  }, [auction?.status, fetchAuction]);
+
+  // ── Set default bid amount ─────────────────────────────────────────────────
+  useEffect(() => {
+    if (!auction) return;
+    const minNext = auction.currentBidAmount != null
+      ? auction.currentBidAmount + 1
+      : auction.startPrice;
+    if (!bidAmount) setBidAmount(String(minNext));
+  }, [auction?.currentBidAmount, auction?.startPrice]);
+
+  // ── Toggle watch ───────────────────────────────────────────────────────────
+  const handleToggleWatch = async () => {
+    if (!isAuthenticated) { navigate('/login'); return; }
+    setWatchLoading(true);
+    try {
+      const method = isWatching ? 'DELETE' : 'POST';
+      const res = await fetch(`/api/auctions/${id}/watch`, { method });
+      if (res.ok) {
+        const data = await res.json();
+        setIsWatching(data.watching ?? !isWatching);
+        toast({
+          title: data.watching ? '🔔 Enchère suivie' : '🔕 Enchère retirée',
+          description: data.watching
+            ? 'Vous serez notifié en cas de nouvelle offre.'
+            : 'Vous ne recevrez plus de notifications pour cette enchère.',
+        });
+      }
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible de modifier le suivi.', variant: 'destructive' });
+    } finally {
+      setWatchLoading(false);
     }
   };
 
-  const handleBid = () => {
-    if (!user) { toast({ title: 'Connexion requise', description: 'Connectez-vous pour enchérir.', variant: 'destructive' }); navigate('/login'); return; }
+  // ── Place bid ──────────────────────────────────────────────────────────────
+  const handleBid = async () => {
+    if (!isAuthenticated) { navigate('/login'); return; }
     const amount = Number(bidAmount);
     if (!bidAmount || isNaN(amount) || amount < 1) {
       toast({ title: 'Montant invalide', variant: 'destructive' }); return;
     }
-    placeBid.mutate(amount);
+    if (!auction) return;
+
+    const minNext = auction.currentBidAmount != null
+      ? auction.currentBidAmount + 1
+      : auction.startPrice;
+
+    if (amount < minNext) {
+      toast({
+        title: 'Montant insuffisant',
+        description: `L'enchère minimum est de ${formatFCFA(minNext)}.`,
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setBidLoading(true);
+    // Optimistic update
+    const prevBids = auction.bids;
+    const optimistic: AuctionDetail = {
+      ...auction,
+      currentBidAmount: amount,
+      bidCount: auction.bidCount + 1,
+      bids: [
+        {
+          id: -1,
+          amount,
+          createdAt: new Date().toISOString(),
+          bidderName: user?.name ?? null,
+          bidderId: user?.id ?? 0,
+        },
+        ...prevBids,
+      ],
+    };
+    setAuction(optimistic);
+
+    try {
+      const body: Record<string, unknown> = { amount };
+      if (autoBidOn && maxAutoBid) body.maxAutoBid = Number(maxAutoBid);
+      const res = await fetch(`/api/auctions/${id}/bids`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        // Roll back
+        setAuction(auction);
+        toast({ title: 'Erreur', description: data?.error ?? 'Erreur inattendue.', variant: 'destructive' });
+        return;
+      }
+      toast({
+        title: '✅ Offre placée !',
+        description: `Votre offre de ${formatFCFA(amount)} est enregistrée.`,
+      });
+      if (data.minNextBid) setBidAmount(String(data.minNextBid));
+      // Auto-watch after bidding
+      if (!isWatching) {
+        fetch(`/api/auctions/${id}/watch`, { method: 'POST' })
+          .then(r => r.ok && setIsWatching(true))
+          .catch(() => {});
+      }
+      // Refetch to get real server state
+      await fetchAuction();
+    } catch {
+      setAuction(auction); // roll back
+      toast({ title: 'Erreur réseau', description: 'Votre offre n\'a pas pu être envoyée.', variant: 'destructive' });
+    } finally {
+      setBidLoading(false);
+    }
   };
 
-  if (isLoading) return (
+  // ─────────────────────────────────────────────────────────────────────────
+  if (loading) return (
     <div className="min-h-screen flex items-center justify-center">
       <Loader2 className="w-6 h-6 animate-spin text-amber-500" />
     </div>
   );
 
-  if (error || !auction) return (
+  if (fetchError || !auction) return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-3">
       <AlertCircle className="w-10 h-10 text-muted-foreground" />
       <p className="text-muted-foreground">Enchère introuvable</p>
@@ -231,41 +327,59 @@ export default function AuctionDetailPage() {
     </div>
   );
 
-  const l = auction.listing;
-  const images = l.images ?? [];
-  const currentBid = auction.currentBidAmount ?? auction.startPrice;
-  const isActive   = auction.status === 'active';
-  const isEnded    = auction.status === 'ended';
+  const l           = auction.listing;
+  const images      = l.images ?? [];
+  const isActive    = auction.status === 'active';
+  const isEnded     = auction.status === 'ended' || auction.status === 'cancelled';
   const isScheduled = auction.status === 'scheduled';
-  const isSeller   = user?.id === l.userId;
-  const isWinner   = isEnded && auction.winnerUserId === user?.id;
-  const minNextBid = (auction.currentBidAmount ?? auction.startPrice - 1) + 1;
+  const isSeller    = user?.id === l.userId;
+  const isWinner    = isEnded && auction.winnerUserId != null && auction.winnerUserId === user?.id;
+  const hasBids     = auction.currentBidAmount != null;
+  const currentBid  = auction.currentBidAmount ?? auction.startPrice;
+  const minNextBid  = auction.currentBidAmount != null
+    ? auction.currentBidAmount + 1
+    : auction.startPrice;
+
+  // Is user the current highest bidder?
+  const isHighestBidder =
+    isAuthenticated && user != null &&
+    auction.bids.length > 0 &&
+    auction.bids[0].bidderId === user.id;
+
+  // User's own highest bid amount
+  const myBid = isAuthenticated && user != null
+    ? auction.bids.find((b) => b.bidderId === user.id)?.amount ?? null
+    : null;
 
   return (
     <div className="min-h-screen bg-background">
       {/* Back nav */}
-      <div className="border-b bg-white sticky top-0 z-10">
+      <div className="border-b bg-background sticky top-0 z-10">
         <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <button onClick={() => navigate('/encheres')} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+            <button
+              onClick={() => navigate('/encheres')}
+              className="p-1.5 rounded-lg hover:bg-muted transition-colors"
+            >
               <ChevronLeft className="w-5 h-5" />
             </button>
             <Gavel className="w-5 h-5 text-amber-500 flex-shrink-0" />
             <span className="font-semibold text-sm truncate max-w-[200px] sm:max-w-none">{l.title}</span>
           </div>
 
-          {/* Watch button — top nav (desktop) */}
-          {!isSeller && !isEnded && user && (
+          {/* Watch button — desktop top nav */}
+          {!isSeller && !isEnded && isAuthenticated && (
             <button
-              onClick={() => toggleWatch.mutate()}
-              disabled={toggleWatch.isPending}
+              onClick={handleToggleWatch}
+              disabled={watchLoading}
               className={`hidden sm:flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-lg border transition-colors ${
                 isWatching
                   ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
                   : 'border-border text-muted-foreground hover:border-amber-300 hover:text-amber-700'
               }`}
             >
-              {isWatching ? <BellOff className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+              {watchLoading ? <Loader2 className="w-4 h-4 animate-spin" /> :
+               isWatching ? <BellOff className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
               {isWatching ? 'Ne plus suivre' : 'Suivre'}
             </button>
           )}
@@ -275,59 +389,32 @@ export default function AuctionDetailPage() {
       {/* Winner banner */}
       {isWinner && (
         <div className="bg-gradient-to-r from-amber-500 to-amber-600 text-white">
-          <div className="max-w-5xl mx-auto px-4 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <Trophy className="w-6 h-6 flex-shrink-0" />
-              <div>
-                <p className="font-bold">🏆 Vous avez remporté cette enchère !</p>
-                <p className="text-amber-100 text-sm">Prix final : {formatXOF(auction.currentBidAmount ?? 0)} — Contactez le vendeur pour finaliser la transaction.</p>
-              </div>
-            </div>
-            <Button
-              onClick={handleContactSeller}
-              disabled={contactingBuyer}
-              className="bg-white text-amber-700 hover:bg-amber-50 font-semibold flex-shrink-0 gap-2"
-            >
-              {contactingBuyer ? <Loader2 className="w-4 h-4 animate-spin" /> : <MessageCircle className="w-4 h-4" />}
-              Contacter le vendeur
-            </Button>
+          <div className="max-w-5xl mx-auto px-4 py-4 flex items-center gap-3">
+            <Trophy className="w-6 h-6 flex-shrink-0" />
+            <p className="font-bold">
+              🏆 Vous avez remporté cette enchère ! Le vendeur va vous contacter.
+            </p>
           </div>
         </div>
       )}
 
       <div className="max-w-5xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-5 gap-6">
-        {/* ── Left: photos + details ────────────────────────────── */}
+
+        {/* ── LEFT: photos + details + bid history ─────────────────── */}
         <div className="lg:col-span-3 space-y-4">
-          {/* Photo carousel */}
-          <div className="relative rounded-2xl overflow-hidden bg-gray-100 aspect-[4/3]">
+
+          {/* Main photo */}
+          <div className="relative rounded-2xl overflow-hidden bg-muted aspect-[4/3]">
             {images.length > 0 ? (
-              <img src={images[photoIndex]} alt={l.title} className="w-full h-full object-cover" />
+              <img
+                src={images[photoIndex]}
+                alt={l.title}
+                className="w-full h-full object-cover"
+              />
             ) : (
               <div className="w-full h-full flex items-center justify-center">
-                <Gavel className="w-12 h-12 text-gray-300" />
+                <Gavel className="w-12 h-12 text-muted-foreground/30" />
               </div>
-            )}
-            {images.length > 1 && (
-              <>
-                <button
-                  onClick={() => setPhotoIndex((i) => (i - 1 + images.length) % images.length)}
-                  className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 text-white flex items-center justify-center hover:bg-black/60"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => setPhotoIndex((i) => (i + 1) % images.length)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 text-white flex items-center justify-center hover:bg-black/60"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-                <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
-                  {images.map((_, i) => (
-                    <button key={i} onClick={() => setPhotoIndex(i)}
-                      className={`w-1.5 h-1.5 rounded-full transition-colors ${i === photoIndex ? 'bg-white' : 'bg-white/40'}`} />
-                  ))}
-                </div>
-              </>
             )}
           </div>
 
@@ -335,114 +422,194 @@ export default function AuctionDetailPage() {
           {images.length > 1 && (
             <div className="flex gap-2 overflow-x-auto pb-1">
               {images.map((src, i) => (
-                <button key={i} onClick={() => setPhotoIndex(i)}
-                  className={`flex-shrink-0 w-16 h-12 rounded-lg overflow-hidden border-2 transition-colors ${i === photoIndex ? 'border-amber-500' : 'border-transparent'}`}>
+                <button
+                  key={i}
+                  onClick={() => setPhotoIndex(i)}
+                  className={`flex-shrink-0 w-16 h-12 rounded-lg overflow-hidden border-2 transition-colors ${
+                    i === photoIndex ? 'border-amber-500' : 'border-transparent opacity-70 hover:opacity-100'
+                  }`}
+                >
                   <img src={src} alt="" className="w-full h-full object-cover" />
                 </button>
               ))}
             </div>
           )}
 
-          {/* Vehicle specs */}
+          {/* Car details card */}
           <div className="rounded-2xl border border-border p-4 space-y-3">
-            <h2 className="font-bold text-lg">{l.title}</h2>
-            <div className="flex items-center gap-1.5 text-muted-foreground text-sm">
-              <MapPin className="w-4 h-4" /> {l.location}
-            </div>
+            <h2 className="font-bold text-lg">{l.make} {l.model} {l.year}</h2>
             <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
+              {l.location && (
+                <span className="flex items-center gap-1">
+                  <MapPin className="w-3.5 h-3.5" /> {l.location}
+                </span>
+              )}
               {l.mileage != null && (
-                <span className="flex items-center gap-1"><Gauge className="w-3.5 h-3.5" /> {l.mileage.toLocaleString('fr-CI')} km</span>
+                <span className="flex items-center gap-1">
+                  <Gauge className="w-3.5 h-3.5" /> {l.mileage.toLocaleString('fr-FR')} km
+                </span>
               )}
               {l.fuelType && (
-                <span className="flex items-center gap-1"><Fuel className="w-3.5 h-3.5" /> {l.fuelType}</span>
+                <span className="flex items-center gap-1">
+                  <Fuel className="w-3.5 h-3.5" /> {l.fuelType}
+                </span>
+              )}
+              {l.transmission && (
+                <span>· {l.transmission === 'automatic' ? 'Automatique' : 'Manuelle'}</span>
               )}
               {l.color && <span>· {l.color}</span>}
-              {l.transmission && <span>· {l.transmission === 'automatic' ? 'Automatique' : 'Manuelle'}</span>}
-              <span className="px-2 py-0.5 rounded-full bg-gray-100 text-xs">{l.condition === 'new' ? 'Neuf' : 'Occasion'}</span>
+              <span className="px-2 py-0.5 rounded-full bg-muted text-xs">
+                {l.condition === 'new' ? 'Neuf' :
+                 l.condition === 'excellent' ? 'Excellent état' :
+                 l.condition === 'good' ? 'Bon état' :
+                 l.condition === 'fair' ? 'État correct' :
+                 'Occasion'}
+              </span>
             </div>
-            {l.description && <p className="text-sm text-muted-foreground leading-relaxed">{l.description}</p>}
+            {l.description && (
+              <p className="text-sm text-muted-foreground leading-relaxed">{l.description}</p>
+            )}
           </div>
 
           {/* Bid history */}
-          {auction.bids.length > 0 && (
-            <div className="rounded-2xl border border-border overflow-hidden">
-              <div className="px-4 py-3 border-b bg-gray-50 flex items-center justify-between">
-                <h3 className="font-semibold text-sm flex items-center gap-1.5">
-                  <TrendingUp className="w-4 h-4 text-amber-500" /> Historique des offres
-                </h3>
-                <span className="text-xs text-muted-foreground">{auction.bidCount} offre{auction.bidCount !== 1 ? 's' : ''}</span>
-              </div>
-              <div className="divide-y">
-                {auction.bids.slice(0, 10).map((bid, i) => (
-                  <div key={bid.id} className={`flex items-center justify-between px-4 py-2.5 text-sm ${i === 0 ? 'bg-amber-50' : ''}`}>
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center text-xs font-medium">
-                        {bid.bidderName ? bid.bidderName[0].toUpperCase() : '?'}
-                      </div>
-                      <span className="text-muted-foreground">
-                        {bid.bidderName ?? 'Enchérisseur anonyme'}
-                        {user?.id === bid.bidderId && <span className="ml-1 text-amber-600 font-medium">(vous)</span>}
-                      </span>
-                    </div>
-                    <div className="text-right">
-                      <span className={`font-semibold ${i === 0 ? 'text-amber-700' : ''}`}>{formatXOF(bid.amount)}</span>
-                      <p className="text-[10px] text-muted-foreground">{formatDate(bid.createdAt)}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+          <div className="rounded-2xl border border-border overflow-hidden">
+            <div className="px-4 py-3 border-b bg-muted/40 flex items-center justify-between">
+              <h3 className="font-semibold text-sm flex items-center gap-1.5">
+                <TrendingUp className="w-4 h-4 text-amber-500" /> Historique des enchères
+              </h3>
+              <span className="text-xs text-muted-foreground">
+                {auction.bidCount} offre{auction.bidCount !== 1 ? 's' : ''}
+              </span>
             </div>
-          )}
+            {auction.bids.length === 0 ? (
+              <div className="px-4 py-8 text-center text-sm text-muted-foreground">
+                Aucune enchère pour le moment. Soyez le premier !
+              </div>
+            ) : (
+              <div className="divide-y">
+                {auction.bids.slice(0, 10).map((bid, i) => {
+                  const isYours = user != null && bid.bidderId === user.id;
+                  return (
+                    <div
+                      key={bid.id}
+                      className={`flex items-center justify-between px-4 py-2.5 text-sm ${
+                        isYours ? 'bg-blue-50' : i === 0 ? 'bg-amber-50/60' : ''
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-full bg-muted flex items-center justify-center text-xs font-medium">
+                          {bid.bidderName ? bid.bidderName[0].toUpperCase() : '?'}
+                        </div>
+                        <span className={`text-muted-foreground ${isYours ? 'font-semibold text-blue-700' : ''}`}>
+                          {bid.bidderName ?? 'Enchérisseur anonyme'}
+                          {isYours && <span className="ml-1 text-xs">(vous)</span>}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className={`font-semibold ${i === 0 ? 'text-amber-700' : ''}`}>
+                          {formatFCFA(bid.amount)}
+                        </span>
+                        <p className="text-[10px] text-muted-foreground">{timeAgo(bid.createdAt)}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* ── Right: auction panel ──────────────────────────────── */}
+        {/* ── RIGHT: auction panel (sticky) ──────────────────────── */}
         <div className="lg:col-span-2">
           <div className="sticky top-20 space-y-4">
-            {/* Status + countdown */}
             <div className="rounded-2xl border border-border p-4 space-y-4">
+
+              {/* Status badge */}
               <div className="flex items-center justify-between">
-                <span className={`text-xs font-semibold uppercase tracking-widest px-2 py-0.5 rounded-full ${
-                  isActive    ? 'bg-green-100 text-green-700' :
-                  isEnded     ? 'bg-gray-100 text-gray-600' :
-                  isScheduled ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-600'
-                }`}>
-                  {isActive ? '🟢 En cours' : isEnded ? '✅ Terminée' : isScheduled ? '⏳ Bientôt' : 'Annulée'}
-                </span>
+                {isActive && (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest px-2.5 py-1 rounded-full bg-red-100 text-red-700">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+                    EN DIRECT 🔴
+                  </span>
+                )}
+                {isScheduled && (
+                  <span className="text-xs font-bold uppercase tracking-widest px-2.5 py-1 rounded-full bg-amber-100 text-amber-700">
+                    À VENIR
+                  </span>
+                )}
+                {isEnded && (
+                  <span className="text-xs font-bold uppercase tracking-widest px-2.5 py-1 rounded-full bg-gray-100 text-gray-600">
+                    TERMINÉE
+                  </span>
+                )}
                 <div className="flex items-center gap-1 text-muted-foreground text-xs">
-                  <Users className="w-3.5 h-3.5" /> {auction.bidCount} offre{auction.bidCount !== 1 ? 's' : ''}
+                  <Users className="w-3.5 h-3.5" />
+                  {auction.bidCount} offre{auction.bidCount !== 1 ? 's' : ''}
                 </div>
               </div>
 
               {/* Countdown */}
               {!isEnded && (
-                <div>
-                  <p className="text-xs text-muted-foreground mb-1.5 flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5" />
-                    {isActive ? 'Temps restant' : 'Démarre dans'}
-                  </p>
-                  <CountdownDisplay endTime={isActive ? auction.endTime : auction.startTime} status={auction.status} />
+                <CountdownDisplay
+                  targetIso={isActive ? auction.endTime : auction.startTime}
+                  label={isActive ? 'Temps restant' : 'Démarre dans'}
+                />
+              )}
+              {isEnded && (
+                <div className="flex items-center gap-2 text-muted-foreground text-sm">
+                  <CheckCircle2 className="w-4 h-4 text-green-500" />
+                  <span>Enchère terminée</span>
                 </div>
               )}
 
-              {/* Price */}
+              {/* Current bid */}
               <div className="rounded-xl bg-amber-50 border border-amber-200 p-3">
                 <p className="text-xs text-amber-600 mb-0.5">
-                  {auction.currentBidAmount ? 'Meilleure offre' : 'Prix de départ'}
+                  {hasBids ? 'Enchère actuelle' : `Mise de départ : ${formatFCFA(auction.startPrice)}`}
                 </p>
-                <p className="text-2xl font-extrabold text-amber-800">{formatXOF(currentBid)}</p>
+                <p className="text-2xl font-extrabold text-amber-800">{formatFCFA(currentBid)}</p>
+                {isActive && (
+                  <p className="text-xs text-amber-600 mt-1">
+                    Prochaine enchère minimum : <strong>{formatFCFA(minNextBid)}</strong>
+                  </p>
+                )}
               </div>
 
-              {/* Bid form */}
-              {isActive && !isSeller && (
+              {/* Reserve price indicator (never show amount) */}
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Prix de réserve</span>
+                <span className={auction.reservePrice != null ? 'text-amber-700 font-medium' : ''}>
+                  {auction.reservePrice != null ? 'Oui' : 'Non'}
+                </span>
+              </div>
+
+              {/* User's own bid info */}
+              {isAuthenticated && myBid != null && (
+                <div className="rounded-lg bg-blue-50 border border-blue-200 px-3 py-2 text-sm text-blue-700">
+                  Votre enchère actuelle : <strong>{formatFCFA(myBid)}</strong>
+                </div>
+              )}
+
+              {/* Highest bidder badge */}
+              {isHighestBidder && isActive && (
+                <div className="rounded-lg bg-green-50 border border-green-200 px-3 py-2 text-sm text-green-700 font-medium flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4" />
+                  Vous êtes le meilleur enchérisseur
+                </div>
+              )}
+
+              {/* Bid form — live + authenticated + not seller */}
+              {isActive && !isSeller && isAuthenticated && (
                 <div className="space-y-3">
                   <div>
                     <label className="text-xs font-medium text-muted-foreground">
-                      Votre offre (min. {formatXOF(minNextBid)})
+                      Votre offre (min. {formatFCFA(minNextBid)})
                     </label>
                     <div className="relative mt-1">
                       <Input
                         type="number"
                         value={bidAmount}
+                        min={minNextBid}
                         onChange={(e) => setBidAmount(e.target.value)}
                         placeholder={String(minNextBid)}
                         className="pr-16"
@@ -451,73 +618,123 @@ export default function AuctionDetailPage() {
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">FCFA</span>
                     </div>
                   </div>
+
+                  {/* Auto-bid toggle */}
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-medium text-muted-foreground cursor-pointer" htmlFor="autobid-toggle">
+                      Enchère automatique
+                    </label>
+                    <button
+                      id="autobid-toggle"
+                      type="button"
+                      onClick={() => setAutoBidOn((v) => !v)}
+                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                        autoBidOn ? 'bg-amber-500' : 'bg-muted'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                          autoBidOn ? 'translate-x-4' : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {autoBidOn && (
+                    <div>
+                      <label className="text-xs font-medium text-muted-foreground">Montant maximum</label>
+                      <div className="relative mt-1">
+                        <Input
+                          type="number"
+                          value={maxAutoBid}
+                          min={minNextBid}
+                          onChange={(e) => setMaxAutoBid(e.target.value)}
+                          placeholder="Montant max auto"
+                          className="pr-16"
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">FCFA</span>
+                      </div>
+                    </div>
+                  )}
+
                   <Button
                     onClick={handleBid}
-                    disabled={placeBid.isPending}
+                    disabled={bidLoading}
                     className="w-full bg-amber-500 hover:bg-amber-600 text-white font-semibold"
                   >
-                    {placeBid.isPending ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />En cours…</> : '🔨 Placer une offre'}
+                    {bidLoading
+                      ? <><Loader2 className="w-4 h-4 animate-spin mr-2" />En cours…</>
+                      : 'Enchérir →'}
                   </Button>
-                  {!user && (
-                    <p className="text-xs text-center text-muted-foreground">
-                      Vous devez être{' '}
-                      <a href="/login" className="text-amber-600 hover:underline">connecté</a>
-                      {' '}pour enchérir.
-                    </p>
-                  )}
                 </div>
               )}
 
+              {/* Live + not authenticated */}
+              {isActive && !isAuthenticated && (
+                <Button
+                  className="w-full bg-amber-500 hover:bg-amber-600 text-white font-semibold"
+                  onClick={() => navigate('/login')}
+                >
+                  Connectez-vous pour enchérir
+                </Button>
+              )}
+
+              {/* Live + seller */}
               {isActive && isSeller && (
                 <p className="text-xs text-center text-muted-foreground italic">
                   Vous ne pouvez pas enchérir sur votre propre annonce.
                 </p>
               )}
 
-              {/* Ended — no winner */}
-              {isEnded && !auction.winnerUserId && !isWinner && (
+              {/* Ended states */}
+              {isEnded && auction.winnerUserId != null && isWinner && (
+                <div className="rounded-xl bg-green-50 border border-green-200 p-3 text-sm text-green-800 font-medium flex items-center gap-2">
+                  <Trophy className="w-4 h-4 text-green-600 flex-shrink-0" />
+                  🏆 Vous avez remporté cette enchère ! Le vendeur va vous contacter.
+                </div>
+              )}
+              {isEnded && auction.winnerUserId != null && !isWinner && (
                 <div className="rounded-xl bg-gray-50 border border-border p-3 text-sm text-muted-foreground">
-                  Aucun enchérisseur n'a atteint le prix de réserve. Le vendeur peut remettre le véhicule en vente.
+                  Cette enchère est terminée.
+                </div>
+              )}
+              {isEnded && auction.winnerUserId == null && (
+                <div className="rounded-xl bg-gray-50 border border-border p-3 text-sm text-muted-foreground">
+                  Prix de réserve non atteint. Enchère sans suite.
                 </div>
               )}
 
-              {/* Ended — someone else won */}
-              {isEnded && auction.winnerUserId && !isWinner && !isSeller && (
-                <div className="rounded-xl bg-gray-50 border border-border p-3 text-sm text-muted-foreground">
-                  Enchère remportée à {formatXOF(auction.currentBidAmount ?? 0)}.
-                </div>
-              )}
-
-              {/* Watch button — mobile / non-bidding */}
+              {/* Watch button */}
               {!isSeller && !isEnded && (
                 <button
-                  onClick={() => {
-                    if (!user) { navigate('/login'); return; }
-                    toggleWatch.mutate();
-                  }}
-                  disabled={toggleWatch.isPending}
+                  onClick={handleToggleWatch}
+                  disabled={watchLoading}
                   className={`w-full flex items-center justify-center gap-2 text-sm font-medium py-2 rounded-xl border transition-colors ${
                     isWatching
                       ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
                       : 'border-border text-muted-foreground hover:border-amber-300 hover:text-amber-700'
                   }`}
                 >
-                  {toggleWatch.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> :
+                  {watchLoading ? <Loader2 className="w-4 h-4 animate-spin" /> :
                    isWatching ? <BellOff className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
-                  {isWatching ? 'Ne plus suivre cette enchère' : 'Suivre cette enchère'}
+                  {isWatching ? '✓ Vous suivez' : '🔔 Suivre cette enchère'}
                 </button>
               )}
             </div>
 
-            {/* Dates */}
+            {/* Dates panel */}
             <div className="rounded-2xl border border-border p-4 text-xs text-muted-foreground space-y-1.5">
               <div className="flex justify-between">
                 <span>Début</span>
-                <span className="font-medium text-foreground">{formatDate(auction.startTime)}</span>
+                <span className="font-medium text-foreground">
+                  {new Date(auction.startTime).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span>Fin</span>
-                <span className="font-medium text-foreground">{formatDate(auction.endTime)}</span>
+                <span className="font-medium text-foreground">
+                  {new Date(auction.endTime).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}
+                </span>
               </div>
             </div>
           </div>

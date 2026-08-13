@@ -22,3 +22,4 @@
 - [Chat photo attachments](chat-photo-attachments.md) — image_url column on messages table; POST /conversations/upload-attachment for upload; MessagesPage shows image inline if message.imageUrl set
 - [Dealer leads table](dealer-leads.md) — dealer_leads table; POST /dealers/:id/leads (public, rate-limited); shown in DealerPage "Être rappelé" dialog and DealerDashboard leads tab
 - [Listing rental type](listing-rental-type.md) — listing_type column ('sale'|'rental'|'both') + daily_rate int on listings; filter in ListingsPage; badges on ListingCard and ListingDetailPage
+- [Auction system](auction-system.md) — auctions/auction_bids/auction_watchers tables; auctionScheduler.ts runs every 30s (scheduled→live→ended); anti-sniping 2min extension ×5; auto-bid via max_auto_bid column; routes at /api/auctions; pages at /encheres and /encheres/:id
