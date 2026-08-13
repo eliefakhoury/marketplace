@@ -1118,14 +1118,31 @@ function OpeningHoursEditor({ value, onSave }: { value?: string | null; onSave: 
     setRows(r => r.map((d, idx) => idx === i ? { ...d, [field]: val } : d));
 
   const handleSave = async () => {
+    const invalidRow = rows.find(row => row.open && row.from && row.to && row.from >= row.to);
+    if (invalidRow) {
+      toast({ title: 'Horaires invalides', description: `L'heure de fermeture doit être après l'heure d'ouverture (${invalidRow.day}).`, variant: 'destructive' });
+      return;
+    }
     setSaving(true);
     await onSave(JSON.stringify(rows));
     setSaving(false);
     toast({ title: 'Horaires enregistrés ✓' });
   };
 
+  const closeWeekend = () =>
+    setRows(r => r.map((d, i) => (i === 5 || i === 6) ? { ...d, open: false } : d));
+
   return (
     <div className="space-y-3">
+      <div className="flex items-center justify-end">
+        <button
+          type="button"
+          onClick={closeWeekend}
+          className="text-xs px-2.5 py-1 rounded-lg border border-border hover:bg-muted transition-colors text-muted-foreground"
+        >
+          Fermé le week-end
+        </button>
+      </div>
       <div className="bg-card border border-border rounded-xl overflow-hidden divide-y divide-border">
         {rows.map((row, i) => (
           <div key={row.day} className="flex items-center gap-3 px-4 py-2.5">
@@ -7995,12 +8012,25 @@ function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { dealerId: nu
             )}
           </div>
         )}
+        {b.status === 'confirmed' && (
+          <div className="flex gap-2 pt-1">
+            <Button size="sm" variant="outline"
+              className="flex-1 h-8 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+              disabled={updating === b.id}
+              onClick={() => updateStatus(b.id, 'cancelled')}>
+              {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
+              Marquer terminé
+            </Button>
+          </div>
+        )}
       </div>
     );
   };
 
+  const [statsPeriod, setStatsPeriod] = React.useState<'7j' | '30j' | '90j'>('30j');
   const [rvView, setRvView] = React.useState<'list' | 'calendar'>('list');
   const [calMonth, setCalMonth] = React.useState(() => { const d = new Date(); d.setDate(1); return d; });
+  const [selectedCalDay, setSelectedCalDay] = React.useState<string | null>(null);
 
   return (
     <div className="space-y-4">
@@ -8051,9 +8081,9 @@ function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { dealerId: nu
                 const hasBooking = bookingDays.has(dateStr);
                 const isToday = dateStr === today;
                 return (
-                  <div key={day} className={`relative flex flex-col items-center justify-center h-9 w-full rounded-lg text-sm cursor-default transition-colors ${isToday ? 'bg-accent/15 font-bold text-accent' : hasBooking ? 'bg-primary/10 font-semibold text-primary' : 'text-muted-foreground hover:bg-muted'}`}>
+                  <div key={day} onClick={() => setSelectedCalDay(prev => prev === dateStr ? null : dateStr)} className={`relative flex flex-col items-center justify-center h-9 w-full rounded-lg text-sm cursor-pointer transition-colors ${selectedCalDay === dateStr ? 'bg-primary text-primary-foreground font-bold' : isToday ? 'bg-accent/15 font-bold text-accent' : hasBooking ? 'bg-primary/10 font-semibold text-primary' : 'text-muted-foreground hover:bg-muted'}`}>
                     {day}
-                    {hasBooking && <span className="absolute bottom-1 w-1 h-1 rounded-full bg-primary" />}
+                    {hasBooking && <span className="absolute bottom-1 w-1 h-1 rounded-full bg-current opacity-60" />}
                   </div>
                 );
               })}
@@ -8077,12 +8107,23 @@ function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { dealerId: nu
           if (existing) existing.items.push(b);
           else groups.push({ dateKey, label, items: [b] });
         }
-        return groups.map(g => (
-          <div key={g.dateKey} className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1 capitalize">{g.label}</p>
-            {g.items.map((b: any) => <BookingCard key={b.id} b={b} />)}
-          </div>
-        ));
+        const filteredGroups = selectedCalDay ? groups.filter(g => g.dateKey === selectedCalDay) : groups;
+        return (
+          <>
+            {selectedCalDay && (
+              <div className="flex items-center gap-2 text-xs text-primary font-medium">
+                <span>Filtre : {new Date(selectedCalDay).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+                <button onClick={() => setSelectedCalDay(null)} className="text-muted-foreground hover:text-foreground transition-colors">✕ Effacer</button>
+              </div>
+            )}
+            {filteredGroups.map(g => (
+              <div key={g.dateKey} className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1 capitalize">{g.label}</p>
+                {g.items.map((b: any) => <BookingCard key={b.id} b={b} />)}
+              </div>
+            ))}
+          </>
+        );
       })()}
       {rvView === 'list' && pastSellerBookings.length > 0 && (
         <details className="mt-2">
@@ -8214,9 +8255,19 @@ function BranchLocator({ branch, onLocated }: {
         </div>
       </div>
       {hasCoords && (
-        <p className="text-[10px] text-green-600/80 mt-1.5 flex items-center gap-1">
-          <CheckCircle className="w-3 h-3" />Coordonnées enregistrées : {branch.lat}, {branch.lng}
-        </p>
+        <div className="flex items-center justify-between mt-1.5">
+          <p className="text-[10px] text-green-600/80 flex items-center gap-1">
+            <CheckCircle className="w-3 h-3" />Coordonnées : {branch.lat?.toFixed(5)}, {branch.lng?.toFixed(5)}
+          </p>
+          <a
+            href={`https://www.google.com/maps?q=${branch.lat},${branch.lng}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[10px] text-primary hover:underline"
+          >
+            Voir sur Maps →
+          </a>
+        </div>
       )}
     </div>
   );
@@ -8300,7 +8351,10 @@ function StaffManager({ dealerId }: { dealerId: number }) {
             <div key={m.id} className="flex items-center justify-between py-2.5 gap-3">
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium truncate">{m.user?.name ?? m.user?.phone ?? `Utilisateur #${m.userId}`}</p>
-                <p className="text-xs text-muted-foreground">{m.user?.phone}</p>
+                <p className="text-xs text-muted-foreground">
+                  {m.user?.phone}
+                  {m.createdAt && <span className="ml-2 text-muted-foreground/60">· Ajouté le {new Date(m.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}</span>}
+                </p>
               </div>
               <select
                 value={m.role}
@@ -8442,10 +8496,10 @@ function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl,
             type="button"
             title="Télécharger CSV"
             onClick={() => {
-              const rows: string[][] = [['ID','Titre','Statut','Prix','Kilométrage','Année','Localisation','Vues','Favoris','Boost actif','Créé le']];
+              const rows: string[][] = [['ID','Titre','Statut','Prix','Kilométrage','Année','Localisation','Vues','Favoris','Boost actif','Créé le','Motif du rejet']];
               const csvSource = allExportListings && allExportListings.length > 0 ? allExportListings : (allFetched as any[]);
               csvSource.forEach(l => rows.push([
-                String(l.id ?? ''), l.title ?? '', l.status ?? '', String(l.price ?? ''), String(l.mileage ?? ''), String(l.year ?? ''), l.location ?? '', String(l.views ?? 0), String(l.savedCount ?? 0), l.isFeatured ? 'Oui' : 'Non', l.createdAt ? new Date(l.createdAt).toLocaleDateString('fr-FR') : '',
+                String(l.id ?? ''), l.title ?? '', l.status ?? '', String(l.price ?? ''), String(l.mileage ?? ''), String(l.year ?? ''), l.location ?? '', String(l.views ?? 0), String(l.savedCount ?? 0), l.isFeatured ? 'Oui' : 'Non', l.createdAt ? new Date(l.createdAt).toLocaleDateString('fr-FR') : '', l.rejectionReason ?? '',
               ]));
               const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
               const a = document.createElement('a');
@@ -8559,14 +8613,18 @@ function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl,
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_BADGE[l.status] ?? 'bg-muted text-muted-foreground'}`}>
                       {STATUS_LABEL[l.status] ?? l.status}
                     </span>
-                    {l.isFeatured && l.featuredUntil && new Date(l.featuredUntil) > new Date() && (
-                      <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-amber-100 text-amber-700 flex items-center gap-1">
-                        ⚡ Boosté
-                      </span>
-                    )}
+                    {l.isFeatured && l.featuredUntil && new Date(l.featuredUntil) > new Date() && (() => {
+                      const hoursLeft = (new Date(l.featuredUntil).getTime() - Date.now()) / 3_600_000;
+                      const urgent = hoursLeft < 24;
+                      return (
+                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium flex items-center gap-1 ${urgent ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>
+                          ⚡ Boosté{urgent && ` — expire dans ${Math.round(hoursLeft)}h`}
+                        </span>
+                      );
+                    })()}
                   </div>
                   <p className="text-xs text-muted-foreground flex items-center gap-2">
-                    {l.price?.toLocaleString('fr-FR')} FCFA · {l.views ?? 0} vues
+                    {l.price?.toLocaleString('fr-FR')} FCFA · {l.views ?? 0} vues{l.savedCount != null ? ` · ${l.savedCount} ♥` : ''}
                     {l.status === 'live' && (
                       <button
                         type="button"
@@ -8589,6 +8647,25 @@ function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl,
                       >
                         Modifier prix
                       </button>
+                    )}
+                    {l.status === 'live' && (
+                      <select
+                        value={l.condition ?? 'used'}
+                        onChange={e => {
+                          customFetch(`/api/listings/${l.id}`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ condition: e.target.value }),
+                            headers: { 'Content-Type': 'application/json' },
+                          }).then(() => { toast({ title: '✓ Condition mise à jour' }); refetch(); })
+                            .catch(() => toast({ title: 'Erreur', variant: 'destructive' }));
+                        }}
+                        className="text-[10px] px-1.5 py-0.5 rounded border border-border bg-background text-muted-foreground cursor-pointer"
+                        title="Modifier la condition"
+                      >
+                        <option value="new">Neuf</option>
+                        <option value="used">Occasion</option>
+                        <option value="damaged">Endommagé</option>
+                      </select>
                     )}
                   </p>
                   {(l.status === 'live' || l.status === 'expired') && l.expiresAt && (
@@ -8639,6 +8716,16 @@ function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl,
                       className="text-xs px-2.5 py-1.5 rounded-lg border border-border text-muted-foreground hover:border-muted-foreground transition-colors disabled:opacity-50"
                     >
                       {actionId === l.id ? <Loader2 className="w-3 h-3 animate-spin inline" /> : 'Vendu'}
+                    </button>
+                  )}
+                  {l.status === 'rejected' && (
+                    <button
+                      disabled={actionId === l.id}
+                      onClick={() => setLocation(`/sell/modifier/${l.id}`)}
+                      className="text-xs px-2.5 py-1.5 rounded-lg border border-amber-300 text-amber-700 hover:bg-amber-50 transition-colors disabled:opacity-50"
+                      title="Corriger et relancer pour validation"
+                    >
+                      Relancer
                     </button>
                   )}
                   {l.status === 'expired' && (
@@ -10527,6 +10614,35 @@ export default function DealerDashboardPage() {
                       <span className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-transform ${(d as any)?.notifyNewListings ? 'left-6' : 'left-1'}`} />
                     </button>
                   </div>
+                  {/* Additional preference toggles */}
+                  {(['notifyNewMessage', 'notifyNewBooking', 'notifyListingExpiry', 'notifyNewReview'] as const).map((key) => {
+                    const labels: Record<string, { title: string; desc: string }> = {
+                      notifyNewMessage: { title: 'Nouveau message', desc: "Lorsqu'un acheteur vous envoie un message." },
+                      notifyNewBooking: { title: 'Nouvelle demande de RDV', desc: "Lorsqu'un acheteur soumet une demande de rendez-vous." },
+                      notifyListingExpiry: { title: "Expiration d'annonce", desc: "Rappel 24h avant qu'une annonce expire." },
+                      notifyNewReview: { title: 'Nouvel avis', desc: "Lorsqu'un acheteur laisse un avis sur votre concession." },
+                    };
+                    const { title, desc } = labels[key] ?? { title: key, desc: '' };
+                    return (
+                      <div key={key} className="flex items-center justify-between gap-4">
+                        <div>
+                          <p className="text-sm font-medium">{title}</p>
+                          <p className="text-xs text-muted-foreground">{desc}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const updated = await update.mutateAsync({ dealerId: dealerId!, data: { [key]: !(d as any)?.[key] } as any });
+                            qc.setQueryData(['/api/dealers/my'], updated);
+                            qc.setQueryData([`/api/dealers/${dealerId}`], updated);
+                          }}
+                          className={`relative w-11 h-6 rounded-full transition-colors flex-shrink-0 ${(d as any)?.[key] ? 'bg-primary' : 'bg-muted-foreground/30'}`}
+                        >
+                          <span className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-transform ${(d as any)?.[key] ? 'left-6' : 'left-1'}`} />
+                        </button>
+                      </div>
+                    );
+                  })}
                   {(d as any)?.notifyNewListings && (
                     <div className="pl-0 flex items-center gap-3">
                       <p className="text-xs text-muted-foreground flex-shrink-0">Rayon de recherche :</p>
@@ -10586,9 +10702,23 @@ export default function DealerDashboardPage() {
             const maxViews = Math.max(1, ...topByViews.map(l => l.views ?? 0));
             return (
               <div className="space-y-6">
-                <div>
-                  <h2 className="text-lg font-bold mb-1">Statistiques</h2>
-                  <p className="text-sm text-muted-foreground">Performance de votre vitrine en temps réel.</p>
+                <div className="flex items-start justify-between gap-4 flex-wrap">
+                  <div>
+                    <h2 className="text-lg font-bold mb-1">Statistiques</h2>
+                    <p className="text-sm text-muted-foreground">Performance de votre vitrine en temps réel.</p>
+                  </div>
+                  <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
+                    {(['7j', '30j', '90j'] as const).map(p => (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => setStatsPeriod(p)}
+                        className={`text-xs px-3 py-1.5 rounded-md font-medium transition-colors ${statsPeriod === p ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                      >
+                        {p}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 {stats ? (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -10600,7 +10730,7 @@ export default function DealerDashboardPage() {
       { label: 'Vues de la vitrine', value: (stats as any).storefrontViews ?? 0, color: 'text-violet-600', bg: 'bg-violet-50', icon: Store },
                       { label: 'Annonces vendues', value: (stats as any).soldListings ?? 0, color: 'text-orange-600', bg: 'bg-orange-50', icon: CheckCircle2 },
                       { label: 'Messages reçus', value: (stats as any).totalConversations ?? 0, color: 'text-indigo-600', bg: 'bg-indigo-50', icon: MessageCircle },
-                      { label: 'Contacts (7 jours)', value: (stats as any).conversationsLast7Days ?? 0, color: 'text-teal-600', bg: 'bg-teal-50', icon: MessageCircle },
+                      { label: `Contacts (${statsPeriod === '7j' ? '7 jours' : statsPeriod === '30j' ? '30 jours' : '90 jours'})`, value: (stats as any).conversationsLast7Days ?? 0, color: 'text-teal-600', bg: 'bg-teal-50', icon: MessageCircle },
                       { label: 'Favoris ajoutés', value: (stats as any).totalSaved ?? 0, color: 'text-pink-600', bg: 'bg-pink-50', icon: Heart },
                     ].map(({ label, value, color, bg, icon: Icon }) => (
                       <div key={label} className={`${bg} rounded-2xl p-5`}>
@@ -10654,7 +10784,10 @@ export default function DealerDashboardPage() {
                             <div className="flex-grow min-w-0">
                               <div className="flex items-center justify-between mb-1">
                                 <span className="text-xs font-medium truncate max-w-[200px]">{l.make} {l.model} {l.year}</span>
-                                <span className="text-xs text-muted-foreground ml-2 flex-shrink-0">{(l.views ?? 0).toLocaleString('fr-FR')} vues</span>
+                                <span className="text-xs text-muted-foreground ml-2 flex-shrink-0 flex items-center gap-2">
+                                  {(l.views ?? 0).toLocaleString('fr-FR')} vues
+                                  {(l as any).conversations != null && <span className="text-blue-500">· {(l as any).conversations} contacts</span>}
+                                </span>
                               </div>
                               <div className="h-2 bg-muted rounded-full overflow-hidden">
                                 <div

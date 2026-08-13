@@ -301,6 +301,10 @@ export async function handleUpdateListing(req: Request, res: Response): Promise<
   const parsed = UpdateListingBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
+  if (parsed.data.price !== undefined && parsed.data.price <= 0) {
+    res.status(400).json({ error: "price must be greater than 0" }); return;
+  }
+
   const { user } = req as AuthenticatedRequest;
 
   try {
@@ -443,6 +447,16 @@ export async function handleConfirmAvailable(req: Request, res: Response): Promi
 export async function handleRecordView(req: Request, res: Response): Promise<void> {
   const id = parseIntParam(req.params.listingId);
   if (id === null) { res.status(400).json({ error: "Invalid listingId" }); return; }
+
+  // Skip counting the seller's own view
+  const authUser = (req as any).user as { id: number } | undefined;
+  if (authUser) {
+    const row = await findListingById(id);
+    if (row && row.listing.userId === authUser.id) {
+      res.json({ success: true }); return;
+    }
+  }
+
   await recordView(id);
   res.json({ success: true });
 }

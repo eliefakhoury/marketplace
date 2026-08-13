@@ -64,4 +64,17 @@ router.patch("/notifications/prefs", requireAuth, async (req, res): Promise<void
   res.json(merged);
 });
 
+// DELETE /notifications/:id — delete a single notification (own only)
+router.delete("/notifications/:id", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const [deleted] = await db
+    .delete(notificationsTable)
+    .where(eq(notificationsTable.id, id))
+    .returning();
+  if (!deleted || deleted.userId !== user.id) { res.status(404).json({ error: "Not found" }); return; }
+  res.json({ success: true });
+});
+
 export default router;

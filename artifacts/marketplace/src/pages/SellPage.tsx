@@ -1027,6 +1027,7 @@ export default function SellPage() {
 
   const handleSubmit = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
+    if ((user as any)?.isBanned) { toast({ title: 'Compte suspendu', description: 'Votre compte est suspendu. Contactez le support pour plus d\'informations.', variant: 'destructive' }); return; }
     if (!user?.phone) { toast({ title: 'Numéro requis', description: 'Ajoutez un numéro de téléphone dans votre profil avant de publier une annonce.', variant: 'destructive' }); setLocation('/account?tab=parametres'); return; }
     if (allUploading) { toast({ title: 'Upload en cours', description: 'Veuillez attendre la fin des uploads', variant: 'destructive' }); return; }
     // Listing fee is always collected unless concierge waives it; inspection adds to the total

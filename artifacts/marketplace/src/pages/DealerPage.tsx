@@ -12,7 +12,7 @@ import {
   AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2,
   FileText, Car, Info, Clock, ChevronLeft, ChevronRight, Star, Send, Loader2, ExternalLink,
   ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap, CalendarCheck, CalendarDays, Play, BookOpen,
-  LayoutGrid, SlidersHorizontal, X, MessageCircle, Eye, Link2, Check, Building2, Share2, List, Download, QrCode,
+  LayoutGrid, SlidersHorizontal, X, MessageCircle, Eye, Link2, Check, Building2, Share2, List, Download, QrCode, Settings,
 } from 'lucide-react';
 
 // ── Social platform definitions (shared with storefront footer) ───────────────
@@ -1908,10 +1908,26 @@ export default function DealerPage() {
                     <ShieldCheck className="w-3 h-3 flex-shrink-0" />Concessionnaire vérifié
                   </span>
                 )}
+                {(d as any).createdAt && (
+                  <span className="text-xs text-white/60 drop-shadow">
+                    Membre depuis {new Date((d as any).createdAt).getFullYear()}
+                  </span>
+                )}
               </div>
             </div>
 
             {/* CTA */}
+            {isOwnDealer && (
+              <button
+                type="button"
+                onClick={() => setLocation('/dealer/dashboard')}
+                className="flex-shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-muted border border-border hover:bg-muted/80 transition-colors"
+              >
+                <Settings className="w-4 h-4" />
+                <span className="hidden sm:inline">Modifier ma vitrine</span>
+                <span className="sm:hidden">Modifier</span>
+              </button>
+            )}
             {!isOwnDealer && (
               <button
                 data-dealer-cta
@@ -2789,10 +2805,10 @@ export default function DealerPage() {
                         <div className={`bg-card border border-border rounded-2xl p-6${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
                           {hasVideo
                             ? <div className="flex flex-col sm:flex-row gap-6 items-center">
-                                <p className={`flex-1 ${disp.descriptionSize ? `text-${disp.descriptionSize}` : ''} text-gray-700 leading-relaxed`} style={{ fontFamily: (disp.descriptionFont as string) || undefined }}>{d.description}</p>
+                                <p className={`flex-1 ${disp.descriptionSize ? `text-${disp.descriptionSize}` : ''} text-gray-700 leading-relaxed whitespace-pre-line`} style={{ fontFamily: (disp.descriptionFont as string) || undefined }}>{d.description}</p>
                                 <div className="w-full sm:w-1/2 flex-shrink-0">{videoEl}</div>
                               </div>
-                            : <p className={`${disp.descriptionSize ? `text-${disp.descriptionSize}` : ''} text-gray-700 leading-relaxed`} style={{ fontFamily: (disp.descriptionFont as string) || undefined }}>{d.description}</p>
+                            : <p className={`${disp.descriptionSize ? `text-${disp.descriptionSize}` : ''} text-gray-700 leading-relaxed whitespace-pre-line`} style={{ fontFamily: (disp.descriptionFont as string) || undefined }}>{d.description}</p>
                           }
                         </div>
                       </div>
@@ -2979,8 +2995,8 @@ export default function DealerPage() {
                   <div className={`bg-card border border-border rounded-2xl p-6${(disp as any).descriptionCardShadow ? ' shadow-md' : ''}`}>
                     <div className="flex items-center gap-3 mb-4">
                       {todayRowAP && (
-                        <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${isOpenNowAP ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'}`}>
-                          {isOpenNowAP ? 'Ouvert maintenant' : 'Fermé'}
+                        <span className={`text-sm px-3 py-1.5 rounded-full font-semibold ${isOpenNowAP ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                          {isOpenNowAP ? '✓ Ouvert maintenant' : '✕ Fermé aujourd\u2019hui'}
                         </span>
                       )}
                     </div>
@@ -3539,7 +3555,14 @@ export default function DealerPage() {
                   <p className="text-xs text-muted-foreground italic">Vous ne pouvez pas noter votre propre concessionnaire.</p>
                 ) : (
                   <button
-                    onClick={() => myRating > 0 && submitReview.mutate({ rating: myRating, comment: myComment })}
+                    onClick={() => {
+                      if (myRating === 0) return;
+                      if (myComment.trim().length > 0 && myComment.trim().length < 10) {
+                        toast({ title: 'Commentaire trop court', description: 'Votre commentaire doit faire au moins 10 caractères.', variant: 'destructive' });
+                        return;
+                      }
+                      submitReview.mutate({ rating: myRating, comment: myComment });
+                    }}
                     disabled={myRating === 0 || submitReview.isPending}
                     className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-40 transition-colors focus:outline-none ${brandPrimary ? '' : 'bg-accent text-accent-foreground hover:bg-accent/90'}`}
                     style={brandBtnStyle}

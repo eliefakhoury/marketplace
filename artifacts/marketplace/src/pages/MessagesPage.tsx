@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useLocation } from 'wouter';
+import { useQueryClient, useMutation } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import {
   useGetConversations,
@@ -10,10 +11,11 @@ import {
   useBlockUser,
   useUnblockUser,
   useReportUser,
+  customFetch,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { MessageCircle, Phone, ChevronLeft, Send, Loader2, Ban, Flag, AlertTriangle, Search, CheckCheck } from 'lucide-react';
+import { MessageCircle, Phone, ChevronLeft, Send, Loader2, Ban, Flag, AlertTriangle, Search, CheckCheck, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 export default function MessagesPage() {
@@ -21,6 +23,7 @@ export default function MessagesPage() {
   const [, setLocation] = useLocation();
   const { user } = useAuth();
   const { toast } = useToast();
+  const qc = useQueryClient();
   const activeId = id ? parseInt(id, 10) : null;
 
   const { data: conversations = [], isError: convError, refetch: refetchList } = useGetConversations({
@@ -38,6 +41,15 @@ export default function MessagesPage() {
   const blockUser    = useBlockUser();
   const unblockUser  = useUnblockUser();
   const reportUser   = useReportUser();
+  const deleteConversation = useMutation({
+    mutationFn: (conversationId: number) => customFetch(`/api/conversations/${conversationId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['/api/conversations'] });
+      setLocation('/messages');
+      toast({ title: 'Conversation supprimée' });
+    },
+    onError: () => toast({ title: 'Erreur', description: 'Impossible de supprimer la conversation.', variant: 'destructive' }),
+  });
 
   const [draft, setDraft] = useState(() => {
     // Restore pre-filled greeting from ListingDetailPage contact CTA
@@ -368,6 +380,16 @@ export default function MessagesPage() {
                   >
                     <Flag className="w-4 h-4" />
                   </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="w-8 h-8 rounded-lg text-muted-foreground hover:text-destructive"
+                    title="Supprimer la conversation"
+                    disabled={deleteConversation.isPending}
+                    onClick={() => { if (activeId && window.confirm('Supprimer cette conversation définitivement ?')) deleteConversation.mutate(activeId); }}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
                 </div>
               </div>
             </div>
@@ -434,7 +456,16 @@ export default function MessagesPage() {
                             ? 'bg-primary text-primary-foreground rounded-2xl rounded-br-sm'
                             : 'bg-muted text-foreground rounded-2xl rounded-bl-sm'
                         }`}>
-                          <p className="whitespace-pre-wrap break-words">{msg.body}</p>
+                          <p className="whitespace-pre-wrap break-words">{
+                            (() => {
+                              const parts = msg.body.split(/(https?:\/\/[^\s]+)/g);
+                              return parts.map((part: string, pi: number) =>
+                                /^https?:\/\//.test(part)
+                                  ? <a key={pi} href={part} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 opacity-90 hover:opacity-100 break-all">{part}</a>
+                                  : part
+                              );
+                            })()
+                          }</p>
                           <p className={`text-[10px] mt-1 ${mine ? 'text-primary-foreground/60' : 'text-muted-foreground'} text-right flex items-center justify-end gap-1`}>
                             {formatTime(msg.createdAt)}
                             {mine && (
@@ -471,7 +502,7 @@ export default function MessagesPage() {
                 <textarea
                   ref={inputRef}
                   value={draft}
-                  onChange={e => setDraft(e.target.value)}
+                  onChange={e => { if (e.target.value.length <= 2000) setDraft(e.target.value); }}
                   onKeyDown={handleKey}
                   placeholder="Votre message…"
                   rows={1}
@@ -483,17 +514,24 @@ export default function MessagesPage() {
                     el.style.height = Math.min(el.scrollHeight, 128) + 'px';
                   }}
                 />
-                <Button
-                  size="icon"
-                  className="h-10 w-10 rounded-xl flex-shrink-0 bg-primary"
-                  onClick={handleSend}
-                  disabled={!draft.trim() || sendMessage.isPending}
-                >
-                  {sendMessage.isPending
-                    ? <Loader2 className="w-4 h-4 animate-spin" />
-                    : <Send className="w-4 h-4" />
-                  }
-                </Button>
+                <div className="flex flex-col items-center justify-end gap-1 flex-shrink-0">
+                  {draft.length > 1800 && (
+                    <span className={`text-[10px] tabular-nums ${draft.length > 1950 ? 'text-destructive font-semibold' : 'text-muted-foreground'}`}>
+                      {draft.length}/2000
+                    </span>
+                  )}
+                  <Button
+                    size="icon"
+                    className="h-10 w-10 rounded-xl bg-primary"
+                    onClick={handleSend}
+                    disabled={!draft.trim() || sendMessage.isPending}
+                  >
+                    {sendMessage.isPending
+                      ? <Loader2 className="w-4 h-4 animate-spin" />
+                      : <Send className="w-4 h-4" />
+                    }
+                  </Button>
+                </div>
               </div>
             ) : (
               <div className="border-t p-3 flex-shrink-0">

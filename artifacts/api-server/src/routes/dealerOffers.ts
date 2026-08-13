@@ -216,6 +216,20 @@ router.patch("/listings/:listingId/dealer-offers/:offerId", requireAuth, async (
     }
   }
 
+  // Notify dealer when their offer is rejected
+  if (parsed.data.status === "rejected") {
+    const [rejectedDeal] = await db.select().from(dealersTable).where(eq(dealersTable.id, updated.dealerId)).limit(1);
+    if (rejectedDeal) {
+      await createNotification({
+        userId: rejectedDeal.userId,
+        type:   "listing_rejected",
+        title:  "❌ Offre refusée",
+        body:   `Votre offre pour "${listing.title}" a été refusée par le vendeur.`,
+        url:    `/listings/${listingId}`,
+      });
+    }
+  }
+
   const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, updated.dealerId)).limit(1);
   res.json(formatOffer(updated, dealer));
 });

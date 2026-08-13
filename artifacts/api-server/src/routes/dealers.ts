@@ -1,9 +1,24 @@
 import { Router, type IRouter } from "express";
-import { eq, and, ne, desc, count, avg, sum, inArray, sql, countDistinct } from "drizzle-orm";
+import rateLimit from "express-rate-limit";
+import { ipKeyGenerator } from "express-rate-limit";
+import { eq, and, ne, desc, count, avg, sum, inArray, sql, countDistinct, gte } from "drizzle-orm";
 import { db, dealersTable, listingsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, conversationsTable, savedListingsTable, messagesTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 import { createNotification } from "../lib/notifications";
+
+// Rate limit: max 3 reviews per user per day (per dealer is 1 due to upsert, but across all dealers)
+const reviewRateLimit = rateLimit({
+  windowMs: 24 * 60 * 60 * 1000,
+  max: 3,
+  keyGenerator: (req) => {
+    const user = (req as AuthenticatedRequest).user;
+    return user ? `review:user:${user.id}` : ipKeyGenerator(req.ip ?? "");
+  },
+  handler: (_req, res) => {
+    res.status(429).json({ error: "Vous avez soumis trop d'avis aujourd'hui. Réessayez demain." });
+  },
+});
 
 const router: IRouter = Router();
 
@@ -319,7 +334,7 @@ router.get("/dealers/:dealerId/reviews", async (req, res): Promise<void> => {
 });
 
 // POST /dealers/:id/reviews (upsert — one review per user)
-router.post("/dealers/:dealerId/reviews", requireAuth, async (req, res): Promise<void> => {
+router.post("/dealers/:dealerId/reviews", requireAuth, reviewRateLimit, async (req, res): Promise<void> => {
   const dealerId = parseInt(String(Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId), 10);
   if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
 
@@ -340,6 +355,17 @@ router.post("/dealers/:dealerId/reviews", requireAuth, async (req, res): Promise
       target: [dealerReviewsTable.dealerId, dealerReviewsTable.userId],
       set: { rating: Math.round(rating), comment: comment ?? null },
     });
+
+  // Notify the dealer owner that a new review was submitted
+  createNotification({
+    userId: dealer.userId,
+    type:   "listing_approved",
+    title:  `⭐ Nouvel avis client (${Math.round(rating)}/5)`,
+    body:   comment
+      ? `"${comment.slice(0, 80)}${comment.length > 80 ? '…' : ''}"`
+      : `Un client vous a laissé une note de ${Math.round(rating)}/5.`,
+    url:    `/dealers/${dealerId}#avis`,
+  }).catch(() => {});
 
   const updated = await getDealerRating(dealerId);
   res.status(201).json(updated);

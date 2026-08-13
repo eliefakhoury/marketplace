@@ -1,15 +1,34 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useLocation } from 'wouter';
+import { useQueryClient } from '@tanstack/react-query';
 import SeoHead from '@/components/SeoHead';
 import { useGetListing, useIncrementListingView, useStartConversation, useInitiateCall, useGetDealer, useGetListings, useSendMessage, customFetch } from '@workspace/api-client-react';
 import { useAuth } from '@/hooks/useAuth';
 import PriceDisplay from '@/components/PriceDisplay';
 import VerificationRequiredGate from '@/components/VerificationRequiredGate';
 import BookingModal from '@/components/BookingModal';
-import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Zap, Building2, ExternalLink, CalendarCheck, Flag, X, ChevronDown, Share2, Copy, Check, Eye, Heart, Tag, AlertTriangle, CheckCircle2, ClipboardCheck, XCircle, AlertCircle } from 'lucide-react';
+import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Zap, Building2, ExternalLink, CalendarCheck, Flag, X, ChevronDown, ChevronLeft, Share2, Copy, Check, Eye, Heart, Tag, AlertTriangle, CheckCircle2, ClipboardCheck, XCircle, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+
+// ── Market price comparison hint ─────────────────────────────────────────────
+function MarketPriceHint({ make, model, myPrice, myId }: { make: string; model: string; myPrice: number; myId: number }) {
+  const { data } = useGetListings({ make, model, status: 'live', limit: 30 } as any);
+  const items: any[] = (data as any)?.items ?? [];
+  const prices = items.filter((l: any) => l.id !== myId && Number(l.price) > 0).map((l: any) => Number(l.price));
+  if (prices.length < 3) return null;
+  const avg = Math.round(prices.reduce((a, b) => a + b, 0) / prices.length);
+  const diff = Math.round(((myPrice - avg) / avg) * 100);
+  if (Math.abs(diff) < 5) return null;
+  const below = diff < 0;
+  return (
+    <p className={`text-xs font-medium mt-0.5 ${below ? 'text-emerald-600' : 'text-amber-600'}`}>
+      {below ? `↓ ${Math.abs(diff)}% sous le prix du marché` : `↑ ${diff}% au-dessus du prix du marché`}
+      <span className="text-muted-foreground font-normal ml-1">(moy. {avg.toLocaleString('fr-FR')} FCFA · {prices.length} annonces similaires)</span>
+    </p>
+  );
+}
 
 // ── Description with "Voir plus" expand ──────────────────────────────────────
 const DESCRIPTION_LIMIT = 400;
@@ -234,6 +253,7 @@ export default function ListingDetailPage() {
   const [, setLocation] = useLocation();
   const { user, isAuthenticated } = useAuth();
   const { toast } = useToast();
+  const qc = useQueryClient();
   const { data: listing, isLoading } = useGetListing(Number(id));
   const incrementView = useIncrementListingView();
   const startConversation = useStartConversation();
@@ -241,6 +261,7 @@ export default function ListingDetailPage() {
   const initiateCall = useInitiateCall();
   const [callingConvId, setCallingConvId] = useState<number | null>(null);
   const [activeIdx, setActiveIdx] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [showVerifGate, setShowVerifGate] = useState(false);
   const [showBooking, setShowBooking] = useState(false);
   const [showReport, setShowReport] = useState(false);
@@ -266,23 +287,38 @@ export default function ListingDetailPage() {
 
   const handleToggleSave = async () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
+    // Optimistic update — flip immediately so the UI feels instant
+    const wasSaved = isSaved;
+    setIsSaved(!wasSaved);
     setSavingListing(true);
     try {
-      if (isSaved) {
+      if (wasSaved) {
         await customFetch(`/api/listings/${listing.id}/save`, { method: 'DELETE' });
-        setIsSaved(false);
         toast({ title: 'Retiré des favoris' });
       } else {
         await customFetch(`/api/listings/${listing.id}/save`, { method: 'PUT' });
-        setIsSaved(true);
         toast({ title: 'Ajouté aux favoris ♥' });
       }
     } catch {
+      setIsSaved(wasSaved); // Revert on error
       toast({ title: 'Erreur', description: 'Impossible de modifier les favoris.', variant: 'destructive' });
     } finally {
       setSavingListing(false);
     }
   };
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxOpen(false);
+      if (e.key === 'ArrowRight') setActiveIdx(i => Math.min(i + 1, images.length - 1));
+      if (e.key === 'ArrowLeft') setActiveIdx(i => Math.max(i - 1, 0));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+  }, [lightboxOpen, images.length]);
 
   useEffect(() => {
     if (!id || !listing) return;
@@ -319,6 +355,8 @@ export default function ListingDetailPage() {
     if (!isAuthenticated) { setLocation('/login'); return; }
     try {
       const conv = await startConversation.mutateAsync({ data: { listingId: listing.id } });
+      // Invalidate conversations cache so NavBar badge updates immediately
+      qc.invalidateQueries({ queryKey: ['/api/conversations'] });
       // Pre-fill a greeting template the buyer can edit before sending
       const template = `Bonjour, je suis intéressé(e) par votre annonce "${listing.title}". Pouvez-vous me donner plus d'informations ?`;
       try { sessionStorage.setItem(`draft_conv_${conv.id}`, template); } catch {}
@@ -333,6 +371,8 @@ export default function ListingDetailPage() {
     if (!isAuthenticated) { setLocation('/login'); return; }
     const price = parseInt(offerPrice.replace(/[^0-9]/g, ''));
     if (!price || price <= 0) { toast({ title: 'Prix invalide', description: 'Entrez un montant valide.', variant: 'destructive' }); return; }
+    const minAcceptable = listing.price ? Math.floor(listing.price * 0.5) : 0;
+    if (minAcceptable > 0 && price < minAcceptable) { toast({ title: 'Offre trop basse', description: `L'offre minimum acceptée est de ${minAcceptable.toLocaleString('fr-FR')} FCFA (50% du prix).`, variant: 'destructive' }); return; }
     setOfferSending(true);
     try {
       const conv = await startConversation.mutateAsync({ data: { listingId: listing.id } });
@@ -390,6 +430,15 @@ export default function ListingDetailPage() {
 
   return (
     <div className="container mx-auto px-4 py-5 sm:py-8">
+      {/* Back button */}
+      <button
+        onClick={() => window.history.length > 1 ? window.history.back() : setLocation('/listings')}
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-3 group"
+      >
+        <ChevronLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
+        Retour aux annonces
+      </button>
+
       {/* Breadcrumb */}
       <nav className="flex items-center gap-1.5 text-xs text-muted-foreground mb-4 flex-wrap">
         <a href="/" className="hover:text-foreground transition-colors">Accueil</a>
@@ -439,28 +488,71 @@ export default function ListingDetailPage() {
         {/* Left Column — Images & Details */}
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-card rounded-2xl overflow-hidden border">
-            <div className="aspect-[4/3] bg-muted relative">
-              <img src={images[activeIdx]} alt={listing.title} className="w-full h-full object-contain" />
+            <div className="aspect-[4/3] bg-muted relative"
+              onTouchStart={(e) => { (e.currentTarget as any)._ts = e.touches[0].clientX; }}
+              onTouchEnd={(e) => {
+                const startX = (e.currentTarget as any)._ts;
+                if (startX == null) return;
+                const dx = e.changedTouches[0].clientX - startX;
+                if (dx > 50 && activeIdx > 0) setActiveIdx(i => i - 1);
+                if (dx < -50 && activeIdx < images.length - 1) setActiveIdx(i => i + 1);
+              }}
+            >
+              <img src={images[activeIdx]} alt={listing.title} className="w-full h-full object-contain cursor-zoom-in" onClick={() => setLightboxOpen(true)} />
+              {listing.status === 'sold' && (
+                <div className="absolute inset-0 bg-black/50 flex items-center justify-center pointer-events-none">
+                  <span className="text-white font-bold text-2xl tracking-widest uppercase bg-black/60 px-6 py-2 rounded-full border-2 border-white/40">
+                    Vendu
+                  </span>
+                </div>
+              )}
+              {lightboxOpen && (
+                <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center" onClick={() => setLightboxOpen(false)}>
+                  <button className="absolute top-4 right-4 text-white text-3xl leading-none hover:text-white/70" onClick={() => setLightboxOpen(false)}>✕</button>
+                  {activeIdx > 0 && <button className="absolute left-4 text-white text-4xl leading-none hover:text-white/70" onClick={e => { e.stopPropagation(); setActiveIdx(i => i - 1); }}>‹</button>}
+                  {activeIdx < images.length - 1 && <button className="absolute right-16 text-white text-4xl leading-none hover:text-white/70" onClick={e => { e.stopPropagation(); setActiveIdx(i => i + 1); }}>›</button>}
+                  <img src={images[activeIdx]} alt={listing.title} className="max-w-[90vw] max-h-[90vh] object-contain" onClick={e => e.stopPropagation()} />
+                  <span className="absolute bottom-4 text-white text-sm bg-black/50 px-3 py-1 rounded-full">{activeIdx + 1} / {images.length}</span>
+                </div>
+              )}
+              {images.length > 1 && (
+                <>
+                  {activeIdx > 0 && (
+                    <button onClick={() => setActiveIdx(i => i - 1)}
+                      className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 text-white flex items-center justify-center hover:bg-black/60 transition-colors">
+                      ‹
+                    </button>
+                  )}
+                  {activeIdx < images.length - 1 && (
+                    <button onClick={() => setActiveIdx(i => i + 1)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 text-white flex items-center justify-center hover:bg-black/60 transition-colors">
+                      ›
+                    </button>
+                  )}
+                  <span className="absolute bottom-2 right-2 text-xs bg-black/50 text-white px-2 py-0.5 rounded-full">
+                    {activeIdx + 1} / {images.length}
+                  </span>
+                </>
+              )}
             </div>
             {images.length > 1 && (
               <div className="flex gap-2 p-2 overflow-x-auto">
                 {images.map((img, idx) => (
                   <button key={img} type="button" onClick={() => setActiveIdx(idx)}
                     className={`flex-none rounded-lg overflow-hidden transition-all ${activeIdx === idx ? 'ring-2 ring-primary ring-offset-1' : 'opacity-70 hover:opacity-100'}`}>
-                    <img src={img} alt={`${listing.title} — photo ${idx + 1}`} className="w-24 h-24 object-cover" />
+                    <img src={img} alt={`${listing.title} — photo ${idx + 1}`} className="w-24 h-24 object-cover" loading="lazy" />
                   </button>
                 ))}
               </div>
             )}
           </div>
 
-          <div className="bg-card rounded-2xl p-4 sm:p-6 border shadow-sm">
-            <h2 className="text-2xl font-bold mb-4">Description</h2>
-            {listing.description
-              ? <DescriptionBlock text={listing.description} />
-              : <p className="text-muted-foreground">Aucune description fournie.</p>
-            }
-          </div>
+          {listing.description && (
+            <div className="bg-card rounded-2xl p-4 sm:p-6 border shadow-sm">
+              <h2 className="text-2xl font-bold mb-4">Description</h2>
+              <DescriptionBlock text={listing.description} />
+            </div>
+          )}
         </div>
 
         {/* Right Column — Price & Actions */}
@@ -517,13 +609,19 @@ export default function ListingDetailPage() {
           <div className="bg-card rounded-2xl p-4 sm:p-6 border shadow-sm lg:sticky lg:top-24">
             <div className="mb-4">
               <div className="flex flex-wrap items-center gap-2 mb-2">
-                <Badge className="capitalize" variant={listing.condition === 'new' ? 'default' : 'secondary'}>
-                  {listing.condition === 'new' ? 'Neuf' : 'Occasion'}
+                <Badge className="capitalize" variant={listing.condition === 'new' ? 'default' : listing.condition === 'damaged' ? 'destructive' : 'secondary'}>
+                  {listing.condition === 'new' ? 'Neuf' : listing.condition === 'damaged' ? 'Endommagé' : 'Occasion'}
                 </Badge>
                 {(listing as any).firstOwner && (
                   <Badge variant="outline" className="gap-1 text-emerald-700 border-emerald-300 bg-emerald-50">
                     <CheckCircle2 className="w-3 h-3" />Première main
                   </Badge>
+                )}
+                {listing.condition === 'damaged' && (
+                  <div className="w-full mt-1 text-xs text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-3 py-2 flex items-start gap-2">
+                    <span>⚠️</span>
+                    <span>Ce véhicule est vendu endommagé. Vérifiez l'état et les réparations nécessaires avant tout achat.</span>
+                  </div>
                 )}
                 {(listing as any).minPrice && (
                   <Badge variant="outline" className="text-violet-700 border-violet-300 bg-violet-50">
@@ -567,6 +665,17 @@ export default function ListingDetailPage() {
                   </div>
                 )
               }
+              {/* Negotiable min price hint */}
+              {isAuthenticated && (listing as any).minPrice && Number((listing as any).minPrice) > 0 && Number((listing as any).minPrice) < Number(listing.price) && (
+                <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+                  <Tag className="w-3 h-3 text-emerald-500" />
+                  Prix négociable — offre à partir de <span className="font-semibold text-foreground ml-0.5">{Number((listing as any).minPrice).toLocaleString('fr-FR')} FCFA</span>
+                </p>
+              )}
+              {/* Market price indicator */}
+              {isAuthenticated && listing.price && Number(listing.price) > 0 && listing.make && listing.model && (
+                <MarketPriceHint make={listing.make} model={listing.model} myPrice={Number(listing.price)} myId={listing.id} />
+              )}
             </div>
 
             {/* Relative date + views for non-owners */}
@@ -614,12 +723,15 @@ export default function ListingDetailPage() {
                   </div>
                 </div>
               )}
-              {listing.engineSize && (
+              {listing.engineSize && listing.fuelType !== 'electric' && listing.vehicleType !== 'ev' && (
                 <div className="flex items-center gap-2 text-sm">
                   <Zap className="w-4 h-4 text-primary" />
                   <div>
                     <div className="text-muted-foreground text-xs">Motorisation</div>
-                    <div className="font-medium">{listing.engineSize}</div>
+                    <div className="font-medium">
+                      {listing.engineSize}
+                      {(listing as any).engineVariant && <span className="text-muted-foreground text-xs ml-1">({(listing as any).engineVariant})</span>}
+                    </div>
                   </div>
                 </div>
               )}
@@ -645,7 +757,7 @@ export default function ListingDetailPage() {
                   </div>
                 </div>
               )}
-              {(listing as any).doors && (
+              {(listing as any).doors > 0 && (
                 <div className="flex items-center gap-2 text-sm">
                   <Settings className="w-4 h-4 text-primary" />
                   <div>
@@ -709,16 +821,37 @@ export default function ListingDetailPage() {
               </div>
             ) : isOwner ? (
               <div className="space-y-3">
-                <div className="text-sm text-center text-muted-foreground space-y-1 pb-1">
-                  <p className="font-medium text-foreground">Votre annonce</p>
-                  {(listing as any).views != null && (
-                    <p className="flex items-center justify-center gap-1.5 text-xs">
-                      <Eye className="w-3.5 h-3.5" />
-                      {(listing as any).views} vue{(listing as any).views !== 1 ? 's' : ''}
-                    </p>
-                  )}
+                {listing.status === 'pending' && (
+                  <div className="text-xs bg-yellow-50 border border-yellow-200 text-yellow-800 rounded-xl px-3 py-2.5 flex items-start gap-2">
+                    <span>⏳</span>
+                    <span>Cette annonce est <strong>en cours de validation</strong>. Elle sera visible publiquement après examen par notre équipe (24–48h).</span>
+                  </div>
+                )}
+                {listing.status === 'rejected' && (
+                  <div className="text-xs bg-red-50 border border-red-200 text-red-800 rounded-xl px-3 py-2.5 flex items-start gap-2">
+                    <span>❌</span>
+                    <span><strong>Annonce refusée.</strong>{(listing as any).rejectionReason ? ` Motif : ${(listing as any).rejectionReason}` : ' Contactez le support pour plus d\'informations.'}</span>
+                  </div>
+                )}
+                <div className="text-sm text-muted-foreground space-y-2 pb-1">
+                  <p className="font-medium text-foreground text-center">Votre annonce</p>
+                  {/* Stats card */}
+                  <div className="grid grid-cols-3 gap-2 bg-muted/40 rounded-xl p-3 border border-border/60">
+                    <div className="text-center">
+                      <p className="text-base font-bold text-foreground">{(listing as any).views ?? 0}</p>
+                      <p className="text-[10px] text-muted-foreground flex items-center justify-center gap-0.5"><Eye className="w-3 h-3" />Vues</p>
+                    </div>
+                    <div className="text-center border-x border-border/60">
+                      <p className="text-base font-bold text-foreground">{(listing as any).savedCount ?? '—'}</p>
+                      <p className="text-[10px] text-muted-foreground flex items-center justify-center gap-0.5"><Heart className="w-3 h-3" />Favoris</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-base font-bold text-foreground">{(listing as any).conversationCount ?? '—'}</p>
+                      <p className="text-[10px] text-muted-foreground flex items-center justify-center gap-0.5"><MessageCircle className="w-3 h-3" />Contacts</p>
+                    </div>
+                  </div>
                   {listing.createdAt && (
-                    <p className="text-xs">
+                    <p className="text-xs text-center">
                       Publiée le {new Date(listing.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
                     </p>
                   )}
@@ -806,10 +939,17 @@ export default function ListingDetailPage() {
                 </button>
               </div>
             ) : listing.status !== 'live' ? (
-              <div className="rounded-xl bg-muted/60 border border-border p-4 text-center text-sm text-muted-foreground">
-                {listing.status === 'sold' ? '✓ Ce véhicule a été vendu.' :
-                 listing.status === 'expired' ? '⏱ Cette annonce a expiré et n\'est plus disponible.' :
-                 'Cette annonce n\'est plus disponible.'}
+              <div className="rounded-xl bg-muted/60 border border-border p-4 text-center text-sm text-muted-foreground space-y-1">
+                <p>{listing.status === 'sold' ? '✓ Ce véhicule a été vendu.' :
+                   listing.status === 'expired' ? '⏱ Cette annonce a expiré et n\'est plus disponible.' :
+                   listing.status === 'rejected' ? '❌ Cette annonce a été refusée par notre équipe.' :
+                   listing.status === 'pending' ? '🕐 Cette annonce est en cours de vérification.' :
+                   'Cette annonce n\'est plus disponible.'}</p>
+                {listing.status === 'rejected' && (listing as any).rejectionReason && (
+                  <p className="text-xs text-destructive/80 border border-destructive/20 rounded-lg px-3 py-2 mt-1 bg-destructive/5">
+                    Motif : {(listing as any).rejectionReason}
+                  </p>
+                )}
               </div>
             ) : (
               <div className="space-y-3">
@@ -822,13 +962,13 @@ export default function ListingDetailPage() {
                     ? <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                     : <MessageCircle className="w-4 h-4 mr-2" />
                   }
-                  Envoyer un message
+                  {isDealer ? 'Contacter la concession' : 'Envoyer un message'}
                 </Button>
                 {listing.condition !== 'new' && (
                   <Button
                     variant="outline"
                     className="w-full h-12 text-base border-accent/40 text-accent hover:bg-accent/5"
-                    onClick={() => setShowOffer(true)}
+                    onClick={() => { if (!isAuthenticated) { setLocation('/login'); return; } setShowOffer(true); }}
                   >
                     <Tag className="w-4 h-4 mr-2" />
                     Faire une offre
@@ -885,7 +1025,12 @@ export default function ListingDetailPage() {
                     {(dealer as any).name}
                     <ExternalLink className="w-3 h-3 text-muted-foreground inline flex-shrink-0" />
                   </p>
-                  <p className="text-xs text-muted-foreground">Concessionnaire professionnel</p>
+                  <p className="text-xs text-muted-foreground flex items-center gap-1">
+                    Concessionnaire professionnel
+                    {(dealer as any).avgRating != null && (
+                      <span className="ml-1 text-amber-500 font-medium">★ {Number((dealer as any).avgRating).toFixed(1)}</span>
+                    )}
+                  </p>
                   {(dealer as any).responseRate != null && (
                     <p className="text-xs text-muted-foreground">
                       Taux de réponse : <span className="font-medium text-foreground">{(dealer as any).responseRate}%</span>
@@ -901,8 +1046,20 @@ export default function ListingDetailPage() {
               </div>
             )}
 
+            {/* "All listings by dealer" link */}
+            {isAuthenticated && !isOwner && isDealer && dealerId && (
+              <div className="mt-2">
+                <button
+                  onClick={() => setLocation(`/dealers/${dealerId}?tab=vehicules`)}
+                  className="text-xs text-muted-foreground hover:text-foreground transition-colors underline underline-offset-2"
+                >
+                  Voir toutes les annonces du concessionnaire
+                </button>
+              </div>
+            )}
+
             {/* "All listings by seller" link */}
-            {isAuthenticated && !isOwner && (listing as any).userId && (
+            {isAuthenticated && !isOwner && (listing as any).userId && !isDealer && (
               <div className="mt-3">
                 <button
                   onClick={() => setLocation(`/listings?sellerId=${(listing as any).userId}`)}

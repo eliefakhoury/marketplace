@@ -27,7 +27,7 @@ import {
   Newspaper, BookOpen, LayoutDashboard, Bell,
 } from 'lucide-react';
 
-type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications';
+type Tab = 'annonces' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages';
 
 // ── MesPaiements ─────────────────────────────────────────────────────────────
 function MesPaiements() {
@@ -428,6 +428,7 @@ function UserAvatar({ user, dark }: { user: { name?: string | null; phone: strin
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const initials = user?.name
     ? user.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2)
@@ -444,6 +445,9 @@ function UserAvatar({ user, dark }: { user: { name?: string | null; phone: strin
       toast({ title: 'Fichier trop grand', description: 'La photo doit faire moins de 5 Mo.', variant: 'destructive' });
       return;
     }
+    // Show local preview immediately
+    const localUrl = URL.createObjectURL(file);
+    setPreviewUrl(localUrl);
     setUploading(true);
     try {
       const token = localStorage.getItem('automoto_token');
@@ -463,8 +467,10 @@ function UserAvatar({ user, dark }: { user: { name?: string | null; phone: strin
 
       await updateMe({ data: { avatarUrl: `/api/storage${objectPath}` } });
       await queryClient.invalidateQueries();
+      setPreviewUrl(null);
       toast({ title: 'Photo de profil mise à jour ✓' });
     } catch {
+      setPreviewUrl(null);
       toast({ title: 'Erreur', description: 'Impossible de mettre à jour la photo.', variant: 'destructive' });
     } finally {
       setUploading(false);
@@ -472,11 +478,13 @@ function UserAvatar({ user, dark }: { user: { name?: string | null; phone: strin
     }
   };
 
+  const displaySrc = previewUrl ?? user.avatarUrl;
+
   return (
     <div className="relative w-16 h-16 flex-shrink-0 group">
       <div className="w-16 h-16 rounded-full bg-primary overflow-hidden flex items-center justify-center text-primary-foreground font-bold text-xl">
-        {user.avatarUrl
-          ? <img src={user.avatarUrl} alt="Photo de profil" className="w-full h-full object-cover" />
+        {displaySrc
+          ? <img src={displaySrc} alt="Photo de profil" className="w-full h-full object-cover" />
           : initials
         }
       </div>
@@ -1112,6 +1120,7 @@ function MesFavoris() {
   const { data: saved, isLoading } = useGetSavedListings();
   const { mutate: unsave } = useUnsaveListing();
   const { toast } = useToast();
+  const [sortFav, setSortFav] = useState<'newest' | 'price_asc' | 'price_desc'>('newest');
 
   const handleUnsave = (listingId: number) => {
     unsave(listingId, {
@@ -1142,9 +1151,28 @@ function MesFavoris() {
     );
   }
 
+  const sortedFavs = [...(saved ?? [])].sort((a, b) => {
+    const la = a.listing as any, lb = b.listing as any;
+    if (sortFav === 'price_asc')  return (la.price ?? 0) - (lb.price ?? 0);
+    if (sortFav === 'price_desc') return (lb.price ?? 0) - (la.price ?? 0);
+    return new Date(b.savedAt ?? 0).getTime() - new Date(a.savedAt ?? 0).getTime();
+  });
+
   return (
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <select
+          value={sortFav}
+          onChange={e => setSortFav(e.target.value as typeof sortFav)}
+          className="text-xs h-8 rounded-lg border border-border bg-background px-2 pr-6 appearance-none focus:outline-none focus:ring-1 focus:ring-accent"
+        >
+          <option value="newest">Ajouté récemment</option>
+          <option value="price_asc">Prix croissant</option>
+          <option value="price_desc">Prix décroissant</option>
+        </select>
+      </div>
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      {saved.map((item) => (
+      {sortedFavs.map((item) => (
         <div key={item.id} className="relative">
           <ListingCard listing={item.listing as any} />
           <button
@@ -1156,6 +1184,7 @@ function MesFavoris() {
           </button>
         </div>
       ))}
+    </div>
     </div>
   );
 }
@@ -2587,6 +2616,21 @@ function Parametres() {
               <ChevronRight className="w-4 h-4 text-muted-foreground" />
             </button>
 
+            {/* Public profile shortcut */}
+            <button
+              onClick={() => setLocation(`/listings?sellerId=${user?.id}`)}
+              className="w-full flex items-center justify-between p-3 bg-muted/40 border border-border rounded-xl hover:bg-muted/60 transition-colors"
+            >
+              <div className="flex items-center gap-3">
+                <Eye className="w-4 h-4 text-muted-foreground" />
+                <div className="text-left">
+                  <p className="text-sm font-medium text-foreground">Voir mon profil public</p>
+                  <p className="text-xs text-muted-foreground">Ce que les acheteurs voient de vos annonces</p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-muted-foreground" />
+            </button>
+
             {/* Blog + Guide — expandable inline editors */}
             {(['blog', 'guide'] as const).map(type => {
               const isOpen = expandedPost === type;
@@ -2678,19 +2722,19 @@ function DeleteAccountButton() {
 
   if (!confirming) {
     return (
-      <button onClick={handleDelete} className="text-xs text-muted-foreground hover:text-destructive transition-colors">
-        Supprimer mon compte
-      </button>
+      <button onClick={handleDelete} className="text-xs text-destructive hover:underline transition-colors">Supprimer mon compte</button>
     );
   }
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-xs text-destructive font-medium">Confirmer ?</span>
-      <button onClick={handleDelete} disabled={deleting}
-        className="text-xs px-2 py-1 rounded-lg bg-destructive text-white hover:bg-destructive/90 disabled:opacity-50 transition-colors">
-        {deleting ? '…' : 'Oui, supprimer'}
-      </button>
-      <button onClick={() => setConfirming(false)} className="text-xs text-muted-foreground hover:text-foreground transition-colors">Annuler</button>
+    <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 space-y-3">
+      <p className="text-sm font-semibold text-destructive">Confirmer la suppression ?</p>
+      <p className="text-xs text-muted-foreground">Toutes vos annonces, photos, messages et données personnelles seront supprimés définitivement. Cette action est irréversible.</p>
+      <div className="flex gap-2">
+        <button onClick={handleDelete} disabled={deleting} className="text-xs px-3 py-1.5 rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 font-semibold flex items-center gap-1.5">
+          {deleting ? <Loader2 className="w-3 h-3 animate-spin" /> : null}Supprimer définitivement
+        </button>
+        <button onClick={() => setConfirming(false)} className="text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors">Annuler</button>
+      </div>
     </div>
   );
 }
@@ -2756,11 +2800,16 @@ function MesRendezVous() {
         const dt = new Date(b.scheduledAt);
         const dateStr = dt.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
         const timeStr = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-        return (
-          <div key={b.id} className="rounded-2xl border border-border p-4 space-y-3">
+        return (() => {
+            const isPastBooking = b.scheduledAt && new Date(b.scheduledAt) < new Date() && b.status !== 'cancelled';
+            return (
+          <div key={b.id} className={`rounded-2xl border border-border p-4 space-y-3 ${isPastBooking ? 'opacity-60' : ''}`}>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="font-semibold text-sm leading-snug">{b.listing?.title ?? `Annonce #${b.listingId}`}</p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="font-semibold text-sm leading-snug">{b.listing?.title ?? `Annonce #${b.listingId}`}</p>
+                  {isPastBooking && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-muted text-muted-foreground">Passé</span>}
+                </div>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {isSeller ? `Acheteur : ${b.buyer?.name ?? '—'}` : `Vendeur : ${b.seller?.name ?? '—'}`}
                 </p>
@@ -2799,8 +2848,23 @@ function MesRendezVous() {
                 </Button>
               </div>
             )}
+            {b.status === 'confirmed' && !isSeller && (
+              <div className="flex gap-2 pt-1">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 text-xs text-destructive border-destructive/30 hover:bg-destructive/5"
+                  disabled={updating === b.id}
+                  onClick={() => updateStatus(b.id, 'cancelled')}
+                >
+                  {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3 mr-1" />}
+                  Annuler le RDV
+                </Button>
+              </div>
+            )}
           </div>
-        );
+          );
+          })();
       })}
     </div>
   );
@@ -3089,6 +3153,7 @@ function MesNotifications() {
   const [notifs, setNotifs] = React.useState<any[] | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [markingAll, setMarkingAll] = React.useState(false);
+  const [showUnreadOnly, setShowUnreadOnly] = React.useState(false);
   const token = localStorage.getItem('automoto_token') ?? '';
 
   React.useEffect(() => {
@@ -3099,11 +3164,14 @@ function MesNotifications() {
       .finally(() => setLoading(false));
   }, [token]);
 
+  const qcNotifs = useQueryClient();
   const handleMarkAll = async () => {
     setMarkingAll(true);
     try {
       await fetch('/api/notifications/read-all', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
       setNotifs(prev => (prev ?? []).map(n => ({ ...n, read: true })));
+      // Invalidate NavBar's notification query so the badge clears immediately
+      qcNotifs.invalidateQueries({ queryKey: ['/api/notifications'] });
       toast({ title: 'Toutes les notifications lues ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setMarkingAll(false);
@@ -3125,21 +3193,31 @@ function MesNotifications() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-lg font-bold mb-0.5">Mes notifications</h2>
           <p className="text-sm text-muted-foreground">Les 30 dernières notifications</p>
         </div>
-        {(notifs ?? []).some(n => !n.read) && (
-          <button
-            onClick={handleMarkAll}
-            disabled={markingAll}
-            className="text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors font-medium flex items-center gap-1.5 shrink-0"
-          >
-            {markingAll ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCheck className="w-3.5 h-3.5" />}
-            Tout marquer lu
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {(notifs ?? []).some(n => !n.read) && (
+            <button
+              onClick={() => setShowUnreadOnly(v => !v)}
+              className={`text-xs px-2.5 py-1.5 rounded-lg border transition-colors font-medium ${showUnreadOnly ? 'bg-primary text-primary-foreground border-primary' : 'border-border hover:bg-muted'}`}
+            >
+              {showUnreadOnly ? 'Toutes' : 'Non lues'}
+            </button>
+          )}
+          {(notifs ?? []).some(n => !n.read) && (
+            <button
+              onClick={handleMarkAll}
+              disabled={markingAll}
+              className="text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors font-medium flex items-center gap-1.5 shrink-0"
+            >
+              {markingAll ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCheck className="w-3.5 h-3.5" />}
+              Tout marquer lu
+            </button>
+          )}
+        </div>
       </div>
       {!notifs || notifs.length === 0 ? (
         <div className="py-12 text-center space-y-3">
@@ -3149,7 +3227,7 @@ function MesNotifications() {
         </div>
       ) : (
         <div className="space-y-2">
-          {notifs.map(n => (
+          {(showUnreadOnly ? notifs.filter(n => !n.read) : notifs).map(n => (
             <div key={n.id} className={`rounded-xl border p-3 flex items-start gap-3 transition-colors ${n.read ? 'border-border bg-card' : 'border-primary/30 bg-primary/5'}`}>
               {!n.read && <span className="mt-1.5 w-2 h-2 rounded-full bg-primary shrink-0" />}
               {n.read && <span className="mt-1.5 w-2 h-2 rounded-full bg-transparent shrink-0" />}
@@ -3159,9 +3237,22 @@ function MesNotifications() {
                 {n.body && <p className="text-sm text-muted-foreground mt-0.5 leading-snug">{n.body}</p>}
                 <p className="text-xs text-muted-foreground mt-1">{new Date(n.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</p>
               </div>
-              {n.url && (
-                <a href={n.url} className="text-xs shrink-0 text-primary hover:underline font-medium mt-0.5">Voir →</a>
-              )}
+              <div className="flex flex-col items-end gap-1 shrink-0">
+                {n.url && (
+                  <a href={n.url} className="text-xs text-primary hover:underline font-medium">Voir →</a>
+                )}
+                <button
+                  onClick={async () => {
+                    await fetch(`/api/notifications/${n.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+                    setNotifs(prev => (prev ?? []).filter(x => x.id !== n.id));
+                    qcNotifs.invalidateQueries({ queryKey: ['/api/notifications'] });
+                  }}
+                  className="text-[10px] text-muted-foreground hover:text-destructive transition-colors"
+                  aria-label="Supprimer"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -3170,6 +3261,7 @@ function MesNotifications() {
   );
 }
 
+// ── Main AccountPage component ───────────────────────────────────────────────
 export default function AccountPage() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
@@ -3177,7 +3269,7 @@ export default function AccountPage() {
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     const p = new URLSearchParams(window.location.search);
     const t = p.get('tab');
-    return (['annonces','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications'].includes(t ?? '') ? t : 'annonces') as Tab;
+    return (['annonces','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages'].includes(t ?? '') ? t : 'annonces') as Tab;
   });
 
   // Sync tab when query string changes (e.g. already on /account and user clicks
@@ -3185,7 +3277,7 @@ export default function AccountPage() {
   useEffect(() => {
     const p = new URLSearchParams(search);
     const t = p.get('tab');
-    if (t && (['annonces','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications'] as string[]).includes(t)) {
+    if (t && (['annonces','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages'] as string[]).includes(t)) {
       setActiveTab(t as Tab);
     } else {
       setActiveTab('annonces' as Tab);
@@ -3218,10 +3310,15 @@ export default function AccountPage() {
     .flatMap(g => g.offers)
     .filter((o: any) => o.status === 'pending').length;
 
+  const { data: convData } = useGetConversations({} as any);
+  const allConversations: any[] = (convData as any) ?? [];
+  const totalUnread = allConversations.filter((c: any) => c.unreadCount > 0).length;
+
   const tabs: { key: Tab; label: string; icon: React.ElementType; count?: number }[] = [
     { key: 'annonces',      label: 'Mes annonces',            icon: Edit3,     count: myListings?.total },
     { key: 'offres',        label: 'Offres concessionnaires', icon: Building2, count: pendingOfferCount || undefined },
     { key: 'favoris',       label: 'Mes favoris',             icon: Heart,     count: saved?.length },
+    { key: 'messages',      label: 'Messages',                icon: MessageSquare, count: totalUnread || undefined },
     { key: 'paiements',     label: 'Paiements',               icon: CreditCard },
     { key: 'documentation', label: 'Documentation',           icon: FileText },
     { key: 'rendez-vous',   label: 'Rendez-vous',             icon: CalendarCheck },
@@ -3247,6 +3344,11 @@ export default function AccountPage() {
               <p className="text-xs text-white/50 mt-1">
                 Membre depuis {new Date(user.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
               </p>
+            )}
+            {(user as any)?.identityVerifiedAt && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 mt-1">
+                <ShieldCheck className="w-3 h-3" />Identité vérifiée
+              </span>
             )}
           </div>
           <Button
@@ -3297,6 +3399,7 @@ export default function AccountPage() {
           {activeTab === 'annonces'      && <MesAnnonces />}
           {activeTab === 'offres'        && <OffresConcessionnaires />}
           {activeTab === 'favoris'       && <MesFavoris />}
+          {activeTab === 'messages'      && <MessagesTab conversations={allConversations} />}
           {activeTab === 'paiements'     && <MesPaiements />}
           {activeTab === 'parametres'    && <Parametres />}
           {activeTab === 'documentation' && <Documentation />}

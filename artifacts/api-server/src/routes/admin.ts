@@ -300,9 +300,15 @@ router.get("/admin/users", requireAdmin, async (req, res): Promise<void> => {
   const offset = (page - 1) * limit;
   const search = (req.query.search ?? req.query.q) as string | undefined;
 
-  const where = search
+  const verifiedOnly = req.query.verified === "true";
+  const bannedOnly   = req.query.banned === "true";
+  const searchFilter = search
     ? or(ilike(usersTable.phone, `%${search}%`), ilike(usersTable.name, `%${search}%`))
     : undefined;
+  const verifiedFilter = verifiedOnly ? sql`${usersTable.identityVerifiedAt} IS NOT NULL` : undefined;
+  const bannedFilter   = bannedOnly   ? eq(usersTable.isBanned, true) : undefined;
+  const rawFilters = [searchFilter, verifiedFilter, bannedFilter].filter(Boolean);
+  const where = rawFilters.length > 1 ? and(...(rawFilters as [typeof rawFilters[0], ...typeof rawFilters])) : rawFilters[0];
 
   const userAlias = alias(usersTable, "u");
   const [users, [{ cnt }], listingCounts] = await Promise.all([
@@ -363,6 +369,13 @@ router.patch("/admin/users/:userId", requireAdmin, async (req, res): Promise<voi
 
   const [updated] = await db.update(usersTable).set(updates).where(eq(usersTable.id, userId)).returning();
   if (!updated) { res.status(404).json({ error: "User not found" }); return; }
+
+  // When banning a user, deactivate all their live listings
+  if (parsed.data.isBanned === true) {
+    await db.update(listingsTable)
+      .set({ status: "rejected", updatedAt: new Date() })
+      .where(and(eq(listingsTable.userId, userId), eq(listingsTable.status, "live")));
+  }
 
   // Notify user when their account is banned or unbanned
   if (parsed.data.isBanned !== undefined) {
@@ -463,6 +476,19 @@ router.patch("/admin/dealers/:dealerId/status", requireAdmin, async (req, res): 
   req.log.info({ dealerId, status: parsed.data.status, adminId: (req as AuthenticatedRequest).user.id }, "Dealer status updated");
   const [{ listingCount }] = await db.select({ listingCount: count() }).from(listingsTable).where(eq(listingsTable.dealerId, dealerId));
   res.json({ ...updated, totalListings: Number(listingCount) });
+});
+
+// PATCH /admin/dealers/:id/plan  — update dealer plan tier
+router.patch("/admin/dealers/:dealerId/plan", requireAdmin, async (req, res): Promise<void> => {
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+  const plan = req.body?.plan;
+  if (!['basic', 'premium', 'enterprise'].includes(plan)) {
+    res.status(400).json({ error: "plan must be basic, premium, or enterprise" }); return;
+  }
+  const [updated] = await db.update(dealersTable).set({ plan, updatedAt: new Date() }).where(eq(dealersTable.id, dealerId)).returning();
+  if (!updated) { res.status(404).json({ error: "Dealer not found" }); return; }
+  res.json({ id: updated.id, plan: updated.plan });
 });
 
 // GET /admin/stats
@@ -657,6 +683,20 @@ router.patch("/admin/reports/:id/status", requireAdmin, async (req, res): Promis
   }
   const [updated] = await db.update(reportsTable).set({ status }).where(eq(reportsTable.id, id)).returning();
   if (!updated) { res.status(404).json({ error: "Report not found" }); return; }
+
+  // Notify the reporter when the report is resolved or dismissed
+  if ((status === "reviewed" || status === "dismissed") && updated.reporterId) {
+    createNotification({
+      userId: updated.reporterId,
+      type:   status === "reviewed" ? "listing_approved" : "listing_rejected",
+      title:  status === "reviewed" ? "✅ Signalement traité" : "Signalement classé sans suite",
+      body:   status === "reviewed"
+        ? "Merci pour votre signalement. Notre équipe a pris les mesures appropriées."
+        : "Après examen, votre signalement a été classé sans suite.",
+      url:    "/notifications",
+    }).catch(() => {});
+  }
+
   res.json(updated);
 });
 
@@ -986,6 +1026,29 @@ router.put("/admin/settings/:key", requireAdmin, async (req, res): Promise<void>
     .onConflictDoUpdate({ target: siteSettingsTable.key, set: { value, updatedAt: new Date() } })
     .returning();
   res.json({ key: row.key, value: row.value, updatedAt: row.updatedAt });
+});
+
+// POST /admin/broadcast — send a push notification to all users
+router.post("/admin/broadcast", requireAdmin, async (req, res): Promise<void> => {
+  const { title, body, url } = req.body ?? {};
+  if (!title || !body) { res.status(400).json({ error: "title and body required" }); return; }
+
+  const allUsers = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.isBanned, false));
+  let sent = 0;
+  for (const u of allUsers) {
+    try {
+      await createNotification({
+        userId: u.id,
+        type: "system",
+        title: String(title),
+        body: String(body),
+        url: url ? String(url) : undefined,
+      });
+      sent++;
+    } catch { /* skip individual failures */ }
+  }
+
+  res.json({ ok: true, sent });
 });
 
 export default router;

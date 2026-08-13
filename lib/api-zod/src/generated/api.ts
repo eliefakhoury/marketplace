@@ -1826,7 +1826,7 @@ export const AdminUpdateListingStatusParams = zod.object({
 })
 
 export const AdminUpdateListingStatusBody = zod.object({
-  "status": zod.enum(['live', 'rejected']).optional(),
+  "status": zod.enum(['live', 'pending', 'rejected', 'sold', 'expired']).optional(),
   "rejectionReason": zod.string().optional(),
   "isFeatured": zod.boolean().optional(),
 })

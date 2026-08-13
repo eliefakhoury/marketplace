@@ -30,7 +30,7 @@ import {
 } from 'lucide-react';
 
 type ReportStatus = 'pending' | 'reviewed' | 'dismissed';
-type AdminTab = 'stats' | 'listings' | 'boosts' | 'reports' | 'appearance' | 'dealers' | 'services' | 'conciergerie' | 'users' | 'verification' | 'reviews' | 'payments';
+type AdminTab = 'stats' | 'listings' | 'boosts' | 'reports' | 'appearance' | 'dealers' | 'services' | 'conciergerie' | 'users' | 'verification' | 'reviews' | 'payments' | 'broadcast';
 
 const PROVIDER_LABELS: Record<string, string> = {
   wave:         'Wave',
@@ -476,26 +476,49 @@ function DealerApplicationsPanel() {
                 </div>
               )}
               {status !== 'pending' && (
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
                   {status === 'approved' && (
-                    <button
-                      title={d.isFeatured ? 'Retirer de la une' : 'Mettre en avant'}
-                      onClick={async () => {
-                        try {
-                          await customFetch(`/api/admin/dealers/${d.id}/status`, {
-                            method: 'PATCH',
-                            body: JSON.stringify({ status: 'approved', isFeatured: !d.isFeatured }),
-                          });
-                          toast({ title: d.isFeatured ? 'Retiré de la une' : 'Mis en avant ⭐' });
-                          refetch();
-                        } catch {
-                          toast({ title: 'Erreur', variant: 'destructive' });
-                        }
-                      }}
-                      className={`p-1.5 rounded-lg border transition-colors ${d.isFeatured ? 'bg-amber-50 border-amber-300 text-amber-500 hover:bg-amber-100' : 'border-border text-muted-foreground hover:text-amber-500 hover:border-amber-300'}`}
-                    >
-                      <Star className="w-4 h-4" />
-                    </button>
+                    <>
+                      <select
+                        defaultValue={d.plan ?? 'basic'}
+                        onChange={async (e) => {
+                          try {
+                            await customFetch(`/api/admin/dealers/${d.id}/plan`, {
+                              method: 'PATCH',
+                              body: JSON.stringify({ plan: e.target.value }),
+                              headers: { 'Content-Type': 'application/json' },
+                            });
+                            toast({ title: `Plan mis à jour : ${e.target.value}` });
+                            refetch();
+                          } catch {
+                            toast({ title: 'Erreur', variant: 'destructive' });
+                          }
+                        }}
+                        className="text-xs px-2 py-1 rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-primary/20"
+                      >
+                        <option value="basic">Basic</option>
+                        <option value="premium">Premium</option>
+                        <option value="enterprise">Enterprise</option>
+                      </select>
+                      <button
+                        title={d.isFeatured ? 'Retirer de la une' : 'Mettre en avant'}
+                        onClick={async () => {
+                          try {
+                            await customFetch(`/api/admin/dealers/${d.id}/status`, {
+                              method: 'PATCH',
+                              body: JSON.stringify({ status: 'approved', isFeatured: !d.isFeatured }),
+                            });
+                            toast({ title: d.isFeatured ? 'Retiré de la une' : 'Mis en avant ⭐' });
+                            refetch();
+                          } catch {
+                            toast({ title: 'Erreur', variant: 'destructive' });
+                          }
+                        }}
+                        className={`p-1.5 rounded-lg border transition-colors ${d.isFeatured ? 'bg-amber-50 border-amber-300 text-amber-500 hover:bg-amber-100' : 'border-border text-muted-foreground hover:text-amber-500 hover:border-amber-300'}`}
+                      >
+                        <Star className="w-4 h-4" />
+                      </button>
+                    </>
                   )}
                   <Badge variant={status === 'approved' ? 'default' : 'destructive'} className="shrink-0">
                     {status === 'approved' ? (d.isFeatured ? '⭐ Approuvée' : 'Approuvée') : 'Refusée'}
@@ -1069,6 +1092,11 @@ function VerificationReviewPanel() {
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground font-mono">{u.phone}</p>
+                  {(u as any).verifiedName && (
+                    <p className="text-xs text-emerald-700 font-medium flex items-center gap-1">
+                      <ShieldCheck className="w-3 h-3" />Nom OCR : {(u as any).verifiedName}
+                    </p>
+                  )}
                   <p className="text-xs text-muted-foreground">
                     Inscrit le {new Date(u.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
                   </p>
@@ -1104,12 +1132,15 @@ function UsersPanel() {
   const { toast } = useToast();
   const [search, setSearch] = useState('');
   const [filterMismatch, setFilterMismatch] = useState(false);
-  const { data, refetch } = useAdminGetUsers({ search: search || undefined, limit: 50 } as any);
+  const [filterVerified, setFilterVerified] = useState(false);
+  const [filterBanned, setFilterBanned] = useState(false);
+  const { data, refetch } = useAdminGetUsers({ search: search || undefined, limit: 50, ...(filterVerified ? { verified: true } : {}), ...(filterBanned ? { banned: true } : {}) } as any);
   const updateUser = useAdminUpdateUser();
 
   const users: any[] = (data as any)?.items ?? [];
 
   const filtered = filterMismatch ? users.filter((u: any) => u.phoneNameMatched === false) : users;
+
 
   const handleBan = (userId: number, isBanned: boolean) => {
     updateUser.mutate({ userId, data: { isBanned } }, {
@@ -1138,7 +1169,25 @@ function UsersPanel() {
           }`}
         >
           <AlertTriangle className="w-3.5 h-3.5" />
-          Nom non vérifié seulement
+          Nom non vérifié
+        </button>
+        <button
+          onClick={() => setFilterVerified(v => !v)}
+          className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors flex items-center gap-1.5 ${
+            filterVerified ? 'bg-green-100 text-green-700' : 'bg-muted text-muted-foreground hover:bg-muted/80'
+          }`}
+        >
+          <ShieldCheck className="w-3.5 h-3.5" />
+          Vérifiés seulement
+        </button>
+        <button
+          onClick={() => setFilterBanned(v => !v)}
+          className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors flex items-center gap-1.5 ${
+            filterBanned ? 'bg-orange-100 text-orange-700' : 'bg-muted text-muted-foreground hover:bg-muted/80'
+          }`}
+        >
+          <Ban className="w-3.5 h-3.5" />
+          Suspendus seulement
         </button>
       </div>
 
@@ -1247,11 +1296,16 @@ function ReportsPanel() {
     updateStatus.mutate({ id, data: { status } }, { onSuccess: () => refetch() });
   };
 
-  const handleBan = (userId: number, isBanned: boolean) => {
+  const handleBan = (userId: number, isBanned: boolean, reportId?: number) => {
     updateUser.mutate({ userId, data: { isBanned } }, {
       onSuccess: () => {
         toast({ title: isBanned ? 'Utilisateur banni' : 'Bannissement levé' });
-        refetch();
+        // Auto-mark the report as reviewed when banning
+        if (isBanned && reportId) {
+          updateStatus.mutate({ id: reportId, data: { status: 'reviewed' } }, { onSuccess: () => refetch() });
+        } else {
+          refetch();
+        }
       },
     });
   };
@@ -1328,7 +1382,7 @@ function ReportsPanel() {
                 )}
                 {!report.reportedBanned ? (
                   <Button size="sm" variant="destructive" className="gap-1.5 ml-auto"
-                    onClick={() => handleBan(report.reportedId, true)}>
+                    onClick={() => handleBan(report.reportedId, true, report.id)}>
                     <Ban className="w-3.5 h-3.5" /> Bannir
                   </Button>
                 ) : (
@@ -2309,7 +2363,7 @@ function ConciergeriePanel() {
 function AdminListingsPanel() {
   const { toast } = useToast();
   const qc = useQueryClient();
-  const [status, setStatus] = useState<'all' | 'pending' | 'live' | 'rejected' | 'sold'>('pending');
+  const [status, setStatus] = useState<'all' | 'pending' | 'live' | 'rejected' | 'sold' | 'expired'>('pending');
   const [featuredOnly, setFeaturedOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
@@ -2367,7 +2421,7 @@ function AdminListingsPanel() {
       {/* Filters */}
       <div className="flex flex-wrap gap-3 items-center">
         <div className="flex gap-1">
-          {(['pending', 'all', 'live', 'rejected', 'sold'] as const).map(s => (
+          {(['pending', 'all', 'live', 'rejected', 'sold', 'expired'] as const).map(s => (
             <button key={s} onClick={() => { setStatus(s); setPage(1); setSelected(new Set()); }}
               className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${status === s ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}>
               {s === 'all' ? 'Toutes' : STATUS_LABEL[s] ?? s}
@@ -2474,6 +2528,21 @@ function AdminListingsPanel() {
                       className={`flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg border transition-colors ${l.isFeatured ? 'bg-amber-50 border-amber-300 text-amber-600 hover:bg-amber-100' : 'border-border text-muted-foreground hover:text-amber-600 hover:border-amber-300'}`}
                     >
                       <Star className="w-3.5 h-3.5" />{l.isFeatured ? 'À la une ✓' : 'Mettre en avant'}
+                    </button>
+                  )}
+                  {(l.status === 'sold' || l.status === 'expired') && (
+                    <button
+                      onClick={() => customFetch(`/api/admin/listings/${l.id}/status`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ status: 'live' }),
+                        headers: { 'Content-Type': 'application/json' },
+                      }).then(() => {
+                        qc.invalidateQueries({ queryKey: ['/api/admin/listings'] });
+                        toast({ title: '↺ Annonce remise en ligne' });
+                      }).catch(() => toast({ title: 'Erreur', variant: 'destructive' }))}
+                      className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg border border-border text-muted-foreground hover:text-green-600 hover:border-green-400 transition-colors"
+                    >
+                      <CheckCircle className="w-3.5 h-3.5" />Remettre en ligne
                     </button>
                   )}
                   {(l.status === 'pending' || l.status === 'live') && (
@@ -2674,6 +2743,16 @@ export default function AdminPage() {
         >
           <DollarSign className="w-4 h-4" />Paiements
         </button>
+        <button
+          onClick={() => setTab('broadcast')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
+            tab === 'broadcast'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Send className="w-4 h-4" />Broadcast
+        </button>
       </div>
 
       {tab === 'stats'        && <StatsPanel />}
@@ -2688,6 +2767,7 @@ export default function AdminPage() {
       {tab === 'verification' && <VerificationReviewPanel />}
       {tab === 'reviews'      && <DealerReviewsPanel />}
       {tab === 'payments'     && <AdminPaymentsPanel />}
+      {tab === 'broadcast'    && <BroadcastPanel />}
     </div>
   );
 }
@@ -2831,6 +2911,77 @@ function AdminPaymentsPanel() {
           <button disabled={page >= pages} onClick={() => setPage(p => p + 1)} className="text-sm px-3 py-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-40">→</button>
         </div>
       )}
+    </div>
+  );
+}
+
+function BroadcastPanel() {
+  const { toast } = useToast();
+  const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('automoto_token') ?? '') : '';
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [url, setUrl] = useState('');
+  const [sending, setSending] = useState(false);
+
+  const handleSend = async () => {
+    if (!title.trim() || !body.trim()) {
+      toast({ title: 'Titre et message requis', variant: 'destructive' }); return;
+    }
+    if (!confirm(`Envoyer cette notification à TOUS les utilisateurs ?\n\n"${title}"\n${body}`)) return;
+    setSending(true);
+    try {
+      const res = await fetch('/api/admin/broadcast', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ title: title.trim(), body: body.trim(), url: url.trim() || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? 'Erreur');
+      toast({ title: `✓ Notification envoyée à ${data.sent} utilisateurs` });
+      setTitle(''); setBody(''); setUrl('');
+    } catch (e: any) {
+      toast({ title: 'Erreur', description: e.message, variant: 'destructive' });
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-xl font-bold mb-1">Notification broadcast</h2>
+        <p className="text-sm text-muted-foreground">Envoyer une notification in-app à tous les utilisateurs actifs de la plateforme.</p>
+      </div>
+      <div className="bg-card border border-border rounded-2xl p-6 space-y-4 max-w-lg">
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium">Titre *</label>
+          <input
+            className="w-full h-10 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            value={title} onChange={e => setTitle(e.target.value)} placeholder="Ex : Nouvelle fonctionnalité disponible !" maxLength={120}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium">Message *</label>
+          <textarea
+            className="w-full h-24 px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none"
+            value={body} onChange={e => setBody(e.target.value)} placeholder="Corps de la notification…" maxLength={500}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium text-muted-foreground">URL de redirection (optionnel)</label>
+          <input
+            className="w-full h-10 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            value={url} onChange={e => setUrl(e.target.value)} placeholder="/listings ou /account"
+          />
+        </div>
+        <div className="flex items-center gap-3 pt-1">
+          <Button onClick={handleSend} disabled={sending || !title.trim() || !body.trim()} className="gap-2">
+            {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+            {sending ? 'Envoi en cours…' : 'Envoyer à tous'}
+          </Button>
+          <p className="text-xs text-muted-foreground">⚠ Action irréversible — tous les utilisateurs seront notifiés.</p>
+        </div>
+      </div>
     </div>
   );
 }

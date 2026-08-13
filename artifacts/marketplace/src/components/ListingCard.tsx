@@ -133,8 +133,8 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
             return isNew ? (
               <Badge className="border-none font-semibold bg-emerald-500 text-white">Nouveau</Badge>
             ) : (
-              <Badge variant="secondary" className="backdrop-blur-sm bg-background/80 capitalize">
-                {listing.condition === 'new' ? 'Neuf' : 'Occasion'}
+              <Badge variant={listing.condition === 'damaged' ? 'destructive' : 'secondary'} className="backdrop-blur-sm bg-background/80 capitalize">
+                {listing.condition === 'new' ? 'Neuf' : listing.condition === 'damaged' ? 'Endommagé' : 'Occasion'}
               </Badge>
             );
           })()}

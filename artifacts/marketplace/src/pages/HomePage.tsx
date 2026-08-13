@@ -197,6 +197,9 @@ export default function HomePage() {
               <h2 className="text-3xl font-bold text-foreground mb-2">À la Une</h2>
               <p className="text-muted-foreground">Les meilleures offres sponsorisées</p>
             </div>
+            <Button variant="outline" size="sm" onClick={() => setLocation('/listings?featured=true')} className="self-start sm:self-auto">
+              Voir tout →
+            </Button>
           </div>
           
           {isFeaturedLoading ? (

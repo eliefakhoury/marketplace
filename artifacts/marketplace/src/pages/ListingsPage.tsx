@@ -324,7 +324,14 @@ export default function ListingsPage() {
               <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Prix (FCFA)</label>
               <div className="flex gap-2">
                 <Input className="text-sm h-9" type="number" placeholder="Min" value={filters.minPrice} onChange={e => set('minPrice', e.target.value)} />
-                <Input className="text-sm h-9" type="number" placeholder="Max" value={filters.maxPrice} onChange={e => set('maxPrice', e.target.value)} />
+                <Input className="text-sm h-9" type="number" placeholder="Max" value={filters.maxPrice} onChange={e => {
+      const val = e.target.value;
+      if (val && filters.minPrice && Number(val) < Number(filters.minPrice)) {
+        toast({ title: 'Prix invalide', description: 'Le prix max doit être supérieur au prix min.', variant: 'destructive' });
+        return;
+      }
+      set('maxPrice', val);
+    }} />
               </div>
             </div>
 
@@ -604,11 +611,57 @@ export default function ListingsPage() {
         ) : (
           <div className="text-center py-20 bg-muted/30 rounded-xl border border-dashed">
             <p className="text-lg text-muted-foreground">Aucune annonce ne correspond à vos critères.</p>
-            {hasAnyFilter && (
-              <Button variant="outline" className="mt-4" onClick={resetAll}>
-                Réinitialiser les filtres
-              </Button>
+            {(filters.make || filters.model || filters.city || filters.minPrice || filters.maxPrice) && (
+              <div className="flex flex-wrap items-center justify-center gap-2 mt-3">
+                {filters.model && (
+                  <button onClick={() => set('model', '')} className="text-xs px-3 py-1.5 rounded-lg bg-accent/10 text-accent border border-accent/20 hover:bg-accent/20 transition-colors">
+                    Essayer sans le modèle "{filters.model}"
+                  </button>
+                )}
+                {filters.make && !filters.model && (
+                  <button onClick={() => { set('make', ''); set('model', ''); }} className="text-xs px-3 py-1.5 rounded-lg bg-accent/10 text-accent border border-accent/20 hover:bg-accent/20 transition-colors">
+                    Essayer sans la marque "{filters.make}"
+                  </button>
+                )}
+                {filters.city && (
+                  <button onClick={() => set('city', '')} className="text-xs px-3 py-1.5 rounded-lg bg-accent/10 text-accent border border-accent/20 hover:bg-accent/20 transition-colors">
+                    Essayer dans toute la Côte d'Ivoire
+                  </button>
+                )}
+                {(filters.minPrice || filters.maxPrice) && (
+                  <button onClick={() => { set('minPrice', ''); set('maxPrice', ''); }} className="text-xs px-3 py-1.5 rounded-lg bg-accent/10 text-accent border border-accent/20 hover:bg-accent/20 transition-colors">
+                    Effacer la plage de prix
+                  </button>
+                )}
+              </div>
             )}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-4">
+              {hasAnyFilter && (
+                <Button variant="outline" onClick={resetAll}>
+                  Réinitialiser les filtres
+                </Button>
+              )}
+              {hasAnyFilter && (
+                <button
+                  onClick={async () => {
+                    try {
+                      const label = [filters.make, filters.model, filters.city].filter(Boolean).join(' ') || 'Mes critères';
+                      await fetch('/api/search-alerts', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('automoto_token') ?? ''}` },
+                        body: JSON.stringify({ label, ...filters }),
+                      });
+                      toast({ title: '🔔 Alerte créée !', description: 'Vous serez notifié dès qu\'une annonce correspondante est publiée.' });
+                    } catch {
+                      toast({ title: 'Erreur lors de la création de l\'alerte', variant: 'destructive' });
+                    }
+                  }}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg bg-accent text-accent-foreground text-sm font-medium hover:bg-accent/90 transition-colors"
+                >
+                  <Bell className="w-4 h-4" /> Créer une alerte pour ces critères
+                </button>
+              )}
+            </div>
           </div>
         )}
       </main>

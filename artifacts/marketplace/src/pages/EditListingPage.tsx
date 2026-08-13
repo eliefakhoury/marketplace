@@ -503,6 +503,11 @@ export default function EditListingPage() {
       .filter(s => s.kind === 'existing' || (s.kind === 'new' && s.mf.status === 'done' && s.mf.objectPath))
       .map(s => s.kind === 'existing' ? s.url : `/api/storage${s.mf.objectPath!}`);
 
+    if (finalImages.length === 0) {
+      toast({ title: 'Au moins une photo est requise', variant: 'destructive' });
+      return;
+    }
+
     updateListing(
       {
         listingId,

@@ -182,7 +182,7 @@ export async function markListingSold(
   if (existing.status !== "live") {
     throw Object.assign(new Error("Only live listings can be marked as sold"), { status: 400 });
   }
-  const sold = await updateListing(listingId, { status: "sold" });
+  const sold = await updateListing(listingId, { status: "sold", isFeatured: false });
 
   // Notify users who saved this listing that it has been sold
   try {
