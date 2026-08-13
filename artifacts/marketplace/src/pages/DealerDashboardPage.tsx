@@ -9264,11 +9264,12 @@ export default function DealerDashboardPage() {
                     qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                   };
                   const PAGE_SLOTS = [
-                    { key: 'apropos', label: 'À propos' },
-                    { key: 'avis',    label: 'Avis clients' },
-                    { key: 'contact', label: 'Contact' },
-                    { key: 'blog',    label: 'Blog' },
-                    { key: 'guide',   label: 'Guide' },
+                    { key: 'vehicules', label: 'Nos véhicules' },
+                    { key: 'apropos',   label: 'À propos' },
+                    { key: 'avis',      label: 'Avis clients' },
+                    { key: 'contact',   label: 'Contact' },
+                    { key: 'blog',      label: 'Blog' },
+                    { key: 'guide',     label: 'Guide' },
                     ...(customPages ?? []).map((p: any) => ({ key: p.slug, label: p.title })),
                   ];
                   return (
