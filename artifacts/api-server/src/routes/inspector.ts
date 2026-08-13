@@ -5,6 +5,7 @@
  */
 import { Router, type IRouter } from "express";
 import { eq, desc, and } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db, inspectionBookingsTable, listingsTable, usersTable } from "@workspace/db";
 import { createNotification } from "../lib/notifications";
 import { sendPushToUser } from "../lib/pushNotifications";
@@ -16,27 +17,36 @@ const router: IRouter = Router();
 const logger = pino();
 const objectStorage = new ObjectStorageService();
 
+// Two user aliases: seller (via listing.userId) and requester (buyer who requested inspection)
+const sellerAlias    = alias(usersTable, "seller");
+const requesterAlias = alias(usersTable, "requester");
+
 const BOOKING_SELECT = {
-  id:               inspectionBookingsTable.id,
-  date:             inspectionBookingsTable.date,
-  timeSlot:         inspectionBookingsTable.timeSlot,
-  status:           inspectionBookingsTable.status,
-  inspectorName:    inspectionBookingsTable.inspectorName,
-  checklistJson:    inspectionBookingsTable.checklistJson,
-  scannerResultUrl: inspectionBookingsTable.scannerResultUrl,
-  inspectorNotes:   inspectionBookingsTable.inspectorNotes,
-  completedAt:      inspectionBookingsTable.completedAt,
-  createdAt:        inspectionBookingsTable.createdAt,
-  listingId:        inspectionBookingsTable.listingId,
-  listingTitle:     listingsTable.title,
-  listingMake:      listingsTable.make,
-  listingModel:     listingsTable.model,
-  listingYear:      listingsTable.year,
-  listingMileage:   listingsTable.mileage,
-  listingFuel:      listingsTable.fuelType,
-  listingImages:    listingsTable.images,
-  sellerName:       usersTable.name,
-  sellerPhone:      usersTable.phone,
+  id:                  inspectionBookingsTable.id,
+  date:                inspectionBookingsTable.date,
+  timeSlot:            inspectionBookingsTable.timeSlot,
+  status:              inspectionBookingsTable.status,
+  inspectorName:       inspectionBookingsTable.inspectorName,
+  checklistJson:       inspectionBookingsTable.checklistJson,
+  scannerResultUrl:    inspectionBookingsTable.scannerResultUrl,
+  inspectorNotes:      inspectionBookingsTable.inspectorNotes,
+  completedAt:         inspectionBookingsTable.completedAt,
+  createdAt:           inspectionBookingsTable.createdAt,
+  listingId:           inspectionBookingsTable.listingId,
+  requesterId:         inspectionBookingsTable.requesterId,
+  inspectionRequestId: inspectionBookingsTable.inspectionRequestId,
+  listingTitle:        listingsTable.title,
+  listingMake:         listingsTable.make,
+  listingModel:        listingsTable.model,
+  listingYear:         listingsTable.year,
+  listingMileage:      listingsTable.mileage,
+  listingFuel:         listingsTable.fuelType,
+  listingImages:       listingsTable.images,
+  sellerName:          sellerAlias.name,
+  sellerPhone:         sellerAlias.phone,
+  // Buyer who requested the inspection — most important for the technician
+  requesterName:       requesterAlias.name,
+  requesterPhone:      requesterAlias.phone,
 };
 
 // ── GET /inspector/bookings ──────────────────────────────────────────────────
@@ -53,9 +63,10 @@ router.get("/inspector/bookings", requireAdmin, async (req, res): Promise<void> 
     .select(BOOKING_SELECT)
     .from(inspectionBookingsTable)
     .leftJoin(listingsTable, eq(inspectionBookingsTable.listingId, listingsTable.id))
-    .leftJoin(usersTable, eq(listingsTable.userId, usersTable.id))
+    .leftJoin(sellerAlias, eq(listingsTable.userId, sellerAlias.id))
+    .leftJoin(requesterAlias, eq(inspectionBookingsTable.requesterId, requesterAlias.id))
     .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .orderBy(desc(inspectionBookingsTable.date), inspectionBookingsTable.timeSlot);
+    .orderBy(desc(inspectionBookingsTable.createdAt));
 
   res.json(rows);
 });
@@ -69,7 +80,8 @@ router.get("/inspector/bookings/:id", requireAdmin, async (req, res): Promise<vo
     .select(BOOKING_SELECT)
     .from(inspectionBookingsTable)
     .leftJoin(listingsTable, eq(inspectionBookingsTable.listingId, listingsTable.id))
-    .leftJoin(usersTable, eq(listingsTable.userId, usersTable.id))
+    .leftJoin(sellerAlias, eq(listingsTable.userId, sellerAlias.id))
+    .leftJoin(requesterAlias, eq(inspectionBookingsTable.requesterId, requesterAlias.id))
     .where(eq(inspectionBookingsTable.id, id))
     .limit(1);
 
@@ -123,7 +135,8 @@ router.patch("/inspector/bookings/:id", requireAdmin, async (req, res): Promise<
     .select(BOOKING_SELECT)
     .from(inspectionBookingsTable)
     .leftJoin(listingsTable, eq(inspectionBookingsTable.listingId, listingsTable.id))
-    .leftJoin(usersTable, eq(listingsTable.userId, usersTable.id))
+    .leftJoin(sellerAlias, eq(listingsTable.userId, sellerAlias.id))
+    .leftJoin(requesterAlias, eq(inspectionBookingsTable.requesterId, requesterAlias.id))
     .where(eq(inspectionBookingsTable.id, id))
     .limit(1);
 
@@ -141,7 +154,7 @@ router.patch("/inspector/bookings/:id", requireAdmin, async (req, res): Promise<
       };
       Promise.allSettled([
         createNotification(notifPayload),
-        sendPushToUser(sellerUserId, { title: notifPayload.title, body: notifPayload.body, url: notifPayload.url }),
+        sendPushToUser(sellerUserId, { title: notifPayload.title, body: notifPayload.body }),
       ]).catch(() => {});
     }
     void listingId; // suppress unused-var warning

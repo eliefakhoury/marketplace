@@ -86,6 +86,9 @@ interface Booking {
   listingImages: string[] | null;
   sellerName: string | null;
   sellerPhone: string | null;
+  requesterName: string | null;
+  requesterPhone: string | null;
+  inspectionRequestId: number | null;
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -246,7 +249,8 @@ export default function InspectorPortalPage() {
     return (
       vehicleLabel(b).toLowerCase().includes(q) ||
       (b.sellerName ?? '').toLowerCase().includes(q) ||
-      b.date.includes(q)
+      (b.requesterName ?? '').toLowerCase().includes(q) ||
+      (b.date ?? '').includes(q)
     );
   });
 
@@ -317,14 +321,23 @@ export default function InspectorPortalPage() {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <p className="font-medium text-sm truncate">{vehicleLabel(b)}</p>
-                        <p className="text-xs text-muted-foreground truncate">{b.sellerName ?? '—'}</p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {b.requesterName ?? b.sellerName ?? '—'}
+                          {b.requesterPhone ? ` · ${b.requesterPhone}` : ''}
+                        </p>
                         <div className="flex items-center gap-2 mt-1.5">
-                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <Calendar className="w-3 h-3" /> {b.date}
-                          </span>
-                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <Clock className="w-3 h-3" /> {b.timeSlot}
-                          </span>
+                          {b.date ? (
+                            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                              <Calendar className="w-3 h-3" /> {b.date}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-amber-600">À planifier</span>
+                          )}
+                          {b.timeSlot && (
+                            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                              <Clock className="w-3 h-3" /> {b.timeSlot}
+                            </span>
+                          )}
                         </div>
                       </div>
                       <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full shrink-0 ${cfg.color}`}>
@@ -355,17 +368,29 @@ export default function InspectorPortalPage() {
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-xs text-muted-foreground">
                       {selected.listingMileage && <span>{selected.listingMileage.toLocaleString('fr-FR')} km</span>}
                       {selected.listingFuel && <span className="capitalize">{selected.listingFuel}</span>}
-                      {selected.sellerName && (
-                        <span className="flex items-center gap-1">
-                          <Phone className="w-3 h-3" /> {selected.sellerName}
-                          {selected.sellerPhone ? ` · ${selected.sellerPhone}` : ''}
-                        </span>
-                      )}
                     </div>
+                    {/* Buyer (requester) contact — most important for the technician */}
+                    {(selected.requesterName || selected.requesterPhone) && (
+                      <div className="mt-2 flex items-center gap-1.5 text-xs bg-blue-50 text-blue-700 rounded-lg px-2.5 py-1.5 w-fit">
+                        <Phone className="w-3 h-3 shrink-0" />
+                        <span className="font-medium">Demandeur :</span>
+                        <span>{selected.requesterName ?? ''}{selected.requesterPhone ? ` · ${selected.requesterPhone}` : ''}</span>
+                      </div>
+                    )}
+                    {/* Seller contact */}
+                    {selected.sellerName && (
+                      <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <span className="font-medium">Vendeur :</span>
+                        <span>{selected.sellerName}{selected.sellerPhone ? ` · ${selected.sellerPhone}` : ''}</span>
+                      </div>
+                    )}
                     <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                      <Calendar className="w-3.5 h-3.5" /> {formatDate(selected.date)}
-                      <span className="ml-1">à</span>
-                      <Clock className="w-3.5 h-3.5" /> {selected.timeSlot}
+                      {selected.date ? (
+                        <><Calendar className="w-3.5 h-3.5" /> {formatDate(selected.date)}
+                        {selected.timeSlot && <><span className="ml-1">à</span><Clock className="w-3.5 h-3.5" /> {selected.timeSlot}</>}</>
+                      ) : (
+                        <span className="text-amber-600 font-medium">⚠ Rendez-vous non encore planifié</span>
+                      )}
                     </div>
                   </div>
                   <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${(STATUS_CONFIG[selected.status] ?? STATUS_CONFIG.pending).color}`}>

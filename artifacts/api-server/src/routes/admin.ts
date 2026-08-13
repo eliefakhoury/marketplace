@@ -1384,18 +1384,62 @@ router.get("/admin/inspection-requests", requireAdmin, async (req, res): Promise
 });
 
 // PATCH /admin/inspection-requests/:id/accept — accept an inspection request
+// Body (optional): { date: "YYYY-MM-DD", timeSlot: "HH:MM" }
 router.patch("/admin/inspection-requests/:id/accept", requireAdmin, async (req, res): Promise<void> => {
   const id = parseInt(req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
+  const { date, timeSlot } = req.body ?? {};
+
+  // Fetch the request to get listingId + requesterId
+  const [request] = await db
+    .select()
+    .from(listingInspectionRequestsTable)
+    .where(eq(listingInspectionRequestsTable.id, id))
+    .limit(1);
+
+  if (!request) { res.status(404).json({ error: "Request not found" }); return; }
+  if (request.status === "accepted") { res.status(409).json({ error: "Already accepted" }); return; }
+
+  // Mark request accepted
   const [updated] = await db
     .update(listingInspectionRequestsTable)
     .set({ status: "accepted" })
     .where(eq(listingInspectionRequestsTable.id, id))
     .returning();
 
-  if (!updated) { res.status(404).json({ error: "Request not found" }); return; }
-  res.json({ ok: true, request: updated });
+  // Create a booking in inspection_bookings so technicians can see it
+  const [booking] = await db
+    .insert(inspectionBookingsTable)
+    .values({
+      listingId:           request.listingId,
+      requesterId:         request.requesterId,
+      inspectionRequestId: id,
+      date:                date ?? null,
+      timeSlot:            timeSlot ?? null,
+      status:              "pending",
+    })
+    .returning();
+
+  // Notify requester that their inspection request was accepted
+  if (request.requesterId) {
+    Promise.allSettled([
+      createNotification({
+        userId: request.requesterId,
+        type:   "listing_approved" as const,
+        title:  "✅ Inspection acceptée",
+        body:   "Votre demande de contrôle mécanique a été acceptée. Notre technicien vous contactera sous peu.",
+        url:    "/account",
+      }),
+      sendPushToUser(request.requesterId, {
+        title: "✅ Inspection acceptée",
+        body:  "Votre demande de contrôle mécanique a été acceptée.",
+        url:   "/account",
+      }),
+    ]).catch(() => {});
+  }
+
+  res.json({ ok: true, request: updated, booking });
 });
 
 // POST /admin/broadcast — send a push notification to all users

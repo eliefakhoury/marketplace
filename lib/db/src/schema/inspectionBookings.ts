@@ -1,5 +1,7 @@
 import { pgTable, serial, integer, varchar, timestamp, text, index } from "drizzle-orm/pg-core";
 import { listingsTable } from "./listings";
+import { usersTable } from "./users";
+import { listingInspectionRequestsTable } from "./listingInspectionRequests";
 
 export const INSPECTION_STATUSES = ["pending", "in_progress", "completed", "cancelled"] as const;
 export type InspectionStatus = typeof INSPECTION_STATUSES[number];
@@ -29,11 +31,13 @@ export type ChecklistItemId = typeof CHECKLIST_ITEMS[number]["id"];
 export type ChecklistResult = Record<ChecklistItemId, { status: "ok" | "attention" | "defaut" | "na"; note?: string }>;
 
 export const inspectionBookingsTable = pgTable("inspection_bookings", {
-  id:               serial("id").primaryKey(),
-  listingId:        integer("listing_id").references(() => listingsTable.id, { onDelete: "cascade" }),
-  date:             varchar("date", { length: 10 }).notNull(),      // YYYY-MM-DD
-  timeSlot:         varchar("time_slot", { length: 5 }).notNull(),  // HH:MM
-  status:           varchar("status", { length: 20 }).notNull().default("pending"),
+  id:                    serial("id").primaryKey(),
+  listingId:             integer("listing_id").references(() => listingsTable.id, { onDelete: "cascade" }),
+  requesterId:           integer("requester_id").references(() => usersTable.id),
+  inspectionRequestId:   integer("inspection_request_id").references(() => listingInspectionRequestsTable.id),
+  date:                  varchar("date", { length: 10 }),      // YYYY-MM-DD (nullable — set when scheduled)
+  timeSlot:              varchar("time_slot", { length: 5 }),  // HH:MM (nullable — set when scheduled)
+  status:                varchar("status", { length: 20 }).notNull().default("pending"),
   inspectorName:    text("inspector_name"),
   checklistJson:    text("checklist_json"),   // JSON: ChecklistResult
   scannerResultUrl: text("scanner_result_url"),
