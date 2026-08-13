@@ -15,3 +15,10 @@
 - [API server import conventions](api-server-import-conventions.md) — folder is middlewares/ (plural); no .js suffix; use @workspace/db alias not relative path
 - [Listing service notification hooks](listing-service-notif-hooks.md) — notifyBuyerPriceDrop exists in listing.service.ts but was only called via offer flow; ordinary UPDATE now calls it; formatListing spreads all columns so new DB fields appear auto in responses
 - [PENDING task verification pattern](pending-task-verification.md) — ~30-40% of PENDING tasks are already implemented; always explore before implementing; confirm-and-close is faster than re-implementing
+- [AdminUserUpdate type casting](admin-user-update-cast.md) — AdminUserUpdate schema in api-zod doesn't auto-include new user fields (sellerTier etc.); cast the whole data object `as any` not individual values
+- [ListingDetailPage images hoisting](listing-detail-images-hoist.md) — const images must be declared BEFORE the lightbox useEffect (line ~757) that references images.length; declaring it after causes TDZ crash; use listing?.images?.length guard since listing may be undefined at that point
+- [Seller tier system](seller-tiers.md) — SELLER_TIERS in api-server/src/lib/sellerTiers.ts; free=3 listings, basic=10, pro=50; quota enforced in listing.controller.ts on create; sellerTier column on users table
+- [Discount campaigns table](discount-campaigns.md) — discount_campaigns table; auto-expiry via campaignExpiry.ts hourly job; applied in payments.ts renewal handler; admin CRUD at /admin/campaigns
+- [Chat photo attachments](chat-photo-attachments.md) — image_url column on messages table; POST /conversations/upload-attachment for upload; MessagesPage shows image inline if message.imageUrl set
+- [Dealer leads table](dealer-leads.md) — dealer_leads table; POST /dealers/:id/leads (public, rate-limited); shown in DealerPage "Être rappelé" dialog and DealerDashboard leads tab
+- [Listing rental type](listing-rental-type.md) — listing_type column ('sale'|'rental'|'both') + daily_rate int on listings; filter in ListingsPage; badges on ListingCard and ListingDetailPage

@@ -1186,8 +1186,9 @@ export default function DealerPage() {
   const { data: listings, isLoading: listingsLoading, isError: listingsError } = useGetDealerListings(dealerId, { limit: 50, query: { enabled: !!dealerId } } as any);
   const { data: stats } = useGetDealerStats(dealerId, { query: { enabled: !!dealerId } });
 
-  // Instant preview state — applied when dashboard broadcasts displayOptions before save completes
+  // Instant preview state — applied when dashboard broadcasts displayOptions/primaryColor before save completes
   const [previewDisplayOptions, setPreviewDisplayOptions] = useState<string | null>(null);
+  const [previewPrimaryColor, setPreviewPrimaryColor] = useState<string | null>(null);
 
   // Listen for dashboard display-option saves (cross-tab via BroadcastChannel)
   useEffect(() => {
@@ -1201,6 +1202,10 @@ export default function DealerPage() {
           if (typeof e.data.displayOptions === 'string') {
             setPreviewDisplayOptions(e.data.displayOptions);
           }
+          // Apply primaryColor immediately if provided (accent color live preview)
+          if (typeof e.data.primaryColor === 'string') {
+            setPreviewPrimaryColor(e.data.primaryColor);
+          }
           qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
         }
       };
@@ -1208,10 +1213,14 @@ export default function DealerPage() {
     return () => { try { ch?.close(); } catch {} };
   }, [dealerId, qc]);
 
-  // Clear preview override once the real refetch lands (avoids stale preview in long sessions)
+  // Clear preview overrides once the real refetch lands (avoids stale preview in long sessions)
   useEffect(() => {
     setPreviewDisplayOptions(null);
   }, [(dealer as any)?.displayOptions]);
+
+  useEffect(() => {
+    setPreviewPrimaryColor(null);
+  }, [(dealer as any)?.primaryColor]);
   const { data: customPages = [] } = useQuery<any[]>({
     queryKey: ['dealerCustomPages', dealerId],
     queryFn: () => customFetch<any[]>(`/api/dealers/${dealerId}/pages`),
@@ -1599,7 +1608,8 @@ export default function DealerPage() {
   const listingsLimit = listingsRows === '1' ? colCount : listingsRows === '2' ? colCount * 2 : null;
 
   // Brand colors — fall back to CSS accent var when not set
-  const brandPrimary: string | null = (d as any).primaryColor || null;
+  // Use previewPrimaryColor for instant live preview when dashboard broadcasts before save
+  const brandPrimary: string | null = previewPrimaryColor || (d as any).primaryColor || null;
   const brandSecondary: string | null = (d as any).secondaryColor || null;
   // Button colour for listing cards: global buttonColor (display options) → hero ctaColor → secondaryColor
   const brandCta: string | null = (disp as any).buttonColor || (d as any).ctaColor || brandSecondary;

@@ -32,7 +32,7 @@ import {
 } from 'lucide-react';
 
 type ReportStatus = 'pending' | 'reviewed' | 'dismissed';
-type AdminTab = 'stats' | 'listings' | 'boosts' | 'reports' | 'listing-reports' | 'appearance' | 'dealers' | 'services' | 'conciergerie' | 'users' | 'verification' | 'reviews' | 'payments' | 'broadcast' | 'announcement' | 'inspection-requests' | 'disputes' | 'makes' | 'devtools';
+type AdminTab = 'stats' | 'listings' | 'boosts' | 'reports' | 'listing-reports' | 'appearance' | 'dealers' | 'services' | 'conciergerie' | 'users' | 'verification' | 'reviews' | 'payments' | 'broadcast' | 'announcement' | 'inspection-requests' | 'disputes' | 'makes' | 'campaigns' | 'devtools';
 
 const PROVIDER_LABELS: Record<string, string> = {
   wave:         'Wave',
@@ -1474,7 +1474,7 @@ function UsersPanel() {
                     value={(u as any).sellerTier ?? 'free'}
                     className="text-xs border border-border rounded-md px-2 py-1 bg-background"
                     onChange={e => updateUser.mutate(
-                      { userId: u.id, data: { sellerTier: e.target.value as any } },
+                      { userId: u.id, data: { sellerTier: e.target.value } as any },
                       { onSuccess: () => { toast({ title: `Plan mis à jour : ${e.target.value}` }); refetch(); } },
                     )}
                   >
@@ -3606,6 +3606,16 @@ export default function AdminPage() {
           <Car className="w-4 h-4" />Marques &amp; Modèles
         </button>
         <button
+          onClick={() => setTab('campaigns')}
+          className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
+            tab === 'campaigns'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <Zap className="w-4 h-4" />Campagnes
+        </button>
+        <button
           onClick={() => setTab('devtools')}
           className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
             tab === 'devtools'
@@ -3642,6 +3652,7 @@ export default function AdminPage() {
       {tab === 'inspection-requests' && <InspectionRequestsPanel />}
       {tab === 'disputes'         && <DisputesPanel />}
       {tab === 'makes'            && <VehicleMakesPanel />}
+      {tab === 'campaigns'        && <DiscountCampaignsPanel />}
       {tab === 'devtools'         && <DevToolsPanel />}
     </div>
   );
@@ -4522,6 +4533,233 @@ function DealerReviewsPanel() {
           <span className="text-sm text-muted-foreground">{page} / {pages}</span>
           <button disabled={page >= pages} onClick={() => setPage(p => p + 1)}
             className="w-8 h-8 flex items-center justify-center rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 text-sm">›</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Discount Campaigns Panel ──────────────────────────────────────────────────
+function DiscountCampaignsPanel() {
+  const { toast } = useToast();
+  const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('automoto_token') ?? '') : '';
+  const queryClient = useQueryClient();
+
+  type Campaign = {
+    id: number;
+    code: string;
+    type: string;
+    discountPct: number;
+    startsAt: string;
+    endsAt: string;
+    isActive: boolean;
+    createdAt: string;
+  };
+
+  const { data: campaigns = [], isLoading } = useQuery<Campaign[]>({
+    queryKey: ['/api/admin/campaigns'],
+    queryFn: async () => {
+      const r = await fetch('/api/admin/campaigns', { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error('Erreur chargement campagnes');
+      return r.json();
+    },
+  });
+
+  const [form, setForm] = useState({ code: '', discountPct: '20', endsAt: '' });
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.code.trim() || !form.endsAt) {
+      toast({ title: 'Champs requis', description: 'Code et date de fin sont obligatoires.', variant: 'destructive' });
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const r = await fetch('/api/admin/campaigns', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          code: form.code.trim().toUpperCase(),
+          discountPct: Number(form.discountPct),
+          endsAt: new Date(form.endsAt).toISOString(),
+          type: 'renewal',
+        }),
+      });
+      if (!r.ok) {
+        const err = await r.json();
+        throw new Error(err.error ?? 'Erreur création');
+      }
+      toast({ title: 'Campagne créée !' });
+      setForm({ code: '', discountPct: '20', endsAt: '' });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/campaigns'] });
+    } catch (err: any) {
+      toast({ title: 'Erreur', description: err.message, variant: 'destructive' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const toggleActive = async (campaign: Campaign) => {
+    try {
+      const r = await fetch(`/api/admin/campaigns/${campaign.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ isActive: !campaign.isActive }),
+      });
+      if (!r.ok) throw new Error('Erreur mise à jour');
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/campaigns'] });
+    } catch (err: any) {
+      toast({ title: 'Erreur', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  const deleteCampaign = async (id: number) => {
+    if (!confirm('Supprimer cette campagne ?')) return;
+    try {
+      const r = await fetch(`/api/admin/campaigns/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!r.ok) throw new Error('Erreur suppression');
+      toast({ title: 'Campagne supprimée' });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/campaigns'] });
+    } catch (err: any) {
+      toast({ title: 'Erreur', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  const getCampaignStatus = (c: Campaign): { label: string; color: string } => {
+    const now = Date.now();
+    const ends = new Date(c.endsAt).getTime();
+    if (!c.isActive) return { label: 'Inactif', color: 'bg-gray-100 text-gray-600' };
+    if (ends < now) return { label: 'Expiré', color: 'bg-red-100 text-red-700' };
+    return { label: 'Actif', color: 'bg-green-100 text-green-700' };
+  };
+
+  const getDaysLeft = (endsAt: string): number => {
+    const diff = new Date(endsAt).getTime() - Date.now();
+    return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+  };
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h2 className="text-xl font-bold mb-1">Campagnes de remise</h2>
+        <p className="text-sm text-muted-foreground">Gérez les remises temporaires sur les renouvellements d'annonces.</p>
+      </div>
+
+      {/* Create form */}
+      <form onSubmit={handleCreate} className="rounded-xl border border-border bg-card p-6 space-y-4">
+        <h3 className="font-semibold text-base">Nouvelle campagne</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="space-y-1">
+            <label className="text-sm font-medium">Code</label>
+            <input
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm uppercase"
+              placeholder="EX: PROMO20"
+              value={form.code}
+              onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))}
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-sm font-medium">Remise (%)</label>
+            <input
+              type="number"
+              min={1}
+              max={100}
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+              value={form.discountPct}
+              onChange={e => setForm(f => ({ ...f, discountPct: e.target.value }))}
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-sm font-medium">Date de fin</label>
+            <input
+              type="datetime-local"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+              value={form.endsAt}
+              onChange={e => setForm(f => ({ ...f, endsAt: e.target.value }))}
+            />
+          </div>
+        </div>
+        <div className="flex justify-end">
+          <Button type="submit" disabled={submitting} size="sm">
+            {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Zap className="w-4 h-4 mr-2" />}
+            Créer la campagne
+          </Button>
+        </div>
+      </form>
+
+      {/* Campaigns table */}
+      {isLoading ? (
+        <div className="flex justify-center py-12">
+          <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+        </div>
+      ) : campaigns.length === 0 ? (
+        <div className="text-center py-12 text-muted-foreground text-sm">Aucune campagne créée.</div>
+      ) : (
+        <div className="rounded-xl border border-border overflow-hidden">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50">
+              <tr>
+                <th className="text-left px-4 py-3 font-medium">Code</th>
+                <th className="text-left px-4 py-3 font-medium">Remise</th>
+                <th className="text-left px-4 py-3 font-medium">Début</th>
+                <th className="text-left px-4 py-3 font-medium">Fin</th>
+                <th className="text-left px-4 py-3 font-medium">Statut</th>
+                <th className="text-left px-4 py-3 font-medium">Expiration</th>
+                <th className="px-4 py-3" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {campaigns.map(c => {
+                const status = getCampaignStatus(c);
+                const isExpired = new Date(c.endsAt).getTime() < Date.now();
+                const daysLeft = getDaysLeft(c.endsAt);
+                return (
+                  <tr key={c.id} className="hover:bg-muted/30 transition-colors">
+                    <td className="px-4 py-3 font-mono font-bold tracking-wide">{c.code}</td>
+                    <td className="px-4 py-3 text-green-700 font-semibold">-{c.discountPct}%</td>
+                    <td className="px-4 py-3 text-muted-foreground">{new Date(c.startsAt).toLocaleDateString('fr-FR')}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{new Date(c.endsAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${status.color}`}>
+                        {status.label}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground text-xs">
+                      {c.isActive && !isExpired ? (
+                        <span className="text-orange-600 font-medium">Expire dans {daysLeft} j</span>
+                      ) : isExpired ? (
+                        <span className="text-red-500">Expiré</span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2 justify-end">
+                        <button
+                          onClick={() => toggleActive(c)}
+                          title={c.isActive ? 'Désactiver' : 'Activer'}
+                          className={`p-1.5 rounded-lg border transition-colors ${c.isActive ? 'border-green-300 bg-green-50 text-green-700 hover:bg-green-100' : 'border-gray-300 bg-gray-50 text-gray-500 hover:bg-gray-100'}`}
+                        >
+                          <Power className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => deleteCampaign(c.id)}
+                          title="Supprimer"
+                          className="p-1.5 rounded-lg border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

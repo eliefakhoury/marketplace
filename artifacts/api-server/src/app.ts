@@ -13,6 +13,7 @@ import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { errorHandler } from "./middlewares/errorHandler";
+import { startCampaignExpiryChecker } from "./lib/campaignExpiry";
 import { initSentry, setupSentryRequestHandlers, setupSentryErrorHandler } from "./lib/sentry";
 import { db, listingsTable, dealersTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
@@ -111,6 +112,9 @@ app.get("/robots.txt", (_req, res) => {
   res.setHeader("Cache-Control", "public, max-age=86400");
   res.send("User-agent: *\nAllow: /\nSitemap: https://automoto.ci/sitemap.xml\n");
 });
+
+// ── Background jobs ───────────────────────────────────────────────────────────
+startCampaignExpiryChecker();
 
 // ── API routes ────────────────────────────────────────────────────────────────
 app.use("/api", router);

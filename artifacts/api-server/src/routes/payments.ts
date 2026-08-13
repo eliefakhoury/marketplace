@@ -1,8 +1,8 @@
 import { Router, type IRouter } from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { createNotification } from "../lib/notifications";
-import { eq, and, inArray } from "drizzle-orm";
-import { db, paymentsTable, listingsTable, siteSettingsTable, listingFeesTable, usersTable } from "@workspace/db";
+import { eq, and, inArray, lte, gte } from "drizzle-orm";
+import { db, paymentsTable, listingsTable, siteSettingsTable, listingFeesTable, usersTable, discountCampaignsTable } from "@workspace/db";
 import { sendWhatsAppMessage } from "../lib/twilio";
 import { renewListing as renewListingService } from "../services/listing.service";
 import { PayListingFeeBody, PayPremiumFeatureBody } from "@workspace/api-zod";
@@ -347,12 +347,33 @@ router.post("/payments/renewal/initiate", requireAuth, async (req, res): Promise
     .from(listingFeesTable)
     .where(eq(listingFeesTable.durationDays, dur))
     .limit(1);
-  const amount = feeEntry?.priceXof ?? 0;
+  const originalPrice = feeEntry?.priceXof ?? 0;
 
-  if (amount === 0) {
+  // Check for an active renewal discount campaign
+  const now = new Date();
+  const [activeCampaign] = await db
+    .select()
+    .from(discountCampaignsTable)
+    .where(
+      and(
+        eq(discountCampaignsTable.isActive, true),
+        eq(discountCampaignsTable.type, "renewal"),
+        lte(discountCampaignsTable.startsAt, now),
+        gte(discountCampaignsTable.endsAt, now),
+      ),
+    )
+    .limit(1);
+
+  const discountApplied = activeCampaign != null && originalPrice > 0;
+  const discountPct     = discountApplied ? activeCampaign.discountPct : 0;
+  const amount          = discountApplied
+    ? Math.round(originalPrice * (1 - discountPct / 100))
+    : originalPrice;
+
+  if (originalPrice === 0) {
     // Free renewal — execute immediately without a payment record
     const updated = await renewListingService(listing.id, user.id, false, dur, null);
-    res.json({ free: true, listing: updated });
+    res.json({ free: true, listing: updated, discountApplied: false, discountPct: 0, originalPrice: 0, finalPrice: 0 });
     return;
   }
 
@@ -380,7 +401,7 @@ router.post("/payments/renewal/initiate", requireAuth, async (req, res): Promise
       provider:       provider as MobileMoneyProvider,
       phone:          String(phone),
       amount,
-      description:    `Prolongation annonce #${listing.id} — ${dur} jours`,
+      description:    `Prolongation annonce #${listing.id} — ${dur} jours${discountApplied ? ` (remise ${discountPct}%)` : ""}`,
       notifyUrl:      `${baseUrl}/api/payments/mobile-money/webhook`,
       returnUrl:      returnUrl ?? `${baseUrl}/account?tab=annonces`,
       devCompleteUrl: `${baseUrl}/api/payments/mobile-money/dev-complete/${payment.id}`,
@@ -396,8 +417,15 @@ router.post("/payments/renewal/initiate", requireAuth, async (req, res): Promise
     .set({ externalRef: result.externalRef })
     .where(eq(paymentsTable.id, payment.id));
 
-  req.log.info({ paymentId: payment.id, listingId: listing.id, dur, amount }, "Renewal payment initiated");
-  res.status(201).json({ paymentId: payment.id, redirectUrl: result.redirectUrl });
+  req.log.info({ paymentId: payment.id, listingId: listing.id, dur, amount, discountApplied, discountPct, originalPrice }, "Renewal payment initiated");
+  res.status(201).json({
+    paymentId:       payment.id,
+    redirectUrl:     result.redirectUrl,
+    discountApplied,
+    discountPct,
+    originalPrice,
+    finalPrice:      amount,
+  });
 });
 
 // POST /payments/mobile-money/webhook  (called by CinetPay, no auth)

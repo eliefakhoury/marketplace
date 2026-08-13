@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, and, ilike, like, desc, count, sum, gte, lte, or, isNull, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { db, listingsTable, usersTable, dealersTable, paymentsTable, listingFeesTable, reportsTable, siteSettingsTable, inspectionBookingsTable, dealerReviewsTable, searchAlertsTable, listingReportsTable, siteAnnouncementsTable, listingInspectionRequestsTable, disputesTable, vehicleMakesTable, vehicleModelsTable } from "@workspace/db";
+import { db, listingsTable, usersTable, dealersTable, paymentsTable, listingFeesTable, reportsTable, siteSettingsTable, inspectionBookingsTable, dealerReviewsTable, searchAlertsTable, listingReportsTable, siteAnnouncementsTable, listingInspectionRequestsTable, disputesTable, vehicleMakesTable, vehicleModelsTable, discountCampaignsTable } from "@workspace/db";
 import {
   AdminUpdateListingStatusBody,
   AdminUpdateUserBody,
@@ -1484,6 +1484,103 @@ router.delete("/admin/models/:id", requireAdmin, async (req, res): Promise<void>
   const id = parseInt(req.params.id, 10);
   if (isNaN(id)) { res.status(400).json({ error: "invalid id" }); return; }
   await db.update(vehicleModelsTable).set({ isActive: false }).where(eq(vehicleModelsTable.id, id));
+  res.json({ ok: true });
+});
+
+// ── Discount Campaigns ────────────────────────────────────────────────────────
+
+// GET /admin/campaigns — list all campaigns
+router.get("/admin/campaigns", requireAdmin, async (_req, res): Promise<void> => {
+  const campaigns = await db
+    .select()
+    .from(discountCampaignsTable)
+    .orderBy(desc(discountCampaignsTable.createdAt));
+  res.json(campaigns);
+});
+
+// POST /admin/campaigns — create campaign
+router.post("/admin/campaigns", requireAdmin, async (req, res): Promise<void> => {
+  const { code, discountPct, endsAt, type, startsAt } = req.body ?? {};
+
+  if (!code?.trim()) {
+    res.status(400).json({ error: "code est requis" });
+    return;
+  }
+  if (discountPct == null || isNaN(Number(discountPct)) || Number(discountPct) < 1 || Number(discountPct) > 100) {
+    res.status(400).json({ error: "discountPct doit être entre 1 et 100" });
+    return;
+  }
+  if (!endsAt) {
+    res.status(400).json({ error: "endsAt est requis" });
+    return;
+  }
+  const endsAtDate = new Date(endsAt);
+  if (isNaN(endsAtDate.getTime())) {
+    res.status(400).json({ error: "endsAt invalide" });
+    return;
+  }
+
+  try {
+    const [campaign] = await db
+      .insert(discountCampaignsTable)
+      .values({
+        code:        code.trim().toUpperCase(),
+        type:        type ?? "renewal",
+        discountPct: Number(discountPct),
+        endsAt:      endsAtDate,
+        startsAt:    startsAt ? new Date(startsAt) : new Date(),
+        isActive:    true,
+      })
+      .returning();
+    res.status(201).json(campaign);
+  } catch (err: any) {
+    if (err?.code === "23505") {
+      res.status(409).json({ error: "Un campaign avec ce code existe déjà" });
+      return;
+    }
+    throw err;
+  }
+});
+
+// PATCH /admin/campaigns/:id — update isActive or endsAt
+router.patch("/admin/campaigns/:id", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "id invalide" }); return; }
+
+  const updates: Record<string, unknown> = {};
+  if (req.body.isActive !== undefined) updates.isActive = Boolean(req.body.isActive);
+  if (req.body.endsAt !== undefined) {
+    const d = new Date(req.body.endsAt);
+    if (isNaN(d.getTime())) { res.status(400).json({ error: "endsAt invalide" }); return; }
+    updates.endsAt = d;
+  }
+  if (req.body.discountPct !== undefined) {
+    const pct = Number(req.body.discountPct);
+    if (isNaN(pct) || pct < 1 || pct > 100) { res.status(400).json({ error: "discountPct invalide" }); return; }
+    updates.discountPct = pct;
+  }
+
+  if (Object.keys(updates).length === 0) {
+    res.status(400).json({ error: "Aucun champ à mettre à jour" });
+    return;
+  }
+
+  const [updated] = await db
+    .update(discountCampaignsTable)
+    .set(updates as any)
+    .where(eq(discountCampaignsTable.id, id))
+    .returning();
+
+  if (!updated) { res.status(404).json({ error: "Campaign introuvable" }); return; }
+  res.json(updated);
+});
+
+// DELETE /admin/campaigns/:id — delete
+router.delete("/admin/campaigns/:id", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) { res.status(400).json({ error: "id invalide" }); return; }
+
+  await db.delete(discountCampaignsTable).where(eq(discountCampaignsTable.id, id));
   res.json({ ok: true });
 });
 

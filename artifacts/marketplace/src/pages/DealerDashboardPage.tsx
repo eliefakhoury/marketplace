@@ -2321,6 +2321,17 @@ function BannerColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
     } catch {}
   }, [displayOptions]);
 
+  // Live preview — broadcast on each change so storefront tabs update instantly
+  useEffect(() => {
+    const cur = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+    const bannerOpts = JSON.stringify({ ...cur, bannerColor: color, bannerOpacity: opacity });
+    const t = setTimeout(() => {
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: bannerOpts }); } catch {}
+    }, 100);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [color, opacity]);
+
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -2426,6 +2437,22 @@ function FooterColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
 
   // Pre-load Google font
   useEffect(() => { if (ftFont) { const f = HERO_FONTS.find(f => f.value === ftFont); if (f?.google) loadGoogleFont(ftFont); } }, [ftFont]);
+
+  // Live preview — broadcast footer changes immediately so storefront tabs update without saving
+  useEffect(() => {
+    const cur = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+    const footerOpts = JSON.stringify({
+      ...cur,
+      footerColor: color, footerTagline: tagline,
+      footerFontSize: ftSize, footerBold: ftBold, footerItalic: ftItalic, footerCaps: ftCaps,
+      footerFont: ftFont, footerTextColor: ftColor,
+    });
+    const t = setTimeout(() => {
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: footerOpts }); } catch {}
+    }, 100);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [color, tagline, ftSize, ftBold, ftItalic, ftCaps, ftFont, ftColor]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -2579,6 +2606,15 @@ function AccentColorPicker({ dealerId, primaryColor }: { dealerId: number; prima
   const qc = useQueryClient();
 
   useEffect(() => { setColor(primaryColor ?? '#2563EB'); }, [primaryColor]);
+
+  // Live preview — broadcast primaryColor change immediately so storefront tabs update without saving
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, primaryColor: color }); } catch {}
+    }, 100);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [color]);
 
   const handleSave = async () => {
     setSaving(true);
