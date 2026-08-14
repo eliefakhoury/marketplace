@@ -2685,14 +2685,29 @@ export default function DealerPage() {
             {/* Voir tout */}
             {(listings?.items?.length ?? 0) > 0 && (
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-4">
-                <button
-                  type="button"
-                  onClick={() => setTab('vehicules')}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none"
-                  style={brandPrimary ? { borderColor: brandPrimary + '60', color: brandPrimary } : undefined}
-                >
-                  Voir tout le catalogue <ChevronRight className="w-4 h-4" />
-                </button>
+                {(() => {
+                  const _hCls = brandCtaHover === 'lift' ? 'hover:-translate-y-0.5 hover:shadow-lg transition-all duration-200' : brandCtaHover === 'grow' ? 'hover:scale-105 transition-transform duration-200' : 'transition-colors';
+                  if (brandCta && brandCtaKind === 'ghost') return (
+                    <button type="button" onClick={() => setTab('vehicules')} className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-transparent border-none focus:outline-none cursor-pointer ${_hCls}`} style={{ color: brandCta }}>
+                      Voir tout le catalogue <span className="leading-none">→</span>
+                    </button>
+                  );
+                  if (brandCta && brandCtaKind === 'modern') return (
+                    <button type="button" onClick={() => setTab('vehicules')} className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-2 bg-transparent focus:outline-none cursor-pointer ${_hCls}`} style={{ color: brandCta, borderColor: brandCta, borderRadius: '9999px' }}>
+                      Voir tout le catalogue <span className="w-4 h-4 rounded-full border border-current flex items-center justify-center text-[10px] flex-shrink-0">↗</span>
+                    </button>
+                  );
+                  if (brandCta) return (
+                    <button type="button" onClick={() => setTab('vehicules')} className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-none focus:outline-none cursor-pointer ${_hCls}`} style={{ backgroundColor: brandCta, color: brandCtaTextColor, borderRadius: brandCtaRadius }}>
+                      Voir tout le catalogue <ChevronRight className="w-4 h-4" />
+                    </button>
+                  );
+                  return (
+                    <button type="button" onClick={() => setTab('vehicules')} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none`} style={brandPrimary ? { borderColor: brandPrimary + '60', color: brandPrimary } : undefined}>
+                      Voir tout le catalogue <ChevronRight className="w-4 h-4" />
+                    </button>
+                  );
+                })()}
                 <a
                   href={`/listings?sellerId=${d.userId}`}
                   target="_blank"
