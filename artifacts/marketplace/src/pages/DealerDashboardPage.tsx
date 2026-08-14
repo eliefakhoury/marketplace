@@ -3278,6 +3278,7 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         (arr || []).map((c: any) => ({
           ...c,
           titleSize: '', textSize: '',
+          titleFont: '', textFont: '',
           titleBold: undefined, titleItalic: undefined, titleCaps: undefined,
           textBold:  undefined, textItalic:  undefined,
           bold: undefined, italic: undefined, caps: undefined,
@@ -3327,6 +3328,9 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         descriptionSize:      '',
         descriptionTitleSize: '',
         descriptionBold: undefined, descriptionItalic: undefined,
+        // Reset per-section font overrides so global font family takes effect everywhere
+        descriptionTitleFont: '', descriptionFont: '', descriptionSubtitleFont: '',
+        descriptionTitleItalic: undefined, descriptionSubtitleItalic: undefined,
         // reset reviews + contact per-page title overrides
         reviewsTitleSize: undefined, reviewsTitleBold: undefined, reviewsTitleItalic: undefined, reviewsTitleCaps: undefined, reviewsTitleFont: undefined,
         contactTitleSize: undefined, contactTitleBold: undefined, contactTitleItalic: undefined, contactTitleCaps: undefined, contactTitleFont: undefined,

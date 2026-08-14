@@ -1,6 +1,6 @@
 ---
 name: Tab component H2 style base pattern
-description: When DealerPage sections are extracted into sub-components, how to correctly inherit H2 typography
+description: When DealerPage sections are extracted into sub-components, how to correctly inherit H2 typography; also covers the global-save reset pattern and '4xl' size map requirement
 ---
 
 # Tab component H2 style base pattern
@@ -33,7 +33,22 @@ const h2Style: React.CSSProperties = {
 ```
 
 ## Size map
-Always use `{ xs, sm, base, lg, xl, '2xl', '3xl', '4xl' }` — the '4xl' entry must be present to match `_gh2SzM` in DealerPage.tsx.
+Always use `{ xs, sm, base, lg, xl, '2xl', '3xl', '4xl' }` — the '4xl' entry (`2.25rem`) must be present everywhere:
+- `_gh2SzM` in DealerPage.tsx (master map) ✓
+- `tsMap` in DealerPage.tsx CSS injection
+- `_sM` in `InfoPageBlocks` (DealerPage.tsx)
+- `_m` in custom-page h2 (DealerPage.tsx)
+- `_m` in contact tab (DealerPage.tsx)
+- `_wm` in WhyUs section (DealerPage.tsx)
+- `_fszM` in DealerAboutTab.tsx FAQ section
 
 ## Bold and caps on post titles
 When rendering the expanded post title `<h2>`, always include `h2BoldCls` AND `h2CapsCls` in the className alongside `h2InlineStyle` — omitting either breaks the typography panel's control over those properties.
+
+## Global typography save reset (DealerDashboardPage TypographySection.handleSave)
+The global save must clear ALL per-section font overrides so the new global settings propagate everywhere:
+- `resetCards` must include `titleFont: '', textFont: ''` (in addition to size/bold/italic/caps)
+- Top-level keys that must be cleared: `descriptionTitleFont`, `descriptionFont`, `descriptionSubtitleFont`, `descriptionTitleItalic`, `descriptionSubtitleItalic`
+- Already cleared: `whySectionFont`, `reviewsTitleFont`, `contactTitleFont`, `sectionTitleFont` (via resetCards)
+
+**Why:** If a section has `descriptionTitleFont: 'Arial'` stored in `displayOptions`, the description h2 gets `style={{ fontFamily: 'Arial' }}` (inline specificity 1,0,0) which overrides the CSS injection (`[data-dealer-content] * { font-family: 'NewFont' }`, specificity 0,1,0) and `h2InlineStyle`. The user sees the font not changing even after saving global typography. Clearing these fields on global save makes the section fall back to the CSS injection / h2InlineStyle which both read the new global font.

@@ -129,7 +129,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
   const _sectionSpacing = sectionSpacing ?? 40;
   const _a2 = h2Align ?? 'center';
   const _a3 = h3Align ?? 'left';
-  const _sM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+  const _sM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
   const _h2Cls      = _a2 === 'right' ? 'text-right'    : _a2 === 'left' ? 'text-left'    : 'text-center';
   const _h3Cls      = _a3 === 'center' ? 'text-center'  : _a3 === 'right' ? 'text-right'  : '';
   const _h2JustCls  = _a2 === 'right' ? 'justify-end'   : _a2 === 'left' ? 'justify-start' : 'justify-center';
@@ -2788,7 +2788,7 @@ export default function DealerPage() {
         disp.h4Color || disp.h4Size || disp.h4Bold != null || disp.h4Italic || disp.h4Caps || disp.h4Align ||
         disp.globalFontFamily || disp.globalTitleColor || disp.globalTextColor || disp.globalTitleSize || disp.globalTextSize ||
         disp.textBold || disp.textItalic) && (() => {
-        const tsMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+        const tsMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
         const txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
         const h2c  = (disp.h2Color || disp.globalTitleColor) as string|undefined;
         const h2s  = (disp.h2Size  || disp.globalTitleSize)  as string|undefined;
@@ -3160,7 +3160,7 @@ export default function DealerPage() {
               <h2
                 className={h2AlignCls}
                 style={(() => {
-                  const _m: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
+                  const _m: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
                   const _s  = (disp as any).contactTitleSize;
                   const _b  = (disp as any).contactTitleBold;
                   const _i  = (disp as any).contactTitleItalic;
@@ -3870,7 +3870,7 @@ export default function DealerPage() {
               let tb: boolean | undefined, tc: boolean | undefined, isInfo = false;
               try { const c = JSON.parse(p.content || '{}'); tb = c.titleBold !== undefined ? !!c.titleBold : undefined; tc = c.titleCaps !== undefined ? !!c.titleCaps : undefined; isInfo = c.__infoPage === true; } catch {}
               if (isInfo) return null;
-              const _m: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+              const _m: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
               const _pgH2Sz = ((disp as any).h2Size || (disp as any).globalTitleSize || '') as string;
               return (
                 <h2
@@ -3878,6 +3878,7 @@ export default function DealerPage() {
                   style={{
                     fontFamily:    (disp as any).globalFontFamily || undefined,
                     fontWeight:    tb != null ? (tb ? 700 : 400) : ((disp as any).h2Bold === false ? 400 : 700),
+                    fontStyle:     (disp as any).h2Italic ? 'italic' : undefined,
                     textTransform: (tc ?? ((disp as any).h2Caps !== false)) ? 'uppercase' : undefined,
                     color:         ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined,
                     fontSize:      _pgH2Sz ? (_m[_pgH2Sz] ?? undefined) : undefined,
@@ -3897,7 +3898,7 @@ export default function DealerPage() {
           <div key="whyus" className="w-full bg-white dark:bg-card border-t border-border/40 py-12">
             <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
               <h2 className={`text-xl mb-6 ${h2AlignCls} tracking-wide`} style={(() => {
-                const _wm: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+                const _wm: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
                 return { fontFamily: (disp as any).whySectionFont || (disp as any).globalFontFamily || undefined, fontSize: (disp as any).whySectionSize ? (_wm[(disp as any).whySectionSize] ?? undefined) : (((disp as any).h2Size || (disp as any).globalTitleSize) ? (_wm[((disp as any).h2Size || (disp as any).globalTitleSize) as string] ?? undefined) : undefined), fontWeight: (disp as any).whySectionBold != null ? ((disp as any).whySectionBold ? 700 : 400) : ((disp as any).h2Bold === false ? 400 : 700), fontStyle: ((disp as any).whySectionItalic ?? (disp as any).h2Italic) ? 'italic' : undefined, textTransform: ((disp as any).whySectionCaps != null ? (disp as any).whySectionCaps : (disp as any).h2Caps !== false) ? 'uppercase' : undefined, color: ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined };
               })()}>
                 Pourquoi nous choisir ?
