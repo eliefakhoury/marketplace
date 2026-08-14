@@ -3304,6 +3304,7 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         // reset per-section overrides
         infoCards: resetCards(current.infoCards),
         whyTitleStyle: { ...(current.whyTitleStyle || {}), size: '', bold: undefined, italic: undefined, caps: undefined },
+        homeInfoCards: (current.homeInfoCards ?? []).map((c: any) => c.size !== 'faq' ? c : { ...c, sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: undefined, sectionTitleItalic: undefined, sectionTitleCaps: undefined }),
         whyTextStyle:  { ...(current.whyTextStyle  || {}), size: '', bold: undefined, italic: undefined },
         whyParaStyle:  { ...(current.whyParaStyle  || {}), size: '', bold: undefined, italic: undefined },
         // clear why-section heading overrides too
@@ -5082,7 +5083,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial' | 'team-member' | 'faq'; bgColor?: string; faqTextColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean; sectionTitle?: string; sectionSubtitle?: string; sectionTitleFont?: string; sectionTitleSize?: string; sectionTitleBold?: boolean; sectionTitleItalic?: boolean; };
+  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial' | 'team-member' | 'faq'; bgColor?: string; faqTextColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean; sectionTitle?: string; sectionSubtitle?: string; sectionTitleFont?: string; sectionTitleSize?: string; sectionTitleBold?: boolean; sectionTitleItalic?: boolean; sectionTitleCaps?: boolean; };
   const INFO_FONT_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
@@ -5120,6 +5121,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       textFont: x.textFont ?? '', titleBold: x.titleBold ?? true, titleCaps: x.titleCaps ?? false,
       subtitleBold: x.subtitleBold ?? true, subtitleCaps: x.subtitleCaps ?? false,
       image: x.image ?? '', shadow: x.shadow ?? false,
+      sectionTitle: x.sectionTitle ?? '', sectionSubtitle: x.sectionSubtitle ?? '',
+      sectionTitleFont: x.sectionTitleFont ?? '', sectionTitleSize: x.sectionTitleSize ?? '',
+      sectionTitleBold: x.sectionTitleBold, sectionTitleItalic: x.sectionTitleItalic, sectionTitleCaps: x.sectionTitleCaps,
     }))
   );
   const nextHomeInfoId = React.useRef(homeInfoCards.length);
@@ -5193,7 +5197,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
   const addHomeFaq = () => {
     const id = nextHomeInfoId.current++;
-    const newFaq = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false, sectionTitle: '', sectionSubtitle: '', sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: false, sectionTitleItalic: false };
+    const newFaq = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false, sectionTitle: '', sectionSubtitle: '', sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: undefined, sectionTitleItalic: undefined, sectionTitleCaps: undefined };
     setHomeInfoCards(prev => {
       // Always insert right after the last existing FAQ card so Q&As stay grouped
       let lastFaqIdx = -1;
@@ -6319,10 +6323,13 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                             <option value="2xl">2XL</option>
                                             <option value="3xl">3XL</option>
                                           </select>
-                                          <button type="button" onClick={() => updateHomeInfoCard(card._id, 'sectionTitleBold', !(card as any).sectionTitleBold)}
-                                            className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${(card as any).sectionTitleBold ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:bg-muted'}`}>B</button>
-                                          <button type="button" onClick={() => updateHomeInfoCard(card._id, 'sectionTitleItalic', !(card as any).sectionTitleItalic)}
-                                            className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${(card as any).sectionTitleItalic ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:bg-muted'}`}>I</button>
+                                          {/* B/I/C tristate: undefined=auto(global), true=on, false=off */}
+                                          <button type="button" title={(card as any).sectionTitleBold === undefined ? 'Auto (global)' : ''} onClick={() => { const v=(card as any).sectionTitleBold; updateHomeInfoCard(card._id,'sectionTitleBold', v===undefined?true:v===true?false:undefined); }}
+                                            className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${(card as any).sectionTitleBold===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleBold===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>B</button>
+                                          <button type="button" title={(card as any).sectionTitleItalic === undefined ? 'Auto (global)' : ''} onClick={() => { const v=(card as any).sectionTitleItalic; updateHomeInfoCard(card._id,'sectionTitleItalic', v===undefined?true:v===true?false:undefined); }}
+                                            className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${(card as any).sectionTitleItalic===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleItalic===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>I</button>
+                                          <button type="button" title={(card as any).sectionTitleCaps === undefined ? 'Auto (global)' : ''} onClick={() => { const v=(card as any).sectionTitleCaps; updateHomeInfoCard(card._id,'sectionTitleCaps', v===undefined?true:v===true?false:undefined); }}
+                                            className={`h-6 px-1.5 rounded border text-[10px] tracking-widest transition-colors focus:outline-none ${(card as any).sectionTitleCaps===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleCaps===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>C</button>
                                         </div>
                                       </div>
                                       {/* ── Question & answer ── */}

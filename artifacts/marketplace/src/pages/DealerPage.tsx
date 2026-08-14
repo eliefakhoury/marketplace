@@ -4810,7 +4810,7 @@ export default function DealerPage() {
         //    This lets dealers have one H2 heading over many Q&As, or split Q&As
         //    into multiple distinct sections each with their own H2 + background.
         //  • Divider cards → 'divider' entry (thin rule, no colour band).
-        type _FaqStyle = { font: string; size: string; bold: boolean; italic: boolean };
+        type _FaqStyle = { font: string; size: string; bold?: boolean; italic?: boolean; caps?: boolean };
         type _IG =
           | { kind: 'single'; card: any }
           | { kind: 'faqs'; sectionTitle: string; sectionSubtitle: string; sectionTitleStyle: _FaqStyle; cards: any[] }
@@ -4831,7 +4831,7 @@ export default function DealerPage() {
               _faqSec = {
                 sectionTitle: c.sectionTitle || '',
                 sectionSubtitle: c.sectionSubtitle || '',
-                sectionTitleStyle: { font: c.sectionTitleFont || '', size: c.sectionTitleSize || '', bold: !!c.sectionTitleBold, italic: !!c.sectionTitleItalic },
+                sectionTitleStyle: { font: c.sectionTitleFont || '', size: c.sectionTitleSize || '', bold: c.sectionTitleBold, italic: c.sectionTitleItalic, caps: c.sectionTitleCaps },
                 cards: [c],
               };
             } else {
@@ -4879,11 +4879,25 @@ export default function DealerPage() {
               if (grp.kind === 'faqs') {
                 const { sectionTitle, sectionSubtitle, sectionTitleStyle } = grp;
                 const _szMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+                // Global H2 defaults — per-card overrides apply only when explicitly set (non-undefined)
+                const _gH2bold   = (disp as any).h2Bold !== false;          // h2Bold defaults true
+                const _gH2italic = !!(disp as any).h2Italic;
+                const _gH2caps   = !!(disp as any).h2Caps;
+                const _gH2size   = ((disp as any).h2Size || (disp as any).globalTitleSize || '') as string;
+                const _gH2color  = ((disp as any).h2Color || (disp as any).globalTitleColor || '') as string;
+                const _gH2font   = ((disp as any).globalFontFamily || '') as string;
+                const _effBold   = sectionTitleStyle.bold   !== undefined ? sectionTitleStyle.bold   : _gH2bold;
+                const _effItalic = sectionTitleStyle.italic !== undefined ? sectionTitleStyle.italic : _gH2italic;
+                const _effCaps   = sectionTitleStyle.caps   !== undefined ? sectionTitleStyle.caps   : _gH2caps;
+                const _effSize   = sectionTitleStyle.size || _gH2size;
+                const _effFont   = sectionTitleStyle.font || _gH2font;
                 const _hStyle: React.CSSProperties = {
-                  fontFamily: sectionTitleStyle.font || undefined,
-                  fontSize: sectionTitleStyle.size ? (_szMap[sectionTitleStyle.size] ?? undefined) : undefined,
-                  fontWeight: sectionTitleStyle.bold ? 700 : undefined,
-                  fontStyle: sectionTitleStyle.italic ? 'italic' : undefined,
+                  fontFamily: _effFont || undefined,
+                  fontSize: _effSize ? (_szMap[_effSize] ?? undefined) : undefined,
+                  fontWeight: _effBold ? 700 : 400,
+                  fontStyle: _effItalic ? 'italic' : undefined,
+                  textTransform: _effCaps ? 'uppercase' : undefined,
+                  color: _gH2color || undefined,
                 };
                 return (
                   <div key={`faqs-${i}`} className={`w-full border-t border-border/40 py-10 ${_bg.cls}`} style={_bg.style}>
