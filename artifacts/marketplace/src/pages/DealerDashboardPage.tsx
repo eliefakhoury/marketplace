@@ -4173,6 +4173,17 @@ function InfoPageBlockEditor({
                             className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
                         </div>
                       </label>
+                       <label className="flex items-center gap-1.5">
+                         <span className="text-[10px] text-muted-foreground shrink-0">Police :</span>
+                         <select value={card.textFont || ''}
+                           onChange={e => { updateCard(card._id, 'textFont', e.target.value); updateCard(card._id, 'titleFont', e.target.value); }}
+                           className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                           <option value="">Défaut</option>
+                           <option value="serif">Serif</option>
+                           <option value="monospace">Mono</option>
+                           <option value="cursive">Déco</option>
+                         </select>
+                       </label>
                     </div>
                   </div>
                 ) : card.size !== 'sm' ? (
@@ -6198,6 +6209,17 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                               className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
                                           </div>
                                         </label>
+                                         <label className="flex items-center gap-1.5">
+                                           <span className="text-[10px] text-muted-foreground shrink-0">Police :</span>
+                                           <select value={card.textFont || ''}
+                                             onChange={e => { updateHomeInfoCard(card._id, 'textFont', e.target.value); updateHomeInfoCard(card._id, 'titleFont', e.target.value); }}
+                                             className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                                             <option value="">Défaut</option>
+                                             <option value="serif">Serif</option>
+                                             <option value="monospace">Mono</option>
+                                             <option value="cursive">Déco</option>
+                                           </select>
+                                         </label>
                                       </div>
                                     </div>
                                   ) : (
@@ -6615,6 +6637,17 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                         className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
                                     </div>
                                   </label>
+                                   <label className="flex items-center gap-1.5">
+                                     <span className="text-[10px] text-muted-foreground shrink-0">Police :</span>
+                                     <select value={card.textFont || ''}
+                                       onChange={e => { updateInfoCard(card._id, 'textFont', e.target.value); updateInfoCard(card._id, 'titleFont', e.target.value); }}
+                                       className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                                       <option value="">Défaut</option>
+                                       <option value="serif">Serif</option>
+                                       <option value="monospace">Mono</option>
+                                       <option value="cursive">Déco</option>
+                                     </select>
+                                   </label>
                                 </div>
                               </div>
                             ) : card.size === 'team-member' ? (
