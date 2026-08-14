@@ -70,6 +70,10 @@ interface ListingCardProps {
   hideSave?: boolean;
   /** Optional brand accent color from a dealer vitrine — overrides the app's default accent on CTA buttons */
   accentColor?: string | null;
+  /** Border-radius string for dealer-branded buttons (e.g. '999px' for pill, '0px' for square) */
+  accentRadius?: string | null;
+  /** Text color for the filled (unauthenticated) CTA button — defaults to #fff */
+  accentTextColor?: string | null;
   /** When set the card was rendered inside a dealer storefront; clicking navigates with ?from=dealer so the detail page can offer a back link */
   fromDealerId?: number;
   /** Human-readable slug for the dealer — used instead of numeric id in the URL when available */
@@ -78,7 +82,7 @@ interface ListingCardProps {
   onQuickView?: (id: number) => void;
 }
 
-export default function ListingCard({ listing, hideSave = false, accentColor, fromDealerId, fromDealerSlug, onQuickView }: ListingCardProps) {
+export default function ListingCard({ listing, hideSave = false, accentColor, accentRadius, accentTextColor, fromDealerId, fromDealerSlug, onQuickView }: ListingCardProps) {
   const [, setLocation] = useLocation();
   const { isAuthenticated, user } = useAuth();
   const { toast } = useToast();
@@ -396,7 +400,7 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
               variant="outline"
               size="sm"
               className="mt-3 w-full gap-2 min-h-[44px]"
-              style={accentColor ? { borderColor: accentColor, color: accentColor } : undefined}
+              style={accentColor ? { borderColor: accentColor, color: accentColor, ...(accentRadius ? { borderRadius: accentRadius } : {}) } : undefined}
               onClick={handleContact}
               disabled={contacting}
             >
@@ -411,7 +415,7 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
               variant="default"
               size="sm"
               className="mt-3 w-full gap-2 min-h-[44px]"
-              style={accentColor ? { backgroundColor: accentColor, color: '#fff', borderColor: accentColor } : undefined}
+              style={accentColor ? { backgroundColor: accentColor, color: accentTextColor ?? '#fff', borderColor: accentColor, ...(accentRadius ? { borderRadius: accentRadius } : {}) } : undefined}
               onClick={e => { e.stopPropagation(); setLocation('/login'); }}
             >
               <Lock className="w-3.5 h-3.5" />
