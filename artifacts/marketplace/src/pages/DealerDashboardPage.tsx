@@ -25,7 +25,7 @@ import {
   AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe, Upload, Play, ChevronUp, ChevronDown, Pencil,
   CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
   Search, Link2, Copy, Server, Info, Share2, Newspaper, MessageCircle, Store, AlertCircle, ArrowUpDown, HelpCircle,
-  Download, FileUp, TrendingUp, Calendar,
+  Download, FileUp, TrendingUp, Calendar, Minus,
 } from 'lucide-react';
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, horizontalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
