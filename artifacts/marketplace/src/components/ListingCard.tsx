@@ -92,7 +92,9 @@ export default function ListingCard({ listing, hideSave = false, accentColor, fr
   const inComparison = isInComparison(listing.id);
   const comparisonFull = comparisonIds.length >= 3 && !inComparison;
 
-  const isOwner = listing.userId != null && user?.id === listing.userId;
+  // In a dealer storefront context every visitor is a potential buyer — always show the CTA.
+  // Only suppress the contact button on the main marketplace where the seller would be contacting themselves.
+  const isOwner = !fromDealerId && listing.userId != null && user?.id === listing.userId;
 
   const handleContact = async (e: React.MouseEvent) => {
     e.stopPropagation();
