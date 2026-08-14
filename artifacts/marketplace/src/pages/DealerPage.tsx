@@ -4644,6 +4644,12 @@ export default function DealerPage() {
                 </button>
               </div>
             )}
+            {/* ── Blog info cards ── */}
+            {(() => {
+              const _bics: any[] = (() => { try { const r = (disp as any).blogInfoCards; return Array.isArray(r) ? r : []; } catch { return []; } })();
+              if (!_bics.length) return null;
+              return <InfoPageBlocks content={JSON.stringify({ __infoPage: true, infoCards: _bics })} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} cardRadius={_cardRad} sectionSpacing={(disp as any).sectionSpacing ?? 40} />;
+            })()}
             </div>
           );
         })()}
@@ -4801,6 +4807,12 @@ export default function DealerPage() {
                 </button>
               </div>
             )}
+            {/* ── Guide info cards ── */}
+            {(() => {
+              const _gics: any[] = (() => { try { const r = (disp as any).guideInfoCards; return Array.isArray(r) ? r : []; } catch { return []; } })();
+              if (!_gics.length) return null;
+              return <InfoPageBlocks content={JSON.stringify({ __infoPage: true, infoCards: _gics })} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} cardRadius={_cardRad} sectionSpacing={(disp as any).sectionSpacing ?? 40} />;
+            })()}
             </div>
           );
         })()}

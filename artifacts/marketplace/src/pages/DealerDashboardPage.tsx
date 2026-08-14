@@ -5239,6 +5239,142 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setHomeInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'divider' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: false, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
   };
 
+  // ── Blog info cards ──
+  const [blogInfoCards, setBlogInfoCards] = React.useState<InfoCard[]>(
+    (currentDispOpts.blogInfoCards ?? []).map((x: any, i: number) => ({
+      _id: i, icon: x.icon ?? '', subtitleIcon: x.subtitleIcon ?? '', title: x.title ?? '',
+      subtitle: x.subtitle ?? '', text: x.text ?? '', cta: x.cta ?? '', ctaUrl: x.ctaUrl ?? '',
+      ctaAlign: x.ctaAlign ?? 'left', size: x.size ?? 'lg',
+      bgColor: x.bgColor ?? '', faqTextColor: x.faqTextColor ?? '',
+      titleSize: x.titleSize ?? '', textSize: x.textSize ?? '', titleFont: x.titleFont ?? '',
+      textFont: x.textFont ?? '', titleBold: x.titleBold ?? true, titleCaps: x.titleCaps ?? false,
+      subtitleBold: x.subtitleBold ?? true, subtitleCaps: x.subtitleCaps ?? false,
+      image: x.image ?? '', shadow: x.shadow ?? false,
+      sectionTitle: x.sectionTitle ?? '', sectionSubtitle: x.sectionSubtitle ?? '',
+      sectionTitleFont: x.sectionTitleFont ?? '', sectionTitleSize: x.sectionTitleSize ?? '',
+      sectionTitleBold: x.sectionTitleBold, sectionTitleItalic: x.sectionTitleItalic,
+      sectionTitleCaps: x.sectionTitleCaps, sectionTitleColor: x.sectionTitleColor ?? '',
+    }))
+  );
+  const nextBlogInfoId = React.useRef(blogInfoCards.length);
+  const [savingBlogCards, setSavingBlogCards] = React.useState(false);
+  const _persistBlogInfoCards = (cards: InfoCard[]) => {
+    const clean = cards.map(({ _id, ...rest }) => rest);
+    const newOpts = JSON.stringify({ ...getLatestDispOpts(), blogInfoCards: clean });
+    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+    customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) })
+      .then(() => { qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] }); qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }); })
+      .catch(() => toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' }));
+  };
+  const handleBlogInfoCardDragEnd = (event: any) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIdx = blogInfoCards.findIndex(c => c._id === (active.id as number));
+    const newIdx = blogInfoCards.findIndex(c => c._id === (over.id as number));
+    if (oldIdx < 0 || newIdx < 0) return;
+    const reordered = arrayMove(blogInfoCards, oldIdx, newIdx);
+    setBlogInfoCards(reordered);
+    _persistBlogInfoCards(reordered);
+  };
+  const saveBlogInfoCards = async (cards: InfoCard[]) => {
+    setSavingBlogCards(true);
+    try {
+      const clean = cards.map(({ _id, ...rest }) => rest);
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), blogInfoCards: clean });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      toast({ title: 'Blocs enregistrés ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingBlogCards(false);
+  };
+  const addBlogInfoCard = () => {
+    const id = nextBlogInfoId.current++;
+    setBlogInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
+  };
+  const addBlogFaq = () => {
+    const id = nextBlogInfoId.current++;
+    const newFaq: InfoCard = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false, sectionTitle: '', sectionSubtitle: '', sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: undefined, sectionTitleItalic: undefined, sectionTitleCaps: undefined, sectionTitleColor: '' };
+    setBlogInfoCards(prev => { let lastFaqIdx = -1; prev.forEach((c, i) => { if (c.size === 'faq') lastFaqIdx = i; }); if (lastFaqIdx >= 0) { const next = [...prev]; next.splice(lastFaqIdx + 1, 0, newFaq); return next; } return [...prev, newFaq]; });
+  };
+  const addBlogDivider = () => {
+    const id = nextBlogInfoId.current++;
+    setBlogInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'divider' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: false, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
+  };
+  const updateBlogInfoCard = (id: number, field: string, value: string | boolean | undefined) =>
+    setBlogInfoCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
+  const removeBlogInfoCard = (id: number) =>
+    setBlogInfoCards(prev => prev.filter(c => c._id !== id));
+
+  // ── Guide info cards ──
+  const [guideInfoCards, setGuideInfoCards] = React.useState<InfoCard[]>(
+    (currentDispOpts.guideInfoCards ?? []).map((x: any, i: number) => ({
+      _id: i, icon: x.icon ?? '', subtitleIcon: x.subtitleIcon ?? '', title: x.title ?? '',
+      subtitle: x.subtitle ?? '', text: x.text ?? '', cta: x.cta ?? '', ctaUrl: x.ctaUrl ?? '',
+      ctaAlign: x.ctaAlign ?? 'left', size: x.size ?? 'lg',
+      bgColor: x.bgColor ?? '', faqTextColor: x.faqTextColor ?? '',
+      titleSize: x.titleSize ?? '', textSize: x.textSize ?? '', titleFont: x.titleFont ?? '',
+      textFont: x.textFont ?? '', titleBold: x.titleBold ?? true, titleCaps: x.titleCaps ?? false,
+      subtitleBold: x.subtitleBold ?? true, subtitleCaps: x.subtitleCaps ?? false,
+      image: x.image ?? '', shadow: x.shadow ?? false,
+      sectionTitle: x.sectionTitle ?? '', sectionSubtitle: x.sectionSubtitle ?? '',
+      sectionTitleFont: x.sectionTitleFont ?? '', sectionTitleSize: x.sectionTitleSize ?? '',
+      sectionTitleBold: x.sectionTitleBold, sectionTitleItalic: x.sectionTitleItalic,
+      sectionTitleCaps: x.sectionTitleCaps, sectionTitleColor: x.sectionTitleColor ?? '',
+    }))
+  );
+  const nextGuideInfoId = React.useRef(guideInfoCards.length);
+  const [savingGuideCards, setSavingGuideCards] = React.useState(false);
+  const _persistGuideInfoCards = (cards: InfoCard[]) => {
+    const clean = cards.map(({ _id, ...rest }) => rest);
+    const newOpts = JSON.stringify({ ...getLatestDispOpts(), guideInfoCards: clean });
+    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+    customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) })
+      .then(() => { qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] }); qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }); })
+      .catch(() => toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' }));
+  };
+  const handleGuideInfoCardDragEnd = (event: any) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIdx = guideInfoCards.findIndex(c => c._id === (active.id as number));
+    const newIdx = guideInfoCards.findIndex(c => c._id === (over.id as number));
+    if (oldIdx < 0 || newIdx < 0) return;
+    const reordered = arrayMove(guideInfoCards, oldIdx, newIdx);
+    setGuideInfoCards(reordered);
+    _persistGuideInfoCards(reordered);
+  };
+  const saveGuideInfoCards = async (cards: InfoCard[]) => {
+    setSavingGuideCards(true);
+    try {
+      const clean = cards.map(({ _id, ...rest }) => rest);
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), guideInfoCards: clean });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      toast({ title: 'Blocs enregistrés ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingGuideCards(false);
+  };
+  const addGuideInfoCard = () => {
+    const id = nextGuideInfoId.current++;
+    setGuideInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
+  };
+  const addGuideFaq = () => {
+    const id = nextGuideInfoId.current++;
+    const newFaq: InfoCard = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false, sectionTitle: '', sectionSubtitle: '', sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: undefined, sectionTitleItalic: undefined, sectionTitleCaps: undefined, sectionTitleColor: '' };
+    setGuideInfoCards(prev => { let lastFaqIdx = -1; prev.forEach((c, i) => { if (c.size === 'faq') lastFaqIdx = i; }); if (lastFaqIdx >= 0) { const next = [...prev]; next.splice(lastFaqIdx + 1, 0, newFaq); return next; } return [...prev, newFaq]; });
+  };
+  const addGuideDivider = () => {
+    const id = nextGuideInfoId.current++;
+    setGuideInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'divider' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: false, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
+  };
+  const updateGuideInfoCard = (id: number, field: string, value: string | boolean | undefined) =>
+    setGuideInfoCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
+  const removeGuideInfoCard = (id: number) =>
+    setGuideInfoCards(prev => prev.filter(c => c._id !== id));
+
   // ── Home section order (includes enabled complementary sections) ──
   const _enabledBottomSecs: string[] = (() => {
     const pbs = currentDispOpts.pageBottomSections as Record<string, string[]> | undefined;
@@ -7755,6 +7891,130 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                       </SortableContext>
                     </DndContext>
                   ) : null}
+                  {/* ── Blocs complémentaires (blog) ── */}
+                  <div className="border-t border-border/60 pt-4 space-y-3">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <p className="text-sm font-medium flex items-center gap-2">
+                        <LayoutDashboard className="w-4 h-4 text-muted-foreground" />Blocs complémentaires
+                      </p>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button type="button" onClick={addBlogInfoCard}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                          <Plus className="w-3.5 h-3.5" />Ajouter un bloc
+                        </button>
+                        <button type="button" onClick={addBlogFaq}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                          <HelpCircle className="w-3.5 h-3.5" />Q&amp;A
+                        </button>
+                        <button type="button" onClick={addBlogDivider}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                          <Minus className="w-3.5 h-3.5" />Séparateur
+                        </button>
+                      </div>
+                    </div>
+                    {blogInfoCards.length === 0 && (
+                      <p className="text-xs text-muted-foreground italic">Aucun bloc. Ils s'afficheront sous les articles publiés.</p>
+                    )}
+                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleBlogInfoCardDragEnd}>
+                      <SortableContext items={blogInfoCards.map(c => c._id)} strategy={verticalListSortingStrategy}>
+                        <div className="space-y-2">
+                          {blogInfoCards.map((card) => (
+                            <SortablePageWrapper key={card._id} id={card._id}>
+                              {card.size === 'divider' ? (
+                                <div className="flex items-center gap-2 py-1.5 px-1">
+                                  <div className="flex-1 h-px bg-border" />
+                                  <span className="text-[10px] text-muted-foreground shrink-0 select-none">Séparateur</span>
+                                  <div className="flex-1 h-px bg-border" />
+                                  <button type="button" onClick={() => removeBlogInfoCard(card._id)}
+                                    className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none shrink-0">
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              ) : (
+                              <div className="flex gap-2 items-start bg-card border border-border rounded-xl p-3">
+                                <div className="flex-1 min-w-0 space-y-1.5">
+                                  {card.size === 'faq' ? (
+                                    <div className="space-y-2">
+                                      <div className="rounded-lg bg-muted/40 border border-dashed border-border/60 p-2 space-y-1.5">
+                                        <div className="flex items-center gap-1.5">
+                                          <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
+                                          <span className="text-[10px] text-muted-foreground">Titre de section (optionnel)</span>
+                                        </div>
+                                        <Input value={(card as any).sectionTitle || ''} onChange={e => updateBlogInfoCard(card._id, 'sectionTitle', e.target.value)}
+                                          autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Ex. : Questions fréquentes" className="text-sm h-8" />
+                                        <Input value={(card as any).sectionSubtitle || ''} onChange={e => updateBlogInfoCard(card._id, 'sectionSubtitle', e.target.value)}
+                                          autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
+                                        <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                                          <select value={(card as any).sectionTitleFont || ''} onChange={e => updateBlogInfoCard(card._id, 'sectionTitleFont', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Police</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Déco</option></select>
+                                          <select value={(card as any).sectionTitleSize || ''} onChange={e => updateBlogInfoCard(card._id, 'sectionTitleSize', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Taille</option><option value="sm">S</option><option value="base">M</option><option value="lg">L</option><option value="xl">XL</option><option value="2xl">2XL</option><option value="3xl">3XL</option></select>
+                                          <button type="button" onClick={() => { const v=(card as any).sectionTitleBold; updateBlogInfoCard(card._id,'sectionTitleBold', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${(card as any).sectionTitleBold===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleBold===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>B</button>
+                                          <button type="button" onClick={() => { const v=(card as any).sectionTitleItalic; updateBlogInfoCard(card._id,'sectionTitleItalic', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${(card as any).sectionTitleItalic===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleItalic===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>I</button>
+                                          <button type="button" onClick={() => { const v=(card as any).sectionTitleCaps; updateBlogInfoCard(card._id,'sectionTitleCaps', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] tracking-widest transition-colors focus:outline-none ${(card as any).sectionTitleCaps===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleCaps===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>C</button>
+                                          <label className="flex items-center gap-1 cursor-pointer" title="Couleur du titre">
+                                            <span className="text-[10px] text-muted-foreground shrink-0">A</span>
+                                            <div className="relative w-5 h-5 rounded border border-border overflow-hidden"><div className="absolute inset-0" style={{ backgroundColor: (card as any).sectionTitleColor || '' }} /><input type="color" value={(card as any).sectionTitleColor || '#000000'} onChange={e => updateBlogInfoCard(card._id, 'sectionTitleColor', e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></div>
+                                            {(card as any).sectionTitleColor && (<button type="button" onClick={() => updateBlogInfoCard(card._id, 'sectionTitleColor', '')} className="text-[9px] text-muted-foreground/60 hover:text-destructive transition-colors focus:outline-none leading-tight">×</button>)}
+                                          </label>
+                                        </div>
+                                      </div>
+                                      <Input value={card.title} onChange={e => updateBlogInfoCard(card._id, 'title', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Question" className="text-sm h-8" />
+                                      <textarea value={card.text} onChange={e => updateBlogInfoCard(card._id, 'text', e.target.value)} autoCapitalize="sentences" spellCheck autoCorrect="on" placeholder="Réponse" rows={3} className="w-full text-sm rounded-md border border-input bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
+                                      <div className="flex items-center gap-3 flex-wrap pt-0.5">
+                                        <label className="flex items-center gap-1.5 cursor-pointer"><span className="text-[10px] text-muted-foreground shrink-0">Fond :</span><div className="relative w-6 h-6 rounded-md border border-border overflow-hidden"><div className="absolute inset-0" style={{ backgroundColor: card.bgColor || '#ffffff' }} /><input type="color" value={card.bgColor || '#ffffff'} onChange={e => updateBlogInfoCard(card._id, 'bgColor', e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></div></label>
+                                        <label className="flex items-center gap-1.5 cursor-pointer"><span className="text-[10px] text-muted-foreground shrink-0">Texte :</span><div className="relative w-6 h-6 rounded-md border border-border overflow-hidden"><div className="absolute inset-0" style={{ backgroundColor: card.faqTextColor || '#374151' }} /><input type="color" value={card.faqTextColor || '#374151'} onChange={e => updateBlogInfoCard(card._id, 'faqTextColor', e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></div></label>
+                                        <label className="flex items-center gap-1.5"><span className="text-[10px] text-muted-foreground shrink-0">Police :</span><select value={card.textFont || ''} onChange={e => { updateBlogInfoCard(card._id, 'textFont', e.target.value); updateBlogInfoCard(card._id, 'titleFont', e.target.value); }} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Défaut</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Déco</option></select></label>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <div className="space-y-1.5">
+                                      <Input value={card.title} onChange={e => updateBlogInfoCard(card._id, 'title', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Titre" className="text-sm h-8" />
+                                      <Input value={card.subtitle} onChange={e => updateBlogInfoCard(card._id, 'subtitle', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
+                                      <textarea value={card.text} onChange={e => updateBlogInfoCard(card._id, 'text', e.target.value)} autoCapitalize="sentences" spellCheck autoCorrect="on" placeholder="Description" rows={2} className="w-full text-sm rounded-md border border-input bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <input type="text" value={card.cta} onChange={e => updateBlogInfoCard(card._id, 'cta', e.target.value)} placeholder="Bouton (opt.)" className="h-7 px-2 rounded border border-border bg-background text-xs focus:outline-none focus:ring-1 focus:ring-ring flex-1 min-w-0" />
+                                        <input type="text" value={card.ctaUrl} onChange={e => updateBlogInfoCard(card._id, 'ctaUrl', e.target.value)} placeholder="URL" className="h-7 px-2 rounded border border-border bg-background text-xs focus:outline-none focus:ring-1 focus:ring-ring flex-1 min-w-0" />
+                                      </div>
+                                    </div>
+                                  )}
+                                  <div className="flex gap-1 flex-wrap pt-0.5">
+                                    {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière'],['vertical-lg','Verticale G'],['vertical-md','Verticale M'],['cta-strip','Bandeau CTA'],['testimonial','Témoignage'],['team-member','Équipe'],['faq','Q&A']] as [InfoCard['size'],string][]).map(([s,lbl]) => (
+                                      <button key={s as string} type="button" onClick={() => updateBlogInfoCard(card._id, 'size', s as string)}
+                                        className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{lbl}</button>
+                                    ))}
+                                  </div>
+                                  <div className="flex items-center gap-3 flex-wrap pt-0.5">
+                                    <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={!!card.shadow} onChange={e => updateBlogInfoCard(card._id, 'shadow', e.target.checked)} className="w-3.5 h-3.5 accent-accent" /><span className="text-[11px] text-muted-foreground">Ombre</span></label>
+                                    <label className="flex items-center gap-1.5"><span className="text-[10px] text-muted-foreground shrink-0">Titre :</span>
+                                      <select value={card.titleSize || ''} onChange={e => updateBlogInfoCard(card._id, 'titleSize', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                                        {INFO_TITLE_SIZES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                                      </select>
+                                    </label>
+                                    <label className="flex items-center gap-1.5"><span className="text-[10px] text-muted-foreground shrink-0">Texte :</span>
+                                      <select value={card.textSize || ''} onChange={e => updateBlogInfoCard(card._id, 'textSize', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                                        {INFO_TEXT_SIZES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                                      </select>
+                                    </label>
+                                  </div>
+                                </div>
+                                <button type="button" onClick={() => removeBlogInfoCard(card._id)}
+                                  className="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none">
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                              )}
+                            </SortablePageWrapper>
+                          ))}
+                        </div>
+                      </SortableContext>
+                    </DndContext>
+                    {blogInfoCards.length > 0 && (
+                      <button type="button" onClick={() => saveBlogInfoCards(blogInfoCards)} disabled={savingBlogCards}
+                        className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                        {savingBlogCards ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                        Enregistrer les blocs
+                      </button>
+                    )}
+                  </div>
                   <PageBottomSectionsEditor dealerId={dealerId} pageKey="blog" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
@@ -8075,6 +8335,130 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                       </SortableContext>
                     </DndContext>
                   ) : null}
+                  {/* ── Blocs complémentaires (guide) ── */}
+                  <div className="border-t border-border/60 pt-4 space-y-3">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <p className="text-sm font-medium flex items-center gap-2">
+                        <LayoutDashboard className="w-4 h-4 text-muted-foreground" />Blocs complémentaires
+                      </p>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button type="button" onClick={addGuideInfoCard}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                          <Plus className="w-3.5 h-3.5" />Ajouter un bloc
+                        </button>
+                        <button type="button" onClick={addGuideFaq}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                          <HelpCircle className="w-3.5 h-3.5" />Q&amp;A
+                        </button>
+                        <button type="button" onClick={addGuideDivider}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                          <Minus className="w-3.5 h-3.5" />Séparateur
+                        </button>
+                      </div>
+                    </div>
+                    {guideInfoCards.length === 0 && (
+                      <p className="text-xs text-muted-foreground italic">Aucun bloc. Ils s'afficheront sous les guides publiés.</p>
+                    )}
+                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleGuideInfoCardDragEnd}>
+                      <SortableContext items={guideInfoCards.map(c => c._id)} strategy={verticalListSortingStrategy}>
+                        <div className="space-y-2">
+                          {guideInfoCards.map((card) => (
+                            <SortablePageWrapper key={card._id} id={card._id}>
+                              {card.size === 'divider' ? (
+                                <div className="flex items-center gap-2 py-1.5 px-1">
+                                  <div className="flex-1 h-px bg-border" />
+                                  <span className="text-[10px] text-muted-foreground shrink-0 select-none">Séparateur</span>
+                                  <div className="flex-1 h-px bg-border" />
+                                  <button type="button" onClick={() => removeGuideInfoCard(card._id)}
+                                    className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none shrink-0">
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              ) : (
+                              <div className="flex gap-2 items-start bg-card border border-border rounded-xl p-3">
+                                <div className="flex-1 min-w-0 space-y-1.5">
+                                  {card.size === 'faq' ? (
+                                    <div className="space-y-2">
+                                      <div className="rounded-lg bg-muted/40 border border-dashed border-border/60 p-2 space-y-1.5">
+                                        <div className="flex items-center gap-1.5">
+                                          <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
+                                          <span className="text-[10px] text-muted-foreground">Titre de section (optionnel)</span>
+                                        </div>
+                                        <Input value={(card as any).sectionTitle || ''} onChange={e => updateGuideInfoCard(card._id, 'sectionTitle', e.target.value)}
+                                          autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Ex. : Questions fréquentes" className="text-sm h-8" />
+                                        <Input value={(card as any).sectionSubtitle || ''} onChange={e => updateGuideInfoCard(card._id, 'sectionSubtitle', e.target.value)}
+                                          autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
+                                        <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                                          <select value={(card as any).sectionTitleFont || ''} onChange={e => updateGuideInfoCard(card._id, 'sectionTitleFont', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Police</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Déco</option></select>
+                                          <select value={(card as any).sectionTitleSize || ''} onChange={e => updateGuideInfoCard(card._id, 'sectionTitleSize', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Taille</option><option value="sm">S</option><option value="base">M</option><option value="lg">L</option><option value="xl">XL</option><option value="2xl">2XL</option><option value="3xl">3XL</option></select>
+                                          <button type="button" onClick={() => { const v=(card as any).sectionTitleBold; updateGuideInfoCard(card._id,'sectionTitleBold', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${(card as any).sectionTitleBold===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleBold===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>B</button>
+                                          <button type="button" onClick={() => { const v=(card as any).sectionTitleItalic; updateGuideInfoCard(card._id,'sectionTitleItalic', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${(card as any).sectionTitleItalic===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleItalic===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>I</button>
+                                          <button type="button" onClick={() => { const v=(card as any).sectionTitleCaps; updateGuideInfoCard(card._id,'sectionTitleCaps', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] tracking-widest transition-colors focus:outline-none ${(card as any).sectionTitleCaps===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleCaps===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>C</button>
+                                          <label className="flex items-center gap-1 cursor-pointer" title="Couleur du titre">
+                                            <span className="text-[10px] text-muted-foreground shrink-0">A</span>
+                                            <div className="relative w-5 h-5 rounded border border-border overflow-hidden"><div className="absolute inset-0" style={{ backgroundColor: (card as any).sectionTitleColor || '' }} /><input type="color" value={(card as any).sectionTitleColor || '#000000'} onChange={e => updateGuideInfoCard(card._id, 'sectionTitleColor', e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></div>
+                                            {(card as any).sectionTitleColor && (<button type="button" onClick={() => updateGuideInfoCard(card._id, 'sectionTitleColor', '')} className="text-[9px] text-muted-foreground/60 hover:text-destructive transition-colors focus:outline-none leading-tight">×</button>)}
+                                          </label>
+                                        </div>
+                                      </div>
+                                      <Input value={card.title} onChange={e => updateGuideInfoCard(card._id, 'title', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Question" className="text-sm h-8" />
+                                      <textarea value={card.text} onChange={e => updateGuideInfoCard(card._id, 'text', e.target.value)} autoCapitalize="sentences" spellCheck autoCorrect="on" placeholder="Réponse" rows={3} className="w-full text-sm rounded-md border border-input bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
+                                      <div className="flex items-center gap-3 flex-wrap pt-0.5">
+                                        <label className="flex items-center gap-1.5 cursor-pointer"><span className="text-[10px] text-muted-foreground shrink-0">Fond :</span><div className="relative w-6 h-6 rounded-md border border-border overflow-hidden"><div className="absolute inset-0" style={{ backgroundColor: card.bgColor || '#ffffff' }} /><input type="color" value={card.bgColor || '#ffffff'} onChange={e => updateGuideInfoCard(card._id, 'bgColor', e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></div></label>
+                                        <label className="flex items-center gap-1.5 cursor-pointer"><span className="text-[10px] text-muted-foreground shrink-0">Texte :</span><div className="relative w-6 h-6 rounded-md border border-border overflow-hidden"><div className="absolute inset-0" style={{ backgroundColor: card.faqTextColor || '#374151' }} /><input type="color" value={card.faqTextColor || '#374151'} onChange={e => updateGuideInfoCard(card._id, 'faqTextColor', e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></div></label>
+                                        <label className="flex items-center gap-1.5"><span className="text-[10px] text-muted-foreground shrink-0">Police :</span><select value={card.textFont || ''} onChange={e => { updateGuideInfoCard(card._id, 'textFont', e.target.value); updateGuideInfoCard(card._id, 'titleFont', e.target.value); }} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Défaut</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Déco</option></select></label>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <div className="space-y-1.5">
+                                      <Input value={card.title} onChange={e => updateGuideInfoCard(card._id, 'title', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Titre" className="text-sm h-8" />
+                                      <Input value={card.subtitle} onChange={e => updateGuideInfoCard(card._id, 'subtitle', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
+                                      <textarea value={card.text} onChange={e => updateGuideInfoCard(card._id, 'text', e.target.value)} autoCapitalize="sentences" spellCheck autoCorrect="on" placeholder="Description" rows={2} className="w-full text-sm rounded-md border border-input bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <input type="text" value={card.cta} onChange={e => updateGuideInfoCard(card._id, 'cta', e.target.value)} placeholder="Bouton (opt.)" className="h-7 px-2 rounded border border-border bg-background text-xs focus:outline-none focus:ring-1 focus:ring-ring flex-1 min-w-0" />
+                                        <input type="text" value={card.ctaUrl} onChange={e => updateGuideInfoCard(card._id, 'ctaUrl', e.target.value)} placeholder="URL" className="h-7 px-2 rounded border border-border bg-background text-xs focus:outline-none focus:ring-1 focus:ring-ring flex-1 min-w-0" />
+                                      </div>
+                                    </div>
+                                  )}
+                                  <div className="flex gap-1 flex-wrap pt-0.5">
+                                    {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière'],['vertical-lg','Verticale G'],['vertical-md','Verticale M'],['cta-strip','Bandeau CTA'],['testimonial','Témoignage'],['team-member','Équipe'],['faq','Q&A']] as [InfoCard['size'],string][]).map(([s,lbl]) => (
+                                      <button key={s as string} type="button" onClick={() => updateGuideInfoCard(card._id, 'size', s as string)}
+                                        className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{lbl}</button>
+                                    ))}
+                                  </div>
+                                  <div className="flex items-center gap-3 flex-wrap pt-0.5">
+                                    <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={!!card.shadow} onChange={e => updateGuideInfoCard(card._id, 'shadow', e.target.checked)} className="w-3.5 h-3.5 accent-accent" /><span className="text-[11px] text-muted-foreground">Ombre</span></label>
+                                    <label className="flex items-center gap-1.5"><span className="text-[10px] text-muted-foreground shrink-0">Titre :</span>
+                                      <select value={card.titleSize || ''} onChange={e => updateGuideInfoCard(card._id, 'titleSize', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                                        {INFO_TITLE_SIZES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                                      </select>
+                                    </label>
+                                    <label className="flex items-center gap-1.5"><span className="text-[10px] text-muted-foreground shrink-0">Texte :</span>
+                                      <select value={card.textSize || ''} onChange={e => updateGuideInfoCard(card._id, 'textSize', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                                        {INFO_TEXT_SIZES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                                      </select>
+                                    </label>
+                                  </div>
+                                </div>
+                                <button type="button" onClick={() => removeGuideInfoCard(card._id)}
+                                  className="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none">
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                              )}
+                            </SortablePageWrapper>
+                          ))}
+                        </div>
+                      </SortableContext>
+                    </DndContext>
+                    {guideInfoCards.length > 0 && (
+                      <button type="button" onClick={() => saveGuideInfoCards(guideInfoCards)} disabled={savingGuideCards}
+                        className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                        {savingGuideCards ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                        Enregistrer les blocs
+                      </button>
+                    )}
+                  </div>
                   <PageBottomSectionsEditor dealerId={dealerId} pageKey="guide" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
