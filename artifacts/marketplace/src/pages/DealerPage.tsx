@@ -4504,11 +4504,20 @@ export default function DealerPage() {
           type FtPost = { id: string; title: string; coverImage: string; intro?: string; body: string; sections?: FtSection[]; createdAt: string };
           const posts: FtPost[] = (() => { try { const r = (disp as any).blogPosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
           const openPost = posts.find(p => p.id === selectedPostId) ?? null;
+          const _szM: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+          const _bts = (disp as any).blogTitleStyle ?? {};
+          const _bss = (disp as any).blogSubtitleStyle ?? {};
           if (posts.length === 0) return (
-            <div className="py-20 text-center text-muted-foreground">
-              <FileText className="w-10 h-10 mx-auto mb-3 opacity-20" />
-              <p className="text-sm font-medium">Aucun article pour le moment.</p>
-              <p className="text-xs mt-1 opacity-60">Les articles de blog apparaîtront ici dès leur publication.</p>
+            <div className="space-y-6">
+              <div>
+                <h2 className={h2AlignCls} style={(() => ({ fontFamily: _bts.font || (disp as any).globalFontFamily || undefined, fontSize: _bts.size ? (_szM[_bts.size] ?? undefined) : undefined, fontWeight: _bts.bold != null ? (_bts.bold ? 700 : 400) : undefined, fontStyle: _bts.italic ? 'italic' : undefined, textTransform: _bts.caps ? 'uppercase' : undefined, color: _bts.color || ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined }))()}>{(disp as any).blogTitle || _tabSeo.h1 || 'Blog'}</h2>
+                {(disp as any).blogSubtitle && <p className={`text-sm mt-1 ${h2AlignCls}`} style={(() => ({ fontFamily: _bss.font || (disp as any).globalFontFamily || undefined, fontSize: _bss.size ? (_szM[_bss.size] ?? undefined) : undefined, fontWeight: _bss.bold != null ? (_bss.bold ? 700 : 400) : undefined, fontStyle: _bss.italic ? 'italic' : undefined, textTransform: _bss.caps ? 'uppercase' : undefined, color: _bss.color || ((disp as any).h3Color || (disp as any).globalTitleColor) || undefined }))()}>{(disp as any).blogSubtitle}</p>}
+              </div>
+              <div className="py-20 text-center text-muted-foreground">
+                <FileText className="w-10 h-10 mx-auto mb-3 opacity-20" />
+                <p className="text-sm font-medium">Aucun article pour le moment.</p>
+                <p className="text-xs mt-1 opacity-60">Les articles de blog apparaîtront ici dès leur publication.</p>
+              </div>
             </div>
           );
           // ── Card grid with inline reader ──
@@ -4517,10 +4526,6 @@ export default function DealerPage() {
           const totalBlogPages = Math.ceil(filteredPosts.length / BLOG_PAGE_SIZE);
           const safeBlogPage   = Math.min(blogPage, Math.max(0, totalBlogPages - 1));
           const pagePosts      = filteredPosts.slice(safeBlogPage * BLOG_PAGE_SIZE, (safeBlogPage + 1) * BLOG_PAGE_SIZE);
-          const _szM: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
-
-          const _bts = (disp as any).blogTitleStyle ?? {};
-          const _bss = (disp as any).blogSubtitleStyle ?? {};
           return (
             <div className="space-y-6">
             <div>
@@ -4660,11 +4665,20 @@ export default function DealerPage() {
           type FtPost = { id: string; title: string; coverImage: string; intro?: string; body: string; sections?: FtSection[]; createdAt: string };
           const posts: FtPost[] = (() => { try { const r = (disp as any).guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
           const openPost = posts.find(p => p.id === selectedPostId) ?? null;
+          const _szM2: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+          const _gts = (disp as any).guideTitleStyle ?? {};
+          const _gss = (disp as any).guideSubtitleStyle ?? {};
           if (posts.length === 0) return (
-            <div className="py-20 text-center text-muted-foreground">
-              <BookOpen className="w-10 h-10 mx-auto mb-3 opacity-20" />
-              <p className="text-sm font-medium">Aucun guide pour le moment.</p>
-              <p className="text-xs mt-1 opacity-60">Les guides et conseils apparaîtront ici dès leur publication.</p>
+            <div className="space-y-6">
+              <div>
+                <h2 className={h2AlignCls} style={(() => ({ fontFamily: _gts.font || (disp as any).globalFontFamily || undefined, fontSize: _gts.size ? (_szM2[_gts.size] ?? undefined) : undefined, fontWeight: _gts.bold != null ? (_gts.bold ? 700 : 400) : undefined, fontStyle: _gts.italic ? 'italic' : undefined, textTransform: _gts.caps ? 'uppercase' : undefined, color: _gts.color || ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined }))()}>{(disp as any).guideTitle || _tabSeo.h1 || 'Guide'}</h2>
+                {(disp as any).guideSubtitle && <p className={`text-sm mt-1 ${h2AlignCls}`} style={(() => ({ fontFamily: _gss.font || (disp as any).globalFontFamily || undefined, fontSize: _gss.size ? (_szM2[_gss.size] ?? undefined) : undefined, fontWeight: _gss.bold != null ? (_gss.bold ? 700 : 400) : undefined, fontStyle: _gss.italic ? 'italic' : undefined, textTransform: _gss.caps ? 'uppercase' : undefined, color: _gss.color || ((disp as any).h3Color || (disp as any).globalTitleColor) || undefined }))()}>{(disp as any).guideSubtitle}</p>}
+              </div>
+              <div className="py-20 text-center text-muted-foreground">
+                <BookOpen className="w-10 h-10 mx-auto mb-3 opacity-20" />
+                <p className="text-sm font-medium">Aucun guide pour le moment.</p>
+                <p className="text-xs mt-1 opacity-60">Les guides et conseils apparaîtront ici dès leur publication.</p>
+              </div>
             </div>
           );
           // ── Card grid with inline reader ──
@@ -4673,10 +4687,6 @@ export default function DealerPage() {
           const totalGuidePages  = Math.ceil(filteredPosts.length / GUIDE_PAGE_SIZE);
           const safeGuidePage    = Math.min(guidePage, Math.max(0, totalGuidePages - 1));
           const pagePosts        = filteredPosts.slice(safeGuidePage * GUIDE_PAGE_SIZE, (safeGuidePage + 1) * GUIDE_PAGE_SIZE);
-          const _szM2: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
-
-          const _gts = (disp as any).guideTitleStyle ?? {};
-          const _gss = (disp as any).guideSubtitleStyle ?? {};
           return (
             <div className="space-y-6">
             <div>
