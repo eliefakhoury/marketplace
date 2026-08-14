@@ -3312,6 +3312,9 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         // clear why-section heading overrides too
         whySectionBold: undefined,
         whySectionCaps: undefined,
+        whySectionItalic: undefined,
+        whySectionFont: '',
+        whySectionSize: '',
         descriptionSize:      '',
         descriptionTitleSize: '',
         descriptionBold: undefined, descriptionItalic: undefined,
@@ -5396,8 +5399,11 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const [whyParaStyle, setWhyParaStyle] = useState<WhyStyle>(
     (() => { const s = currentDispOpts.whyParaStyle ?? { bold: false, italic: false, size: '', font: '' }; return { ...s, size: s.size === 'sm' ? '' : s.size }; })()
   );
-  const [whySectionBold, setWhySectionBold] = useState<boolean>(currentDispOpts.whySectionBold ?? true);
-  const [whySectionCaps, setWhySectionCaps] = useState<boolean>(currentDispOpts.whySectionCaps ?? true);
+  const [whySectionBold, setWhySectionBold] = useState<boolean | undefined>(currentDispOpts.whySectionBold);
+  const [whySectionCaps, setWhySectionCaps] = useState<boolean | undefined>(currentDispOpts.whySectionCaps);
+  const [whySectionItalic, setWhySectionItalic] = useState<boolean | undefined>(currentDispOpts.whySectionItalic);
+  const [whySectionFont, setWhySectionFont] = useState<string>(currentDispOpts.whySectionFont ?? '');
+  const [whySectionSize, setWhySectionSize] = useState<string>(currentDispOpts.whySectionSize ?? '');
   const [savingWhy, setSavingWhy] = useState(false);
   const [openIconPicker, setOpenIconPicker] = useState<number | null>(null);
   const [uploadingIconId, setUploadingIconId] = useState<number | null>(null);
@@ -5433,6 +5439,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
         whyChooseUs: clean,
         whySectionBold,
         whySectionCaps,
+        whySectionItalic,
+        whySectionFont,
+        whySectionSize,
       });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
@@ -6033,10 +6042,30 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 shrink-0">
                         <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">H2</span>
-                         <button type="button" title="Gras" onClick={() => setWhySectionBold(v => !v)}
-                           className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${whySectionBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
-                         <button type="button" title="Majuscules" onClick={() => setWhySectionCaps(v => !v)}
-                           className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${whySectionCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                        <select value={whySectionFont} onChange={e => setWhySectionFont(e.target.value)}
+                          className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                          <option value="">Police</option>
+                          <option value="serif">Serif</option>
+                          <option value="monospace">Mono</option>
+                          <option value="cursive">Déco</option>
+                        </select>
+                        <select value={whySectionSize} onChange={e => setWhySectionSize(e.target.value)}
+                          className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                          <option value="">Taille</option>
+                          <option value="sm">S</option>
+                          <option value="base">M</option>
+                          <option value="lg">L</option>
+                          <option value="xl">XL</option>
+                          <option value="2xl">2XL</option>
+                          <option value="3xl">3XL</option>
+                        </select>
+                        {/* B/I/C tristate: undefined=auto(global), true=on, false=off */}
+                        <button type="button" title={whySectionBold === undefined ? 'Auto (global)' : ''} onClick={() => setWhySectionBold(v => v === undefined ? true : v === true ? false : undefined)}
+                          className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${whySectionBold===true?'bg-foreground text-background border-foreground':whySectionBold===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>B</button>
+                        <button type="button" title={whySectionItalic === undefined ? 'Auto (global)' : ''} onClick={() => setWhySectionItalic(v => v === undefined ? true : v === true ? false : undefined)}
+                          className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${whySectionItalic===true?'bg-foreground text-background border-foreground':whySectionItalic===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>I</button>
+                        <button type="button" title={whySectionCaps === undefined ? 'Auto (global)' : ''} onClick={() => setWhySectionCaps(v => v === undefined ? true : v === true ? false : undefined)}
+                          className={`h-6 px-1.5 rounded border text-[10px] tracking-widest transition-colors focus:outline-none ${whySectionCaps===true?'bg-foreground text-background border-foreground':whySectionCaps===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>C</button>
                         <p className="text-base font-semibold">Pourquoi nous choisir ?</p>
                       </div>
                       {/* Mode toggle */}

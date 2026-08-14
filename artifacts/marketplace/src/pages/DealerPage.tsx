@@ -4837,7 +4837,10 @@ export default function DealerPage() {
         const _whyus = (
           <div key="whyus" className="w-full bg-white dark:bg-card border-t border-border/40 py-12">
             <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
-              <h2 className={`text-lg mb-6 ${h2AlignCls} tracking-wide ${disp.whySectionBold != null ? (disp.whySectionBold !== false ? 'font-bold' : 'font-normal') : ''} ${disp.whySectionCaps ? 'uppercase' : ''}`}>
+              <h2 className={`mb-6 ${h2AlignCls} tracking-wide`} style={(() => {
+                const _wm: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+                return { fontFamily: (disp as any).whySectionFont || (disp as any).globalFontFamily || undefined, fontSize: (disp as any).whySectionSize ? (_wm[(disp as any).whySectionSize] ?? undefined) : undefined, fontWeight: (disp as any).whySectionBold != null ? ((disp as any).whySectionBold ? 700 : 400) : undefined, fontStyle: (disp as any).whySectionItalic ? 'italic' : undefined, textTransform: (disp as any).whySectionCaps ? 'uppercase' : undefined, color: ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined };
+              })()}>
                 Pourquoi nous choisir ?
               </h2>
               {whyDisplayMode === 'paragraph' ? (
