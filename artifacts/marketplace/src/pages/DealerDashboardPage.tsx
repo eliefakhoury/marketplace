@@ -6264,10 +6264,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                           className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
                           <HelpCircle className="w-3.5 h-3.5" />Q&amp;A
                         </button>
-                        <button type="button" onClick={addHomeDivider}
-                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
-                          <Minus className="w-3.5 h-3.5" />Séparateur
-                        </button>
                       </div>
                     </div>
                     {homeInfoCards.length === 0 && (
