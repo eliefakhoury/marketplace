@@ -5124,54 +5124,64 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   );
   const nextHomeInfoId = React.useRef(homeInfoCards.length);
   const [savingHomeCards, setSavingHomeCards] = React.useState(false);
+  // Shared save helper — broadcasts so open storefront tabs update live, and
+  // invalidates the storefront's own query key (not just /dealers/my).
+  const _persistHomeInfoCards = (cards: InfoCard[]) => {
+    const clean = cards.map(({ _id, ...rest }) => rest);
+    const newOpts = JSON.stringify({ ...getLatestDispOpts(), homeInfoCards: clean });
+    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+    customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) })
+      .then(() => {
+        qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+        qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      })
+      .catch(() => toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' }));
+  };
+
   const handleHomeInfoCardDragEnd = (event: any) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-    setHomeInfoCards(prev => {
-      const oldIdx = prev.findIndex(c => c._id === (active.id as number));
-      const newIdx = prev.findIndex(c => c._id === (over.id as number));
-      if (oldIdx < 0 || newIdx < 0) return prev;
-      const reordered = arrayMove(prev, oldIdx, newIdx);
+    // Compute new order from the current snapshot (safe — drag events are never
+    // called during render, so reading homeInfoCards directly is fine).
+    const oldIdx = homeInfoCards.findIndex(c => c._id === (active.id as number));
+    const newIdx = homeInfoCards.findIndex(c => c._id === (over.id as number));
+    if (oldIdx < 0 || newIdx < 0) return;
+    const reordered = arrayMove(homeInfoCards, oldIdx, newIdx);
 
-      // Re-enforce Q&A grouping: if FAQ cards are no longer contiguous after the
-      // drag, re-cluster them at the position of the first FAQ in the reordered array.
-      const faqCards = reordered.filter(c => c.size === 'faq');
-      let result: typeof reordered = reordered;
-      if (faqCards.length > 1) {
-        const faqIndices = reordered.reduce((acc: number[], c, i) =>
-          c.size === 'faq' ? [...acc, i] : acc, []);
-        const contiguous = faqIndices.every((idx, i) =>
-          i === 0 || idx === faqIndices[i - 1] + 1);
-        if (!contiguous) {
-          result = [];
-          let faqsPlaced = false;
-          for (const card of reordered) {
-            if (card.size === 'faq') {
-              if (!faqsPlaced) { faqCards.forEach(f => result.push(f)); faqsPlaced = true; }
-            } else {
-              result.push(card);
-            }
+    // Re-enforce Q&A grouping: if FAQ cards are no longer contiguous after the
+    // drag, re-cluster them at the position of the first FAQ in the reordered array.
+    const faqCards = reordered.filter(c => c.size === 'faq');
+    let result: typeof reordered = reordered;
+    if (faqCards.length > 1) {
+      const faqIndices = reordered.reduce((acc: number[], c, i) =>
+        c.size === 'faq' ? [...acc, i] : acc, []);
+      const contiguous = faqIndices.every((idx, i) =>
+        i === 0 || idx === faqIndices[i - 1] + 1);
+      if (!contiguous) {
+        result = [];
+        let faqsPlaced = false;
+        for (const card of reordered) {
+          if (card.size === 'faq') {
+            if (!faqsPlaced) { faqCards.forEach(f => result.push(f)); faqsPlaced = true; }
+          } else {
+            result.push(card);
           }
         }
       }
+    }
 
-      // Auto-save the new order immediately so the storefront reflects it without
-      // requiring a manual "Enregistrer" click.
-      const clean = result.map(({ _id, ...rest }) => rest);
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), homeInfoCards: clean });
-      customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) })
-        .then(() => qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }))
-        .catch(() => toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' }));
-
-      return result;
-    });
+    setHomeInfoCards(result);
+    _persistHomeInfoCards(result);
   };
+
   const saveHomeInfoCards = async (cards: InfoCard[]) => {
     setSavingHomeCards(true);
     try {
       const clean = cards.map(({ _id, ...rest }) => rest);
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), homeInfoCards: clean });
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: 'Fiches enregistrées ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
