@@ -3637,15 +3637,23 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
     setBtnHover(p.buttonHover     ?? 'lighten');
   }, [displayOptions]);
 
+  // Broadcast live preview whenever any value changes so the storefront tab updates in real-time
+  const broadcastPreview = (patch: Record<string, string>) => {
+    const current = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+    const preview = JSON.stringify({ ...current, buttonColor: btnColor, buttonTextColor: btnText, buttonShape: btnShape, buttonSize: btnSize, buttonHover: btnHover, ...patch });
+    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: preview }); } catch {}
+  };
+
   const handleSave = async () => {
     setSaving(true);
     try {
       const current = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+      const newOpts = JSON.stringify({ ...current, buttonColor: btnColor, buttonTextColor: btnText, buttonShape: btnShape, buttonSize: btnSize, buttonHover: btnHover });
+      // Broadcast BEFORE the network round-trip so the storefront tab updates immediately
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       await customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          displayOptions: JSON.stringify({ ...current, buttonColor: btnColor, buttonTextColor: btnText, buttonShape: btnShape, buttonSize: btnSize, buttonHover: btnHover }),
-        }),
+        body: JSON.stringify({ displayOptions: newOpts }),
       });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
