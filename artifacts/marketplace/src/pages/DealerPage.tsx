@@ -4504,7 +4504,7 @@ export default function DealerPage() {
           type FtPost = { id: string; title: string; coverImage: string; intro?: string; body: string; sections?: FtSection[]; createdAt: string };
           const posts: FtPost[] = (() => { try { const r = (disp as any).blogPosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
           const openPost = posts.find(p => p.id === selectedPostId) ?? null;
-          const _szM: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+          const _szM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
           const _bts = (disp as any).blogTitleStyle ?? {};
           const _bss = (disp as any).blogSubtitleStyle ?? {};
           if (posts.length === 0) return (
@@ -4665,7 +4665,7 @@ export default function DealerPage() {
           type FtPost = { id: string; title: string; coverImage: string; intro?: string; body: string; sections?: FtSection[]; createdAt: string };
           const posts: FtPost[] = (() => { try { const r = (disp as any).guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
           const openPost = posts.find(p => p.id === selectedPostId) ?? null;
-          const _szM2: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+          const _szM2: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
           const _gts = (disp as any).guideTitleStyle ?? {};
           const _gss = (disp as any).guideSubtitleStyle ?? {};
           if (posts.length === 0) return (
