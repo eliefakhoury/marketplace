@@ -5037,7 +5037,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial' | 'team-member'; bgColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean };
+  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial' | 'team-member' | 'faq'; bgColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean };
   const INFO_FONT_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
@@ -5143,6 +5143,11 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const addTeamMember = () => {
     const id = nextInfoId.current++;
     setInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'team-member' as const, bgColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: false, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
+    setLastAddedInfoId(id);
+  };
+  const addFaq = () => {
+    const id = nextInfoId.current++;
+    setInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as const, bgColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: false, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
     setLastAddedInfoId(id);
   };
   const updateInfoCard = (id: number, field: keyof Omit<InfoCard, '_id'>, value: string | boolean) =>
@@ -6248,6 +6253,10 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                           className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
                           <Users className="w-3.5 h-3.5" />Membre d'équipe
                         </button>
+                        <button type="button" onClick={addFaq}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                          <ChevronDown className="w-3.5 h-3.5" />Q&amp;A
+                        </button>
                       </div>
                     </div>
                     {infoCards.length === 0 && (
@@ -6318,7 +6327,15 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                             </div>
                           )}
                           <div className="flex-1 min-w-0 space-y-1.5">
-                            {card.size === 'team-member' ? (
+                            {card.size === 'faq' ? (
+                              <div className="space-y-1.5">
+                                <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
+                                  autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Question" className="text-sm h-8" />
+                                <textarea value={card.text} onChange={e => updateInfoCard(card._id, 'text', e.target.value)}
+                                  autoCapitalize="sentences" spellCheck autoCorrect="on" placeholder="Réponse" rows={3}
+                                  className="w-full text-sm rounded-md border border-input bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
+                              </div>
+                            ) : card.size === 'team-member' ? (
                               <div className="space-y-1.5">
                                 <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
                                   autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Nom (ex : Marie Koné)" className="text-sm h-8" />
@@ -6563,7 +6580,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                             <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center">
                               {/* Compacte / Grande / Bannière */}
                               <div className="flex gap-1">
-                                {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière'],['vertical-lg','Verticale G'],['vertical-md','Verticale M'],['cta-strip','Bandeau CTA'],['testimonial','Témoignage'],['team-member','Équipe']] as const).map(([s, label]) => (
+                                {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière'],['vertical-lg','Verticale G'],['vertical-md','Verticale M'],['cta-strip','Bandeau CTA'],['testimonial','Témoignage'],['team-member','Équipe'],['faq','Q&A']] as const).map(([s, label]) => (
                                   <button key={s} type="button"
                                     onClick={() => updateInfoCard(card._id, 'size', s)}
                                     className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>

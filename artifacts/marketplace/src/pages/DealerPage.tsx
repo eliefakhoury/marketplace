@@ -13,7 +13,7 @@ import {
   FileText, Car, Info, Clock, ChevronLeft, ChevronRight, Star, Send, Loader2, ExternalLink,
   ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap, CalendarCheck, CalendarDays, Play, BookOpen,
   LayoutGrid, SlidersHorizontal, X, MessageCircle, Eye, Link2, Check, Building2, Share2, List, Download, QrCode, Settings, Bell, BellOff,
-  PhoneCall,
+  PhoneCall, ChevronDown,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
@@ -145,7 +145,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
     const hasCards = !!(parsed.infoCards && parsed.infoCards.length > 0);
 
     // Build card groups for info cards rendering
-    const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'team-grid'; cards: any[] } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
+    const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'team-grid'; cards: any[] } | { kind: 'faq-group'; cards: any[] } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
     if (hasCards) {
       let ci = 0; const allCards: any[] = parsed.infoCards;
       while (ci < allCards.length) {
@@ -159,6 +159,10 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
           const grp: any[] = [];
           while (ci < allCards.length && allCards[ci].size === 'team-member') { grp.push(allCards[ci]); ci++; }
           cardGroups.push({ kind: 'team-grid', cards: grp });
+        } else if (allCards[ci].size === 'faq') {
+          const grp: any[] = [];
+          while (ci < allCards.length && allCards[ci].size === 'faq') { grp.push(allCards[ci]); ci++; }
+          cardGroups.push({ kind: 'faq-group', cards: grp });
         } else { cardGroups.push({ kind: 'single', card: allCards[ci] }); ci++; }
       }
     }
@@ -220,6 +224,21 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                     </div>
                   );
                 })}
+              </div>
+            );
+          }
+          if (grp.kind === 'faq-group') {
+            return (
+              <div key={gi} className={`border border-border overflow-hidden divide-y divide-border${(grp.cards as any[]).some((c: any) => c.shadow) ? ' shadow-md' : ''}`} style={_cardRadStyle}>
+                {(grp.cards as any[]).map((c: any, i: number) => (
+                  <details key={i} className="group">
+                    <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none hover:bg-muted/40 transition-colors">
+                      <span className={`text-sm font-semibold leading-snug ${c.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: c.titleFont || undefined }}>{c.title || 'Question'}</span>
+                      <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0 transition-transform group-open:rotate-180" />
+                    </summary>
+                    {c.text && <div className="px-5 pb-4 pt-1 text-sm text-muted-foreground leading-relaxed border-t border-border/50">{c.text}</div>}
+                  </details>
+                ))}
               </div>
             );
           }
@@ -3002,7 +3021,7 @@ export default function DealerPage() {
               const hasCards = !!(disp.infoCards && (disp.infoCards as any[]).length > 0);
 
               // Build card groups: consecutive sm/team-member → grid, lg/banner → individual, divider → separator
-              const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'team-grid'; cards: any[] } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
+              const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'team-grid'; cards: any[] } | { kind: 'faq-group'; cards: any[] } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
               if (hasCards) {
                 let ci = 0;
                 const allCards: any[] = disp.infoCards as any[];
@@ -3017,6 +3036,10 @@ export default function DealerPage() {
                     const grp: any[] = [];
                     while (ci < allCards.length && allCards[ci].size === 'team-member') { grp.push(allCards[ci]); ci++; }
                     cardGroups.push({ kind: 'team-grid', cards: grp });
+                  } else if (allCards[ci].size === 'faq') {
+                    const grp: any[] = [];
+                    while (ci < allCards.length && allCards[ci].size === 'faq') { grp.push(allCards[ci]); ci++; }
+                    cardGroups.push({ kind: 'faq-group', cards: grp });
                   } else {
                     cardGroups.push({ kind: 'single', card: allCards[ci] }); ci++;
                   }
@@ -3097,6 +3120,21 @@ export default function DealerPage() {
                           </div>
                         );
                       })}
+                    </div>
+                  );
+                }
+                if (grp.kind === 'faq-group') {
+                  return (
+                    <div key={gi} className={`border border-border overflow-hidden divide-y divide-border${(grp.cards as any[]).some((c: any) => c.shadow) ? ' shadow-md' : ''}`} style={_cardRadStyle}>
+                      {(grp.cards as any[]).map((c: any, i: number) => (
+                        <details key={i} className="group">
+                          <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none hover:bg-muted/40 transition-colors">
+                            <span className={`text-sm font-semibold leading-snug ${c.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: c.titleFont || undefined }}>{c.title || 'Question'}</span>
+                            <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0 transition-transform group-open:rotate-180" />
+                          </summary>
+                          {c.text && <div className="px-5 pb-4 pt-1 text-sm text-muted-foreground leading-relaxed border-t border-border/50">{c.text}</div>}
+                        </details>
+                      ))}
                     </div>
                   );
                 }
