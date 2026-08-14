@@ -2208,72 +2208,7 @@ export default function DealerPage() {
         {/* ── Identity + tagline + stars + address — all overlaid on the hero bottom ── */}
         <div className="absolute inset-x-0 bottom-0 z-20"
           style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.3) 60%, transparent 100%)' }}>
-          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 pb-5 pt-16 flex items-end gap-4">
-            {/* Tagline + address */}
-            <div className="min-w-0 flex-1 flex flex-col gap-1 pb-0.5">
-              {(d as any).tagline && (disp as any).showTagline !== false && (() => {
-                const ts = (disp.taglineStyle ?? {}) as Record<string, unknown>;
-                const st: React.CSSProperties = {
-                  color:         (ts.color as string) || 'rgba(255,255,255,0.85)',
-                  fontWeight:    ts.bold   ? 700 : undefined,
-                  fontStyle:     ts.italic ? 'italic' : undefined,
-                  textTransform: ts.caps   ? 'uppercase' as const : undefined,
-                  fontFamily:    ts.font   as string || undefined,
-                  fontSize:      ts.size   ? `${ts.size}px` : undefined,
-                };
-                return <p className="text-sm drop-shadow" style={st}>{(d as any).tagline}</p>;
-              })()}
-              {(disp as any).dealerType && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/20 backdrop-blur-sm text-white/90 self-start">
-                  <ShieldCheck className="w-3 h-3 flex-shrink-0" />
-                  {(disp as any).dealerType}
-                </span>
-              )}
-              <div className="flex items-center gap-3 flex-wrap mt-0.5">
-                {(d.address || d.city) && (
-                  <p className="flex items-center gap-1 text-xs text-white/80 drop-shadow">
-                    <MapPin className="w-3 h-3 flex-shrink-0" />
-                    {[d.address, d.city].filter(Boolean).join(', ')}
-                  </p>
-                )}
-                {liveCount > 0 && (
-                  <span className="text-xs text-white/80 drop-shadow">
-                    {liveCount} annonce{liveCount !== 1 ? 's' : ''} en stock
-                  </span>
-                )}
-                {minStockPrice > 0 && (
-                  <span className="text-xs text-white/70 drop-shadow">
-                    À partir de {minStockPrice.toLocaleString('fr-FR')} FCFA
-                  </span>
-                )}
-                {(d as any).status === 'approved' && (
-                  <span className="flex items-center gap-1 text-xs bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 rounded-full px-2.5 py-0.5 backdrop-blur-sm">
-                    <ShieldCheck className="w-3 h-3 flex-shrink-0" />Concessionnaire vérifié
-                  </span>
-                )}
-                {(d as any).certificationLevel === 'verified' && (
-                  <span className="flex items-center gap-1 text-xs bg-blue-500/25 border border-blue-400/50 text-blue-200 rounded-full px-2.5 py-0.5 backdrop-blur-sm font-medium">
-                    <ShieldCheck className="w-3 h-3 flex-shrink-0" />Vérifié
-                  </span>
-                )}
-                {(d as any).certificationLevel === 'premium' && (
-                  <span className="flex items-center gap-1 text-xs bg-amber-500/25 border border-amber-400/50 text-amber-200 rounded-full px-2.5 py-0.5 backdrop-blur-sm font-medium">
-                    <Award className="w-3 h-3 flex-shrink-0" />Premium
-                  </span>
-                )}
-                {(d as any).certificationLevel === 'elite' && (
-                  <span className="flex items-center gap-1 text-xs bg-purple-500/25 border border-purple-400/50 text-purple-200 rounded-full px-2.5 py-0.5 backdrop-blur-sm font-medium">
-                    <Award className="w-3 h-3 flex-shrink-0" />Élite
-                  </span>
-                )}
-                {(d as any).createdAt && (
-                  <span className="text-xs text-white/60 drop-shadow">
-                    Membre depuis {new Date((d as any).createdAt).getFullYear()}
-                  </span>
-                )}
-              </div>
-            </div>
-
+          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 pb-5 pt-5 flex items-end justify-end gap-4">
             {/* CTA */}
             {isOwnDealer && (
               <button
