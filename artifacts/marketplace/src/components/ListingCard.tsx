@@ -332,7 +332,7 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
       </div>
 
       <div className="p-4 flex flex-col flex-grow">
-        <h3 className="font-bold text-foreground text-lg leading-tight line-clamp-2 mb-2">
+        <h3 className="listing-card-title font-bold text-foreground text-lg leading-tight line-clamp-2 mb-2">
           {listing.title}
         </h3>
 

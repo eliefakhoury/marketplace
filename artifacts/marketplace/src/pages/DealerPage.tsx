@@ -2848,6 +2848,16 @@ export default function DealerPage() {
               ${h3tt ? `text-transform:${h3tt};` : ''}
               ${disp.h3Align ? `text-align:${disp.h3Align};` : ''}
             }
+            /* Card titles (listing / blog / guide cards) follow the GLOBAL H2 settings.
+               Specificity 0,2,1 — beats the generic h3 rule above and Tailwind classes. */
+            [data-dealer-content] h3.listing-card-title,
+            [data-dealer-content] h3.post-card-title {
+              ${h2c ? `color:${h2c};` : ''}
+              ${h2s && tsMap[h2s] ? `font-size:${tsMap[h2s]};` : ''}
+              ${h2fw ? `font-weight:${h2fw};` : ''}
+              ${h2fi ? `font-style:${h2fi};` : ''}
+              ${h2tt ? `text-transform:${h2tt};` : ''}
+            }
             [data-dealer-content] h4 {
               ${h4c ? `color:${h4c};` : ''}
               ${h4s && tsMap[h4s] ? `font-size:${tsMap[h4s]};` : ''}

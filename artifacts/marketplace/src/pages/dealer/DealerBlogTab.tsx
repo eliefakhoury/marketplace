@@ -198,7 +198,7 @@ export function DealerBlogTab({
                     </div>
                   )}
                   <div className="p-5 flex flex-col flex-1">
-                    <h3 className="font-semibold text-foreground leading-snug mb-2">{post.title}</h3>
+                    <h3 className="post-card-title font-semibold text-foreground leading-snug mb-2">{post.title}</h3>
                     {post.intro && <p className="text-sm font-medium text-foreground/70 leading-relaxed mb-2 line-clamp-2">{stripLinks(post.intro)}</p>}
                     {post.body  && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 flex-1 whitespace-pre-wrap">{stripLinks(post.body)}</p>}
                     {(post.sections ?? []).length > 0 && (
