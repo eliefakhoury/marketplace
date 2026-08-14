@@ -2123,22 +2123,13 @@ export default function DealerPage() {
                         : _hasGuide ? _guideLbl
                         : `${_blogLbl} & ${_guideLbl}`;
     const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
-    const _tsMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
     const _txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
-    const labelStyle: React.CSSProperties = {
-      fontFamily:    (disp.globalFontFamily as string | undefined) ?? undefined,
-      fontSize:      _tsMap[(disp.h2Size || disp.globalTitleSize) as string] ?? undefined,
-      fontWeight:    (disp as any).h2Bold !== false ? 700 : 400,
-      fontStyle:     (disp as any).h2Italic ? 'italic' : undefined,
-      textTransform: (disp as any).h2Caps  ? 'uppercase' : undefined,
-      color:         ((disp.h2Color || disp.globalTitleColor) as string | undefined) ?? undefined,
-    };
     const titleStyle: React.CSSProperties = { fontSize: _txMap[disp.globalTextSize as string] ?? undefined };
     const introStyle: React.CSSProperties = { fontSize: _txMap[disp.globalTextSize as string] ? `calc(${_txMap[disp.globalTextSize as string]} - 0.0625rem)` : undefined, color: (disp.globalTextColor as string | undefined) ?? undefined };
     return (
       <div key={sectionKey} className={_bottomSectionProps('contenus').cls.replace('py-12', 'py-10')} style={_bottomSectionProps('contenus').style}>
         <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
-          <h2 className={`mb-5 ${h2AlignCls}`} style={labelStyle}>{_sectionLabel}</h2>
+          <h2 className={`mb-5 ${h2BoldCls} ${h2CapsCls} ${h2AlignCls}`} style={h2InlineStyle}>{_sectionLabel}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
             {pageContenus.map((post: any) => {
               const isBlog = post._kind === 'blog';
@@ -5175,17 +5166,7 @@ export default function DealerPage() {
                             : `${_blogLbl} & ${_guideLbl}`;
         const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
 
-        // Mirror the size maps from the global typography <style> block
-        const _tsMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
         const _txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
-        const labelStyle: React.CSSProperties = {
-      fontFamily:    (disp.globalFontFamily as string | undefined) ?? undefined,
-      fontSize:      _tsMap[(disp.h2Size || disp.globalTitleSize) as string] ?? undefined,
-      fontWeight:    (disp as any).h2Bold !== false ? 700 : 400,
-      fontStyle:     (disp as any).h2Italic ? 'italic' : undefined,
-      textTransform: (disp as any).h2Caps  ? 'uppercase' : undefined,
-      color:         ((disp.h2Color || disp.globalTitleColor) as string | undefined) ?? undefined,
-        };
         const titleStyle: React.CSSProperties = {
           fontSize: _txMap[disp.globalTextSize as string] ?? undefined,
         };
@@ -5199,8 +5180,8 @@ export default function DealerPage() {
         return (
           <div className={_bottomSectionProps('contenus').cls.replace('py-12', 'py-10')} style={_bottomSectionProps('contenus').style}>
             <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
-              {/* Section header */}
-              <h2 className={`mb-5 ${h2AlignCls}`} style={labelStyle}>{_sectionLabel}</h2>
+              {/* Section header — uses the same h2InlineStyle / h2BoldCls / h2CapsCls as every other section */}
+              <h2 className={`mb-5 ${h2BoldCls} ${h2CapsCls} ${h2AlignCls}`} style={h2InlineStyle}>{_sectionLabel}</h2>
 
               {/* 3-column grid */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
