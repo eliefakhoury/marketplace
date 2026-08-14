@@ -6199,16 +6199,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                           <option value="monospace">Mono</option>
                           <option value="cursive">Déco</option>
                         </select>
-                        <select value={whySectionSize} onChange={e => setWhySectionSize(e.target.value)}
-                          className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
-                          <option value="">Taille</option>
-                          <option value="sm">S</option>
-                          <option value="base">M</option>
-                          <option value="lg">L</option>
-                          <option value="xl">XL</option>
-                          <option value="2xl">2XL</option>
-                          <option value="3xl">3XL</option>
-                        </select>
+                        {INFO_TITLE_SIZES.map(opt => (<button key={opt.value} type="button" onClick={() => setWhySectionSize(opt.value)} className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(whySectionSize || '') === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{opt.label}</button>))}
                         {/* B/I/C tristate: undefined=auto(global), true=on, false=off */}
                         <button type="button" title={whySectionBold === undefined ? 'Auto (global)' : ''} onClick={() => setWhySectionBold(v => v === undefined ? true : v === true ? false : undefined)}
                           className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${whySectionBold===true?'bg-foreground text-background border-foreground':whySectionBold===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>B</button>
