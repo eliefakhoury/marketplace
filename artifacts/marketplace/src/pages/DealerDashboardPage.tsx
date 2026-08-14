@@ -7598,7 +7598,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'stats' | 'annonces' | 'rendez-vous' | 'leads' | 'domaine' | 'seo' | 'avis' | 'admin';
+type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'avis' | 'admin';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean; leadsBadge?: boolean }[] = [
   { id: 'profil',    label: 'Profil',             icon: User },
@@ -7606,10 +7606,6 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
   { id: 'logo',      label: 'Logo et thème',      icon: Palette },
   { id: 'pages',     label: 'Pages',              icon: LayoutDashboard },
   { id: 'content',   label: 'Contenu',            icon: Newspaper },
-  { id: 'stats',     label: 'Statistiques',       icon: BarChart2 },
-  { id: 'annonces',  label: 'Annonces',           icon: Car },
-  { id: 'rendez-vous', label: 'Rendez-vous',      icon: CalendarCheck, badge: true },
-  { id: 'leads',     label: 'Leads',              icon: MessageCircle, leadsBadge: true },
   { id: 'domaine',   label: 'Domaine',            icon: Globe },
   { id: 'seo',       label: 'SEO',               icon: Search },
   { id: 'admin',     label: 'Administration',     icon: ShieldCheck, adminOnly: true },
@@ -7939,7 +7935,7 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
 }
 
 // ── Tab: Rendez-vous (dealer admin) ──────────────────────────────────────────
-function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { dealerId: number; sellerId?: number; onPendingCount?: (n: number) => void }) {
+export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { dealerId: number; sellerId?: number; onPendingCount?: (n: number) => void }) {
   const { toast } = useToast();
   const [bookings, setBookings] = React.useState<any[]>([]);
   const [loading, setLoading]   = React.useState(true);
@@ -8691,10 +8687,6 @@ const STAFF_SECTIONS: { id: Section; label: string }[] = [
   { id: 'logo',        label: 'Logo et thème' },
   { id: 'pages',       label: 'Pages' },
   { id: 'content',     label: 'Contenu' },
-  { id: 'stats',       label: 'Statistiques' },
-  { id: 'annonces',    label: 'Annonces' },
-  { id: 'rendez-vous', label: 'Rendez-vous' },
-  { id: 'leads',       label: 'Leads' },
   { id: 'domaine',     label: 'Domaine' },
   { id: 'seo',         label: 'SEO' },
 ];
@@ -8965,7 +8957,7 @@ function StaffManager({ dealerId }: { dealerId: number }) {
 }
 
 // ── Dealer listings manager ────────────────────────────────────────────────────
-function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl, allExportListings }: {
+export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl, allExportListings }: {
   dealerId: number; onSell: () => void; onMarketplace: () => void; storefrontUrl: string; allExportListings?: any[];
 }) {
   const { toast } = useToast();
@@ -9779,7 +9771,7 @@ const CALLBACK_STATUS_CLASSES: Record<string, string> = {
   lost:      'bg-red-100 text-red-600',
 };
 
-function DealerCallbackLeads({ dealerId }: { dealerId: number }) {
+export function DealerCallbackLeads({ dealerId }: { dealerId: number }) {
   const qcCB = useQueryClient();
 
   const { data: callbackLeads, isLoading } = useQuery<any[]>({
@@ -9860,7 +9852,7 @@ function DealerCallbackLeads({ dealerId }: { dealerId: number }) {
 
 // ── Dealer Leads (buyer inquiries) ────────────────────────────────────────────
 
-function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: number; onUnreadCountChange?: (count: number) => void }) {
+export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: number; onUnreadCountChange?: (count: number) => void }) {
   const [, setLocation] = useLocation();
   const [filter, setFilter] = React.useState<'all' | 'unread' | 'replied'>('all');
 
@@ -10009,7 +10001,7 @@ export default function DealerDashboardPage() {
   const initialPage    = urlParams.get('page') ?? undefined;
 
   const [section, setSection] = useState<Section>(() =>
-    (['vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','admin'] as Section[]).includes(initialSection as Section)
+    (['vitrine','logo','pages','content','profil','domaine','seo','avis','admin'] as Section[]).includes(initialSection as Section)
       ? initialSection
       : 'vitrine'
   );
@@ -10075,8 +10067,6 @@ export default function DealerDashboardPage() {
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
 
-  const [pendingBookingsCount, setPendingBookingsCount] = React.useState(0);
-  const [unreadLeadsCount, setUnreadLeadsCount] = React.useState(0);
 
   if (isLoading) {
     return (
@@ -10163,16 +10153,6 @@ export default function DealerDashboardPage() {
               >
                 <Icon className="w-4 h-4 flex-shrink-0" />
                 <span className="flex-1">{label}</span>
-                {badge && pendingBookingsCount > 0 && (
-                  <span className="ml-auto flex-shrink-0 w-4 h-4 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
-                    {pendingBookingsCount > 9 ? '9+' : pendingBookingsCount}
-                  </span>
-                )}
-                {leadsBadge && unreadLeadsCount > 0 && (
-                  <span className="ml-auto flex-shrink-0 w-4 h-4 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
-                    {unreadLeadsCount > 9 ? '9+' : unreadLeadsCount}
-                  </span>
-                )}
               </button>
             ))}
           </nav>
@@ -10200,7 +10180,7 @@ export default function DealerDashboardPage() {
 
         {/* ── Mobile tab bar ── */}
         <div className="md:hidden flex overflow-x-auto bg-[#040e24] border-b border-white/10 flex-shrink-0 w-full">
-          {visibleNav.map(({ id, label, icon: Icon, badge, leadsBadge }) => (
+          {visibleNav.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               onClick={() => setSection(id)}
@@ -10210,19 +10190,7 @@ export default function DealerDashboardPage() {
                   : 'text-white/45 border-transparent hover:text-white/70'
               }`}
             >
-              <div className="relative">
-                <Icon className="w-4 h-4" />
-                {badge && pendingBookingsCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-500 text-[8px] text-white font-bold flex items-center justify-center">
-                    {pendingBookingsCount > 9 ? '9' : pendingBookingsCount}
-                  </span>
-                )}
-                {leadsBadge && unreadLeadsCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-500 text-[8px] text-white font-bold flex items-center justify-center">
-                    {unreadLeadsCount > 9 ? '9' : unreadLeadsCount}
-                  </span>
-                )}
-              </div>
+              <Icon className="w-4 h-4" />
               {label}
             </button>
           ))}
@@ -11782,7 +11750,7 @@ export default function DealerDashboardPage() {
           )}
 
           {/* ── STATS ── */}
-          {section === 'stats' && (() => {
+          {false && (() => {
             const allListings: any[] = (allListingsForStats as any)?.items ?? [];
             const topByViews = [...allListings].sort((a, b) => (b.views ?? 0) - (a.views ?? 0)).slice(0, 8);
             const maxViews = Math.max(1, ...topByViews.map(l => l.views ?? 0));
@@ -12007,14 +11975,6 @@ export default function DealerDashboardPage() {
           })()}
 
           {/* ── ANNONCES ── */}
-          {section === 'annonces' && dealerId && (
-            <DealerListingsManager dealerId={dealerId} onSell={() => setLocation('/sell')} onMarketplace={() => setLocation('/dealer/marketplace')} storefrontUrl={`/dealers/${dealerId}/storefront`} allExportListings={(allListingsForStats as any)?.items} />
-          )}
-
-          {/* ── RENDEZ-VOUS ── */}
-          {section === 'rendez-vous' && (
-            <DealerRendezVous dealerId={dealerId!} sellerId={(dealer as any)?.userId} onPendingCount={setPendingBookingsCount} />
-          )}
 
           {/* ── DOMAINE PERSONNALISÉ ── */}
           {section === 'domaine' && hasDealer && (
@@ -12107,23 +12067,6 @@ export default function DealerDashboardPage() {
           })()}
 
 
-          {/* ── LEADS ── */}
-          {section === 'leads' && hasDealer && dealerId && (
-            <div className="space-y-8">
-              <DealerLeads dealerId={dealerId} onUnreadCountChange={setUnreadLeadsCount} />
-
-              {/* Callback leads sub-section */}
-              <div className="space-y-4">
-                <div>
-                  <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-                    <Phone className="w-4 h-4 text-accent" />Demandes de rappel
-                  </h2>
-                  <p className="text-sm text-muted-foreground">Visiteurs ayant demandé à être rappelés depuis votre page vitrine.</p>
-                </div>
-                <DealerCallbackLeads dealerId={dealerId} />
-              </div>
-            </div>
-          )}
 
           {/* ── AVIS CLIENTS ── */}
           {section === 'admin' && isAdmin && (
