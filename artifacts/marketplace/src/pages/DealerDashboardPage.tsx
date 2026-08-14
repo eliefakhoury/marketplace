@@ -25,7 +25,7 @@ import {
   AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe, Upload, Play, ChevronUp, ChevronDown, Pencil,
   CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
   Search, Link2, Copy, Server, Info, Share2, Newspaper, MessageCircle, Store, AlertCircle, ArrowUpDown,
-  Download, FileUp, TrendingUp,
+  Download, FileUp, TrendingUp, Calendar,
 } from 'lucide-react';
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, horizontalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
@@ -7598,7 +7598,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'avis' | 'admin';
+type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'avis' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean; leadsBadge?: boolean }[] = [
   { id: 'profil',      label: 'Profil',           icon: User },
@@ -7606,15 +7606,18 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
   { id: 'logo',        label: 'Logo et thème',    icon: Palette },
   { id: 'pages',       label: 'Pages',            icon: LayoutDashboard },
   { id: 'content',     label: 'Contenu',          icon: Newspaper },
+  { id: 'domaine',     label: 'Domaine',          icon: Globe },
+  { id: 'seo',         label: 'SEO',              icon: Search },
   { id: 'annonces',    label: 'Annonces',         icon: Car },
   { id: 'rendez-vous', label: 'Rendez-vous',      icon: CalendarCheck, badge: true },
   { id: 'leads',       label: 'Leads',            icon: MessageCircle, leadsBadge: true },
   { id: 'stats',       label: 'Statistiques',     icon: BarChart2 },
   { id: 'avis',        label: 'Avis clients',     icon: Star },
-  { id: 'domaine',     label: 'Domaine',          icon: Globe },
-  { id: 'seo',         label: 'SEO',              icon: Search },
   { id: 'admin',       label: 'Administration',   icon: ShieldCheck, adminOnly: true },
 ];
+
+// Sections that belong under the "Paramètres" collapsible group
+const SETTINGS_SECTIONS: Section[] = ['profil', 'vitrine', 'logo', 'pages', 'content', 'domaine', 'seo'];
 
 // ── Content Management section ────────────────────────────────────────────────
 // Time-based: keep content published within the last N days; older posts are deleted.
@@ -10221,9 +10224,20 @@ export default function DealerDashboardPage() {
 
   const [section, setSection] = useState<Section>(() =>
     (['vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','admin'] as Section[]).includes(initialSection as Section)
-      ? initialSection
+      ? initialSection as Section
       : 'vitrine'
   );
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(() =>
+    SETTINGS_SECTIONS.includes(
+      (['vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','admin'] as Section[]).includes(initialSection as Section)
+        ? initialSection as Section
+        : 'vitrine'
+    )
+  );
+  // Auto-open settings group when navigating into a settings section from anywhere
+  useEffect(() => {
+    if (SETTINGS_SECTIONS.includes(section)) setSettingsOpen(true);
+  }, [section]);
   const [pendingBookingsCount, setPendingBookingsCount] = useState(0);
   const [unreadLeadsCount, setUnreadLeadsCount] = useState(0);
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
@@ -10362,30 +10376,76 @@ export default function DealerDashboardPage() {
         {/* ── Sidebar ── */}
         <aside className="hidden md:flex flex-col w-56 flex-shrink-0 bg-[#040e24] min-h-full">
           <nav className="flex flex-col gap-0.5 p-3 pt-6">
-            {visibleNav.map(({ id, label, icon: Icon, badge, leadsBadge }) => (
-              <button
-                key={id}
-                onClick={() => setSection(id)}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
-                  section === id
-                    ? 'bg-white/15 text-white'
-                    : 'text-white/55 hover:text-white/80 hover:bg-white/8'
-                }`}
-              >
-                <Icon className="w-4 h-4 flex-shrink-0" />
-                <span className="flex-1">{label}</span>
-                {badge && pendingBookingsCount > 0 && (
-                  <span className="ml-auto bg-amber-500 text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center flex-shrink-0 font-bold">
-                    {pendingBookingsCount > 9 ? '9+' : pendingBookingsCount}
-                  </span>
-                )}
-                {leadsBadge && unreadLeadsCount > 0 && (
-                  <span className="ml-auto bg-red-500 text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center flex-shrink-0 font-bold">
-                    {unreadLeadsCount > 9 ? '9+' : unreadLeadsCount}
-                  </span>
-                )}
-              </button>
-            ))}
+            {(() => {
+              const settingsNav    = visibleNav.filter(n => SETTINGS_SECTIONS.includes(n.id));
+              const operationalNav = visibleNav.filter(n => !SETTINGS_SECTIONS.includes(n.id) && !n.adminOnly);
+              const adminNav       = visibleNav.filter(n => n.adminOnly);
+              const isSettingsActive = SETTINGS_SECTIONS.includes(section);
+
+              const navBtn = ({ id, label, icon: Icon, badge, leadsBadge }: typeof visibleNav[number], indent = false) => (
+                <button
+                  key={id}
+                  onClick={() => setSection(id)}
+                  className={`flex items-center gap-3 ${indent ? 'pl-7 pr-3' : 'px-3'} py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
+                    section === id
+                      ? 'bg-white/15 text-white'
+                      : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 flex-shrink-0" />
+                  <span className="flex-1">{label}</span>
+                  {badge && pendingBookingsCount > 0 && (
+                    <span className="ml-auto bg-amber-500 text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center flex-shrink-0 font-bold">
+                      {pendingBookingsCount > 9 ? '9+' : pendingBookingsCount}
+                    </span>
+                  )}
+                  {leadsBadge && unreadLeadsCount > 0 && (
+                    <span className="ml-auto bg-red-500 text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center flex-shrink-0 font-bold">
+                      {unreadLeadsCount > 9 ? '9+' : unreadLeadsCount}
+                    </span>
+                  )}
+                </button>
+              );
+
+              return (
+                <>
+                  {/* ── Paramètres group ── */}
+                  {settingsNav.length > 0 && (
+                    <>
+                      <button
+                        onClick={() => setSettingsOpen(o => !o)}
+                        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
+                          isSettingsActive && !settingsOpen
+                            ? 'bg-white/15 text-white'
+                            : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                        }`}
+                      >
+                        <Settings2 className="w-4 h-4 flex-shrink-0" />
+                        <span className="flex-1">Paramètres</span>
+                        <ChevronDown className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200 ${settingsOpen ? '' : '-rotate-90'}`} />
+                      </button>
+                      {settingsOpen && settingsNav.map(n => navBtn(n, true))}
+                    </>
+                  )}
+
+                  {/* ── Separator ── */}
+                  {settingsNav.length > 0 && operationalNav.length > 0 && (
+                    <div className="h-px bg-white/10 my-2 mx-1" />
+                  )}
+
+                  {/* ── Operational items ── */}
+                  {operationalNav.map(n => navBtn(n, false))}
+
+                  {/* ── Admin ── */}
+                  {adminNav.length > 0 && (
+                    <>
+                      <div className="h-px bg-white/10 my-2 mx-1" />
+                      {adminNav.map(n => navBtn(n, false))}
+                    </>
+                  )}
+                </>
+              );
+            })()}
           </nav>
 
           {/* Bottom: vitrine link */}
