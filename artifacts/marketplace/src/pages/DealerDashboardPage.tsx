@@ -3315,6 +3315,9 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         descriptionSize:      '',
         descriptionTitleSize: '',
         descriptionBold: undefined, descriptionItalic: undefined,
+        // reset reviews + contact per-page title overrides
+        reviewsTitleSize: undefined, reviewsTitleBold: undefined, reviewsTitleItalic: undefined, reviewsTitleCaps: undefined, reviewsTitleFont: undefined,
+        contactTitleSize: undefined, contactTitleBold: undefined, contactTitleItalic: undefined, contactTitleCaps: undefined, contactTitleFont: undefined,
       });
       // Instant preview — broadcast before network round-trip so the storefront tab updates immediately
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}

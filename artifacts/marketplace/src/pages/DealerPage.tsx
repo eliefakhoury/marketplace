@@ -3840,8 +3840,22 @@ export default function DealerPage() {
           <div className="space-y-4">
             {((disp as any).contactPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'contact')?.label) && (
               <h2
-                className={`${(disp as any).contactTitleSize ? `text-${(disp as any).contactTitleSize}` : 'text-2xl'} ${(disp as any).contactTitleBold !== false ? 'font-bold' : 'font-normal'} ${(disp as any).contactTitleCaps ? 'uppercase tracking-wide' : ''} ${h2AlignCls}`}
-                style={{ fontFamily: (disp as any).contactTitleFont || undefined }}
+                className={h2AlignCls}
+                style={(() => {
+                  const _m: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
+                  const _s  = (disp as any).contactTitleSize;
+                  const _b  = (disp as any).contactTitleBold;
+                  const _i  = (disp as any).contactTitleItalic;
+                  const _c  = (disp as any).contactTitleCaps;
+                  return {
+                    fontFamily:    (disp as any).contactTitleFont || (disp as any).globalFontFamily || undefined,
+                    fontSize:      _s ? (_m[_s] ?? undefined) : undefined,
+                    fontWeight:    _b != null ? (_b ? 700 : 400) : undefined,
+                    fontStyle:     _i ? 'italic' : undefined,
+                    textTransform: _c ? 'uppercase' : undefined,
+                    color:         ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined,
+                  };
+                })()}
               >
                 {(disp as any).contactPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'contact')?.label}
               </h2>
@@ -4325,8 +4339,22 @@ export default function DealerPage() {
           <div className="space-y-6">
             {((disp as any).reviewsPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'avis')?.label) && (
               <h2
-                className={`${(disp as any).reviewsTitleSize ? `text-${(disp as any).reviewsTitleSize}` : 'text-2xl'} ${(disp as any).reviewsTitleBold !== false ? 'font-bold' : 'font-normal'} ${(disp as any).reviewsTitleCaps ? 'uppercase tracking-wide' : ''} ${h2AlignCls}`}
-                style={{ fontFamily: (disp as any).reviewsTitleFont || undefined }}
+                className={h2AlignCls}
+                style={(() => {
+                  const _m: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
+                  const _s  = (disp as any).reviewsTitleSize;
+                  const _b  = (disp as any).reviewsTitleBold;
+                  const _i  = (disp as any).reviewsTitleItalic;
+                  const _c  = (disp as any).reviewsTitleCaps;
+                  return {
+                    fontFamily:    (disp as any).reviewsTitleFont || (disp as any).globalFontFamily || undefined,
+                    fontSize:      _s ? (_m[_s] ?? undefined) : undefined,
+                    fontWeight:    _b != null ? (_b ? 700 : 400) : undefined,
+                    fontStyle:     _i ? 'italic' : undefined,
+                    textTransform: _c ? 'uppercase' : undefined,
+                    color:         ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined,
+                  };
+                })()}
               >
                 {(disp as any).reviewsPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'avis')?.label}
               </h2>
@@ -4764,7 +4792,24 @@ export default function DealerPage() {
         {/* ── Custom pages ── */}
         {(customPages as any[]).map(p => tab === p.slug && (
           <div key={p.id} className="max-w-none text-foreground">
-            {(() => { let tb = true, tc = false, isInfo = false; try { const c = JSON.parse(p.content || '{}'); tb = c.titleBold ?? true; tc = c.titleCaps ?? false; isInfo = c.__infoPage === true; } catch {} return isInfo ? null : <h2 className={`text-xl mb-6 tracking-wide ${h2AlignCls} ${tb ? 'font-bold' : 'font-normal'} ${tc ? 'uppercase' : ''}`}>{p.title}</h2>; })()}
+            {(() => {
+              let tb: boolean | undefined, tc: boolean | undefined, isInfo = false;
+              try { const c = JSON.parse(p.content || '{}'); tb = c.titleBold !== undefined ? !!c.titleBold : undefined; tc = c.titleCaps !== undefined ? !!c.titleCaps : undefined; isInfo = c.__infoPage === true; } catch {}
+              if (isInfo) return null;
+              const _m: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
+              return (
+                <h2
+                  className={`mb-6 tracking-wide ${h2AlignCls}`}
+                  style={{
+                    fontFamily:    (disp as any).globalFontFamily || undefined,
+                    fontWeight:    tb != null ? (tb ? 700 : 400) : undefined,
+                    textTransform: tc ? 'uppercase' : undefined,
+                    color:         ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined,
+                    fontSize:      (disp as any).h2Size ? (_m[(disp as any).h2Size] ?? undefined) : undefined,
+                  }}
+                >{p.title}</h2>
+              );
+            })()}
             <InfoPageBlocks content={p.content ?? null} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} cardRadius={_cardRad} sectionSpacing={(disp as any).sectionSpacing ?? 40} />
           </div>
         ))}
