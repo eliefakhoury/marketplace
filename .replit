@@ -48,3 +48,6 @@ channel = "stable-25_05"
 VAPID_PRIVATE_KEY = "bxS2S2pVw6k2aOga2nfxUXzeY_PTgaiPfDtQmNyhTfY"
 VAPID_PUBLIC_KEY = "BBvnIqCoKJTPkvQfBjFjVy5rELICJBRPTfTpeeSACVwxKgZpfFUzogQmeUHfOpJk_aKUgQkTT82CQjti42UAiYc"
 VITE_VAPID_PUBLIC_KEY = "BBvnIqCoKJTPkvQfBjFjVy5rELICJBRPTfTpeeSACVwxKgZpfFUzogQmeUHfOpJk_aKUgQkTT82CQjti42UAiYc"
+
+[objectStorage]
+defaultBucketID = "replit-objstore-b9a75701-424d-44f3-8abd-e8991e2bde4d"
