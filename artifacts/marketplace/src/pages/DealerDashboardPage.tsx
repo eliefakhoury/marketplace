@@ -5037,7 +5037,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial'; bgColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean };
+  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial' | 'team-member'; bgColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean };
   const INFO_FONT_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
@@ -5138,6 +5138,11 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const addCtaStrip = () => {
     const id = nextInfoId.current++;
     setInfoCards(prev => [...prev, { _id: id, icon: 'Zap', subtitleIcon: '', title: 'Offre spéciale', subtitle: '', text: 'Découvrez nos promotions du moment !', cta: 'En savoir plus', ctaUrl: '', ctaAlign: 'center', size: 'cta-strip', bgColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
+    setLastAddedInfoId(id);
+  };
+  const addTeamMember = () => {
+    const id = nextInfoId.current++;
+    setInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'team-member' as const, bgColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: false, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
     setLastAddedInfoId(id);
   };
   const updateInfoCard = (id: number, field: keyof Omit<InfoCard, '_id'>, value: string | boolean) =>
@@ -6239,6 +6244,10 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                           className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
                           <Star className="w-3.5 h-3.5" />Témoignage
                         </button>
+                        <button type="button" onClick={addTeamMember}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                          <Users className="w-3.5 h-3.5" />Membre d'équipe
+                        </button>
                       </div>
                     </div>
                     {infoCards.length === 0 && (
@@ -6286,8 +6295,39 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                               )}
                             </div>
                           )}
+                          {/* Round avatar upload for team-member cards */}
+                          {card.size === 'team-member' && (
+                            <div className="flex-shrink-0 flex flex-col items-center gap-1">
+                              <div
+                                className="relative w-14 h-14 rounded-full overflow-hidden border-2 border-dashed border-border bg-muted/40 flex items-center justify-center cursor-pointer group"
+                                onClick={() => { setUploadingBannerImageId(card._id); bannerImageUploadRef.current?.click(); }}
+                              >
+                                {card.image
+                                  ? <img src={card.image} className="absolute inset-0 w-full h-full object-cover" alt="" />
+                                  : <div className="flex flex-col items-center gap-0.5 text-muted-foreground/60"><Camera className="w-3.5 h-3.5" /><span className="text-[9px]">Photo</span></div>}
+                                <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                                  <Upload className="w-3.5 h-3.5 text-white" />
+                                </div>
+                              </div>
+                              {card.image && (
+                                <button type="button" onClick={() => updateInfoCard(card._id, 'image', '')}
+                                  className="text-[9px] text-muted-foreground hover:text-destructive transition-colors focus:outline-none leading-tight">
+                                  Suppr.
+                                </button>
+                              )}
+                            </div>
+                          )}
                           <div className="flex-1 min-w-0 space-y-1.5">
-                            {card.size !== 'sm' ? (
+                            {card.size === 'team-member' ? (
+                              <div className="space-y-1.5">
+                                <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
+                                  autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Nom (ex : Marie Koné)" className="text-sm h-8" />
+                                <Input value={card.subtitle} onChange={e => updateInfoCard(card._id, 'subtitle', e.target.value)}
+                                  autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Poste (ex : Conseillère commerciale)" className="text-sm h-8" />
+                                <Input value={card.text} onChange={e => updateInfoCard(card._id, 'text', e.target.value.slice(0, 120))}
+                                  autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Bio courte (optionnel)" className="text-sm h-8" maxLength={120} />
+                              </div>
+                            ) : card.size !== 'sm' ? (
                               <div className="space-y-1.5">
                                 <div className="flex items-center gap-2">
                                   <div className="relative shrink-0">
@@ -6523,7 +6563,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                             <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center">
                               {/* Compacte / Grande / Bannière */}
                               <div className="flex gap-1">
-                                {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière'],['vertical-lg','Verticale G'],['vertical-md','Verticale M'],['cta-strip','Bandeau CTA'],['testimonial','Témoignage']] as const).map(([s, label]) => (
+                                {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière'],['vertical-lg','Verticale G'],['vertical-md','Verticale M'],['cta-strip','Bandeau CTA'],['testimonial','Témoignage'],['team-member','Équipe']] as const).map(([s, label]) => (
                                   <button key={s} type="button"
                                     onClick={() => updateInfoCard(card._id, 'size', s)}
                                     className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>

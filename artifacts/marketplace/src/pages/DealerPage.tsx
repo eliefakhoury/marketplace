@@ -145,7 +145,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
     const hasCards = !!(parsed.infoCards && parsed.infoCards.length > 0);
 
     // Build card groups for info cards rendering
-    const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
+    const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'team-grid'; cards: any[] } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
     if (hasCards) {
       let ci = 0; const allCards: any[] = parsed.infoCards;
       while (ci < allCards.length) {
@@ -155,6 +155,10 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
           const grp: any[] = [];
           while (ci < allCards.length && allCards[ci].size === 'sm') { grp.push(allCards[ci]); ci++; }
           cardGroups.push({ kind: 'sm-grid', cards: grp });
+        } else if (allCards[ci].size === 'team-member') {
+          const grp: any[] = [];
+          while (ci < allCards.length && allCards[ci].size === 'team-member') { grp.push(allCards[ci]); ci++; }
+          cardGroups.push({ kind: 'team-grid', cards: grp });
         } else { cardGroups.push({ kind: 'single', card: allCards[ci] }); ci++; }
       }
     }
@@ -194,6 +198,28 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                     </div>
                   </div>
                 ))}
+              </div>
+            );
+          }
+          if (grp.kind === 'team-grid') {
+            return (
+              <div key={gi} className={`grid gap-4 ${grp.cards.length === 1 ? 'grid-cols-1 max-w-xs' : grp.cards.length <= 3 ? `grid-cols-2 sm:grid-cols-${Math.min(grp.cards.length, 3)}` : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4'}`}>
+                {(grp.cards as any[]).map((c: any, i: number) => {
+                  const nm = c.title || '';
+                  const ini = nm ? nm.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase() : '?';
+                  return (
+                    <div key={i} className={`bg-card border border-border p-5 flex flex-col items-center gap-2.5 text-center${c.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
+                      <div className="w-16 h-16 rounded-full overflow-hidden flex-shrink-0 border border-border">
+                        {c.image
+                          ? <img src={c.image} alt={nm} className="w-full h-full object-cover" />
+                          : <div className={`w-full h-full flex items-center justify-center text-lg font-bold text-white ${_H2C}`}>{ini}</div>}
+                      </div>
+                      {nm && <p className={`text-sm font-semibold leading-tight ${c.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: c.titleFont || undefined }}>{nm}</p>}
+                      {c.subtitle && <p className="text-xs text-muted-foreground leading-snug -mt-1">{c.subtitle}</p>}
+                      {c.text && <p className="text-xs text-muted-foreground leading-relaxed">{c.text}</p>}
+                    </div>
+                  );
+                })}
               </div>
             );
           }
@@ -2975,8 +3001,8 @@ export default function DealerPage() {
               const hasVideo = !!(disp.promoVideoUrl && disp.showPromoVideo !== false);
               const hasCards = !!(disp.infoCards && (disp.infoCards as any[]).length > 0);
 
-              // Build card groups: consecutive sm → grid, lg/banner → individual, divider → hr separator
-              const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
+              // Build card groups: consecutive sm/team-member → grid, lg/banner → individual, divider → separator
+              const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'team-grid'; cards: any[] } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
               if (hasCards) {
                 let ci = 0;
                 const allCards: any[] = disp.infoCards as any[];
@@ -2987,6 +3013,10 @@ export default function DealerPage() {
                     const grp: any[] = [];
                     while (ci < allCards.length && allCards[ci].size === 'sm') { grp.push(allCards[ci]); ci++; }
                     cardGroups.push({ kind: 'sm-grid', cards: grp });
+                  } else if (allCards[ci].size === 'team-member') {
+                    const grp: any[] = [];
+                    while (ci < allCards.length && allCards[ci].size === 'team-member') { grp.push(allCards[ci]); ci++; }
+                    cardGroups.push({ kind: 'team-grid', cards: grp });
                   } else {
                     cardGroups.push({ kind: 'single', card: allCards[ci] }); ci++;
                   }
@@ -3045,6 +3075,28 @@ export default function DealerPage() {
                           </div>
                         </div>
                       ))}
+                    </div>
+                  );
+                }
+                if (grp.kind === 'team-grid') {
+                  return (
+                    <div key={gi} className={`grid gap-4 ${grp.cards.length === 1 ? 'grid-cols-1 max-w-xs' : grp.cards.length <= 3 ? `grid-cols-2 sm:grid-cols-${Math.min(grp.cards.length, 3)}` : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4'}`}>
+                      {(grp.cards as any[]).map((c: any, i: number) => {
+                        const nm = c.title || '';
+                        const ini = nm ? nm.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase() : '?';
+                        return (
+                          <div key={i} className={`bg-card border border-border p-5 flex flex-col items-center gap-2.5 text-center${c.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
+                            <div className={`w-16 h-16 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center text-lg font-bold text-white ${icoH2Cls}`} style={c.image ? undefined : _icoColorSt}>
+                              {c.image
+                                ? <img src={c.image} alt={nm} className="w-full h-full object-cover" />
+                                : ini}
+                            </div>
+                            {nm && <p className={`text-sm font-semibold leading-tight ${c.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: c.titleFont || undefined }}>{nm}</p>}
+                            {c.subtitle && <p className="text-xs text-muted-foreground leading-snug -mt-1">{c.subtitle}</p>}
+                            {c.text && <p className="text-xs text-muted-foreground leading-relaxed">{c.text}</p>}
+                          </div>
+                        );
+                      })}
                     </div>
                   );
                 }
