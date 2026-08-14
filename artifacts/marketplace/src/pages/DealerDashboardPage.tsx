@@ -7301,18 +7301,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                 <div className="w-12 h-12 rounded-xl border-2 border-dashed border-border/60 flex items-center justify-center">
                                   <Image className="w-5 h-5 opacity-30" />
                                 </div>
-                               {card.size === 'cta-strip' && (
-                                 <div className="flex items-center gap-2 mt-2">
-                                   <span className="text-[10px] text-muted-foreground shrink-0">Fond</span>
-                                   <input type="color" value={(card as any).bgColor || '#1d4ed8'}
-                                     onChange={e => updateInfoCard(card._id, 'bgColor', e.target.value)}
-                                     className="w-7 h-7 rounded cursor-pointer border border-border p-0.5 bg-background" />
-                                   <input type="text" value={(card as any).bgColor || ''}
-                                     onChange={e => updateInfoCard(card._id, 'bgColor', e.target.value)}
-                                     placeholder="#1d4ed8 ou toute couleur CSS"
-                                     className="flex-1 h-7 px-2 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring" />
-                                 </div>
-                               )}
                                 <div className="text-center">
                                   <p className="text-sm font-medium">Cliquer pour uploader la bannière</p>
                                   <p className="text-xs opacity-50 mt-0.5">Format 16:9 recommandé · JPG, PNG, WebP</p>
