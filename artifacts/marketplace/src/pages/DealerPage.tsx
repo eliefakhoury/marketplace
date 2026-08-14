@@ -2058,7 +2058,14 @@ export default function DealerPage() {
     const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
     const _tsMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
     const _txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
-    const labelStyle: React.CSSProperties = { fontSize: _tsMap[(disp.h3Size || disp.globalTitleSize) as string] ?? undefined, color: ((disp.h3Color || disp.globalTitleColor) as string | undefined) ?? undefined };
+    const labelStyle: React.CSSProperties = {
+      fontFamily:    (disp.globalFontFamily as string | undefined) ?? undefined,
+      fontSize:      _tsMap[(disp.h3Size || disp.globalTitleSize) as string] ?? undefined,
+      fontWeight:    (disp as any).h3Bold !== false ? 700 : 400,
+      fontStyle:     (disp as any).h3Italic ? 'italic' : undefined,
+      textTransform: (disp as any).h3Caps  ? 'uppercase' : undefined,
+      color:         ((disp.h3Color || disp.globalTitleColor) as string | undefined) ?? undefined,
+    };
     const titleStyle: React.CSSProperties = { fontSize: _txMap[disp.globalTextSize as string] ?? undefined };
     const introStyle: React.CSSProperties = { fontSize: _txMap[disp.globalTextSize as string] ? `calc(${_txMap[disp.globalTextSize as string]} - 0.0625rem)` : undefined, color: (disp.globalTextColor as string | undefined) ?? undefined };
     return (
@@ -2069,7 +2076,7 @@ export default function DealerPage() {
               <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
                 <FileText className="w-3.5 h-3.5" />
               </div>
-              <span className="font-bold uppercase tracking-widest text-sm" style={labelStyle}>Actualités &amp; Guides</span>
+              <span className="tracking-widest text-sm" style={labelStyle}>Actualités &amp; Guides</span>
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
@@ -5268,8 +5275,12 @@ export default function DealerPage() {
         const _tsMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
         const _txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
         const labelStyle: React.CSSProperties = {
-          fontSize: _tsMap[(disp.h3Size || disp.globalTitleSize) as string] ?? undefined,
-          color:    ((disp.h3Color || disp.globalTitleColor) as string | undefined) ?? undefined,
+          fontFamily:    (disp.globalFontFamily as string | undefined) ?? undefined,
+          fontSize:      _tsMap[(disp.h3Size || disp.globalTitleSize) as string] ?? undefined,
+          fontWeight:    (disp as any).h3Bold !== false ? 700 : 400,
+          fontStyle:     (disp as any).h3Italic ? 'italic' : undefined,
+          textTransform: (disp as any).h3Caps  ? 'uppercase' : undefined,
+          color:         ((disp.h3Color || disp.globalTitleColor) as string | undefined) ?? undefined,
         };
         const titleStyle: React.CSSProperties = {
           fontSize: _txMap[disp.globalTextSize as string] ?? undefined,
@@ -5290,7 +5301,7 @@ export default function DealerPage() {
                   <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
                     <FileText className="w-3.5 h-3.5" />
                   </div>
-                  <span className="font-bold uppercase tracking-widest text-sm" style={labelStyle}>Actualités &amp; Guides</span>
+                  <span className="tracking-widest text-sm" style={labelStyle}>Actualités &amp; Guides</span>
                 </div>
               </div>
 
