@@ -5162,10 +5162,23 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setHomeInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'divider' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: false, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
   };
 
-  // ── Home section order ──
-  const [homeSectionOrder, setHomeSectionOrder] = React.useState<string[]>(
-    currentDispOpts.homeSectionOrder ?? ['whyus', 'infocards']
-  );
+  // ── Home section order (includes enabled complementary sections) ──
+  const _enabledBottomSecs: string[] = (() => {
+    const pbs = currentDispOpts.pageBottomSections as Record<string, string[]> | undefined;
+    if (pbs && 'annonces' in pbs) return pbs['annonces'];
+    const old = currentDispOpts.bottomSections;
+    if (Array.isArray(old)) return old;
+    const s = currentDispOpts.bottomSection as string | undefined;
+    return s ? [s] : ['avis'];
+  })();
+  const [homeSectionOrder, setHomeSectionOrder] = React.useState<string[]>(() => {
+    const stored: string[] = currentDispOpts.homeSectionOrder ?? ['whyus', 'infocards'];
+    // Keep only valid stored sections, append any enabled bottom secs not yet present
+    const fixed = ['whyus', 'infocards'];
+    const filtered = stored.filter(s => fixed.includes(s) || _enabledBottomSecs.includes(s));
+    const extra = _enabledBottomSecs.filter(s => !filtered.includes(s));
+    return [...filtered, ...extra];
+  });
   const handleHomeSectionDragEnd = (event: any) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
@@ -6305,17 +6318,34 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleHomeSectionDragEnd}>
                       <SortableContext items={homeSectionOrder} strategy={verticalListSortingStrategy}>
                         <div className="space-y-1.5">
-                          {homeSectionOrder.map(sec => (
-                            <SortablePageWrapper key={sec} id={sec}>
-                              <div className="flex items-center gap-3 px-3 py-2.5 bg-card border border-border rounded-xl">
-                                <GripVertical className="w-4 h-4 text-muted-foreground/50 shrink-0" />
-                                <span className="text-sm flex-1">
-                                  {sec === 'whyus' ? 'Pourquoi nous choisir ?' : sec === 'infocards' ? 'Fiches informatives' : sec}
-                                </span>
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground">Section</span>
-                              </div>
-                            </SortablePageWrapper>
-                          ))}
+                          {homeSectionOrder.map(sec => {
+                            const _secLabel: Record<string, string> = {
+                              whyus: 'Pourquoi nous choisir ?',
+                              infocards: 'Fiches informatives',
+                              avis: 'Avis clients',
+                              horaires: 'Horaires & Contact',
+                              contenus: 'Actualités & Guides',
+                            };
+                            const _secIcon: Record<string, React.ReactNode> = {
+                              whyus: <Star className="w-3.5 h-3.5 text-accent" />,
+                              infocards: <LayoutDashboard className="w-3.5 h-3.5 text-accent" />,
+                              avis: <Star className="w-3.5 h-3.5 text-amber-400" />,
+                              horaires: <MapPin className="w-3.5 h-3.5 text-blue-500" />,
+                              contenus: <Newspaper className="w-3.5 h-3.5 text-purple-500" />,
+                            };
+                            return (
+                              <SortablePageWrapper key={sec} id={sec}>
+                                <div className="flex items-center gap-3 px-3 py-2.5 bg-card border border-border rounded-xl">
+                                  <GripVertical className="w-4 h-4 text-muted-foreground/50 shrink-0" />
+                                  {_secIcon[sec] ?? null}
+                                  <span className="text-sm flex-1">{_secLabel[sec] ?? sec}</span>
+                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                                    {['avis','horaires','contenus'].includes(sec) ? 'Complémentaire' : 'Section'}
+                                  </span>
+                                </div>
+                              </SortablePageWrapper>
+                            );
+                          })}
                         </div>
                       </SortableContext>
                     </DndContext>
