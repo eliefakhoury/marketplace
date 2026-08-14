@@ -142,6 +142,7 @@ function DealerShell() {
   return (
     <>
       <ScrollToTop />
+      <Navbar />
       <Switch>
         <Route path="/dealer/dashboard" component={() => <ProtectedRoute><ErrorBoundary><DealerDashboardPage /></ErrorBoundary></ProtectedRoute>} />
         <Route path="/dealer/marketplace" component={() => <ProtectedRoute><DealerMarketplacePage /></ProtectedRoute>} />
