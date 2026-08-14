@@ -3582,12 +3582,12 @@ export default function DealerPage() {
                     ) : null;
                     return (
                       <div>
-                        <h2 className={`text-xl mb-4 tracking-wide flex items-center ${h2JustifyCls} gap-2 ${disp.descriptionTitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionTitleCaps !== false ? 'uppercase' : ''}`}
-                          style={{ fontFamily: (disp.descriptionTitleFont as string) || undefined }}>
+                        <h2 className={`text-xl mb-4 tracking-wide flex items-center ${(disp as any).descriptionTitleAlign === 'center' ? 'justify-center text-center' : (disp as any).descriptionTitleAlign === 'right' ? 'justify-end text-right' : (disp as any).descriptionTitleAlign === 'left' ? 'justify-start text-left' : h2JustifyCls} gap-2 ${disp.descriptionTitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionTitleCaps !== false ? 'uppercase' : ''}`}
+                          style={{ fontFamily: (disp.descriptionTitleFont as string) || undefined, fontStyle: (disp as any).descriptionTitleItalic ? 'italic' : undefined, color: (disp as any).descriptionTitleColor || undefined }}>
                           {disp.descriptionTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(disp.descriptionTitleIcon as string, icoH2IcnCls)}</span> : <FileText className="w-5 h-5" />}{disp.descriptionTitle ?? 'À propos'}
                         </h2>
                         {disp.descriptionSubtitle && (
-                          <h3 className={`text-lg mb-4 tracking-wide ${h3AlignCls} flex items-center ${h3JustifyCls} gap-1.5 ${disp.descriptionSubtitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionSubtitleCaps ? 'uppercase' : ''}`}>{disp.descriptionSubtitleIcon && <span className={`${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(disp.descriptionSubtitleIcon as string, icoH3IcnCls)}</span>}{disp.descriptionSubtitle as string}</h3>
+                          <h3 className={`${(disp as any).descriptionSubtitleSize ? `text-${(disp as any).descriptionSubtitleSize}` : 'text-lg'} mb-4 tracking-wide ${(disp as any).descriptionSubtitleAlign === 'center' ? 'text-center justify-center' : (disp as any).descriptionSubtitleAlign === 'right' ? 'text-right justify-end' : (disp as any).descriptionSubtitleAlign === 'left' ? 'text-left justify-start' : `${h3AlignCls} ${h3JustifyCls}`} flex items-center gap-1.5 ${disp.descriptionSubtitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionSubtitleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (disp as any).descriptionSubtitleFont || undefined, fontStyle: (disp as any).descriptionSubtitleItalic ? 'italic' : undefined, color: (disp as any).descriptionSubtitleColor || undefined }}>{disp.descriptionSubtitleIcon && <span className={`${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(disp.descriptionSubtitleIcon as string, icoH3IcnCls)}</span>}{disp.descriptionSubtitle as string}</h3>
                         )}
                         <div className={`bg-card border border-border p-6${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
                           {hasVideo
@@ -4651,7 +4651,8 @@ export default function DealerPage() {
             )}
             {/* ── Blog info cards ── */}
             {(() => {
-              const _bics: any[] = (() => { try { const r = (disp as any).blogInfoCards; return Array.isArray(r) ? r : []; } catch { return []; } })();
+              const _blogDef = (disp as any).blogCardDefaults ?? {};
+              const _bics: any[] = (() => { try { const r = (disp as any).blogInfoCards; return Array.isArray(r) ? r : []; } catch { return []; } })().map((c: any) => ({ ...c, titleSize: c.titleSize || _blogDef.titleSize || '', textSize: c.textSize || _blogDef.textSize || '' }));
               if (!_bics.length) return null;
               return <InfoPageBlocks content={JSON.stringify({ __infoPage: true, infoCards: _bics })} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} cardRadius={_cardRad} sectionSpacing={(disp as any).sectionSpacing ?? 40} />;
             })()}
@@ -4819,7 +4820,8 @@ export default function DealerPage() {
             )}
             {/* ── Guide info cards ── */}
             {(() => {
-              const _gics: any[] = (() => { try { const r = (disp as any).guideInfoCards; return Array.isArray(r) ? r : []; } catch { return []; } })();
+              const _guideDef = (disp as any).guideCardDefaults ?? {};
+              const _gics: any[] = (() => { try { const r = (disp as any).guideInfoCards; return Array.isArray(r) ? r : []; } catch { return []; } })().map((c: any) => ({ ...c, titleSize: c.titleSize || _guideDef.titleSize || '', textSize: c.textSize || _guideDef.textSize || '' }));
               if (!_gics.length) return null;
               return <InfoPageBlocks content={JSON.stringify({ __infoPage: true, infoCards: _gics })} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} cardRadius={_cardRad} sectionSpacing={(disp as any).sectionSpacing ?? 40} />;
             })()}
@@ -4915,7 +4917,8 @@ export default function DealerPage() {
             </div>
           </div>
         );
-        const _homeInfoCards: any[] = Array.isArray((disp as any).homeInfoCards) ? (disp as any).homeInfoCards : [];
+        const _aprDef = (disp as any).aproposCardDefaults ?? {};
+        const _homeInfoCards: any[] = (Array.isArray((disp as any).homeInfoCards) ? (disp as any).homeInfoCards : []).map((c: any) => ({ ...c, titleSize: c.titleSize || _aprDef.titleSize || '', textSize: c.textSize || _aprDef.textSize || '' }));
 
         // ── Build rendering groups ───────────────────────────────────────────────
         // Rules:

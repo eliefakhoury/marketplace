@@ -6709,6 +6709,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                         className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descriptionTitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
                       <button type="button" title="Majuscules" onClick={() => setDescriptionTitleCaps(v => !v)}
                         className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descriptionTitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                       <button type="button" title="Italique" onClick={() => setDescriptionTitleItalic(v => !v)} className={`w-6 h-6 rounded text-xs italic flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descriptionTitleItalic ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>I</button>
+                       <label className="w-6 h-6 rounded border border-border overflow-hidden flex items-center justify-center shrink-0 cursor-pointer hover:border-accent/60 relative" title="Couleur H2"><input type="color" value={descriptionTitleColor || '#000000'} onChange={e => setDescriptionTitleColor(e.target.value)} className="absolute opacity-0 inset-0 w-full h-full cursor-pointer" /><div className="w-3.5 h-3.5 rounded-sm border border-border/40" style={{ background: descriptionTitleColor || 'transparent' }} /></label>
+                       {(['left','center','right'] as const).map(a => (<button key={a} type="button" onClick={() => setDescriptionTitleAlign(prev => prev === a ? '' : a)} className={`w-6 h-6 rounded text-[10px] flex items-center justify-center border transition-colors focus:outline-none shrink-0 ${descriptionTitleAlign === a ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{a === 'left' ? '←' : a === 'center' ? '↔' : '→'}</button>))}
                       <input
                         type="text"
                         value={descriptionTitle}
@@ -6753,6 +6756,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                         className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descriptionSubtitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
                       <button type="button" title="Majuscules" onClick={() => setDescriptionSubtitleCaps(v => !v)}
                         className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descriptionSubtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                       <button type="button" title="Italique" onClick={() => setDescriptionSubtitleItalic(v => !v)} className={`w-6 h-6 rounded text-xs italic flex items-center justify-center focus:outline-none transition-colors shrink-0 ${descriptionSubtitleItalic ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>I</button>
+                       <label className="w-6 h-6 rounded border border-border overflow-hidden flex items-center justify-center shrink-0 cursor-pointer hover:border-accent/60 relative" title="Couleur H3"><input type="color" value={descriptionSubtitleColor || '#000000'} onChange={e => setDescriptionSubtitleColor(e.target.value)} className="absolute opacity-0 inset-0 w-full h-full cursor-pointer" /><div className="w-3.5 h-3.5 rounded-sm border border-border/40" style={{ background: descriptionSubtitleColor || 'transparent' }} /></label>
+                       {(['left','center','right'] as const).map(a => (<button key={a} type="button" onClick={() => setDescriptionSubtitleAlign(prev => prev === a ? '' : a)} className={`w-6 h-6 rounded text-[10px] flex items-center justify-center border transition-colors focus:outline-none shrink-0 ${descriptionSubtitleAlign === a ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{a === 'left' ? '←' : a === 'center' ? '↔' : '→'}</button>))}
                       <input
                         type="text"
                         value={descriptionSubtitle}
@@ -6791,6 +6797,24 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                       </select>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
+                       <span className="text-xs text-muted-foreground w-16">Sous-titre</span>
+                       {DESCRIPTION_SIZES.map(opt => (
+                         <button key={opt.value} type="button"
+                           onClick={() => setDescriptionSubtitleSize(opt.value)}
+                           className={`${opt.value === '' ? 'px-2' : 'w-7'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${descriptionSubtitleSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                           {opt.label}
+                         </button>
+                       ))}
+                       <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
+                       <select value={descriptionSubtitleFont} onChange={e => setDescriptionSubtitleFont(e.target.value)}
+                         className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                         <option value="">Défaut</option>
+                         <option value="serif">Serif</option>
+                         <option value="monospace">Mono</option>
+                         <option value="cursive">Déco</option>
+                       </select>
+                    </div>
                       <span className="text-xs text-muted-foreground w-16">Texte</span>
                       {DESCRIPTION_SIZES.map(opt => (
                         <button key={opt.value} type="button"
@@ -6810,6 +6834,17 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                     </div>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
+                    <div className="border-t border-border/60 pt-3 space-y-1.5">
+                       <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1">Défauts des blocs</p>
+                       <div className="flex items-center gap-1.5 flex-wrap">
+                         <span className="text-xs text-muted-foreground w-9">Titre</span>
+                         {DESCRIPTION_SIZES.map(opt => (<button key={opt.value} type="button" onClick={() => setAproposCardDefaults(d => ({...d, titleSize: opt.value}))} className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${aproposCardDefaults.titleSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{opt.label}</button>))}
+                       </div>
+                       <div className="flex items-center gap-1.5 flex-wrap">
+                         <span className="text-xs text-muted-foreground w-9">Texte</span>
+                         {DESCRIPTION_SIZES.map(opt => (<button key={opt.value} type="button" onClick={() => setAproposCardDefaults(d => ({...d, textSize: opt.value}))} className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${aproposCardDefaults.textSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{opt.label}</button>))}
+                       </div>
+                    </div>
                     <button type="button" title="Ombre portée sur la carte de description" onClick={() => setDescriptionCardShadow(!descriptionCardShadow)}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${descriptionCardShadow ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                       Ombre sur la carte
