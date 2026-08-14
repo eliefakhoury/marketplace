@@ -5103,7 +5103,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
 
   // ── Info cards ──
   type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial' | 'team-member' | 'faq'; bgColor?: string; faqTextColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean; sectionTitle?: string; sectionSubtitle?: string; sectionTitleFont?: string; sectionTitleSize?: string; sectionTitleBold?: boolean; sectionTitleItalic?: boolean; sectionTitleCaps?: boolean; sectionTitleColor?: string; };
-  type PageTitleStyle = { font?: string; size?: string; bold?: boolean; italic?: boolean; caps?: boolean };
+  type PageTitleStyle = { font?: string; size?: string; bold?: boolean; italic?: boolean; caps?: boolean; color?: string };
   const INFO_FONT_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
@@ -7455,6 +7455,19 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                         <button type="button" title={blogTitleStyle.bold===undefined?'Auto (global)':''} onClick={()=>setBlogTitleStyle(s=>({...s,bold:s.bold===undefined?true:s.bold===true?false:undefined}))} className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${blogTitleStyle.bold===true?'bg-foreground text-background border-foreground':blogTitleStyle.bold===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>B</button>
                         <button type="button" title={blogTitleStyle.italic===undefined?'Auto (global)':''} onClick={()=>setBlogTitleStyle(s=>({...s,italic:s.italic===undefined?true:s.italic===true?false:undefined}))} className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${blogTitleStyle.italic===true?'bg-foreground text-background border-foreground':blogTitleStyle.italic===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>I</button>
                         <button type="button" title={blogTitleStyle.caps===undefined?'Auto (global)':''} onClick={()=>setBlogTitleStyle(s=>({...s,caps:s.caps===undefined?true:s.caps===true?false:undefined}))} className={`h-6 px-1.5 rounded border text-[10px] tracking-widest transition-colors focus:outline-none ${blogTitleStyle.caps===true?'bg-foreground text-background border-foreground':blogTitleStyle.caps===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>C</button>
+                         <label className="flex items-center gap-1 cursor-pointer" title="Couleur du titre (vide = hérite du global)">
+                           <span className="text-[10px] text-muted-foreground shrink-0">A</span>
+                           <div className="relative w-5 h-5 rounded border border-border overflow-hidden">
+                             <div className="absolute inset-0" style={{ backgroundColor: blogTitleStyle.color || '' }} />
+                             <input type="color" value={blogTitleStyle.color || '#000000'}
+                               onChange={e => setBlogTitleStyle(s => ({ ...s, color: e.target.value }))}
+                               className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                           </div>
+                           {blogTitleStyle.color && (
+                             <button type="button" onClick={() => setBlogTitleStyle(s => ({ ...s, color: '' }))}
+                               className="text-[9px] text-muted-foreground/60 hover:text-destructive transition-colors focus:outline-none leading-tight">×</button>
+                           )}
+                         </label>
                       </div>
                     </div>
                     {/* H3 — subtitle */}
@@ -7470,6 +7483,19 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                         <button type="button" title={blogSubtitleStyle.bold===undefined?'Auto (global)':''} onClick={()=>setBlogSubtitleStyle(s=>({...s,bold:s.bold===undefined?true:s.bold===true?false:undefined}))} className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${blogSubtitleStyle.bold===true?'bg-foreground text-background border-foreground':blogSubtitleStyle.bold===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>B</button>
                         <button type="button" title={blogSubtitleStyle.italic===undefined?'Auto (global)':''} onClick={()=>setBlogSubtitleStyle(s=>({...s,italic:s.italic===undefined?true:s.italic===true?false:undefined}))} className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${blogSubtitleStyle.italic===true?'bg-foreground text-background border-foreground':blogSubtitleStyle.italic===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>I</button>
                         <button type="button" title={blogSubtitleStyle.caps===undefined?'Auto (global)':''} onClick={()=>setBlogSubtitleStyle(s=>({...s,caps:s.caps===undefined?true:s.caps===true?false:undefined}))} className={`h-6 px-1.5 rounded border text-[10px] tracking-widest transition-colors focus:outline-none ${blogSubtitleStyle.caps===true?'bg-foreground text-background border-foreground':blogSubtitleStyle.caps===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>C</button>
+                         <label className="flex items-center gap-1 cursor-pointer" title="Couleur du titre (vide = hérite du global)">
+                           <span className="text-[10px] text-muted-foreground shrink-0">A</span>
+                           <div className="relative w-5 h-5 rounded border border-border overflow-hidden">
+                             <div className="absolute inset-0" style={{ backgroundColor: blogSubtitleStyle.color || '' }} />
+                             <input type="color" value={blogSubtitleStyle.color || '#000000'}
+                               onChange={e => setBlogSubtitleStyle(s => ({ ...s, color: e.target.value }))}
+                               className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                           </div>
+                           {blogSubtitleStyle.color && (
+                             <button type="button" onClick={() => setBlogSubtitleStyle(s => ({ ...s, color: '' }))}
+                               className="text-[9px] text-muted-foreground/60 hover:text-destructive transition-colors focus:outline-none leading-tight">×</button>
+                           )}
+                         </label>
                       </div>
                     </div>
                     <button type="button" disabled={savingPageMeta === 'blog'} onClick={() => savePageMeta('blog', blogTitle, blogSubtitle, blogTitleStyle, blogSubtitleStyle)}
@@ -7751,6 +7777,19 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                         <button type="button" title={guideTitleStyle.bold===undefined?'Auto (global)':''} onClick={()=>setGuideTitleStyle(s=>({...s,bold:s.bold===undefined?true:s.bold===true?false:undefined}))} className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${guideTitleStyle.bold===true?'bg-foreground text-background border-foreground':guideTitleStyle.bold===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>B</button>
                         <button type="button" title={guideTitleStyle.italic===undefined?'Auto (global)':''} onClick={()=>setGuideTitleStyle(s=>({...s,italic:s.italic===undefined?true:s.italic===true?false:undefined}))} className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${guideTitleStyle.italic===true?'bg-foreground text-background border-foreground':guideTitleStyle.italic===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>I</button>
                         <button type="button" title={guideTitleStyle.caps===undefined?'Auto (global)':''} onClick={()=>setGuideTitleStyle(s=>({...s,caps:s.caps===undefined?true:s.caps===true?false:undefined}))} className={`h-6 px-1.5 rounded border text-[10px] tracking-widest transition-colors focus:outline-none ${guideTitleStyle.caps===true?'bg-foreground text-background border-foreground':guideTitleStyle.caps===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>C</button>
+                         <label className="flex items-center gap-1 cursor-pointer" title="Couleur du titre (vide = hérite du global)">
+                           <span className="text-[10px] text-muted-foreground shrink-0">A</span>
+                           <div className="relative w-5 h-5 rounded border border-border overflow-hidden">
+                             <div className="absolute inset-0" style={{ backgroundColor: guideTitleStyle.color || '' }} />
+                             <input type="color" value={guideTitleStyle.color || '#000000'}
+                               onChange={e => setGuideTitleStyle(s => ({ ...s, color: e.target.value }))}
+                               className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                           </div>
+                           {guideTitleStyle.color && (
+                             <button type="button" onClick={() => setGuideTitleStyle(s => ({ ...s, color: '' }))}
+                               className="text-[9px] text-muted-foreground/60 hover:text-destructive transition-colors focus:outline-none leading-tight">×</button>
+                           )}
+                         </label>
                       </div>
                     </div>
                     {/* H3 — subtitle */}
@@ -7766,6 +7805,19 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                         <button type="button" title={guideSubtitleStyle.bold===undefined?'Auto (global)':''} onClick={()=>setGuideSubtitleStyle(s=>({...s,bold:s.bold===undefined?true:s.bold===true?false:undefined}))} className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${guideSubtitleStyle.bold===true?'bg-foreground text-background border-foreground':guideSubtitleStyle.bold===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>B</button>
                         <button type="button" title={guideSubtitleStyle.italic===undefined?'Auto (global)':''} onClick={()=>setGuideSubtitleStyle(s=>({...s,italic:s.italic===undefined?true:s.italic===true?false:undefined}))} className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${guideSubtitleStyle.italic===true?'bg-foreground text-background border-foreground':guideSubtitleStyle.italic===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>I</button>
                         <button type="button" title={guideSubtitleStyle.caps===undefined?'Auto (global)':''} onClick={()=>setGuideSubtitleStyle(s=>({...s,caps:s.caps===undefined?true:s.caps===true?false:undefined}))} className={`h-6 px-1.5 rounded border text-[10px] tracking-widest transition-colors focus:outline-none ${guideSubtitleStyle.caps===true?'bg-foreground text-background border-foreground':guideSubtitleStyle.caps===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>C</button>
+                         <label className="flex items-center gap-1 cursor-pointer" title="Couleur du titre (vide = hérite du global)">
+                           <span className="text-[10px] text-muted-foreground shrink-0">A</span>
+                           <div className="relative w-5 h-5 rounded border border-border overflow-hidden">
+                             <div className="absolute inset-0" style={{ backgroundColor: guideSubtitleStyle.color || '' }} />
+                             <input type="color" value={guideSubtitleStyle.color || '#000000'}
+                               onChange={e => setGuideSubtitleStyle(s => ({ ...s, color: e.target.value }))}
+                               className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                           </div>
+                           {guideSubtitleStyle.color && (
+                             <button type="button" onClick={() => setGuideSubtitleStyle(s => ({ ...s, color: '' }))}
+                               className="text-[9px] text-muted-foreground/60 hover:text-destructive transition-colors focus:outline-none leading-tight">×</button>
+                           )}
+                         </label>
                       </div>
                     </div>
                     <button type="button" disabled={savingPageMeta === 'guide'} onClick={() => savePageMeta('guide', guideTitle, guideSubtitle, guideTitleStyle, guideSubtitleStyle)}
