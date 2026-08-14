@@ -2060,11 +2060,11 @@ export default function DealerPage() {
     const _txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
     const labelStyle: React.CSSProperties = {
       fontFamily:    (disp.globalFontFamily as string | undefined) ?? undefined,
-      fontSize:      _tsMap[(disp.h3Size || disp.globalTitleSize) as string] ?? undefined,
-      fontWeight:    (disp as any).h3Bold !== false ? 700 : 400,
-      fontStyle:     (disp as any).h3Italic ? 'italic' : undefined,
-      textTransform: (disp as any).h3Caps  ? 'uppercase' : undefined,
-      color:         ((disp.h3Color || disp.globalTitleColor) as string | undefined) ?? undefined,
+      fontSize:      _tsMap[(disp.h2Size || disp.globalTitleSize) as string] ?? undefined,
+      fontWeight:    (disp as any).h2Bold !== false ? 700 : 400,
+      fontStyle:     (disp as any).h2Italic ? 'italic' : undefined,
+      textTransform: (disp as any).h2Caps  ? 'uppercase' : undefined,
+      color:         ((disp.h2Color || disp.globalTitleColor) as string | undefined) ?? undefined,
     };
     const titleStyle: React.CSSProperties = { fontSize: _txMap[disp.globalTextSize as string] ?? undefined };
     const introStyle: React.CSSProperties = { fontSize: _txMap[disp.globalTextSize as string] ? `calc(${_txMap[disp.globalTextSize as string]} - 0.0625rem)` : undefined, color: (disp.globalTextColor as string | undefined) ?? undefined };
@@ -5275,12 +5275,12 @@ export default function DealerPage() {
         const _tsMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
         const _txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
         const labelStyle: React.CSSProperties = {
-          fontFamily:    (disp.globalFontFamily as string | undefined) ?? undefined,
-          fontSize:      _tsMap[(disp.h3Size || disp.globalTitleSize) as string] ?? undefined,
-          fontWeight:    (disp as any).h3Bold !== false ? 700 : 400,
-          fontStyle:     (disp as any).h3Italic ? 'italic' : undefined,
-          textTransform: (disp as any).h3Caps  ? 'uppercase' : undefined,
-          color:         ((disp.h3Color || disp.globalTitleColor) as string | undefined) ?? undefined,
+      fontFamily:    (disp.globalFontFamily as string | undefined) ?? undefined,
+      fontSize:      _tsMap[(disp.h2Size || disp.globalTitleSize) as string] ?? undefined,
+      fontWeight:    (disp as any).h2Bold !== false ? 700 : 400,
+      fontStyle:     (disp as any).h2Italic ? 'italic' : undefined,
+      textTransform: (disp as any).h2Caps  ? 'uppercase' : undefined,
+      color:         ((disp.h2Color || disp.globalTitleColor) as string | undefined) ?? undefined,
         };
         const titleStyle: React.CSSProperties = {
           fontSize: _txMap[disp.globalTextSize as string] ?? undefined,
