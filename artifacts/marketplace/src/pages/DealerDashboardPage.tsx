@@ -24,7 +24,7 @@ import {
   Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
   AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe, Upload, Play, ChevronUp, ChevronDown, Pencil,
   CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
-  Search, Link2, Copy, Server, Info, Share2, Newspaper, MessageCircle, Store, AlertCircle, ArrowUpDown,
+  Search, Link2, Copy, Server, Info, Share2, Newspaper, MessageCircle, Store, AlertCircle, ArrowUpDown, HelpCircle,
   Download, FileUp, TrendingUp, Calendar,
 } from 'lucide-react';
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
@@ -3920,7 +3920,7 @@ function InfoPageBlockEditor({
   const [descFont, setDescFont] = useState<string>(parsed.descFont ?? '');
 
   // Info cards
-  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaBtnSize: string; ctaBg: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider'; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean };
+  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaBtnSize: string; ctaBg: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'faq' | string; bgColor?: string; faqTextColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean };
   const [cards, setCards] = useState<PageInfoCard[]>(() =>
     (parsed.infoCards ?? []).map((x: any, i: number) => ({ ...x, _id: i }))
   );
@@ -3962,6 +3962,7 @@ function InfoPageBlockEditor({
   const addCard    = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'lg',      titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
   const addDivider = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '',     subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'divider', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
   const addTestimonial = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '5', subtitleIcon: '', title: 'Client satisfait', subtitle: 'Achat vérifié', text: 'Service impeccable, je recommande vivement cette concession.', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'testimonial', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
+  const addFaq        = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'faq', bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
   const updateCard = (id: number, field: string, value: string | boolean) => setCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
   const removeCard = (id: number) => setCards(prev => prev.filter(c => c._id !== id));
   const cardSensors = useSensors(
@@ -4094,6 +4095,11 @@ function InfoPageBlockEditor({
               title="Ajouter un avis client">
               <Star className="w-3.5 h-3.5" />Témoignage
             </button>
+            <button type="button" onClick={addFaq}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none"
+              title="Ajouter un accordéon Q&A">
+              <HelpCircle className="w-3.5 h-3.5" />Q&A
+            </button>
           </div>
         </div>
         <DndContext sensors={cardSensors} collisionDetection={closestCenter} onDragEnd={handleCardDragEnd}>
@@ -4141,7 +4147,35 @@ function InfoPageBlockEditor({
                 </div>
               )}
               <div className="flex-1 min-w-0 space-y-1.5">
-                {card.size !== 'sm' ? (
+                {card.size === 'faq' ? (
+                  <div className="space-y-1.5">
+                    <Input value={card.title} onChange={e => updateCard(card._id, 'title', e.target.value)}
+                      autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Question" className="text-sm h-8" />
+                    <textarea value={card.text} onChange={e => updateCard(card._id, 'text', e.target.value)}
+                      autoCapitalize="sentences" spellCheck autoCorrect="on" placeholder="Réponse" rows={3}
+                      className="w-full text-sm rounded-md border border-input bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
+                    <div className="flex items-center gap-3 flex-wrap pt-0.5">
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <span className="text-[10px] text-muted-foreground shrink-0">Fond :</span>
+                        <div className="relative w-6 h-6 rounded-md border border-border overflow-hidden">
+                          <div className="absolute inset-0" style={{ backgroundColor: card.bgColor || '#ffffff' }} />
+                          <input type="color" value={card.bgColor || '#ffffff'}
+                            onChange={e => updateCard(card._id, 'bgColor', e.target.value)}
+                            className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                        </div>
+                      </label>
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <span className="text-[10px] text-muted-foreground shrink-0">Texte :</span>
+                        <div className="relative w-6 h-6 rounded-md border border-border overflow-hidden">
+                          <div className="absolute inset-0" style={{ backgroundColor: card.faqTextColor || '#374151' }} />
+                          <input type="color" value={card.faqTextColor || '#374151'}
+                            onChange={e => updateCard(card._id, 'faqTextColor', e.target.value)}
+                            className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                        </div>
+                      </label>
+                    </div>
+                  </div>
+                ) : card.size !== 'sm' ? (
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2">
                       <div className="relative shrink-0">
@@ -4304,7 +4338,7 @@ function InfoPageBlockEditor({
                     </div>
                   </div>
                 )}
-                {(() => {
+                {card.size !== 'faq' && (() => {
                   const maxLen = card.size === 'sm' ? 80 : card.size === 'lg' ? 200 : 400;
                   const len = card.text?.length ?? 0;
                   const nearLimit = len >= maxLen * 0.75;
@@ -4316,7 +4350,7 @@ function InfoPageBlockEditor({
                     </div>
                   );
                 })()}
-                {card.size !== 'sm' && (
+                {card.size !== 'sm' && card.size !== 'faq' && (
                   <div className="flex items-start gap-1.5 pt-0.5">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mt-2 shrink-0">CTA</span>
                     <div className="flex-1 space-y-1 min-w-0">
@@ -4380,7 +4414,7 @@ function InfoPageBlockEditor({
                 )}
                 <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center">
                   <div className="flex gap-1">
-                    {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière'],['vertical-lg','Verticale G'],['vertical-md','Verticale M'],['cta-strip','Bandeau CTA'],['testimonial','Témoignage']] as const).map(([s, label]) => (
+                    {([['sm','Compacte'],['lg','Grande'],['banner-md','Bannière M'],['banner','Bannière'],['vertical-lg','Verticale G'],['vertical-md','Verticale M'],['cta-strip','Bandeau CTA'],['testimonial','Témoignage'],['faq','Q&A']] as const).map(([s, label]) => (
                       <button key={s} type="button" onClick={() => updateCard(card._id, 'size', s)}
                         className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                         {label}
