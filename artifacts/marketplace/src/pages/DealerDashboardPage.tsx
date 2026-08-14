@@ -5131,7 +5131,31 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const oldIdx = prev.findIndex(c => c._id === (active.id as number));
       const newIdx = prev.findIndex(c => c._id === (over.id as number));
       if (oldIdx < 0 || newIdx < 0) return prev;
-      return arrayMove(prev, oldIdx, newIdx);
+      const reordered = arrayMove(prev, oldIdx, newIdx);
+
+      // Re-enforce Q&A grouping: if FAQ cards are no longer contiguous after the
+      // drag, re-cluster them at the position of the first FAQ in the reordered array.
+      const faqCards = reordered.filter(c => c.size === 'faq');
+      if (faqCards.length <= 1) return reordered; // 0 or 1 FAQ → always grouped
+      const faqIndices = reordered.reduce((acc: number[], c, i) =>
+        c.size === 'faq' ? [...acc, i] : acc, []);
+      const contiguous = faqIndices.every((idx, i) =>
+        i === 0 || idx === faqIndices[i - 1] + 1);
+      if (contiguous) return reordered;
+
+      // Non-contiguous: keep non-FAQ cards in their relative order and insert all
+      // FAQ cards as a group at the position of the first FAQ that appears.
+      const result: typeof reordered = [];
+      let faqsPlaced = false;
+      for (const card of reordered) {
+        if (card.size === 'faq') {
+          if (!faqsPlaced) { faqCards.forEach(f => result.push(f)); faqsPlaced = true; }
+          // individual FAQ instances are skipped — they were already pushed as a group
+        } else {
+          result.push(card);
+        }
+      }
+      return result;
     });
   };
   const saveHomeInfoCards = async (cards: InfoCard[]) => {
@@ -5393,7 +5417,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setWhyItems(prev => prev.filter(x => x._id !== id));
 
 
-  const { data: pages = [], isLoading } = useQuery<any[]>({
+  // NOTE: no default `= []` here — undefined while loading lets the effect guard skip,
+  // preventing an infinite re-render loop (new [] reference each render ↔ setCustomOrder loop).
+  const { data: pages, isLoading } = useQuery<any[]>({
     queryKey: ['myDealerPages'],
     queryFn: () => customFetch<any[]>('/api/dealers/my/pages'),
   });
@@ -5519,6 +5545,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setCustomOrder(prev => {
       const kept = prev.filter(id => ids.includes(id));   // preserve drag order, drop deleted
       const added = ids.filter(id => !prev.includes(id)); // append new entries at the end
+      // Stability guard: if nothing changed, return the same reference so React
+      // does not schedule another re-render (avoids a secondary loop on refetch).
+      if (kept.length === prev.length && added.length === 0) return prev;
       return [...kept, ...added];
     });
   }, [pages]);
