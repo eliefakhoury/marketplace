@@ -5,6 +5,8 @@ import { useGetDealer, useGetDealerListings, useGetDealerStats, customFetch, use
 import ListingCard from '@/components/ListingCard';
 import DealerMap, { DealerMapGeocoded } from '@/components/DealerMap';
 import BookingModal from '@/components/BookingModal';
+import { DealerBlogTab }  from './dealer/DealerBlogTab';
+import { DealerGuideTab } from './dealer/DealerGuideTab';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import SeoHead from '@/components/SeoHead';
@@ -4554,349 +4556,79 @@ export default function DealerPage() {
         )}
 
         {/* ── Blog tab ── */}
-        {tab === 'blog' && (() => {
-          type FtSection = { id: string; image: string; text: string };
-          type FtPost = { id: string; title: string; coverImage: string; intro?: string; body: string; sections?: FtSection[]; createdAt: string };
-          const posts: FtPost[] = blogPosts as FtPost[];
-          const _szM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
-          const _bts = (disp as any).blogTitleStyle ?? {};
-          const _bss = (disp as any).blogSubtitleStyle ?? {};
-          if (posts.length === 0) return (
-            <div className="space-y-6">
-              <div>
-                <h2 className={_bts.align ? (_bts.align === 'right' ? 'text-right' : _bts.align === 'left' ? 'text-left' : 'text-center') : h2AlignCls} style={(() => ({ fontFamily: _bts.font || (disp as any).globalFontFamily || undefined, fontSize: _bts.size ? (_szM[_bts.size] ?? undefined) : (_gh2Size ? (_szM[_gh2Size] ?? undefined) : undefined), fontWeight: _bts.bold != null ? (_bts.bold ? 700 : 400) : (_gh2Bold === false ? 400 : 700), fontStyle: (_bts.italic ?? _gh2Italic) ? 'italic' : undefined, textTransform: _bts.caps != null ? (_bts.caps ? 'uppercase' : undefined) : (_gh2Caps !== false ? 'uppercase' : undefined), color: _bts.color || ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined }))()}>{(disp as any).blogTitle || _tabSeo.h1 || 'Blog'}</h2>
-                {(disp as any).blogSubtitle && <p className={`text-sm mt-1 ${_bss.align ? (_bss.align === 'right' ? 'text-right' : _bss.align === 'left' ? 'text-left' : 'text-center') : h2AlignCls}`} style={(() => ({ fontFamily: _bss.font || (disp as any).globalFontFamily || undefined, fontSize: _bss.size ? (_szM[_bss.size] ?? undefined) : undefined, fontWeight: _bss.bold != null ? (_bss.bold ? 700 : 400) : undefined, fontStyle: _bss.italic ? 'italic' : undefined, textTransform: _bss.caps ? 'uppercase' : undefined, color: _bss.color || ((disp as any).h3Color || (disp as any).globalTitleColor) || undefined }))()}>{(disp as any).blogSubtitle}</p>}
-              </div>
-              <div className="py-20 text-center text-muted-foreground">
-                <FileText className="w-10 h-10 mx-auto mb-3 opacity-20" />
-                <p className="text-sm font-medium">Aucun article pour le moment.</p>
-                <p className="text-xs mt-1 opacity-60">Les articles de blog apparaîtront ici dès leur publication.</p>
-              </div>
-            </div>
-          );
-          // ── Card grid with inline reader ──
-          const BLOG_PAGE_SIZE = 6;
-          const filteredPosts  = blogSearch.trim() ? posts.filter((p: any) => (p.title + ' ' + (p.intro ?? '') + ' ' + (p.body ?? '')).toLowerCase().includes(blogSearch.toLowerCase())) : posts;
-          const totalBlogPages = Math.ceil(filteredPosts.length / BLOG_PAGE_SIZE);
-          const safeBlogPage   = Math.min(blogPage, Math.max(0, totalBlogPages - 1));
-          const pagePosts      = filteredPosts.slice(safeBlogPage * BLOG_PAGE_SIZE, (safeBlogPage + 1) * BLOG_PAGE_SIZE);
-          return (
-            <div className="space-y-6">
-            <div>
-              <h2 className={_bts.align ? (_bts.align === 'right' ? 'text-right' : _bts.align === 'left' ? 'text-left' : 'text-center') : h2AlignCls} style={(() => ({ fontFamily: _bts.font || (disp as any).globalFontFamily || undefined, fontSize: _bts.size ? (_szM[_bts.size] ?? undefined) : (_gh2Size ? (_szM[_gh2Size] ?? undefined) : undefined), fontWeight: _bts.bold != null ? (_bts.bold ? 700 : 400) : (_gh2Bold === false ? 400 : 700), fontStyle: (_bts.italic ?? _gh2Italic) ? 'italic' : undefined, textTransform: _bts.caps != null ? (_bts.caps ? 'uppercase' : undefined) : (_gh2Caps !== false ? 'uppercase' : undefined), color: _bts.color || ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined }))()}>{(disp as any).blogTitle || _tabSeo.h1 || 'Blog'}</h2>
-              {(disp as any).blogSubtitle && <p className={`text-sm mt-1 ${_bss.align ? (_bss.align === 'right' ? 'text-right' : _bss.align === 'left' ? 'text-left' : 'text-center') : h2AlignCls}`} style={(() => ({ fontFamily: _bss.font || (disp as any).globalFontFamily || undefined, fontSize: _bss.size ? (_szM[_bss.size] ?? undefined) : undefined, fontWeight: _bss.bold != null ? (_bss.bold ? 700 : 400) : undefined, fontStyle: _bss.italic ? 'italic' : undefined, textTransform: _bss.caps ? 'uppercase' : undefined, color: _bss.color || ((disp as any).h3Color || (disp as any).globalTitleColor) || undefined }))()}>{(disp as any).blogSubtitle}</p>}
-              {posts.length > 0 && <p className={`text-xs text-muted-foreground mt-1 ${h2AlignCls}`}>{blogSearch.trim() ? `${filteredPosts.length} sur ${posts.length}` : posts.length} article{posts.length > 1 ? 's' : ''}</p>}
-            </div>
-            {posts.length > 3 && (
-              <div className="relative max-w-sm">
-                <input type="text" value={blogSearch} onChange={e => { setBlogSearch(e.target.value); setBlogPage(0); }}
-                  placeholder="Rechercher un article…"
-                  className="w-full pl-9 pr-3 py-2 text-sm border border-border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-accent/50" />
-                <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-              </div>
-            )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {filteredPosts.length === 0 && (
-                <div className="col-span-full py-16 text-center text-muted-foreground">
-                  <p className="text-sm font-medium">Aucun article pour « {blogSearch} ».</p>
-                  <button type="button" onClick={() => setBlogSearch('')} className="mt-3 text-xs underline hover:text-foreground transition-colors">Effacer la recherche</button>
-                </div>
-              )}
-              {pagePosts.map(post => {
-                const isOpen = post.id === selectedPostId;
-                return (
-                  <article
-                    key={post.id}
-                    data-post-id={post.id}
-                    className={`border border-border bg-card overflow-hidden transition-shadow ${isOpen ? 'col-span-full' : 'flex flex-col group cursor-pointer hover:shadow-md'}`}
-                    style={{ borderRadius: _cardRad ? _cardRad + 'px' : undefined }}
-                    onClick={isOpen ? undefined : () => setSelectedPostId(post.id)}
-                  >
-                    {isOpen ? (
-                      <>
-                        {post.coverImage ? (
-                          <div className="relative">
-                            <div className="w-full overflow-hidden" style={{ borderTopLeftRadius: _cardRad + 'px', borderTopRightRadius: _cardRad + 'px', maxHeight: 400 }}>
-                              <img src={post.coverImage} alt={post.title} className="w-full object-cover" style={{ maxHeight: 400 }} />
-                            </div>
-                            <button type="button" onClick={() => setSelectedPostId(null)} className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center hover:bg-black/60 transition-colors text-white">
-                              <X className="w-4 h-4" />
-                            </button>
-                          </div>
-                        ) : null}
-                        <div className="p-6 sm:p-8">
-                          <div className="flex items-start justify-between gap-4 mb-2">
-                            <h2 className={`text-2xl ${h2BoldCls} text-foreground leading-tight`} style={h2InlineStyle}>{post.title}</h2>
-                            {!post.coverImage && (
-                              <button type="button" onClick={() => setSelectedPostId(null)} className="shrink-0 w-8 h-8 rounded-full bg-muted flex items-center justify-center hover:bg-border transition-colors">
-                                <X className="w-4 h-4" />
-                              </button>
-                            )}
-                          </div>
-                          <p className="text-xs text-muted-foreground mb-6 opacity-60">
-                            {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
-                          </p>
-                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro, brandPrimary, setTab)}</p>}
-                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body, brandPrimary, setTab)}</p>}
-                          {(post.sections ?? []).map(section => (
-                            <div key={section.id} className="mb-8">
-                              {section.image && <div className="w-full rounded-xl overflow-hidden mb-4"><img src={section.image} alt="" className="w-full object-cover max-h-96" loading="lazy" /></div>}
-                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text, brandPrimary, setTab)}</p>}
-                            </div>
-                          ))}
-                           <PostShareBar title={post.title} />
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        {post.coverImage && (
-                          <div className="aspect-video w-full overflow-hidden relative">
-                            <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
-                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
-                              <span className="w-10 h-10 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
-                                <Eye className="w-5 h-5 text-foreground" />
-                              </span>
-                            </div>
-                          </div>
-                        )}
-                        <div className="p-5 flex flex-col flex-1">
-                          <h3 className="font-semibold text-foreground leading-snug mb-2">{post.title}</h3>
-                          {post.intro && <p className="text-sm font-medium text-foreground/70 leading-relaxed mb-2 line-clamp-2">{stripLinks(post.intro)}</p>}
-                          {post.body && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 flex-1 whitespace-pre-wrap">{stripLinks(post.body)}</p>}
-                          {(post.sections ?? []).length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 mt-3">
-                              {(post.sections ?? []).filter(s => s.image).slice(0, 3).map(s => (
-                                <img key={s.id} src={s.image} alt="" className="w-10 h-8 object-cover rounded" loading="lazy" />
-                              ))}
-                              {(post.sections ?? []).length > 3 && <span className="text-xs text-muted-foreground self-center">+{(post.sections ?? []).length - 3} photo{(post.sections ?? []).length - 3 > 1 ? 's' : ''}</span>}
-                            </div>
-                          )}
-                          <div className="flex items-center justify-between mt-3">
-                            <div className="flex items-center gap-2 text-xs text-muted-foreground opacity-60">
-                              <span>{(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}</span>
-                              {(() => { const words = [post.intro, post.body, ...(post.sections ?? []).map((s: any) => s.text)].filter(Boolean).join(' ').split(/\s+/).length; const mins = Math.max(1, Math.round(words / 200)); return <span>· {mins} min</span>; })()}
-                            </div>
-                            <button type="button" onClick={e => { e.stopPropagation(); setSelectedPostId(post.id); }} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-lg hover:bg-muted">
-                              <Eye className="w-3.5 h-3.5" />
-                              Lire
-                            </button>
-                          </div>
-                        </div>
-                      </>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-            {totalBlogPages > 1 && (
-              <div className="flex items-center justify-center gap-1.5 pt-2">
-                <button
-                  disabled={safeBlogPage === 0}
-                  onClick={() => { setBlogPage(safeBlogPage - 1); setSelectedPostId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                  className="w-8 h-8 flex items-center justify-center rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 transition-colors">
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                {Array.from({ length: totalBlogPages }, (_, i) => (
-                  <button key={i}
-                    onClick={() => { setBlogPage(i); setSelectedPostId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                    className={`w-8 h-8 flex items-center justify-center rounded-lg text-sm font-medium border transition-colors ${safeBlogPage === i ? 'bg-accent text-accent-foreground border-accent' : 'border-border bg-card hover:bg-muted text-foreground'}`}>
-                    {i + 1}
-                  </button>
-                ))}
-                <button
-                  disabled={safeBlogPage >= totalBlogPages - 1}
-                  onClick={() => { setBlogPage(safeBlogPage + 1); setSelectedPostId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                  className="w-8 h-8 flex items-center justify-center rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 transition-colors">
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-            {/* ── Blog info cards ── */}
-            {(() => {
-              const _blogDef = (disp as any).blogCardDefaults ?? {};
-              const _bics: any[] = (() => { try { const r = (disp as any).blogInfoCards; return Array.isArray(r) ? r : []; } catch { return []; } })().map((c: any) => ({ ...c, titleSize: c.titleSize || _blogDef.titleSize || '', textSize: c.textSize || _blogDef.textSize || '' }));
-              if (!_bics.length) return null;
-              return <InfoPageBlocks content={JSON.stringify({ __infoPage: true, infoCards: _bics })} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} cardRadius={_cardRad} sectionSpacing={(disp as any).sectionSpacing ?? 40} />;
-            })()}
-            </div>
-          );
-        })()}
+        {tab === 'blog' && (
+          <DealerBlogTab
+            posts={blogPosts}
+            selectedPostId={selectedPostId}
+            setSelectedPostId={setSelectedPostId}
+            blogSearch={blogSearch}
+            setBlogSearch={setBlogSearch}
+            blogPage={blogPage}
+            setBlogPage={setBlogPage}
+            disp={disp as any}
+            brandPrimary={brandPrimary}
+            _cardRad={_cardRad}
+            h2AlignCls={h2AlignCls}
+            h2BoldCls={h2BoldCls}
+            h2InlineStyle={h2InlineStyle}
+            _gh2Size={_gh2Size}
+            _gh2Bold={_gh2Bold}
+            _gh2Caps={_gh2Caps}
+            _gh2Italic={_gh2Italic}
+            _tabSeo={_tabSeo}
+            renderLinkedText={renderLinkedText}
+            stripLinks={stripLinks}
+            PostShareBar={PostShareBar}
+            InfoPageBlocks={InfoPageBlocks}
+            icoH2BoxStyle={icoH2BoxStyle}
+            icoH3BoxStyle={icoH3BoxStyle}
+            icoH2IcnCls={icoH2IcnCls}
+            icoH3IcnCls={icoH3IcnCls}
+            icoH2Cls={icoH2Cls}
+            icoH3Cls={icoH3Cls}
+            _h2a={_h2a}
+            _h3a={_h3a}
+            setTab={setTab}
+          />
+        )}
+
 
         {/* ── Guide tab ── */}
-        {tab === 'guide' && (() => {
-          type FtSection = { id: string; image: string; text: string };
-          type FtPost = { id: string; title: string; coverImage: string; intro?: string; body: string; sections?: FtSection[]; createdAt: string };
-          const posts: FtPost[] = guidePosts as FtPost[];
-          const _szM2: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
-          const _gts = (disp as any).guideTitleStyle ?? {};
-          const _gss = (disp as any).guideSubtitleStyle ?? {};
-          if (posts.length === 0) return (
-            <div className="space-y-6">
-              <div>
-                <h2 className={_gts.align ? (_gts.align === 'right' ? 'text-right' : _gts.align === 'left' ? 'text-left' : 'text-center') : h2AlignCls} style={(() => ({ fontFamily: _gts.font || (disp as any).globalFontFamily || undefined, fontSize: _gts.size ? (_szM2[_gts.size] ?? undefined) : (_gh2Size ? (_szM2[_gh2Size] ?? undefined) : undefined), fontWeight: _gts.bold != null ? (_gts.bold ? 700 : 400) : (_gh2Bold === false ? 400 : 700), fontStyle: (_gts.italic ?? _gh2Italic) ? 'italic' : undefined, textTransform: _gts.caps != null ? (_gts.caps ? 'uppercase' : undefined) : (_gh2Caps !== false ? 'uppercase' : undefined), color: _gts.color || ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined }))()}>{(disp as any).guideTitle || _tabSeo.h1 || 'Guide'}</h2>
-                {(disp as any).guideSubtitle && <p className={`text-sm mt-1 ${_gss.align ? (_gss.align === 'right' ? 'text-right' : _gss.align === 'left' ? 'text-left' : 'text-center') : h2AlignCls}`} style={(() => ({ fontFamily: _gss.font || (disp as any).globalFontFamily || undefined, fontSize: _gss.size ? (_szM2[_gss.size] ?? undefined) : undefined, fontWeight: _gss.bold != null ? (_gss.bold ? 700 : 400) : undefined, fontStyle: _gss.italic ? 'italic' : undefined, textTransform: _gss.caps ? 'uppercase' : undefined, color: _gss.color || ((disp as any).h3Color || (disp as any).globalTitleColor) || undefined }))()}>{(disp as any).guideSubtitle}</p>}
-              </div>
-              <div className="py-20 text-center text-muted-foreground">
-                <BookOpen className="w-10 h-10 mx-auto mb-3 opacity-20" />
-                <p className="text-sm font-medium">Aucun guide pour le moment.</p>
-                <p className="text-xs mt-1 opacity-60">Les guides et conseils apparaîtront ici dès leur publication.</p>
-              </div>
-            </div>
-          );
-          // ── Card grid with inline reader ──
-          const GUIDE_PAGE_SIZE  = 6;
-          const filteredPosts    = guideSearch.trim() ? posts.filter((p: any) => (p.title + ' ' + (p.intro ?? '') + ' ' + (p.body ?? '')).toLowerCase().includes(guideSearch.toLowerCase())) : posts;
-          const totalGuidePages  = Math.ceil(filteredPosts.length / GUIDE_PAGE_SIZE);
-          const safeGuidePage    = Math.min(guidePage, Math.max(0, totalGuidePages - 1));
-          const pagePosts        = filteredPosts.slice(safeGuidePage * GUIDE_PAGE_SIZE, (safeGuidePage + 1) * GUIDE_PAGE_SIZE);
-          return (
-            <div className="space-y-6">
-            <div>
-              <h2 className={_gts.align ? (_gts.align === 'right' ? 'text-right' : _gts.align === 'left' ? 'text-left' : 'text-center') : h2AlignCls} style={(() => ({ fontFamily: _gts.font || (disp as any).globalFontFamily || undefined, fontSize: _gts.size ? (_szM2[_gts.size] ?? undefined) : (_gh2Size ? (_szM2[_gh2Size] ?? undefined) : undefined), fontWeight: _gts.bold != null ? (_gts.bold ? 700 : 400) : (_gh2Bold === false ? 400 : 700), fontStyle: (_gts.italic ?? _gh2Italic) ? 'italic' : undefined, textTransform: _gts.caps != null ? (_gts.caps ? 'uppercase' : undefined) : (_gh2Caps !== false ? 'uppercase' : undefined), color: _gts.color || ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined }))()}>{(disp as any).guideTitle || _tabSeo.h1 || 'Guide'}</h2>
-              {(disp as any).guideSubtitle && <p className={`text-sm mt-1 ${_gss.align ? (_gss.align === 'right' ? 'text-right' : _gss.align === 'left' ? 'text-left' : 'text-center') : h2AlignCls}`} style={(() => ({ fontFamily: _gss.font || (disp as any).globalFontFamily || undefined, fontSize: _gss.size ? (_szM2[_gss.size] ?? undefined) : undefined, fontWeight: _gss.bold != null ? (_gss.bold ? 700 : 400) : undefined, fontStyle: _gss.italic ? 'italic' : undefined, textTransform: _gss.caps ? 'uppercase' : undefined, color: _gss.color || ((disp as any).h3Color || (disp as any).globalTitleColor) || undefined }))()}>{(disp as any).guideSubtitle}</p>}
-              {posts.length > 0 && <p className={`text-xs text-muted-foreground mt-1 ${h2AlignCls}`}>{guideSearch.trim() ? `${filteredPosts.length} sur ${posts.length}` : posts.length} guide{posts.length > 1 ? 's' : ''}</p>}
-            </div>
-            {posts.length > 3 && (
-              <div className="relative max-w-sm">
-                <input type="text" value={guideSearch} onChange={e => { setGuideSearch(e.target.value); setGuidePage(0); }}
-                  placeholder="Rechercher un guide…"
-                  className="w-full pl-9 pr-3 py-2 text-sm border border-border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-accent/50" />
-                <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-              </div>
-            )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {filteredPosts.length === 0 && (
-                <div className="col-span-full py-16 text-center text-muted-foreground">
-                  <p className="text-sm font-medium">Aucun guide pour « {guideSearch} ».</p>
-                  <button type="button" onClick={() => setGuideSearch('')} className="mt-3 text-xs underline hover:text-foreground transition-colors">Effacer la recherche</button>
-                </div>
-              )}
-              {pagePosts.map(post => {
-                const isOpen = post.id === selectedPostId;
-                return (
-                  <article
-                    key={post.id}
-                    data-post-id={post.id}
-                    className={`border border-border bg-card overflow-hidden transition-shadow ${isOpen ? 'col-span-full' : 'flex flex-col group cursor-pointer hover:shadow-md'}`}
-                    style={{ borderRadius: _cardRad ? _cardRad + 'px' : undefined }}
-                    onClick={isOpen ? undefined : () => setSelectedPostId(post.id)}
-                  >
-                    {isOpen ? (
-                      <>
-                        {post.coverImage ? (
-                          <div className="relative">
-                            <div className="w-full overflow-hidden" style={{ borderTopLeftRadius: _cardRad + 'px', borderTopRightRadius: _cardRad + 'px', maxHeight: 400 }}>
-                              <img src={post.coverImage} alt={post.title} className="w-full object-cover" style={{ maxHeight: 400 }} />
-                            </div>
-                            <button type="button" onClick={() => setSelectedPostId(null)} className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center hover:bg-black/60 transition-colors text-white">
-                              <X className="w-4 h-4" />
-                            </button>
-                          </div>
-                        ) : null}
-                        <div className="p-6 sm:p-8">
-                          <div className="flex items-start justify-between gap-4 mb-1">
-                            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-muted text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                              <BookOpen className="w-3 h-3" />Guide
-                            </span>
-                            {!post.coverImage && (
-                              <button type="button" onClick={() => setSelectedPostId(null)} className="shrink-0 w-8 h-8 rounded-full bg-muted flex items-center justify-center hover:bg-border transition-colors">
-                                <X className="w-4 h-4" />
-                              </button>
-                            )}
-                          </div>
-                          <div className="flex items-start justify-between gap-4 mb-2">
-                            <h2 className={`text-2xl ${h2BoldCls} text-foreground leading-tight`} style={h2InlineStyle}>{post.title}</h2>
-                          </div>
-                          <p className="text-xs text-muted-foreground mb-6 opacity-60">
-                            {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
-                          </p>
-                          {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro, brandPrimary, setTab)}</p>}
-                          {post.body && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body, brandPrimary, setTab)}</p>}
-                          {(post.sections ?? []).map(section => (
-                            <div key={section.id} className="mb-8">
-                              {section.image && <div className="w-full rounded-xl overflow-hidden mb-4"><img src={section.image} alt="" className="w-full object-cover max-h-96" loading="lazy" /></div>}
-                              {section.text && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text, brandPrimary, setTab)}</p>}
-                            </div>
-                          ))}
-                           <PostShareBar title={post.title} />
-                        </div>
-                      </>
-                    ) : (
-                       <>
-                         {post.coverImage && (
-                           <div className="aspect-video w-full overflow-hidden relative">
-                             <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
-                             <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
-                               <span className="w-10 h-10 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
-                                 <Eye className="w-5 h-5 text-foreground" />
-                               </span>
-                             </div>
-                           </div>
-                         )}
-                         <div className="p-5 flex flex-col flex-1">
-                           <span className="inline-flex items-center self-start gap-1 px-2 py-0.5 mb-2 rounded-full bg-muted text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                             <BookOpen className="w-2.5 h-2.5" />Guide
-                           </span>
-                           <h3 className="font-semibold text-foreground leading-snug mb-2">{post.title}</h3>
-                           {post.intro && <p className="text-sm font-medium text-foreground/70 leading-relaxed mb-2 line-clamp-2">{stripLinks(post.intro)}</p>}
-                           {post.body && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 flex-1 whitespace-pre-wrap">{stripLinks(post.body)}</p>}
-                           {(post.sections ?? []).length > 0 && (
-                             <div className="flex flex-wrap gap-1.5 mt-3">
-                               {(post.sections ?? []).filter(s => s.image).slice(0, 3).map(s => (
-                                 <img key={s.id} src={s.image} alt="" className="w-10 h-8 object-cover rounded" loading="lazy" />
-                               ))}
-                               {(post.sections ?? []).length > 3 && <span className="text-xs text-muted-foreground self-center">+{(post.sections ?? []).length - 3} photo{(post.sections ?? []).length - 3 > 1 ? 's' : ''}</span>}
-                             </div>
-                           )}
-                           <div className="flex items-center justify-between mt-auto pt-3">
-                             <p className="text-xs text-muted-foreground opacity-60">
-                               {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
-                             </p>
-                             <button type="button" onClick={e => { e.stopPropagation(); setSelectedPostId(post.id); }} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-lg hover:bg-muted">
-                               <Eye className="w-3.5 h-3.5" />
-                               Lire
-                             </button>
-                           </div>
-                         </div>
-                       </>
-                     )}
-                  </article>
-                );
-              })}
-            </div>
-            {totalGuidePages > 1 && (
-              <div className="flex items-center justify-center gap-1.5 pt-2">
-                <button
-                  disabled={safeGuidePage === 0}
-                  onClick={() => { setGuidePage(safeGuidePage - 1); setSelectedPostId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                  className="w-8 h-8 flex items-center justify-center rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 transition-colors">
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                {Array.from({ length: totalGuidePages }, (_, i) => (
-                  <button key={i}
-                    onClick={() => { setGuidePage(i); setSelectedPostId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                    className={`w-8 h-8 flex items-center justify-center rounded-lg text-sm font-medium border transition-colors ${safeGuidePage === i ? 'bg-accent text-accent-foreground border-accent' : 'border-border bg-card hover:bg-muted text-foreground'}`}>
-                    {i + 1}
-                  </button>
-                ))}
-                <button
-                  disabled={safeGuidePage >= totalGuidePages - 1}
-                  onClick={() => { setGuidePage(safeGuidePage + 1); setSelectedPostId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                  className="w-8 h-8 flex items-center justify-center rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 transition-colors">
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-            {/* ── Guide info cards ── */}
-            {(() => {
-              const _guideDef = (disp as any).guideCardDefaults ?? {};
-              const _gics: any[] = (() => { try { const r = (disp as any).guideInfoCards; return Array.isArray(r) ? r : []; } catch { return []; } })().map((c: any) => ({ ...c, titleSize: c.titleSize || _guideDef.titleSize || '', textSize: c.textSize || _guideDef.textSize || '' }));
-              if (!_gics.length) return null;
-              return <InfoPageBlocks content={JSON.stringify({ __infoPage: true, infoCards: _gics })} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} cardRadius={_cardRad} sectionSpacing={(disp as any).sectionSpacing ?? 40} />;
-            })()}
-            </div>
-          );
-        })()}
+        {tab === 'guide' && (
+          <DealerGuideTab
+            posts={guidePosts}
+            selectedPostId={selectedPostId}
+            setSelectedPostId={setSelectedPostId}
+            guideSearch={guideSearch}
+            setGuideSearch={setGuideSearch}
+            guidePage={guidePage}
+            setGuidePage={setGuidePage}
+            disp={disp as any}
+            brandPrimary={brandPrimary}
+            _cardRad={_cardRad}
+            h2AlignCls={h2AlignCls}
+            h2BoldCls={h2BoldCls}
+            h2InlineStyle={h2InlineStyle}
+            _gh2Size={_gh2Size}
+            _gh2Bold={_gh2Bold}
+            _gh2Caps={_gh2Caps}
+            _gh2Italic={_gh2Italic}
+            _tabSeo={_tabSeo}
+            renderLinkedText={renderLinkedText}
+            stripLinks={stripLinks}
+            PostShareBar={PostShareBar}
+            InfoPageBlocks={InfoPageBlocks}
+            icoH2BoxStyle={icoH2BoxStyle}
+            icoH3BoxStyle={icoH3BoxStyle}
+            icoH2IcnCls={icoH2IcnCls}
+            icoH3IcnCls={icoH3IcnCls}
+            icoH2Cls={icoH2Cls}
+            icoH3Cls={icoH3Cls}
+            _h2a={_h2a}
+            _h3a={_h3a}
+            setTab={setTab}
+          />
+        )}
 
         {/* ── Custom pages ── */}
         {(customPages as any[]).map(p => tab === p.slug && (

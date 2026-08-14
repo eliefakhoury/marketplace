@@ -1,0 +1,274 @@
+import React from 'react';
+import { BookOpen, Eye, X, ChevronLeft, ChevronRight } from 'lucide-react';
+
+type FtSection = { id: string; image: string; text: string };
+type FtPost    = { id: string; title: string; coverImage: string; intro?: string; body: string; sections?: FtSection[]; createdAt: string };
+
+interface DealerGuideTabProps {
+  posts:            any[];
+  selectedPostId:   string | null;
+  setSelectedPostId:(id: string | null) => void;
+  guideSearch:      string;
+  setGuideSearch:   (s: string) => void;
+  guidePage:        number;
+  setGuidePage:     (n: number) => void;
+  disp:             any;
+  brandPrimary:     string;
+  _cardRad:         number;
+  h2AlignCls:       string;
+  h2BoldCls:        string;
+  h2InlineStyle:    React.CSSProperties;
+  _gh2Size:         string;
+  _gh2Bold:         boolean | null;
+  _gh2Caps:         boolean | null;
+  _gh2Italic:       boolean | null;
+  _tabSeo:          any;
+  renderLinkedText: (text: string, color: string, setTab: (t: string) => void) => React.ReactNode;
+  stripLinks:       (text: string) => string;
+  PostShareBar:     React.ComponentType<{ title: string }>;
+  InfoPageBlocks:   React.ComponentType<any>;
+  icoH2BoxStyle:    React.CSSProperties;
+  icoH3BoxStyle:    React.CSSProperties;
+  icoH2IcnCls:      string;
+  icoH3IcnCls:      string;
+  icoH2Cls:         string;
+  icoH3Cls:         string;
+  _h2a:             string;
+  _h3a:             string;
+  setTab:           (tab: string) => void;
+}
+
+export function DealerGuideTab({
+  posts: rawPosts, selectedPostId, setSelectedPostId,
+  guideSearch, setGuideSearch, guidePage, setGuidePage,
+  disp, brandPrimary, _cardRad, h2AlignCls, h2BoldCls, h2InlineStyle,
+  _gh2Size, _gh2Bold, _gh2Caps, _gh2Italic, _tabSeo,
+  renderLinkedText, stripLinks, PostShareBar, InfoPageBlocks,
+  icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls,
+  _h2a, _h3a, setTab,
+}: DealerGuideTabProps) {
+  const posts  = rawPosts as FtPost[];
+  const _szM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+  const _gts = disp.guideTitleStyle    ?? {};
+  const _gss = disp.guideSubtitleStyle ?? {};
+
+  const h2Style: React.CSSProperties = {
+    fontFamily:    _gts.font  || disp.globalFontFamily || undefined,
+    fontSize:      _gts.size  ? (_szM[_gts.size] ?? undefined)  : (_gh2Size ? (_szM[_gh2Size] ?? undefined) : undefined),
+    fontWeight:    _gts.bold  != null ? (_gts.bold  ? 700 : 400) : (_gh2Bold  === false ? 400 : 700),
+    fontStyle:     (_gts.italic  ?? _gh2Italic)  ? 'italic'    : undefined,
+    textTransform: _gts.caps  != null ? (_gts.caps  ? 'uppercase' : undefined) : (_gh2Caps  !== false ? 'uppercase' : undefined),
+    color:         _gts.color || disp.h2Color || disp.globalTitleColor || undefined,
+  };
+  const h2Cls = _gts.align ? (_gts.align === 'right' ? 'text-right' : _gts.align === 'left' ? 'text-left' : 'text-center') : h2AlignCls;
+
+  const subStyle: React.CSSProperties = {
+    fontFamily:    _gss.font  || disp.globalFontFamily || undefined,
+    fontSize:      _gss.size  ? (_szM[_gss.size] ?? undefined) : undefined,
+    fontWeight:    _gss.bold  != null ? (_gss.bold  ? 700 : 400) : undefined,
+    fontStyle:     _gss.italic   ? 'italic'    : undefined,
+    textTransform: _gss.caps     ? 'uppercase' : undefined,
+    color:         _gss.color || disp.h3Color || disp.globalTitleColor || undefined,
+  };
+  const subCls = `text-sm mt-1 ${_gss.align ? (_gss.align === 'right' ? 'text-right' : _gss.align === 'left' ? 'text-left' : 'text-center') : h2AlignCls}`;
+
+  const Header = () => (
+    <div>
+      <h2 className={h2Cls} style={h2Style}>{disp.guideTitle || _tabSeo.h1 || 'Guide'}</h2>
+      {disp.guideSubtitle && <p className={subCls} style={subStyle}>{disp.guideSubtitle}</p>}
+    </div>
+  );
+
+  if (posts.length === 0) return (
+    <div className="space-y-6">
+      <Header />
+      <div className="py-20 text-center text-muted-foreground">
+        <BookOpen className="w-10 h-10 mx-auto mb-3 opacity-20" />
+        <p className="text-sm font-medium">Aucun guide pour le moment.</p>
+        <p className="text-xs mt-1 opacity-60">Les guides et conseils apparaîtront ici dès leur publication.</p>
+      </div>
+    </div>
+  );
+
+  const GUIDE_PAGE_SIZE = 6;
+  const filteredPosts   = guideSearch.trim()
+    ? posts.filter(p => (p.title + ' ' + (p.intro ?? '') + ' ' + (p.body ?? '')).toLowerCase().includes(guideSearch.toLowerCase()))
+    : posts;
+  const totalGuidePages = Math.ceil(filteredPosts.length / GUIDE_PAGE_SIZE);
+  const safeGuidePage   = Math.min(guidePage, Math.max(0, totalGuidePages - 1));
+  const pagePosts       = filteredPosts.slice(safeGuidePage * GUIDE_PAGE_SIZE, (safeGuidePage + 1) * GUIDE_PAGE_SIZE);
+  const cardRadStyle    = _cardRad ? _cardRad + 'px' : undefined;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <Header />
+        {posts.length > 0 && (
+          <p className={`text-xs text-muted-foreground mt-1 ${h2AlignCls}`}>
+            {guideSearch.trim() ? `${filteredPosts.length} sur ${posts.length}` : posts.length} guide{posts.length > 1 ? 's' : ''}
+          </p>
+        )}
+      </div>
+
+      {posts.length > 3 && (
+        <div className="relative max-w-sm">
+          <input
+            type="text" value={guideSearch}
+            onChange={e => { setGuideSearch(e.target.value); setGuidePage(0); }}
+            placeholder="Rechercher un guide…"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
+          />
+          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+          </svg>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        {filteredPosts.length === 0 && (
+          <div className="col-span-full py-16 text-center text-muted-foreground">
+            <p className="text-sm font-medium">Aucun guide pour « {guideSearch} ».</p>
+            <button type="button" onClick={() => setGuideSearch('')} className="mt-3 text-xs underline hover:text-foreground transition-colors">Effacer la recherche</button>
+          </div>
+        )}
+        {pagePosts.map(post => {
+          const isOpen = post.id === selectedPostId;
+          return (
+            <article
+              key={post.id}
+              data-post-id={post.id}
+              className={`border border-border bg-card overflow-hidden transition-shadow ${isOpen ? 'col-span-full' : 'flex flex-col group cursor-pointer hover:shadow-md'}`}
+              style={{ borderRadius: cardRadStyle }}
+              onClick={isOpen ? undefined : () => setSelectedPostId(post.id)}
+            >
+              {isOpen ? (
+                <>
+                  {post.coverImage ? (
+                    <div className="relative">
+                      <div className="w-full overflow-hidden" style={{ borderTopLeftRadius: cardRadStyle, borderTopRightRadius: cardRadStyle, maxHeight: 400 }}>
+                        <img src={post.coverImage} alt={post.title} className="w-full object-cover" style={{ maxHeight: 400 }} />
+                      </div>
+                      <button type="button" onClick={() => setSelectedPostId(null)} className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center hover:bg-black/60 transition-colors text-white">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : null}
+                  <div className="p-6 sm:p-8">
+                    <div className="flex items-start justify-between gap-4 mb-1">
+                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-muted text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        <BookOpen className="w-3 h-3" />Guide
+                      </span>
+                      {!post.coverImage && (
+                        <button type="button" onClick={() => setSelectedPostId(null)} className="shrink-0 w-8 h-8 rounded-full bg-muted flex items-center justify-center hover:bg-border transition-colors">
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-start justify-between gap-4 mb-2">
+                      <h2 className={`text-2xl ${h2BoldCls} text-foreground leading-tight`} style={h2InlineStyle}>{post.title}</h2>
+                    </div>
+                    <p className="text-xs text-muted-foreground mb-6 opacity-60">
+                      {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
+                    </p>
+                    {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro, brandPrimary, setTab)}</p>}
+                    {post.body  && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body,  brandPrimary, setTab)}</p>}
+                    {(post.sections ?? []).map(section => (
+                      <div key={section.id} className="mb-8">
+                        {section.image && <div className="w-full rounded-xl overflow-hidden mb-4"><img src={section.image} alt="" className="w-full object-cover max-h-96" loading="lazy" /></div>}
+                        {section.text  && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text, brandPrimary, setTab)}</p>}
+                      </div>
+                    ))}
+                    <PostShareBar title={post.title} />
+                  </div>
+                </>
+              ) : (
+                <>
+                  {post.coverImage && (
+                    <div className="aspect-video w-full overflow-hidden relative">
+                      <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
+                        <span className="w-10 h-10 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
+                          <Eye className="w-5 h-5 text-foreground" />
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  <div className="p-5 flex flex-col flex-1">
+                    <span className="inline-flex items-center self-start gap-1 px-2 py-0.5 mb-2 rounded-full bg-muted text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      <BookOpen className="w-2.5 h-2.5" />Guide
+                    </span>
+                    <h3 className="font-semibold text-foreground leading-snug mb-2">{post.title}</h3>
+                    {post.intro && <p className="text-sm font-medium text-foreground/70 leading-relaxed mb-2 line-clamp-2">{stripLinks(post.intro)}</p>}
+                    {post.body  && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 flex-1 whitespace-pre-wrap">{stripLinks(post.body)}</p>}
+                    {(post.sections ?? []).length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 mt-3">
+                        {(post.sections ?? []).filter(s => s.image).slice(0, 3).map(s => (
+                          <img key={s.id} src={s.image} alt="" className="w-10 h-8 object-cover rounded" loading="lazy" />
+                        ))}
+                        {(post.sections ?? []).length > 3 && (
+                          <span className="text-xs text-muted-foreground self-center">+{(post.sections ?? []).length - 3} photo{(post.sections ?? []).length - 3 > 1 ? 's' : ''}</span>
+                        )}
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between mt-auto pt-3">
+                      <p className="text-xs text-muted-foreground opacity-60">
+                        {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
+                      </p>
+                      <button type="button" onClick={e => { e.stopPropagation(); setSelectedPostId(post.id); }} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-lg hover:bg-muted">
+                        <Eye className="w-3.5 h-3.5" />
+                        Lire
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </article>
+          );
+        })}
+      </div>
+
+      {totalGuidePages > 1 && (
+        <div className="flex items-center justify-center gap-1.5 pt-2">
+          <button
+            disabled={safeGuidePage === 0}
+            onClick={() => { setGuidePage(safeGuidePage - 1); setSelectedPostId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            className="w-8 h-8 flex items-center justify-center rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 transition-colors">
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          {Array.from({ length: totalGuidePages }, (_, i) => (
+            <button key={i}
+              onClick={() => { setGuidePage(i); setSelectedPostId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+              className={`w-8 h-8 flex items-center justify-center rounded-lg text-sm font-medium border transition-colors ${safeGuidePage === i ? 'bg-accent text-accent-foreground border-accent' : 'border-border bg-card hover:bg-muted text-foreground'}`}>
+              {i + 1}
+            </button>
+          ))}
+          <button
+            disabled={safeGuidePage >= totalGuidePages - 1}
+            onClick={() => { setGuidePage(safeGuidePage + 1); setSelectedPostId(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            className="w-8 h-8 flex items-center justify-center rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 transition-colors">
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Guide info cards */}
+      {(() => {
+        const _guideDef = disp.guideCardDefaults ?? {};
+        const _gics: any[] = (() => { try { const r = disp.guideInfoCards; return Array.isArray(r) ? r : []; } catch { return []; } })()
+          .map((c: any) => ({ ...c, titleSize: c.titleSize || _guideDef.titleSize || '', textSize: c.textSize || _guideDef.textSize || '' }));
+        if (!_gics.length) return null;
+        return (
+          <InfoPageBlocks
+            content={JSON.stringify({ __infoPage: true, infoCards: _gics })}
+            icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle}
+            icoH2IcnCls={icoH2IcnCls}    icoH3IcnCls={icoH3IcnCls}
+            icoH2Cls={icoH2Cls}           icoH3Cls={icoH3Cls}
+            h2Align={_h2a} h3Align={_h3a}
+            altSectionColor={brandPrimary} cardRadius={_cardRad}
+            sectionSpacing={disp.sectionSpacing ?? 40}
+          />
+        );
+      })()}
+    </div>
+  );
+}
