@@ -6,8 +6,9 @@ import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import React, { useState, useRef, useCallback, useEffect, useImperativeHandle } from 'react';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
-import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, useGetConversations, useGetMyDealer, useGetMyPayments, useUnblockUser, RenewListingBodyDurationDays, customFetch } from '@workspace/api-client-react';
+import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, useGetConversations, useGetMyDealer, useGetMyPayments, useUnblockUser, RenewListingBodyDurationDays, customFetch, useGetDealerStats, useGetDealerListings } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing, useUpdateSaveFolder } from '@/hooks/useSavedListings';
+import { DealerListingsManager, DealerStatsSection, DealerCallbackLeads, DealerLeads } from './DealerDashboardPage';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
 import PriceDisplay from '@/components/PriceDisplay';
@@ -27,10 +28,10 @@ import {
   Zap, Star, TrendingUp, Tag, Pencil, Info, Loader2, ImagePlus, X, AlertCircle, GripVertical, Camera,
   ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare, FileText, Shield, ShieldCheck, ScanFace, CreditCard, Upload,
   Newspaper, BookOpen, LayoutDashboard, Bell, MessageCircle, Share2, PhoneCall, FolderPlus, Folder, FolderOpen, ArrowUp,
-  Gift, Copy, Users, Pause, CheckSquare, Square, Check,
+  Gift, Copy, Users, Pause, CheckSquare, Square, Check, Car, BarChart2,
 } from 'lucide-react';
 
-type Tab = 'tableau-de-bord' | 'annonces' | 'encheres' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages';
+type Tab = 'tableau-de-bord' | 'annonces' | 'encheres' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages' | 'dealer-annonces' | 'dealer-stats' | 'dealer-leads';
 
 // ── MesPaiements ─────────────────────────────────────────────────────────────
 function MesPaiements() {
@@ -4854,7 +4855,7 @@ function SellerOverview({ onTabChange }: { onTabChange: (tab: Tab) => void }) {
   );
 }
 
-const VALID_TABS = ['tableau-de-bord','annonces','encheres','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages'];
+const VALID_TABS = ['tableau-de-bord','annonces','encheres','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages','dealer-annonces','dealer-stats','dealer-leads'];
 
 
 // ── Main AccountPage component ───────────────────────────────────────────────
@@ -4907,7 +4908,9 @@ export default function AccountPage() {
     .filter((o: any) => o.status === 'pending').length;
 
   const { data: myDealer } = useGetMyDealer();
-
+  const dealerId = (myDealer as any)?.id as number | undefined;
+  const { data: dealerStats } = useGetDealerStats(dealerId!, { query: { enabled: !!dealerId } });
+  const { data: dealerAllListings } = useGetDealerListings(dealerId!, { limit: 500, page: 1 }, { query: { enabled: !!dealerId } });
 
   const { data: convData } = useGetConversations({} as any);
   const allConversations: any[] = (convData as any) ?? [];
@@ -4926,6 +4929,11 @@ export default function AccountPage() {
     { key: 'conciergerie',  label: 'Conciergerie',            icon: Shield },
     { key: 'alertes',       label: 'Mes alertes',             icon: Bell },
     { key: 'notifications', label: 'Notifications',            icon: Bell },
+    ...(myDealer ? [
+      { key: 'dealer-annonces' as Tab, label: 'Annonces pro',     icon: Car },
+      { key: 'dealer-stats'    as Tab, label: 'Statistiques pro', icon: BarChart2 },
+      { key: 'dealer-leads'    as Tab, label: 'Leads',            icon: MessageCircle },
+    ] : []),
   ];
 
   return (
@@ -5010,6 +5018,29 @@ export default function AccountPage() {
           {activeTab === 'conciergerie'  && <MesConciergerie />}
           {activeTab === 'alertes'       && <MesAlertes />}
           {activeTab === 'notifications' && <MesNotifications />}
+          {activeTab === 'dealer-annonces' && dealerId && (
+            <DealerListingsManager
+              dealerId={dealerId}
+              onSell={() => setLocation('/sell/formulaire')}
+              onMarketplace={() => setLocation('/dealer/marketplace')}
+              storefrontUrl={`/dealers/${dealerId}/storefront`}
+            />
+          )}
+          {activeTab === 'dealer-stats' && dealerId && (
+            <DealerStatsSection dealerId={dealerId} stats={dealerStats} allListingsForStats={dealerAllListings} />
+          )}
+          {activeTab === 'dealer-leads' && dealerId && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <MessageCircle className="w-4 h-4 text-muted-foreground" />Demandes de rappel &amp; Leads
+                </h2>
+                <p className="text-sm text-muted-foreground">Toutes les demandes de contact et rappels reçus via votre vitrine.</p>
+              </div>
+              <DealerCallbackLeads dealerId={dealerId} />
+              <DealerLeads dealerId={dealerId} />
+            </div>
+          )}
         </div>
       </div>
     </div>

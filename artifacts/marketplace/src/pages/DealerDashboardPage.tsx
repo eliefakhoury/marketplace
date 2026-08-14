@@ -7598,7 +7598,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'avis' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats';
+type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'avis' | 'admin' | 'rendez-vous';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean; leadsBadge?: boolean }[] = [
   { id: 'profil',      label: 'Profil',           icon: User },
@@ -7608,10 +7608,7 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
   { id: 'content',     label: 'Contenu',          icon: Newspaper },
   { id: 'domaine',     label: 'Domaine',          icon: Globe },
   { id: 'seo',         label: 'SEO',              icon: Search },
-  { id: 'annonces',    label: 'Annonces',         icon: Car },
   { id: 'rendez-vous', label: 'Rendez-vous',      icon: CalendarCheck, badge: true },
-  { id: 'leads',       label: 'Leads',            icon: MessageCircle, leadsBadge: true },
-  { id: 'stats',       label: 'Statistiques',     icon: BarChart2 },
   { id: 'avis',        label: 'Avis clients',     icon: Star },
   { id: 'admin',       label: 'Administration',   icon: ShieldCheck, adminOnly: true },
 ];
@@ -10000,7 +9997,7 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 // ── Self-contained stats section ─────────────────────────────────────────────
-function DealerStatsSection({ dealerId, stats, allListingsForStats }: { dealerId: number; stats: any; allListingsForStats: any }) {
+export function DealerStatsSection({ dealerId, stats, allListingsForStats }: { dealerId: number; stats: any; allListingsForStats: any }) {
   const { toast } = useToast();
   const token = localStorage.getItem('automoto_token') ?? '';
   const [statsPeriod, setStatsPeriod] = React.useState<'7j' | '30j' | '90j'>('30j');
@@ -10239,7 +10236,6 @@ export default function DealerDashboardPage() {
     if (SETTINGS_SECTIONS.includes(section)) setSettingsOpen(true);
   }, [section]);
   const [pendingBookingsCount, setPendingBookingsCount] = useState(0);
-  const [unreadLeadsCount, setUnreadLeadsCount] = useState(0);
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [uploadingBannerKey, setUploadingBannerKey] = useState<string | null>(null);
 
@@ -12053,9 +12049,6 @@ export default function DealerDashboardPage() {
             </div>
           )}
 
-          {/* ── STATS ── */}
-          {section === 'stats' && dealerId && <DealerStatsSection dealerId={dealerId} stats={stats} allListingsForStats={allListingsForStats} />}
-
           {false && (() => {
             const allListings: any[] = (allListingsForStats as any)?.items ?? [];
             const topByViews = [...allListings].sort((a, b) => (b.views ?? 0) - (a.views ?? 0)).slice(0, 8);
@@ -12280,31 +12273,9 @@ export default function DealerDashboardPage() {
             );
           })()}
 
-          {/* ── ANNONCES ── */}
-          {section === 'annonces' && dealerId && (
-            <DealerListingsManager
-              dealerId={dealerId}
-              onSell={() => setLocation('/sell/formulaire')}
-            />
-          )}
-
           {/* ── RENDEZ-VOUS ── */}
           {section === 'rendez-vous' && dealerId && (
             <DealerRendezVous dealerId={dealerId} sellerId={(dealer as any)?.userId} onPendingCount={setPendingBookingsCount} />
-          )}
-
-          {/* ── LEADS ── */}
-          {section === 'leads' && dealerId && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <MessageCircle className="w-4 h-4 text-muted-foreground" />Demandes de rappel &amp; Leads
-                </h2>
-                <p className="text-sm text-muted-foreground">Toutes les demandes de contact et rappels reçus via votre vitrine.</p>
-              </div>
-              <DealerCallbackLeads dealerId={dealerId} />
-              <DealerLeads dealerId={dealerId} onUnreadCountChange={setUnreadLeadsCount} />
-            </div>
           )}
 
           {/* ── AVIS CLIENTS ── */}
