@@ -5098,6 +5098,55 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const [infoCtaLinkModes, setInfoCtaLinkModes] = useState<Record<number, 'page' | 'external'>>({});
   const [savingInfoCards, setSavingInfoCards] = useState(false);
 
+  // ── Home page info cards ──
+  const [homeInfoCards, setHomeInfoCards] = React.useState<InfoCard[]>(
+    (currentDispOpts.homeInfoCards ?? []).map((x: any, i: number) => ({
+      _id: i, icon: x.icon ?? '', subtitleIcon: x.subtitleIcon ?? '', title: x.title ?? '',
+      subtitle: x.subtitle ?? '', text: x.text ?? '', cta: x.cta ?? '', ctaUrl: x.ctaUrl ?? '',
+      ctaAlign: x.ctaAlign ?? 'left', size: x.size ?? 'lg',
+      bgColor: x.bgColor ?? '', faqTextColor: x.faqTextColor ?? '',
+      titleSize: x.titleSize ?? '', textSize: x.textSize ?? '', titleFont: x.titleFont ?? '',
+      textFont: x.textFont ?? '', titleBold: x.titleBold ?? true, titleCaps: x.titleCaps ?? false,
+      subtitleBold: x.subtitleBold ?? true, subtitleCaps: x.subtitleCaps ?? false,
+      image: x.image ?? '', shadow: x.shadow ?? false,
+    }))
+  );
+  const nextHomeInfoId = React.useRef(homeInfoCards.length);
+  const [savingHomeCards, setSavingHomeCards] = React.useState(false);
+  const handleHomeInfoCardDragEnd = (event: any) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    setHomeInfoCards(prev => {
+      const oldIdx = prev.findIndex(c => c._id === (active.id as number));
+      const newIdx = prev.findIndex(c => c._id === (over.id as number));
+      if (oldIdx < 0 || newIdx < 0) return prev;
+      return arrayMove(prev, oldIdx, newIdx);
+    });
+  };
+  const saveHomeInfoCards = async (cards: InfoCard[]) => {
+    setSavingHomeCards(true);
+    try {
+      const clean = cards.map(({ _id, ...rest }) => rest);
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), homeInfoCards: clean });
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      toast({ title: 'Fiches enregistrées ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingHomeCards(false);
+  };
+  const addHomeInfoCard = () => {
+    const id = nextHomeInfoId.current++;
+    setHomeInfoCards(prev => [...prev, { _id: id, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
+  };
+  const addHomeFaq = () => {
+    const id = nextHomeInfoId.current++;
+    setHomeInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
+  };
+  const updateHomeInfoCard = (id: number, field: string, value: string | boolean) =>
+    setHomeInfoCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
+  const removeHomeInfoCard = (id: number) =>
+    setHomeInfoCards(prev => prev.filter(c => c._id !== id));
+
   // Scroll newly-added card into view
   React.useEffect(() => {
     if (lastAddedInfoId === null) return;
@@ -6092,6 +6141,97 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                       >
                         {savingWhy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                         Enregistrer
+                      </button>
+                    )}
+                  </div>
+
+                  {/* ── Fiches informatives de la page d'accueil ── */}
+                  <div className="border-t border-border/60 pt-4 space-y-3">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <p className="text-sm font-medium flex items-center gap-2">
+                        <LayoutDashboard className="w-4 h-4 text-muted-foreground" />Fiches informatives
+                      </p>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button type="button" onClick={addHomeInfoCard}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                          <Plus className="w-3.5 h-3.5" />Ajouter une fiche
+                        </button>
+                        <button type="button" onClick={addHomeFaq}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                          <HelpCircle className="w-3.5 h-3.5" />Q&amp;A
+                        </button>
+                      </div>
+                    </div>
+                    {homeInfoCards.length === 0 && (
+                      <p className="text-xs text-muted-foreground italic">Aucune fiche. Elles s'afficheront sous les annonces sur votre page d'accueil.</p>
+                    )}
+                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleHomeInfoCardDragEnd}>
+                      <SortableContext items={homeInfoCards.map(c => c._id)} strategy={verticalListSortingStrategy}>
+                        <div className="space-y-2">
+                          {homeInfoCards.map((card) => (
+                            <SortablePageWrapper key={card._id} id={card._id}>
+                              <div className="flex gap-2 items-start bg-card border border-border rounded-xl p-3">
+                                <div className="flex-1 min-w-0 space-y-1.5">
+                                  {card.size === 'faq' ? (
+                                    <div className="space-y-1.5">
+                                      <Input value={card.title} onChange={e => updateHomeInfoCard(card._id, 'title', e.target.value)}
+                                        autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Question" className="text-sm h-8" />
+                                      <textarea value={card.text} onChange={e => updateHomeInfoCard(card._id, 'text', e.target.value)}
+                                        autoCapitalize="sentences" spellCheck autoCorrect="on" placeholder="Réponse" rows={3}
+                                        className="w-full text-sm rounded-md border border-input bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
+                                      <div className="flex items-center gap-3 flex-wrap pt-0.5">
+                                        <label className="flex items-center gap-1.5 cursor-pointer">
+                                          <span className="text-[10px] text-muted-foreground shrink-0">Fond :</span>
+                                          <div className="relative w-6 h-6 rounded-md border border-border overflow-hidden">
+                                            <div className="absolute inset-0" style={{ backgroundColor: card.bgColor || '#ffffff' }} />
+                                            <input type="color" value={card.bgColor || '#ffffff'}
+                                              onChange={e => updateHomeInfoCard(card._id, 'bgColor', e.target.value)}
+                                              className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                                          </div>
+                                        </label>
+                                        <label className="flex items-center gap-1.5 cursor-pointer">
+                                          <span className="text-[10px] text-muted-foreground shrink-0">Texte :</span>
+                                          <div className="relative w-6 h-6 rounded-md border border-border overflow-hidden">
+                                            <div className="absolute inset-0" style={{ backgroundColor: card.faqTextColor || '#374151' }} />
+                                            <input type="color" value={card.faqTextColor || '#374151'}
+                                              onChange={e => updateHomeInfoCard(card._id, 'faqTextColor', e.target.value)}
+                                              className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                                          </div>
+                                        </label>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <div className="space-y-1.5">
+                                      <Input value={card.title} onChange={e => updateHomeInfoCard(card._id, 'title', e.target.value)}
+                                        autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Titre" className="text-sm h-8" />
+                                      <Input value={card.text} onChange={e => updateHomeInfoCard(card._id, 'text', e.target.value)}
+                                        autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Description (optionnelle)" className="text-sm h-8" />
+                                    </div>
+                                  )}
+                                  <div className="flex gap-1 flex-wrap pt-0.5">
+                                    {(['sm','lg','banner','faq'] as InfoCard['size'][]).map(s => (
+                                      <button key={s as string} type="button" onClick={() => updateHomeInfoCard(card._id, 'size', s as string)}
+                                        className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                                        {s === 'sm' ? 'Compacte' : s === 'lg' ? 'Grande' : s === 'banner' ? 'Bannière' : 'Q&A'}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                                <button type="button" onClick={() => removeHomeInfoCard(card._id)}
+                                  className="flex-shrink-0 w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none">
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </SortablePageWrapper>
+                          ))}
+                        </div>
+                      </SortableContext>
+                    </DndContext>
+                    {homeInfoCards.length > 0 && (
+                      <button type="button" onClick={() => saveHomeInfoCards(homeInfoCards)} disabled={savingHomeCards}
+                        className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                        {savingHomeCards ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                        Enregistrer les fiches
                       </button>
                     )}
                   </div>

@@ -4513,6 +4513,21 @@ export default function DealerPage() {
         </div>
       )}
 
+      {/* ── Home info cards (homeInfoCards from displayOptions) ── */}
+      {tab === 'annonces' && Array.isArray((disp as any).homeInfoCards) && (disp as any).homeInfoCards.length > 0 && (
+        <div className="w-full max-w-[1320px] mx-auto px-4 sm:px-6 pb-8">
+          <InfoPageBlocks
+            content={JSON.stringify({ __infoPage: true, infoCards: (disp as any).homeInfoCards })}
+            icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle}
+            icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls}
+            icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls}
+            h2Align={_h2a} h3Align={_h3a}
+            altSectionColor={brandPrimary} cardRadius={_cardRad}
+            sectionSpacing={(disp as any).sectionSpacing ?? 40}
+          />
+        </div>
+      )}
+
       {/* ── Horaires & Contact — split map / details card ── */}
       {tabBottomSecs.includes('horaires') && ((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours)) && (
         <div className={_bottomSectionProps('horaires').cls} style={_bottomSectionProps('horaires').style}>
