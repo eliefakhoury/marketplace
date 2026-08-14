@@ -3209,6 +3209,54 @@ const FONT_FAMILIES = [
   { value: 'Playfair Display',label: 'Playfair Display', google: true  },
 ] as const;
 
+// Reusable decorative-icon picker + uploader for a per-card section-header (H2/H3) title.
+// Stores either a WHY_ICON_OPTIONS name or an uploaded image URL ('' = no icon).
+function SectionTitleIconPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const uploadRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = '';
+    if (!file) return;
+    try { const url = await uploadImage(file, localStorage.getItem('automoto_token')); onChange(url); }
+    catch { toast({ title: 'Erreur upload', variant: 'destructive' }); }
+  };
+  return (
+    <div className="relative shrink-0">
+      <button type="button"
+        onClick={() => setOpen(v => !v)}
+        title="Icône du titre de section — couleur et taille définies dans Logo et thème → Icônes"
+        className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+        {value ? <WhyIcon name={value} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+      </button>
+      {open && (
+        <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+          <div className="grid grid-cols-5 gap-1">
+            {WHY_ICON_OPTIONS.map(opt => (
+              <button key={opt.name} type="button"
+                onClick={() => { onChange(opt.name); setOpen(false); }}
+                className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${value === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                <opt.Comp className="w-4 h-4" />
+              </button>
+            ))}
+          </div>
+          <button type="button"
+            onClick={() => { onChange(''); setOpen(false); }}
+            className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+            Aucune
+          </button>
+          <button type="button"
+            onClick={() => { setOpen(false); uploadRef.current?.click(); }}
+            className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+            <Upload className="w-3 h-3" />Importer
+          </button>
+        </div>
+      )}
+      <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={uploadRef} className="hidden" onChange={handleUpload} />
+    </div>
+  );
+}
+
 function TypographySection({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
   const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
   // Per-heading keys; fall back to old globalTitleColor/globalTitleSize for existing dealers
@@ -3951,7 +3999,7 @@ function InfoPageBlockEditor({
   const [descFont, setDescFont] = useState<string>(parsed.descFont ?? '');
 
   // Info cards
-  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaBtnSize: string; ctaBg: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'faq' | string; bgColor?: string; faqTextColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean };
+  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaBtnSize: string; ctaBg: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'faq' | string; bgColor?: string; faqTextColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean; sectionTitleIcon?: string };
   const [cards, setCards] = useState<PageInfoCard[]>(() =>
     (parsed.infoCards ?? []).map((x: any, i: number) => ({ ...x, _id: i }))
   );
@@ -4769,6 +4817,46 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const descSubtitleIconUploadRef = useRef<HTMLInputElement>(null);
   const [savingAbout, setSavingAbout] = useState(false);
 
+  // ── Heading icons for Blog / Guide / Contact / Reviews / Why-us titles ──
+  const [blogTitleIcon,        setBlogTitleIcon]        = useState<string>(currentDispOpts.blogTitleIcon        ?? '');
+  const [blogSubtitleIcon,     setBlogSubtitleIcon]     = useState<string>(currentDispOpts.blogSubtitleIcon     ?? '');
+  const [guideTitleIcon,       setGuideTitleIcon]       = useState<string>(currentDispOpts.guideTitleIcon       ?? '');
+  const [guideSubtitleIcon,    setGuideSubtitleIcon]    = useState<string>(currentDispOpts.guideSubtitleIcon    ?? '');
+  const [contactTitleIcon,     setContactTitleIcon]     = useState<string>(currentDispOpts.contactTitleIcon     ?? '');
+  const [reviewsTitleIcon,     setReviewsTitleIcon]     = useState<string>(currentDispOpts.reviewsTitleIcon     ?? '');
+  const [reviewsFormTitleIcon, setReviewsFormTitleIcon] = useState<string>(currentDispOpts.reviewsFormTitleIcon ?? '');
+  const [whySectionIcon,       setWhySectionIcon]       = useState<string>(currentDispOpts.whySectionIcon       ?? '');
+  const [openBlogTitleIconPicker,        setOpenBlogTitleIconPicker]        = useState(false);
+  const [openBlogSubtitleIconPicker,     setOpenBlogSubtitleIconPicker]     = useState(false);
+  const [openGuideTitleIconPicker,       setOpenGuideTitleIconPicker]       = useState(false);
+  const [openGuideSubtitleIconPicker,    setOpenGuideSubtitleIconPicker]    = useState(false);
+  const [openContactTitleIconPicker,     setOpenContactTitleIconPicker]     = useState(false);
+  const [openReviewsTitleIconPicker,     setOpenReviewsTitleIconPicker]     = useState(false);
+  const [openReviewsFormTitleIconPicker, setOpenReviewsFormTitleIconPicker] = useState(false);
+  const [openWhySectionIconPicker,       setOpenWhySectionIconPicker]       = useState(false);
+  const blogTitleIconUploadRef        = useRef<HTMLInputElement>(null);
+  const blogSubtitleIconUploadRef     = useRef<HTMLInputElement>(null);
+  const guideTitleIconUploadRef       = useRef<HTMLInputElement>(null);
+  const guideSubtitleIconUploadRef    = useRef<HTMLInputElement>(null);
+  const contactTitleIconUploadRef     = useRef<HTMLInputElement>(null);
+  const reviewsTitleIconUploadRef     = useRef<HTMLInputElement>(null);
+  const reviewsFormTitleIconUploadRef = useRef<HTMLInputElement>(null);
+  const whySectionIconUploadRef       = useRef<HTMLInputElement>(null);
+  const makeHeadingIconUpload = (setter: (url: string) => void) => async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = '';
+    if (!file) return;
+    try { const url = await uploadImage(file, localStorage.getItem('automoto_token')); setter(url); }
+    catch { toast({ title: 'Erreur upload', variant: 'destructive' }); }
+  };
+  const handleBlogTitleIconUpload        = makeHeadingIconUpload(setBlogTitleIcon);
+  const handleBlogSubtitleIconUpload     = makeHeadingIconUpload(setBlogSubtitleIcon);
+  const handleGuideTitleIconUpload       = makeHeadingIconUpload(setGuideTitleIcon);
+  const handleGuideSubtitleIconUpload    = makeHeadingIconUpload(setGuideSubtitleIcon);
+  const handleContactTitleIconUpload     = makeHeadingIconUpload(setContactTitleIcon);
+  const handleReviewsTitleIconUpload     = makeHeadingIconUpload(setReviewsTitleIcon);
+  const handleReviewsFormTitleIconUpload = makeHeadingIconUpload(setReviewsFormTitleIcon);
+  const handleWhySectionIconUpload       = makeHeadingIconUpload(setWhySectionIcon);
+
   // ── Avis inline editor ──
   const [reviewsPageTitle,     setReviewsPageTitle]     = useState<string>(currentDispOpts.reviewsPageTitle     ?? '');
   const [reviewsTitleBold,     setReviewsTitleBold]     = useState<boolean>(currentDispOpts.reviewsTitleBold     ?? true);
@@ -4782,7 +4870,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const saveAvisTypography = async () => {
     setSavingAvis(true);
     try {
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), reviewsPageTitle: reviewsPageTitle.trim(), reviewsTitleBold, reviewsTitleCaps, reviewsTitleSize, reviewsTitleFont, reviewsFormTitle: reviewsFormTitle.trim(), reviewsFormTitleBold, reviewsFormTitleCaps });
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), reviewsPageTitle: reviewsPageTitle.trim(), reviewsTitleBold, reviewsTitleCaps, reviewsTitleSize, reviewsTitleFont, reviewsTitleIcon: reviewsTitleIcon.trim(), reviewsFormTitle: reviewsFormTitle.trim(), reviewsFormTitleBold, reviewsFormTitleCaps, reviewsFormTitleIcon: reviewsFormTitleIcon.trim() });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
@@ -4963,7 +5051,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const saveContactTypography = async () => {
     setSavingContactTypo(true);
     try {
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), contactPageTitle: contactPageTitle.trim(), contactTitleBold, contactTitleCaps, contactTitleSize, contactTitleFont, contactBookingTitle: contactBookingTitle.trim(), contactBookingTitleBold, contactBookingTitleCaps });
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), contactPageTitle: contactPageTitle.trim(), contactTitleBold, contactTitleCaps, contactTitleSize, contactTitleFont, contactTitleIcon: contactTitleIcon.trim(), contactBookingTitle: contactBookingTitle.trim(), contactBookingTitleBold, contactBookingTitleCaps });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
@@ -5089,8 +5177,12 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     const titleStyleKey    = type === 'blog' ? 'blogTitleStyle'    : 'guideTitleStyle';
     const subtitleStyleKey = type === 'blog' ? 'blogSubtitleStyle' : 'guideSubtitleStyle';
     const cardDefaultsKey  = type === 'blog' ? 'blogCardDefaults'  : 'guideCardDefaults';
+    const titleIconKey     = type === 'blog' ? 'blogTitleIcon'     : 'guideTitleIcon';
+    const subtitleIconKey  = type === 'blog' ? 'blogSubtitleIcon'  : 'guideSubtitleIcon';
+    const titleIconVal     = (type === 'blog' ? blogTitleIcon     : guideTitleIcon).trim();
+    const subtitleIconVal  = (type === 'blog' ? blogSubtitleIcon  : guideSubtitleIcon).trim();
     try {
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), [titleKey]: title.trim() || undefined, [subtitleKey]: subtitle.trim() || undefined, [titleStyleKey]: _hasOverride(titleStyle) ? titleStyle : undefined, [subtitleStyleKey]: _hasOverride(subtitleStyle) ? subtitleStyle : undefined, [cardDefaultsKey]: cardDefaults });
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), [titleKey]: title.trim() || undefined, [subtitleKey]: subtitle.trim() || undefined, [titleStyleKey]: _hasOverride(titleStyle) ? titleStyle : undefined, [subtitleStyleKey]: _hasOverride(subtitleStyle) ? subtitleStyle : undefined, [cardDefaultsKey]: cardDefaults, [titleIconKey]: titleIconVal, [subtitleIconKey]: subtitleIconVal });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       // Use setQueryData only (no invalidateQueries) so blogPosts/guidePosts state is not reset by a refetch
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
@@ -5132,7 +5224,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial' | 'team-member' | 'faq'; bgColor?: string; faqTextColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold?: boolean; titleItalic?: boolean; titleCaps?: boolean; subtitleBold?: boolean; subtitleItalic?: boolean; subtitleCaps?: boolean; subtitleFont?: string; image: string; shadow: boolean; sectionTitle?: string; sectionSubtitle?: string; sectionTitleFont?: string; sectionTitleSize?: string; sectionTitleBold?: boolean; sectionTitleItalic?: boolean; sectionTitleCaps?: boolean; sectionTitleColor?: string; };
+  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial' | 'team-member' | 'faq'; bgColor?: string; faqTextColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold?: boolean; titleItalic?: boolean; titleCaps?: boolean; subtitleBold?: boolean; subtitleItalic?: boolean; subtitleCaps?: boolean; subtitleFont?: string; image: string; shadow: boolean; sectionTitle?: string; sectionSubtitle?: string; sectionTitleFont?: string; sectionTitleSize?: string; sectionTitleBold?: boolean; sectionTitleItalic?: boolean; sectionTitleCaps?: boolean; sectionTitleColor?: string; sectionTitleIcon?: string; };
   type PageTitleStyle = { font?: string; size?: string; bold?: boolean; italic?: boolean; caps?: boolean; color?: string; align?: 'left'|'center'|'right' };
   const INFO_FONT_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
@@ -5171,7 +5263,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       textFont: x.textFont ?? '', titleBold: x.titleBold, titleItalic: x.titleItalic, titleCaps: x.titleCaps,
       subtitleBold: x.subtitleBold, subtitleItalic: x.subtitleItalic, subtitleCaps: x.subtitleCaps, subtitleFont: x.subtitleFont ?? '',
       image: x.image ?? '', shadow: x.shadow ?? false,
-      sectionTitle: x.sectionTitle ?? '', sectionSubtitle: x.sectionSubtitle ?? '',
+      sectionTitle: x.sectionTitle ?? '', sectionSubtitle: x.sectionSubtitle ?? '', sectionTitleIcon: x.sectionTitleIcon ?? '',
       sectionTitleFont: x.sectionTitleFont ?? '', sectionTitleSize: x.sectionTitleSize ?? '',
       sectionTitleBold: x.sectionTitleBold, sectionTitleItalic: x.sectionTitleItalic, sectionTitleCaps: x.sectionTitleCaps, sectionTitleColor: x.sectionTitleColor ?? '',
     }))
@@ -5247,7 +5339,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
   const addHomeFaq = () => {
     const id = nextHomeInfoId.current++;
-    const newFaq = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false, sectionTitle: '', sectionSubtitle: '', sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: undefined, sectionTitleItalic: undefined, sectionTitleCaps: undefined, sectionTitleColor: '' };
+    const newFaq = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false, sectionTitle: '', sectionSubtitle: '', sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: undefined, sectionTitleItalic: undefined, sectionTitleCaps: undefined, sectionTitleColor: '', sectionTitleIcon: '' };
     setHomeInfoCards(prev => {
       // Always insert right after the last existing FAQ card so Q&As stay grouped
       let lastFaqIdx = -1;
@@ -5280,7 +5372,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       textFont: x.textFont ?? '', titleBold: x.titleBold, titleItalic: x.titleItalic, titleCaps: x.titleCaps,
       subtitleBold: x.subtitleBold, subtitleItalic: x.subtitleItalic, subtitleCaps: x.subtitleCaps, subtitleFont: x.subtitleFont ?? '',
       image: x.image ?? '', shadow: x.shadow ?? false,
-      sectionTitle: x.sectionTitle ?? '', sectionSubtitle: x.sectionSubtitle ?? '',
+      sectionTitle: x.sectionTitle ?? '', sectionSubtitle: x.sectionSubtitle ?? '', sectionTitleIcon: x.sectionTitleIcon ?? '',
       sectionTitleFont: x.sectionTitleFont ?? '', sectionTitleSize: x.sectionTitleSize ?? '',
       sectionTitleBold: x.sectionTitleBold, sectionTitleItalic: x.sectionTitleItalic,
       sectionTitleCaps: x.sectionTitleCaps, sectionTitleColor: x.sectionTitleColor ?? '',
@@ -5325,7 +5417,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
   const addBlogFaq = () => {
     const id = nextBlogInfoId.current++;
-    const newFaq: InfoCard = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false, sectionTitle: '', sectionSubtitle: '', sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: undefined, sectionTitleItalic: undefined, sectionTitleCaps: undefined, sectionTitleColor: '' };
+    const newFaq: InfoCard = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false, sectionTitle: '', sectionSubtitle: '', sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: undefined, sectionTitleItalic: undefined, sectionTitleCaps: undefined, sectionTitleColor: '', sectionTitleIcon: '' };
     setBlogInfoCards(prev => { let lastFaqIdx = -1; prev.forEach((c, i) => { if (c.size === 'faq') lastFaqIdx = i; }); if (lastFaqIdx >= 0) { const next = [...prev]; next.splice(lastFaqIdx + 1, 0, newFaq); return next; } return [...prev, newFaq]; });
   };
   const addBlogDivider = () => {
@@ -5348,7 +5440,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       textFont: x.textFont ?? '', titleBold: x.titleBold, titleItalic: x.titleItalic, titleCaps: x.titleCaps,
       subtitleBold: x.subtitleBold, subtitleItalic: x.subtitleItalic, subtitleCaps: x.subtitleCaps, subtitleFont: x.subtitleFont ?? '',
       image: x.image ?? '', shadow: x.shadow ?? false,
-      sectionTitle: x.sectionTitle ?? '', sectionSubtitle: x.sectionSubtitle ?? '',
+      sectionTitle: x.sectionTitle ?? '', sectionSubtitle: x.sectionSubtitle ?? '', sectionTitleIcon: x.sectionTitleIcon ?? '',
       sectionTitleFont: x.sectionTitleFont ?? '', sectionTitleSize: x.sectionTitleSize ?? '',
       sectionTitleBold: x.sectionTitleBold, sectionTitleItalic: x.sectionTitleItalic,
       sectionTitleCaps: x.sectionTitleCaps, sectionTitleColor: x.sectionTitleColor ?? '',
@@ -5393,7 +5485,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
   const addGuideFaq = () => {
     const id = nextGuideInfoId.current++;
-    const newFaq: InfoCard = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false, sectionTitle: '', sectionSubtitle: '', sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: undefined, sectionTitleItalic: undefined, sectionTitleCaps: undefined, sectionTitleColor: '' };
+    const newFaq: InfoCard = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false, sectionTitle: '', sectionSubtitle: '', sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: undefined, sectionTitleItalic: undefined, sectionTitleCaps: undefined, sectionTitleColor: '', sectionTitleIcon: '' };
     setGuideInfoCards(prev => { let lastFaqIdx = -1; prev.forEach((c, i) => { if (c.size === 'faq') lastFaqIdx = i; }); if (lastFaqIdx >= 0) { const next = [...prev]; next.splice(lastFaqIdx + 1, 0, newFaq); return next; } return [...prev, newFaq]; });
   };
   const addGuideDivider = () => {
@@ -5608,6 +5700,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
         whySectionItalic,
         whySectionFont,
         whySectionSize,
+        whySectionIcon: whySectionIcon.trim(),
       });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
@@ -6207,6 +6300,37 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                   <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 shrink-0">
+                        <div className="relative shrink-0">
+                          <button type="button"
+                            onClick={() => setOpenWhySectionIconPicker(v => !v)}
+                            className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                            {whySectionIcon ? <WhyIcon name={whySectionIcon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                          </button>
+                          {openWhySectionIconPicker && (
+                            <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                              <div className="grid grid-cols-5 gap-1">
+                                {WHY_ICON_OPTIONS.map(opt => (
+                                  <button key={opt.name} type="button"
+                                    onClick={() => { setWhySectionIcon(opt.name); setOpenWhySectionIconPicker(false); }}
+                                    className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${whySectionIcon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                    <opt.Comp className="w-4 h-4" />
+                                  </button>
+                                ))}
+                              </div>
+                              <button type="button"
+                                onClick={() => { setWhySectionIcon(''); setOpenWhySectionIconPicker(false); }}
+                                className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                                Aucune
+                              </button>
+                              <button type="button"
+                                onClick={() => { setOpenWhySectionIconPicker(false); whySectionIconUploadRef.current?.click(); }}
+                                className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                                <Upload className="w-3 h-3" />Importer
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={whySectionIconUploadRef} className="hidden" onChange={handleWhySectionIconUpload} />
                         <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">H2</span>
                         <select value={whySectionFont} onChange={e => setWhySectionFont(e.target.value)}
                           className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
@@ -6502,8 +6626,11 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                           <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
                                           <span className="text-[10px] text-muted-foreground">Titre de section (optionnel)</span>
                                         </div>
-                                        <Input value={(card as any).sectionTitle || ''} onChange={e => updateHomeInfoCard(card._id, 'sectionTitle', e.target.value)}
-                                          autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Ex. : Questions fréquentes" className="text-sm h-8" />
+                                        <div className="flex items-center gap-1.5">
+                                          <SectionTitleIconPicker value={(card as any).sectionTitleIcon || ''} onChange={v => updateHomeInfoCard(card._id, 'sectionTitleIcon', v)} />
+                                          <Input value={(card as any).sectionTitle || ''} onChange={e => updateHomeInfoCard(card._id, 'sectionTitle', e.target.value)}
+                                            autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Ex. : Questions fréquentes" className="text-sm h-8 flex-1" />
+                                        </div>
                                         <Input value={(card as any).sectionSubtitle || ''} onChange={e => updateHomeInfoCard(card._id, 'sectionSubtitle', e.target.value)}
                                           autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
                                         <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
@@ -7065,8 +7192,11 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                     <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
                                     <span className="text-[10px] text-muted-foreground">Titre de section (optionnel)</span>
                                   </div>
-                                  <Input value={(card as any).sectionTitle || ''} onChange={e => updateInfoCard(card._id, 'sectionTitle' as any, e.target.value)}
-                                    autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Ex. : Questions fréquentes" className="text-sm h-8" />
+                                  <div className="flex items-center gap-1.5">
+                                    <SectionTitleIconPicker value={(card as any).sectionTitleIcon || ''} onChange={v => updateInfoCard(card._id, 'sectionTitleIcon' as any, v)} />
+                                    <Input value={(card as any).sectionTitle || ''} onChange={e => updateInfoCard(card._id, 'sectionTitle' as any, e.target.value)}
+                                      autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Ex. : Questions fréquentes" className="text-sm h-8 flex-1" />
+                                  </div>
                                   <Input value={(card as any).sectionSubtitle || ''} onChange={e => updateInfoCard(card._id, 'sectionSubtitle' as any, e.target.value)}
                                     autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
                                   <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
@@ -7482,6 +7612,36 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                   {/* H2 — page title */}
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
+                      <div className="relative shrink-0">
+                        <button type="button"
+                          onClick={() => setOpenContactTitleIconPicker(v => !v)}
+                          className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                          {contactTitleIcon ? <WhyIcon name={contactTitleIcon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                        </button>
+                        {openContactTitleIconPicker && (
+                          <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                            <div className="grid grid-cols-5 gap-1">
+                              {WHY_ICON_OPTIONS.map(opt => (
+                                <button key={opt.name} type="button"
+                                  onClick={() => { setContactTitleIcon(opt.name); setOpenContactTitleIconPicker(false); }}
+                                  className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${contactTitleIcon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                  <opt.Comp className="w-4 h-4" />
+                                </button>
+                              ))}
+                            </div>
+                            <button type="button"
+                              onClick={() => { setContactTitleIcon(''); setOpenContactTitleIconPicker(false); }}
+                              className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                              Aucune
+                            </button>
+                            <button type="button"
+                              onClick={() => { setOpenContactTitleIconPicker(false); contactTitleIconUploadRef.current?.click(); }}
+                              className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                              <Upload className="w-3 h-3" />Importer
+                            </button>
+                          </div>
+                        )}
+                      </div>
                       <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
                       <button type="button" title="Gras" onClick={() => setContactTitleBold(v => !v)}
                         className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${contactTitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
@@ -7510,6 +7670,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                       </select>
                     </div>
                   </div>
+                  <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={contactTitleIconUploadRef} className="hidden" onChange={handleContactTitleIconUpload} />
                   {/* H3 — booking section title */}
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
@@ -7573,6 +7734,36 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                   {/* H2 — page title */}
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
+                      <div className="relative shrink-0">
+                        <button type="button"
+                          onClick={() => setOpenReviewsTitleIconPicker(v => !v)}
+                          className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                          {reviewsTitleIcon ? <WhyIcon name={reviewsTitleIcon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                        </button>
+                        {openReviewsTitleIconPicker && (
+                          <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                            <div className="grid grid-cols-5 gap-1">
+                              {WHY_ICON_OPTIONS.map(opt => (
+                                <button key={opt.name} type="button"
+                                  onClick={() => { setReviewsTitleIcon(opt.name); setOpenReviewsTitleIconPicker(false); }}
+                                  className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${reviewsTitleIcon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                  <opt.Comp className="w-4 h-4" />
+                                </button>
+                              ))}
+                            </div>
+                            <button type="button"
+                              onClick={() => { setReviewsTitleIcon(''); setOpenReviewsTitleIconPicker(false); }}
+                              className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                              Aucune
+                            </button>
+                            <button type="button"
+                              onClick={() => { setOpenReviewsTitleIconPicker(false); reviewsTitleIconUploadRef.current?.click(); }}
+                              className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                              <Upload className="w-3 h-3" />Importer
+                            </button>
+                          </div>
+                        )}
+                      </div>
                       <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
                       <button type="button" title="Gras" onClick={() => setReviewsTitleBold(v => !v)}
                         className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${reviewsTitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
@@ -7601,8 +7792,39 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                       </select>
                     </div>
                   </div>
+                  <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={reviewsTitleIconUploadRef} className="hidden" onChange={handleReviewsTitleIconUpload} />
                   {/* H3 — form section title */}
                   <div className="flex items-center gap-2">
+                    <div className="relative shrink-0">
+                      <button type="button"
+                        onClick={() => setOpenReviewsFormTitleIconPicker(v => !v)}
+                        className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                        {reviewsFormTitleIcon ? <WhyIcon name={reviewsFormTitleIcon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                      </button>
+                      {openReviewsFormTitleIconPicker && (
+                        <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                          <div className="grid grid-cols-5 gap-1">
+                            {WHY_ICON_OPTIONS.map(opt => (
+                              <button key={opt.name} type="button"
+                                onClick={() => { setReviewsFormTitleIcon(opt.name); setOpenReviewsFormTitleIconPicker(false); }}
+                                className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${reviewsFormTitleIcon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                <opt.Comp className="w-4 h-4" />
+                              </button>
+                            ))}
+                          </div>
+                          <button type="button"
+                            onClick={() => { setReviewsFormTitleIcon(''); setOpenReviewsFormTitleIconPicker(false); }}
+                            className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                            Aucune
+                          </button>
+                          <button type="button"
+                            onClick={() => { setOpenReviewsFormTitleIconPicker(false); reviewsFormTitleIconUploadRef.current?.click(); }}
+                            className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                            <Upload className="w-3 h-3" />Importer
+                          </button>
+                        </div>
+                      )}
+                    </div>
                     <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
                     <button type="button" title="Gras" onClick={() => setReviewsFormTitleBold(v => !v)}
                       className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${reviewsFormTitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
@@ -7613,6 +7835,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                       placeholder="Titre formulaire (ex : Laisser un avis)"
                       className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" />
                   </div>
+                  <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={reviewsFormTitleIconUploadRef} className="hidden" onChange={handleReviewsFormTitleIconUpload} />
                   <div className="flex items-center gap-2 pt-1 border-t border-border/40">
                     <button type="button" disabled={savingAvis} onClick={saveAvisTypography}
                       className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
@@ -7635,7 +7858,40 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                         <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
                         <span className="text-[10px] text-muted-foreground">Titre de la page Blog</span>
                       </div>
-                      <input type="text" value={blogTitle} onChange={e => setBlogTitle(e.target.value)} placeholder="Tout sur le monde du moteur" className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
+                      <div className="flex items-center gap-2">
+                        <div className="relative shrink-0">
+                          <button type="button"
+                            onClick={() => setOpenBlogTitleIconPicker(v => !v)}
+                            className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                            {blogTitleIcon ? <WhyIcon name={blogTitleIcon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                          </button>
+                          {openBlogTitleIconPicker && (
+                            <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                              <div className="grid grid-cols-5 gap-1">
+                                {WHY_ICON_OPTIONS.map(opt => (
+                                  <button key={opt.name} type="button"
+                                    onClick={() => { setBlogTitleIcon(opt.name); setOpenBlogTitleIconPicker(false); }}
+                                    className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${blogTitleIcon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                    <opt.Comp className="w-4 h-4" />
+                                  </button>
+                                ))}
+                              </div>
+                              <button type="button"
+                                onClick={() => { setBlogTitleIcon(''); setOpenBlogTitleIconPicker(false); }}
+                                className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                                Aucune
+                              </button>
+                              <button type="button"
+                                onClick={() => { setOpenBlogTitleIconPicker(false); blogTitleIconUploadRef.current?.click(); }}
+                                className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                                <Upload className="w-3 h-3" />Importer
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        <input type="text" value={blogTitle} onChange={e => setBlogTitle(e.target.value)} placeholder="Tout sur le monde du moteur" className="flex-1 text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
+                      </div>
+                      <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={blogTitleIconUploadRef} className="hidden" onChange={handleBlogTitleIconUpload} />
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <select value={blogTitleStyle.font||''} onChange={e=>setBlogTitleStyle(s=>({...s,font:e.target.value}))} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Police</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Déco</option></select>
                         {INFO_TITLE_SIZES.map(opt => (<button key={opt.value} type="button" onClick={() => setBlogTitleStyle(s => ({...s, size: opt.value}))} className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(blogTitleStyle.size || '') === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{opt.label}</button>))}
@@ -7667,7 +7923,40 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                         <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
                         <span className="text-[10px] text-muted-foreground">Sous-titre</span>
                       </div>
-                      <input type="text" value={blogSubtitle} onChange={e => setBlogSubtitle(e.target.value)} placeholder="Articles, actualités et conseils de nos experts." className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
+                      <div className="flex items-center gap-2">
+                        <div className="relative shrink-0">
+                          <button type="button"
+                            onClick={() => setOpenBlogSubtitleIconPicker(v => !v)}
+                            className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                            {blogSubtitleIcon ? <WhyIcon name={blogSubtitleIcon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                          </button>
+                          {openBlogSubtitleIconPicker && (
+                            <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                              <div className="grid grid-cols-5 gap-1">
+                                {WHY_ICON_OPTIONS.map(opt => (
+                                  <button key={opt.name} type="button"
+                                    onClick={() => { setBlogSubtitleIcon(opt.name); setOpenBlogSubtitleIconPicker(false); }}
+                                    className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${blogSubtitleIcon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                    <opt.Comp className="w-4 h-4" />
+                                  </button>
+                                ))}
+                              </div>
+                              <button type="button"
+                                onClick={() => { setBlogSubtitleIcon(''); setOpenBlogSubtitleIconPicker(false); }}
+                                className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                                Aucune
+                              </button>
+                              <button type="button"
+                                onClick={() => { setOpenBlogSubtitleIconPicker(false); blogSubtitleIconUploadRef.current?.click(); }}
+                                className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                                <Upload className="w-3 h-3" />Importer
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        <input type="text" value={blogSubtitle} onChange={e => setBlogSubtitle(e.target.value)} placeholder="Articles, actualités et conseils de nos experts." className="flex-1 text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
+                      </div>
+                      <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={blogSubtitleIconUploadRef} className="hidden" onChange={handleBlogSubtitleIconUpload} />
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <select value={blogSubtitleStyle.font||''} onChange={e=>setBlogSubtitleStyle(s=>({...s,font:e.target.value}))} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Police</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Déco</option></select>
                         {INFO_TITLE_SIZES.map(opt => (<button key={opt.value} type="button" onClick={() => setBlogSubtitleStyle(s => ({...s, size: opt.value}))} className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(blogSubtitleStyle.size || '') === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{opt.label}</button>))}
@@ -8027,8 +8316,11 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                           <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
                                           <span className="text-[10px] text-muted-foreground">Titre de section (optionnel)</span>
                                         </div>
-                                        <Input value={(card as any).sectionTitle || ''} onChange={e => updateBlogInfoCard(card._id, 'sectionTitle', e.target.value)}
-                                          autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Ex. : Questions fréquentes" className="text-sm h-8" />
+                                        <div className="flex items-center gap-1.5">
+                                          <SectionTitleIconPicker value={(card as any).sectionTitleIcon || ''} onChange={v => updateBlogInfoCard(card._id, 'sectionTitleIcon', v)} />
+                                          <Input value={(card as any).sectionTitle || ''} onChange={e => updateBlogInfoCard(card._id, 'sectionTitle', e.target.value)}
+                                            autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Ex. : Questions fréquentes" className="text-sm h-8 flex-1" />
+                                        </div>
                                         <Input value={(card as any).sectionSubtitle || ''} onChange={e => updateBlogInfoCard(card._id, 'sectionSubtitle', e.target.value)}
                                           autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
                                         <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
@@ -8122,7 +8414,40 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                         <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
                         <span className="text-[10px] text-muted-foreground">Titre de la page Guide</span>
                       </div>
-                      <input type="text" value={guideTitle} onChange={e => setGuideTitle(e.target.value)} placeholder="Nos guides automobiles" className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
+                      <div className="flex items-center gap-2">
+                        <div className="relative shrink-0">
+                          <button type="button"
+                            onClick={() => setOpenGuideTitleIconPicker(v => !v)}
+                            className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                            {guideTitleIcon ? <WhyIcon name={guideTitleIcon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                          </button>
+                          {openGuideTitleIconPicker && (
+                            <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                              <div className="grid grid-cols-5 gap-1">
+                                {WHY_ICON_OPTIONS.map(opt => (
+                                  <button key={opt.name} type="button"
+                                    onClick={() => { setGuideTitleIcon(opt.name); setOpenGuideTitleIconPicker(false); }}
+                                    className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${guideTitleIcon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                    <opt.Comp className="w-4 h-4" />
+                                  </button>
+                                ))}
+                              </div>
+                              <button type="button"
+                                onClick={() => { setGuideTitleIcon(''); setOpenGuideTitleIconPicker(false); }}
+                                className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                                Aucune
+                              </button>
+                              <button type="button"
+                                onClick={() => { setOpenGuideTitleIconPicker(false); guideTitleIconUploadRef.current?.click(); }}
+                                className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                                <Upload className="w-3 h-3" />Importer
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        <input type="text" value={guideTitle} onChange={e => setGuideTitle(e.target.value)} placeholder="Nos guides automobiles" className="flex-1 text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
+                      </div>
+                      <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={guideTitleIconUploadRef} className="hidden" onChange={handleGuideTitleIconUpload} />
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <select value={guideTitleStyle.font||''} onChange={e=>setGuideTitleStyle(s=>({...s,font:e.target.value}))} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Police</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Déco</option></select>
                         {INFO_TITLE_SIZES.map(opt => (<button key={opt.value} type="button" onClick={() => setGuideTitleStyle(s => ({...s, size: opt.value}))} className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(guideTitleStyle.size || '') === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{opt.label}</button>))}
@@ -8154,7 +8479,40 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                         <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
                         <span className="text-[10px] text-muted-foreground">Sous-titre</span>
                       </div>
-                      <input type="text" value={guideSubtitle} onChange={e => setGuideSubtitle(e.target.value)} placeholder="Conseils, comparatifs et guides d'achat de nos experts." className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
+                      <div className="flex items-center gap-2">
+                        <div className="relative shrink-0">
+                          <button type="button"
+                            onClick={() => setOpenGuideSubtitleIconPicker(v => !v)}
+                            className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                            {guideSubtitleIcon ? <WhyIcon name={guideSubtitleIcon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                          </button>
+                          {openGuideSubtitleIconPicker && (
+                            <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                              <div className="grid grid-cols-5 gap-1">
+                                {WHY_ICON_OPTIONS.map(opt => (
+                                  <button key={opt.name} type="button"
+                                    onClick={() => { setGuideSubtitleIcon(opt.name); setOpenGuideSubtitleIconPicker(false); }}
+                                    className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${guideSubtitleIcon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                    <opt.Comp className="w-4 h-4" />
+                                  </button>
+                                ))}
+                              </div>
+                              <button type="button"
+                                onClick={() => { setGuideSubtitleIcon(''); setOpenGuideSubtitleIconPicker(false); }}
+                                className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                                Aucune
+                              </button>
+                              <button type="button"
+                                onClick={() => { setOpenGuideSubtitleIconPicker(false); guideSubtitleIconUploadRef.current?.click(); }}
+                                className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                                <Upload className="w-3 h-3" />Importer
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        <input type="text" value={guideSubtitle} onChange={e => setGuideSubtitle(e.target.value)} placeholder="Conseils, comparatifs et guides d'achat de nos experts." className="flex-1 text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
+                      </div>
+                      <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={guideSubtitleIconUploadRef} className="hidden" onChange={handleGuideSubtitleIconUpload} />
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <select value={guideSubtitleStyle.font||''} onChange={e=>setGuideSubtitleStyle(s=>({...s,font:e.target.value}))} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Police</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Déco</option></select>
                         {INFO_TITLE_SIZES.map(opt => (<button key={opt.value} type="button" onClick={() => setGuideSubtitleStyle(s => ({...s, size: opt.value}))} className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(guideSubtitleStyle.size || '') === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{opt.label}</button>))}
@@ -8512,8 +8870,11 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                           <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
                                           <span className="text-[10px] text-muted-foreground">Titre de section (optionnel)</span>
                                         </div>
-                                        <Input value={(card as any).sectionTitle || ''} onChange={e => updateGuideInfoCard(card._id, 'sectionTitle', e.target.value)}
-                                          autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Ex. : Questions fréquentes" className="text-sm h-8" />
+                                        <div className="flex items-center gap-1.5">
+                                          <SectionTitleIconPicker value={(card as any).sectionTitleIcon || ''} onChange={v => updateGuideInfoCard(card._id, 'sectionTitleIcon', v)} />
+                                          <Input value={(card as any).sectionTitle || ''} onChange={e => updateGuideInfoCard(card._id, 'sectionTitle', e.target.value)}
+                                            autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Ex. : Questions fréquentes" className="text-sm h-8 flex-1" />
+                                        </div>
                                         <Input value={(card as any).sectionSubtitle || ''} onChange={e => updateGuideInfoCard(card._id, 'sectionSubtitle', e.target.value)}
                                           autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
                                         <div className="flex items-center gap-1.5 flex-wrap pt-0.5">

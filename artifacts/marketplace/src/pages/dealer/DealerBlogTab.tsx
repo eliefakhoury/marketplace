@@ -30,10 +30,12 @@ interface DealerBlogTabProps {
   InfoPageBlocks:   React.ComponentType<any>;
   icoH2BoxStyle:    React.CSSProperties;
   icoH3BoxStyle:    React.CSSProperties;
+  icoH2InlBoxStyle: React.CSSProperties;
   icoH2IcnCls:      string;
   icoH3IcnCls:      string;
   icoH2Cls:         string;
   icoH3Cls:         string;
+  renderWhyIcon:    (icon: string, cls: string) => React.ReactNode;
   _h2a:             string;
   _h3a:             string;
   setTab:           (tab: string) => void;
@@ -45,7 +47,8 @@ export function DealerBlogTab({
   disp, brandPrimary, _cardRad, h2AlignCls, h2BoldCls, h2CapsCls, h2InlineStyle,
   _gh2Size, _gh2Bold, _gh2Caps, _gh2Italic, _tabSeo,
   renderLinkedText, stripLinks, PostShareBar, InfoPageBlocks,
-  icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls,
+  icoH2BoxStyle, icoH3BoxStyle, icoH2InlBoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls,
+  renderWhyIcon,
   _h2a, _h3a, setTab,
 }: DealerBlogTabProps) {
   const posts  = rawPosts as FtPost[];
@@ -80,8 +83,8 @@ export function DealerBlogTab({
 
   const Header = () => (
     <div>
-      <h2 className={h2Cls} style={h2Style}>{disp.blogTitle || _tabSeo.h1 || 'Blog'}</h2>
-      {disp.blogSubtitle && <p className={subCls} style={subStyle}>{disp.blogSubtitle}</p>}
+      <h2 className={`flex items-center gap-2 ${_btsAlign === 'text-center' ? 'justify-center' : _btsAlign === 'text-right' ? 'justify-end' : 'justify-start'} ${h2Cls}`} style={h2Style}>{disp.blogTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(disp.blogTitleIcon as string, icoH2IcnCls)}</span> : null}{disp.blogTitle || _tabSeo.h1 || 'Blog'}</h2>
+      {disp.blogSubtitle && <p className={`flex items-center gap-1.5 ${subCls.includes('text-center') ? 'justify-center' : subCls.includes('text-right') ? 'justify-end' : 'justify-start'} ${subCls}`} style={subStyle}>{disp.blogSubtitleIcon ? <span className={`${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(disp.blogSubtitleIcon as string, icoH3IcnCls)}</span> : null}{disp.blogSubtitle}</p>}
     </div>
   );
 

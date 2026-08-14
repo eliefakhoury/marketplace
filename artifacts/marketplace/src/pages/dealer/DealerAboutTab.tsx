@@ -63,7 +63,7 @@ export function DealerAboutTab({
   const hasCards = !!(disp.infoCards && (disp.infoCards as any[]).length > 0);
 
   // Build card groups: consecutive sm/team-member → grid, lg/banner → individual, divider → separator
-  const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'team-grid'; cards: any[] } | { kind: 'faq-group'; cards: any[]; sectionTitle: string; sectionSubtitle: string; sectionTitleFont: string; sectionTitleSize: string; sectionTitleBold?: boolean; sectionTitleItalic?: boolean; sectionTitleCaps?: boolean; sectionTitleColor: string } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
+  const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'team-grid'; cards: any[] } | { kind: 'faq-group'; cards: any[]; sectionTitle: string; sectionSubtitle: string; sectionTitleIcon: string; sectionTitleFont: string; sectionTitleSize: string; sectionTitleBold?: boolean; sectionTitleItalic?: boolean; sectionTitleCaps?: boolean; sectionTitleColor: string } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
   if (hasCards) {
     let ci = 0;
     const allCards: any[] = disp.infoCards as any[];
@@ -82,7 +82,7 @@ export function DealerAboutTab({
         const _startCard = allCards[ci];
         const grp: any[] = [_startCard]; ci++;
         while (ci < allCards.length && allCards[ci].size === 'faq' && !allCards[ci].sectionTitle?.trim()) { grp.push(allCards[ci]); ci++; }
-        cardGroups.push({ kind: 'faq-group', cards: grp, sectionTitle: _startCard.sectionTitle || '', sectionSubtitle: _startCard.sectionSubtitle || '', sectionTitleFont: _startCard.sectionTitleFont || '', sectionTitleSize: _startCard.sectionTitleSize || '', sectionTitleBold: _startCard.sectionTitleBold, sectionTitleItalic: _startCard.sectionTitleItalic, sectionTitleCaps: _startCard.sectionTitleCaps, sectionTitleColor: _startCard.sectionTitleColor || '' });
+        cardGroups.push({ kind: 'faq-group', cards: grp, sectionTitle: _startCard.sectionTitle || '', sectionSubtitle: _startCard.sectionSubtitle || '', sectionTitleIcon: _startCard.sectionTitleIcon || '', sectionTitleFont: _startCard.sectionTitleFont || '', sectionTitleSize: _startCard.sectionTitleSize || '', sectionTitleBold: _startCard.sectionTitleBold, sectionTitleItalic: _startCard.sectionTitleItalic, sectionTitleCaps: _startCard.sectionTitleCaps, sectionTitleColor: _startCard.sectionTitleColor || '' });
       } else {
         cardGroups.push({ kind: 'single', card: allCards[ci] }); ci++;
       }
@@ -193,7 +193,7 @@ export function DealerAboutTab({
         <div key={gi}>
           {grp.sectionTitle && (
             <div className={`mb-4 ${h2AlignCls}`}>
-              <h2 className={`font-bold tracking-tight ${h2AlignCls}`} style={_fSecHSt}>{grp.sectionTitle}</h2>
+              <h2 className={`font-bold tracking-tight flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls}`} style={_fSecHSt}>{grp.sectionTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(grp.sectionTitleIcon as string, icoH2IcnCls)}</span> : null}{grp.sectionTitle}</h2>
               {grp.sectionSubtitle && <p className="mt-1.5 text-sm text-foreground/60">{grp.sectionSubtitle}</p>}
             </div>
           )}

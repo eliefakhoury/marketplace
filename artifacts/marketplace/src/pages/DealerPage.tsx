@@ -3166,7 +3166,7 @@ export default function DealerPage() {
           <div className="space-y-4">
             {((disp as any).contactPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'contact')?.label) && (
               <h2
-                className={h2AlignCls}
+                className={`flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls}`}
                 style={(() => {
                   const _m: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
                   const _s  = (disp as any).contactTitleSize;
@@ -3183,7 +3183,7 @@ export default function DealerPage() {
                   };
                 })()}
               >
-                {(disp as any).contactPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'contact')?.label}
+                {(disp as any).contactTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon((disp as any).contactTitleIcon as string, icoH2IcnCls)}</span> : null}{(disp as any).contactPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'contact')?.label}
               </h2>
             )}
             {/* QR code & vCard */}
@@ -3665,7 +3665,7 @@ export default function DealerPage() {
           <div className="space-y-6">
             {((disp as any).reviewsPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'avis')?.label) && (
               <h2
-                className={h2AlignCls}
+                className={`flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls}`}
                 style={(() => {
                   const _m: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
                   const _s  = (disp as any).reviewsTitleSize;
@@ -3682,14 +3682,14 @@ export default function DealerPage() {
                   };
                 })()}
               >
-                {(disp as any).reviewsPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'avis')?.label}
+                {(disp as any).reviewsTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon((disp as any).reviewsTitleIcon as string, icoH2IcnCls)}</span> : null}{(disp as any).reviewsPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'avis')?.label}
               </h2>
             )}
             {/* Submit form */}
             {user ? (
               <div className="bg-card border border-border rounded-2xl p-5" style={_cardRadStyle}>
-                <h3 className={`text-sm mb-3 ${(disp as any).reviewsFormTitleBold !== false ? 'font-semibold' : 'font-normal'} ${(disp as any).reviewsFormTitleCaps ? 'uppercase tracking-wide' : ''}`}>
-                  {(disp as any).reviewsFormTitle || 'Laisser un avis'}
+                <h3 className={`text-sm mb-3 flex items-center gap-1.5 ${(disp as any).reviewsFormTitleBold !== false ? 'font-semibold' : 'font-normal'} ${(disp as any).reviewsFormTitleCaps ? 'uppercase tracking-wide' : ''}`}>
+                  {(disp as any).reviewsFormTitleIcon ? <span className={`${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon((disp as any).reviewsFormTitleIcon as string, icoH3IcnCls)}</span> : null}{(disp as any).reviewsFormTitle || 'Laisser un avis'}
                 </h3>
                 <div className="flex items-center gap-1 mb-3">
                   {[1,2,3,4,5].map(i => (
@@ -3822,10 +3822,12 @@ export default function DealerPage() {
             InfoPageBlocks={InfoPageBlocks}
             icoH2BoxStyle={icoH2BoxStyle}
             icoH3BoxStyle={icoH3BoxStyle}
+            icoH2InlBoxStyle={icoH2InlBoxStyle}
             icoH2IcnCls={icoH2IcnCls}
             icoH3IcnCls={icoH3IcnCls}
             icoH2Cls={icoH2Cls}
             icoH3Cls={icoH3Cls}
+            renderWhyIcon={renderWhyIcon}
             _h2a={_h2a}
             _h3a={_h3a}
             setTab={setTab}
@@ -3861,10 +3863,12 @@ export default function DealerPage() {
             InfoPageBlocks={InfoPageBlocks}
             icoH2BoxStyle={icoH2BoxStyle}
             icoH3BoxStyle={icoH3BoxStyle}
+            icoH2InlBoxStyle={icoH2InlBoxStyle}
             icoH2IcnCls={icoH2IcnCls}
             icoH3IcnCls={icoH3IcnCls}
             icoH2Cls={icoH2Cls}
             icoH3Cls={icoH3Cls}
+            renderWhyIcon={renderWhyIcon}
             _h2a={_h2a}
             _h3a={_h3a}
             setTab={setTab}
@@ -3905,11 +3909,11 @@ export default function DealerPage() {
         const _whyus = (
           <div key="whyus" className="w-full bg-white dark:bg-card border-t border-border/40 py-12">
             <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
-              <h2 className={`text-xl mb-6 ${h2AlignCls} tracking-wide`} style={(() => {
+              <h2 className={`text-xl mb-6 flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls} tracking-wide`} style={(() => {
                 const _wm: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
                 return { fontFamily: (disp as any).whySectionFont || (disp as any).globalFontFamily || undefined, fontSize: (disp as any).whySectionSize ? (_wm[(disp as any).whySectionSize] ?? undefined) : (((disp as any).h2Size || (disp as any).globalTitleSize) ? (_wm[((disp as any).h2Size || (disp as any).globalTitleSize) as string] ?? undefined) : undefined), fontWeight: (disp as any).whySectionBold != null ? ((disp as any).whySectionBold ? 700 : 400) : ((disp as any).h2Bold === false ? 400 : 700), fontStyle: ((disp as any).whySectionItalic ?? (disp as any).h2Italic) ? 'italic' : undefined, textTransform: ((disp as any).whySectionCaps != null ? (disp as any).whySectionCaps : (disp as any).h2Caps !== false) ? 'uppercase' : undefined, color: ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined };
               })()}>
-                Pourquoi nous choisir ?
+                {(disp as any).whySectionIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon((disp as any).whySectionIcon as string, icoH2IcnCls)}</span> : null}Pourquoi nous choisir ?
               </h2>
               {whyDisplayMode === 'paragraph' ? (
                 <p className="max-w-2xl mx-auto text-center whitespace-pre-wrap leading-relaxed" style={{
@@ -3976,10 +3980,10 @@ export default function DealerPage() {
         type _FaqStyle = { font: string; size: string; bold?: boolean; italic?: boolean; caps?: boolean; color?: string };
         type _IG =
           | { kind: 'single'; card: any }
-          | { kind: 'faqs'; sectionTitle: string; sectionSubtitle: string; sectionTitleStyle: _FaqStyle; cards: any[] }
+          | { kind: 'faqs'; sectionTitle: string; sectionSubtitle: string; sectionTitleIcon: string; sectionTitleStyle: _FaqStyle; cards: any[] }
           | { kind: 'divider' };
         const _cardGroups: _IG[] = [];
-        let _faqSec: { sectionTitle: string; sectionSubtitle: string; sectionTitleStyle: _FaqStyle; cards: any[] } | null = null;
+        let _faqSec: { sectionTitle: string; sectionSubtitle: string; sectionTitleIcon: string; sectionTitleStyle: _FaqStyle; cards: any[] } | null = null;
         const _flushFaq = () => {
           if (_faqSec && _faqSec.cards.length > 0) {
             _cardGroups.push({ kind: 'faqs', ..._faqSec });
@@ -3994,6 +3998,7 @@ export default function DealerPage() {
               _faqSec = {
                 sectionTitle: c.sectionTitle || '',
                 sectionSubtitle: c.sectionSubtitle || '',
+                sectionTitleIcon: c.sectionTitleIcon || '',
                 sectionTitleStyle: { font: c.sectionTitleFont || '', size: c.sectionTitleSize || '', bold: c.sectionTitleBold, italic: c.sectionTitleItalic, caps: c.sectionTitleCaps, color: c.sectionTitleColor || '' },
                 cards: [c],
               };
@@ -4040,7 +4045,7 @@ export default function DealerPage() {
               }
               const _bg = _sectionBg(colorIdx);
               if (grp.kind === 'faqs') {
-                const { sectionTitle, sectionSubtitle, sectionTitleStyle } = grp;
+                const { sectionTitle, sectionSubtitle, sectionTitleIcon, sectionTitleStyle } = grp;
                 const _szMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
                 // Global H2 defaults — per-card overrides apply only when explicitly set (non-undefined)
                 const _gH2bold   = (disp as any).h2Bold !== false;          // h2Bold defaults true
@@ -4068,7 +4073,7 @@ export default function DealerPage() {
                     <div className="max-w-[860px] mx-auto px-4 sm:px-6">
                       {sectionTitle && (
                         <div className="mb-7 text-center">
-                          <h2 className="text-xl tracking-tight" style={_hStyle}>{sectionTitle}</h2>
+                          <h2 className="text-xl tracking-tight flex items-center justify-center gap-2" style={_hStyle}>{sectionTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(sectionTitleIcon as string, icoH2IcnCls)}</span> : null}{sectionTitle}</h2>
                           {sectionSubtitle && <p className="mt-2 text-base text-foreground/60">{sectionSubtitle}</p>}
                         </div>
                       )}
