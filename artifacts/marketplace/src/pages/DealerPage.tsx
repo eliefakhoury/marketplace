@@ -3287,7 +3287,7 @@ export default function DealerPage() {
                     const initials = name.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase();
                     const roleLabel = s.role === 'manager' ? 'Manager' : 'Vendeur';
                     return (
-                      <div key={s.id} className="flex flex-col items-center gap-2 p-4 rounded-2xl border border-border bg-card text-center">
+                      <div key={s.id} className="flex flex-col items-center gap-2.5 p-5 rounded-2xl border border-border bg-card text-center min-h-[190px] justify-start">
                         <div className={`w-20 h-20 rounded-full flex items-center justify-center text-xl font-bold text-white flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
                           {initials || <Users className="w-6 h-6" />}
                         </div>
