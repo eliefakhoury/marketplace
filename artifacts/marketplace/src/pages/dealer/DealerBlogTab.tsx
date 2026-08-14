@@ -48,19 +48,24 @@ export function DealerBlogTab({
   _h2a, _h3a, setTab,
 }: DealerBlogTabProps) {
   const posts  = rawPosts as FtPost[];
-  const _szM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+  const _szM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
   const _bts = disp.blogTitleStyle    ?? {};
   const _bss = disp.blogSubtitleStyle ?? {};
 
+  // Global h2InlineStyle is the base; per-section overrides layer on top
   const h2Style: React.CSSProperties = {
-    fontFamily:    _bts.font  || disp.globalFontFamily || undefined,
-    fontSize:      _bts.size  ? (_szM[_bts.size] ?? undefined)  : (_gh2Size ? (_szM[_gh2Size] ?? undefined) : undefined),
-    fontWeight:    _bts.bold  != null ? (_bts.bold  ? 700 : 400) : (_gh2Bold  === false ? 400 : 700),
-    fontStyle:     (_bts.italic  ?? _gh2Italic)  ? 'italic'    : undefined,
-    textTransform: _bts.caps  != null ? (_bts.caps  ? 'uppercase' : undefined) : (_gh2Caps  !== false ? 'uppercase' : undefined),
-    color:         _bts.color || disp.h2Color || disp.globalTitleColor || undefined,
+    ...h2InlineStyle,
+    ...(_bts.font  ? { fontFamily: _bts.font }                                          : {}),
+    ...(_bts.size  ? { fontSize: _szM[_bts.size] ?? undefined }                        : {}),
+    ...(_bts.bold  != null ? { fontWeight: _bts.bold ? 700 : 400 }                     : {}),
+    ...(_bts.italic != null ? { fontStyle: _bts.italic ? 'italic' : 'normal' }         : {}),
+    ...(_bts.caps  != null ? { textTransform: _bts.caps ? 'uppercase' : 'none' }       : {}),
+    ...(_bts.color ? { color: _bts.color }                                              : {}),
   };
-  const h2Cls = _bts.align ? (_bts.align === 'right' ? 'text-right' : _bts.align === 'left' ? 'text-left' : 'text-center') : h2AlignCls;
+  const _btsAlign = _bts.align ? (_bts.align === 'right' ? 'text-right' : _bts.align === 'left' ? 'text-left' : 'text-center') : h2AlignCls;
+  const _btsBoldCls = _bts.bold != null ? (_bts.bold ? 'font-bold' : 'font-normal') : h2BoldCls;
+  const _btsCapsCls = _bts.caps != null ? (_bts.caps ? 'uppercase' : '') : h2CapsCls;
+  const h2Cls = `${_btsBoldCls} ${_btsCapsCls} ${_btsAlign}`.trim();
 
   const subStyle: React.CSSProperties = {
     fontFamily:    _bss.font  || disp.globalFontFamily || undefined,
@@ -155,7 +160,7 @@ export function DealerBlogTab({
                   ) : null}
                   <div className="p-6 sm:p-8">
                     <div className="flex items-start justify-between gap-4 mb-2">
-                      <h2 className={`text-2xl ${h2BoldCls} text-foreground leading-tight`} style={h2InlineStyle}>{post.title}</h2>
+                      <h2 className={`text-2xl ${h2BoldCls} ${h2CapsCls} text-foreground leading-tight`} style={h2InlineStyle}>{post.title}</h2>
                       {!post.coverImage && (
                         <button type="button" onClick={() => setSelectedPostId(null)} className="shrink-0 w-8 h-8 rounded-full bg-muted flex items-center justify-center hover:bg-border transition-colors">
                           <X className="w-4 h-4" />

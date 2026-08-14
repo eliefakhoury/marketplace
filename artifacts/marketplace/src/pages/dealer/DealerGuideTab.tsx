@@ -48,19 +48,24 @@ export function DealerGuideTab({
   _h2a, _h3a, setTab,
 }: DealerGuideTabProps) {
   const posts  = rawPosts as FtPost[];
-  const _szM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+  const _szM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
   const _gts = disp.guideTitleStyle    ?? {};
   const _gss = disp.guideSubtitleStyle ?? {};
 
+  // Global h2InlineStyle is the base; per-section overrides layer on top
   const h2Style: React.CSSProperties = {
-    fontFamily:    _gts.font  || disp.globalFontFamily || undefined,
-    fontSize:      _gts.size  ? (_szM[_gts.size] ?? undefined)  : (_gh2Size ? (_szM[_gh2Size] ?? undefined) : undefined),
-    fontWeight:    _gts.bold  != null ? (_gts.bold  ? 700 : 400) : (_gh2Bold  === false ? 400 : 700),
-    fontStyle:     (_gts.italic  ?? _gh2Italic)  ? 'italic'    : undefined,
-    textTransform: _gts.caps  != null ? (_gts.caps  ? 'uppercase' : undefined) : (_gh2Caps  !== false ? 'uppercase' : undefined),
-    color:         _gts.color || disp.h2Color || disp.globalTitleColor || undefined,
+    ...h2InlineStyle,
+    ...(_gts.font  ? { fontFamily: _gts.font }                                          : {}),
+    ...(_gts.size  ? { fontSize: _szM[_gts.size] ?? undefined }                        : {}),
+    ...(_gts.bold  != null ? { fontWeight: _gts.bold ? 700 : 400 }                     : {}),
+    ...(_gts.italic != null ? { fontStyle: _gts.italic ? 'italic' : 'normal' }         : {}),
+    ...(_gts.caps  != null ? { textTransform: _gts.caps ? 'uppercase' : 'none' }       : {}),
+    ...(_gts.color ? { color: _gts.color }                                              : {}),
   };
-  const h2Cls = _gts.align ? (_gts.align === 'right' ? 'text-right' : _gts.align === 'left' ? 'text-left' : 'text-center') : h2AlignCls;
+  const _gtsAlign = _gts.align ? (_gts.align === 'right' ? 'text-right' : _gts.align === 'left' ? 'text-left' : 'text-center') : h2AlignCls;
+  const _gtsBoldCls = _gts.bold != null ? (_gts.bold ? 'font-bold' : 'font-normal') : h2BoldCls;
+  const _gtsCapsCls = _gts.caps != null ? (_gts.caps ? 'uppercase' : '') : h2CapsCls;
+  const h2Cls = `${_gtsBoldCls} ${_gtsCapsCls} ${_gtsAlign}`.trim();
 
   const subStyle: React.CSSProperties = {
     fontFamily:    _gss.font  || disp.globalFontFamily || undefined,
@@ -165,7 +170,7 @@ export function DealerGuideTab({
                       )}
                     </div>
                     <div className="flex items-start justify-between gap-4 mb-2">
-                      <h2 className={`text-2xl ${h2BoldCls} text-foreground leading-tight`} style={h2InlineStyle}>{post.title}</h2>
+                      <h2 className={`text-2xl ${h2BoldCls} ${h2CapsCls} text-foreground leading-tight`} style={h2InlineStyle}>{post.title}</h2>
                     </div>
                     <p className="text-xs text-muted-foreground mb-6 opacity-60">
                       {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
