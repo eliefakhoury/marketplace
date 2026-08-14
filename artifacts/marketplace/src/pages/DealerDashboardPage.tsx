@@ -7601,14 +7601,19 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
 type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'avis' | 'admin';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean; leadsBadge?: boolean }[] = [
-  { id: 'profil',    label: 'Profil',             icon: User },
-  { id: 'vitrine',   label: 'Vitrine hero',       icon: Image },
-  { id: 'logo',      label: 'Logo et thème',      icon: Palette },
-  { id: 'pages',     label: 'Pages',              icon: LayoutDashboard },
-  { id: 'content',   label: 'Contenu',            icon: Newspaper },
-  { id: 'domaine',   label: 'Domaine',            icon: Globe },
-  { id: 'seo',       label: 'SEO',               icon: Search },
-  { id: 'admin',     label: 'Administration',     icon: ShieldCheck, adminOnly: true },
+  { id: 'profil',      label: 'Profil',           icon: User },
+  { id: 'vitrine',     label: 'Vitrine hero',     icon: Image },
+  { id: 'logo',        label: 'Logo et thème',    icon: Palette },
+  { id: 'pages',       label: 'Pages',            icon: LayoutDashboard },
+  { id: 'content',     label: 'Contenu',          icon: Newspaper },
+  { id: 'annonces',    label: 'Annonces',         icon: Car },
+  { id: 'rendez-vous', label: 'Rendez-vous',      icon: CalendarCheck, badge: true },
+  { id: 'leads',       label: 'Leads',            icon: MessageCircle, leadsBadge: true },
+  { id: 'stats',       label: 'Statistiques',     icon: BarChart2 },
+  { id: 'avis',        label: 'Avis clients',     icon: Star },
+  { id: 'domaine',     label: 'Domaine',          icon: Globe },
+  { id: 'seo',         label: 'SEO',              icon: Search },
+  { id: 'admin',       label: 'Administration',   icon: ShieldCheck, adminOnly: true },
 ];
 
 // ── Content Management section ────────────────────────────────────────────────
@@ -8687,6 +8692,11 @@ const STAFF_SECTIONS: { id: Section; label: string }[] = [
   { id: 'logo',        label: 'Logo et thème' },
   { id: 'pages',       label: 'Pages' },
   { id: 'content',     label: 'Contenu' },
+  { id: 'annonces',    label: 'Annonces' },
+  { id: 'rendez-vous', label: 'Rendez-vous' },
+  { id: 'leads',       label: 'Leads' },
+  { id: 'stats',       label: 'Statistiques' },
+  { id: 'avis',        label: 'Avis clients' },
   { id: 'domaine',     label: 'Domaine' },
   { id: 'seo',         label: 'SEO' },
 ];
@@ -9986,6 +9996,215 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
+// ── Self-contained stats section ─────────────────────────────────────────────
+function DealerStatsSection({ dealerId, stats, allListingsForStats }: { dealerId: number; stats: any; allListingsForStats: any }) {
+  const { toast } = useToast();
+  const token = localStorage.getItem('automoto_token') ?? '';
+  const [statsPeriod, setStatsPeriod] = React.useState<'7j' | '30j' | '90j'>('30j');
+  const [statementMonth, setStatementMonth] = React.useState<string>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const [statementLoading, setStatementLoading] = React.useState(false);
+  const handleDownloadStatement = async () => {
+    setStatementLoading(true);
+    try {
+      const res = await fetch(`/api/dealers/${dealerId}/statement?month=${statementMonth}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error('Erreur serveur');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `relevé-${statementMonth}.csv`; a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast({ title: 'Téléchargement impossible', variant: 'destructive' });
+    } finally { setStatementLoading(false); }
+  };
+  const allListings: any[] = (allListingsForStats as any)?.items ?? [];
+  const topByViews = [...allListings].sort((a, b) => (b.views ?? 0) - (a.views ?? 0)).slice(0, 8);
+  const maxViews = Math.max(1, ...topByViews.map(l => l.views ?? 0));
+  return (
+    <div className="space-y-6">
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h2 className="text-lg font-bold mb-1">Statistiques</h2>
+          <p className="text-sm text-muted-foreground">Performance de votre vitrine en temps réel.</p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
+            {(['7j', '30j', '90j'] as const).map(p => (
+              <button key={p} type="button" onClick={() => setStatsPeriod(p)}
+                className={`text-xs px-3 py-1.5 rounded-md font-medium transition-colors ${statsPeriod === p ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+                {p}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <input type="month" value={statementMonth} onChange={e => setStatementMonth(e.target.value)}
+              className="text-xs border border-border rounded-md px-2 py-1.5 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              max={`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`} />
+            <Button variant="outline" size="sm" onClick={handleDownloadStatement} disabled={statementLoading}
+              className="flex items-center gap-1.5 text-xs">
+              {statementLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+              Télécharger relevé
+            </Button>
+          </div>
+        </div>
+      </div>
+      {stats ? (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          {[
+            { label: 'Vues totales', value: (stats as any).totalViews ?? 0, color: 'purple' },
+            { label: 'Contacts', value: (stats as any).totalConversations ?? 0, color: 'blue' },
+            { label: 'Actives', value: (stats as any).activeListed ?? 0, color: 'green' },
+            { label: 'Vendues', value: (stats as any).totalSold ?? 0, color: 'amber' },
+          ].map(({ label, value, color }) => (
+            <div key={label} className={`bg-${color}-50 dark:bg-${color}-950/20 rounded-2xl p-5`}>
+              <p className={`text-3xl font-bold text-${color}-600 dark:text-${color}-400`}>{value.toLocaleString('fr-FR')}</p>
+              <p className="text-xs text-muted-foreground mt-1">{label}</p>
+            </div>
+          ))}
+        </div>
+      ) : <div className="text-sm text-muted-foreground">Chargement…</div>}
+      {topByViews.length > 0 && (
+        <div className="bg-card border border-border rounded-2xl p-5">
+          <h3 className="text-sm font-semibold mb-4 flex items-center gap-2"><Eye className="w-4 h-4 text-purple-500" />Top annonces par vues</h3>
+          <div className="space-y-3">
+            {topByViews.map((l, i) => {
+              const pct = Math.round(((l.views ?? 0) / maxViews) * 100);
+              return (
+                <div key={l.id} className="flex items-center gap-3">
+                  <span className="text-xs text-muted-foreground w-4 text-right flex-shrink-0">{i + 1}</span>
+                  <div className="flex-grow min-w-0">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-medium truncate max-w-[200px]">{l.make} {l.model} {l.year}</span>
+                      <span className="text-xs text-muted-foreground ml-2 flex-shrink-0">{(l.views ?? 0).toLocaleString('fr-FR')} vues</span>
+                    </div>
+                    <div className="h-2 bg-muted rounded-full overflow-hidden">
+                      <div className="h-full bg-purple-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Self-contained avis section ───────────────────────────────────────────────
+function DealerAvisSection({ dealerId }: { dealerId: number }) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const token = localStorage.getItem('automoto_token') ?? '';
+  const { data: avisData, isLoading } = useQuery({
+    queryKey: ['dealerAvisSection', dealerId],
+    queryFn: () => customFetch<any>(`/api/dealers/${dealerId}/reviews`),
+    enabled: !!dealerId,
+  });
+  const [replyTexts, setReplyTexts] = React.useState<Record<number, string>>({});
+  const [replyActive, setReplyActive] = React.useState<number | null>(null);
+  const [replyLoading, setReplyLoading] = React.useState<number | null>(null);
+  const reviewsList: any[] = (avisData as any)?.items ?? [];
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['dealerAvisSection', dealerId] });
+    qc.invalidateQueries({ queryKey: ['dealerReviews', dealerId] });
+  };
+  const submitReply = async (reviewId: number) => {
+    const text = replyTexts[reviewId] ?? '';
+    if (!text.trim()) return;
+    setReplyLoading(reviewId);
+    try {
+      await customFetch(`/api/dealers/${dealerId}/reviews/${reviewId}/reply`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ reply: text }),
+      } as any);
+      invalidate(); setReplyActive(null);
+      toast({ title: 'Réponse publiée ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    finally { setReplyLoading(null); }
+  };
+  const avgRating = reviewsList.length ? (reviewsList.reduce((s, r) => s + r.rating, 0) / reviewsList.length).toFixed(1) : null;
+  return (
+    <div className="space-y-6">
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h2 className="text-lg font-bold mb-1 flex items-center gap-2"><Star className="w-4 h-4 text-amber-400" />Avis clients</h2>
+          <p className="text-sm text-muted-foreground">Répondez aux avis laissés par vos acheteurs.</p>
+        </div>
+        {avgRating && (
+          <div className="flex items-center gap-2 bg-amber-50 dark:bg-amber-950/20 rounded-xl px-4 py-2">
+            <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
+            <span className="text-lg font-bold text-amber-600">{avgRating}</span>
+            <span className="text-xs text-muted-foreground">/ 5 · {reviewsList.length} avis</span>
+          </div>
+        )}
+      </div>
+      {isLoading && <div className="text-sm text-muted-foreground">Chargement…</div>}
+      {!isLoading && reviewsList.length === 0 && (
+        <div className="bg-card border border-border rounded-2xl p-8 text-center text-muted-foreground text-sm">Aucun avis pour le moment.</div>
+      )}
+      {reviewsList.map((r: any) => (
+        <div key={r.id} className="bg-card border border-border rounded-2xl p-5 space-y-3">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-full bg-accent/20 flex items-center justify-center text-accent font-semibold text-sm flex-shrink-0">
+              {(r.userName ?? 'A')[0].toUpperCase()}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <p className="text-sm font-semibold">{r.userName ?? 'Anonyme'}</p>
+                <div className="flex items-center gap-0.5">
+                  {[1,2,3,4,5].map(i => (
+                    <Star key={i} className={`w-3.5 h-3.5 ${i <= r.rating ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/20'}`} />
+                  ))}
+                </div>
+                <span className="text-xs text-muted-foreground ml-auto">
+                  {new Date(r.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
+                </span>
+              </div>
+              {r.comment && <p className="text-sm text-muted-foreground mt-1">{r.comment}</p>}
+            </div>
+          </div>
+          {r.dealerReply && replyActive !== r.id && (
+            <div className="ml-12 bg-muted/40 rounded-xl p-3 border border-border/60">
+              <p className="text-xs font-semibold mb-1">Votre réponse</p>
+              <p className="text-sm text-muted-foreground">{r.dealerReply}</p>
+              <button onClick={() => { setReplyActive(r.id); setReplyTexts(t => ({ ...t, [r.id]: r.dealerReply })); }}
+                className="text-xs text-accent hover:underline mt-1 focus:outline-none">Modifier</button>
+            </div>
+          )}
+          {replyActive === r.id ? (
+            <div className="ml-12 space-y-2">
+              <textarea value={replyTexts[r.id] ?? ''} onChange={e => setReplyTexts(t => ({ ...t, [r.id]: e.target.value }))}
+                placeholder="Rédigez votre réponse publique…" rows={3}
+                className="w-full text-sm border border-border rounded-xl px-3 py-2 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent" />
+              <div className="flex gap-2">
+                <button onClick={() => submitReply(r.id)} disabled={!replyTexts[r.id]?.trim() || replyLoading === r.id}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
+                  {replyLoading === r.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}Publier
+                </button>
+                <button onClick={() => setReplyActive(null)}
+                  className="px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted rounded-lg transition-colors focus:outline-none">Annuler</button>
+              </div>
+            </div>
+          ) : (
+            !r.dealerReply && (
+              <div className="ml-12">
+                <button onClick={() => { setReplyActive(r.id); setReplyTexts(t => ({ ...t, [r.id]: '' })); }}
+                  className="text-xs text-accent hover:underline focus:outline-none">+ Répondre à cet avis</button>
+              </div>
+            )
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function DealerDashboardPage() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
@@ -10001,10 +10220,12 @@ export default function DealerDashboardPage() {
   const initialPage    = urlParams.get('page') ?? undefined;
 
   const [section, setSection] = useState<Section>(() =>
-    (['vitrine','logo','pages','content','profil','domaine','seo','avis','admin'] as Section[]).includes(initialSection as Section)
+    (['vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','admin'] as Section[]).includes(initialSection as Section)
       ? initialSection
       : 'vitrine'
   );
+  const [pendingBookingsCount, setPendingBookingsCount] = useState(0);
+  const [unreadLeadsCount, setUnreadLeadsCount] = useState(0);
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [uploadingBannerKey, setUploadingBannerKey] = useState<string | null>(null);
 
@@ -10153,6 +10374,16 @@ export default function DealerDashboardPage() {
               >
                 <Icon className="w-4 h-4 flex-shrink-0" />
                 <span className="flex-1">{label}</span>
+                {badge && pendingBookingsCount > 0 && (
+                  <span className="ml-auto bg-amber-500 text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center flex-shrink-0 font-bold">
+                    {pendingBookingsCount > 9 ? '9+' : pendingBookingsCount}
+                  </span>
+                )}
+                {leadsBadge && unreadLeadsCount > 0 && (
+                  <span className="ml-auto bg-red-500 text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center flex-shrink-0 font-bold">
+                    {unreadLeadsCount > 9 ? '9+' : unreadLeadsCount}
+                  </span>
+                )}
               </button>
             ))}
           </nav>
@@ -11750,6 +11981,8 @@ export default function DealerDashboardPage() {
           )}
 
           {/* ── STATS ── */}
+          {section === 'stats' && dealerId && <DealerStatsSection dealerId={dealerId} stats={stats} allListingsForStats={allListingsForStats} />}
+
           {false && (() => {
             const allListings: any[] = (allListingsForStats as any)?.items ?? [];
             const topByViews = [...allListings].sort((a, b) => (b.views ?? 0) - (a.views ?? 0)).slice(0, 8);
@@ -11975,6 +12208,34 @@ export default function DealerDashboardPage() {
           })()}
 
           {/* ── ANNONCES ── */}
+          {section === 'annonces' && dealerId && (
+            <DealerListingsManager
+              dealerId={dealerId}
+              onSell={() => setLocation('/sell/formulaire')}
+            />
+          )}
+
+          {/* ── RENDEZ-VOUS ── */}
+          {section === 'rendez-vous' && dealerId && (
+            <DealerRendezVous dealerId={dealerId} sellerId={(dealer as any)?.userId} onPendingCount={setPendingBookingsCount} />
+          )}
+
+          {/* ── LEADS ── */}
+          {section === 'leads' && dealerId && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <MessageCircle className="w-4 h-4 text-muted-foreground" />Demandes de rappel &amp; Leads
+                </h2>
+                <p className="text-sm text-muted-foreground">Toutes les demandes de contact et rappels reçus via votre vitrine.</p>
+              </div>
+              <DealerCallbackLeads dealerId={dealerId} />
+              <DealerLeads dealerId={dealerId} onUnreadCountChange={setUnreadLeadsCount} />
+            </div>
+          )}
+
+          {/* ── AVIS CLIENTS ── */}
+          {section === 'avis' && dealerId && <DealerAvisSection dealerId={dealerId} />}
 
           {/* ── DOMAINE PERSONNALISÉ ── */}
           {section === 'domaine' && hasDealer && (

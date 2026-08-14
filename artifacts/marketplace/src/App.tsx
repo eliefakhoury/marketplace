@@ -137,13 +137,30 @@ function StorefrontShell() {
 // Storefront shell is used for:
 //   • /dealers/:id/storefront          — the dealer's branded page
 //   • /dealers/:id/annonces/:listingId?vitrine — listing detail reached from storefront
+// ── Dealer shell — no AutoMoto navbar; the dealer portal is its own system ───
+function DealerShell() {
+  return (
+    <>
+      <ScrollToTop />
+      <Switch>
+        <Route path="/dealer/dashboard" component={() => <ProtectedRoute><ErrorBoundary><DealerDashboardPage /></ErrorBoundary></ProtectedRoute>} />
+        <Route path="/dealer/marketplace" component={() => <ProtectedRoute><DealerMarketplacePage /></ProtectedRoute>} />
+      </Switch>
+      <Toaster />
+    </>
+  );
+}
+
 function RootRouter() {
   const [location] = useLocation();
   const isStorefrontPath = /^\/dealers\/[^/]+\/storefront(\/|$)/.test(location);
   const isStorefrontListing = /^\/dealers\/[^/]+\/annonces\//.test(location)
     && (typeof window !== 'undefined' ? window.location.search.includes('vitrine') : location.includes('vitrine'));
   const isStorefront = isStorefrontPath || isStorefrontListing;
-  return isStorefront ? <StorefrontShell /> : <MarketplaceShell />;
+  const isDealerPortal = location.startsWith('/dealer/dashboard') || location.startsWith('/dealer/marketplace');
+  if (isStorefront) return <StorefrontShell />;
+  if (isDealerPortal) return <DealerShell />;
+  return <MarketplaceShell />;
 }
 
 export default function App() {

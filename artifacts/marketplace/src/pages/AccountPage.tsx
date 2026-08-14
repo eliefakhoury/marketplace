@@ -6,8 +6,7 @@ import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import React, { useState, useRef, useCallback, useEffect, useImperativeHandle } from 'react';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
-import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, useGetConversations, useGetMyDealer, useGetMyPayments, useUnblockUser, RenewListingBodyDurationDays, customFetch, useGetDealerStats, useGetDealerListings } from '@workspace/api-client-react';
-import { DealerListingsManager, DealerRendezVous, DealerLeads, DealerCallbackLeads } from './DealerDashboardPage';
+import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, useGetConversations, useGetMyDealer, useGetMyPayments, useUnblockUser, RenewListingBodyDurationDays, customFetch } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing, useUpdateSaveFolder } from '@/hooks/useSavedListings';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
@@ -27,12 +26,11 @@ import {
   Clock, CheckCircle, CheckCircle2, XCircle, Building2, ChevronLeft, ChevronRight, LogOut, MapPin, RefreshCw, AlertTriangle,
   Zap, Star, TrendingUp, Tag, Pencil, Info, Loader2, ImagePlus, X, AlertCircle, GripVertical, Camera,
   ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare, FileText, Shield, ShieldCheck, ScanFace, CreditCard, Upload,
-  Newspaper, BookOpen, LayoutDashboard, Bell, MessageCircle, Share2, PhoneCall, FolderPlus, Folder, FolderOpen, ArrowUp, BarChart2,
-  Eye, CheckCircle, Clock, Store, CheckCircle2, TrendingUp, Heart, MapPin, Car, Download, Phone,
+  Newspaper, BookOpen, LayoutDashboard, Bell, MessageCircle, Share2, PhoneCall, FolderPlus, Folder, FolderOpen, ArrowUp,
   Gift, Copy, Users, Pause, CheckSquare, Square, Check,
 } from 'lucide-react';
 
-type Tab = 'tableau-de-bord' | 'annonces' | 'encheres' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages' | 'avis' | 'leads' | 'statistiques';
+type Tab = 'tableau-de-bord' | 'annonces' | 'encheres' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages';
 
 // ── MesPaiements ─────────────────────────────────────────────────────────────
 function MesPaiements() {
@@ -296,7 +294,7 @@ function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: ()
   const { data: fees = [] } = useGetListingFees();
   const { mutate: renewListing, isPending } = useRenewListing();
   const [provider, setProvider] = React.useState<string>('wave');
-  const [payerPhone, setPayerPhone] = React.useState('');
+  const [payersetPayerPhone] = React.useState('');
   const [isPaying, setIsPaying] = React.useState(false);
 
   const isDealer = listing.dealerRadiusKm != null;
@@ -3673,7 +3671,7 @@ function Parametres() {
   // ── Phone-change OTP flow ─────────────────────────────────────────────────
   type PhonePhase = 'locked' | 'entering' | 'requesting' | 'otp-sent' | 'verifying';
   const [phonePhase, setPhonePhase] = useState<PhonePhase>('locked');
-  const [newPhone, setNewPhone]     = useState('');
+  const [newsetNewPhone]     = useState('');
   const [phoneOtp, setPhoneOtp]     = useState('');
   const [phoneError, setPhoneError] = useState<string | null>(null);
 
@@ -4856,397 +4854,8 @@ function SellerOverview({ onTabChange }: { onTabChange: (tab: Tab) => void }) {
   );
 }
 
-const VALID_TABS = ['tableau-de-bord','annonces','encheres','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages','avis','leads','statistiques'];
+const VALID_TABS = ['tableau-de-bord','annonces','encheres','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages'];
 
-// ── Dealer tab wrappers ───────────────────────────────────────────────────────
-
-function DealerAnnoncesTab() {
-  const [, setLocation] = useLocation();
-  const { data: myDealer } = useGetMyDealer();
-  const dealerId = (myDealer as any)?.id as number | undefined;
-  const { data: allListings } = useGetDealerListings(dealerId!, { limit: 500, page: 1 }, { query: { enabled: !!dealerId } });
-  if (!dealerId) return <div className="text-sm text-muted-foreground py-8 text-center">Aucune concession trouvée.</div>;
-  return (
-    <DealerListingsManager
-      dealerId={dealerId}
-      onSell={() => setLocation('/sell')}
-      onMarketplace={() => setLocation('/dealer/marketplace')}
-      storefrontUrl={`/dealers/${dealerId}/storefront`}
-      allExportListings={(allListings as any)?.items}
-    />
-  );
-}
-
-function DealerRendezVousTab() {
-  const { data: myDealer } = useGetMyDealer();
-  const dealerId = (myDealer as any)?.id as number | undefined;
-  const sellerId = (myDealer as any)?.userId as number | undefined;
-  if (!dealerId) return <div className="text-sm text-muted-foreground py-8 text-center">Aucune concession trouvée.</div>;
-  return <DealerRendezVous dealerId={dealerId} sellerId={sellerId} />;
-}
-
-function DealerLeadsTab() {
-  const { data: myDealer } = useGetMyDealer();
-  const dealerId = (myDealer as any)?.id as number | undefined;
-  if (!dealerId) return <div className="text-sm text-muted-foreground py-8 text-center">Aucune concession trouvée.</div>;
-  return (
-    <div className="space-y-8">
-      <DealerLeads dealerId={dealerId} />
-      <div className="space-y-4">
-        <div>
-          <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-            <Phone className="w-4 h-4 text-accent" />Demandes de rappel
-          </h2>
-          <p className="text-sm text-muted-foreground">Visiteurs ayant demandé à être rappelés depuis votre page vitrine.</p>
-        </div>
-        <DealerCallbackLeads dealerId={dealerId} />
-      </div>
-    </div>
-  );
-}
-
-function DealerStatsTab() {
-  const { data: myDealer } = useGetMyDealer();
-  const { toast } = useToast();
-  const dealerId = (myDealer as any)?.id as number | undefined;
-  const { data: stats } = useGetDealerStats(dealerId!, { query: { enabled: !!dealerId } });
-  const { data: allListingsData } = useGetDealerListings(dealerId!, { limit: 500, page: 1 }, { query: { enabled: !!dealerId } });
-  const [statsPeriod, setStatsPeriod] = React.useState<'7j' | '30j' | '90j'>('30j');
-  const [statementMonth, setStatementMonth] = React.useState<string>(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  });
-  const [statementLoading, setStatementLoading] = React.useState(false);
-
-  const handleDownloadStatement = React.useCallback(async () => {
-    if (!dealerId) return;
-    setStatementLoading(true);
-    try {
-      const data = await customFetch<any>(`/api/dealers/${dealerId}/statement?month=${statementMonth}`);
-      const blob = new Blob([data as string], { type: 'text/html' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = `releve-${statementMonth}.html`; a.click();
-      URL.revokeObjectURL(url);
-    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
-    setStatementLoading(false);
-  }, [dealerId, statementMonth, toast]);
-
-  if (!dealerId) return <div className="text-sm text-muted-foreground py-8 text-center">Aucune concession trouvée.</div>;
-
-  const allListings: any[] = (allListingsData as any)?.items ?? [];
-  const topByViews = [...allListings].sort((a, b) => (b.views ?? 0) - (a.views ?? 0)).slice(0, 8);
-  const maxViews = Math.max(1, ...topByViews.map(l => l.views ?? 0));
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h2 className="text-lg font-bold mb-1">Statistiques</h2>
-          <p className="text-sm text-muted-foreground">Performance de votre vitrine en temps réel.</p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
-            {(['7j', '30j', '90j'] as const).map(p => (
-              <button key={p} type="button" onClick={() => setStatsPeriod(p)}
-                className={`text-xs px-3 py-1.5 rounded-md font-medium transition-colors ${statsPeriod === p ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
-                {p}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-2">
-            <input type="month" value={statementMonth} onChange={e => setStatementMonth(e.target.value)}
-              className="text-xs border border-border rounded-md px-2 py-1.5 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-              max={`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`} />
-            <button onClick={handleDownloadStatement} disabled={statementLoading}
-              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-border bg-background hover:bg-muted disabled:opacity-50 transition-colors">
-              {statementLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-              Télécharger relevé
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {stats ? (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          {[
-            { label: 'Annonces actives',   value: (stats as any).liveListings ?? 0,       color: 'text-green-600',  bg: 'bg-green-50',  icon: CheckCircle },
-            { label: 'En attente',         value: (stats as any).pendingListings ?? 0,     color: 'text-yellow-600', bg: 'bg-yellow-50', icon: Clock },
-            { label: 'Total annonces',     value: (stats as any).totalListings ?? 0,       color: 'text-blue-600',   bg: 'bg-blue-50',   icon: BarChart2 },
-            { label: 'Vues totales',       value: (stats as any).totalViews ?? 0,          color: 'text-purple-600', bg: 'bg-purple-50', icon: Eye },
-            { label: 'Vues vitrine',       value: (stats as any).storefrontViews ?? 0,    color: 'text-violet-600', bg: 'bg-violet-50', icon: Store },
-            { label: 'Vendues',            value: (stats as any).soldListings ?? 0,        color: 'text-orange-600', bg: 'bg-orange-50', icon: CheckCircle2 },
-            { label: 'Messages reçus',     value: (stats as any).totalConversations ?? 0, color: 'text-indigo-600', bg: 'bg-indigo-50', icon: MessageCircle },
-            { label: `Contacts (${statsPeriod === '7j' ? '7 j' : statsPeriod === '30j' ? '30 j' : '90 j'})`, value: (stats as any).conversationsLast7Days ?? 0, color: 'text-teal-600', bg: 'bg-teal-50', icon: MessageCircle },
-            { label: 'Favoris',            value: (stats as any).totalSaved ?? 0,          color: 'text-pink-600',   bg: 'bg-pink-50',   icon: Heart },
-          ].map(({ label, value, color, bg, icon: Icon }) => (
-            <div key={label} className={`${bg} rounded-2xl p-5`}>
-              <Icon className={`w-5 h-5 ${color} mb-3`} />
-              <p className={`text-3xl font-bold ${color}`}>{value.toLocaleString('fr-FR')}</p>
-              <p className="text-xs text-muted-foreground mt-1">{label}</p>
-            </div>
-          ))}
-          {(() => {
-            const rate = (stats as any).responseRate;
-            return rate !== null && rate !== undefined ? (
-              <div className="bg-cyan-50 rounded-2xl p-5">
-                <MessageCircle className="w-5 h-5 text-cyan-600 mb-3" />
-                <p className="text-3xl font-bold text-cyan-600">{rate}%</p>
-                <p className="text-xs text-muted-foreground mt-1">Taux de réponse</p>
-              </div>
-            ) : null;
-          })()}
-          {(() => {
-            const views = (stats as any).totalViews ?? 0;
-            const convs = (stats as any).totalConversations ?? 0;
-            const rate  = views > 0 ? ((convs / views) * 100).toFixed(1) + '%' : '—';
-            return (
-              <div className="bg-teal-50 rounded-2xl p-5">
-                <TrendingUp className="w-5 h-5 text-teal-600 mb-3" />
-                <p className="text-3xl font-bold text-teal-600">{rate}</p>
-                <p className="text-xs text-muted-foreground mt-1">Taux de conversion</p>
-              </div>
-            );
-          })()}
-        </div>
-      ) : <div className="text-sm text-muted-foreground">Chargement…</div>}
-
-      {topByViews.length > 0 && (
-        <div className="bg-card border border-border rounded-2xl p-5">
-          <h3 className="text-sm font-semibold mb-4 flex items-center gap-2"><Eye className="w-4 h-4 text-purple-500" />Top annonces par vues</h3>
-          <div className="space-y-3">
-            {topByViews.map((l, i) => {
-              const pct = Math.round(((l.views ?? 0) / maxViews) * 100);
-              return (
-                <div key={l.id} className="flex items-center gap-3">
-                  <span className="text-xs text-muted-foreground w-4 text-right flex-shrink-0">{i + 1}</span>
-                  <div className="flex-grow min-w-0">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-medium truncate max-w-[200px]">{l.make} {l.model} {l.year}</span>
-                      <span className="text-xs text-muted-foreground ml-2 flex-shrink-0">{(l.views ?? 0).toLocaleString('fr-FR')} vues</span>
-                    </div>
-                    <div className="h-2 bg-muted rounded-full overflow-hidden">
-                      <div className="h-full bg-purple-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {allListings.length > 0 && (() => {
-        const mkCounts: Record<string, number> = {};
-        for (const l of allListings) if (l.make) mkCounts[l.make] = (mkCounts[l.make] || 0) + 1;
-        const topMakes = Object.entries(mkCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
-        const maxMk = Math.max(1, ...topMakes.map(([, c]) => c));
-        if (!topMakes.length) return null;
-        return (
-          <div className="bg-card border border-border rounded-2xl p-5">
-            <h3 className="text-sm font-semibold mb-4 flex items-center gap-2"><Car className="w-4 h-4 text-blue-500" />Top marques en stock</h3>
-            <div className="space-y-2.5">
-              {topMakes.map(([make, count]) => {
-                const pct = Math.round((count / maxMk) * 100);
-                return (
-                  <div key={make} className="flex items-center gap-3">
-                    <span className="text-xs font-medium w-20 truncate">{make}</span>
-                    <div className="flex-grow h-2 bg-muted rounded-full overflow-hidden">
-                      <div className="h-full bg-blue-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
-                    </div>
-                    <span className="text-xs text-muted-foreground w-6 text-right flex-shrink-0">{count}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })()}
-
-      {allListings.length > 0 && (() => {
-        const cityCounts: Record<string, number> = {};
-        for (const l of allListings) {
-          const city = l.location?.split(',')[0]?.trim();
-          if (city) cityCounts[city] = (cityCounts[city] || 0) + 1;
-        }
-        const topCities = Object.entries(cityCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
-        const maxCity = Math.max(1, ...topCities.map(([, c]) => c));
-        if (topCities.length < 2) return null;
-        return (
-          <div className="bg-card border border-border rounded-2xl p-5">
-            <h3 className="text-sm font-semibold mb-4 flex items-center gap-2"><MapPin className="w-4 h-4 text-emerald-500" />Top villes</h3>
-            <div className="space-y-2.5">
-              {topCities.map(([city, count]) => {
-                const pct = Math.round((count / maxCity) * 100);
-                return (
-                  <div key={city} className="flex items-center gap-3">
-                    <span className="text-xs font-medium w-20 truncate">{city}</span>
-                    <div className="flex-grow h-2 bg-muted rounded-full overflow-hidden">
-                      <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
-                    </div>
-                    <span className="text-xs text-muted-foreground w-6 text-right flex-shrink-0">{count}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })()}
-
-      {stats && (
-        <div className="bg-card border border-border rounded-2xl p-5">
-          <h3 className="text-sm font-semibold mb-4 flex items-center gap-2"><BarChart2 className="w-4 h-4 text-blue-500" />Répartition par statut</h3>
-          <div className="flex items-end gap-3 h-24">
-            {[
-              { label: 'Actives', value: (stats as any).liveListings ?? 0,     color: 'bg-green-500' },
-              { label: 'Attente', value: (stats as any).pendingListings ?? 0,   color: 'bg-yellow-500' },
-              { label: 'Vendues', value: (stats as any).soldListings ?? 0,      color: 'bg-orange-500' },
-              { label: 'Refusées', value: (stats as any).rejectedListings ?? 0, color: 'bg-red-500' },
-            ].map(({ label, value, color }) => {
-              const total = Math.max(1, (stats as any).totalListings ?? 1);
-              const h = Math.max(4, Math.round((value / total) * 80));
-              return (
-                <div key={label} className="flex flex-col items-center gap-1 flex-1">
-                  <span className="text-xs font-bold">{value}</span>
-                  <div className="w-full flex items-end justify-center" style={{ height: 64 }}>
-                    <div className={`w-full rounded-t-md ${color} transition-all`} style={{ height: `${h}px` }} />
-                  </div>
-                  <span className="text-[10px] text-muted-foreground text-center leading-tight">{label}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ── Avis clients tab (dealer reviews) ────────────────────────────────────────
-function AvisClientsTab() {
-  const { data: myDealer } = useGetMyDealer();
-  const qc = useQueryClient();
-  const { toast } = useToast();
-  const dealerId = (myDealer as any)?.id as number | undefined;
-  const { data: avisData, isLoading } = useQuery({
-    queryKey: ['accountAvis', dealerId],
-    queryFn: () => customFetch<any>(`/api/dealers/${dealerId}/reviews`),
-    enabled: !!dealerId,
-  });
-  const [replyTexts, setReplyTexts] = React.useState<Record<number, string>>({});
-  const [replyActive, setReplyActive] = React.useState<number | null>(null);
-  const [replyLoading, setReplyLoading] = React.useState<number | null>(null);
-  const reviewsList: any[] = (avisData as any)?.items ?? [];
-  const invalidate = () => {
-    qc.invalidateQueries({ queryKey: ['accountAvis', dealerId] });
-    qc.invalidateQueries({ queryKey: ['dealerReviews', dealerId] });
-  };
-  const submitReply = async (reviewId: number) => {
-    const text = replyTexts[reviewId] ?? '';
-    if (!text.trim()) return;
-    setReplyLoading(reviewId);
-    try {
-      await customFetch(`/api/dealers/${dealerId}/reviews/${reviewId}/reply`, {
-        method: 'POST',
-        body: JSON.stringify({ reply: text }),
-      });
-      invalidate();
-      setReplyActive(null);
-      setReplyTexts(t => ({ ...t, [reviewId]: '' }));
-      toast({ title: 'Réponse publiée ✓' });
-    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
-    setReplyLoading(null);
-  };
-
-  if (!myDealer) return <div className="text-sm text-muted-foreground">Aucune concession associée à ce compte.</div>;
-  if (isLoading) return <div className="flex items-center gap-2 text-muted-foreground text-sm"><Loader2 className="w-4 h-4 animate-spin" />Chargement des avis…</div>;
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-          <Star className="w-4 h-4 text-amber-400" />Avis clients
-        </h2>
-        <p className="text-sm text-muted-foreground">Consultez les avis laissés par vos acheteurs et répondez publiquement.</p>
-      </div>
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">{reviewsList.length} avis reçu{reviewsList.length !== 1 ? 's' : ''}</p>
-          {reviewsList.length > 0 && (() => {
-            const avg = reviewsList.reduce((s: number, r: any) => s + (r.rating ?? 0), 0) / reviewsList.length;
-            return (
-              <span className="flex items-center gap-1 text-sm font-semibold text-amber-500">
-                <Star className="w-4 h-4 fill-amber-400" />{avg.toFixed(1)}
-              </span>
-            );
-          })()}
-        </div>
-        {reviewsList.length === 0 && (
-          <div className="bg-card border border-border rounded-2xl p-8 text-center text-muted-foreground text-sm">
-            Aucun avis pour le moment.
-          </div>
-        )}
-        {reviewsList.map((r: any) => (
-          <div key={r.id} className="bg-card border border-border rounded-2xl p-5 space-y-3">
-            <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-full bg-accent/20 flex items-center justify-center text-accent font-semibold text-sm flex-shrink-0">
-                {(r.userName ?? 'A')[0].toUpperCase()}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <p className="text-sm font-semibold">{r.userName ?? 'Anonyme'}</p>
-                  <div className="flex items-center gap-0.5">
-                    {[1,2,3,4,5].map(i => (
-                      <Star key={i} className={`w-3.5 h-3.5 ${i <= r.rating ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/20'}`} />
-                    ))}
-                  </div>
-                  <span className="text-xs text-muted-foreground ml-auto">
-                    {new Date(r.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
-                  </span>
-                </div>
-                {r.comment && <p className="text-sm text-muted-foreground mt-1">{r.comment}</p>}
-              </div>
-            </div>
-            {r.dealerReply && replyActive !== r.id && (
-              <div className="ml-12 bg-muted/40 rounded-xl p-3 border border-border/60">
-                <p className="text-xs font-semibold text-foreground mb-1">Votre réponse</p>
-                <p className="text-sm text-muted-foreground">{r.dealerReply}</p>
-                <button onClick={() => { setReplyActive(r.id); setReplyTexts(t => ({ ...t, [r.id]: r.dealerReply })); }}
-                  className="text-xs text-accent hover:underline mt-1 focus:outline-none">Modifier</button>
-              </div>
-            )}
-            {replyActive === r.id ? (
-              <div className="ml-12 space-y-2">
-                <textarea
-                  value={replyTexts[r.id] ?? ''}
-                  onChange={e => setReplyTexts(t => ({ ...t, [r.id]: e.target.value }))}
-                  placeholder="Rédigez votre réponse publique…"
-                  rows={3}
-                  className="w-full text-sm border border-border rounded-xl px-3 py-2 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent"
-                />
-                <div className="flex gap-2">
-                  <button onClick={() => submitReply(r.id)} disabled={!replyTexts[r.id]?.trim() || replyLoading === r.id}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
-                    {replyLoading === r.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}Publier
-                  </button>
-                  <button onClick={() => setReplyActive(null)}
-                    className="px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted rounded-lg transition-colors focus:outline-none">Annuler</button>
-                </div>
-              </div>
-            ) : (
-              !r.dealerReply && (
-                <div className="ml-12">
-                  <button onClick={() => { setReplyActive(r.id); setReplyTexts(t => ({ ...t, [r.id]: '' })); }}
-                    className="text-xs text-accent hover:underline focus:outline-none">+ Répondre à cet avis</button>
-                </div>
-              )
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 // ── Main AccountPage component ───────────────────────────────────────────────
 export default function AccountPage() {
@@ -5315,9 +4924,6 @@ export default function AccountPage() {
     { key: 'conciergerie',  label: 'Conciergerie',            icon: Shield },
     { key: 'alertes',       label: 'Mes alertes',             icon: Bell },
     { key: 'notifications', label: 'Notifications',            icon: Bell },
-    ...(myDealer ? [{ key: 'avis' as Tab, label: 'Avis clients', icon: Star }] : []),
-    ...(myDealer ? [{ key: 'leads' as Tab, label: 'Leads', icon: MessageCircle }] : []),
-    ...(myDealer ? [{ key: 'statistiques' as Tab, label: 'Statistiques', icon: BarChart2 }] : []),
   ];
 
   return (
@@ -5390,7 +4996,7 @@ export default function AccountPage() {
         {/* Tab content card */}
         <div className="bg-card border border-border rounded-2xl p-6">
           {activeTab === 'tableau-de-bord' && <SellerOverview onTabChange={(t) => { setActiveTab(t); setLocation('/account?tab=' + t, { replace: true }); }} />}
-          {activeTab === 'annonces'      && (myDealer ? <DealerAnnoncesTab /> : <MesAnnonces />)}
+          {activeTab === 'annonces'      && <MesAnnonces />}
           {activeTab === 'encheres'      && <MesEncheres />}
           {activeTab === 'offres'        && <OffresConcessionnaires />}
           {activeTab === 'favoris'       && <MesFavoris />}
@@ -5398,13 +5004,10 @@ export default function AccountPage() {
           {activeTab === 'paiements'     && <MesPaiements />}
           {activeTab === 'parametres'    && <Parametres />}
           {activeTab === 'documentation' && <Documentation />}
-          {activeTab === 'rendez-vous'   && (myDealer ? <DealerRendezVousTab /> : <MesRendezVous />)}
+          {activeTab === 'rendez-vous'   && <MesRendezVous />}
           {activeTab === 'conciergerie'  && <MesConciergerie />}
           {activeTab === 'alertes'       && <MesAlertes />}
           {activeTab === 'notifications' && <MesNotifications />}
-          {activeTab === 'avis'          && <AvisClientsTab />}
-          {activeTab === 'leads'         && <DealerLeadsTab />}
-          {activeTab === 'statistiques'  && <DealerStatsTab />}
         </div>
       </div>
     </div>
