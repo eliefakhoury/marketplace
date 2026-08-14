@@ -209,10 +209,10 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                   const ini = nm ? nm.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase() : '?';
                   return (
                     <div key={i} className={`bg-card border border-border p-5 flex flex-col items-center gap-2.5 text-center${c.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
-                      <div className="w-16 h-16 rounded-full overflow-hidden flex-shrink-0 border border-border">
+                      <div className="w-20 h-20 rounded-full overflow-hidden flex-shrink-0 border border-border">
                         {c.image
                           ? <img src={c.image} alt={nm} className="w-full h-full object-cover" />
-                          : <div className={`w-full h-full flex items-center justify-center text-lg font-bold text-white ${_H2C}`}>{ini}</div>}
+                          : <div className={`w-full h-full flex items-center justify-center text-xl font-bold text-white ${_H2C}`}>{ini}</div>}
                       </div>
                       {nm && <p className={`text-sm font-semibold leading-tight ${c.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: c.titleFont || undefined }}>{nm}</p>}
                       {c.subtitle && <p className="text-xs text-muted-foreground leading-snug -mt-1">{c.subtitle}</p>}
@@ -3086,7 +3086,7 @@ export default function DealerPage() {
                         const ini = nm ? nm.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase() : '?';
                         return (
                           <div key={i} className={`bg-card border border-border p-5 flex flex-col items-center gap-2.5 text-center${c.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
-                            <div className={`w-16 h-16 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center text-lg font-bold text-white ${icoH2Cls}`} style={c.image ? undefined : _icoColorSt}>
+                            <div className={`w-20 h-20 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center text-xl font-bold text-white ${icoH2Cls}`} style={c.image ? undefined : _icoColorSt}>
                               {c.image
                                 ? <img src={c.image} alt={nm} className="w-full h-full object-cover" />
                                 : ini}
