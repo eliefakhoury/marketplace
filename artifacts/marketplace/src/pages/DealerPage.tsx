@@ -2516,14 +2516,16 @@ export default function DealerPage() {
       })()}
       {/* ── Promotional band — full-width, directly below brand logos strip ── */}
       {(disp as any).promoText && (() => {
-        const ph = (disp as any).promoHeight as string | undefined;
+        const ph  = (disp as any).promoHeight   as string | undefined;
+        const bg  = (disp as any).promoBgColor  as string | undefined;
+        const tc  = (disp as any).promoTextColor as string | undefined;
         const padY = ph === 'compact' ? '0.5rem' : ph === 'tall' ? '1.5rem' : '0.875rem';
         return (
           <div
-            className="w-full flex items-center justify-center gap-2 text-sm font-semibold text-white overflow-hidden"
-            style={{ backgroundColor: (disp as any).primaryColor || '#f59e0b', padding: `${padY} 1.5rem` }}
+            className="w-full flex items-center justify-center gap-2 text-sm font-semibold overflow-hidden"
+            style={{ backgroundColor: bg || (disp as any).primaryColor || '#f59e0b', color: tc || '#ffffff', padding: `${padY} 1.5rem` }}
           >
-            <Zap className="w-4 h-4 flex-shrink-0" />
+            <Zap className="w-4 h-4 flex-shrink-0" style={{ color: tc || '#ffffff' }} />
             <span>{(disp as any).promoText}</span>
           </div>
         );

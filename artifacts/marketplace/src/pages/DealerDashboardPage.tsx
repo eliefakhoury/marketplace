@@ -5727,6 +5727,45 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                         qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                       }}
                     />
+                    {/* Colours */}
+                    <div className="flex items-center gap-3 flex-wrap">
+                      {/* Background colour */}
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <span className="text-[10px] text-muted-foreground shrink-0">Fond :</span>
+                        <div className="relative w-7 h-7 rounded-lg border border-border overflow-hidden">
+                          <div className="absolute inset-0" style={{ backgroundColor: (getLatestDispOpts() as any).promoBgColor || (getLatestDispOpts() as any).primaryColor || '#f59e0b' }} />
+                          <input
+                            type="color"
+                            value={(getLatestDispOpts() as any).promoBgColor || (getLatestDispOpts() as any).primaryColor || '#f59e0b'}
+                            className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                            onChange={async (e) => {
+                              const cur = getLatestDispOpts();
+                              const newOpts = JSON.stringify({ ...cur, promoBgColor: e.target.value });
+                              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                              qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                            }}
+                          />
+                        </div>
+                      </label>
+                      {/* Text colour */}
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <span className="text-[10px] text-muted-foreground shrink-0">Texte :</span>
+                        <div className="relative w-7 h-7 rounded-lg border border-border overflow-hidden">
+                          <div className="absolute inset-0" style={{ backgroundColor: (getLatestDispOpts() as any).promoTextColor || '#ffffff' }} />
+                          <input
+                            type="color"
+                            value={(getLatestDispOpts() as any).promoTextColor || '#ffffff'}
+                            className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                            onChange={async (e) => {
+                              const cur = getLatestDispOpts();
+                              const newOpts = JSON.stringify({ ...cur, promoTextColor: e.target.value });
+                              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                              qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                            }}
+                          />
+                        </div>
+                      </label>
+                    </div>
                     {/* Height selector */}
                     <div className="flex items-center gap-2">
                       <p className="text-[10px] text-muted-foreground shrink-0">Hauteur :</p>
