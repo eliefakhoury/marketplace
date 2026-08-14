@@ -4455,78 +4455,83 @@ export default function DealerPage() {
         ))}
       </div>
 
-      {/* ── Pourquoi nous choisir ? — full-width white band ── */}
-      {tab === 'annonces' && (
-        <div className="w-full bg-white dark:bg-card border-t border-border/40 py-12">
-          <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
-            <h2 className={`text-lg mb-6 ${h2AlignCls} tracking-wide ${disp.whySectionBold != null ? (disp.whySectionBold !== false ? 'font-bold' : 'font-normal') : ''} ${disp.whySectionCaps ? 'uppercase' : ''}`}>
-              Pourquoi nous choisir ?
-            </h2>
-            {whyDisplayMode === 'paragraph' ? (
-              <p className="max-w-2xl mx-auto text-center whitespace-pre-wrap leading-relaxed" style={{
-                fontWeight: whyParaStyle.bold != null ? (whyParaStyle.bold ? '700' : '400') : undefined,
-                fontStyle: whyParaStyle.italic != null ? (whyParaStyle.italic ? 'italic' : 'normal') : undefined,
-                fontFamily: whyParaStyle.font || undefined,
-                fontSize: WHY_SIZE_MAP[whyParaStyle.size] || undefined,
-                color: 'var(--muted-foreground)',
-              }}>
-                {whyParagraph || DEFAULT_WHY_ITEMS.map(i => i.title).join(' · ')}
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-                {whyChooseUs.map((item, i) => (
-                  <div key={i} className="flex gap-5 px-6 py-8 rounded-2xl border border-border bg-background">
-                    <div className={`flex-shrink-0 w-14 h-14 flex items-center justify-center rounded-2xl ${!_resolvedBg && !_resolvedFg ? 'bg-gray-100 text-gray-400' : ''}`} style={_icoColorSt}>
-                      {renderWhyIcon(item.icon || 'Star', 'w-7 h-7')}
+      {/* ── Homepage middle sections — rendered in homeSectionOrder ── */}
+      {tab === 'annonces' && (() => {
+        const _sectionOrder: string[] = (disp as any).homeSectionOrder ?? ['whyus', 'infocards'];
+        const _whyus = (
+          <div key="whyus" className="w-full bg-white dark:bg-card border-t border-border/40 py-12">
+            <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
+              <h2 className={`text-lg mb-6 ${h2AlignCls} tracking-wide ${disp.whySectionBold != null ? (disp.whySectionBold !== false ? 'font-bold' : 'font-normal') : ''} ${disp.whySectionCaps ? 'uppercase' : ''}`}>
+                Pourquoi nous choisir ?
+              </h2>
+              {whyDisplayMode === 'paragraph' ? (
+                <p className="max-w-2xl mx-auto text-center whitespace-pre-wrap leading-relaxed" style={{
+                  fontWeight: whyParaStyle.bold != null ? (whyParaStyle.bold ? '700' : '400') : undefined,
+                  fontStyle: whyParaStyle.italic != null ? (whyParaStyle.italic ? 'italic' : 'normal') : undefined,
+                  fontFamily: whyParaStyle.font || undefined,
+                  fontSize: WHY_SIZE_MAP[whyParaStyle.size] || undefined,
+                  color: 'var(--muted-foreground)',
+                }}>
+                  {whyParagraph || DEFAULT_WHY_ITEMS.map(i => i.title).join(' · ')}
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+                  {whyChooseUs.map((item, i) => (
+                    <div key={i} className="flex gap-5 px-6 py-8 rounded-2xl border border-border bg-background">
+                      <div className={`flex-shrink-0 w-14 h-14 flex items-center justify-center rounded-2xl ${!_resolvedBg && !_resolvedFg ? 'bg-gray-100 text-gray-400' : ''}`} style={_icoColorSt}>
+                        {renderWhyIcon(item.icon || 'Star', 'w-7 h-7')}
+                      </div>
+                      <div className="pt-1">
+                        <p style={{
+                          fontWeight: (() => { const b = item.bold ?? whyTitleStyle.bold; return b != null ? (b ? '700' : '400') : undefined; })(),
+                          fontStyle: whyTitleStyle.italic != null ? (whyTitleStyle.italic ? 'italic' : 'normal') : undefined,
+                          fontFamily: whyTitleStyle.font || undefined,
+                          fontSize: WHY_SIZE_MAP[whyTitleStyle.size] || undefined,
+                          textTransform: item.caps != null ? (item.caps ? 'uppercase' : 'none') : undefined,
+                          letterSpacing: item.caps ? '0.05em' : undefined,
+                        }}>{item.title}</p>
+                        {item.text && <p style={{
+                          fontWeight: whyTextStyle.bold != null ? (whyTextStyle.bold ? '700' : '400') : undefined,
+                          fontStyle: whyTextStyle.italic != null ? (whyTextStyle.italic ? 'italic' : 'normal') : undefined,
+                          fontFamily: whyTextStyle.font || undefined,
+                          fontSize: WHY_SIZE_MAP[whyTextStyle.size] || undefined,
+                          color: 'var(--muted-foreground)',
+                          marginTop: '0.3rem',
+                          lineHeight: '1.65',
+                        }}>{item.text}</p>}
+                        {item.ctaUrl && item.ctaLabel && (
+                          <a href={item.ctaUrl} {...(/^https?:\/\//.test(item.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                            className="inline-flex items-center gap-1 mt-2 text-xs font-semibold transition-colors"
+                            style={{ color: brandPrimary || 'hsl(var(--accent))' }}>
+                            {item.ctaLabel} →
+                          </a>
+                        )}
+                      </div>
                     </div>
-                    <div className="pt-1">
-                      <p style={{
-                        fontWeight: (() => { const b = item.bold ?? whyTitleStyle.bold; return b != null ? (b ? '700' : '400') : undefined; })(),
-                        fontStyle: whyTitleStyle.italic != null ? (whyTitleStyle.italic ? 'italic' : 'normal') : undefined,
-                        fontFamily: whyTitleStyle.font || undefined,
-                        fontSize: WHY_SIZE_MAP[whyTitleStyle.size] || undefined,
-                        textTransform: item.caps != null ? (item.caps ? 'uppercase' : 'none') : undefined,
-                        letterSpacing: item.caps ? '0.05em' : undefined,
-                      }}>{item.title}</p>
-                      {item.text && <p style={{
-                        fontWeight: whyTextStyle.bold != null ? (whyTextStyle.bold ? '700' : '400') : undefined,
-                        fontStyle: whyTextStyle.italic != null ? (whyTextStyle.italic ? 'italic' : 'normal') : undefined,
-                        fontFamily: whyTextStyle.font || undefined,
-                        fontSize: WHY_SIZE_MAP[whyTextStyle.size] || undefined,
-                        color: 'var(--muted-foreground)',
-                        marginTop: '0.3rem',
-                        lineHeight: '1.65',
-                      }}>{item.text}</p>}
-                      {item.ctaUrl && item.ctaLabel && (
-                        <a href={item.ctaUrl} {...(/^https?:\/\//.test(item.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                          className="inline-flex items-center gap-1 mt-2 text-xs font-semibold transition-colors"
-                          style={{ color: brandPrimary || 'hsl(var(--accent))' }}>
-                          {item.ctaLabel} →
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
-
-      {/* ── Home info cards (homeInfoCards from displayOptions) ── */}
-      {tab === 'annonces' && Array.isArray((disp as any).homeInfoCards) && (disp as any).homeInfoCards.length > 0 && (
-        <div className="w-full max-w-[1320px] mx-auto px-4 sm:px-6 pb-8">
-          <InfoPageBlocks
-            content={JSON.stringify({ __infoPage: true, infoCards: (disp as any).homeInfoCards })}
-            icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle}
-            icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls}
-            icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls}
-            h2Align={_h2a} h3Align={_h3a}
-            altSectionColor={brandPrimary} cardRadius={_cardRad}
-            sectionSpacing={(disp as any).sectionSpacing ?? 40}
-          />
-        </div>
-      )}
+        );
+        const _homeInfoCards = (disp as any).homeInfoCards;
+        const _infocards = Array.isArray(_homeInfoCards) && _homeInfoCards.length > 0 ? (
+          <div key="infocards" className="w-full max-w-[1320px] mx-auto px-4 sm:px-6 pb-8">
+            <InfoPageBlocks
+              content={JSON.stringify({ __infoPage: true, infoCards: _homeInfoCards })}
+              icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle}
+              icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls}
+              icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls}
+              h2Align={_h2a} h3Align={_h3a}
+              altSectionColor={brandPrimary} cardRadius={_cardRad}
+              sectionSpacing={(disp as any).sectionSpacing ?? 40}
+            />
+          </div>
+        ) : null;
+        return _sectionOrder.map(sec =>
+          sec === 'whyus' ? _whyus : sec === 'infocards' ? _infocards : null
+        );
+      })()}
 
       {/* ── Horaires & Contact — split map / details card ── */}
       {tabBottomSecs.includes('horaires') && ((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours)) && (

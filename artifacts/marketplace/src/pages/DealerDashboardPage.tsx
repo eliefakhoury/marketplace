@@ -6171,6 +6171,10 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                           className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
                           <HelpCircle className="w-3.5 h-3.5" />Q&amp;A
                         </button>
+                        <button type="button" onClick={addHomeDivider}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                          <Minus className="w-3.5 h-3.5" />Séparateur
+                        </button>
                       </div>
                     </div>
                     {homeInfoCards.length === 0 && (
@@ -6181,6 +6185,17 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                         <div className="space-y-2">
                           {homeInfoCards.map((card) => (
                             <SortablePageWrapper key={card._id} id={card._id}>
+                              {card.size === 'divider' ? (
+                                <div className="flex items-center gap-2 py-1.5 px-1">
+                                  <div className="flex-1 h-px bg-border" />
+                                  <span className="text-[10px] text-muted-foreground shrink-0 select-none">Séparateur</span>
+                                  <div className="flex-1 h-px bg-border" />
+                                  <button type="button" onClick={() => removeHomeInfoCard(card._id)}
+                                    className="w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus:outline-none shrink-0">
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              ) : (
                               <div className="flex gap-2 items-start bg-card border border-border rounded-xl p-3">
                                 <div className="flex-1 min-w-0 space-y-1.5">
                                   {card.size === 'faq' ? (
@@ -6244,6 +6259,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                   <Trash2 className="w-4 h-4" />
                                 </button>
                               </div>
+                              )}
                             </SortablePageWrapper>
                           ))}
                         </div>
@@ -6256,6 +6272,31 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                         Enregistrer les fiches
                       </button>
                     )}
+                  </div>
+
+                  {/* ── Ordre des sections ── */}
+                  <div className="border-t border-border/60 pt-4 space-y-2">
+                    <p className="text-sm font-medium flex items-center gap-2">
+                      <GripVertical className="w-4 h-4 text-muted-foreground" />Ordre des sections
+                    </p>
+                    <p className="text-xs text-muted-foreground">Glissez pour réorganiser l'ordre d'affichage sur la vitrine.</p>
+                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleHomeSectionDragEnd}>
+                      <SortableContext items={homeSectionOrder} strategy={verticalListSortingStrategy}>
+                        <div className="space-y-1.5">
+                          {homeSectionOrder.map(sec => (
+                            <SortablePageWrapper key={sec} id={sec}>
+                              <div className="flex items-center gap-3 px-3 py-2.5 bg-card border border-border rounded-xl">
+                                <GripVertical className="w-4 h-4 text-muted-foreground/50 shrink-0" />
+                                <span className="text-sm flex-1">
+                                  {sec === 'whyus' ? 'Pourquoi nous choisir ?' : sec === 'infocards' ? 'Fiches informatives' : sec}
+                                </span>
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground">Section</span>
+                              </div>
+                            </SortablePageWrapper>
+                          ))}
+                        </div>
+                      </SortableContext>
+                    </DndContext>
                   </div>
 
                   <PageBottomSectionsEditor dealerId={dealerId} pageKey="annonces" displayOptions={dealer?.displayOptions} />
