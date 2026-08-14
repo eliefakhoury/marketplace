@@ -4908,12 +4908,6 @@ export default function AccountPage() {
 
   const { data: myDealer } = useGetMyDealer();
 
-  // Dealers should work in their dedicated portal — redirect them there immediately
-  useEffect(() => {
-    if ((myDealer as any)?.id) {
-      setLocation('/dealer/dashboard');
-    }
-  }, [(myDealer as any)?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { data: convData } = useGetConversations({} as any);
   const allConversations: any[] = (convData as any) ?? [];
