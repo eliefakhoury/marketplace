@@ -5082,7 +5082,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial' | 'team-member' | 'faq'; bgColor?: string; faqTextColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean };
+  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial' | 'team-member' | 'faq'; bgColor?: string; faqTextColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean; sectionTitle?: string; sectionSubtitle?: string; sectionTitleFont?: string; sectionTitleSize?: string; sectionTitleBold?: boolean; sectionTitleItalic?: boolean; };
   const INFO_FONT_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
@@ -5193,7 +5193,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
   const addHomeFaq = () => {
     const id = nextHomeInfoId.current++;
-    const newFaq = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false };
+    const newFaq = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false, sectionTitle: '', sectionSubtitle: '', sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: false, sectionTitleItalic: false };
     setHomeInfoCards(prev => {
       // Always insert right after the last existing FAQ card so Q&As stay grouped
       let lastFaqIdx = -1;
@@ -6288,7 +6288,41 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                               <div className="flex gap-2 items-start bg-card border border-border rounded-xl p-3">
                                 <div className="flex-1 min-w-0 space-y-1.5">
                                   {card.size === 'faq' ? (
-                                    <div className="space-y-1.5">
+                                    <div className="space-y-2">
+                                      {/* ── Section header (optional) ── */}
+                                      <div className="rounded-lg bg-muted/40 border border-dashed border-border/60 p-2 space-y-1.5">
+                                        <p className="text-[10px] text-muted-foreground font-medium tracking-wide uppercase leading-none">Titre de section (optionnel)</p>
+                                        <Input value={(card as any).sectionTitle || ''} onChange={e => updateHomeInfoCard(card._id, 'sectionTitle', e.target.value)}
+                                          autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Ex. : Questions fréquentes" className="text-sm h-8" />
+                                        <Input value={(card as any).sectionSubtitle || ''} onChange={e => updateHomeInfoCard(card._id, 'sectionSubtitle', e.target.value)}
+                                          autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
+                                        <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                                          <select value={(card as any).sectionTitleFont || ''}
+                                            onChange={e => updateHomeInfoCard(card._id, 'sectionTitleFont', e.target.value)}
+                                            className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                                            <option value="">Police</option>
+                                            <option value="serif">Serif</option>
+                                            <option value="monospace">Mono</option>
+                                            <option value="cursive">Déco</option>
+                                          </select>
+                                          <select value={(card as any).sectionTitleSize || ''}
+                                            onChange={e => updateHomeInfoCard(card._id, 'sectionTitleSize', e.target.value)}
+                                            className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                                            <option value="">Taille</option>
+                                            <option value="sm">S</option>
+                                            <option value="base">M</option>
+                                            <option value="lg">L</option>
+                                            <option value="xl">XL</option>
+                                            <option value="2xl">2XL</option>
+                                            <option value="3xl">3XL</option>
+                                          </select>
+                                          <button type="button" onClick={() => updateHomeInfoCard(card._id, 'sectionTitleBold', !(card as any).sectionTitleBold)}
+                                            className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${(card as any).sectionTitleBold ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:bg-muted'}`}>B</button>
+                                          <button type="button" onClick={() => updateHomeInfoCard(card._id, 'sectionTitleItalic', !(card as any).sectionTitleItalic)}
+                                            className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${(card as any).sectionTitleItalic ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:bg-muted'}`}>I</button>
+                                        </div>
+                                      </div>
+                                      {/* ── Question & answer ── */}
                                       <Input value={card.title} onChange={e => updateHomeInfoCard(card._id, 'title', e.target.value)}
                                         autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Question" className="text-sm h-8" />
                                       <textarea value={card.text} onChange={e => updateHomeInfoCard(card._id, 'text', e.target.value)}

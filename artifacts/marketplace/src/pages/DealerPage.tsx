@@ -4803,23 +4803,47 @@ export default function DealerPage() {
 
         // ── Build rendering groups ───────────────────────────────────────────────
         // Rules:
-        //  • FAQ cards (any count) → flushed together as ONE 'faqs' entry so they
-        //    all share a single background band, regardless of count or position.
         //  • Each non-FAQ, non-divider card → its own 'single' entry (H2 = new band).
+        //  • FAQ cards are grouped by sectionTitle:
+        //      – A FAQ with a non-empty sectionTitle starts a NEW colour band.
+        //      – A FAQ with a blank sectionTitle continues the current band.
+        //    This lets dealers have one H2 heading over many Q&As, or split Q&As
+        //    into multiple distinct sections each with their own H2 + background.
         //  • Divider cards → 'divider' entry (thin rule, no colour band).
-        type _IG = { kind: 'single'; card: any } | { kind: 'faqs'; cards: any[] } | { kind: 'divider' };
+        type _FaqStyle = { font: string; size: string; bold: boolean; italic: boolean };
+        type _IG =
+          | { kind: 'single'; card: any }
+          | { kind: 'faqs'; sectionTitle: string; sectionSubtitle: string; sectionTitleStyle: _FaqStyle; cards: any[] }
+          | { kind: 'divider' };
         const _cardGroups: _IG[] = [];
-        let _faqBuf: any[] = [];
+        let _faqSec: { sectionTitle: string; sectionSubtitle: string; sectionTitleStyle: _FaqStyle; cards: any[] } | null = null;
+        const _flushFaq = () => {
+          if (_faqSec && _faqSec.cards.length > 0) {
+            _cardGroups.push({ kind: 'faqs', ..._faqSec });
+            _faqSec = null;
+          }
+        };
         for (const c of _homeInfoCards) {
           if (c.size === 'faq') {
-            _faqBuf.push(c);
+            const _hasNewTitle = !!(c.sectionTitle?.trim());
+            if (_faqSec === null || _hasNewTitle) {
+              _flushFaq();
+              _faqSec = {
+                sectionTitle: c.sectionTitle || '',
+                sectionSubtitle: c.sectionSubtitle || '',
+                sectionTitleStyle: { font: c.sectionTitleFont || '', size: c.sectionTitleSize || '', bold: !!c.sectionTitleBold, italic: !!c.sectionTitleItalic },
+                cards: [c],
+              };
+            } else {
+              _faqSec.cards.push(c);
+            }
           } else {
-            if (_faqBuf.length > 0) { _cardGroups.push({ kind: 'faqs', cards: _faqBuf }); _faqBuf = []; }
+            _flushFaq();
             if (c.size === 'divider') _cardGroups.push({ kind: 'divider' });
             else                      _cardGroups.push({ kind: 'single', card: c });
           }
         }
-        if (_faqBuf.length > 0) _cardGroups.push({ kind: 'faqs', cards: _faqBuf });
+        _flushFaq();
 
         // ── Global-alternating section backgrounds ───────────────────────────────
         // One colour counter flows across the whole page:
@@ -4853,27 +4877,42 @@ export default function DealerPage() {
               }
               const _bg = _sectionBg(colorIdx);
               if (grp.kind === 'faqs') {
-                // All Q&A cards rendered in ONE shared background band
+                const { sectionTitle, sectionSubtitle, sectionTitleStyle } = grp;
+                const _szMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+                const _hStyle: React.CSSProperties = {
+                  fontFamily: sectionTitleStyle.font || undefined,
+                  fontSize: sectionTitleStyle.size ? (_szMap[sectionTitleStyle.size] ?? undefined) : undefined,
+                  fontWeight: sectionTitleStyle.bold ? 700 : undefined,
+                  fontStyle: sectionTitleStyle.italic ? 'italic' : undefined,
+                };
                 return (
                   <div key={`faqs-${i}`} className={`w-full border-t border-border/40 py-10 ${_bg.cls}`} style={_bg.style}>
-                    <div className="max-w-[860px] mx-auto px-4 sm:px-6 space-y-3">
-                      {grp.cards.map((c: any, fi: number) => (
-                        <details key={fi} className="group border border-gray-300 overflow-hidden" style={{ borderRadius: _cardRad + 'px' }}>
-                          <summary className="flex items-center justify-between gap-3 cursor-pointer list-none py-4 px-5 font-semibold select-none"
-                            style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
-                            <span style={{ fontFamily: c.titleFont || undefined, fontSize: c.titleSize || undefined }}>
-                              {c.title || 'Question fréquente ?'}
-                            </span>
-                            <ChevronDown className="w-5 h-5 flex-shrink-0 transition-transform duration-200 group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
-                          </summary>
-                          {c.text && (
-                            <div className="px-5 pt-3 pb-4 text-sm leading-relaxed bg-white border-t border-gray-300 text-foreground/80"
-                              style={{ fontFamily: c.textFont || undefined }}>
-                              {c.text}
-                            </div>
-                          )}
-                        </details>
-                      ))}
+                    <div className="max-w-[860px] mx-auto px-4 sm:px-6">
+                      {sectionTitle && (
+                        <div className="mb-7 text-center">
+                          <h2 className="text-2xl font-bold tracking-tight" style={_hStyle}>{sectionTitle}</h2>
+                          {sectionSubtitle && <p className="mt-2 text-base text-foreground/60">{sectionSubtitle}</p>}
+                        </div>
+                      )}
+                      <div className="space-y-3">
+                        {grp.cards.map((c: any, fi: number) => (
+                          <details key={fi} className="group border border-gray-300 overflow-hidden" style={{ borderRadius: _cardRad + 'px' }}>
+                            <summary className="flex items-center justify-between gap-3 cursor-pointer list-none py-4 px-5 font-semibold select-none"
+                              style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
+                              <span style={{ fontFamily: c.titleFont || undefined, fontSize: c.titleSize || undefined }}>
+                                {c.title || 'Question fréquente ?'}
+                              </span>
+                              <ChevronDown className="w-5 h-5 flex-shrink-0 transition-transform duration-200 group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
+                            </summary>
+                            {c.text && (
+                              <div className="px-5 pt-3 pb-4 text-sm leading-relaxed bg-white border-t border-gray-300 text-foreground/80"
+                                style={{ fontFamily: c.textFont || undefined }}>
+                                {c.text}
+                              </div>
+                            )}
+                          </details>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 );
