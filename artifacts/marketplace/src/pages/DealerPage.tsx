@@ -4815,21 +4815,30 @@ export default function DealerPage() {
         }
         if (_groupBuf.length > 0) _cardGroups.push({ kind: 'cards', cards: _groupBuf });
 
-        // Each group / FAQ card gets its own section.
-        // Non-FAQ groups → always bg-white (regular page content).
-        // FAQ sections   → always the accent/page background so they visually
-        //                  stand out regardless of their position in the list.
-        // When multiple FAQs appear consecutively they share the colored band;
-        // each is still distinct as its own bordered <details> element.
+        // ── Global-alternating section backgrounds ──────────────────────────────
+        // A single color counter flows across every visible band on the page:
+        //   whyus (always white, idx 0) → infocard groups → horaires → avis → contenus
+        // so no two adjacent sections ever share the same background.
+        //
+        // Step 1 – starting offset for the first infocard group.
+        // whyus is hardcoded bg-white (global idx 0).  If whyus appears in
+        // _sectionOrder before infocards, the first infocard group is at global
+        // idx 1 (→ accent); otherwise at idx 0 (→ white).
+        const _infocardsPos    = _sectionOrder.indexOf('infocards');
+        const _whyusPos        = _sectionOrder.indexOf('whyus');
+        const _whyusBeforeInfo = _whyusPos >= 0 && (_infocardsPos < 0 || _whyusPos < _infocardsPos);
+        const _colorOffset     = _whyusBeforeInfo ? 1 : 0;
+
         const _accentBg = _pageBackground
           ? { cls: '', style: { backgroundColor: _pageBackground } as React.CSSProperties }
           : { cls: 'bg-muted/30', style: undefined as React.CSSProperties | undefined };
         const _whiteBg  = { cls: 'bg-white', style: undefined as React.CSSProperties | undefined };
+        const _sectionBg = (globalIdx: number) => globalIdx % 2 === 0 ? _whiteBg : _accentBg;
 
         const _infocards = _cardGroups.length > 0 ? (
           <React.Fragment key="infocards">
             {_cardGroups.map((grp, idx) => {
-              const _bg = grp.kind === 'faq' ? _accentBg : _whiteBg;
+              const _bg = _sectionBg(_colorOffset + idx);
               if (grp.kind === 'faq') {
                 const c = grp.card;
                 return (
@@ -4873,10 +4882,24 @@ export default function DealerPage() {
             })}
           </React.Fragment>
         ) : null;
-        // ── Complementary sections — defined here so they use the order-aware _bottomSectionProps ──
+
+        // Step 2 – global color index after all infocard groups have been rendered.
+        // Bottom sections (horaires, avis, contenus) continue from this index.
+        const _bottomColorIdx = _colorOffset + (_infocardsPos >= 0 ? _cardGroups.length : 0);
+        // Local helper that replaces _bottomSectionProps for the annonces tab,
+        // continuing the global alternating sequence instead of using the static flag.
+        const _bsp = (key: 'horaires' | 'avis' | 'contenus'): { cls: string; style?: React.CSSProperties } => {
+          const ki   = _activeBottom.indexOf(key);
+          const base = 'w-full border-t border-border/40 py-12';
+          if (ki < 0) return { cls: `${base} bg-white` };
+          const bg = _sectionBg(_bottomColorIdx + ki);
+          return bg.style ? { cls: base, style: bg.style } : { cls: `${base} ${bg.cls}` };
+        };
+
+        // ── Complementary sections — use _bsp so they continue the global sequence ──
         const _hasHorairesContent = tabBottomSecs.includes('horaires') && ((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours));
-        const _horaires = _hasHorairesContent ? <div key="horaires" className={_bottomSectionProps('horaires').cls} style={_bottomSectionProps('horaires').style}>{_renderHoraires()}</div> : null;
-        const _avis = (tabBottomSecs.includes('avis') && (reviewsData as any)?.items?.length > 0) ? <div key="avis" className={_bottomSectionProps('avis').cls} style={_bottomSectionProps('avis').style}>{_renderAvis()}</div> : null;
+        const _horaires = _hasHorairesContent ? <div key="horaires" className={_bsp('horaires').cls} style={_bsp('horaires').style}>{_renderHoraires()}</div> : null;
+        const _avis = (tabBottomSecs.includes('avis') && (reviewsData as any)?.items?.length > 0) ? <div key="avis" className={_bsp('avis').cls} style={_bsp('avis').style}>{_renderAvis()}</div> : null;
         const _contenus = tabBottomSecs.includes('contenus') ? _renderContenus('contenus') : null;
         return _sectionOrder.map(sec =>
           sec === 'whyus' ? _whyus :
