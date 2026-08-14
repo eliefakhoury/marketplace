@@ -4815,15 +4815,21 @@ export default function DealerPage() {
         }
         if (_groupBuf.length > 0) _cardGroups.push({ kind: 'cards', cards: _groupBuf });
 
-        // Each group / FAQ card gets its own alternating-background section.
+        // Each group / FAQ card gets its own section.
+        // Non-FAQ groups → always bg-white (regular page content).
+        // FAQ sections   → always the accent/page background so they visually
+        //                  stand out regardless of their position in the list.
+        // When multiple FAQs appear consecutively they share the colored band;
+        // each is still distinct as its own bordered <details> element.
+        const _accentBg = _pageBackground
+          ? { cls: '', style: { backgroundColor: _pageBackground } as React.CSSProperties }
+          : { cls: 'bg-muted/30', style: undefined as React.CSSProperties | undefined };
+        const _whiteBg  = { cls: 'bg-white', style: undefined as React.CSSProperties | undefined };
+
         const _infocards = _cardGroups.length > 0 ? (
           <React.Fragment key="infocards">
             {_cardGroups.map((grp, idx) => {
-              const _bg = idx % 2 === 0
-                ? { cls: 'bg-white', style: undefined as React.CSSProperties | undefined }
-                : _pageBackground
-                  ? { cls: '', style: { backgroundColor: _pageBackground } as React.CSSProperties }
-                  : { cls: 'bg-muted/30', style: undefined as React.CSSProperties | undefined };
+              const _bg = grp.kind === 'faq' ? _accentBg : _whiteBg;
               if (grp.kind === 'faq') {
                 const c = grp.card;
                 return (
