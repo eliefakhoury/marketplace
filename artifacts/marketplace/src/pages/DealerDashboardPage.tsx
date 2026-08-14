@@ -5103,7 +5103,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
 
   // ── Info cards ──
   type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial' | 'team-member' | 'faq'; bgColor?: string; faqTextColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold?: boolean; titleItalic?: boolean; titleCaps?: boolean; subtitleBold?: boolean; subtitleItalic?: boolean; subtitleCaps?: boolean; subtitleFont?: string; image: string; shadow: boolean; sectionTitle?: string; sectionSubtitle?: string; sectionTitleFont?: string; sectionTitleSize?: string; sectionTitleBold?: boolean; sectionTitleItalic?: boolean; sectionTitleCaps?: boolean; sectionTitleColor?: string; };
-  type PageTitleStyle = { font?: string; size?: string; bold?: boolean; italic?: boolean; caps?: boolean; color?: string };
+  type PageTitleStyle = { font?: string; size?: string; bold?: boolean; italic?: boolean; caps?: boolean; color?: string; align?: 'left'|'center'|'right' };
   const INFO_FONT_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
@@ -7619,6 +7619,10 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                className="text-[9px] text-muted-foreground/60 hover:text-destructive transition-colors focus:outline-none leading-tight">×</button>
                            )}
                          </label>
+                         <span className="mx-0.5 w-px h-3 bg-border shrink-0" />
+                         {([['left','←'],['center','↔'],['right','→']] as const).map(([a,lbl]) => (
+                           <button key={a} type="button" onClick={() => setBlogTitleStyle(s => ({ ...s, align: s.align === a ? undefined : a as 'left'|'center'|'right' }))} className={`w-5 h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${blogTitleStyle.align === a ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{lbl}</button>
+                         ))}
                       </div>
                     </div>
                     {/* H3 — subtitle */}
@@ -7647,6 +7651,10 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                className="text-[9px] text-muted-foreground/60 hover:text-destructive transition-colors focus:outline-none leading-tight">×</button>
                            )}
                          </label>
+                         <span className="mx-0.5 w-px h-3 bg-border shrink-0" />
+                         {([['left','←'],['center','↔'],['right','→']] as const).map(([a,lbl]) => (
+                           <button key={a} type="button" onClick={() => setBlogSubtitleStyle(s => ({ ...s, align: s.align === a ? undefined : a as 'left'|'center'|'right' }))} className={`w-5 h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${blogSubtitleStyle.align === a ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{lbl}</button>
+                         ))}
                       </div>
                     </div>
                     <button type="button" disabled={savingPageMeta === 'blog'} onClick={() => savePageMeta('blog', blogTitle, blogSubtitle, blogTitleStyle, blogSubtitleStyle)}
@@ -8070,6 +8078,10 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                className="text-[9px] text-muted-foreground/60 hover:text-destructive transition-colors focus:outline-none leading-tight">×</button>
                            )}
                          </label>
+                         <span className="mx-0.5 w-px h-3 bg-border shrink-0" />
+                         {([['left','←'],['center','↔'],['right','→']] as const).map(([a,lbl]) => (
+                           <button key={a} type="button" onClick={() => setGuideTitleStyle(s => ({ ...s, align: s.align === a ? undefined : a as 'left'|'center'|'right' }))} className={`w-5 h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${guideTitleStyle.align === a ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{lbl}</button>
+                         ))}
                       </div>
                     </div>
                     {/* H3 — subtitle */}
@@ -8098,6 +8110,10 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                className="text-[9px] text-muted-foreground/60 hover:text-destructive transition-colors focus:outline-none leading-tight">×</button>
                            )}
                          </label>
+                         <span className="mx-0.5 w-px h-3 bg-border shrink-0" />
+                         {([['left','←'],['center','↔'],['right','→']] as const).map(([a,lbl]) => (
+                           <button key={a} type="button" onClick={() => setGuideSubtitleStyle(s => ({ ...s, align: s.align === a ? undefined : a as 'left'|'center'|'right' }))} className={`w-5 h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${guideSubtitleStyle.align === a ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{lbl}</button>
+                         ))}
                       </div>
                     </div>
                     <button type="button" disabled={savingPageMeta === 'guide'} onClick={() => savePageMeta('guide', guideTitle, guideSubtitle, guideTitleStyle, guideSubtitleStyle)}
