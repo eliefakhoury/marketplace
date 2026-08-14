@@ -702,7 +702,8 @@ const TAB_HASH_MAP: Record<string, string> = {
 };
 
 // ── Paginated reviews list ────────────────────────────────────────────────────
-function ReviewsList({ reviewsData: initial, dealerId, isOwnDealer }: { reviewsData: any; dealerId: number; isOwnDealer?: boolean }) {
+function ReviewsList({ reviewsData: initial, dealerId, isOwnDealer, cardRadius }: { reviewsData: any; dealerId: number; isOwnDealer?: boolean; cardRadius?: number }) {
+  const _cardRadStyle: React.CSSProperties = { borderRadius: `${cardRadius ?? 16}px` };
   const { user } = useAuth();
   const PAGE = 8;
   const [page, setPage] = React.useState(1);
@@ -2119,8 +2120,8 @@ export default function DealerPage() {
             </div>
           );
         })()}
-        {/* Breadcrumb — small frosted pill overlaid top-left of the hero image, below the navbar strip */}
-        <nav aria-label="Fil d'Ariane" className="absolute top-[68px] left-3 z-30 pointer-events-auto">
+        {/* Breadcrumb — shown on internal pages only, not on the homepage tab */}
+        {tab !== 'annonces' && <nav aria-label="Fil d'Ariane" className="absolute top-[68px] left-3 z-30 pointer-events-auto">
           <ol className="flex items-center gap-1 text-[11px] text-white/90 bg-black/35 backdrop-blur-sm px-2.5 py-1 rounded-full leading-none">
             <li><a href="/" className="hover:text-white transition-colors">Accueil</a></li>
             <li className="opacity-50 select-none mx-0.5">/</li>
@@ -2128,7 +2129,7 @@ export default function DealerPage() {
             <li className="opacity-50 select-none mx-0.5">/</li>
             <li className="font-medium truncate max-w-[180px]">{d.name}</li>
           </ol>
-        </nav>
+        </nav>}
         {/* Hero video background (YouTube, plays when no cover photos set) */}
         {(disp as any).heroVideoUrl && !d.coverPhotos?.length && (() => {
           const ytId = (() => {
@@ -4071,7 +4072,7 @@ export default function DealerPage() {
             {reviewsLoading ? (
               <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="h-24 bg-muted animate-pulse rounded-2xl" />)}</div>
             ) : (reviewsData as any)?.items?.length > 0 ? (
-              <ReviewsList reviewsData={reviewsData} dealerId={dealerId} isOwnDealer={isOwnDealer} />
+              <ReviewsList reviewsData={reviewsData} dealerId={dealerId} isOwnDealer={isOwnDealer} cardRadius={_cardRad} />
             ) : (
               <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-8 text-center text-muted-foreground">
                 <Star className="w-8 h-8 mx-auto mb-2 opacity-30" />
