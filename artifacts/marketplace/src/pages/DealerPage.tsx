@@ -3281,9 +3281,6 @@ export default function DealerPage() {
             {/* Notre équipe — staff */}
             {staffData && staffData.length > 0 && (
               <div>
-                <h2 className={`text-xl font-bold mb-6 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
-                  <Users className="w-5 h-5" />Notre équipe
-                </h2>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
                   {staffData.map((s: any) => {
                     const name: string = s.user?.name ?? `Membre #${s.id}`;
