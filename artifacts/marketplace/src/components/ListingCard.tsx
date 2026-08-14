@@ -456,8 +456,8 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
               <button
                 type="button"
                 disabled={contacting}
-                className={`mt-3 w-full flex items-center justify-center gap-2 min-h-[44px] text-sm font-medium border disabled:opacity-50 cursor-pointer ${accentHoverCls(accentHover)}`}
-                style={{ backgroundColor: 'transparent', borderColor: accentColor, color: accentColor, borderRadius: accentRadius ?? '0.625rem' }}
+                className={`mt-3 w-full flex items-center justify-center gap-2 min-h-[44px] text-sm font-medium disabled:opacity-50 cursor-pointer ${accentHoverCls(accentHover)}`}
+                style={{ backgroundColor: accentColor, color: accentTextColor ?? '#ffffff', borderRadius: accentRadius ?? '0.625rem', border: 'none' }}
                 onClick={e => { e.stopPropagation(); handleContact(e as any); }}
               >
                 {contacting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MessageCircle className="w-3.5 h-3.5" />}
