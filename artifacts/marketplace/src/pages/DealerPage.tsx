@@ -1799,16 +1799,6 @@ export default function DealerPage() {
       )}
       {/* Visually hidden H1 — read by Google as primary heading, invisible to users */}
       <h1 className="sr-only">{_tabSeo.h1 || (tab === 'annonces' ? ((disp as any).seoH1 || d.name) : (_tabFallbacks[tab] || d.name))}</h1>
-      {/* Visual breadcrumb — shown on all tabs for navigation context */}
-      <nav aria-label="Fil d'Ariane" className="px-4 py-2 max-w-7xl mx-auto w-full">
-        <ol className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <li><a href="/" className="hover:text-foreground transition-colors">Accueil</a></li>
-          <li className="select-none">/</li>
-          <li><a href="/dealers" className="hover:text-foreground transition-colors">Concessionnaires</a></li>
-          <li className="select-none">/</li>
-          <li className="text-foreground font-medium truncate max-w-[200px]">{d.name}</li>
-        </ol>
-      </nav>
     <div data-dealer-content className="min-h-screen bg-background flex flex-col" style={(() => {
       // Preset map: neutral gray swatches → exact HSL pairs for --background / --muted
       const presets: Record<string, [string, string]> = {
@@ -2129,6 +2119,16 @@ export default function DealerPage() {
             </div>
           );
         })()}
+        {/* Breadcrumb — small frosted pill overlaid top-left of the hero image, below the navbar strip */}
+        <nav aria-label="Fil d'Ariane" className="absolute top-[68px] left-3 z-30 pointer-events-auto">
+          <ol className="flex items-center gap-1 text-[11px] text-white/90 bg-black/35 backdrop-blur-sm px-2.5 py-1 rounded-full leading-none">
+            <li><a href="/" className="hover:text-white transition-colors">Accueil</a></li>
+            <li className="opacity-50 select-none mx-0.5">/</li>
+            <li><a href="/dealers" className="hover:text-white transition-colors">Concessionnaires</a></li>
+            <li className="opacity-50 select-none mx-0.5">/</li>
+            <li className="font-medium truncate max-w-[180px]">{d.name}</li>
+          </ol>
+        </nav>
         {/* Hero video background (YouTube, plays when no cover photos set) */}
         {(disp as any).heroVideoUrl && !d.coverPhotos?.length && (() => {
           const ytId = (() => {
