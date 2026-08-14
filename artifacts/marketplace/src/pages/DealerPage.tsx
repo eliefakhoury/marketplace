@@ -2133,7 +2133,15 @@ export default function DealerPage() {
                         : `${_blogLbl} & ${_guideLbl}`;
     const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
     const _txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
-    const titleStyle: React.CSSProperties = { fontSize: _txMap[disp.globalTextSize as string] ?? undefined };
+    // Card titles live inside a <button>, whose descendants have their typography
+    // reverted by the injected CSS (buttons keep their own styles). Global H2
+    // settings must therefore be applied INLINE — inline styles beat the revert rule.
+    const titleStyle: React.CSSProperties = {
+      ...h2InlineStyle,                                   // fontFamily / color / fontSize / fontStyle when configured
+      fontSize: h2InlineStyle.fontSize ?? '1.125rem',     // default text-lg when no global h2 size
+      fontWeight: (disp as any).h2Bold === false ? 400 : 700,
+      textTransform: (disp as any).h2Caps ? 'uppercase' : undefined,
+    };
     const introStyle: React.CSSProperties = { fontSize: _txMap[disp.globalTextSize as string] ? `calc(${_txMap[disp.globalTextSize as string]} - 0.0625rem)` : undefined, color: (disp.globalTextColor as string | undefined) ?? undefined };
     return (
       <div key={sectionKey} className={_bottomSectionProps('contenus').cls.replace('py-12', 'py-10')} style={_bottomSectionProps('contenus').style}>
@@ -2164,7 +2172,7 @@ export default function DealerPage() {
                       </span>
                       <span className="text-[10px] text-muted-foreground">{fmt(post.createdAt)}</span>
                     </div>
-                    <p className="font-bold text-lg text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug" style={titleStyle}>{post.title}</p>
+                    <h2 className={`${(disp as any).h2Color ? '' : 'text-foreground group-hover:text-accent'} transition-colors line-clamp-2 leading-snug`} style={titleStyle}>{post.title}</h2>
                     {post.intro && <p className="text-muted-foreground text-sm line-clamp-2 leading-relaxed" style={introStyle}>{post.intro}</p>}
                     <div className="mt-auto pt-3">
                       <span className="inline-flex items-center gap-1 text-sm font-semibold" style={{ color: brandPrimary || undefined }}>
@@ -4421,8 +4429,13 @@ export default function DealerPage() {
         const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
 
         const _txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
+        // Card titles live inside a <button>; injected CSS reverts button-descendant
+        // typography, so global H2 settings must be applied inline (inline wins).
         const titleStyle: React.CSSProperties = {
-          fontSize: _txMap[disp.globalTextSize as string] ?? undefined,
+          ...h2InlineStyle,
+          fontSize: h2InlineStyle.fontSize ?? '1.125rem',
+          fontWeight: (disp as any).h2Bold === false ? 400 : 700,
+          textTransform: (disp as any).h2Caps ? 'uppercase' : undefined,
         };
         const introStyle: React.CSSProperties = {
           fontSize: _txMap[disp.globalTextSize as string]
@@ -4463,7 +4476,7 @@ export default function DealerPage() {
                           </span>
                           <span className="text-[10px] text-muted-foreground">{fmt(post.createdAt)}</span>
                         </div>
-                        <p className="font-bold text-lg text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug" style={titleStyle}>{post.title}</p>
+                        <h2 className={`${(disp as any).h2Color ? '' : 'text-foreground group-hover:text-accent'} transition-colors line-clamp-2 leading-snug`} style={titleStyle}>{post.title}</h2>
                         {post.intro && <p className="text-muted-foreground text-sm line-clamp-2 leading-relaxed" style={introStyle}>{post.intro}</p>}
                         <div className="mt-auto pt-3">
                           <span className="inline-flex items-center gap-1 text-sm font-semibold"
