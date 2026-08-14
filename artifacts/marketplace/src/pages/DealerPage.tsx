@@ -4835,8 +4835,8 @@ export default function DealerPage() {
                     <ChevronDown className="w-5 h-5 flex-shrink-0 transition-transform duration-200 group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
                   </summary>
                   {c.text && (
-                    <div className="px-5 pt-3 pb-4 text-sm leading-relaxed"
-                      style={{ color: c.faqTextColor ? c.faqTextColor + 'cc' : undefined, fontFamily: c.textFont || undefined }}>
+                    <div className="px-5 pt-3 pb-4 text-sm leading-relaxed text-foreground/80"
+                      style={{ fontFamily: c.textFont || undefined }}>
                       {c.text}
                     </div>
                   )}
