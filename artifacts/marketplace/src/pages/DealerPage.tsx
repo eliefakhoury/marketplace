@@ -2799,21 +2799,22 @@ export default function DealerPage() {
         const txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
         const h2c  = (disp.h2Color || disp.globalTitleColor) as string|undefined;
         const h2s  = (disp.h2Size  || disp.globalTitleSize)  as string|undefined;
-        // Only emit non-default values — never emit 'normal'/'none' which would
-        // stomp per-section Tailwind bold/uppercase classes on card h3/h4 elements.
+        // Tri-state: explicit true/false emit a value (false emits normal/none so the
+        // global setting overrides structural Tailwind bold/uppercase classes site-wide);
+        // undefined emits nothing (keeps each section's structural default).
         const h2fw = disp.h2Bold  === false ? 'normal' : disp.h2Bold  ? 'bold' : '';
         const h2fi = disp.h2Italic ? 'italic' : '';
-        const h2tt = disp.h2Caps  ? 'uppercase' : '';
+        const h2tt = disp.h2Caps === false ? 'none' : disp.h2Caps ? 'uppercase' : '';
         const h3c  = (disp.h3Color || disp.globalTitleColor) as string|undefined;
         const h3s  = (disp.h3Size  || disp.globalTitleSize)  as string|undefined;
         const h3fw = disp.h3Bold  === false ? 'normal' : disp.h3Bold  ? 'bold' : '';
         const h3fi = disp.h3Italic ? 'italic' : '';
-        const h3tt = disp.h3Caps  ? 'uppercase' : '';
+        const h3tt = disp.h3Caps === false ? 'none' : disp.h3Caps ? 'uppercase' : '';
         const h4c  = (disp.h4Color || disp.globalTitleColor) as string|undefined;
         const h4s  = (disp.h4Size  || disp.globalTitleSize)  as string|undefined;
         const h4fw = disp.h4Bold  === false ? 'normal' : disp.h4Bold  ? 'bold' : '';
         const h4fi = disp.h4Italic ? 'italic' : '';
-        const h4tt = disp.h4Caps  ? 'uppercase' : '';
+        const h4tt = disp.h4Caps === false ? 'none' : disp.h4Caps ? 'uppercase' : '';
         const bc   = disp.globalTextColor as string|undefined;
         const bs   = disp.globalTextSize  as string|undefined;
         const tfw  = disp.textBold   ? 'bold'   : '';

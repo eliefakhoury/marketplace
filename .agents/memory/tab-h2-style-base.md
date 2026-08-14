@@ -52,6 +52,9 @@ When rendering the expanded post title `<h2>`, always include `h2BoldCls` AND `h
 
 `loadGoogleFontOnce` appends `<link rel="stylesheet" href="...googleapis.com/...">` to `document.head` — this is reliably processed by every browser regardless of when it's inserted.
 
+## Tri-state caps/bold emission in injected CSS
+The storefront's injected `[data-dealer-content] h2/h3/h4` CSS uses tri-state logic: explicit `true` emits `uppercase`/`bold`, explicit `false` emits `none`/`normal` (so the global setting overrides structural Tailwind classes site-wide), `undefined` emits nothing (keeps each section's structural default). Don't collapse this to a boolean.
+
 ## Global typography save reset (DealerDashboardPage TypographySection.handleSave)
 The global save must clear ALL per-section font overrides so the new global settings propagate everywhere:
 - `resetCards` must include `titleFont: '', textFont: ''` (in addition to size/bold/italic/caps)
