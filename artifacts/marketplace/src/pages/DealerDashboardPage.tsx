@@ -7925,7 +7925,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                       }
                                       refetchBlogPosts();
                                       toast({ title: 'Enregistré ✓' });
-                                    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+                                    } catch (err: any) { console.error('[blog publish]', err); toast({ title: 'Erreur', description: err?.message ?? 'Erreur inconnue', variant: 'destructive' }); }
                                     setSavingPosts(null);
                                     setAddingPost(null);
                                     setEditingPostId(null);
@@ -8410,7 +8410,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                       }
                                       refetchGuidePosts();
                                       toast({ title: 'Enregistré ✓' });
-                                    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+                                    } catch (err: any) { console.error('[guide publish]', err); toast({ title: 'Erreur', description: err?.message ?? 'Erreur inconnue', variant: 'destructive' }); }
                                     setSavingPosts(null);
                                     setAddingPost(null);
                                     setEditingPostId(null);

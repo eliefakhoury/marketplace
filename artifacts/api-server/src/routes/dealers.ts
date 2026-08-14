@@ -201,7 +201,7 @@ router.post("/dealers/:dealerId/posts", requireAuth, async (req, res): Promise<v
   try {
     const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
     if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
-    if (dealer.userId !== user.id) { res.status(403).json({ error: "Forbidden" }); return; }
+    if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
 
     const { kind, title, coverImage, intro, body, sections, seoTitle, seoDescription } = req.body;
     if (!kind || (kind !== "blog" && kind !== "guide")) { res.status(400).json({ error: "kind must be 'blog' or 'guide'" }); return; }
@@ -253,7 +253,7 @@ router.patch("/dealers/:dealerId/posts/reorder", requireAuth, async (req, res): 
   try {
     const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
     if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
-    if (dealer.userId !== user.id) { res.status(403).json({ error: "Forbidden" }); return; }
+    if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
 
     const { kind, order } = req.body;
     if (!Array.isArray(order)) { res.status(400).json({ error: "order must be an array of post IDs" }); return; }
@@ -288,7 +288,7 @@ router.patch("/dealers/:dealerId/posts/:postId", requireAuth, async (req, res): 
   try {
     const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
     if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
-    if (dealer.userId !== user.id) { res.status(403).json({ error: "Forbidden" }); return; }
+    if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
 
     const [existing] = await db.select().from(dealerPostsTable)
       .where(and(eq(dealerPostsTable.id, postId), eq(dealerPostsTable.dealerId, dealerId))).limit(1);
@@ -326,7 +326,7 @@ router.delete("/dealers/:dealerId/posts/:postId", requireAuth, async (req, res):
   try {
     const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
     if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
-    if (dealer.userId !== user.id) { res.status(403).json({ error: "Forbidden" }); return; }
+    if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
 
     const [existing] = await db.select().from(dealerPostsTable)
       .where(and(eq(dealerPostsTable.id, postId), eq(dealerPostsTable.dealerId, dealerId))).limit(1);
