@@ -2083,7 +2083,7 @@ export default function DealerPage() {
                         : _hasGuide ? _guideLbl
                         : `${_blogLbl} & ${_guideLbl}`;
     const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
-    const _tsMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
+    const _tsMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
     const _txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
     const labelStyle: React.CSSProperties = {
       fontFamily:    (disp.globalFontFamily as string | undefined) ?? undefined,
@@ -3476,7 +3476,7 @@ export default function DealerPage() {
                   );
                 }
                 if (grp.kind === 'faq-group') {
-                  const _fszM: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+                  const _fszM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
                   const _fgBold   = (disp as any).h2Bold !== false;
                   const _fgItalic = !!(disp as any).h2Italic;
                   const _fgCaps   = !!(disp as any).h2Caps;
@@ -4855,16 +4855,17 @@ export default function DealerPage() {
               let tb: boolean | undefined, tc: boolean | undefined, isInfo = false;
               try { const c = JSON.parse(p.content || '{}'); tb = c.titleBold !== undefined ? !!c.titleBold : undefined; tc = c.titleCaps !== undefined ? !!c.titleCaps : undefined; isInfo = c.__infoPage === true; } catch {}
               if (isInfo) return null;
-              const _m: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
+              const _m: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+              const _pgH2Sz = ((disp as any).h2Size || (disp as any).globalTitleSize || '') as string;
               return (
                 <h2
-                  className={`mb-6 tracking-wide ${h2AlignCls}`}
+                  className={`text-xl mb-6 tracking-wide ${h2AlignCls}`}
                   style={{
                     fontFamily:    (disp as any).globalFontFamily || undefined,
-                    fontWeight:    tb != null ? (tb ? 700 : 400) : undefined,
-                    textTransform: tc ? 'uppercase' : undefined,
+                    fontWeight:    tb != null ? (tb ? 700 : 400) : ((disp as any).h2Bold === false ? 400 : 700),
+                    textTransform: (tc ?? ((disp as any).h2Caps !== false)) ? 'uppercase' : undefined,
                     color:         ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined,
-                    fontSize:      (disp as any).h2Size ? (_m[(disp as any).h2Size] ?? undefined) : undefined,
+                    fontSize:      _pgH2Sz ? (_m[_pgH2Sz] ?? undefined) : undefined,
                   }}
                 >{p.title}</h2>
               );
@@ -4881,8 +4882,8 @@ export default function DealerPage() {
           <div key="whyus" className="w-full bg-white dark:bg-card border-t border-border/40 py-12">
             <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
               <h2 className={`text-xl mb-6 ${h2AlignCls} tracking-wide`} style={(() => {
-                const _wm: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
-                return { fontFamily: (disp as any).whySectionFont || (disp as any).globalFontFamily || undefined, fontSize: (disp as any).whySectionSize ? (_wm[(disp as any).whySectionSize] ?? undefined) : ((disp as any).h2Size ? (_wm[(disp as any).h2Size] ?? undefined) : undefined), fontWeight: (disp as any).whySectionBold != null ? ((disp as any).whySectionBold ? 700 : 400) : ((disp as any).h2Bold === false ? 400 : 700), fontStyle: ((disp as any).whySectionItalic ?? (disp as any).h2Italic) ? 'italic' : undefined, textTransform: ((disp as any).whySectionCaps != null ? (disp as any).whySectionCaps : (disp as any).h2Caps !== false) ? 'uppercase' : undefined, color: ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined };
+                const _wm: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+                return { fontFamily: (disp as any).whySectionFont || (disp as any).globalFontFamily || undefined, fontSize: (disp as any).whySectionSize ? (_wm[(disp as any).whySectionSize] ?? undefined) : (((disp as any).h2Size || (disp as any).globalTitleSize) ? (_wm[((disp as any).h2Size || (disp as any).globalTitleSize) as string] ?? undefined) : undefined), fontWeight: (disp as any).whySectionBold != null ? ((disp as any).whySectionBold ? 700 : 400) : ((disp as any).h2Bold === false ? 400 : 700), fontStyle: ((disp as any).whySectionItalic ?? (disp as any).h2Italic) ? 'italic' : undefined, textTransform: ((disp as any).whySectionCaps != null ? (disp as any).whySectionCaps : (disp as any).h2Caps !== false) ? 'uppercase' : undefined, color: ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined };
               })()}>
                 Pourquoi nous choisir ?
               </h2>
@@ -5016,7 +5017,7 @@ export default function DealerPage() {
               const _bg = _sectionBg(colorIdx);
               if (grp.kind === 'faqs') {
                 const { sectionTitle, sectionSubtitle, sectionTitleStyle } = grp;
-                const _szMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+                const _szMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
                 // Global H2 defaults — per-card overrides apply only when explicitly set (non-undefined)
                 const _gH2bold   = (disp as any).h2Bold !== false;          // h2Bold defaults true
                 const _gH2italic = !!(disp as any).h2Italic;
@@ -5390,7 +5391,7 @@ export default function DealerPage() {
         const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
 
         // Mirror the size maps from the global typography <style> block
-        const _tsMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
+        const _tsMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
         const _txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
         const labelStyle: React.CSSProperties = {
       fontFamily:    (disp.globalFontFamily as string | undefined) ?? undefined,
