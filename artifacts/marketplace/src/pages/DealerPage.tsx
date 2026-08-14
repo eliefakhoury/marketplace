@@ -4799,11 +4799,14 @@ export default function DealerPage() {
             </div>
           </div>
         );
-        const _homeInfoCards = (disp as any).homeInfoCards;
-        const _infocards = Array.isArray(_homeInfoCards) && _homeInfoCards.length > 0 ? (
-          <div key="infocards" className="w-full max-w-[1320px] mx-auto px-4 sm:px-6 pb-8">
+        const _homeInfoCards: any[] = Array.isArray((disp as any).homeInfoCards) ? (disp as any).homeInfoCards : [];
+        const _nonFaqInfoCards = _homeInfoCards.filter((c: any) => c.size !== 'faq');
+        const _faqInfoCards    = _homeInfoCards.filter((c: any) => c.size === 'faq');
+        // Non-FAQ cards → normal infocards block
+        const _nonFaqBlock = _nonFaqInfoCards.length > 0 ? (
+          <div key="infocards-nonfaq" className="w-full max-w-[1320px] mx-auto px-4 sm:px-6 pb-8">
             <InfoPageBlocks
-              content={JSON.stringify({ __infoPage: true, infoCards: _homeInfoCards })}
+              content={JSON.stringify({ __infoPage: true, infoCards: _nonFaqInfoCards })}
               icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle}
               icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls}
               icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls}
@@ -4812,6 +4815,42 @@ export default function DealerPage() {
               sectionSpacing={(disp as any).sectionSpacing ?? 40}
             />
           </div>
+        ) : null;
+        // Each Q&A card → its own alternating-background section
+        const _faqSections = _faqInfoCards.map((c: any, idx: number) => {
+          const _faqBg = idx % 2 === 0
+            ? { cls: 'bg-white', style: undefined as React.CSSProperties | undefined }
+            : _pageBackground
+              ? { cls: '', style: { backgroundColor: _pageBackground } as React.CSSProperties }
+              : { cls: 'bg-muted/30', style: undefined as React.CSSProperties | undefined };
+          return (
+            <div key={`faq-${c._id ?? idx}`} className={`w-full border-t border-border/40 py-10 ${_faqBg.cls}`} style={_faqBg.style}>
+              <div className="max-w-[860px] mx-auto px-4 sm:px-6">
+                <details className="group">
+                  <summary className="flex items-center justify-between gap-3 cursor-pointer list-none py-4 px-5 rounded-xl font-semibold select-none"
+                    style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
+                    <span style={{ fontFamily: c.titleFont || undefined, fontSize: c.titleSize || undefined }}>
+                      {c.title || 'Question fréquente ?'}
+                    </span>
+                    <ChevronDown className="w-5 h-5 flex-shrink-0 transition-transform duration-200 group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
+                  </summary>
+                  {c.text && (
+                    <div className="px-5 pt-3 pb-4 text-sm leading-relaxed"
+                      style={{ color: c.faqTextColor ? c.faqTextColor + 'cc' : undefined, fontFamily: c.textFont || undefined }}>
+                      {c.text}
+                    </div>
+                  )}
+                </details>
+              </div>
+            </div>
+          );
+        });
+        // Combine under the 'infocards' slot in _sectionOrder
+        const _infocards = (_nonFaqBlock !== null || _faqSections.length > 0) ? (
+          <React.Fragment key="infocards">
+            {_nonFaqBlock}
+            {_faqSections}
+          </React.Fragment>
         ) : null;
         // ── Complementary sections — defined here so they use the order-aware _bottomSectionProps ──
         const _hasHorairesContent = tabBottomSecs.includes('horaires') && ((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours));

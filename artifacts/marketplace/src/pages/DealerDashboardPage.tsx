@@ -5151,7 +5151,18 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
   const addHomeFaq = () => {
     const id = nextHomeInfoId.current++;
-    setHomeInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
+    const newFaq = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false };
+    setHomeInfoCards(prev => {
+      // Always insert right after the last existing FAQ card so Q&As stay grouped
+      let lastFaqIdx = -1;
+      prev.forEach((c, i) => { if (c.size === 'faq') lastFaqIdx = i; });
+      if (lastFaqIdx >= 0) {
+        const next = [...prev];
+        next.splice(lastFaqIdx + 1, 0, newFaq);
+        return next;
+      }
+      return [...prev, newFaq];
+    });
   };
   const updateHomeInfoCard = (id: number, field: string, value: string | boolean) =>
     setHomeInfoCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
@@ -6321,7 +6332,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                           {homeSectionOrder.map(sec => {
                             const _secLabel: Record<string, string> = {
                               whyus: 'Pourquoi nous choisir ?',
-                              infocards: 'Fiches informatives',
+                              infocards: 'Q&As',
                               avis: 'Avis clients',
                               horaires: 'Horaires & Contact',
                               contenus: 'Actualités & Guides',
