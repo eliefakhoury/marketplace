@@ -4480,7 +4480,7 @@ export default function DealerPage() {
           return (
             <div className="space-y-6">
             <div>
-              <h2 className={h2AlignCls} style={_mkTitleSt(_bts,'h2')}>{_tabSeo.h1 || (disp as any).blogTitle || 'Blog'}</h2>
+              <h2 className={h2AlignCls} style={_mkTitleSt(_bts,'h2')}>{(disp as any).blogTitle || _tabSeo.h1 || 'Blog'}</h2>
               {(disp as any).blogSubtitle && <p className={`text-sm mt-1 ${h2AlignCls}`} style={_mkTitleSt(_bss,'h3')}>{(disp as any).blogSubtitle}</p>}
               {posts.length > 0 && <p className={`text-xs text-muted-foreground mt-1 ${h2AlignCls}`}>{blogSearch.trim() ? `${filteredPosts.length} sur ${posts.length}` : posts.length} article{posts.length > 1 ? 's' : ''}</p>}
             </div>
@@ -4637,7 +4637,7 @@ export default function DealerPage() {
           return (
             <div className="space-y-6">
             <div>
-              <h2 className={h2AlignCls} style={_mkTitleSt2(_gts,'h2')}>{_tabSeo.h1 || (disp as any).guideTitle || 'Guide'}</h2>
+              <h2 className={h2AlignCls} style={_mkTitleSt2(_gts,'h2')}>{(disp as any).guideTitle || _tabSeo.h1 || 'Guide'}</h2>
               {(disp as any).guideSubtitle && <p className={`text-sm mt-1 ${h2AlignCls}`} style={_mkTitleSt2(_gss,'h3')}>{(disp as any).guideSubtitle}</p>}
               {posts.length > 0 && <p className={`text-xs text-muted-foreground mt-1 ${h2AlignCls}`}>{guideSearch.trim() ? `${filteredPosts.length} sur ${posts.length}` : posts.length} guide{posts.length > 1 ? 's' : ''}</p>}
             </div>
