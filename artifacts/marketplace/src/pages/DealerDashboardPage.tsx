@@ -5102,7 +5102,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial' | 'team-member' | 'faq'; bgColor?: string; faqTextColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean; sectionTitle?: string; sectionSubtitle?: string; sectionTitleFont?: string; sectionTitleSize?: string; sectionTitleBold?: boolean; sectionTitleItalic?: boolean; sectionTitleCaps?: boolean; sectionTitleColor?: string; };
+  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial' | 'team-member' | 'faq'; bgColor?: string; faqTextColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold?: boolean; titleItalic?: boolean; titleCaps?: boolean; subtitleBold?: boolean; subtitleItalic?: boolean; subtitleCaps?: boolean; subtitleFont?: string; image: string; shadow: boolean; sectionTitle?: string; sectionSubtitle?: string; sectionTitleFont?: string; sectionTitleSize?: string; sectionTitleBold?: boolean; sectionTitleItalic?: boolean; sectionTitleCaps?: boolean; sectionTitleColor?: string; };
   type PageTitleStyle = { font?: string; size?: string; bold?: boolean; italic?: boolean; caps?: boolean; color?: string };
   const INFO_FONT_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
@@ -5138,8 +5138,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       ctaAlign: x.ctaAlign ?? 'left', size: x.size ?? 'lg',
       bgColor: x.bgColor ?? '', faqTextColor: x.faqTextColor ?? '',
       titleSize: x.titleSize ?? '', textSize: x.textSize ?? '', titleFont: x.titleFont ?? '',
-      textFont: x.textFont ?? '', titleBold: x.titleBold ?? true, titleCaps: x.titleCaps ?? false,
-      subtitleBold: x.subtitleBold ?? true, subtitleCaps: x.subtitleCaps ?? false,
+      textFont: x.textFont ?? '', titleBold: x.titleBold, titleItalic: x.titleItalic, titleCaps: x.titleCaps,
+      subtitleBold: x.subtitleBold, subtitleItalic: x.subtitleItalic, subtitleCaps: x.subtitleCaps, subtitleFont: x.subtitleFont ?? '',
       image: x.image ?? '', shadow: x.shadow ?? false,
       sectionTitle: x.sectionTitle ?? '', sectionSubtitle: x.sectionSubtitle ?? '',
       sectionTitleFont: x.sectionTitleFont ?? '', sectionTitleSize: x.sectionTitleSize ?? '',
@@ -5213,7 +5213,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
   const addHomeInfoCard = () => {
     const id = nextHomeInfoId.current++;
-    setHomeInfoCards(prev => [...prev, { _id: id, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
+    setHomeInfoCards(prev => [...prev, { _id: id, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: undefined, titleItalic: undefined, titleCaps: undefined, subtitleBold: undefined, subtitleItalic: undefined, subtitleCaps: undefined, subtitleFont: '', image: '', shadow: false }]);
   };
   const addHomeFaq = () => {
     const id = nextHomeInfoId.current++;
@@ -5230,7 +5230,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       return [...prev, newFaq];
     });
   };
-  const updateHomeInfoCard = (id: number, field: string, value: string | boolean) =>
+  const updateHomeInfoCard = (id: number, field: string, value: string | boolean | undefined) =>
     setHomeInfoCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
   const removeHomeInfoCard = (id: number) =>
     setHomeInfoCards(prev => prev.filter(c => c._id !== id));
@@ -5247,8 +5247,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       ctaAlign: x.ctaAlign ?? 'left', size: x.size ?? 'lg',
       bgColor: x.bgColor ?? '', faqTextColor: x.faqTextColor ?? '',
       titleSize: x.titleSize ?? '', textSize: x.textSize ?? '', titleFont: x.titleFont ?? '',
-      textFont: x.textFont ?? '', titleBold: x.titleBold ?? true, titleCaps: x.titleCaps ?? false,
-      subtitleBold: x.subtitleBold ?? true, subtitleCaps: x.subtitleCaps ?? false,
+      textFont: x.textFont ?? '', titleBold: x.titleBold, titleItalic: x.titleItalic, titleCaps: x.titleCaps,
+      subtitleBold: x.subtitleBold, subtitleItalic: x.subtitleItalic, subtitleCaps: x.subtitleCaps, subtitleFont: x.subtitleFont ?? '',
       image: x.image ?? '', shadow: x.shadow ?? false,
       sectionTitle: x.sectionTitle ?? '', sectionSubtitle: x.sectionSubtitle ?? '',
       sectionTitleFont: x.sectionTitleFont ?? '', sectionTitleSize: x.sectionTitleSize ?? '',
@@ -5291,7 +5291,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
   const addBlogInfoCard = () => {
     const id = nextBlogInfoId.current++;
-    setBlogInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
+    setBlogInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: undefined, titleItalic: undefined, titleCaps: undefined, subtitleBold: undefined, subtitleItalic: undefined, subtitleCaps: undefined, subtitleFont: '', image: '', shadow: false }]);
   };
   const addBlogFaq = () => {
     const id = nextBlogInfoId.current++;
@@ -5315,8 +5315,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       ctaAlign: x.ctaAlign ?? 'left', size: x.size ?? 'lg',
       bgColor: x.bgColor ?? '', faqTextColor: x.faqTextColor ?? '',
       titleSize: x.titleSize ?? '', textSize: x.textSize ?? '', titleFont: x.titleFont ?? '',
-      textFont: x.textFont ?? '', titleBold: x.titleBold ?? true, titleCaps: x.titleCaps ?? false,
-      subtitleBold: x.subtitleBold ?? true, subtitleCaps: x.subtitleCaps ?? false,
+      textFont: x.textFont ?? '', titleBold: x.titleBold, titleItalic: x.titleItalic, titleCaps: x.titleCaps,
+      subtitleBold: x.subtitleBold, subtitleItalic: x.subtitleItalic, subtitleCaps: x.subtitleCaps, subtitleFont: x.subtitleFont ?? '',
       image: x.image ?? '', shadow: x.shadow ?? false,
       sectionTitle: x.sectionTitle ?? '', sectionSubtitle: x.sectionSubtitle ?? '',
       sectionTitleFont: x.sectionTitleFont ?? '', sectionTitleSize: x.sectionTitleSize ?? '',
@@ -5359,7 +5359,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
   const addGuideInfoCard = () => {
     const id = nextGuideInfoId.current++;
-    setGuideInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
+    setGuideInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: undefined, titleItalic: undefined, titleCaps: undefined, subtitleBold: undefined, subtitleItalic: undefined, subtitleCaps: undefined, subtitleFont: '', image: '', shadow: false }]);
   };
   const addGuideFaq = () => {
     const id = nextGuideInfoId.current++;
@@ -6569,8 +6569,23 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                     <div className="space-y-1.5">
                                       <Input value={card.title} onChange={e => updateHomeInfoCard(card._id, 'title', e.target.value)}
                                         autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Titre" className="text-sm h-8" />
-                                      <Input value={card.text} onChange={e => updateHomeInfoCard(card._id, 'text', e.target.value)}
-                                        autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Description (optionnelle)" className="text-sm h-8" />
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <select value={(card as any).titleFont || ''} onChange={e => updateHomeInfoCard(card._id, 'titleFont', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Police</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Déco</option></select>
+                                        <select value={(card as any).titleSize || ''} onChange={e => updateHomeInfoCard(card._id, 'titleSize', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Taille</option><option value="sm">S</option><option value="base">M</option><option value="lg">L</option><option value="xl">XL</option><option value="2xl">2XL</option></select>
+                                        <button type="button" onClick={() => { const v=(card as any).titleBold; updateHomeInfoCard(card._id,'titleBold', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${(card as any).titleBold===true?'bg-foreground text-background border-foreground':(card as any).titleBold===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>B</button>
+                                        <button type="button" onClick={() => { const v=(card as any).titleItalic; updateHomeInfoCard(card._id,'titleItalic', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${(card as any).titleItalic===true?'bg-foreground text-background border-foreground':(card as any).titleItalic===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>I</button>
+                                        <button type="button" onClick={() => { const v=(card as any).titleCaps; updateHomeInfoCard(card._id,'titleCaps', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] tracking-widest transition-colors focus:outline-none ${(card as any).titleCaps===true?'bg-foreground text-background border-foreground':(card as any).titleCaps===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>C</button>
+                                      </div>
+                                      <Input value={(card as any).subtitle || ''} onChange={e => updateHomeInfoCard(card._id, 'subtitle', e.target.value)}
+                                        autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
+                                      <textarea value={(card as any).text || ''} onChange={e => updateHomeInfoCard(card._id, 'text', e.target.value)}
+                                        autoCapitalize="sentences" spellCheck autoCorrect="on" placeholder="Description" rows={2}
+                                        className="w-full text-sm rounded-md border border-input bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <select value={(card as any).textFont || ''} onChange={e => updateHomeInfoCard(card._id, 'textFont', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Police</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Déco</option></select>
+                                        <select value={(card as any).textSize || ''} onChange={e => updateHomeInfoCard(card._id, 'textSize', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Taille</option><option value="sm">S</option><option value="base">M</option><option value="lg">L</option><option value="xl">XL</option></select>
+                                        <label className="flex items-center gap-1 cursor-pointer ml-1"><input type="checkbox" checked={!!(card as any).shadow} onChange={e => updateHomeInfoCard(card._id, 'shadow', e.target.checked)} className="w-3.5 h-3.5 accent-accent" /><span className="text-[11px] text-muted-foreground">Ombre</span></label>
+                                      </div>
                                     </div>
                                   )}
                                   <div className="flex gap-1 flex-wrap pt-0.5">
@@ -7982,18 +7997,23 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                         className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{lbl}</button>
                                     ))}
                                   </div>
-                                  <div className="flex items-center gap-3 flex-wrap pt-0.5">
-                                    <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={!!card.shadow} onChange={e => updateBlogInfoCard(card._id, 'shadow', e.target.checked)} className="w-3.5 h-3.5 accent-accent" /><span className="text-[11px] text-muted-foreground">Ombre</span></label>
-                                    <label className="flex items-center gap-1.5"><span className="text-[10px] text-muted-foreground shrink-0">Titre :</span>
-                                      <select value={card.titleSize || ''} onChange={e => updateBlogInfoCard(card._id, 'titleSize', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
-                                        {INFO_TITLE_SIZES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                                      </select>
-                                    </label>
-                                    <label className="flex items-center gap-1.5"><span className="text-[10px] text-muted-foreground shrink-0">Texte :</span>
-                                      <select value={card.textSize || ''} onChange={e => updateBlogInfoCard(card._id, 'textSize', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
-                                        {INFO_TEXT_SIZES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                                      </select>
-                                    </label>
+                                  <div className="space-y-1 pt-0.5">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <label className="flex items-center gap-1.5 cursor-pointer mr-1"><input type="checkbox" checked={!!card.shadow} onChange={e => updateBlogInfoCard(card._id, 'shadow', e.target.checked)} className="w-3.5 h-3.5 accent-accent" /><span className="text-[11px] text-muted-foreground">Ombre</span></label>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="text-[10px] text-muted-foreground shrink-0 w-8">Titre :</span>
+                                      <select value={(card as any).titleFont || ''} onChange={e => updateBlogInfoCard(card._id, 'titleFont', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Police</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Déco</option></select>
+                                      <select value={card.titleSize || ''} onChange={e => updateBlogInfoCard(card._id, 'titleSize', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">{INFO_TITLE_SIZES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+                                      <button type="button" onClick={() => { const v=(card as any).titleBold; updateBlogInfoCard(card._id,'titleBold', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${(card as any).titleBold===true?'bg-foreground text-background border-foreground':(card as any).titleBold===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>B</button>
+                                      <button type="button" onClick={() => { const v=(card as any).titleItalic; updateBlogInfoCard(card._id,'titleItalic', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${(card as any).titleItalic===true?'bg-foreground text-background border-foreground':(card as any).titleItalic===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>I</button>
+                                      <button type="button" onClick={() => { const v=(card as any).titleCaps; updateBlogInfoCard(card._id,'titleCaps', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] tracking-widest transition-colors focus:outline-none ${(card as any).titleCaps===true?'bg-foreground text-background border-foreground':(card as any).titleCaps===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>C</button>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="text-[10px] text-muted-foreground shrink-0 w-8">Texte :</span>
+                                      <select value={(card as any).textFont || ''} onChange={e => updateBlogInfoCard(card._id, 'textFont', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Police</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Déco</option></select>
+                                      <select value={card.textSize || ''} onChange={e => updateBlogInfoCard(card._id, 'textSize', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">{INFO_TEXT_SIZES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+                                    </div>
                                   </div>
                                 </div>
                                 <button type="button" onClick={() => removeBlogInfoCard(card._id)}
@@ -8426,18 +8446,23 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                         className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.size === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{lbl}</button>
                                     ))}
                                   </div>
-                                  <div className="flex items-center gap-3 flex-wrap pt-0.5">
-                                    <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={!!card.shadow} onChange={e => updateGuideInfoCard(card._id, 'shadow', e.target.checked)} className="w-3.5 h-3.5 accent-accent" /><span className="text-[11px] text-muted-foreground">Ombre</span></label>
-                                    <label className="flex items-center gap-1.5"><span className="text-[10px] text-muted-foreground shrink-0">Titre :</span>
-                                      <select value={card.titleSize || ''} onChange={e => updateGuideInfoCard(card._id, 'titleSize', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
-                                        {INFO_TITLE_SIZES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                                      </select>
-                                    </label>
-                                    <label className="flex items-center gap-1.5"><span className="text-[10px] text-muted-foreground shrink-0">Texte :</span>
-                                      <select value={card.textSize || ''} onChange={e => updateGuideInfoCard(card._id, 'textSize', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
-                                        {INFO_TEXT_SIZES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                                      </select>
-                                    </label>
+                                  <div className="space-y-1 pt-0.5">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <label className="flex items-center gap-1.5 cursor-pointer mr-1"><input type="checkbox" checked={!!card.shadow} onChange={e => updateGuideInfoCard(card._id, 'shadow', e.target.checked)} className="w-3.5 h-3.5 accent-accent" /><span className="text-[11px] text-muted-foreground">Ombre</span></label>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="text-[10px] text-muted-foreground shrink-0 w-8">Titre :</span>
+                                      <select value={(card as any).titleFont || ''} onChange={e => updateGuideInfoCard(card._id, 'titleFont', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Police</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Déco</option></select>
+                                      <select value={card.titleSize || ''} onChange={e => updateGuideInfoCard(card._id, 'titleSize', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">{INFO_TITLE_SIZES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+                                      <button type="button" onClick={() => { const v=(card as any).titleBold; updateGuideInfoCard(card._id,'titleBold', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${(card as any).titleBold===true?'bg-foreground text-background border-foreground':(card as any).titleBold===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>B</button>
+                                      <button type="button" onClick={() => { const v=(card as any).titleItalic; updateGuideInfoCard(card._id,'titleItalic', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${(card as any).titleItalic===true?'bg-foreground text-background border-foreground':(card as any).titleItalic===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>I</button>
+                                      <button type="button" onClick={() => { const v=(card as any).titleCaps; updateGuideInfoCard(card._id,'titleCaps', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] tracking-widest transition-colors focus:outline-none ${(card as any).titleCaps===true?'bg-foreground text-background border-foreground':(card as any).titleCaps===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>C</button>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="text-[10px] text-muted-foreground shrink-0 w-8">Texte :</span>
+                                      <select value={(card as any).textFont || ''} onChange={e => updateGuideInfoCard(card._id, 'textFont', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Police</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Déco</option></select>
+                                      <select value={card.textSize || ''} onChange={e => updateGuideInfoCard(card._id, 'textSize', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">{INFO_TEXT_SIZES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+                                    </div>
                                   </div>
                                 </div>
                                 <button type="button" onClick={() => removeGuideInfoCard(card._id)}
