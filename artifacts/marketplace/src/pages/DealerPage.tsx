@@ -2079,7 +2079,7 @@ export default function DealerPage() {
     return (
       <div key={sectionKey} className={_bottomSectionProps('contenus').cls.replace('py-12', 'py-10')} style={_bottomSectionProps('contenus').style}>
         <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
-          <div className="flex items-center mb-5">
+          <div className={`flex items-center mb-5 ${_h2a === 'right' ? 'justify-end' : _h2a === 'left' ? 'justify-start' : 'justify-center'}`}>
             <div className="flex items-center gap-2">
               <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
                 <FileText className="w-3.5 h-3.5" />
@@ -5312,7 +5312,7 @@ export default function DealerPage() {
           <div className={_bottomSectionProps('contenus').cls.replace('py-12', 'py-10')} style={_bottomSectionProps('contenus').style}>
             <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
               {/* Section header */}
-              <div className="flex items-center mb-5">
+              <div className={`flex items-center mb-5 ${_h2a === 'right' ? 'justify-end' : _h2a === 'left' ? 'justify-start' : 'justify-center'}`}>
                 <div className="flex items-center gap-2">
                   <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
                     <FileText className="w-3.5 h-3.5" />
