@@ -436,7 +436,6 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
 
         {!isOwner && (
           isAuthenticated ? (
-            // Authenticated — always show as the brand's solid/outline style
             accentKind === 'ghost' ? (
               <GhostCtaButton
                 label={<><MessageCircle className="w-3.5 h-3.5" />{(listing as any).dealerId ? ' Nous écrire' : ' Contacter le vendeur'}</>}
@@ -452,15 +451,20 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
                 disabled={contacting}
                 onClick={e => { e.stopPropagation(); handleContact(e); }}
               />
-            ) : (
-              <Button
-                variant="outline"
-                size="sm"
-                className={`mt-3 w-full gap-2 min-h-[44px] ${accentHoverCls(accentHover)}`}
-                style={accentColor ? { borderColor: accentColor, color: accentColor, ...(accentRadius ? { borderRadius: accentRadius } : {}) } : undefined}
-                onClick={handleContact}
+            ) : accentColor ? (
+              // Plain <button> — avoids shadcn Tailwind class interference with color
+              <button
+                type="button"
                 disabled={contacting}
+                className={`mt-3 w-full flex items-center justify-center gap-2 min-h-[44px] text-sm font-medium border disabled:opacity-50 cursor-pointer ${accentHoverCls(accentHover)}`}
+                style={{ backgroundColor: 'transparent', borderColor: accentColor, color: accentColor, borderRadius: accentRadius ?? '0.625rem' }}
+                onClick={e => { e.stopPropagation(); handleContact(e as any); }}
               >
+                {contacting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MessageCircle className="w-3.5 h-3.5" />}
+                {(listing as any).dealerId ? 'Nous écrire' : 'Contacter le vendeur'}
+              </button>
+            ) : (
+              <Button variant="outline" size="sm" className="mt-3 w-full gap-2 min-h-[44px]" onClick={handleContact} disabled={contacting}>
                 {contacting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MessageCircle className="w-3.5 h-3.5" />}
                 {(listing as any).dealerId ? 'Nous écrire' : 'Contacter le vendeur'}
               </Button>
@@ -479,14 +483,19 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
               accentHover={accentHover}
               onClick={e => { e.stopPropagation(); setLocation('/login'); }}
             />
-          ) : (
-            <Button
-              variant="default"
-              size="sm"
-              className={`mt-3 w-full gap-2 min-h-[44px] ${accentHoverCls(accentHover)}`}
-              style={accentColor ? { backgroundColor: accentColor, color: accentTextColor ?? '#fff', borderColor: accentColor, ...(accentRadius ? { borderRadius: accentRadius } : {}) } : undefined}
+          ) : accentColor ? (
+            // Plain <button> — avoids shadcn Tailwind class interference with color
+            <button
+              type="button"
+              className={`mt-3 w-full flex items-center justify-center gap-2 min-h-[44px] text-sm font-medium cursor-pointer ${accentHoverCls(accentHover)}`}
+              style={{ backgroundColor: accentColor, color: accentTextColor ?? '#ffffff', borderRadius: accentRadius ?? '0.625rem', border: 'none' }}
               onClick={e => { e.stopPropagation(); setLocation('/login'); }}
             >
+              <Lock className="w-3.5 h-3.5" />
+              Créer un compte pour contacter
+            </button>
+          ) : (
+            <Button variant="default" size="sm" className="mt-3 w-full gap-2 min-h-[44px]" onClick={e => { e.stopPropagation(); setLocation('/login'); }}>
               <Lock className="w-3.5 h-3.5" />
               Créer un compte pour contacter
             </Button>
