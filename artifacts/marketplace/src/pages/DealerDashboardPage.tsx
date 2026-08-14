@@ -8699,7 +8699,7 @@ const STAFF_SECTIONS: { id: Section; label: string }[] = [
   { id: 'seo',         label: 'SEO' },
 ];
 
-function StaffManager({ dealerId }: { dealerId: number }) {
+export function StaffManager({ dealerId }: { dealerId: number }) {
   const { toast } = useToast();
   const token = localStorage.getItem('automoto_token') ?? '';
   const [staff, setStaff] = useState<any[]>([]);

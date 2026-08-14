@@ -8,7 +8,7 @@ import React, { useState, useRef, useCallback, useEffect, useImperativeHandle } 
 import { useQueryClient, useQuery } from '@tanstack/react-query';
 import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, useGetConversations, useGetMyDealer, useGetMyPayments, useUnblockUser, RenewListingBodyDurationDays, customFetch, useGetDealerStats, useGetDealerListings } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing, useUpdateSaveFolder } from '@/hooks/useSavedListings';
-import { DealerListingsManager, DealerStatsSection, DealerCallbackLeads, DealerLeads, DealerRendezVous, DealerAvisSection } from './DealerDashboardPage';
+import { DealerListingsManager, DealerStatsSection, DealerCallbackLeads, DealerLeads, DealerRendezVous, DealerAvisSection, StaffManager } from './DealerDashboardPage';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
 import PriceDisplay from '@/components/PriceDisplay';
@@ -31,7 +31,7 @@ import {
   Gift, Copy, Users, Pause, CheckSquare, Square, Check, Car, BarChart2,
 } from 'lucide-react';
 
-type Tab = 'tableau-de-bord' | 'annonces' | 'encheres' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages' | 'dealer-annonces' | 'dealer-stats' | 'dealer-leads' | 'dealer-rdv' | 'dealer-avis';
+type Tab = 'tableau-de-bord' | 'annonces' | 'encheres' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages' | 'dealer-annonces' | 'dealer-stats' | 'dealer-leads' | 'dealer-rdv' | 'dealer-avis' | 'dealer-membres';
 
 // ── MesPaiements ─────────────────────────────────────────────────────────────
 function MesPaiements() {
@@ -4855,7 +4855,7 @@ function SellerOverview({ onTabChange }: { onTabChange: (tab: Tab) => void }) {
   );
 }
 
-const VALID_TABS = ['tableau-de-bord','annonces','encheres','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages','dealer-annonces','dealer-stats','dealer-leads','dealer-rdv','dealer-avis'];
+const VALID_TABS = ['tableau-de-bord','annonces','encheres','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages','dealer-annonces','dealer-stats','dealer-leads','dealer-rdv','dealer-avis','dealer-membres'];
 
 
 // ── Main AccountPage component ───────────────────────────────────────────────
@@ -4909,6 +4909,7 @@ export default function AccountPage() {
 
   const { data: myDealer } = useGetMyDealer();
   const dealerId = (myDealer as any)?.id as number | undefined;
+  const isOwner = !!(myDealer && (myDealer as any).userId === user?.id);
   const { data: dealerStats } = useGetDealerStats(dealerId!, { query: { enabled: !!dealerId } });
   const { data: dealerAllListings } = useGetDealerListings(dealerId!, { limit: 500, page: 1 }, { query: { enabled: !!dealerId } });
 
@@ -4935,6 +4936,7 @@ export default function AccountPage() {
       { key: 'dealer-leads'    as Tab, label: 'Leads',            icon: MessageCircle },
       { key: 'dealer-rdv'      as Tab, label: 'Rendez-vous',      icon: CalendarCheck },
       { key: 'dealer-avis'     as Tab, label: 'Avis clients',     icon: Star },
+      ...(isOwner ? [{ key: 'dealer-membres' as Tab, label: 'Membres', icon: Users }] : []),
     ] : []),
   ];
 
@@ -4944,31 +4946,67 @@ export default function AccountPage() {
       {/* ── Dark profile banner ──────────────────────────────────────────── */}
       <div className="bg-[#040e24] text-white">
         <div className="max-w-[1320px] mx-auto px-6 py-6 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
-          <UserAvatar user={user!} dark />
+          {/* Avatar: dealer logo or personal avatar */}
+          {myDealer ? (
+            (myDealer as any).logoUrl ? (
+              <img src={(myDealer as any).logoUrl} alt="" className="w-14 h-14 rounded-2xl object-cover border-2 border-white/20 flex-shrink-0" />
+            ) : (
+              <div className="w-14 h-14 rounded-2xl bg-primary/20 flex items-center justify-center flex-shrink-0">
+                <Building2 className="w-7 h-7 text-primary" />
+              </div>
+            )
+          ) : (
+            <UserAvatar user={user!} dark />
+          )}
+
           <div className="flex-1 min-w-0">
-            <h1 className="text-xl font-bold text-white">
-              {user?.name || 'Mon compte'}
-            </h1>
-            <p className="text-white/60 text-sm">{user?.phone}</p>
-            {user?.email && <p className="text-white/60 text-sm">{user.email}</p>}
-            {user?.createdAt && (
-              <p className="text-xs text-white/50 mt-1">
-                Membre depuis {new Date(user.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
-              </p>
-            )}
-            {(user as any)?.identityVerifiedAt && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 mt-1">
-                <ShieldCheck className="w-3 h-3" />Identité vérifiée
-              </span>
+            {myDealer ? (
+              <>
+                <h1 className="text-xl font-bold text-white">{(myDealer as any).name}</h1>
+                <p className="text-white/60 text-sm">
+                  {[(myDealer as any).city, (myDealer as any).plan === 'pro' ? 'Plan Pro' : 'Plan Basic'].filter(Boolean).join(' · ')}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-white/80">
+                    <User className="w-3 h-3" />
+                    {isOwner ? 'Propriétaire' : ((myDealer as any).staffRole === 'manager' ? 'Manager' : 'Vendeur')}
+                  </span>
+                  {(user as any)?.identityVerifiedAt && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
+                      <ShieldCheck className="w-3 h-3" />Identité vérifiée
+                    </span>
+                  )}
+                </div>
+                <p className="text-white/40 text-xs mt-1">{user?.name ?? user?.phone}</p>
+              </>
+            ) : (
+              <>
+                <h1 className="text-xl font-bold text-white">{user?.name || 'Mon compte'}</h1>
+                <p className="text-white/60 text-sm">{user?.phone}</p>
+                {user?.email && <p className="text-white/60 text-sm">{user.email}</p>}
+                {user?.createdAt && (
+                  <p className="text-xs text-white/50 mt-1">
+                    Membre depuis {new Date(user.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
+                  </p>
+                )}
+                {(user as any)?.identityVerifiedAt && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 mt-1">
+                    <ShieldCheck className="w-3 h-3" />Identité vérifiée
+                  </span>
+                )}
+              </>
             )}
           </div>
-          <Button
-            size="sm"
-            className="self-start sm:self-auto bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
-            onClick={() => { if (!user?.phone) { toast({ title: 'Numéro requis', description: 'Ajoutez un numéro de téléphone avant de déposer une annonce.', variant: 'destructive' }); setLocation('/account?tab=parametres'); return; } setLocation('/sell'); }}
-          >
-            <Plus className="w-4 h-4 mr-1.5" />Déposer une annonce
-          </Button>
+
+          {!myDealer && (
+            <Button
+              size="sm"
+              className="self-start sm:self-auto bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
+              onClick={() => { if (!user?.phone) { toast({ title: 'Numéro requis', description: 'Ajoutez un numéro de téléphone avant de déposer une annonce.', variant: 'destructive' }); setLocation('/account?tab=parametres'); return; } setLocation('/sell'); }}
+            >
+              <Plus className="w-4 h-4 mr-1.5" />Déposer une annonce
+            </Button>
+          )}
         </div>
       </div>
 
@@ -5048,6 +5086,17 @@ export default function AccountPage() {
           )}
           {activeTab === 'dealer-avis' && dealerId && (
             <DealerAvisSection dealerId={dealerId} />
+          )}
+          {activeTab === 'dealer-membres' && dealerId && isOwner && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <Users className="w-4 h-4 text-muted-foreground" />Membres de la concession
+                </h2>
+                <p className="text-sm text-muted-foreground">Invitez des collaborateurs et définissez les sections auxquelles ils ont accès.</p>
+              </div>
+              <StaffManager dealerId={dealerId} />
+            </div>
           )}
         </div>
       </div>

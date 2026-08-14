@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useGetConversations, useGetNotifications, useMarkAllNotificationsRead, getGetNotificationsQueryKey, useGetMyDealer, useAdminGetStats } from '@workspace/api-client-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { Menu, X, User, LogOut, LayoutDashboard, MessageCircle, Shield, Bell, CheckCircle, XCircle, Briefcase, Zap, Settings, Sun, Moon } from 'lucide-react';
+import { Menu, X, User, LogOut, LayoutDashboard, MessageCircle, Shield, Bell, CheckCircle, XCircle, Briefcase, Zap, Settings, Sun, Moon, Building2 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -299,10 +299,23 @@ export default function Navbar() {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-80">
-                <DropdownMenuItem onClick={() => setLocation('/account')} className="focus:bg-gray-100">
-                  <User className="mr-2 h-4 w-4" />
-                  Mon compte
-                </DropdownMenuItem>
+                {isDealer ? (
+                  <>
+                    <DropdownMenuItem onClick={() => setLocation('/account')} className="focus:bg-gray-100">
+                      <Building2 className="mr-2 h-4 w-4" />
+                      Ma concession
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setLocation('/account?tab=parametres')} className="focus:bg-gray-100">
+                      <User className="mr-2 h-4 w-4" />
+                      Mon profil
+                    </DropdownMenuItem>
+                  </>
+                ) : (
+                  <DropdownMenuItem onClick={() => setLocation('/account')} className="focus:bg-gray-100">
+                    <User className="mr-2 h-4 w-4" />
+                    Mon compte
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onClick={() => setLocation('/messages')} className="focus:bg-gray-100">
                   <MessageCircle className="mr-2 h-4 w-4" />
                   <span className="flex-1">Messages</span>
@@ -312,10 +325,12 @@ export default function Navbar() {
                     </span>
                   )}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setLocation('/account?tab=parametres')} className="focus:bg-gray-100">
-                  <Settings className="mr-2 h-4 w-4" />
-                  Paramètres
-                </DropdownMenuItem>
+                {!isDealer && (
+                  <DropdownMenuItem onClick={() => setLocation('/account?tab=parametres')} className="focus:bg-gray-100">
+                    <Settings className="mr-2 h-4 w-4" />
+                    Paramètres
+                  </DropdownMenuItem>
+                )}
                 {(isDealer || user?.role === 'admin') && (
                   <DropdownMenuItem onClick={() => setLocation('/dealer/dashboard')} className="focus:bg-gray-100">
                     <LayoutDashboard className="mr-2 h-4 w-4" />
@@ -387,9 +402,20 @@ export default function Navbar() {
 
           {isAuthenticated ? (
             <>
-              <Link href="/account" className="text-foreground py-1" onClick={close}>
-                Mon compte
-              </Link>
+              {isDealer ? (
+                <>
+                  <Link href="/account" className="text-foreground py-1 font-medium flex items-center gap-2" onClick={close}>
+                    <Building2 className="w-4 h-4 text-muted-foreground" />Ma concession
+                  </Link>
+                  <Link href="/account?tab=parametres" className="text-foreground py-1 flex items-center gap-2" onClick={close}>
+                    <User className="w-4 h-4 text-muted-foreground" />Mon profil
+                  </Link>
+                </>
+              ) : (
+                <Link href="/account" className="text-foreground py-1" onClick={close}>
+                  Mon compte
+                </Link>
+              )}
               <Link href="/messages" className="text-foreground py-1 flex items-center justify-between" onClick={close}>
                 <span>Messages</span>
                 {unreadCount > 0 && (
@@ -398,9 +424,11 @@ export default function Navbar() {
                   </span>
                 )}
               </Link>
-              <Link href="/account?tab=parametres" className="text-foreground py-1" onClick={close}>
-                Paramètres
-              </Link>
+              {!isDealer && (
+                <Link href="/account?tab=parametres" className="text-foreground py-1" onClick={close}>
+                  Paramètres
+                </Link>
+              )}
               {(isDealer || user?.role === 'admin') && (
                 <Link href="/dealer/dashboard" className="text-foreground py-1" onClick={close}>
                   Espace pro
