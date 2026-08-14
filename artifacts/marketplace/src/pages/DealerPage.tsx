@@ -187,7 +187,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
               <div key={gi} className="space-y-4">
                 {smGroups.map((group, gIdx) => (
                   <div key={gIdx} className="space-y-3">
-                    {group.h2 && <h2 className={`text-lg tracking-wide ${_h2Cls} ${group.cards[0]?.subtitleBold === false ? 'font-normal' : group.cards[0]?.subtitleBold === true ? 'font-bold' : ''} ${group.cards[0]?.subtitleCaps !== false ? 'uppercase' : ''}`}>{group.h2}</h2>}
+                    {group.h2 && <h2 className={`text-xl tracking-wide ${_h2Cls} ${group.cards[0]?.subtitleCaps !== false ? 'uppercase' : ''}`} style={{ ...(group.cards[0]?.subtitleBold === false ? { fontWeight: 400 } : group.cards[0]?.subtitleBold === true ? { fontWeight: 700 } : {}) }}>{group.h2}</h2>}
                     <div className={`grid gap-3 ${group.cards.length === 1 ? 'grid-cols-1 max-w-sm' : group.cards.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
                       {group.cards.map((card: any, i: number) => (
                         <div key={i} className={`bg-card border border-border rounded-2xl p-4 flex items-start gap-3${card.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
@@ -253,7 +253,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                 {(card.title || card.icon) && (
                   <div className={`flex items-center ${_h2JustCls} gap-3 mb-4`}>
                     {card.icon && <div className={`rounded-xl ${_H2C} flex-shrink-0`} style={_H2S}>{renderWhyIcon(card.icon, _H2I)}</div>}
-                    {card.title && <h2 className={`text-xl tracking-wide ${(card as any).titleBold === false ? 'font-normal' : (card as any).titleBold === true ? 'font-bold' : ''} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined }}>{card.title}</h2>}
+                    {card.title && <h2 className={`text-xl tracking-wide ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}), ...(card.titleSize ? { fontSize: _sM[card.titleSize] ?? undefined } : {}) }}>{card.title}</h2>}
                   </div>
                 )}
                 <div className={`bg-card border border-border rounded-2xl overflow-hidden${card.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
@@ -273,7 +273,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                 {(card.title || card.icon) && (
                   <div className={`flex items-center ${_h2JustCls} gap-3 mb-4`}>
                     {card.icon && <div className={`rounded-xl ${_H2C} flex-shrink-0`} style={_H2S}>{renderWhyIcon(card.icon, _H2I)}</div>}
-                    {card.title && <h2 className={`text-xl tracking-wide ${(card as any).titleBold === false ? 'font-normal' : (card as any).titleBold === true ? 'font-bold' : ''} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined }}>{card.title}</h2>}
+                    {card.title && <h2 className={`text-xl tracking-wide ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}), ...(card.titleSize ? { fontSize: _sM[card.titleSize] ?? undefined } : {}) }}>{card.title}</h2>}
                   </div>
                 )}
                 <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '280px', ..._cardRadStyle }}>
@@ -293,7 +293,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                 {(card.title || card.icon) && (
                   <div className={`flex items-center ${_h2JustCls} gap-3 mb-4`}>
                     {card.icon && <div className={`rounded-xl ${_H2C} flex-shrink-0`} style={_H2S}>{renderWhyIcon(card.icon, _H2I)}</div>}
-                    {card.title && <h2 className={`text-xl tracking-wide ${(card as any).titleBold === false ? 'font-normal' : (card as any).titleBold === true ? 'font-bold' : ''} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined }}>{card.title}</h2>}
+                    {card.title && <h2 className={`text-xl tracking-wide ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}), ...(card.titleSize ? { fontSize: _sM[card.titleSize] ?? undefined } : {}) }}>{card.title}</h2>}
                   </div>
                 )}
                 <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '520px', ..._cardRadStyle }}>
@@ -311,7 +311,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
             return (
               <div key={gi} className="rounded-2xl overflow-hidden py-10 px-6 text-center flex flex-col items-center gap-4" style={{ background: bgCol ?? 'var(--accent)', color: '#fff', ..._cardRadStyle }}>
                 {card.icon && <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0 mx-auto">{renderWhyIcon(card.icon, 'w-5 h-5')}</div>}
-                {card.title && <h2 className={`text-2xl ${(card as any).titleBold === false ? 'font-normal' : (card as any).titleBold === true ? 'font-bold' : ''} ${card.titleCaps ? 'uppercase tracking-wide' : ''} drop-shadow-sm`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined }}>{card.title}</h2>}
+                {card.title && <h2 className={`text-xl ${card.titleCaps ? 'uppercase tracking-wide' : ''} drop-shadow-sm`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}), ...(card.titleSize ? { fontSize: _sM[card.titleSize] ?? undefined } : {}) }}>{card.title}</h2>}
                 {card.text && <p className="text-white/85 max-w-lg leading-relaxed" style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                 {card.cta && card.ctaUrl && (
                   <a href={card.ctaUrl} {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
@@ -349,7 +349,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
               {(card.title || card.icon) && (
                 <div className={`flex items-center ${_h2JustCls} gap-3 mb-4`}>
                   {card.icon && <div className={`rounded-xl ${_H2C} flex-shrink-0`} style={_H2S}>{renderWhyIcon(card.icon, _H2I)}</div>}
-                  {card.title && <h2 className={`text-xl tracking-wide ${(card as any).titleBold === false ? 'font-normal' : (card as any).titleBold === true ? 'font-bold' : ''} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined }}>{card.title}</h2>}
+                  {card.title && <h2 className={`text-xl tracking-wide ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}), ...(card.titleSize ? { fontSize: _sM[card.titleSize] ?? undefined } : {}) }}>{card.title}</h2>}
                 </div>
               )}
               <div className={`bg-card border border-border rounded-2xl p-5${card.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
@@ -3526,7 +3526,7 @@ export default function DealerPage() {
                   const imgH = card.size === 'vertical-lg' ? 320 : 200;
                   return (
                     <div key={gi}>
-                      {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${(card as any).titleBold === false ? 'font-normal' : (card as any).titleBold === true ? 'font-bold' : ''} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined }}>{card.title}</h2>}
+                      {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || _gh2Font || undefined, fontStyle: (card as any).titleItalic ? 'italic' : (_gh2Italic ? 'italic' : undefined), fontSize: card.titleSize ? (_gh2SzM[card.titleSize] ?? undefined) : (_gh2Size ? (_gh2SzM[_gh2Size] ?? undefined) : undefined), fontWeight: (card as any).titleBold === false ? 400 : (card as any).titleBold === true ? 700 : (_gh2Bold === false ? 400 : 700), color: _gh2Color || undefined }}>{card.title}</h2>}
                       <div className={`bg-card border border-border rounded-2xl overflow-hidden${card.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
                         {card.image && <div className="relative w-full" style={{ height: imgH }}><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
                         <div className="flex flex-col justify-center p-6">
@@ -3541,7 +3541,7 @@ export default function DealerPage() {
                 if (card.size === 'banner-md') {
                   return (
                     <div key={gi}>
-                      {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${(card as any).titleBold === false ? 'font-normal' : (card as any).titleBold === true ? 'font-bold' : ''} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined }}>{card.title}</h2>}
+                      {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || _gh2Font || undefined, fontStyle: (card as any).titleItalic ? 'italic' : (_gh2Italic ? 'italic' : undefined), fontSize: card.titleSize ? (_gh2SzM[card.titleSize] ?? undefined) : (_gh2Size ? (_gh2SzM[_gh2Size] ?? undefined) : undefined), fontWeight: (card as any).titleBold === false ? 400 : (card as any).titleBold === true ? 700 : (_gh2Bold === false ? 400 : 700), color: _gh2Color || undefined }}>{card.title}</h2>}
                       <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '280px', ..._cardRadStyle }}>
                         {card.image && (<div className="w-2/5 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>)}
                         <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-3/5' : 'w-full'}`}>
@@ -3556,7 +3556,7 @@ export default function DealerPage() {
                 if (card.size === 'banner') {
                   return (
                     <div key={gi}>
-                      {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${(card as any).titleBold === false ? 'font-normal' : (card as any).titleBold === true ? 'font-bold' : ''} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined }}>{card.title}</h2>}
+                      {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || _gh2Font || undefined, fontStyle: (card as any).titleItalic ? 'italic' : (_gh2Italic ? 'italic' : undefined), fontSize: card.titleSize ? (_gh2SzM[card.titleSize] ?? undefined) : (_gh2Size ? (_gh2SzM[_gh2Size] ?? undefined) : undefined), fontWeight: (card as any).titleBold === false ? 400 : (card as any).titleBold === true ? 700 : (_gh2Bold === false ? 400 : 700), color: _gh2Color || undefined }}>{card.title}</h2>}
                       <div className={`bg-card border border-border overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '520px', ..._cardRadStyle }}>
                         {card.image && (<div className="w-1/2 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>)}
                         <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
@@ -3571,7 +3571,7 @@ export default function DealerPage() {
                 // lg
                 return (
                   <div key={gi}>
-                    {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${(card as any).titleBold === false ? 'font-normal' : (card as any).titleBold === true ? 'font-bold' : ''} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined }}>{card.title}</h2>}
+                    {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || _gh2Font || undefined, fontStyle: (card as any).titleItalic ? 'italic' : (_gh2Italic ? 'italic' : undefined), fontSize: card.titleSize ? (_gh2SzM[card.titleSize] ?? undefined) : (_gh2Size ? (_gh2SzM[_gh2Size] ?? undefined) : undefined), fontWeight: (card as any).titleBold === false ? 400 : (card as any).titleBold === true ? 700 : (_gh2Bold === false ? 400 : 700), color: _gh2Color || undefined }}>{card.title}</h2>}
                     <div className={`bg-card border border-border p-5 flex items-start gap-4${card.shadow ? ' shadow-md' : ''}`}>
                       <div className={`rounded-xl ${icoH2Cls}`} style={icoH2BoxStyle}>{renderWhyIcon(card.icon, icoH2IcnCls)}</div>
                       <div>
@@ -4880,7 +4880,7 @@ export default function DealerPage() {
         const _whyus = (
           <div key="whyus" className="w-full bg-white dark:bg-card border-t border-border/40 py-12">
             <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
-              <h2 className={`mb-6 ${h2AlignCls} tracking-wide`} style={(() => {
+              <h2 className={`text-xl mb-6 ${h2AlignCls} tracking-wide`} style={(() => {
                 const _wm: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
                 return { fontFamily: (disp as any).whySectionFont || (disp as any).globalFontFamily || undefined, fontSize: (disp as any).whySectionSize ? (_wm[(disp as any).whySectionSize] ?? undefined) : ((disp as any).h2Size ? (_wm[(disp as any).h2Size] ?? undefined) : undefined), fontWeight: (disp as any).whySectionBold != null ? ((disp as any).whySectionBold ? 700 : 400) : ((disp as any).h2Bold === false ? 400 : 700), fontStyle: ((disp as any).whySectionItalic ?? (disp as any).h2Italic) ? 'italic' : undefined, textTransform: ((disp as any).whySectionCaps != null ? (disp as any).whySectionCaps : (disp as any).h2Caps !== false) ? 'uppercase' : undefined, color: ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined };
               })()}>
@@ -5043,7 +5043,7 @@ export default function DealerPage() {
                     <div className="max-w-[860px] mx-auto px-4 sm:px-6">
                       {sectionTitle && (
                         <div className="mb-7 text-center">
-                          <h2 className="text-2xl font-bold tracking-tight" style={_hStyle}>{sectionTitle}</h2>
+                          <h2 className="text-xl tracking-tight" style={_hStyle}>{sectionTitle}</h2>
                           {sectionSubtitle && <p className="mt-2 text-base text-foreground/60">{sectionSubtitle}</p>}
                         </div>
                       )}
