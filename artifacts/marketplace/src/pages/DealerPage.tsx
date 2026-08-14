@@ -1621,8 +1621,12 @@ export default function DealerPage() {
   // Button theme for listing cards — from the global "Thème des boutons" panel in Espace Pro
   // Keys: buttonShape, buttonTextColor, buttonSize, buttonHover (all live inside displayOptions JSON)
   const _btnShape: string = (disp as any).buttonShape ?? 'rounded';
-  const brandCtaRadius: string = _btnShape === 'pill' ? '9999px' : _btnShape === 'square' ? '0px' : '0.625rem';
-  const brandCtaKind: 'solid' | 'ghost' = _btnShape === 'text-arrow' ? 'ghost' : 'solid';
+  const brandCtaRadius: string =
+    _btnShape === 'pill' || _btnShape === 'arrow-modern' ? '9999px' :
+    _btnShape === 'square' ? '0px' : '0.625rem';
+  const brandCtaKind: 'solid' | 'ghost' | 'modern' =
+    _btnShape === 'text-arrow' ? 'ghost' :
+    _btnShape === 'arrow-modern' ? 'modern' : 'solid';
   const brandCtaTextColor: string = (disp as any).buttonTextColor ?? '#ffffff';
   const brandCtaHover: string = (disp as any).buttonHover ?? 'lighten';
   // Nav background colour (for sticky secondary nav) — derived from banner settings

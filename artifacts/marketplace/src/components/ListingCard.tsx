@@ -74,8 +74,8 @@ interface ListingCardProps {
   accentRadius?: string | null;
   /** Text color for the filled (unauthenticated) CTA button — defaults to #fff */
   accentTextColor?: string | null;
-  /** Button kind from the global theme: 'solid' (filled) or 'ghost' (outline/text style) */
-  accentKind?: 'solid' | 'ghost' | null;
+  /** Button kind from the global theme: 'solid' (filled), 'ghost' (text+arrow), 'modern' (outlined pill with ↗) */
+  accentKind?: 'solid' | 'ghost' | 'modern' | null;
   /** Hover effect name from the global theme: 'lighten' | 'lift' | 'grow' */
   accentHover?: string | null;
   /** When set the card was rendered inside a dealer storefront; clicking navigates with ?from=dealer so the detail page can offer a back link */
@@ -90,6 +90,36 @@ function accentHoverCls(hover?: string | null) {
   if (hover === 'lift') return 'hover:-translate-y-0.5 hover:shadow-lg transition-all duration-200';
   if (hover === 'grow') return 'hover:scale-105 transition-transform duration-200';
   return ''; // 'lighten' is the default; Button already has opacity hover via Tailwind
+}
+
+// Shared ghost CTA style — plain text with → arrow, no fill/border
+function GhostCtaButton({ label, accentColor, accentHover, onClick }: { label: React.ReactNode; accentColor?: string | null; accentHover?: string | null; onClick: (e: React.MouseEvent) => void }) {
+  return (
+    <button
+      type="button"
+      className={`mt-3 w-full flex items-center justify-center gap-2 min-h-[44px] text-sm font-semibold bg-transparent border-none ${accentHoverCls(accentHover)}`}
+      style={accentColor ? { color: accentColor } : undefined}
+      onClick={onClick}
+    >
+      {label} <span className="leading-none">→</span>
+    </button>
+  );
+}
+
+// Modern CTA style — outlined pill with ↗ circle icon, no fill
+function ModernCtaButton({ label, accentColor, accentHover, onClick, disabled }: { label: React.ReactNode; accentColor?: string | null; accentHover?: string | null; onClick: (e: React.MouseEvent) => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      className={`mt-3 w-full flex items-center justify-center gap-2 min-h-[44px] text-sm font-semibold border-2 bg-transparent ${accentHoverCls(accentHover)} disabled:opacity-50`}
+      style={accentColor ? { color: accentColor, borderColor: accentColor, borderRadius: '9999px' } : { borderRadius: '9999px' }}
+      onClick={onClick}
+    >
+      {label}
+      <span className="w-4 h-4 rounded-full border border-current flex items-center justify-center text-[10px] flex-shrink-0">↗</span>
+    </button>
+  );
 }
 
 export default function ListingCard({ listing, hideSave = false, accentColor, accentRadius, accentTextColor, accentKind, accentHover, fromDealerId, fromDealerSlug, onQuickView }: ListingCardProps) {
@@ -406,31 +436,49 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
 
         {!isOwner && (
           isAuthenticated ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className={`mt-3 w-full gap-2 min-h-[44px] ${accentHoverCls(accentHover)}`}
-              style={accentColor ? { borderColor: accentColor, color: accentColor, ...(accentRadius ? { borderRadius: accentRadius } : {}) } : undefined}
-              onClick={handleContact}
-              disabled={contacting}
-            >
-              {contacting
-                ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                : <MessageCircle className="w-3.5 h-3.5" />
-              }
-              {(listing as any).dealerId ? 'Nous écrire' : 'Contacter le vendeur'}
-            </Button>
+            // Authenticated — always show as the brand's solid/outline style
+            accentKind === 'ghost' ? (
+              <GhostCtaButton
+                label={<><MessageCircle className="w-3.5 h-3.5" />{(listing as any).dealerId ? ' Nous écrire' : ' Contacter le vendeur'}</>}
+                accentColor={accentColor}
+                accentHover={accentHover}
+                onClick={e => { e.stopPropagation(); handleContact(e); }}
+              />
+            ) : accentKind === 'modern' ? (
+              <ModernCtaButton
+                label={<><MessageCircle className="w-3.5 h-3.5" />{(listing as any).dealerId ? ' Nous écrire' : ' Contacter'}</>}
+                accentColor={accentColor}
+                accentHover={accentHover}
+                disabled={contacting}
+                onClick={e => { e.stopPropagation(); handleContact(e); }}
+              />
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                className={`mt-3 w-full gap-2 min-h-[44px] ${accentHoverCls(accentHover)}`}
+                style={accentColor ? { borderColor: accentColor, color: accentColor, ...(accentRadius ? { borderRadius: accentRadius } : {}) } : undefined}
+                onClick={handleContact}
+                disabled={contacting}
+              >
+                {contacting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MessageCircle className="w-3.5 h-3.5" />}
+                {(listing as any).dealerId ? 'Nous écrire' : 'Contacter le vendeur'}
+              </Button>
+            )
           ) : accentKind === 'ghost' ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className={`mt-3 w-full gap-2 min-h-[44px] ${accentHoverCls(accentHover)}`}
-              style={accentColor ? { borderColor: accentColor, color: accentColor, ...(accentRadius ? { borderRadius: accentRadius } : {}) } : undefined}
+            <GhostCtaButton
+              label={<><Lock className="w-3.5 h-3.5" /> Créer un compte pour contacter</>}
+              accentColor={accentColor}
+              accentHover={accentHover}
               onClick={e => { e.stopPropagation(); setLocation('/login'); }}
-            >
-              <Lock className="w-3.5 h-3.5" />
-              Créer un compte pour contacter
-            </Button>
+            />
+          ) : accentKind === 'modern' ? (
+            <ModernCtaButton
+              label={<><Lock className="w-3.5 h-3.5" /> Créer un compte</>}
+              accentColor={accentColor}
+              accentHover={accentHover}
+              onClick={e => { e.stopPropagation(); setLocation('/login'); }}
+            />
           ) : (
             <Button
               variant="default"
