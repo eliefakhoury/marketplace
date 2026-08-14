@@ -2105,15 +2105,17 @@ export default function DealerPage() {
     </div>
   );
   const _renderContenus = (sectionKey: string) => {
-    // blogPosts / guidePosts come from the top-level API useQuery hooks
+    // Use API data when loaded; fall back to disp (synchronous) while fetch is in-flight
+    const _bp: any[] = blogPosts.length  > 0 ? blogPosts  : (Array.isArray((disp as any).blogPosts)  ? (disp as any).blogPosts  : []);
+    const _gp: any[] = guidePosts.length > 0 ? guidePosts : (Array.isArray((disp as any).guidePosts) ? (disp as any).guidePosts : []);
     const allContenus = [
-      ...blogPosts.map((p: any)  => ({ ...p, _kind: 'blog'  as const })),
-      ...guidePosts.map((p: any) => ({ ...p, _kind: 'guide' as const })),
+      ..._bp.map((p: any) => ({ ...p, _kind: 'blog'  as const })),
+      ..._gp.map((p: any) => ({ ...p, _kind: 'guide' as const })),
     ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     const pageContenus = allContenus.slice(0, 3);
     if (allContenus.length === 0) return null;
-    const _hasBlog  = blogPosts.length  > 0;
-    const _hasGuide = guidePosts.length > 0;
+    const _hasBlog  = _bp.length > 0;
+    const _hasGuide = _gp.length > 0;
     const _blogLbl  = (disp as any).blogTitle  || 'Actualités';
     const _guideLbl = (disp as any).guideTitle || 'Guides';
     const _sectionLabel = _hasBlog && _hasGuide ? `${_blogLbl} & ${_guideLbl}`
@@ -5150,9 +5152,11 @@ export default function DealerPage() {
 
       {/* ── Blog & Guide combined preview card ── */}
       {tab !== 'annonces' && tabBottomSecs.includes('contenus') && (() => {
-        // blogPosts / guidePosts come from the top-level API useQuery hooks
-        const recentBlogs  = [...blogPosts ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 1);
-        const recentGuides = [...guidePosts].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 1);
+        // Use API data when loaded; fall back to disp while fetch is in-flight
+        const _fbp: any[] = blogPosts.length  > 0 ? blogPosts  : (Array.isArray((disp as any).blogPosts)  ? (disp as any).blogPosts  : []);
+        const _fgp: any[] = guidePosts.length > 0 ? guidePosts : (Array.isArray((disp as any).guidePosts) ? (disp as any).guidePosts : []);
+        const recentBlogs  = [..._fbp].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 1);
+        const recentGuides = [..._fgp].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 1);
         // All posts across both types, sorted by date
         const allContenus = [
           ...blogPosts.map((p: any)  => ({ ...p, _kind: 'blog'  as const })),
