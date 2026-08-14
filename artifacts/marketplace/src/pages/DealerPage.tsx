@@ -1065,286 +1065,6 @@ function FloatingChatWidget({ dealer, listings, brandColor }: FloatingChatWidget
     ? `Répond en ${avgResp}`
     : 'Répond habituellement rapidement';
 
-  // ── Section render helpers for order-based rendering on annonces tab ──
-  const _renderHoraires = () => (
-    <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
-      <h2 className={`text-lg font-bold mb-6 ${h2AlignCls} uppercase tracking-wide`}>
-        Horaires &amp; Contact
-      </h2>
-      <div className="rounded-3xl overflow-hidden shadow-lg border border-border bg-white grid grid-cols-1 lg:grid-cols-2 min-h-[560px]">
-        {/* Left — map */}
-        <div className="relative min-h-[320px] lg:min-h-0 bg-muted">
-          {(() => {
-            const loc = locations[locationIndex] ?? locations[0];
-            const locAddr = [loc.address, loc.city].filter(Boolean).join(', ');
-            if (loc.lat && loc.lng && !isNaN(Number(loc.lat)) && !isNaN(Number(loc.lng)))
-              return <DealerMap lat={Number(loc.lat)} lng={Number(loc.lng)} />;
-            if (locationIndex === 0 && disp.mapLat != null && disp.mapLng != null)
-              return <DealerMap lat={Number(disp.mapLat)} lng={Number(disp.mapLng)} />;
-            if (locAddr) return <DealerMapGeocoded address={locAddr} />;
-            return (
-              <div className="absolute inset-0 flex items-center justify-center bg-muted/60">
-                <div className="text-center text-muted-foreground">
-                  <MapPin className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">Adresse non renseignée</p>
-                </div>
-              </div>
-            );
-          })()}
-        </div>
-        {/* Right — details */}
-        <div className="flex flex-col items-center justify-center gap-6 p-8 lg:p-10 text-center">
-          <div className="space-y-4 w-full">
-            {disp.showPhone && (d.phone || (locations[locationIndex]?.phone)) && (() => {
-              const displayPhone = (locations[locationIndex]?.phone) || d.phone;
-              return (
-                <a href={`tel:${displayPhone}`} className="flex flex-col items-center gap-1 group">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${icoH2Cls}`} style={_icoColorSt}>
-                    <Phone className="w-4 h-4" />
-                  </div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Téléphone</p>
-                  <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{displayPhone}</p>
-                </a>
-              );
-            })()}
-            {disp.showEmail && d.email && (
-              <a href={`mailto:${d.email}`} className="flex flex-col items-center gap-1 group">
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${icoH2Cls}`} style={_icoColorSt}>
-                  <Mail className="w-4 h-4" />
-                </div>
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Email</p>
-                <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{d.email}</p>
-              </a>
-            )}
-            {disp.showAddress && (d.address || d.city || branches.length > 0) && (() => {
-              const loc = locations[locationIndex] ?? locations[0];
-              const total = locations.length;
-              const prev = () => setLocationIndex(i => (i - 1 + total) % total);
-              const next = () => setLocationIndex(i => (i + 1) % total);
-              return (
-                <div className="flex flex-col items-center gap-1 w-full">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${icoH2Cls}`} style={_icoColorSt}>
-                    <MapPin className="w-4 h-4" />
-                  </div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                    {total > 1 ? (locationIndex === 0 ? 'Siège principal' : 'Succursale') : 'Adresse'}
-                  </p>
-                  <div className="flex items-center justify-center gap-2 w-full">
-                    {total > 1 && (
-                      <button type="button" onClick={prev} aria-label="Localisation précédente"
-                        className="w-7 h-7 flex items-center justify-center rounded-full border bg-white hover:opacity-80 transition-opacity flex-shrink-0"
-                        style={brandPrimary ? { borderColor: brandPrimary, color: brandPrimary } : undefined}>
-                        <ChevronLeft className={`w-4 h-4 ${brandPrimary ? '' : 'text-muted-foreground'}`} />
-                      </button>
-                    )}
-                    <div className="flex-1 text-center min-w-0">
-                      {total > 1 && <p className="text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-wide truncate">{loc.name}</p>}
-                      {loc.address && <p className="text-sm font-semibold text-foreground leading-snug">{loc.address}</p>}
-                      {loc.city && <p className="text-sm text-muted-foreground">{loc.city}</p>}
-                    </div>
-                    {total > 1 && (
-                      <button type="button" onClick={next} aria-label="Localisation suivante"
-                        className="w-7 h-7 flex items-center justify-center rounded-full border bg-white hover:opacity-80 transition-opacity flex-shrink-0"
-                        style={brandPrimary ? { borderColor: brandPrimary, color: brandPrimary } : undefined}>
-                        <ChevronRight className={`w-4 h-4 ${brandPrimary ? '' : 'text-muted-foreground'}`} />
-                      </button>
-                    )}
-                  </div>
-                  {total > 1 && (
-                    <div className="flex items-center gap-1 mt-1">
-                      {locations.map((_, i) => (
-                        <button key={i} type="button" onClick={() => setLocationIndex(i)} aria-label={`Localisation ${i + 1}`}
-                          className={`rounded-full transition-all ${i === locationIndex ? 'w-4 h-1.5 bg-primary' : 'w-1.5 h-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/50'}`} />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-          </div>
-          {disp.showOpeningHours && (() => {
-            const loc = locations[locationIndex] ?? locations[0];
-            const rawHours = loc.openingHours || '';
-            if (!rawHours) return null;
-            let rows: { day: string; open: boolean; from: string; to: string }[] = [];
-            try { rows = JSON.parse(rawHours); } catch {}
-            if (!rows.length) return null;
-            const now = new Date();
-            const FR_DAYS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
-            const todayAbbr = FR_DAYS[now.getDay()];
-            const todayRow = rows.find(r => r.day === todayAbbr);
-            let isOpenNow = false;
-            if (todayRow?.open && todayRow.from && todayRow.to) {
-              const [fh, fm] = todayRow.from.split(':').map(Number);
-              const [th, tm] = todayRow.to.split(':').map(Number);
-              const cur = now.getHours() * 60 + now.getMinutes();
-              isOpenNow = cur >= fh * 60 + (fm || 0) && cur < th * 60 + (tm || 0);
-            }
-            return (
-              <div className="w-full">
-                <div className="flex items-center justify-center gap-2 mb-3">
-                  <Clock className="w-4 h-4 text-muted-foreground" />
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">Horaires d'ouverture</p>
-                  {todayRow && (
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${isOpenNow ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'}`}>
-                      {isOpenNow ? 'Ouvert maintenant' : 'Fermé'}
-                    </span>
-                  )}
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-1.5 gap-x-6">
-                  {rows.map(r => (
-                    <div key={r.day} className={`flex items-center justify-between gap-3 text-sm ${r.day === todayAbbr ? 'font-semibold' : ''}`}>
-                      <span className="font-semibold text-foreground w-8 shrink-0">{r.day}</span>
-                      {r.open
-                        ? <span className="text-muted-foreground tabular-nums">{r.from} – {r.to}</span>
-                        : <span className="text-muted-foreground/60 italic text-xs">Fermé</span>
-                      }
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })()}
-          {(() => {
-            const loc2 = locations[locationIndex] ?? locations[0];
-            const mapsQuery = loc2.lat && loc2.lng && !isNaN(Number(loc2.lat)) && !isNaN(Number(loc2.lng))
-              ? `${loc2.lat},${loc2.lng}`
-              : encodeURIComponent([loc2.address, loc2.city].filter(Boolean).join(', '));
-            if (!mapsQuery) return null;
-            return (
-              <a href={`https://www.google.com/maps/dir/?api=1&destination=${mapsQuery}`}
-                target="_blank" rel="noopener noreferrer"
-                className="flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-medium border border-border bg-background hover:bg-muted transition-colors">
-                <MapPin className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
-                Itinéraire
-                <ExternalLink className="w-3.5 h-3.5 text-muted-foreground" />
-              </a>
-            );
-          })()}
-          <button data-dealer-cta onClick={() => user ? setShowBooking(true) : setLocation('/login')}
-            className="mt-2 flex items-center gap-2 px-6 py-3 rounded-2xl font-semibold text-sm text-white shadow transition-opacity hover:opacity-90 focus:outline-none"
-            style={{ backgroundColor: brandCta ?? 'var(--accent)' }}>
-            <CalendarDays className="w-4 h-4 flex-shrink-0" />
-            Prendre un rendez-vous
-            <ChevronRight className="w-4 h-4 flex-shrink-0" />
-          </button>
-          <button type="button"
-            onClick={() => { setCallbackDone(false); setCallbackForm({ name: '', phone: '', email: '', vehicleInterest: '', preferredTime: '', message: '' }); setShowCallbackForm(true); }}
-            className="flex items-center gap-2 px-6 py-3 rounded-2xl font-semibold text-sm border border-border bg-background hover:bg-muted transition-colors focus:outline-none">
-            <PhoneCall className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
-            Être rappelé
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-  const _renderAvis = () => (
-    <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
-      <h2 className={`text-lg mb-2 ${h2AlignCls} tracking-wide`}>Avis clients</h2>
-      {avgRating != null && (
-        <div className="flex items-center justify-center gap-2 mb-6">
-          <div className="flex items-center gap-0.5">
-            {[1,2,3,4,5].map(i => (
-              <Star key={i} className={`w-5 h-5 ${i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
-            ))}
-          </div>
-          <span className="text-sm font-semibold">{avgRating.toFixed(1)}</span>
-          <span className="text-sm text-muted-foreground">({reviewCount} avis)</span>
-        </div>
-      )}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {(reviewsData as any).items.slice(0, 6).map((r: any) => (
-          <div key={r.id} className="bg-card border border-border rounded-2xl px-5 py-4" style={_cardRadStyle}>
-            <div className="flex items-center gap-3 mb-2">
-              <div className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold flex-shrink-0">
-                {(r.userName ?? 'U').charAt(0).toUpperCase()}
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-medium truncate">{r.userName ?? 'Utilisateur'}</p>
-                <div className="flex items-center gap-0.5">
-                  {[1,2,3,4,5].map(i => (
-                    <Star key={i} className={`w-3 h-3 ${i <= r.rating ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
-                  ))}
-                </div>
-              </div>
-              <span className="ml-auto text-xs text-muted-foreground flex-shrink-0">
-                {new Date(r.createdAt).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' })}
-              </span>
-            </div>
-            {r.comment && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">{r.comment}</p>}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-  const _renderContenus = (sectionKey: string) => {
-    const blogPosts: any[]  = (() => { try { const r = disp.blogPosts;  return Array.isArray(r) ? r : []; } catch { return []; } })();
-    const guidePosts: any[] = (() => { try { const r = disp.guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
-    const allContenus = [
-      ...blogPosts.map((p: any)  => ({ ...p, _kind: 'blog'  as const })),
-      ...guidePosts.map((p: any) => ({ ...p, _kind: 'guide' as const })),
-    ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    const pageContenus = allContenus.slice(0, 3);
-    if (allContenus.length === 0) return null;
-    const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
-    const _tsMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
-    const _txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
-    const labelStyle: React.CSSProperties = { fontSize: _tsMap[(disp.h3Size || disp.globalTitleSize) as string] ?? undefined, color: ((disp.h3Color || disp.globalTitleColor) as string | undefined) ?? undefined };
-    const titleStyle: React.CSSProperties = { fontSize: _txMap[disp.globalTextSize as string] ?? undefined };
-    const introStyle: React.CSSProperties = { fontSize: _txMap[disp.globalTextSize as string] ? `calc(${_txMap[disp.globalTextSize as string]} - 0.0625rem)` : undefined, color: (disp.globalTextColor as string | undefined) ?? undefined };
-    return (
-      <div key={sectionKey} className={_bottomSectionProps('contenus').cls.replace('py-12', 'py-10')} style={_bottomSectionProps('contenus').style}>
-        <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
-          <div className="flex items-center mb-5">
-            <div className="flex items-center gap-2">
-              <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
-                <FileText className="w-3.5 h-3.5" />
-              </div>
-              <span className="font-bold uppercase tracking-widest text-sm" style={labelStyle}>Actualités &amp; Guides</span>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-            {pageContenus.map((post: any) => {
-              const isBlog = post._kind === 'blog';
-              const Icon   = isBlog ? FileText : BookOpen;
-              return (
-                <button key={post.id} type="button"
-                  onClick={() => { setTab(post._kind); setSelectedPostId(post.id); }}
-                  className="group flex flex-col bg-card border border-border rounded-3xl overflow-hidden shadow-sm hover:shadow-md hover:border-accent/30 transition-all text-left focus:outline-none w-full min-h-[520px]">
-                  {post.coverImage ? (
-                    <div className="overflow-hidden flex-shrink-0">
-                      <img src={post.coverImage} alt="" className="w-full h-56 object-cover group-hover:scale-[1.02] transition-transform duration-300" />
-                    </div>
-                  ) : (
-                    <div className="w-full h-56 bg-muted flex items-center justify-center flex-shrink-0">
-                      <Icon className="w-10 h-10 text-muted-foreground/20" />
-                    </div>
-                  )}
-                  <div className="flex flex-col flex-1 px-5 pt-4 pb-5 gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${icoH2Cls}`} style={_icoColorSt}>
-                        <Icon className="w-2.5 h-2.5" />
-                        {isBlog ? 'Actualité' : 'Guide'}
-                      </span>
-                      <span className="text-[10px] text-muted-foreground">{fmt(post.createdAt)}</span>
-                    </div>
-                    <p className="font-bold text-lg text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug" style={titleStyle}>{post.title}</p>
-                    {post.intro && <p className="text-muted-foreground text-sm line-clamp-2 leading-relaxed" style={introStyle}>{post.intro}</p>}
-                    <div className="mt-auto pt-3">
-                      <span className="inline-flex items-center gap-1 text-sm font-semibold" style={{ color: brandPrimary || undefined }}>
-                        Lire <ChevronRight className="w-3.5 h-3.5" />
-                      </span>
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    );
-  };
-
   return (
     <>
       {/* Popover */}
@@ -2113,6 +1833,287 @@ export default function DealerPage() {
       acceptedAnswer: { '@type': 'Answer', text: answer },
     })),
   } : null;
+
+  // ── Section render helpers for order-based rendering on annonces tab ──
+  const _renderHoraires = () => (
+    <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
+      <h2 className={`text-lg font-bold mb-6 ${h2AlignCls} uppercase tracking-wide`}>
+        Horaires &amp; Contact
+      </h2>
+      <div className="rounded-3xl overflow-hidden shadow-lg border border-border bg-white grid grid-cols-1 lg:grid-cols-2 min-h-[560px]">
+        {/* Left — map */}
+        <div className="relative min-h-[320px] lg:min-h-0 bg-muted">
+          {(() => {
+            const loc = locations[locationIndex] ?? locations[0];
+            const locAddr = [loc.address, loc.city].filter(Boolean).join(', ');
+            if (loc.lat && loc.lng && !isNaN(Number(loc.lat)) && !isNaN(Number(loc.lng)))
+              return <DealerMap lat={Number(loc.lat)} lng={Number(loc.lng)} />;
+            if (locationIndex === 0 && disp.mapLat != null && disp.mapLng != null)
+              return <DealerMap lat={Number(disp.mapLat)} lng={Number(disp.mapLng)} />;
+            if (locAddr) return <DealerMapGeocoded address={locAddr} />;
+            return (
+              <div className="absolute inset-0 flex items-center justify-center bg-muted/60">
+                <div className="text-center text-muted-foreground">
+                  <MapPin className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                  <p className="text-sm">Adresse non renseignée</p>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+        {/* Right — details */}
+        <div className="flex flex-col items-center justify-center gap-6 p-8 lg:p-10 text-center">
+          <div className="space-y-4 w-full">
+            {disp.showPhone && (d.phone || (locations[locationIndex]?.phone)) && (() => {
+              const displayPhone = (locations[locationIndex]?.phone) || d.phone;
+              return (
+                <a href={`tel:${displayPhone}`} className="flex flex-col items-center gap-1 group">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${icoH2Cls}`} style={_icoColorSt}>
+                    <Phone className="w-4 h-4" />
+                  </div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Téléphone</p>
+                  <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{displayPhone}</p>
+                </a>
+              );
+            })()}
+            {disp.showEmail && d.email && (
+              <a href={`mailto:${d.email}`} className="flex flex-col items-center gap-1 group">
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${icoH2Cls}`} style={_icoColorSt}>
+                  <Mail className="w-4 h-4" />
+                </div>
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Email</p>
+                <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{d.email}</p>
+              </a>
+            )}
+            {disp.showAddress && (d.address || d.city || branches.length > 0) && (() => {
+              const loc = locations[locationIndex] ?? locations[0];
+              const total = locations.length;
+              const prev = () => setLocationIndex(i => (i - 1 + total) % total);
+              const next = () => setLocationIndex(i => (i + 1) % total);
+              return (
+                <div className="flex flex-col items-center gap-1 w-full">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${icoH2Cls}`} style={_icoColorSt}>
+                    <MapPin className="w-4 h-4" />
+                  </div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                    {total > 1 ? (locationIndex === 0 ? 'Siège principal' : 'Succursale') : 'Adresse'}
+                  </p>
+                  <div className="flex items-center justify-center gap-2 w-full">
+                    {total > 1 && (
+                      <button type="button" onClick={prev} aria-label="Localisation précédente"
+                        className="w-7 h-7 flex items-center justify-center rounded-full border bg-white hover:opacity-80 transition-opacity flex-shrink-0"
+                        style={brandPrimary ? { borderColor: brandPrimary, color: brandPrimary } : undefined}>
+                        <ChevronLeft className={`w-4 h-4 ${brandPrimary ? '' : 'text-muted-foreground'}`} />
+                      </button>
+                    )}
+                    <div className="flex-1 text-center min-w-0">
+                      {total > 1 && <p className="text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-wide truncate">{loc.name}</p>}
+                      {loc.address && <p className="text-sm font-semibold text-foreground leading-snug">{loc.address}</p>}
+                      {loc.city && <p className="text-sm text-muted-foreground">{loc.city}</p>}
+                    </div>
+                    {total > 1 && (
+                      <button type="button" onClick={next} aria-label="Localisation suivante"
+                        className="w-7 h-7 flex items-center justify-center rounded-full border bg-white hover:opacity-80 transition-opacity flex-shrink-0"
+                        style={brandPrimary ? { borderColor: brandPrimary, color: brandPrimary } : undefined}>
+                        <ChevronRight className={`w-4 h-4 ${brandPrimary ? '' : 'text-muted-foreground'}`} />
+                      </button>
+                    )}
+                  </div>
+                  {total > 1 && (
+                    <div className="flex items-center gap-1 mt-1">
+                      {locations.map((_, i) => (
+                        <button key={i} type="button" onClick={() => setLocationIndex(i)} aria-label={`Localisation ${i + 1}`}
+                          className={`rounded-full transition-all ${i === locationIndex ? 'w-4 h-1.5 bg-primary' : 'w-1.5 h-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/50'}`} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
+          {disp.showOpeningHours && (() => {
+            const loc = locations[locationIndex] ?? locations[0];
+            const rawHours = loc.openingHours || '';
+            if (!rawHours) return null;
+            let rows: { day: string; open: boolean; from: string; to: string }[] = [];
+            try { rows = JSON.parse(rawHours); } catch {}
+            if (!rows.length) return null;
+            const now = new Date();
+            const FR_DAYS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+            const todayAbbr = FR_DAYS[now.getDay()];
+            const todayRow = rows.find(r => r.day === todayAbbr);
+            let isOpenNow = false;
+            if (todayRow?.open && todayRow.from && todayRow.to) {
+              const [fh, fm] = todayRow.from.split(':').map(Number);
+              const [th, tm] = todayRow.to.split(':').map(Number);
+              const cur = now.getHours() * 60 + now.getMinutes();
+              isOpenNow = cur >= fh * 60 + (fm || 0) && cur < th * 60 + (tm || 0);
+            }
+            return (
+              <div className="w-full">
+                <div className="flex items-center justify-center gap-2 mb-3">
+                  <Clock className="w-4 h-4 text-muted-foreground" />
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">Horaires d'ouverture</p>
+                  {todayRow && (
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${isOpenNow ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'}`}>
+                      {isOpenNow ? 'Ouvert maintenant' : 'Fermé'}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-1.5 gap-x-6">
+                  {rows.map(r => (
+                    <div key={r.day} className={`flex items-center justify-between gap-3 text-sm ${r.day === todayAbbr ? 'font-semibold' : ''}`}>
+                      <span className="font-semibold text-foreground w-8 shrink-0">{r.day}</span>
+                      {r.open
+                        ? <span className="text-muted-foreground tabular-nums">{r.from} – {r.to}</span>
+                        : <span className="text-muted-foreground/60 italic text-xs">Fermé</span>
+                      }
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+          {(() => {
+            const loc2 = locations[locationIndex] ?? locations[0];
+            const mapsQuery = loc2.lat && loc2.lng && !isNaN(Number(loc2.lat)) && !isNaN(Number(loc2.lng))
+              ? `${loc2.lat},${loc2.lng}`
+              : encodeURIComponent([loc2.address, loc2.city].filter(Boolean).join(', '));
+            if (!mapsQuery) return null;
+            return (
+              <a href={`https://www.google.com/maps/dir/?api=1&destination=${mapsQuery}`}
+                target="_blank" rel="noopener noreferrer"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-medium border border-border bg-background hover:bg-muted transition-colors">
+                <MapPin className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
+                Itinéraire
+                <ExternalLink className="w-3.5 h-3.5 text-muted-foreground" />
+              </a>
+            );
+          })()}
+          <button data-dealer-cta onClick={() => user ? setShowBooking(true) : setLocation('/login')}
+            className="mt-2 flex items-center gap-2 px-6 py-3 rounded-2xl font-semibold text-sm text-white shadow transition-opacity hover:opacity-90 focus:outline-none"
+            style={{ backgroundColor: brandCta ?? 'var(--accent)' }}>
+            <CalendarDays className="w-4 h-4 flex-shrink-0" />
+            Prendre un rendez-vous
+            <ChevronRight className="w-4 h-4 flex-shrink-0" />
+          </button>
+          <button type="button"
+            onClick={() => { setCallbackDone(false); setCallbackForm({ name: '', phone: '', email: '', vehicleInterest: '', preferredTime: '', message: '' }); setShowCallbackForm(true); }}
+            className="flex items-center gap-2 px-6 py-3 rounded-2xl font-semibold text-sm border border-border bg-background hover:bg-muted transition-colors focus:outline-none">
+            <PhoneCall className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
+            Être rappelé
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+  const _renderAvis = () => (
+    <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
+      <h2 className={`text-lg mb-2 ${h2AlignCls} tracking-wide`}>Avis clients</h2>
+      {avgRating != null && (
+        <div className="flex items-center justify-center gap-2 mb-6">
+          <div className="flex items-center gap-0.5">
+            {[1,2,3,4,5].map(i => (
+              <Star key={i} className={`w-5 h-5 ${i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
+            ))}
+          </div>
+          <span className="text-sm font-semibold">{avgRating.toFixed(1)}</span>
+          <span className="text-sm text-muted-foreground">({reviewCount} avis)</span>
+        </div>
+      )}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {(reviewsData as any).items.slice(0, 6).map((r: any) => (
+          <div key={r.id} className="bg-card border border-border rounded-2xl px-5 py-4" style={_cardRadStyle}>
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold flex-shrink-0">
+                {(r.userName ?? 'U').charAt(0).toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-medium truncate">{r.userName ?? 'Utilisateur'}</p>
+                <div className="flex items-center gap-0.5">
+                  {[1,2,3,4,5].map(i => (
+                    <Star key={i} className={`w-3 h-3 ${i <= r.rating ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
+                  ))}
+                </div>
+              </div>
+              <span className="ml-auto text-xs text-muted-foreground flex-shrink-0">
+                {new Date(r.createdAt).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' })}
+              </span>
+            </div>
+            {r.comment && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">{r.comment}</p>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+  const _renderContenus = (sectionKey: string) => {
+    const blogPosts: any[]  = (() => { try { const r = disp.blogPosts;  return Array.isArray(r) ? r : []; } catch { return []; } })();
+    const guidePosts: any[] = (() => { try { const r = disp.guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
+    const allContenus = [
+      ...blogPosts.map((p: any)  => ({ ...p, _kind: 'blog'  as const })),
+      ...guidePosts.map((p: any) => ({ ...p, _kind: 'guide' as const })),
+    ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const pageContenus = allContenus.slice(0, 3);
+    if (allContenus.length === 0) return null;
+    const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
+    const _tsMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
+    const _txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
+    const labelStyle: React.CSSProperties = { fontSize: _tsMap[(disp.h3Size || disp.globalTitleSize) as string] ?? undefined, color: ((disp.h3Color || disp.globalTitleColor) as string | undefined) ?? undefined };
+    const titleStyle: React.CSSProperties = { fontSize: _txMap[disp.globalTextSize as string] ?? undefined };
+    const introStyle: React.CSSProperties = { fontSize: _txMap[disp.globalTextSize as string] ? `calc(${_txMap[disp.globalTextSize as string]} - 0.0625rem)` : undefined, color: (disp.globalTextColor as string | undefined) ?? undefined };
+    return (
+      <div key={sectionKey} className={_bottomSectionProps('contenus').cls.replace('py-12', 'py-10')} style={_bottomSectionProps('contenus').style}>
+        <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
+          <div className="flex items-center mb-5">
+            <div className="flex items-center gap-2">
+              <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
+                <FileText className="w-3.5 h-3.5" />
+              </div>
+              <span className="font-bold uppercase tracking-widest text-sm" style={labelStyle}>Actualités &amp; Guides</span>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+            {pageContenus.map((post: any) => {
+              const isBlog = post._kind === 'blog';
+              const Icon   = isBlog ? FileText : BookOpen;
+              return (
+                <button key={post.id} type="button"
+                  onClick={() => { setTab(post._kind); setSelectedPostId(post.id); }}
+                  className="group flex flex-col bg-card border border-border rounded-3xl overflow-hidden shadow-sm hover:shadow-md hover:border-accent/30 transition-all text-left focus:outline-none w-full min-h-[520px]">
+                  {post.coverImage ? (
+                    <div className="overflow-hidden flex-shrink-0">
+                      <img src={post.coverImage} alt="" className="w-full h-56 object-cover group-hover:scale-[1.02] transition-transform duration-300" />
+                    </div>
+                  ) : (
+                    <div className="w-full h-56 bg-muted flex items-center justify-center flex-shrink-0">
+                      <Icon className="w-10 h-10 text-muted-foreground/20" />
+                    </div>
+                  )}
+                  <div className="flex flex-col flex-1 px-5 pt-4 pb-5 gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${icoH2Cls}`} style={_icoColorSt}>
+                        <Icon className="w-2.5 h-2.5" />
+                        {isBlog ? 'Actualité' : 'Guide'}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">{fmt(post.createdAt)}</span>
+                    </div>
+                    <p className="font-bold text-lg text-foreground group-hover:text-accent transition-colors line-clamp-2 leading-snug" style={titleStyle}>{post.title}</p>
+                    {post.intro && <p className="text-muted-foreground text-sm line-clamp-2 leading-relaxed" style={introStyle}>{post.intro}</p>}
+                    <div className="mt-auto pt-3">
+                      <span className="inline-flex items-center gap-1 text-sm font-semibold" style={{ color: brandPrimary || undefined }}>
+                        Lire <ChevronRight className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
 
   return (
     <>
