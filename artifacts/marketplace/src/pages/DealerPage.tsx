@@ -1618,10 +1618,13 @@ export default function DealerPage() {
   const brandSecondary: string | null = (d as any).secondaryColor || null;
   // Button colour for listing cards: global buttonColor (display options) → hero ctaColor → secondaryColor
   const brandCta: string | null = (disp as any).buttonColor || (d as any).ctaColor || brandSecondary;
-  // Button shape/text-color for listing cards — matches the CTA style set in Espace Pro
-  const brandCtaShape: string | null = (d as any).ctaShape ?? null;
-  const brandCtaRadius: string = brandCtaShape === 'pill' || brandCtaShape === 'arrow-modern' ? '999px' : brandCtaShape === 'square' ? '0px' : '8px';
-  const brandCtaTextColor: string = (disp as any).ctaTextColor ?? '#ffffff';
+  // Button theme for listing cards — from the global "Thème des boutons" panel in Espace Pro
+  // Keys: buttonShape, buttonTextColor, buttonSize, buttonHover (all live inside displayOptions JSON)
+  const _btnShape: string = (disp as any).buttonShape ?? 'rounded';
+  const brandCtaRadius: string = _btnShape === 'pill' ? '9999px' : _btnShape === 'square' ? '0px' : '0.625rem';
+  const brandCtaKind: 'solid' | 'ghost' = _btnShape === 'text-arrow' ? 'ghost' : 'solid';
+  const brandCtaTextColor: string = (disp as any).buttonTextColor ?? '#ffffff';
+  const brandCtaHover: string = (disp as any).buttonHover ?? 'lighten';
   // Nav background colour (for sticky secondary nav) — derived from banner settings
   const _navBgColor: string = (() => {
     const hex = (disp.bannerColor as string | undefined) ?? brandPrimary ?? '#0f172a';
@@ -2549,7 +2552,7 @@ export default function DealerPage() {
                   >
                     {loopedListings.map((listing, idx) => (
                       <div key={`${listing.id}-${idx}`} className="flex-shrink-0 pb-3" style={{ width: carouselCardWidth }}>
-                        <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} fromDealerId={dealerId} fromDealerSlug={d.slug} />
+                        <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} fromDealerId={dealerId} fromDealerSlug={d.slug} />
                       </div>
                     ))}
                   </div>
@@ -2630,7 +2633,7 @@ export default function DealerPage() {
                               <div className="flex gap-4 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' } as React.CSSProperties}>
                                 {featured.map(listing => (
                                   <div key={listing.id} className="flex-shrink-0 w-64">
-                                    <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} fromDealerId={dealerId} fromDealerSlug={d.slug} />
+                                    <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} fromDealerId={dealerId} fromDealerSlug={d.slug} />
                                   </div>
                                 ))}
                               </div>
@@ -2639,7 +2642,7 @@ export default function DealerPage() {
                           );
                         })()}
                         <div className={listingsGridClass}>
-                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} fromDealerId={dealerId} fromDealerSlug={d.slug} />)}
+                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} fromDealerId={dealerId} fromDealerSlug={d.slug} />)}
                         </div>
                         {totalPages > 1 && (
                           <div className="mt-6 flex items-center justify-center gap-3">
@@ -2938,7 +2941,7 @@ export default function DealerPage() {
                       ) : (
                       <div className={vehiculesGridClass}>
                         {pageItems.map((listing: any) => (
-                          <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} fromDealerId={dealerId} fromDealerSlug={d.slug} />
+                          <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} fromDealerId={dealerId} fromDealerSlug={d.slug} />
                         ))}
                       </div>
                       )}
