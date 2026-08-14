@@ -52,7 +52,7 @@ export function DealerBlogTab({
   _h2a, _h3a, setTab,
 }: DealerBlogTabProps) {
   const posts  = rawPosts as FtPost[];
-  const _szM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
+  const _szM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
   const _bts = disp.blogTitleStyle    ?? {};
   const _bss = disp.blogSubtitleStyle ?? {};
 

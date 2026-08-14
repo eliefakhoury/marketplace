@@ -3184,10 +3184,10 @@ function PageSeoEditor({ dealerId, tab, displayOptions, pageLabel, dealerName, d
 
 const TITLE_SIZES = [
   { value: 'sm',  label: 'XS',  css: '0.875rem' },
-  { value: 'base',label: 'S',   css: '1rem'     },
-  { value: 'lg',  label: 'M',   css: '1.125rem' },
-  { value: 'xl',  label: 'L',   css: '1.25rem'  },
-  { value: '2xl', label: 'XL',  css: '1.5rem'   },
+  { value: 'base',label: 'S',   css: '1.125rem' },
+  { value: 'lg',  label: 'M',   css: '1.5rem'   },
+  { value: 'xl',  label: 'L',   css: '2rem'     },
+  { value: '2xl', label: 'XL',  css: '2.75rem'  },
 ] as const;
 const TEXT_SIZES = [
   { value: 'xs',  label: 'XS', css: '0.75rem'  },

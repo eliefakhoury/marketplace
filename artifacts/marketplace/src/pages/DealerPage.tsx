@@ -129,7 +129,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
   const _sectionSpacing = sectionSpacing ?? 40;
   const _a2 = h2Align ?? 'center';
   const _a3 = h3Align ?? 'left';
-  const _sM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
+  const _sM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
   const _h2Cls      = _a2 === 'right' ? 'text-right'    : _a2 === 'left' ? 'text-left'    : 'text-center';
   const _h3Cls      = _a3 === 'center' ? 'text-center'  : _a3 === 'right' ? 'text-right'  : '';
   const _h2JustCls  = _a2 === 'right' ? 'justify-end'   : _a2 === 'left' ? 'justify-start' : 'justify-center';
@@ -1762,7 +1762,7 @@ export default function DealerPage() {
   const h3AlignCls  = _h3a === 'center' ? 'text-center' : _h3a === 'right' ? 'text-right'   : '';
   const h2JustifyCls = _h2a === 'right' ? 'justify-end' : _h2a === 'left' ? 'justify-start' : 'justify-center';
   // ── Global H2 style helpers — used by every section H2 that must respect the typography panel ──
-  const _gh2SzM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
+  const _gh2SzM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
   const _gh2Bold   = (disp as any).h2Bold;
   const _gh2Italic = (disp as any).h2Italic;
   const _gh2Caps   = (disp as any).h2Caps;
@@ -2136,7 +2136,7 @@ export default function DealerPage() {
     // Card titles live inside a <button>, whose descendants have their typography
     // reverted by the injected CSS (buttons keep their own styles). Global H2
     // settings must therefore be applied INLINE — inline styles beat the revert rule.
-    const _ctMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
+    const _ctMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
     const _cd = disp as any;
     const titleStyle: React.CSSProperties = {
       ...h2InlineStyle,                                   // fontFamily / color / fontSize / fontStyle when configured
@@ -2808,7 +2808,7 @@ export default function DealerPage() {
         disp.globalFontFamily || disp.globalTitleColor || disp.globalTextColor || disp.globalTitleSize || disp.globalTextSize ||
         disp.cardTitleColor || disp.cardTitleSize || disp.cardTitleBold != null || disp.cardTitleItalic != null || disp.cardTitleCaps != null ||
         disp.textBold || disp.textItalic) && (() => {
-        const tsMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
+        const tsMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
         const txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
         const h2c  = (disp.h2Color || disp.globalTitleColor) as string|undefined;
         const h2s  = (disp.h2Size  || disp.globalTitleSize)  as string|undefined;
@@ -3198,7 +3198,7 @@ export default function DealerPage() {
               <h2
                 className={`flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls}`}
                 style={(() => {
-                  const _m: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
+                  const _m: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
                   const _s  = (disp as any).contactTitleSize;
                   const _b  = (disp as any).contactTitleBold;
                   const _i  = (disp as any).contactTitleItalic;
@@ -3697,7 +3697,7 @@ export default function DealerPage() {
               <h2
                 className={`flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls}`}
                 style={(() => {
-                  const _m: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
+                  const _m: Record<string,string> = { sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem' };
                   const _s  = (disp as any).reviewsTitleSize;
                   const _b  = (disp as any).reviewsTitleBold;
                   const _i  = (disp as any).reviewsTitleItalic;
@@ -3912,7 +3912,7 @@ export default function DealerPage() {
               let tb: boolean | undefined, tc: boolean | undefined, isInfo = false;
               try { const c = JSON.parse(p.content || '{}'); tb = c.titleBold !== undefined ? !!c.titleBold : undefined; tc = c.titleCaps !== undefined ? !!c.titleCaps : undefined; isInfo = c.__infoPage === true; } catch {}
               if (isInfo) return null;
-              const _m: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
+              const _m: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
               const _pgH2Sz = ((disp as any).h2Size || (disp as any).globalTitleSize || '') as string;
               return (
                 <h2
@@ -3940,7 +3940,7 @@ export default function DealerPage() {
           <div key="whyus" className="w-full bg-white dark:bg-card border-t border-border/40 py-12">
             <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
               <h2 className={`text-xl mb-6 flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls} tracking-wide`} style={(() => {
-                const _wm: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
+                const _wm: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
                 return { fontFamily: (disp as any).whySectionFont || (disp as any).globalFontFamily || undefined, fontSize: (disp as any).whySectionSize ? (_wm[(disp as any).whySectionSize] ?? undefined) : (((disp as any).h2Size || (disp as any).globalTitleSize) ? (_wm[((disp as any).h2Size || (disp as any).globalTitleSize) as string] ?? undefined) : undefined), fontWeight: (disp as any).whySectionBold != null ? ((disp as any).whySectionBold ? 700 : 400) : ((disp as any).h2Bold === false ? 400 : 700), fontStyle: ((disp as any).whySectionItalic ?? (disp as any).h2Italic) ? 'italic' : undefined, textTransform: ((disp as any).whySectionCaps != null ? (disp as any).whySectionCaps : (disp as any).h2Caps !== false) ? 'uppercase' : undefined, color: ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined };
               })()}>
                 {(disp as any).whySectionIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon((disp as any).whySectionIcon as string, icoH2IcnCls)}</span> : null}Pourquoi nous choisir ?
@@ -4076,7 +4076,7 @@ export default function DealerPage() {
               const _bg = _sectionBg(colorIdx);
               if (grp.kind === 'faqs') {
                 const { sectionTitle, sectionSubtitle, sectionTitleIcon, sectionTitleStyle } = grp;
-                const _szMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+                const _szMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem' };
                 // Global H2 defaults — per-card overrides apply only when explicitly set (non-undefined)
                 const _gH2bold   = (disp as any).h2Bold !== false;          // h2Bold defaults true
                 const _gH2italic = !!(disp as any).h2Italic;
@@ -4453,7 +4453,7 @@ export default function DealerPage() {
         const _txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
         // Card titles live inside a <button>; injected CSS reverts button-descendant
         // typography, so global H2 settings must be applied inline (inline wins).
-        const _ctMap2: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
+        const _ctMap2: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
         const _cd2 = disp as any;
         const titleStyle: React.CSSProperties = {
           ...h2InlineStyle,
