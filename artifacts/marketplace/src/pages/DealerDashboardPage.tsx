@@ -10333,6 +10333,12 @@ export default function DealerDashboardPage() {
     return staffPermissions.includes(n.id);
   });
 
+  // Pre-computed nav groups for the sidebar
+  const sidebarSettingsNav    = visibleNav.filter(n => SETTINGS_SECTIONS.includes(n.id));
+  const sidebarOperationalNav = visibleNav.filter(n => !SETTINGS_SECTIONS.includes(n.id) && !n.adminOnly);
+  const sidebarAdminNav       = visibleNav.filter(n => n.adminOnly);
+  const isSettingsActive      = SETTINGS_SECTIONS.includes(section);
+
   return (
     <div className="min-h-screen bg-background flex flex-col">
 
@@ -10376,76 +10382,83 @@ export default function DealerDashboardPage() {
         {/* ── Sidebar ── */}
         <aside className="hidden md:flex flex-col w-56 flex-shrink-0 bg-[#040e24] min-h-full">
           <nav className="flex flex-col gap-0.5 p-3 pt-6">
-            {(() => {
-              const settingsNav    = visibleNav.filter(n => SETTINGS_SECTIONS.includes(n.id));
-              const operationalNav = visibleNav.filter(n => !SETTINGS_SECTIONS.includes(n.id) && !n.adminOnly);
-              const adminNav       = visibleNav.filter(n => n.adminOnly);
-              const isSettingsActive = SETTINGS_SECTIONS.includes(section);
-
-              const navBtn = ({ id, label, icon: Icon, badge, leadsBadge }: typeof visibleNav[number], indent = false) => (
+            {/* ── Paramètres group ── */}
+            {sidebarSettingsNav.length > 0 && (
+              <>
                 <button
-                  key={id}
-                  onClick={() => setSection(id)}
-                  className={`flex items-center gap-3 ${indent ? 'pl-7 pr-3' : 'px-3'} py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
-                    section === id
+                  onClick={() => setSettingsOpen(o => !o)}
+                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
+                    isSettingsActive && !settingsOpen
                       ? 'bg-white/15 text-white'
                       : 'text-white/55 hover:text-white/80 hover:bg-white/8'
                   }`}
                 >
-                  <Icon className="w-4 h-4 flex-shrink-0" />
-                  <span className="flex-1">{label}</span>
-                  {badge && pendingBookingsCount > 0 && (
-                    <span className="ml-auto bg-amber-500 text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center flex-shrink-0 font-bold">
-                      {pendingBookingsCount > 9 ? '9+' : pendingBookingsCount}
-                    </span>
-                  )}
-                  {leadsBadge && unreadLeadsCount > 0 && (
-                    <span className="ml-auto bg-red-500 text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center flex-shrink-0 font-bold">
-                      {unreadLeadsCount > 9 ? '9+' : unreadLeadsCount}
-                    </span>
-                  )}
+                  <Settings2 className="w-4 h-4 flex-shrink-0" />
+                  <span className="flex-1">Paramètres</span>
+                  <ChevronDown className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200 ${settingsOpen ? '' : '-rotate-90'}`} />
                 </button>
-              );
+                {settingsOpen && sidebarSettingsNav.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    onClick={() => setSection(id)}
+                    className={`flex items-center gap-3 pl-7 pr-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
+                      section === id ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 flex-shrink-0" />
+                    <span className="flex-1">{label}</span>
+                  </button>
+                ))}
+              </>
+            )}
 
-              return (
-                <>
-                  {/* ── Paramètres group ── */}
-                  {settingsNav.length > 0 && (
-                    <>
-                      <button
-                        onClick={() => setSettingsOpen(o => !o)}
-                        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
-                          isSettingsActive && !settingsOpen
-                            ? 'bg-white/15 text-white'
-                            : 'text-white/55 hover:text-white/80 hover:bg-white/8'
-                        }`}
-                      >
-                        <Settings2 className="w-4 h-4 flex-shrink-0" />
-                        <span className="flex-1">Paramètres</span>
-                        <ChevronDown className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200 ${settingsOpen ? '' : '-rotate-90'}`} />
-                      </button>
-                      {settingsOpen && settingsNav.map(n => navBtn(n, true))}
-                    </>
-                  )}
+            {/* ── Separator ── */}
+            {sidebarSettingsNav.length > 0 && sidebarOperationalNav.length > 0 && (
+              <div className="h-px bg-white/10 my-2 mx-1" />
+            )}
 
-                  {/* ── Separator ── */}
-                  {settingsNav.length > 0 && operationalNav.length > 0 && (
-                    <div className="h-px bg-white/10 my-2 mx-1" />
-                  )}
+            {/* ── Operational items ── */}
+            {sidebarOperationalNav.map(({ id, label, icon: Icon, badge, leadsBadge }) => (
+              <button
+                key={id}
+                onClick={() => setSection(id)}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
+                  section === id ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                }`}
+              >
+                <Icon className="w-4 h-4 flex-shrink-0" />
+                <span className="flex-1">{label}</span>
+                {badge && pendingBookingsCount > 0 && (
+                  <span className="ml-auto bg-amber-500 text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center flex-shrink-0 font-bold">
+                    {pendingBookingsCount > 9 ? '9+' : pendingBookingsCount}
+                  </span>
+                )}
+                {leadsBadge && unreadLeadsCount > 0 && (
+                  <span className="ml-auto bg-red-500 text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center flex-shrink-0 font-bold">
+                    {unreadLeadsCount > 9 ? '9+' : unreadLeadsCount}
+                  </span>
+                )}
+              </button>
+            ))}
 
-                  {/* ── Operational items ── */}
-                  {operationalNav.map(n => navBtn(n, false))}
-
-                  {/* ── Admin ── */}
-                  {adminNav.length > 0 && (
-                    <>
-                      <div className="h-px bg-white/10 my-2 mx-1" />
-                      {adminNav.map(n => navBtn(n, false))}
-                    </>
-                  )}
-                </>
-              );
-            })()}
+            {/* ── Admin ── */}
+            {sidebarAdminNav.length > 0 && (
+              <>
+                <div className="h-px bg-white/10 my-2 mx-1" />
+                {sidebarAdminNav.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    onClick={() => setSection(id)}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
+                      section === id ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 flex-shrink-0" />
+                    <span className="flex-1">{label}</span>
+                  </button>
+                ))}
+              </>
+            )}
           </nav>
 
           {/* Bottom: vitrine link */}
