@@ -7598,7 +7598,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'avis' | 'admin' | 'rendez-vous';
+type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean; leadsBadge?: boolean }[] = [
   { id: 'profil',      label: 'Profil',           icon: User },
@@ -7608,8 +7608,6 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
   { id: 'content',     label: 'Contenu',          icon: Newspaper },
   { id: 'domaine',     label: 'Domaine',          icon: Globe },
   { id: 'seo',         label: 'SEO',              icon: Search },
-  { id: 'rendez-vous', label: 'Rendez-vous',      icon: CalendarCheck, badge: true },
-  { id: 'avis',        label: 'Avis clients',     icon: Star },
   { id: 'admin',       label: 'Administration',   icon: ShieldCheck, adminOnly: true },
 ];
 
@@ -10097,7 +10095,7 @@ export function DealerStatsSection({ dealerId, stats, allListingsForStats }: { d
 }
 
 // ── Self-contained avis section ───────────────────────────────────────────────
-function DealerAvisSection({ dealerId }: { dealerId: number }) {
+export function DealerAvisSection({ dealerId }: { dealerId: number }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const token = localStorage.getItem('automoto_token') ?? '';
@@ -12274,12 +12272,6 @@ export default function DealerDashboardPage() {
           })()}
 
           {/* ── RENDEZ-VOUS ── */}
-          {section === 'rendez-vous' && dealerId && (
-            <DealerRendezVous dealerId={dealerId} sellerId={(dealer as any)?.userId} onPendingCount={setPendingBookingsCount} />
-          )}
-
-          {/* ── AVIS CLIENTS ── */}
-          {section === 'avis' && dealerId && <DealerAvisSection dealerId={dealerId} />}
 
           {/* ── DOMAINE PERSONNALISÉ ── */}
           {section === 'domaine' && hasDealer && (

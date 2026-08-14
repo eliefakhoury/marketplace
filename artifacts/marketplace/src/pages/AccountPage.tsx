@@ -8,7 +8,7 @@ import React, { useState, useRef, useCallback, useEffect, useImperativeHandle } 
 import { useQueryClient, useQuery } from '@tanstack/react-query';
 import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, useGetConversations, useGetMyDealer, useGetMyPayments, useUnblockUser, RenewListingBodyDurationDays, customFetch, useGetDealerStats, useGetDealerListings } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing, useUpdateSaveFolder } from '@/hooks/useSavedListings';
-import { DealerListingsManager, DealerStatsSection, DealerCallbackLeads, DealerLeads } from './DealerDashboardPage';
+import { DealerListingsManager, DealerStatsSection, DealerCallbackLeads, DealerLeads, DealerRendezVous, DealerAvisSection } from './DealerDashboardPage';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
 import PriceDisplay from '@/components/PriceDisplay';
@@ -31,7 +31,7 @@ import {
   Gift, Copy, Users, Pause, CheckSquare, Square, Check, Car, BarChart2,
 } from 'lucide-react';
 
-type Tab = 'tableau-de-bord' | 'annonces' | 'encheres' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages' | 'dealer-annonces' | 'dealer-stats' | 'dealer-leads';
+type Tab = 'tableau-de-bord' | 'annonces' | 'encheres' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages' | 'dealer-annonces' | 'dealer-stats' | 'dealer-leads' | 'dealer-rdv' | 'dealer-avis';
 
 // ── MesPaiements ─────────────────────────────────────────────────────────────
 function MesPaiements() {
@@ -4855,7 +4855,7 @@ function SellerOverview({ onTabChange }: { onTabChange: (tab: Tab) => void }) {
   );
 }
 
-const VALID_TABS = ['tableau-de-bord','annonces','encheres','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages','dealer-annonces','dealer-stats','dealer-leads'];
+const VALID_TABS = ['tableau-de-bord','annonces','encheres','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages','dealer-annonces','dealer-stats','dealer-leads','dealer-rdv','dealer-avis'];
 
 
 // ── Main AccountPage component ───────────────────────────────────────────────
@@ -4933,6 +4933,8 @@ export default function AccountPage() {
       { key: 'dealer-annonces' as Tab, label: 'Annonces pro',     icon: Car },
       { key: 'dealer-stats'    as Tab, label: 'Statistiques pro', icon: BarChart2 },
       { key: 'dealer-leads'    as Tab, label: 'Leads',            icon: MessageCircle },
+      { key: 'dealer-rdv'      as Tab, label: 'Rendez-vous',      icon: CalendarCheck },
+      { key: 'dealer-avis'     as Tab, label: 'Avis clients',     icon: Star },
     ] : []),
   ];
 
@@ -5040,6 +5042,12 @@ export default function AccountPage() {
               <DealerCallbackLeads dealerId={dealerId} />
               <DealerLeads dealerId={dealerId} />
             </div>
+          )}
+          {activeTab === 'dealer-rdv'  && dealerId && (
+            <DealerRendezVous dealerId={dealerId} sellerId={(myDealer as any)?.userId} />
+          )}
+          {activeTab === 'dealer-avis' && dealerId && (
+            <DealerAvisSection dealerId={dealerId} />
           )}
         </div>
       </div>
