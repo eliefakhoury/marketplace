@@ -4800,30 +4800,32 @@ export default function DealerPage() {
           </div>
         );
         const _homeInfoCards: any[] = Array.isArray((disp as any).homeInfoCards) ? (disp as any).homeInfoCards : [];
-        // Walk cards in order: dividers split groups; each FAQ gets its own section entry.
-        const _cardGroups: Array<{ kind: 'cards'; cards: any[] } | { kind: 'faq'; card: any }> = [];
-        let _groupBuf: any[] = [];
+
+        // ── Build rendering groups ───────────────────────────────────────────────
+        // Rules:
+        //  • FAQ cards (any count) → flushed together as ONE 'faqs' entry so they
+        //    all share a single background band, regardless of count or position.
+        //  • Each non-FAQ, non-divider card → its own 'single' entry (H2 = new band).
+        //  • Divider cards → 'divider' entry (thin rule, no colour band).
+        type _IG = { kind: 'single'; card: any } | { kind: 'faqs'; cards: any[] } | { kind: 'divider' };
+        const _cardGroups: _IG[] = [];
+        let _faqBuf: any[] = [];
         for (const c of _homeInfoCards) {
-          if (c.size === 'divider') {
-            if (_groupBuf.length > 0) { _cardGroups.push({ kind: 'cards', cards: _groupBuf }); _groupBuf = []; }
-          } else if (c.size === 'faq') {
-            if (_groupBuf.length > 0) { _cardGroups.push({ kind: 'cards', cards: _groupBuf }); _groupBuf = []; }
-            _cardGroups.push({ kind: 'faq', card: c });
+          if (c.size === 'faq') {
+            _faqBuf.push(c);
           } else {
-            _groupBuf.push(c);
+            if (_faqBuf.length > 0) { _cardGroups.push({ kind: 'faqs', cards: _faqBuf }); _faqBuf = []; }
+            if (c.size === 'divider') _cardGroups.push({ kind: 'divider' });
+            else                      _cardGroups.push({ kind: 'single', card: c });
           }
         }
-        if (_groupBuf.length > 0) _cardGroups.push({ kind: 'cards', cards: _groupBuf });
+        if (_faqBuf.length > 0) _cardGroups.push({ kind: 'faqs', cards: _faqBuf });
 
-        // ── Global-alternating section backgrounds ──────────────────────────────
-        // A single color counter flows across every visible band on the page:
-        //   whyus (always white, idx 0) → infocard groups → horaires → avis → contenus
-        // so no two adjacent sections ever share the same background.
-        //
-        // Step 1 – starting offset for the first infocard group.
-        // whyus is hardcoded bg-white (global idx 0).  If whyus appears in
-        // _sectionOrder before infocards, the first infocard group is at global
-        // idx 1 (→ accent); otherwise at idx 0 (→ white).
+        // ── Global-alternating section backgrounds ───────────────────────────────
+        // One colour counter flows across the whole page:
+        //   whyus (always white, global idx 0)
+        //   → each infocard band (single cards + ONE faq group; dividers skipped)
+        //   → horaires → avis → contenus
         const _infocardsPos    = _sectionOrder.indexOf('infocards');
         const _whyusPos        = _sectionOrder.indexOf('whyus');
         const _whyusBeforeInfo = _whyusPos >= 0 && (_infocardsPos < 0 || _whyusPos < _infocardsPos);
@@ -4833,42 +4835,55 @@ export default function DealerPage() {
           ? { cls: '', style: { backgroundColor: _pageBackground } as React.CSSProperties }
           : { cls: 'bg-muted/30', style: undefined as React.CSSProperties | undefined };
         const _whiteBg  = { cls: 'bg-white', style: undefined as React.CSSProperties | undefined };
-        const _sectionBg = (globalIdx: number) => globalIdx % 2 === 0 ? _whiteBg : _accentBg;
+        const _sectionBg = (gIdx: number) => gIdx % 2 === 0 ? _whiteBg : _accentBg;
 
-        const _infocards = _cardGroups.length > 0 ? (
+        // Assign colour indices — dividers consume no slot
+        let _nextColorIdx = _colorOffset;
+        const _coloredGroups = _cardGroups.map(grp => ({
+          grp,
+          colorIdx: grp.kind === 'divider' ? -1 : _nextColorIdx++,
+        }));
+        const _bottomColorIdx = _nextColorIdx;
+
+        const _infocards = _coloredGroups.length > 0 ? (
           <React.Fragment key="infocards">
-            {_cardGroups.map((grp, idx) => {
-              const _bg = _sectionBg(_colorOffset + idx);
-              if (grp.kind === 'faq') {
-                const c = grp.card;
+            {_coloredGroups.map(({ grp, colorIdx }, i) => {
+              if (grp.kind === 'divider') {
+                return <div key={`div-${i}`} className="w-full border-t border-border/60" />;
+              }
+              const _bg = _sectionBg(colorIdx);
+              if (grp.kind === 'faqs') {
+                // All Q&A cards rendered in ONE shared background band
                 return (
-                  <div key={`faq-${c._id ?? idx}`} className={`w-full border-t border-border/40 py-10 ${_bg.cls}`} style={_bg.style}>
-                    <div className="max-w-[860px] mx-auto px-4 sm:px-6">
-                      <details className="group border border-gray-300 overflow-hidden" style={{ borderRadius: _cardRad + 'px' }}>
-                        <summary className="flex items-center justify-between gap-3 cursor-pointer list-none py-4 px-5 font-semibold select-none"
-                          style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
-                          <span style={{ fontFamily: c.titleFont || undefined, fontSize: c.titleSize || undefined }}>
-                            {c.title || 'Question fréquente ?'}
-                          </span>
-                          <ChevronDown className="w-5 h-5 flex-shrink-0 transition-transform duration-200 group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
-                        </summary>
-                        {c.text && (
-                          <div className="px-5 pt-3 pb-4 text-sm leading-relaxed bg-white border-t border-gray-300 text-foreground/80"
-                            style={{ fontFamily: c.textFont || undefined }}>
-                            {c.text}
-                          </div>
-                        )}
-                      </details>
+                  <div key={`faqs-${i}`} className={`w-full border-t border-border/40 py-10 ${_bg.cls}`} style={_bg.style}>
+                    <div className="max-w-[860px] mx-auto px-4 sm:px-6 space-y-3">
+                      {grp.cards.map((c: any, fi: number) => (
+                        <details key={fi} className="group border border-gray-300 overflow-hidden" style={{ borderRadius: _cardRad + 'px' }}>
+                          <summary className="flex items-center justify-between gap-3 cursor-pointer list-none py-4 px-5 font-semibold select-none"
+                            style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
+                            <span style={{ fontFamily: c.titleFont || undefined, fontSize: c.titleSize || undefined }}>
+                              {c.title || 'Question fréquente ?'}
+                            </span>
+                            <ChevronDown className="w-5 h-5 flex-shrink-0 transition-transform duration-200 group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
+                          </summary>
+                          {c.text && (
+                            <div className="px-5 pt-3 pb-4 text-sm leading-relaxed bg-white border-t border-gray-300 text-foreground/80"
+                              style={{ fontFamily: c.textFont || undefined }}>
+                              {c.text}
+                            </div>
+                          )}
+                        </details>
+                      ))}
                     </div>
                   </div>
                 );
               }
-              // Group of non-FAQ cards → InfoPageBlocks in its own section
+              // Single non-FAQ card — each H2 title = its own background band
               return (
-                <div key={`group-${idx}`} className={`w-full border-t border-border/40 py-10 ${_bg.cls}`} style={_bg.style}>
+                <div key={`card-${i}`} className={`w-full border-t border-border/40 py-10 ${_bg.cls}`} style={_bg.style}>
                   <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
                     <InfoPageBlocks
-                      content={JSON.stringify({ __infoPage: true, infoCards: grp.cards })}
+                      content={JSON.stringify({ __infoPage: true, infoCards: [grp.card] })}
                       icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle}
                       icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls}
                       icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls}
@@ -4883,24 +4898,24 @@ export default function DealerPage() {
           </React.Fragment>
         ) : null;
 
-        // Step 2 – global color index after all infocard groups have been rendered.
-        // Bottom sections (horaires, avis, contenus) continue from this index.
-        const _bottomColorIdx = _colorOffset + (_infocardsPos >= 0 ? _cardGroups.length : 0);
-        // Local helper that replaces _bottomSectionProps for the annonces tab,
-        // continuing the global alternating sequence instead of using the static flag.
+        // ── Bottom sections continue the global colour counter ───────────────────
+        // IMPORTANT: use the actually-visible bottom sections, not _activeBottom,
+        // which is empty for the default homeSectionOrder=['whyus','infocards'].
+        const _hasHorairesContent = tabBottomSecs.includes('horaires') && ((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours));
+        const _hasAvis = tabBottomSecs.includes('avis') && (reviewsData as any)?.items?.length > 0;
+        const _hasContenus = tabBottomSecs.includes('contenus');
+        const _visibleBottomOrder = (['horaires', 'avis', 'contenus'] as const)
+          .filter(k => k === 'horaires' ? _hasHorairesContent : k === 'avis' ? _hasAvis : _hasContenus);
         const _bsp = (key: 'horaires' | 'avis' | 'contenus'): { cls: string; style?: React.CSSProperties } => {
-          const ki   = _activeBottom.indexOf(key);
+          const ki   = _visibleBottomOrder.indexOf(key);
           const base = 'w-full border-t border-border/40 py-12';
           if (ki < 0) return { cls: `${base} bg-white` };
           const bg = _sectionBg(_bottomColorIdx + ki);
           return bg.style ? { cls: base, style: bg.style } : { cls: `${base} ${bg.cls}` };
         };
-
-        // ── Complementary sections — use _bsp so they continue the global sequence ──
-        const _hasHorairesContent = tabBottomSecs.includes('horaires') && ((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours));
         const _horaires = _hasHorairesContent ? <div key="horaires" className={_bsp('horaires').cls} style={_bsp('horaires').style}>{_renderHoraires()}</div> : null;
-        const _avis = (tabBottomSecs.includes('avis') && (reviewsData as any)?.items?.length > 0) ? <div key="avis" className={_bsp('avis').cls} style={_bsp('avis').style}>{_renderAvis()}</div> : null;
-        const _contenus = tabBottomSecs.includes('contenus') ? _renderContenus('contenus') : null;
+        const _avis = _hasAvis ? <div key="avis" className={_bsp('avis').cls} style={_bsp('avis').style}>{_renderAvis()}</div> : null;
+        const _contenus = _hasContenus ? _renderContenus('contenus') : null;
         return _sectionOrder.map(sec =>
           sec === 'whyus' ? _whyus :
           sec === 'infocards' ? _infocards :
