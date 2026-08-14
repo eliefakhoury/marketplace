@@ -3353,7 +3353,7 @@ export default function DealerPage() {
               const hasCards = !!(disp.infoCards && (disp.infoCards as any[]).length > 0);
 
               // Build card groups: consecutive sm/team-member → grid, lg/banner → individual, divider → separator
-              const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'team-grid'; cards: any[] } | { kind: 'faq-group'; cards: any[] } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
+              const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'team-grid'; cards: any[] } | { kind: 'faq-group'; cards: any[]; sectionTitle: string; sectionSubtitle: string; sectionTitleFont: string; sectionTitleSize: string; sectionTitleBold?: boolean; sectionTitleItalic?: boolean; sectionTitleCaps?: boolean; sectionTitleColor: string } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
               if (hasCards) {
                 let ci = 0;
                 const allCards: any[] = disp.infoCards as any[];
@@ -3369,9 +3369,10 @@ export default function DealerPage() {
                     while (ci < allCards.length && allCards[ci].size === 'team-member') { grp.push(allCards[ci]); ci++; }
                     cardGroups.push({ kind: 'team-grid', cards: grp });
                   } else if (allCards[ci].size === 'faq') {
-                    const grp: any[] = [];
-                    while (ci < allCards.length && allCards[ci].size === 'faq') { grp.push(allCards[ci]); ci++; }
-                    cardGroups.push({ kind: 'faq-group', cards: grp });
+                    const _startCard = allCards[ci];
+                    const grp: any[] = [_startCard]; ci++;
+                    while (ci < allCards.length && allCards[ci].size === 'faq' && !allCards[ci].sectionTitle?.trim()) { grp.push(allCards[ci]); ci++; }
+                    cardGroups.push({ kind: 'faq-group', cards: grp, sectionTitle: _startCard.sectionTitle || '', sectionSubtitle: _startCard.sectionSubtitle || '', sectionTitleFont: _startCard.sectionTitleFont || '', sectionTitleSize: _startCard.sectionTitleSize || '', sectionTitleBold: _startCard.sectionTitleBold, sectionTitleItalic: _startCard.sectionTitleItalic, sectionTitleCaps: _startCard.sectionTitleCaps, sectionTitleColor: _startCard.sectionTitleColor || '' });
                   } else {
                     cardGroups.push({ kind: 'single', card: allCards[ci] }); ci++;
                   }
@@ -3456,19 +3457,48 @@ export default function DealerPage() {
                   );
                 }
                 if (grp.kind === 'faq-group') {
+                  const _fszM: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+                  const _fgBold   = (disp as any).h2Bold !== false;
+                  const _fgItalic = !!(disp as any).h2Italic;
+                  const _fgCaps   = !!(disp as any).h2Caps;
+                  const _fgSize   = ((disp as any).h2Size || (disp as any).globalTitleSize || '') as string;
+                  const _fgColor  = ((disp as any).h2Color || (disp as any).globalTitleColor || '') as string;
+                  const _fgFont   = ((disp as any).globalFontFamily || '') as string;
+                  const _feBold   = grp.sectionTitleBold   !== undefined ? grp.sectionTitleBold   : _fgBold;
+                  const _feItalic = grp.sectionTitleItalic !== undefined ? grp.sectionTitleItalic : _fgItalic;
+                  const _feCaps   = grp.sectionTitleCaps   !== undefined ? grp.sectionTitleCaps   : _fgCaps;
+                  const _feSize   = grp.sectionTitleSize   || _fgSize;
+                  const _feFont   = grp.sectionTitleFont   || _fgFont;
+                  const _feColor  = grp.sectionTitleColor  || _fgColor;
+                  const _fSecHSt: React.CSSProperties = {
+                    fontFamily: _feFont || undefined,
+                    fontSize: _feSize ? (_fszM[_feSize] ?? undefined) : undefined,
+                    fontWeight: _feBold ? 700 : 400,
+                    fontStyle: _feItalic ? 'italic' : undefined,
+                    textTransform: _feCaps ? 'uppercase' : undefined,
+                    color: _feColor || undefined,
+                  };
                   return (
-                    <div key={gi} className={`border border-border overflow-hidden divide-y divide-border${(grp.cards as any[]).some((c: any) => c.shadow) ? ' shadow-md' : ''}`} style={_cardRadStyle}>
-                      {(grp.cards as any[]).map((c: any, i: number) => (
-                        <details key={i} className="group">
-                          <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none hover:opacity-90 transition-opacity"
-                            style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
-                            <span className={`text-sm font-semibold leading-snug ${c.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: c.titleFont || undefined }}>{c.title || 'Question'}</span>
-                            <ChevronDown className="w-4 h-4 flex-shrink-0 transition-transform group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
-                          </summary>
-                          {c.text && <div className="px-5 pb-4 pt-2 text-sm leading-relaxed bg-white border-t border-gray-300 text-foreground/80"
-                            style={{ fontFamily: c.textFont || undefined }}>{c.text}</div>}
-                        </details>
-                      ))}
+                    <div key={gi}>
+                      {grp.sectionTitle && (
+                        <div className={`mb-4 ${h2AlignCls}`}>
+                          <h2 className={`font-bold tracking-tight ${h2AlignCls}`} style={_fSecHSt}>{grp.sectionTitle}</h2>
+                          {grp.sectionSubtitle && <p className="mt-1.5 text-sm text-foreground/60">{grp.sectionSubtitle}</p>}
+                        </div>
+                      )}
+                      <div className={`border border-border overflow-hidden divide-y divide-border${(grp.cards as any[]).some((c: any) => c.shadow) ? ' shadow-md' : ''}`} style={_cardRadStyle}>
+                        {(grp.cards as any[]).map((c: any, i: number) => (
+                          <details key={i} className="group">
+                            <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none hover:opacity-90 transition-opacity"
+                              style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
+                              <span className={`text-sm font-semibold leading-snug ${c.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: c.titleFont || undefined }}>{c.title || 'Question'}</span>
+                              <ChevronDown className="w-4 h-4 flex-shrink-0 transition-transform group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
+                            </summary>
+                            {c.text && <div className="px-5 pb-4 pt-2 text-sm leading-relaxed bg-white border-t border-gray-300 text-foreground/80"
+                              style={{ fontFamily: c.textFont || undefined }}>{c.text}</div>}
+                          </details>
+                        ))}
+                      </div>
                     </div>
                   );
                 }
@@ -4885,7 +4915,7 @@ export default function DealerPage() {
         //    This lets dealers have one H2 heading over many Q&As, or split Q&As
         //    into multiple distinct sections each with their own H2 + background.
         //  • Divider cards → 'divider' entry (thin rule, no colour band).
-        type _FaqStyle = { font: string; size: string; bold?: boolean; italic?: boolean; caps?: boolean };
+        type _FaqStyle = { font: string; size: string; bold?: boolean; italic?: boolean; caps?: boolean; color?: string };
         type _IG =
           | { kind: 'single'; card: any }
           | { kind: 'faqs'; sectionTitle: string; sectionSubtitle: string; sectionTitleStyle: _FaqStyle; cards: any[] }
@@ -4906,7 +4936,7 @@ export default function DealerPage() {
               _faqSec = {
                 sectionTitle: c.sectionTitle || '',
                 sectionSubtitle: c.sectionSubtitle || '',
-                sectionTitleStyle: { font: c.sectionTitleFont || '', size: c.sectionTitleSize || '', bold: c.sectionTitleBold, italic: c.sectionTitleItalic, caps: c.sectionTitleCaps },
+                sectionTitleStyle: { font: c.sectionTitleFont || '', size: c.sectionTitleSize || '', bold: c.sectionTitleBold, italic: c.sectionTitleItalic, caps: c.sectionTitleCaps, color: c.sectionTitleColor || '' },
                 cards: [c],
               };
             } else {
@@ -4966,13 +4996,14 @@ export default function DealerPage() {
                 const _effCaps   = sectionTitleStyle.caps   !== undefined ? sectionTitleStyle.caps   : _gH2caps;
                 const _effSize   = sectionTitleStyle.size || _gH2size;
                 const _effFont   = sectionTitleStyle.font || _gH2font;
+                const _effColor  = sectionTitleStyle.color || _gH2color;
                 const _hStyle: React.CSSProperties = {
                   fontFamily: _effFont || undefined,
                   fontSize: _effSize ? (_szMap[_effSize] ?? undefined) : undefined,
                   fontWeight: _effBold ? 700 : 400,
                   fontStyle: _effItalic ? 'italic' : undefined,
                   textTransform: _effCaps ? 'uppercase' : undefined,
-                  color: _gH2color || undefined,
+                  color: _effColor || undefined,
                 };
                 return (
                   <div key={`faqs-${i}`} className={`w-full border-t border-border/40 py-10 ${_bg.cls}`} style={_bg.style}>
