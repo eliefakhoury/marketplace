@@ -6291,7 +6291,10 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                     <div className="space-y-2">
                                       {/* ── Section header (optional) ── */}
                                       <div className="rounded-lg bg-muted/40 border border-dashed border-border/60 p-2 space-y-1.5">
-                                        <p className="text-[10px] text-muted-foreground font-medium tracking-wide uppercase leading-none">Titre de section (optionnel)</p>
+                                        <div className="flex items-center gap-1.5">
+                                          <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
+                                          <span className="text-[10px] text-muted-foreground">Titre de section (optionnel)</span>
+                                        </div>
                                         <Input value={(card as any).sectionTitle || ''} onChange={e => updateHomeInfoCard(card._id, 'sectionTitle', e.target.value)}
                                           autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Ex. : Questions fréquentes" className="text-sm h-8" />
                                         <Input value={(card as any).sectionSubtitle || ''} onChange={e => updateHomeInfoCard(card._id, 'sectionSubtitle', e.target.value)}
