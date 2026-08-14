@@ -3288,8 +3288,10 @@ export default function DealerPage() {
                     const roleLabel = s.role === 'manager' ? 'Manager' : 'Vendeur';
                     return (
                       <div key={s.id} className="flex flex-col items-center gap-2.5 p-5 rounded-2xl border border-border bg-card text-center min-h-[190px] justify-start">
-                        <div className={`w-20 h-20 rounded-full flex items-center justify-center text-xl font-bold text-white flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
-                          {initials || <Users className="w-6 h-6" />}
+                        <div className={`w-20 h-20 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center text-xl font-bold text-white ${icoH2Cls}`} style={s.user?.avatarUrl ? undefined : _icoColorSt}>
+                          {s.user?.avatarUrl
+                            ? <img src={s.user.avatarUrl} alt={name} className="w-full h-full object-cover" />
+                            : (initials || <Users className="w-6 h-6" />)}
                         </div>
                         <div>
                           <p className="text-sm font-semibold leading-tight">{name}</p>

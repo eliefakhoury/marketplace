@@ -625,16 +625,16 @@ router.get("/dealers/:dealerId/staff", async (req, res): Promise<void> => {
   } catch {}
 
   const staffRows = await db
-    .select({ id: dealerStaffTable.id, dealerId: dealerStaffTable.dealerId, userId: dealerStaffTable.userId, role: dealerStaffTable.role, permissions: dealerStaffTable.permissions, name: usersTable.name, phone: usersTable.phone })
+    .select({ id: dealerStaffTable.id, dealerId: dealerStaffTable.dealerId, userId: dealerStaffTable.userId, role: dealerStaffTable.role, permissions: dealerStaffTable.permissions, name: usersTable.name, phone: usersTable.phone, avatarUrl: usersTable.avatarUrl })
     .from(dealerStaffTable)
     .leftJoin(usersTable, eq(dealerStaffTable.userId, usersTable.id))
     .where(eq(dealerStaffTable.dealerId, dealerId));
 
-  // Public view: name + role only. Owner/admin: include phone + permissions.
+  // Public view: name + role + avatarUrl only. Owner/admin: include phone + permissions.
   res.json(staffRows.map(r => ({
     id: r.id, dealerId: r.dealerId, userId: r.userId, role: r.role,
     permissions: isOwner ? (r.permissions ? JSON.parse(r.permissions) : null) : undefined,
-    user: { id: r.userId, name: r.name, ...(isOwner ? { phone: r.phone } : {}) },
+    user: { id: r.userId, name: r.name, avatarUrl: r.avatarUrl, ...(isOwner ? { phone: r.phone } : {}) },
   })));
 });
 
