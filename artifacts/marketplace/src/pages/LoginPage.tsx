@@ -87,8 +87,8 @@ export default function LoginPage() {
       onSuccess: (data) => {
         login(data.token, data.user);
         toast({ title: "Connexion réussie", description: "Bienvenue sur AutoMoto!" });
-        // New users (no name yet) → onboarding to choose account type
-        setLocation(!data.user.name ? '/onboarding' : '/');
+        // New users (no name yet) → onboarding; everyone else → account hub
+        setLocation(!data.user.name ? '/onboarding' : '/account');
       },
       onError: (err: any) => {
         toast({ title: "Erreur", description: err?.response?.data?.error || "Code invalide", variant: "destructive" });

@@ -148,30 +148,34 @@ export default function Navbar() {
           </Link>
         </div>
 
-        {/* Nav links — center */}
-        <div className="hidden md:flex items-center gap-4 text-sm font-medium text-muted-foreground">
-          <Link href="/listings" className="hover:text-foreground transition-colors">
-            Annonces
-          </Link>
-          <Link href="/dealers" className="hover:text-foreground transition-colors">
-            Concessionnaires
-          </Link>
-          <Link href="/encheres" className="hover:text-foreground transition-colors">
-            Enchères
-          </Link>
-          <Link href="/estimateur" className="hover:text-foreground transition-colors">
-            Estimer
-          </Link>
-          <Link href="/cherche" className="hover:text-foreground transition-colors">
-            Je cherche
-          </Link>
-        </div>
+        {/* Nav links — center (hidden for dealers) */}
+        {!isDealer && (
+          <div className="hidden md:flex items-center gap-4 text-sm font-medium text-muted-foreground">
+            <Link href="/listings" className="hover:text-foreground transition-colors">
+              Annonces
+            </Link>
+            <Link href="/dealers" className="hover:text-foreground transition-colors">
+              Concessionnaires
+            </Link>
+            <Link href="/encheres" className="hover:text-foreground transition-colors">
+              Enchères
+            </Link>
+            <Link href="/estimateur" className="hover:text-foreground transition-colors">
+              Estimer
+            </Link>
+            <Link href="/cherche" className="hover:text-foreground transition-colors">
+              Je cherche
+            </Link>
+          </div>
+        )}
 
         {/* Desktop right side */}
         <div className="flex-1 hidden md:flex items-center gap-3 justify-end">
-          <Button variant="default" className="bg-accent text-accent-foreground hover:bg-accent/90 border-transparent" onClick={() => setLocation('/sell')}>
-            Déposer une annonce
-          </Button>
+          {!isDealer && (
+            <Button variant="default" className="bg-accent text-accent-foreground hover:bg-accent/90 border-transparent" onClick={() => setLocation('/sell')}>
+              Déposer une annonce
+            </Button>
+          )}
 
           {/* Currency selector */}
           <Select value={currency} onValueChange={(v) => setCurrency(v as Currency)}>
@@ -352,21 +356,25 @@ export default function Navbar() {
       {/* Mobile menu */}
       {mobileOpen && (
         <div className="md:hidden border-t bg-background p-4 flex flex-col gap-3">
-          <Link href="/listings" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
-            Annonces
-          </Link>
-          <Link href="/dealers" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
-            Concessionnaires
-          </Link>
-          <Link href="/encheres" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
-            Enchères
-          </Link>
-          <Link href="/estimateur" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
-            Estimer ma voiture
-          </Link>
-          <Link href="/cherche" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
-            Je cherche un véhicule
-          </Link>
+          {!isDealer && (
+            <>
+              <Link href="/listings" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
+                Annonces
+              </Link>
+              <Link href="/dealers" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
+                Concessionnaires
+              </Link>
+              <Link href="/encheres" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
+                Enchères
+              </Link>
+              <Link href="/estimateur" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
+                Estimer ma voiture
+              </Link>
+              <Link href="/cherche" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
+                Je cherche un véhicule
+              </Link>
+            </>
+          )}
 
           <div className="h-px bg-border my-1" />
 
