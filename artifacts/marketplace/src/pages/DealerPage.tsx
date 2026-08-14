@@ -1855,7 +1855,7 @@ export default function DealerPage() {
   // ── Section render helpers for order-based rendering on annonces tab ──
   const _renderHoraires = () => (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
-      <h2 className={`text-lg font-bold mb-6 ${h2AlignCls} uppercase tracking-wide`}>
+      <h2 className={`text-xl ${h2BoldCls} mb-6 ${h2CapsCls} tracking-wide ${h2AlignCls}`} style={h2InlineStyle}>
         Horaires &amp; Contact
       </h2>
       <div className="overflow-hidden shadow-lg border border-border bg-white grid grid-cols-1 lg:grid-cols-2 min-h-[560px]" style={_cardRadStyle}>
@@ -2027,7 +2027,7 @@ export default function DealerPage() {
   );
   const _renderAvis = () => (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
-      <h2 className={`text-lg mb-2 ${h2AlignCls} tracking-wide`}>Avis clients</h2>
+      <h2 className={`text-xl ${h2BoldCls} mb-2 ${h2CapsCls} tracking-wide ${h2AlignCls}`} style={h2InlineStyle}>Avis clients</h2>
       {avgRating != null && (
         <div className="flex items-center justify-center gap-2 mb-6">
           <div className="flex items-center gap-0.5">
@@ -3432,7 +3432,7 @@ export default function DealerPage() {
                       {smGroups.map((group, gIdx) => (
                         <div key={gIdx} className="space-y-3">
                           {group.h2 && (
-                            <h2 className={`text-lg tracking-wide ${h2AlignCls} ${group.cards[0]?.subtitleBold === false ? 'font-normal' : group.cards[0]?.subtitleBold === true ? 'font-bold' : ''} ${group.cards[0]?.subtitleCaps !== false ? 'uppercase' : ''}`}>{group.h2}</h2>
+                            <h2 className={`text-xl tracking-wide ${h2AlignCls} ${group.cards[0]?.subtitleBold === false ? 'font-normal' : group.cards[0]?.subtitleBold === true ? 'font-bold' : h2BoldCls} ${group.cards[0]?.subtitleCaps !== false ? 'uppercase' : h2CapsCls}`} style={h2InlineStyle}>{group.h2}</h2>
                           )}
                           <div className={`grid gap-3 ${group.cards.length === 1 ? 'grid-cols-1 max-w-sm' : group.cards.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
                             {group.cards.map((card: any, i: number) => (
@@ -4881,7 +4881,7 @@ export default function DealerPage() {
             <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
               <h2 className={`mb-6 ${h2AlignCls} tracking-wide`} style={(() => {
                 const _wm: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
-                return { fontFamily: (disp as any).whySectionFont || (disp as any).globalFontFamily || undefined, fontSize: (disp as any).whySectionSize ? (_wm[(disp as any).whySectionSize] ?? undefined) : undefined, fontWeight: (disp as any).whySectionBold != null ? ((disp as any).whySectionBold ? 700 : 400) : undefined, fontStyle: (disp as any).whySectionItalic ? 'italic' : undefined, textTransform: (disp as any).whySectionCaps ? 'uppercase' : undefined, color: ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined };
+                return { fontFamily: (disp as any).whySectionFont || (disp as any).globalFontFamily || undefined, fontSize: (disp as any).whySectionSize ? (_wm[(disp as any).whySectionSize] ?? undefined) : ((disp as any).h2Size ? (_wm[(disp as any).h2Size] ?? undefined) : undefined), fontWeight: (disp as any).whySectionBold != null ? ((disp as any).whySectionBold ? 700 : 400) : ((disp as any).h2Bold === false ? 400 : 700), fontStyle: ((disp as any).whySectionItalic ?? (disp as any).h2Italic) ? 'italic' : undefined, textTransform: ((disp as any).whySectionCaps != null ? (disp as any).whySectionCaps : (disp as any).h2Caps !== false) ? 'uppercase' : undefined, color: ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined };
               })()}>
                 Pourquoi nous choisir ?
               </h2>
@@ -5120,7 +5120,7 @@ export default function DealerPage() {
       {tab !== 'annonces' && tabBottomSecs.includes('horaires') && ((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours)) && (
         <div className={_bottomSectionProps('horaires').cls} style={_bottomSectionProps('horaires').style}>
           <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
-            <h2 className={`text-lg font-bold mb-6 ${h2AlignCls} uppercase tracking-wide`}>
+            <h2 className={`text-xl ${h2BoldCls} mb-6 ${h2CapsCls} tracking-wide ${h2AlignCls}`} style={h2InlineStyle}>
               Horaires & Contact
             </h2>
             <div className="overflow-hidden shadow-lg border border-border bg-white grid grid-cols-1 lg:grid-cols-2 min-h-[560px]" style={_cardRadStyle}>
@@ -5323,7 +5323,7 @@ export default function DealerPage() {
       {tab !== 'annonces' && tabBottomSecs.includes('avis') && (reviewsData as any)?.items?.length > 0 && (
         <div className={_bottomSectionProps('avis').cls} style={_bottomSectionProps('avis').style}>
           <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
-            <h2 className={`text-lg mb-2 ${h2AlignCls} tracking-wide`}>
+            <h2 className={`text-xl ${h2BoldCls} mb-2 ${h2CapsCls} tracking-wide ${h2AlignCls}`} style={h2InlineStyle}>
               Avis clients
             </h2>
             {avgRating != null && (
