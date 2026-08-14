@@ -5037,7 +5037,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial' | 'team-member' | 'faq'; bgColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean };
+  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial' | 'team-member' | 'faq'; bgColor?: string; faqTextColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean };
   const INFO_FONT_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
@@ -5147,7 +5147,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
   const addFaq = () => {
     const id = nextInfoId.current++;
-    setInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as const, bgColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: false, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
+    setInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as const, bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: false, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
     setLastAddedInfoId(id);
   };
   const updateInfoCard = (id: number, field: keyof Omit<InfoCard, '_id'>, value: string | boolean) =>
@@ -6396,6 +6396,27 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                 <textarea value={card.text} onChange={e => updateInfoCard(card._id, 'text', e.target.value)}
                                   autoCapitalize="sentences" spellCheck autoCorrect="on" placeholder="Réponse" rows={3}
                                   className="w-full text-sm rounded-md border border-input bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
+                                {/* Q&A colour controls */}
+                                <div className="flex items-center gap-3 pt-0.5 flex-wrap">
+                                  <label className="flex items-center gap-1.5 cursor-pointer">
+                                    <span className="text-[10px] text-muted-foreground shrink-0">Fond :</span>
+                                    <div className="relative w-6 h-6 rounded-md border border-border overflow-hidden">
+                                      <div className="absolute inset-0" style={{ backgroundColor: card.bgColor || '#ffffff' }} />
+                                      <input type="color" value={card.bgColor || '#ffffff'}
+                                        onChange={e => updateInfoCard(card._id, 'bgColor', e.target.value)}
+                                        className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                                    </div>
+                                  </label>
+                                  <label className="flex items-center gap-1.5 cursor-pointer">
+                                    <span className="text-[10px] text-muted-foreground shrink-0">Texte :</span>
+                                    <div className="relative w-6 h-6 rounded-md border border-border overflow-hidden">
+                                      <div className="absolute inset-0" style={{ backgroundColor: (card as any).faqTextColor || '#374151' }} />
+                                      <input type="color" value={(card as any).faqTextColor || '#374151'}
+                                        onChange={e => updateInfoCard(card._id, 'faqTextColor', e.target.value)}
+                                        className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                                    </div>
+                                  </label>
+                                </div>
                               </div>
                             ) : card.size === 'team-member' ? (
                               <div className="space-y-1.5">
@@ -6569,7 +6590,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                 </div>
                               </div>
                             )}
-                            {(() => {
+                            {card.size !== 'faq' && card.size !== 'team-member' && (() => {
                               const maxLen = card.size === 'sm' ? 80 : card.size === 'lg' ? 200 : 400; // banner/banner-md/vertical-lg/vertical-md all get 400
                               const len = card.text?.length ?? 0;
                               const nearLimit = len >= maxLen * 0.75;
@@ -6588,7 +6609,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                               );
                             })()}
                             {/* CTA button */}
-                            {(
+                            {card.size !== 'faq' && card.size !== 'team-member' && (
                               <div className="flex items-start gap-1.5 pt-0.5">
                                 <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mt-2 shrink-0">CTA</span>
                                 <div className="flex-1 space-y-1 min-w-0">

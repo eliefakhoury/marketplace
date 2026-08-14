@@ -232,11 +232,13 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
               <div key={gi} className={`border border-border overflow-hidden divide-y divide-border${(grp.cards as any[]).some((c: any) => c.shadow) ? ' shadow-md' : ''}`} style={_cardRadStyle}>
                 {(grp.cards as any[]).map((c: any, i: number) => (
                   <details key={i} className="group">
-                    <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none hover:bg-muted/40 transition-colors">
+                    <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none hover:opacity-90 transition-opacity"
+                      style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
                       <span className={`text-sm font-semibold leading-snug ${c.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: c.titleFont || undefined }}>{c.title || 'Question'}</span>
-                      <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0 transition-transform group-open:rotate-180" />
+                      <ChevronDown className="w-4 h-4 flex-shrink-0 transition-transform group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
                     </summary>
-                    {c.text && <div className="px-5 pb-4 pt-1 text-sm text-muted-foreground leading-relaxed border-t border-border/50">{c.text}</div>}
+                    {c.text && <div className="px-5 pb-4 pt-1 text-sm leading-relaxed border-t border-border/50"
+                      style={{ color: c.faqTextColor ? c.faqTextColor + 'cc' : undefined, fontFamily: c.textFont || undefined }}>{c.text}</div>}
                   </details>
                 ))}
               </div>
@@ -3165,11 +3167,13 @@ export default function DealerPage() {
                     <div key={gi} className={`border border-border overflow-hidden divide-y divide-border${(grp.cards as any[]).some((c: any) => c.shadow) ? ' shadow-md' : ''}`} style={_cardRadStyle}>
                       {(grp.cards as any[]).map((c: any, i: number) => (
                         <details key={i} className="group">
-                          <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none hover:bg-muted/40 transition-colors">
+                          <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none hover:opacity-90 transition-opacity"
+                            style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
                             <span className={`text-sm font-semibold leading-snug ${c.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: c.titleFont || undefined }}>{c.title || 'Question'}</span>
-                            <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0 transition-transform group-open:rotate-180" />
+                            <ChevronDown className="w-4 h-4 flex-shrink-0 transition-transform group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
                           </summary>
-                          {c.text && <div className="px-5 pb-4 pt-1 text-sm text-muted-foreground leading-relaxed border-t border-border/50">{c.text}</div>}
+                          {c.text && <div className="px-5 pb-4 pt-1 text-sm leading-relaxed border-t border-border/50"
+                            style={{ color: c.faqTextColor ? c.faqTextColor + 'cc' : undefined, fontFamily: c.textFont || undefined }}>{c.text}</div>}
                         </details>
                       ))}
                     </div>
