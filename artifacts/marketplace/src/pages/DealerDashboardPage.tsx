@@ -4734,6 +4734,15 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const [descriptionSubtitleIcon, setDescriptionSubtitleIcon] = useState<string>(currentDispOpts.descriptionSubtitleIcon ?? '');
   const [openDescTitleIconPicker, setOpenDescTitleIconPicker] = useState(false);
   const [openDescSubtitleIconPicker, setOpenDescSubtitleIconPicker] = useState(false);
+  const [descriptionTitleItalic, setDescriptionTitleItalic] = useState<boolean>(currentDispOpts.descriptionTitleItalic ?? false);
+  const [descriptionTitleColor, setDescriptionTitleColor] = useState<string>(currentDispOpts.descriptionTitleColor ?? '');
+  const [descriptionTitleAlign, setDescriptionTitleAlign] = useState<string>(currentDispOpts.descriptionTitleAlign ?? '');
+  const [descriptionSubtitleSize, setDescriptionSubtitleSize] = useState<string>(currentDispOpts.descriptionSubtitleSize ?? '');
+  const [descriptionSubtitleFont, setDescriptionSubtitleFont] = useState<string>(currentDispOpts.descriptionSubtitleFont ?? '');
+  const [descriptionSubtitleItalic, setDescriptionSubtitleItalic] = useState<boolean>(currentDispOpts.descriptionSubtitleItalic ?? false);
+  const [descriptionSubtitleColor, setDescriptionSubtitleColor] = useState<string>(currentDispOpts.descriptionSubtitleColor ?? '');
+  const [descriptionSubtitleAlign, setDescriptionSubtitleAlign] = useState<string>(currentDispOpts.descriptionSubtitleAlign ?? '');
+  const [aproposCardDefaults, setAproposCardDefaults] = useState<{titleSize: string; textSize: string}>(currentDispOpts.aproposCardDefaults ?? { titleSize: '', textSize: '' });
   const descTitleIconUploadRef = useRef<HTMLInputElement>(null);
   const descSubtitleIconUploadRef = useRef<HTMLInputElement>(null);
   const [savingAbout, setSavingAbout] = useState(false);
@@ -4783,7 +4792,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const saveAbout = async () => {
     setSavingAbout(true);
     try {
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), descriptionSize, descriptionTitleSize, descriptionFont, descriptionTitleFont, descriptionTitleBold, descriptionTitleCaps, descriptionSubtitleBold, descriptionSubtitleCaps, descriptionTitle: descriptionTitle.trim() || 'À propos', descriptionSubtitle: descriptionSubtitle.trim(), descriptionTitleIcon: descriptionTitleIcon.trim(), descriptionSubtitleIcon: descriptionSubtitleIcon.trim(), descriptionCardShadow });
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), descriptionSize, descriptionTitleSize, descriptionFont, descriptionTitleFont, descriptionTitleBold, descriptionTitleCaps, descriptionTitleItalic, descriptionTitleColor, descriptionTitleAlign, descriptionSubtitleBold, descriptionSubtitleCaps, descriptionSubtitleItalic, descriptionSubtitleColor, descriptionSubtitleAlign, descriptionSubtitleSize, descriptionSubtitleFont, descriptionTitle: descriptionTitle.trim() || 'À propos', descriptionSubtitle: descriptionSubtitle.trim(), descriptionTitleIcon: descriptionTitleIcon.trim(), descriptionSubtitleIcon: descriptionSubtitleIcon.trim(), descriptionCardShadow, aproposCardDefaults });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ description: aboutText.trim() || null, displayOptions: newOpts }) });
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
