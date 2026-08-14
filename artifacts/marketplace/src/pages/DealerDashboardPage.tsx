@@ -3281,6 +3281,10 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
           titleBold: undefined, titleItalic: undefined, titleCaps: undefined,
           textBold:  undefined, textItalic:  undefined,
           bold: undefined, italic: undefined, caps: undefined,
+          // also clear any per-card section-header overrides
+          sectionTitleSize: '', sectionTitleFont: '',
+          sectionTitleBold: undefined, sectionTitleItalic: undefined,
+          sectionTitleCaps: undefined, sectionTitleColor: '',
         }));
 
       const newOpts = JSON.stringify({
@@ -3303,8 +3307,13 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         globalTitleSize:  undefined,
         // reset per-section overrides
         infoCards: resetCards(current.infoCards),
+        blogInfoCards: resetCards(current.blogInfoCards ?? []),
+        guideInfoCards: resetCards(current.guideInfoCards ?? []),
+        blogCardDefaults: { titleSize: '', textSize: '' },
+        guideCardDefaults: { titleSize: '', textSize: '' },
+        aproposCardDefaults: { titleSize: '', textSize: '' },
         whyTitleStyle: { ...(current.whyTitleStyle || {}), size: '', bold: undefined, italic: undefined, caps: undefined },
-        homeInfoCards: (current.homeInfoCards ?? []).map((c: any) => c.size !== 'faq' ? c : { ...c, sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: undefined, sectionTitleItalic: undefined, sectionTitleCaps: undefined, sectionTitleColor: '' }),
+        homeInfoCards: resetCards(current.homeInfoCards ?? []),
         blogTitleStyle: undefined, blogSubtitleStyle: undefined,
         guideTitleStyle: undefined, guideSubtitleStyle: undefined,
         whyTextStyle:  { ...(current.whyTextStyle  || {}), size: '', bold: undefined, italic: undefined },
@@ -5305,7 +5314,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
   const addBlogInfoCard = () => {
     const id = nextBlogInfoId.current++;
-    setBlogInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: blogCardDefaults.titleSize, textSize: blogCardDefaults.textSize, titleFont: '', textFont: '', titleBold: undefined, titleItalic: undefined, titleCaps: undefined, subtitleBold: undefined, subtitleItalic: undefined, subtitleCaps: undefined, subtitleFont: '', image: '', shadow: false }]);
+    setBlogInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: undefined, titleItalic: undefined, titleCaps: undefined, subtitleBold: undefined, subtitleItalic: undefined, subtitleCaps: undefined, subtitleFont: '', image: '', shadow: false }]);
   };
   const addBlogFaq = () => {
     const id = nextBlogInfoId.current++;
@@ -5373,7 +5382,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
   const addGuideInfoCard = () => {
     const id = nextGuideInfoId.current++;
-    setGuideInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: guideCardDefaults.titleSize, textSize: guideCardDefaults.textSize, titleFont: '', textFont: '', titleBold: undefined, titleItalic: undefined, titleCaps: undefined, subtitleBold: undefined, subtitleItalic: undefined, subtitleCaps: undefined, subtitleFont: '', image: '', shadow: false }]);
+    setGuideInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: undefined, titleItalic: undefined, titleCaps: undefined, subtitleBold: undefined, subtitleItalic: undefined, subtitleCaps: undefined, subtitleFont: '', image: '', shadow: false }]);
   };
   const addGuideFaq = () => {
     const id = nextGuideInfoId.current++;

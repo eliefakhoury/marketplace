@@ -1712,6 +1712,24 @@ export default function DealerPage() {
   const h2AlignCls  = _h2a === 'right' ? 'text-right'   : _h2a === 'left' ? 'text-left'    : 'text-center';
   const h3AlignCls  = _h3a === 'center' ? 'text-center' : _h3a === 'right' ? 'text-right'   : '';
   const h2JustifyCls = _h2a === 'right' ? 'justify-end' : _h2a === 'left' ? 'justify-start' : 'justify-center';
+  // ── Global H2 style helpers — used by every section H2 that must respect the typography panel ──
+  const _gh2SzM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
+  const _gh2Bold   = (disp as any).h2Bold;
+  const _gh2Italic = (disp as any).h2Italic;
+  const _gh2Caps   = (disp as any).h2Caps;
+  const _gh2Size   = (disp as any).h2Size || (disp as any).globalTitleSize || '';
+  const _gh2Color  = (disp as any).h2Color || (disp as any).globalTitleColor || '';
+  const _gh2Font   = (disp as any).globalFontFamily || '';
+  // Only adds a property when the dealer has explicitly configured it (empty = keep browser/class default)
+  const h2InlineStyle: React.CSSProperties = {
+    ...(_gh2Font  ? { fontFamily: _gh2Font }                     : {}),
+    ...(_gh2Color ? { color: _gh2Color }                         : {}),
+    ...(_gh2Size  ? { fontSize: _gh2SzM[_gh2Size] ?? undefined } : {}),
+    ...(_gh2Italic ? { fontStyle: 'italic' }                     : {}),
+  };
+  // bold / caps: explicit false overrides the structural default (bold + uppercase)
+  const h2BoldCls = _gh2Bold === false ? 'font-normal' : 'font-bold';
+  const h2CapsCls = _gh2Caps === false ? ''            : 'uppercase';
   const h3JustifyCls = _h3a === 'center' ? 'justify-center' : _h3a === 'right' ? 'justify-end' : 'justify-start';
 
   // ── Global icon style (from displayOptions) ──
@@ -3608,7 +3626,7 @@ export default function DealerPage() {
                     const ytEmbed = getYtEmbed(rawUrl);
                     return (
                       <div>
-                        <h2 className={`text-xl font-bold mb-6 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
+                        <h2 className={`text-xl ${h2BoldCls} mb-6 ${h2CapsCls} tracking-wide flex items-center ${h2JustifyCls} gap-2`} style={h2InlineStyle}>
                           <Play className="w-5 h-5" />Vidéo de présentation
                         </h2>
                         <div className="bg-card border border-border overflow-hidden sm:w-1/2" style={_cardRadStyle}>
@@ -3667,7 +3685,7 @@ export default function DealerPage() {
             {/* Accepted payment methods */}
             {(d.acceptedPayments as any as string[] | undefined)?.length ? (
               <div>
-                <h2 className={`text-xl font-bold mb-4 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
+                <h2 className={`text-xl ${h2BoldCls} mb-4 ${h2CapsCls} tracking-wide flex items-center ${h2JustifyCls} gap-2`} style={h2InlineStyle}>
                   <CreditCard className="w-5 h-5" />Paiements acceptés
                 </h2>
                 <div className="flex flex-wrap gap-2">
@@ -3743,7 +3761,7 @@ export default function DealerPage() {
               if (!brands.length) return null;
               return (
                 <div>
-                  <h2 className={`text-xl font-bold mb-4 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
+                  <h2 className={`text-xl ${h2BoldCls} mb-4 ${h2CapsCls} tracking-wide flex items-center ${h2JustifyCls} gap-2`} style={h2InlineStyle}>
                     <Car className="w-5 h-5" />Marques représentées
                   </h2>
                   <div className="flex flex-wrap gap-2">
@@ -3758,7 +3776,7 @@ export default function DealerPage() {
             {/* Stats */}
             {stats && (
               <div>
-                <h2 className={`text-xl font-bold mb-6 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
+                <h2 className={`text-xl ${h2BoldCls} mb-6 ${h2CapsCls} tracking-wide flex items-center ${h2JustifyCls} gap-2`} style={h2InlineStyle}>
                   <BarChart2 className="w-5 h-5" />Statistiques
                 </h2>
                 <div className={`bg-card border border-border p-6${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
@@ -3806,7 +3824,7 @@ export default function DealerPage() {
               }
               return (
                 <div>
-                  <h2 className={`text-xl font-bold mb-6 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
+                  <h2 className={`text-xl ${h2BoldCls} mb-6 ${h2CapsCls} tracking-wide flex items-center ${h2JustifyCls} gap-2`} style={h2InlineStyle}>
                     <Clock className="w-5 h-5" />Horaires d'ouverture
                   </h2>
                   <div className={`bg-card border border-border p-6${(disp as any).descriptionCardShadow ? ' shadow-md' : ''}`}>
@@ -3839,7 +3857,7 @@ export default function DealerPage() {
                 if (!langs.length) return null;
                 return (
                   <div>
-                    <h2 className={`text-xl font-bold mb-4 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
+                    <h2 className={`text-xl ${h2BoldCls} mb-4 ${h2CapsCls} tracking-wide flex items-center ${h2JustifyCls} gap-2`} style={h2InlineStyle}>
                       <Globe className="w-5 h-5" />Langues parlées
                     </h2>
                     <div className="flex flex-wrap gap-2">
@@ -3854,7 +3872,7 @@ export default function DealerPage() {
               {/* Certifications */}
               {(disp as any).certifications && (
                 <div>
-                  <h2 className={`text-xl font-bold mb-4 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
+                  <h2 className={`text-xl ${h2BoldCls} mb-4 ${h2CapsCls} tracking-wide flex items-center ${h2JustifyCls} gap-2`} style={h2InlineStyle}>
                     <ShieldCheck className="w-5 h-5" />Certifications
                   </h2>
                   <div className={`bg-card border border-border p-5${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
@@ -4564,7 +4582,7 @@ export default function DealerPage() {
                         ) : null}
                         <div className="p-6 sm:p-8">
                           <div className="flex items-start justify-between gap-4 mb-2">
-                            <h2 className="text-2xl font-bold text-foreground leading-tight">{post.title}</h2>
+                            <h2 className={`text-2xl ${h2BoldCls} text-foreground leading-tight`} style={h2InlineStyle}>{post.title}</h2>
                             {!post.coverImage && (
                               <button type="button" onClick={() => setSelectedPostId(null)} className="shrink-0 w-8 h-8 rounded-full bg-muted flex items-center justify-center hover:bg-border transition-colors">
                                 <X className="w-4 h-4" />
@@ -4736,7 +4754,7 @@ export default function DealerPage() {
                             )}
                           </div>
                           <div className="flex items-start justify-between gap-4 mb-2">
-                            <h2 className="text-2xl font-bold text-foreground leading-tight">{post.title}</h2>
+                            <h2 className={`text-2xl ${h2BoldCls} text-foreground leading-tight`} style={h2InlineStyle}>{post.title}</h2>
                           </div>
                           <p className="text-xs text-muted-foreground mb-6 opacity-60">
                             {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
