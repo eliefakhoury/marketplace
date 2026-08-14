@@ -78,6 +78,8 @@ interface ListingCardProps {
   accentKind?: 'solid' | 'ghost' | 'modern' | null;
   /** Hover effect name from the global theme: 'lighten' | 'lift' | 'grow' */
   accentHover?: string | null;
+  /** Card border-radius in px from the dealer's global card-radius setting */
+  cardRadius?: number | null;
   /** When set the card was rendered inside a dealer storefront; clicking navigates with ?from=dealer so the detail page can offer a back link */
   fromDealerId?: number;
   /** Human-readable slug for the dealer — used instead of numeric id in the URL when available */
@@ -122,7 +124,7 @@ function ModernCtaButton({ label, accentColor, accentHover, onClick, disabled }:
   );
 }
 
-export default function ListingCard({ listing, hideSave = false, accentColor, accentRadius, accentTextColor, accentKind, accentHover, fromDealerId, fromDealerSlug, onQuickView }: ListingCardProps) {
+export default function ListingCard({ listing, hideSave = false, accentColor, accentRadius, accentTextColor, accentKind, accentHover, cardRadius, fromDealerId, fromDealerSlug, onQuickView }: ListingCardProps) {
   const [, setLocation] = useLocation();
   const { isAuthenticated, user } = useAuth();
   const { toast } = useToast();
@@ -184,6 +186,7 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
     <div
       onClick={() => setLocation(fromDealerId ? `/dealers/${fromDealerSlug ?? fromDealerId}/annonces/${listing.id}?vitrine` : `/listings/${listing.slug || listing.id}`)}
       className="group bg-card rounded-xl border border-border overflow-hidden hover:shadow-lg transition-all duration-300 hover:border-accent/50 cursor-pointer flex flex-col h-full"
+      style={cardRadius != null ? { borderRadius: `${cardRadius}px` } : undefined}
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-muted">
         <img

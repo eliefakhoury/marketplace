@@ -121,7 +121,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
   sectionSpacing?: number;
 }) {
   const _cardRad = cardRadius ?? 16;
-  const _cardRadStyle: React.CSSProperties | undefined = _cardRad !== 16 ? { borderRadius: `${_cardRad}px` } : undefined;
+  const _cardRadStyle: React.CSSProperties = { borderRadius: `${_cardRad}px` };
   const _sectionSpacing = sectionSpacing ?? 40;
   const _a2 = h2Align ?? 'center';
   const _a3 = h3Align ?? 'left';
@@ -228,7 +228,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                     {card.title && <h2 className={`text-xl tracking-wide ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
                   </div>
                 )}
-                <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '280px' }}>
+                <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '280px', ..._cardRadStyle }}>
                   {card.image && <div className="w-2/5 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
                   <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-3/5' : 'w-full'}`}>
                     {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
@@ -248,7 +248,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                     {card.title && <h2 className={`text-xl tracking-wide ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
                   </div>
                 )}
-                <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '520px' }}>
+                <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '520px', ..._cardRadStyle }}>
                   {card.image && <div className="w-1/2 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
                   <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
                     {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
@@ -261,7 +261,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
           if (card.size === 'cta-strip') {
             const bgCol = (card as any).bgColor || null;
             return (
-              <div key={gi} className="rounded-2xl overflow-hidden py-10 px-6 text-center flex flex-col items-center gap-4" style={{ background: bgCol ?? 'var(--accent)', color: '#fff' }}>
+              <div key={gi} className="rounded-2xl overflow-hidden py-10 px-6 text-center flex flex-col items-center gap-4" style={{ background: bgCol ?? 'var(--accent)', color: '#fff', ..._cardRadStyle }}>
                 {card.icon && <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0 mx-auto">{renderWhyIcon(card.icon, 'w-5 h-5')}</div>}
                 {card.title && <h2 className={`text-2xl ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps ? 'uppercase tracking-wide' : ''} drop-shadow-sm`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
                 {card.text && <p className="text-white/85 max-w-lg leading-relaxed" style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
@@ -282,7 +282,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
             const quote = card.text || '';
             const initials = authorName.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase();
             return (
-              <div key={gi} className={`p-6 rounded-2xl border border-border bg-card${card.shadow ? ' shadow-md' : ''}`} style={(card as any).bgColor ? { background: (card as any).bgColor } : undefined}>
+              <div key={gi} className={`p-6 rounded-2xl border border-border bg-card${card.shadow ? ' shadow-md' : ''}`} style={{ ..._cardRadStyle, ...((card as any).bgColor ? { background: (card as any).bgColor } : {}) }}>
                 <div className={`flex flex-col items-${card.ctaAlign === 'center' ? 'center text-center' : card.ctaAlign === 'right' ? 'end text-right' : 'start text-left'} gap-3`}>
                   <div className="text-amber-400 text-lg tracking-widest">{ratingLabel}</div>
                   {quote && <p className={`text-sm italic leading-relaxed text-muted-foreground`} style={{ fontFamily: card.textFont || undefined }}>"{quote}"</p>}
@@ -389,7 +389,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
           return (
             <div key={gi} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               {group.blocks.map((b: any) => (
-                <div key={b.id} className="flex gap-4 p-4 rounded-2xl border border-border bg-background">
+                <div key={b.id} className="flex gap-4 p-4 rounded-2xl border border-border bg-background" style={_cardRadStyle}>
                   <div className="flex-shrink-0 w-11 h-11 flex items-center justify-center rounded-xl bg-muted text-xl leading-none">{b.icon || '⭐'}</div>
                   <div className="min-w-0">
                     <p className={`${b.titleSize ? `text-${b.titleSize}` : 'text-sm'} ${b.titleBold !== false ? 'font-semibold' : 'font-normal'} ${b.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: b.titleFont || undefined }}>{b.title}</p>
@@ -413,7 +413,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
         }
         if (block.type === 'card-lg') {
           return (
-            <div key={block.id} className={`rounded-2xl border border-border bg-card overflow-hidden${(block as any).image ? ' sm:flex' : ''}`}>
+            <div key={block.id} className={`rounded-2xl border border-border bg-card overflow-hidden${(block as any).image ? ' sm:flex' : ''}`} style={_cardRadStyle}>
               {(block as any).image && <div className="sm:w-64 flex-shrink-0 h-48 sm:h-auto"><img src={(block as any).image} alt="" className="w-full h-full object-cover" /></div>}
               <div className="p-5 flex flex-col justify-center gap-2">
                 {block.title && <h3 className={`${(block as any).titleSize ? `text-${(block as any).titleSize}` : 'text-lg'} tracking-wide mb-1 text-center ${(block as any).titleBold !== false ? 'font-bold' : 'font-normal'} ${(block as any).titleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (block as any).titleFont || undefined }}>{block.title}</h3>}
@@ -757,7 +757,7 @@ function ReviewsList({ reviewsData: initial, dealerId, isOwnDealer }: { reviewsD
       {loading ? (
         <div className="h-20 flex items-center justify-center"><span className="text-sm text-muted-foreground">Chargement…</span></div>
       ) : items.map((r: any) => (
-        <div key={r.id} className="bg-card border border-border rounded-2xl px-5 py-4">
+        <div key={r.id} className="bg-card border border-border rounded-2xl px-5 py-4" style={_cardRadStyle}>
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold flex-shrink-0">
@@ -1499,7 +1499,7 @@ export default function DealerPage() {
   })();
   // Global card border-radius (px) — 16 = rounded-2xl default
   const _cardRad: number = (disp as any).cardRadius ?? 16;
-  const _cardRadStyle = _cardRad !== 16 ? { borderRadius: `${_cardRad}px` } : undefined;
+  const _cardRadStyle: React.CSSProperties = { borderRadius: `${_cardRad}px` };
 
   // Build tab list, honouring the drag order saved in the dashboard
   const _sysTabs: { id: string; label: string; icon: React.ElementType; count?: number }[] = [
@@ -2556,7 +2556,7 @@ export default function DealerPage() {
                   >
                     {loopedListings.map((listing, idx) => (
                       <div key={`${listing.id}-${idx}`} className="flex-shrink-0 pb-3" style={{ width: carouselCardWidth }}>
-                        <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} fromDealerId={dealerId} fromDealerSlug={d.slug} />
+                        <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} fromDealerId={dealerId} fromDealerSlug={d.slug} />
                       </div>
                     ))}
                   </div>
@@ -2637,7 +2637,7 @@ export default function DealerPage() {
                               <div className="flex gap-4 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' } as React.CSSProperties}>
                                 {featured.map(listing => (
                                   <div key={listing.id} className="flex-shrink-0 w-64">
-                                    <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} fromDealerId={dealerId} fromDealerSlug={d.slug} />
+                                    <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} fromDealerId={dealerId} fromDealerSlug={d.slug} />
                                   </div>
                                 ))}
                               </div>
@@ -2646,7 +2646,7 @@ export default function DealerPage() {
                           );
                         })()}
                         <div className={listingsGridClass}>
-                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} fromDealerId={dealerId} fromDealerSlug={d.slug} />)}
+                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} fromDealerId={dealerId} fromDealerSlug={d.slug} />)}
                         </div>
                         {totalPages > 1 && (
                           <div className="mt-6 flex items-center justify-center gap-3">
@@ -2960,7 +2960,7 @@ export default function DealerPage() {
                       ) : (
                       <div className={vehiculesGridClass}>
                         {pageItems.map((listing: any) => (
-                          <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} fromDealerId={dealerId} fromDealerSlug={d.slug} />
+                          <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} fromDealerId={dealerId} fromDealerSlug={d.slug} />
                         ))}
                       </div>
                       )}
@@ -3133,7 +3133,7 @@ export default function DealerPage() {
                   return (
                     <div key={gi}>
                       {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
-                      <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '280px' }}>
+                      <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '280px', ..._cardRadStyle }}>
                         {card.image && (<div className="w-2/5 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>)}
                         <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-3/5' : 'w-full'}`}>
                           {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
@@ -3148,7 +3148,7 @@ export default function DealerPage() {
                   return (
                     <div key={gi}>
                       {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
-                      <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '520px' }}>
+                      <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '520px', ..._cardRadStyle }}>
                         {card.image && (<div className="w-1/2 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>)}
                         <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
                           {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
@@ -3974,7 +3974,7 @@ export default function DealerPage() {
             )}
             {/* Submit form */}
             {user ? (
-              <div className="bg-card border border-border rounded-2xl p-5">
+              <div className="bg-card border border-border rounded-2xl p-5" style={_cardRadStyle}>
                 <h3 className={`text-sm mb-3 ${(disp as any).reviewsFormTitleBold !== false ? 'font-semibold' : 'font-normal'} ${(disp as any).reviewsFormTitleCaps ? 'uppercase tracking-wide' : ''}`}>
                   {(disp as any).reviewsFormTitle || 'Laisser un avis'}
                 </h3>
@@ -4040,7 +4040,7 @@ export default function DealerPage() {
               }));
               const max = Math.max(...counts.map(c => c.count), 1);
               return (
-                <div className="bg-card border border-border rounded-2xl p-5">
+                <div className="bg-card border border-border rounded-2xl p-5" style={_cardRadStyle}>
                   <div className="flex items-center gap-5">
                     <div className="text-center shrink-0">
                       <p className="text-4xl font-bold">{avgRating.toFixed(1)}</p>
@@ -4670,7 +4670,7 @@ export default function DealerPage() {
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {(reviewsData as any).items.slice(0, 6).map((r: any) => (
-                <div key={r.id} className="bg-card border border-border rounded-2xl px-5 py-4">
+                <div key={r.id} className="bg-card border border-border rounded-2xl px-5 py-4" style={_cardRadStyle}>
                   <div className="flex items-center gap-3 mb-2">
                     <div className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold flex-shrink-0">
                       {(r.userName ?? 'U').charAt(0).toUpperCase()}
