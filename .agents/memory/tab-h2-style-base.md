@@ -45,6 +45,13 @@ Always use `{ xs, sm, base, lg, xl, '2xl', '3xl', '4xl' }` — the '4xl' entry (
 ## Bold and caps on post titles
 When rendering the expanded post title `<h2>`, always include `h2BoldCls` AND `h2CapsCls` in the className alongside `h2InlineStyle` — omitting either breaks the typography panel's control over those properties.
 
+## Google Font loading — use <link>, never @import in dynamic <style>
+`@import url(...)` inside a `<style dangerouslySetInnerHTML>` element inserted by React is **silently ignored by Chrome** after page load. The CSS `font-family` rule still applies, but since the font never loads, the browser falls back to system-ui — the page appears unchanged to the user.
+
+**Fix**: Call `loadGoogleFontOnce(family)` inside a `useEffect` that fires whenever `displayOptions.globalFontFamily` changes. The `useEffect` **must** be placed before any early returns in `DealerPage` (i.e., alongside the other `useEffect`s around line 1280, reading from the raw `(dealer as any)?.displayOptions` string, NOT from the computed `disp` object which is declared later). Placing it after an early return causes a React rules-of-hooks violation.
+
+`loadGoogleFontOnce` appends `<link rel="stylesheet" href="...googleapis.com/...">` to `document.head` — this is reliably processed by every browser regardless of when it's inserted.
+
 ## Global typography save reset (DealerDashboardPage TypographySection.handleSave)
 The global save must clear ALL per-section font overrides so the new global settings propagate everywhere:
 - `resetCards` must include `titleFont: '', textFont: ''` (in addition to size/bold/italic/caps)

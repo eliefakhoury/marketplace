@@ -520,7 +520,7 @@ function loadGoogleFontOnce(family: string) {
   const id = `gfont-${family.replace(/\s/g, '-')}`;
   if (typeof document !== 'undefined' && !document.getElementById(id)) {
     const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet';
-    l.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:wght@400;700&display=swap`;
+    l.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap`;
     document.head.appendChild(l);
   }
 }
@@ -1280,6 +1280,13 @@ export default function DealerPage() {
   useEffect(() => {
     setPreviewPrimaryColor(null);
   }, [(dealer as any)?.primaryColor]);
+  // Load global font family via a reliable <link> tag (Chrome ignores @import in dynamic <style> tags)
+  useEffect(() => {
+    const rawOpts = previewDisplayOptions ?? (dealer as any)?.displayOptions;
+    let font = '';
+    try { font = rawOpts ? (JSON.parse(rawOpts)?.globalFontFamily ?? '') : ''; } catch {}
+    if (font && !SYSTEM_FONTS.has(font)) loadGoogleFontOnce(font);
+  }, [previewDisplayOptions, (dealer as any)?.displayOptions]);
   const { data: customPages = [] } = useQuery<any[]>({
     queryKey: ['dealerCustomPages', dealerId],
     queryFn: () => customFetch<any[]>(`/api/dealers/${dealerId}/pages`),
@@ -2813,7 +2820,7 @@ export default function DealerPage() {
         const tfi  = disp.textItalic ? 'italic' : '';
         return (
           <style dangerouslySetInnerHTML={{ __html: `
-            ${disp.globalFontFamily ? `@import url('https://fonts.googleapis.com/css2?family=${encodeURIComponent(disp.globalFontFamily as string).replace(/%20/g,'+')}:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');` : ''}
+             /* Font loaded via <link> in useEffect — @import in dynamic <style> is ignored by Chrome */
             /* specificity 0,1,1 — beats Tailwind (0,1,0), loses to inline styles */
             ${disp.globalFontFamily ? `[data-dealer-content],[data-dealer-content] * { font-family:'${disp.globalFontFamily}',system-ui,sans-serif; }` : ''}
             [data-dealer-content] h1,[data-dealer-content] h2 {
