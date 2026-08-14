@@ -1229,9 +1229,10 @@ export default function DealerPage() {
   });
   const dealerId = isSlug ? (slugDealer?.id ?? 0) : numericId;
   const search = useSearch();
-  const initialTab = new URLSearchParams(search).get('tab') ?? 'annonces';
+  const initialTab    = new URLSearchParams(search).get('tab')  ?? 'annonces';
+  const initialPostId = new URLSearchParams(search).get('post') ?? null;
   const [tab, setTab] = useState<string>(initialTab);
-  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
+  const [selectedPostId, setSelectedPostId] = useState<string | null>(initialPostId);
   const { user } = useAuth();
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -1280,6 +1281,21 @@ export default function DealerPage() {
     queryFn: () => customFetch<any[]>(`/api/dealers/${dealerId}/pages`),
     enabled: !!dealerId,
   });
+
+  // ── Blog & guide posts — fetched from API (lazy-migrated from displayOptions on first call) ──
+  const { data: _blogPostsData = [] } = useQuery<any[]>({
+    queryKey: ['dealerPosts', dealerId, 'blog'],
+    queryFn: () => customFetch<any[]>(`/api/dealers/${dealerId}/posts?kind=blog`),
+    enabled: !!dealerId,
+  });
+  const { data: _guidePostsData = [] } = useQuery<any[]>({
+    queryKey: ['dealerPosts', dealerId, 'guide'],
+    queryFn: () => customFetch<any[]>(`/api/dealers/${dealerId}/posts?kind=guide`),
+    enabled: !!dealerId,
+  });
+  // Normalise: use originalCreatedAt (preserved from displayOptions) as the display date
+  const blogPosts  = (_blogPostsData  as any[]).map((p: any) => ({ ...p, createdAt: (p.originalCreatedAt ?? p.createdAt) as string }));
+  const guidePosts = (_guidePostsData as any[]).map((p: any) => ({ ...p, createdAt: (p.originalCreatedAt ?? p.createdAt) as string }));
 
   // Reviews
   const { data: reviewsData, isLoading: reviewsLoading } = useQuery({
@@ -1465,9 +1481,7 @@ export default function DealerPage() {
   // Per-article SEO: update <title> and meta description while a post is open
   useEffect(() => {
     if (!selectedPostId) return;
-    const _d = (() => { try { return (dealer as any)?.displayOptions ? JSON.parse((dealer as any).displayOptions) : {}; } catch { return {}; } })();
-    const allPosts: any[] = [...(Array.isArray(_d.blogPosts) ? _d.blogPosts : []), ...(Array.isArray(_d.guidePosts) ? _d.guidePosts : [])];
-    const post = allPosts.find(p => p.id === selectedPostId);
+    const post = [...blogPosts, ...guidePosts].find((p: any) => p.id === selectedPostId);
     if (!post) return;
 
     const origTitle = document.title;
@@ -1481,7 +1495,8 @@ export default function DealerPage() {
       document.title = origTitle;
       if (metaDesc) metaDesc.content = origDesc;
     };
-  }, [selectedPostId, (dealer as any)?.displayOptions]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPostId, blogPosts, guidePosts]);
 
   // Scroll the opened post into view — col-span-full causes the grid to move the
   // article to a new row (before the other cards), so it may leave the viewport.
@@ -1495,6 +1510,14 @@ export default function DealerPage() {
       window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
     }, 80);
     return () => clearTimeout(id);
+  }, [selectedPostId]);
+
+  // Sync ?post= URL param so posts are shareable and the back button works
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (selectedPostId) { params.set('post', selectedPostId); } else { params.delete('post'); }
+    const qs = params.toString();
+    window.history.replaceState(null, '', qs ? '?' + qs : window.location.pathname);
   }, [selectedPostId]);
 
   const startConversation = useStartConversation();
@@ -2080,8 +2103,7 @@ export default function DealerPage() {
     </div>
   );
   const _renderContenus = (sectionKey: string) => {
-    const blogPosts: any[]  = (() => { try { const r = disp.blogPosts;  return Array.isArray(r) ? r : []; } catch { return []; } })();
-    const guidePosts: any[] = (() => { try { const r = disp.guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
+    // blogPosts / guidePosts come from the top-level API useQuery hooks
     const allContenus = [
       ...blogPosts.map((p: any)  => ({ ...p, _kind: 'blog'  as const })),
       ...guidePosts.map((p: any) => ({ ...p, _kind: 'guide' as const })),
@@ -4535,7 +4557,7 @@ export default function DealerPage() {
         {tab === 'blog' && (() => {
           type FtSection = { id: string; image: string; text: string };
           type FtPost = { id: string; title: string; coverImage: string; intro?: string; body: string; sections?: FtSection[]; createdAt: string };
-          const posts: FtPost[] = (() => { try { const r = (disp as any).blogPosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
+          const posts: FtPost[] = blogPosts as FtPost[];
           const _szM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
           const _bts = (disp as any).blogTitleStyle ?? {};
           const _bss = (disp as any).blogSubtitleStyle ?? {};
@@ -4704,7 +4726,7 @@ export default function DealerPage() {
         {tab === 'guide' && (() => {
           type FtSection = { id: string; image: string; text: string };
           type FtPost = { id: string; title: string; coverImage: string; intro?: string; body: string; sections?: FtSection[]; createdAt: string };
-          const posts: FtPost[] = (() => { try { const r = (disp as any).guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
+          const posts: FtPost[] = guidePosts as FtPost[];
           const _szM2: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
           const _gts = (disp as any).guideTitleStyle ?? {};
           const _gss = (disp as any).guideSubtitleStyle ?? {};
@@ -5396,8 +5418,7 @@ export default function DealerPage() {
 
       {/* ── Blog & Guide combined preview card ── */}
       {tab !== 'annonces' && tabBottomSecs.includes('contenus') && (() => {
-        const blogPosts: any[]  = (() => { try { const r = disp.blogPosts;  return Array.isArray(r) ? r : []; } catch { return []; } })();
-        const guidePosts: any[] = (() => { try { const r = disp.guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
+        // blogPosts / guidePosts come from the top-level API useQuery hooks
         const recentBlogs  = [...blogPosts ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 1);
         const recentGuides = [...guidePosts].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 1);
         // All posts across both types, sorted by date

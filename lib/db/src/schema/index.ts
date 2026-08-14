@@ -39,3 +39,4 @@ export * from "./listingAvailabilitySlots";
 export * from "./carWantedAds";
 export * from "./dealerLeads";
 export * from "./discountCampaigns";
+export * from "./dealerPosts";

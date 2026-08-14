@@ -5011,9 +5011,19 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
 
   // ── Blog / Guide posts ──
-  // Derived from dealer prop directly — never stale on remount
-  const blogPosts:  Post[] = (() => { try { const r = currentDispOpts.blogPosts;  return Array.isArray(r) ? r : []; } catch { return []; } })();
-  const guidePosts: Post[] = (() => { try { const r = currentDispOpts.guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
+  // Fetched from the new dealer_posts table via API
+  const { data: blogPostsData = [], refetch: refetchBlogPosts } = useQuery({
+    queryKey: ['dealerPosts', dealerId, 'blog'],
+    queryFn: () => customFetch<any[]>(`/api/dealers/${dealerId}/posts?kind=blog`),
+    enabled: !!dealerId,
+  });
+  const { data: guidePostsData = [], refetch: refetchGuidePosts } = useQuery({
+    queryKey: ['dealerPosts', dealerId, 'guide'],
+    queryFn: () => customFetch<any[]>(`/api/dealers/${dealerId}/posts?kind=guide`),
+    enabled: !!dealerId,
+  });
+  const blogPosts: Post[] = blogPostsData as Post[];
+  const guidePosts: Post[] = guidePostsData as Post[];
   const [addingPost,        setAddingPost]        = useState<'blog' | 'guide' | null>(null);
   const [newPostTitle,      setNewPostTitle]       = useState('');
   const [newPostImage,      setNewPostImage]       = useState('');
@@ -7899,20 +7909,24 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                 <button type="button" onClick={() => { setAddingPost(null); setEditingPostId(null); }} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
                                 <button type="button" disabled={!newPostTitle.trim() || (!newPostImage && !editingPostId) || savingPosts === 'blog' || overLimit}
                                   onClick={async () => {
-                                    const existing = editingPostId ? blogPosts.find(p => p.id === editingPostId) : undefined;
-                                    const post: Post = {
-                                      id: editingPostId ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-                                      title: newPostTitle.trim(), coverImage: newPostImage,
-                                      intro: newPostIntro.trim(), body: newPostBody.trim(),
-                                      sections: newPostSections.filter(s => s.image || s.text.trim()),
-                                      createdAt: existing?.createdAt ?? new Date().toISOString(),
-                                      seoTitle: newPostSeoTitle.trim() || undefined,
-                                      seoDescription: newPostSeoDescription.trim() || undefined,
-                                    };
-                                    const next = editingPostId
-                                      ? blogPosts.map(p => p.id === editingPostId ? post : p)
-                                      : [post, ...blogPosts];
-                                    await savePostList('blog', next);
+                                    setSavingPosts('blog');
+                                    try {
+                                      const postObj = {
+                                        title: newPostTitle.trim(), coverImage: newPostImage,
+                                        intro: newPostIntro.trim(), body: newPostBody.trim(),
+                                        sections: newPostSections.filter(s => s.image || s.text.trim()),
+                                        seoTitle: newPostSeoTitle.trim() || undefined,
+                                        seoDescription: newPostSeoDescription.trim() || undefined,
+                                      };
+                                      if (editingPostId) {
+                                        await customFetch(`/api/dealers/${dealerId}/posts/${editingPostId}`, { method: 'PATCH', body: JSON.stringify(postObj) });
+                                      } else {
+                                        await customFetch(`/api/dealers/${dealerId}/posts`, { method: 'POST', body: JSON.stringify({ kind: 'blog', ...postObj }) });
+                                      }
+                                      refetchBlogPosts();
+                                      toast({ title: 'Enregistré ✓' });
+                                    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+                                    setSavingPosts(null);
                                     setAddingPost(null);
                                     setEditingPostId(null);
                                   }}
@@ -7929,12 +7943,16 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                   {blogPosts.length === 0 && addingPost !== 'blog' ? (
                     <p className="text-sm text-muted-foreground text-center py-6 border border-dashed border-border rounded-xl">Aucun article. Cliquez sur « Nouvel article » pour commencer.</p>
                   ) : blogPosts.length > 0 && addingPost !== 'blog' ? (
-                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
+                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={async ({ active, over }) => {
                       if (!over || active.id === over.id) return;
                       const oldIdx = blogPosts.findIndex(p => p.id === active.id);
                       const newIdx = blogPosts.findIndex(p => p.id === over.id);
                       if (oldIdx < 0 || newIdx < 0) return;
-                      savePostList('blog', arrayMove(blogPosts, oldIdx, newIdx));
+                      const reordered = arrayMove(blogPosts, oldIdx, newIdx);
+                      qc.setQueryData(['dealerPosts', dealerId, 'blog'], reordered);
+                      try {
+                        await customFetch(`/api/dealers/${dealerId}/posts/reorder`, { method: 'PATCH', body: JSON.stringify({ kind: 'blog', order: reordered.map((p: any) => p.id) }) });
+                      } catch { toast({ title: 'Erreur', variant: 'destructive' }); refetchBlogPosts(); }
                     }}>
                       <SortableContext items={blogPosts.map(p => p.id)} strategy={verticalListSortingStrategy}>
                         <div className="space-y-2">
@@ -7952,8 +7970,10 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                 setAddingPost('blog');
                               }}
                               onDelete={async () => {
-                                const next = blogPosts.filter(pp => pp.id !== post.id);
-                                await savePostList('blog', next);
+                                try {
+                                  await customFetch(`/api/dealers/${dealerId}/posts/${post.id}`, { method: 'DELETE' });
+                                  refetchBlogPosts();
+                                } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
                               }}
                             />
                           ))}
@@ -8374,20 +8394,24 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                 <button type="button" onClick={() => { setAddingPost(null); setEditingPostId(null); }} className="px-4 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors focus:outline-none">Annuler</button>
                                 <button type="button" disabled={!newPostTitle.trim() || savingPosts === 'guide' || overLimit}
                                   onClick={async () => {
-                                    const existing = editingPostId ? guidePosts.find(p => p.id === editingPostId) : undefined;
-                                    const post: Post = {
-                                      id: editingPostId ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-                                      title: newPostTitle.trim(), coverImage: newPostImage,
-                                      intro: newPostIntro.trim(), body: newPostBody.trim(),
-                                      sections: newPostSections.filter(s => s.image || s.text.trim()),
-                                      createdAt: existing?.createdAt ?? new Date().toISOString(),
-                                      seoTitle: newPostSeoTitle.trim() || undefined,
-                                      seoDescription: newPostSeoDescription.trim() || undefined,
-                                    };
-                                    const next = editingPostId
-                                      ? guidePosts.map(p => p.id === editingPostId ? post : p)
-                                      : [post, ...guidePosts];
-                                    await savePostList('guide', next);
+                                    setSavingPosts('guide');
+                                    try {
+                                      const postObj = {
+                                        title: newPostTitle.trim(), coverImage: newPostImage,
+                                        intro: newPostIntro.trim(), body: newPostBody.trim(),
+                                        sections: newPostSections.filter(s => s.image || s.text.trim()),
+                                        seoTitle: newPostSeoTitle.trim() || undefined,
+                                        seoDescription: newPostSeoDescription.trim() || undefined,
+                                      };
+                                      if (editingPostId) {
+                                        await customFetch(`/api/dealers/${dealerId}/posts/${editingPostId}`, { method: 'PATCH', body: JSON.stringify(postObj) });
+                                      } else {
+                                        await customFetch(`/api/dealers/${dealerId}/posts`, { method: 'POST', body: JSON.stringify({ kind: 'guide', ...postObj }) });
+                                      }
+                                      refetchGuidePosts();
+                                      toast({ title: 'Enregistré ✓' });
+                                    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+                                    setSavingPosts(null);
                                     setAddingPost(null);
                                     setEditingPostId(null);
                                   }}
@@ -8404,12 +8428,16 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                   {guidePosts.length === 0 && addingPost !== 'guide' ? (
                     <p className="text-sm text-muted-foreground text-center py-6 border border-dashed border-border rounded-xl">Aucun guide. Cliquez sur « Nouveau guide » pour commencer.</p>
                   ) : guidePosts.length > 0 && addingPost !== 'guide' ? (
-                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
+                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={async ({ active, over }) => {
                       if (!over || active.id === over.id) return;
                       const oldIdx = guidePosts.findIndex(p => p.id === active.id);
                       const newIdx = guidePosts.findIndex(p => p.id === over.id);
                       if (oldIdx < 0 || newIdx < 0) return;
-                      savePostList('guide', arrayMove(guidePosts, oldIdx, newIdx));
+                      const reordered = arrayMove(guidePosts, oldIdx, newIdx);
+                      qc.setQueryData(['dealerPosts', dealerId, 'guide'], reordered);
+                      try {
+                        await customFetch(`/api/dealers/${dealerId}/posts/reorder`, { method: 'PATCH', body: JSON.stringify({ kind: 'guide', order: reordered.map((p: any) => p.id) }) });
+                      } catch { toast({ title: 'Erreur', variant: 'destructive' }); refetchGuidePosts(); }
                     }}>
                       <SortableContext items={guidePosts.map(p => p.id)} strategy={verticalListSortingStrategy}>
                         <div className="space-y-2">
@@ -8427,8 +8455,10 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                 setAddingPost('guide');
                               }}
                               onDelete={async () => {
-                                const next = guidePosts.filter(pp => pp.id !== post.id);
-                                await savePostList('guide', next);
+                                try {
+                                  await customFetch(`/api/dealers/${dealerId}/posts/${post.id}`, { method: 'DELETE' });
+                                  refetchGuidePosts();
+                                } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
                               }}
                             />
                           ))}

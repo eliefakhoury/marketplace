@@ -1,8 +1,8 @@
 import { Router, type IRouter } from "express";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
-import { eq, and, ne, desc, count, avg, sum, inArray, sql, countDistinct, gte, lt } from "drizzle-orm";
-import { db, dealersTable, listingsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable } from "@workspace/db";
+import { eq, and, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, lt } from "drizzle-orm";
+import { db, dealersTable, listingsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 import { createNotification } from "../lib/notifications";
@@ -91,36 +91,253 @@ router.get("/guides", async (req, res): Promise<void> => {
   res.setHeader("Cache-Control", "no-store");
   try {
     const limit = Math.min(12, Math.max(1, parseInt(String(req.query.limit ?? "6"), 10)));
-    const dealers = await db
-      .select({ id: dealersTable.id, name: dealersTable.name, slug: dealersTable.slug, displayOptions: dealersTable.displayOptions })
-      .from(dealersTable)
-      .where(eq(dealersTable.status, "approved"));
-
-    const guides: any[] = [];
-    for (const dealer of dealers) {
-      try {
-        const opts = JSON.parse(dealer.displayOptions ?? "{}");
-        const posts: any[] = Array.isArray(opts.guidePosts) ? opts.guidePosts : [];
-        for (const post of posts) {
-          if (!post?.id || !post?.title) continue;
-          guides.push({
-            id: post.id,
-            title: post.title,
-            intro: post.intro ?? null,
-            coverImage: post.coverImage ?? null,
-            createdAt: post.createdAt ?? null,
-            dealerId: dealer.id,
-            dealerName: dealer.name,
-            dealerSlug: dealer.slug,
-          });
-        }
-      } catch { /* skip malformed displayOptions */ }
-    }
-
-    guides.sort((a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime());
-    res.json(guides.slice(0, limit));
+    const guides = await db
+      .select({
+        id: dealerPostsTable.id,
+        title: dealerPostsTable.title,
+        intro: dealerPostsTable.intro,
+        coverImage: dealerPostsTable.coverImage,
+        createdAt: dealerPostsTable.originalCreatedAt,
+        dealerId: dealerPostsTable.dealerId,
+        dealerName: dealersTable.name,
+        dealerSlug: dealersTable.slug,
+      })
+      .from(dealerPostsTable)
+      .innerJoin(dealersTable, eq(dealerPostsTable.dealerId, dealersTable.id))
+      .where(and(eq(dealerPostsTable.kind, 'guide'), eq(dealersTable.status, 'approved')))
+      .orderBy(desc(dealerPostsTable.originalCreatedAt), desc(dealerPostsTable.createdAt))
+      .limit(limit);
+    res.json(guides);
   } catch (err) {
     console.error("[GET /guides] Unexpected error:", err);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+// Helper to format a post row for API responses
+function formatPost(post: typeof dealerPostsTable.$inferSelect) {
+  return {
+    id: post.id,
+    kind: post.kind,
+    title: post.title,
+    coverImage: post.coverImage,
+    intro: post.intro,
+    body: post.body,
+    sections: post.sectionsJson ? (() => { try { return JSON.parse(post.sectionsJson!); } catch { return []; } })() : [],
+    seoTitle: post.seoTitle,
+    seoDescription: post.seoDescription,
+    sortOrder: post.sortOrder,
+    originalCreatedAt: post.originalCreatedAt,
+    createdAt: post.createdAt,
+  };
+}
+
+// GET /dealers/:dealerId/posts — public, no auth
+router.get("/dealers/:dealerId/posts", async (req, res): Promise<void> => {
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+  const kind = String(req.query.kind ?? "blog");
+  if (kind !== "blog" && kind !== "guide") { res.status(400).json({ error: "kind must be 'blog' or 'guide'" }); return; }
+
+  try {
+    let posts = await db
+      .select()
+      .from(dealerPostsTable)
+      .where(and(eq(dealerPostsTable.dealerId, dealerId), eq(dealerPostsTable.kind, kind)))
+      .orderBy(asc(dealerPostsTable.sortOrder), desc(dealerPostsTable.createdAt));
+
+    // Lazy migration: if no posts in table, seed from displayOptions JSON
+    if (posts.length === 0) {
+      const [dealer] = await db.select({ displayOptions: dealersTable.displayOptions })
+        .from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+      if (dealer?.displayOptions) {
+        try {
+          const opts = JSON.parse(dealer.displayOptions);
+          const jsonKey = kind === "blog" ? "blogPosts" : "guidePosts";
+          const rawPosts: any[] = Array.isArray(opts[jsonKey]) ? opts[jsonKey] : [];
+          if (rawPosts.length > 0) {
+            const toInsert = rawPosts
+              .filter((p: any) => p?.id && p?.title)
+              .map((p: any, i: number) => ({
+                id: String(p.id),
+                dealerId,
+                kind,
+                title: String(p.title),
+                coverImage: p.coverImage ?? null,
+                intro: p.intro ?? null,
+                body: p.body ?? null,
+                sectionsJson: p.sections ? JSON.stringify(p.sections) : null,
+                seoTitle: p.seoTitle ?? null,
+                seoDescription: p.seoDescription ?? null,
+                sortOrder: i,
+                originalCreatedAt: p.createdAt ? new Date(p.createdAt) : null,
+              }));
+            if (toInsert.length > 0) {
+              await db.insert(dealerPostsTable).values(toInsert).onConflictDoNothing();
+              posts = await db
+                .select()
+                .from(dealerPostsTable)
+                .where(and(eq(dealerPostsTable.dealerId, dealerId), eq(dealerPostsTable.kind, kind)))
+                .orderBy(asc(dealerPostsTable.sortOrder), desc(dealerPostsTable.createdAt));
+            }
+          }
+        } catch { /* non-fatal — skip malformed displayOptions */ }
+      }
+    }
+
+    res.json(posts.map(formatPost));
+  } catch (err) {
+    console.error("[GET /dealers/:dealerId/posts] Unexpected error:", err);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+// POST /dealers/:dealerId/posts — auth required, dealer must own it
+router.post("/dealers/:dealerId/posts", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+
+  try {
+    const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+    if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+    if (dealer.userId !== user.id) { res.status(403).json({ error: "Forbidden" }); return; }
+
+    const { kind, title, coverImage, intro, body, sections, seoTitle, seoDescription } = req.body;
+    if (!kind || (kind !== "blog" && kind !== "guide")) { res.status(400).json({ error: "kind must be 'blog' or 'guide'" }); return; }
+    if (!title) { res.status(400).json({ error: "title is required" }); return; }
+
+    const id = crypto.randomUUID();
+    const [created] = await db.insert(dealerPostsTable).values({
+      id,
+      dealerId,
+      kind: String(kind),
+      title: String(title),
+      coverImage: coverImage ? String(coverImage) : null,
+      intro: intro ? String(intro) : null,
+      body: body ? String(body) : null,
+      sectionsJson: sections ? JSON.stringify(sections) : null,
+      seoTitle: seoTitle ? String(seoTitle) : null,
+      seoDescription: seoDescription ? String(seoDescription) : null,
+      sortOrder: 0,
+      originalCreatedAt: new Date(),
+    }).returning();
+
+    // Clean up displayOptions: strip old JSON posts for this kind to avoid duplication
+    if (dealer.displayOptions) {
+      try {
+        const opts = JSON.parse(dealer.displayOptions);
+        const jsonKey = kind === "blog" ? "blogPosts" : "guidePosts";
+        if (opts[jsonKey]) {
+          delete opts[jsonKey];
+          await db.update(dealersTable)
+            .set({ displayOptions: JSON.stringify(opts) })
+            .where(eq(dealersTable.id, dealerId));
+        }
+      } catch { /* non-fatal */ }
+    }
+
+    res.status(201).json(formatPost(created));
+  } catch (err) {
+    console.error("[POST /dealers/:dealerId/posts] Unexpected error:", err);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+// PATCH /dealers/:dealerId/posts/reorder — auth required (MUST be before /:postId)
+router.patch("/dealers/:dealerId/posts/reorder", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+
+  try {
+    const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+    if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+    if (dealer.userId !== user.id) { res.status(403).json({ error: "Forbidden" }); return; }
+
+    const { kind, order } = req.body;
+    if (!Array.isArray(order)) { res.status(400).json({ error: "order must be an array of post IDs" }); return; }
+
+    // Update sortOrder for each post in a transaction
+    await db.transaction(async (tx) => {
+      for (let i = 0; i < order.length; i++) {
+        await tx.update(dealerPostsTable)
+          .set({ sortOrder: i })
+          .where(and(
+            eq(dealerPostsTable.id, String(order[i])),
+            eq(dealerPostsTable.dealerId, dealerId),
+            kind ? eq(dealerPostsTable.kind, String(kind)) : undefined,
+          ));
+      }
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error("[PATCH /dealers/:dealerId/posts/reorder] Unexpected error:", err);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+// PATCH /dealers/:dealerId/posts/:postId — auth required, dealer must own it
+router.patch("/dealers/:dealerId/posts/:postId", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+  const postId = String(req.params.postId);
+
+  try {
+    const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+    if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+    if (dealer.userId !== user.id) { res.status(403).json({ error: "Forbidden" }); return; }
+
+    const [existing] = await db.select().from(dealerPostsTable)
+      .where(and(eq(dealerPostsTable.id, postId), eq(dealerPostsTable.dealerId, dealerId))).limit(1);
+    if (!existing) { res.status(404).json({ error: "Post not found" }); return; }
+
+    const set: Partial<typeof dealerPostsTable.$inferInsert> = {};
+    if (req.body.title !== undefined) set.title = String(req.body.title);
+    if (req.body.coverImage !== undefined) set.coverImage = req.body.coverImage ? String(req.body.coverImage) : null;
+    if (req.body.intro !== undefined) set.intro = req.body.intro ? String(req.body.intro) : null;
+    if (req.body.body !== undefined) set.body = req.body.body ? String(req.body.body) : null;
+    if (req.body.sections !== undefined) set.sectionsJson = req.body.sections ? JSON.stringify(req.body.sections) : null;
+    if (req.body.seoTitle !== undefined) set.seoTitle = req.body.seoTitle ? String(req.body.seoTitle) : null;
+    if (req.body.seoDescription !== undefined) set.seoDescription = req.body.seoDescription ? String(req.body.seoDescription) : null;
+    if (req.body.sortOrder !== undefined) set.sortOrder = Number(req.body.sortOrder);
+
+    const [updated] = await db.update(dealerPostsTable)
+      .set(set)
+      .where(eq(dealerPostsTable.id, postId))
+      .returning();
+
+    res.json(formatPost(updated));
+  } catch (err) {
+    console.error("[PATCH /dealers/:dealerId/posts/:postId] Unexpected error:", err);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+// DELETE /dealers/:dealerId/posts/:postId — auth required, dealer must own it
+router.delete("/dealers/:dealerId/posts/:postId", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+  const postId = String(req.params.postId);
+
+  try {
+    const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+    if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+    if (dealer.userId !== user.id) { res.status(403).json({ error: "Forbidden" }); return; }
+
+    const [existing] = await db.select().from(dealerPostsTable)
+      .where(and(eq(dealerPostsTable.id, postId), eq(dealerPostsTable.dealerId, dealerId))).limit(1);
+    if (!existing) { res.status(404).json({ error: "Post not found" }); return; }
+
+    await db.delete(dealerPostsTable)
+      .where(and(eq(dealerPostsTable.id, postId), eq(dealerPostsTable.dealerId, dealerId)));
+
+    res.status(204).send();
+  } catch (err) {
+    console.error("[DELETE /dealers/:dealerId/posts/:postId] Unexpected error:", err);
     res.status(500).json({ message: "Internal server error" });
   }
 });
