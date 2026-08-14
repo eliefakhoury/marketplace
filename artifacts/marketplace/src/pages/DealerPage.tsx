@@ -208,7 +208,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                   const nm = c.title || '';
                   const ini = nm ? nm.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase() : '?';
                   return (
-                    <div key={i} className={`bg-card border border-border p-5 flex flex-col items-center gap-2.5 text-center${c.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
+                    <div key={i} className={`bg-card border border-border p-5 flex flex-col items-center gap-2.5 text-center min-h-[190px] justify-start${c.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
                       <div className="w-20 h-20 rounded-full overflow-hidden flex-shrink-0 border border-border">
                         {c.image
                           ? <img src={c.image} alt={nm} className="w-full h-full object-cover" />
@@ -3085,7 +3085,7 @@ export default function DealerPage() {
                         const nm = c.title || '';
                         const ini = nm ? nm.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase() : '?';
                         return (
-                          <div key={i} className={`bg-card border border-border p-5 flex flex-col items-center gap-2.5 text-center${c.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
+                          <div key={i} className={`bg-card border border-border p-5 flex flex-col items-center gap-2.5 text-center min-h-[190px] justify-start${c.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
                             <div className={`w-20 h-20 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center text-xl font-bold text-white ${icoH2Cls}`} style={c.image ? undefined : _icoColorSt}>
                               {c.image
                                 ? <img src={c.image} alt={nm} className="w-full h-full object-cover" />
