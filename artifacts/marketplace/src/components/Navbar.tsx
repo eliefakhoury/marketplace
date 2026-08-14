@@ -23,8 +23,9 @@ import { useCurrency, type Currency } from '@/hooks/useCurrency';
 
 export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const isAccountPage = location.startsWith('/account');
   const { currency, setCurrency } = useCurrency();
   const [isDark, setIsDark] = useState(() => {
     const stored = localStorage.getItem('theme');
@@ -148,8 +149,8 @@ export default function Navbar() {
           </Link>
         </div>
 
-        {/* Nav links — center (hidden for dealers) */}
-        {!isDealer && (
+        {/* Nav links — center (hidden for dealers and on account page) */}
+        {!isDealer && !isAccountPage && (
           <div className="hidden md:flex items-center gap-4 text-sm font-medium text-muted-foreground">
             <Link href="/listings" className="hover:text-foreground transition-colors">
               Annonces
@@ -171,34 +172,38 @@ export default function Navbar() {
 
         {/* Desktop right side */}
         <div className="flex-1 hidden md:flex items-center gap-3 justify-end">
-          {!isDealer && (
+          {!isDealer && !isAccountPage && (
             <Button variant="default" className="bg-accent text-accent-foreground hover:bg-accent/90 border-transparent" onClick={() => setLocation('/sell')}>
               Déposer une annonce
             </Button>
           )}
 
-          {/* Currency selector */}
-          <Select value={currency} onValueChange={(v) => setCurrency(v as Currency)}>
-            <SelectTrigger className="w-20 h-9 text-xs border-muted focus:ring-0 focus:ring-offset-0">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="end">
-              <SelectItem value="XOF" className="text-xs">XOF (FCFA)</SelectItem>
-              <SelectItem value="EUR" className="text-xs">EUR (€)</SelectItem>
-              <SelectItem value="USD" className="text-xs">USD ($)</SelectItem>
-            </SelectContent>
-          </Select>
+          {!isAccountPage && (
+            <>
+              {/* Currency selector */}
+              <Select value={currency} onValueChange={(v) => setCurrency(v as Currency)}>
+                <SelectTrigger className="w-20 h-9 text-xs border-muted focus:ring-0 focus:ring-offset-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="XOF" className="text-xs">XOF (FCFA)</SelectItem>
+                  <SelectItem value="EUR" className="text-xs">EUR (€)</SelectItem>
+                  <SelectItem value="USD" className="text-xs">USD ($)</SelectItem>
+                </SelectContent>
+              </Select>
 
-          {/* Dark mode toggle */}
-          <button
-            onClick={() => setIsDark(d => !d)}
-            className="relative p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-muted"
-            title={isDark ? 'Passer en mode clair' : 'Passer en mode sombre'}
-          >
-            {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-          </button>
+              {/* Dark mode toggle */}
+              <button
+                onClick={() => setIsDark(d => !d)}
+                className="relative p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-muted"
+                title={isDark ? 'Passer en mode clair' : 'Passer en mode sombre'}
+              >
+                {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+              </button>
+            </>
+          )}
 
-          {isAuthenticated && (
+          {isAuthenticated && !isAccountPage && (
             <DropdownMenu onOpenChange={handleBellOpen}>
               <DropdownMenuTrigger asChild>
                 <button
@@ -267,7 +272,7 @@ export default function Navbar() {
           )}
 
           {/* Task: messaging-voip — visible messages icon with unread badge on desktop nav */}
-          {isAuthenticated && (
+          {isAuthenticated && !isAccountPage && (
             <Link href="/messages">
               <button
                 className="relative p-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-muted"
@@ -343,14 +348,16 @@ export default function Navbar() {
           )}
         </div>
 
-        {/* Mobile hamburger */}
-        <button
-          className="md:hidden p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center text-foreground"
-          onClick={() => setMobileOpen(!mobileOpen)}
-          aria-label="Menu"
-        >
-          {mobileOpen ? <X /> : <Menu />}
-        </button>
+        {/* Mobile hamburger — hidden on account page */}
+        {!isAccountPage && (
+          <button
+            className="md:hidden p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center text-foreground"
+            onClick={() => setMobileOpen(!mobileOpen)}
+            aria-label="Menu"
+          >
+            {mobileOpen ? <X /> : <Menu />}
+          </button>
+        )}
       </div>
 
       {/* Mobile menu */}
