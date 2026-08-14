@@ -295,7 +295,7 @@ function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: ()
   const { data: fees = [] } = useGetListingFees();
   const { mutate: renewListing, isPending } = useRenewListing();
   const [provider, setProvider] = React.useState<string>('wave');
-  const [payersetPayerPhone] = React.useState('');
+  const [payerPhone, setPayerPhone] = React.useState('');
   const [isPaying, setIsPaying] = React.useState(false);
 
   const isDealer = listing.dealerRadiusKm != null;
@@ -303,12 +303,13 @@ function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: ()
   const priceError = isDealer && newPrice !== null && newPrice >= listing.price
     ? 'Le nouveau prix doit être inférieur au prix actuel.'
     : null;
-  const canSubmit = (!isDealer || (newPrice !== null && newPrice > 0 && newPrice < listing.price))
-    && (feeXof === 0 || payerPhone.trim().length >= 8);
 
   // Fee for the selected duration
   const feeEntry = fees.find((f: any) => f.durationDays === days);
   const feeXof: number = feeEntry?.priceXof ?? 0;
+
+  const canSubmit = (!isDealer || (newPrice !== null && newPrice > 0 && newPrice < listing.price))
+    && (feeXof === 0 || payerPhone.trim().length >= 8);
 
   // Stack days on top of current expiry (same logic as the API)
   const base = (listing.status === 'live' && listing.expiresAt && new Date(listing.expiresAt) > new Date())
@@ -1081,10 +1082,10 @@ function MesAnnonces() {
   const [searchQuery, setSearchQuery] = useState('');
   const { data, isLoading, refetch } = useGetMyListings(
     { status: statusFilter as any, limit: 50 },
-    { query: { refetchInterval: (query) => {
+    { query: { refetchInterval: (query: any) => {
       const items: any[] = (query.state.data as any)?.items ?? [];
       return items.some((l: any) => l.status === 'pending') ? 30_000 : false;
-    }}},
+    }}} as any,
   );
   const [expandedListingId, setExpandedListingId] = useState<number | null>(null);
   const { mutate: deleteListing } = useDeleteListing();
@@ -1801,7 +1802,7 @@ function OffresConcessionnaires() {
     );
   }
 
-  const radiusLabel = (km: number | null) => km ? `${km} km` : 'National';
+  const radiusLabel = (km: number | null | undefined) => km ? `${km} km` : 'National';
 
   return (
     <div className="space-y-6">
@@ -2670,7 +2671,7 @@ function VerificationSection() {
   const [status, setStatus] = useState<VerifStatus | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(true);
   const [flowActive, setFlowActive] = useState(false);
-  const [step, setStep] = useState<VerifStep>('selfie');
+  const [step, setStep] = useState<VerifStep>('selfie' as VerifStep);
   const [selfie, setSelfie] = useState<string | null>(null);
   const [idFront, setIdFront] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -2752,7 +2753,7 @@ function VerificationSection() {
     title, hint, icon: Icon, value, inputRef, capture, onCapture, onClear,
   }: {
     title: string; hint: string; icon: React.ElementType;
-    value: string | null; inputRef: React.RefObject<HTMLInputElement>;
+    value: string | null; inputRef: React.RefObject<HTMLInputElement | null>;
     capture?: 'user' | 'environment';
     onCapture: (e: React.ChangeEvent<HTMLInputElement>) => void;
     onClear: () => void;
@@ -3672,7 +3673,7 @@ function Parametres() {
   // ── Phone-change OTP flow ─────────────────────────────────────────────────
   type PhonePhase = 'locked' | 'entering' | 'requesting' | 'otp-sent' | 'verifying';
   const [phonePhase, setPhonePhase] = useState<PhonePhase>('locked');
-  const [newsetNewPhone]     = useState('');
+  const [newPhone, setNewPhone]     = useState('');
   const [phoneOtp, setPhoneOtp]     = useState('');
   const [phoneError, setPhoneError] = useState<string | null>(null);
 
@@ -3739,7 +3740,7 @@ function Parametres() {
           vacationMessage: vacationMessage || undefined,
           autoReplyEnabled,
           autoReplyMessage: autoReplyMessage || undefined,
-        },
+        } as any,
       },
       {
         onSuccess: () => toast({ title: 'Profil mis à jour ✓' }),
@@ -3793,7 +3794,7 @@ function Parametres() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="name">Nom complet</Label>
-            <Input id="name" value={name} disabled className="bg-muted" />
+            <Input id="name" value={name as any} disabled className="bg-muted" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="email">Email (facultatif)</Label>
@@ -4915,8 +4916,8 @@ export default function AccountPage() {
   const isOwner = !!(myDealer && (staffRole === 'owner' || (myDealer as any).userId === user?.id));
   const isManager = staffRole === 'manager';
   const canManageMembers = isOwner || isManager;
-  const { data: dealerStats } = useGetDealerStats(dealerId!, { query: { enabled: !!dealerId } });
-  const { data: dealerAllListings } = useGetDealerListings(dealerId!, { limit: 500, page: 1 }, { query: { enabled: !!dealerId } });
+  const { data: dealerStats } = useGetDealerStats(dealerId!, { query: { enabled: !!dealerId } } as any);
+  const { data: dealerAllListings } = useGetDealerListings(dealerId!, { limit: 500, page: 1 }, { query: { enabled: !!dealerId } } as any);
 
   const { data: convData } = useGetConversations({} as any);
   const allConversations: any[] = (convData as any) ?? [];
@@ -4989,9 +4990,9 @@ export default function AccountPage() {
                 <h1 className="text-xl font-bold text-white">{user?.name || 'Mon compte'}</h1>
                 <p className="text-white/60 text-sm">{user?.phone}</p>
                 {user?.email && <p className="text-white/60 text-sm">{user.email}</p>}
-                {user?.createdAt && (
+                {(user as any)?.createdAt && (
                   <p className="text-xs text-white/50 mt-1">
-                    Membre depuis {new Date(user.createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
+                    Membre depuis {new Date((user as any).createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
                   </p>
                 )}
                 {(user as any)?.identityVerifiedAt && (

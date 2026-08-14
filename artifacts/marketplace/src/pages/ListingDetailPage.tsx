@@ -10,7 +10,7 @@ import PriceDisplay from '@/components/PriceDisplay';
 import { useCurrency } from '@/hooks/useCurrency';
 import VerificationRequiredGate from '@/components/VerificationRequiredGate';
 import BookingModal from '@/components/BookingModal';
-import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Zap, Building2, ExternalLink, CalendarCheck, Flag, X, ChevronDown, ChevronLeft, ChevronRight, Share2, Copy, Check, Eye, Heart, Tag, AlertTriangle, CheckCircle2, ClipboardCheck, XCircle, AlertCircle, Gavel, Clock, Clock3, Link, Printer, QrCode, Code2, CalendarDays, TrendingDown } from 'lucide-react';
+import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Zap, Building2, ExternalLink, CalendarCheck, Flag, X, ChevronDown, ChevronLeft, ChevronRight, Share2, Copy, Check, Eye, Heart, Tag, AlertTriangle, CheckCircle2, ClipboardCheck, XCircle, AlertCircle, Gavel, Clock, Clock3, Link, Printer, QrCode, Code2, CalendarDays, TrendingDown, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -175,7 +175,7 @@ function SellerListings({ listing }: { listing: any }) {
   const dealerId = (listing as any).dealerId;
   const dealerSlug = (listing as any).fromDealerSlug ?? (listing as any).dealerSlug;
   const { data } = useGetListings(
-    dealerId ? { dealerId, limit: 5 } : { sellerId, limit: 5 },
+    (dealerId ? { dealerId, limit: 5 } : { sellerId, limit: 5 }) as any,
   );
   const { formatPrice } = useCurrency();
   const items: any[] = (data?.items ?? []).filter((l: any) => l.id !== listing.id).slice(0, 4);
@@ -614,7 +614,7 @@ export default function ListingDetailPage() {
   const qc = useQueryClient();
   // id may be a numeric string or a slug — pass as-is; API handles both
   const listingIdOrSlug: string | number = id && /^\d+$/.test(id) ? Number(id) : (id ?? '');
-  const { data: listing, isLoading } = useGetListing(listingIdOrSlug);
+  const { data: listing, isLoading } = useGetListing(listingIdOrSlug as any);
   const incrementView = useIncrementListingView();
   const startConversation = useStartConversation();
   const sendMsgMutation = useSendMessage();
@@ -740,10 +740,10 @@ export default function ListingDetailPage() {
     setSavingListing(true);
     try {
       if (wasSaved) {
-        await customFetch(`/api/listings/${listing.id}/save`, { method: 'DELETE' });
+        await customFetch(`/api/listings/${listing!.id}/save`, { method: 'DELETE' });
         toast({ title: 'Retiré des favoris' });
       } else {
-        await customFetch(`/api/listings/${listing.id}/save`, { method: 'PUT' });
+        await customFetch(`/api/listings/${listing!.id}/save`, { method: 'PUT' });
         toast({ title: 'Ajouté aux favoris ♥' });
       }
     } catch {
@@ -1005,7 +1005,7 @@ export default function ListingDetailPage() {
               }}
             >
               <img src={images[activeIdx]} alt={listing.title} className="w-full h-full object-contain cursor-zoom-in" onClick={() => setLightboxOpen(true)} />
-              {listing.status === 'sold' && (
+              {(listing.status as string) === 'sold' && (
                 <div className="absolute inset-0 bg-black/50 flex items-center justify-center pointer-events-none">
                   <span className="text-white font-bold text-2xl tracking-widest uppercase bg-black/60 px-6 py-2 rounded-full border-2 border-white/40">
                     Vendu
@@ -1095,7 +1095,7 @@ export default function ListingDetailPage() {
         {/* Right Column — Price & Actions */}
         <div className="space-y-6">
           {/* Sold / Expired status banner */}
-          {listing.status === 'sold' && (
+          {(listing.status as string) === 'sold' && (
             <div className="flex items-start gap-3 bg-gray-100 border border-gray-300 rounded-xl p-4 text-gray-700">
               <CheckCircle2 className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
               <div>
@@ -1161,15 +1161,15 @@ export default function ListingDetailPage() {
             })()}
             <div className="mb-4">
               <div className="flex flex-wrap items-center gap-2 mb-2">
-                <Badge className="capitalize" variant={listing.condition === 'new' ? 'default' : listing.condition === 'damaged' ? 'destructive' : 'secondary'}>
-                  {listing.condition === 'new' ? 'Neuf' : listing.condition === 'damaged' ? 'Endommagé' : 'Occasion'}
+                <Badge className="capitalize" variant={listing.condition === 'new' ? 'default' : (listing.condition as string) === 'damaged' ? 'destructive' : 'secondary'}>
+                  {listing.condition === 'new' ? 'Neuf' : (listing.condition as string) === 'damaged' ? 'Endommagé' : 'Occasion'}
                 </Badge>
                 {(listing as any).firstOwner && (
                   <Badge variant="outline" className="gap-1 text-emerald-700 border-emerald-300 bg-emerald-50">
                     <CheckCircle2 className="w-3 h-3" />Première main
                   </Badge>
                 )}
-                {listing.condition === 'damaged' && (
+                {(listing.condition as string) === 'damaged' && (
                   <div className="w-full mt-1 text-xs text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-3 py-2 flex items-start gap-2">
                     <span>⚠️</span>
                     <span>Ce véhicule est vendu endommagé. Vérifiez l'état et les réparations nécessaires avant tout achat.</span>
@@ -1350,7 +1350,7 @@ export default function ListingDetailPage() {
                   </div>
                 </div>
               )}
-              {listing.engineSize && listing.fuelType !== 'electric' && listing.vehicleType !== 'ev' && (
+              {listing.engineSize && (listing.fuelType as string) !== 'electric' && listing.vehicleType !== 'ev' && (
                 <div className="flex items-center gap-2 text-sm">
                   <Zap className="w-4 h-4 text-primary" />
                   <div>
@@ -1527,7 +1527,7 @@ export default function ListingDetailPage() {
                     <RefreshCw className="w-3.5 h-3.5 mr-1.5" />Renouveler l'annonce
                   </Button>
                 )}
-                {listing.status === 'sold' && (
+                {(listing.status as string) === 'sold' && (
                   <Button
                     variant="outline"
                     className="w-full h-10 text-sm"
@@ -1570,7 +1570,7 @@ export default function ListingDetailPage() {
               </div>
             ) : listing.status !== 'live' ? (
               <div className="rounded-xl bg-muted/60 border border-border p-4 text-center text-sm text-muted-foreground space-y-1">
-                <p>{listing.status === 'sold' ? '✓ Ce véhicule a été vendu.' :
+                <p>{(listing.status as string) === 'sold' ? '✓ Ce véhicule a été vendu.' :
                    listing.status === 'expired' ? '⏱ Cette annonce a expiré et n\'est plus disponible.' :
                    listing.status === 'rejected' ? '❌ Cette annonce a été refusée par notre équipe.' :
                    listing.status === 'pending' ? '🕐 Cette annonce est en cours de vérification.' :

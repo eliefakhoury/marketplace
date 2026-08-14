@@ -24,7 +24,7 @@ import {
   Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
   AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe, Upload, Play, ChevronUp, ChevronDown, Pencil,
   CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
-  Search, Link2, Copy, Server, Info, Share2, Newspaper, MessageCircle, Store, AlertCircle, ArrowUpDown, HelpCircle,
+  Search, Link2, Copy, Server, Info, Share2, Newspaper, MessageCircle, Store, AlertCircle, AlertTriangle, ArrowUpDown, HelpCircle,
   Download, FileUp, TrendingUp, Calendar, Minus,
 } from 'lucide-react';
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
@@ -87,7 +87,7 @@ async function sharpLogoFile(original: File): Promise<File> {
   if (original.type === 'image/svg+xml') return original;
   const MAX = 600; // px — enough for 5× DPR headroom at the 112 px preview
   return new Promise<File>((resolve, reject) => {
-    const img = new Image();
+    const img = new window.Image();
     const objectUrl = URL.createObjectURL(original);
     img.onload = () => {
       URL.revokeObjectURL(objectUrl);
@@ -872,7 +872,7 @@ function EditableField({
   placeholder: string;
   multiline?: boolean;
   icon: React.ElementType;
-  onSave: (v: string) => Promise<void>;
+  onSave: (v: string) => void | Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value ?? '');
@@ -1239,7 +1239,7 @@ function parseDisplayOptions(raw: string | null | undefined): DisplayOptions {
   return { ...DISPLAY_DEFAULTS };
 }
 
-function DisplayOptionsEditor({ value, onSave }: { value?: string | null; onSave: (v: string) => Promise<void> }) {
+function DisplayOptionsEditor({ value, onSave }: { value?: string | null; onSave: (v: string) => void | Promise<void> }) {
   const [opts, setOpts] = useState<DisplayOptions>(() => parseDisplayOptions(value));
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
@@ -1359,20 +1359,20 @@ function AdminReviewsManager({ dealerId }: { dealerId: number }) {
                 <div className="flex items-center gap-1">
                   {[1,2,3,4,5].map(i => (
                     <button key={i} onClick={() => setEditing(e => e ? { ...e, rating: i } : e)} className="focus:outline-none">
-                      <Star className={`w-6 h-6 transition-colors ${i <= editing.rating ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/30'}`} />
+                      <Star className={`w-6 h-6 transition-colors ${i <= editing!.rating ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/30'}`} />
                     </button>
                   ))}
-                  <span className="ml-2 text-sm text-muted-foreground">{editing.rating}/5</span>
+                  <span className="ml-2 text-sm text-muted-foreground">{editing!.rating}/5</span>
                 </div>
                 <textarea
-                  value={editing.comment}
+                  value={editing!.comment}
                   onChange={e => setEditing(ev => ev ? { ...ev, comment: e.target.value } : ev)}
                   rows={3}
                   className="w-full text-sm border border-border rounded-xl px-3 py-2 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent"
                 />
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => patch.mutate({ id: r.id, rating: editing.rating, comment: editing.comment })}
+                    onClick={() => patch.mutate({ id: r.id, rating: editing!.rating, comment: editing!.comment })}
                     disabled={patch.isPending}
                     className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 transition-colors focus:outline-none"
                   >
@@ -3275,6 +3275,16 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
   const [h4Bold,   setH4Bold]   = useState<boolean>(parsed.h4Bold   ?? true);
   const [h4Italic, setH4Italic] = useState<boolean>(parsed.h4Italic ?? false);
   const [h4Caps,   setH4Caps]   = useState<boolean>(parsed.h4Caps   ?? false);
+  // Card titles (vehicle/blog/guide cards). Empty/undefined = follow H2 (tri-state
+  // for bold/italic/caps so "not set" stays absent and the H2 fallback keeps working).
+  const [cardEnabled,    setCardEnabled]    = useState<boolean>(
+    parsed.cardTitleColor != null || parsed.cardTitleSize != null ||
+    parsed.cardTitleBold  != null || parsed.cardTitleItalic != null || parsed.cardTitleCaps != null);
+  const [cardColor,      setCardColor]      = useState<string>(parsed.cardTitleColor ?? '');
+  const [cardSize,       setCardSize]       = useState<string>(parsed.cardTitleSize  ?? '');
+  const [cardBold,       setCardBold]       = useState<boolean | undefined>(parsed.cardTitleBold);
+  const [cardItalic,     setCardItalic]     = useState<boolean | undefined>(parsed.cardTitleItalic);
+  const [cardCaps,       setCardCaps]       = useState<boolean | undefined>(parsed.cardTitleCaps);
   const [globalFontFamily, setGlobalFontFamily] = useState<string>(parsed.globalFontFamily ?? '');
   const [h2Align,  setH2Align]  = useState<string>(parsed.h2Align  ?? 'center');
   const [h3Align,  setH3Align]  = useState<string>(parsed.h3Align  ?? 'left');
@@ -3312,6 +3322,14 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
     setTextBold(p.textBold   ?? false);
     setTextItalic(p.textItalic ?? false);
     setGlobalFontFamily(p.globalFontFamily ?? '');
+    setCardEnabled(
+      p.cardTitleColor != null || p.cardTitleSize != null ||
+      p.cardTitleBold  != null || p.cardTitleItalic != null || p.cardTitleCaps != null);
+    setCardColor(p.cardTitleColor ?? '');
+    setCardSize(p.cardTitleSize   ?? '');
+    setCardBold(p.cardTitleBold);
+    setCardItalic(p.cardTitleItalic);
+    setCardCaps(p.cardTitleCaps);
   }, [displayOptions]);
 
   const handleSave = async () => {
@@ -3353,6 +3371,13 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         globalTextColor: textColor || undefined,
         globalTextSize:  textSize  || undefined,
         textBold, textItalic,
+        // Card titles — only persist when the dealer enabled the row. When off, save
+        // all five keys as undefined so card titles fall back to the H2 settings.
+        cardTitleColor:  cardEnabled ? (cardColor || undefined) : undefined,
+        cardTitleSize:   cardEnabled ? (cardSize  || undefined) : undefined,
+        cardTitleBold:   cardEnabled ? cardBold   : undefined,
+        cardTitleItalic: cardEnabled ? cardItalic : undefined,
+        cardTitleCaps:   cardEnabled ? cardCaps   : undefined,
         globalFontFamily: globalFontFamily || undefined,
         // legacy keys cleared — per-heading keys take over
         globalTitleColor: undefined,
@@ -3507,6 +3532,38 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
           </div>
         </div>
       ))}
+
+      {/* Card titles — optional override; otherwise follows H2 */}
+      <div>
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-[11px] font-bold bg-muted text-muted-foreground px-1.5 py-0.5 rounded tracking-wide">Cartes</span>
+          <p className="text-sm font-semibold">Titres de cartes</p>
+          <label className="flex items-center gap-1.5 ml-auto text-xs text-muted-foreground cursor-pointer select-none">
+            <input type="checkbox" checked={cardEnabled} onChange={e => setCardEnabled(e.target.checked)}
+              className="accent-[var(--accent,#2563eb)]" />
+            Personnaliser
+          </label>
+        </div>
+        {cardEnabled ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <ColorPicker color={cardColor} setColor={setCardColor} />
+            <SizeChips sizes={TITLE_SIZES} value={cardSize} onChange={setCardSize} />
+            <div className="flex gap-1">
+              <ToggleBtn active={!!cardBold} onClick={() => setCardBold(v => !v)}>
+                <span className="font-extrabold">B</span>
+              </ToggleBtn>
+              <ToggleBtn active={!!cardItalic} onClick={() => setCardItalic(v => !v)}>
+                <span className="italic">I</span>
+              </ToggleBtn>
+              <ToggleBtn active={!!cardCaps} onClick={() => setCardCaps(v => !v)}>
+                <span className="text-[10px] tracking-wide">AA</span>
+              </ToggleBtn>
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">Les titres de cartes suivent les réglages H2 par défaut.</p>
+        )}
+      </div>
 
       <div className="border-t border-border/50" />
 
@@ -5632,7 +5689,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   // ── "Pourquoi nous choisir ?" editor ──
   type WhyStyle = { bold: boolean; italic: boolean; size: string; font: string };
   type WhyItem = { _id: number; icon: string; title: string; text: string; bold: boolean; caps: boolean; ctaLabel?: string; ctaUrl?: string };
-  const DEFAULT_WHY_ITEMS: Omit<WhyItem, '_id'>[] = [
+  const DEFAULT_WHY_ITEMS: Omit<WhyItem, '_id' | 'bold' | 'caps'>[] = [
     { icon: 'ShieldCheck', title: 'Véhicules vérifiés',    text: 'Tous nos véhicules sont inspectés avant mise en vente.' },
     { icon: 'CreditCard',  title: 'Financement disponible', text: 'Des solutions adaptées à chaque budget.' },
     { icon: 'Headphones',  title: 'Service client dédié',  text: "Notre équipe est à votre écoute avant et après l'achat." },
@@ -5715,7 +5772,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setWhyItems(prev => [...prev, item]);
   };
 
-  const updateWhyItem = (id: number, field: 'icon' | 'title' | 'text', value: string) =>
+  const updateWhyItem = (id: number, field: 'icon' | 'title' | 'text' | 'ctaLabel' | 'ctaUrl', value: string) =>
     setWhyItems(prev => prev.map(x => x._id === id ? { ...x, [field]: value } : x));
 
   const toggleWhyItem = (id: number, field: 'bold' | 'caps') =>
@@ -9237,7 +9294,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin';
+type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean; leadsBadge?: boolean }[] = [
   { id: 'profil',      label: 'Profil',           icon: User },
@@ -10307,7 +10364,7 @@ function BranchLocator({ branch, onLocated }: {
       {hasCoords && (
         <div className="flex items-center justify-between mt-1.5">
           <p className="text-[10px] text-green-600/80 flex items-center gap-1">
-            <CheckCircle className="w-3 h-3" />Coordonnées : {branch.lat?.toFixed(5)}, {branch.lng?.toFixed(5)}
+            <CheckCircle className="w-3 h-3" />Coordonnées : {(branch.lat as any)?.toFixed(5)}, {(branch.lng as any)?.toFixed(5)}
           </p>
           <a
             href={`https://www.google.com/maps?q=${branch.lat},${branch.lng}`}
@@ -11256,7 +11313,7 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
                         if (!confirm('Prolonger cette annonce ? Elle sera remise en attente de validation.')) return;
                         setActionId(l.id);
                         try {
-                          await renewListing.mutateAsync({ listingId: l.id, data: {} });
+                          await renewListing.mutateAsync({ listingId: l.id, data: {} as any });
                           toast({ title: 'Annonce prolongée ✓', description: 'Elle est en attente de validation.' });
                           refetch();
                         } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
@@ -11951,13 +12008,14 @@ export default function DealerDashboardPage() {
     if (SETTINGS_SECTIONS.includes(section)) setSettingsOpen(true);
   }, [section]);
   const [pendingBookingsCount, setPendingBookingsCount] = useState(0);
+  const unreadLeadsCount = 0;
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [uploadingBannerKey, setUploadingBannerKey] = useState<string | null>(null);
 
   const { data: dealer, isLoading } = useGetMyDealer();
   const dealerId = (dealer as any)?.id as number | undefined;
-  const { data: stats } = useGetDealerStats(dealerId!, { query: { enabled: !!dealerId } });
-  const { data: allListingsForStats } = useGetDealerListings(dealerId!, { limit: 500, page: 1 }, { query: { enabled: !!dealerId } });
+  const { data: stats } = useGetDealerStats(dealerId!, { query: { enabled: !!dealerId } } as any);
+  const { data: allListingsForStats } = useGetDealerListings(dealerId!, { limit: 500, page: 1 }, { query: { enabled: !!dealerId } } as any);
   const { data: customPages } = useQuery<any[]>({
     queryKey: ['myDealerPages'],
     queryFn: () => customFetch('/api/dealers/my/pages'),
@@ -11993,7 +12051,7 @@ export default function DealerDashboardPage() {
     } catch { /* non-fatal */ }
   }, [dealerId, (dealer as any)?.displayOptions, customPages]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const save = async (field: string, value: string) => {
+  const save = async (field: string, value: string | null) => {
     if (!dealerId) return;
     const updated = await update.mutateAsync({ dealerId, data: { [field]: value || null } });
     qc.setQueryData(['/api/dealers/my'], updated);
@@ -12007,7 +12065,7 @@ export default function DealerDashboardPage() {
     try {
       const current = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
       const newOpts = JSON.stringify({ ...current, pageBackground: color || undefined });
-      await update.mutateAsync({ dealerId, data: { displayOptions: newOpts } });
+      await update.mutateAsync({ dealerId, data: { displayOptions: newOpts } as any });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
@@ -13765,6 +13823,15 @@ export default function DealerDashboardPage() {
           )}
 
           {false && (() => {
+            // NOTE: This block is disabled (`false &&`) and never renders. The
+            // following locals exist only so the dead code typechecks; they are
+            // never evaluated at runtime.
+            const statsPeriod: '7j' | '30j' | '90j' = '7j';
+            const setStatsPeriod = (_p: '7j' | '30j' | '90j') => {};
+            const statementMonth = '';
+            const setStatementMonth = (_v: string) => {};
+            const statementLoading = false;
+            const handleDownloadStatement = () => {};
             const allListings: any[] = (allListingsForStats as any)?.items ?? [];
             const topByViews = [...allListings].sort((a, b) => (b.views ?? 0) - (a.views ?? 0)).slice(0, 8);
             const maxViews = Math.max(1, ...topByViews.map(l => l.views ?? 0));

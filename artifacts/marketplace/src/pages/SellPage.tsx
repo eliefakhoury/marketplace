@@ -1,6 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useLocation } from 'wouter';
-import { useCreateListing, useGetSiteSetting, useInitiateMobileMoneyPayment, useGetMyDealer } from '@workspace/api-client-react';
+import { useCreateListing, useGetSiteSetting, useInitiateMobileMoneyPayment, useGetMyDealer, customFetch } from '@workspace/api-client-react';
 import {
   DndContext,
   PointerSensor,
@@ -551,7 +551,7 @@ function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: ()
 }
 
 // ── Field wrapper ──────────────────────────────────────────────────────────
-function Field({ label, required, hint, children }: { label: string; required?: boolean; hint?: string; children: React.ReactNode }) {
+function Field({ label, required, hint, children }: { label: string; required?: boolean; hint?: string; className?: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
       <label className="text-sm font-medium text-foreground">
@@ -1170,7 +1170,7 @@ export default function SellPage() {
   }, [uploadMedia, toast]);
 
   const reset = () => {
-    setFormData({ make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', originalPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', engineVariant: '', color: '', transmission: '', doors: '', description: '', durationDays: 0, hasWarranty: false, firstOwner: false, isNegotiable: false, isUrgent: false, videoUrl: '', vin: '', listingType: 'sale', dailyRate: '' });
+    setFormData({ make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', originalPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', engineVariant: '', color: '', transmission: '', doors: '', bodyType: '', description: '', durationDays: 0, hasWarranty: false, firstOwner: false, isNegotiable: false, isUrgent: false, videoUrl: '', vin: '', listingType: 'sale', dailyRate: '' });
     setFeatures([]);
     setPaymentMethods([]);
     setStorefrontTag('');
@@ -1361,7 +1361,7 @@ export default function SellPage() {
             ...(formData.vin ? { vin: formData.vin } : {}),
             listingType: formData.listingType,
             ...(formData.dailyRate ? { dailyRate: parseInt(formData.dailyRate) } : {}),
-          }
+          } as any
         }, { onSuccess: resolve, onError: reject });
       });
 
@@ -2128,7 +2128,7 @@ export default function SellPage() {
                           {isVideoStep ? (
                             <div className="flex flex-col gap-2 flex-1">
                               <label className={`relative flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors group cursor-pointer ${video ? 'border-green-300 hover:border-green-400 hover:bg-green-50' : 'border-gray-200 hover:border-gray-400 hover:bg-gray-50'}`}>
-                                <input type="file" accept="video/*" capture="camcorder" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleWizardVideoPick} />
+                                <input type="file" accept="video/*" capture={"camcorder" as any} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleWizardVideoPick} />
                                 <div className={`w-11 h-11 rounded-full transition-colors flex items-center justify-center ${video ? 'bg-green-100 group-hover:bg-green-200' : 'bg-gray-200 group-hover:bg-gray-300'}`}>
                                   <VideoIcon className={`w-5 h-5 transition-colors ${video ? 'text-green-600 group-hover:text-green-700' : 'text-gray-500 group-hover:text-gray-700'}`} />
                                 </div>

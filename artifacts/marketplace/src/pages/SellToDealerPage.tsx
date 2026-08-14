@@ -1105,7 +1105,7 @@ export default function SellToDealerPage() {
                           {isVideoStep ? (
                             <div className="flex flex-col gap-2 flex-1">
                               <label className={`relative flex-1 border-2 border-dashed rounded-xl flex flex-col items-center justify-center gap-1.5 py-3 transition-colors group cursor-pointer ${video ? 'border-green-300 hover:border-green-400 hover:bg-green-50' : 'border-gray-200 hover:border-gray-400 hover:bg-gray-50'}`}>
-                                <input type="file" accept="video/*" capture="camcorder" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleWizardVideoPick} />
+                                <input type="file" accept="video/*" capture={"camcorder" as any} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleWizardVideoPick} />
                                 <div className={`w-11 h-11 rounded-full transition-colors flex items-center justify-center ${video ? 'bg-green-100 group-hover:bg-green-200' : 'bg-gray-200 group-hover:bg-gray-300'}`}>
                                   <VideoIcon className={`w-5 h-5 transition-colors ${video ? 'text-green-600 group-hover:text-green-700' : 'text-gray-500 group-hover:text-gray-700'}`} />
                                 </div>

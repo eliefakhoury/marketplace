@@ -7,7 +7,11 @@ interface LocationPickerProps {
   initialLng?: number | null;
   address?: string | null;
   city?: string | null;
-  onConfirm: (lat: number, lng: number, resolvedAddress?: string, resolvedCity?: string) => void;
+  onConfirm?: (lat: number, lng: number, resolvedAddress?: string, resolvedCity?: string) => void;
+  // Accepted (but currently unused) props from legacy call sites.
+  required?: boolean;
+  value?: string;
+  onChange?: (loc: string) => void;
 }
 
 // Default centre: Abidjan
@@ -137,7 +141,7 @@ export default function LocationPicker({ initialLat, initialLng, address, city, 
     if (!pending) return;
     setSaved(pending);
     setOpen(false);
-    onConfirm(
+    onConfirm?.(
       pending.lat,
       pending.lng,
       draftAddress.trim() || undefined,

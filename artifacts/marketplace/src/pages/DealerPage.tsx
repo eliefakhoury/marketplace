@@ -1243,7 +1243,7 @@ export default function DealerPage() {
 
   const { data: dealer, isLoading: dealerLoading, isError: dealerError } = useGetDealer(dealerId, { query: { enabled: !!dealerId } } as any);
   const { data: listings, isLoading: listingsLoading, isError: listingsError } = useGetDealerListings(dealerId, { limit: 50, query: { enabled: !!dealerId } } as any);
-  const { data: stats } = useGetDealerStats(dealerId, { query: { enabled: !!dealerId } });
+  const { data: stats } = useGetDealerStats(dealerId, { query: { enabled: !!dealerId } } as any);
 
   // Instant preview state — applied when dashboard broadcasts displayOptions/primaryColor before save completes
   const [previewDisplayOptions, setPreviewDisplayOptions] = useState<string | null>(null);
@@ -1679,7 +1679,7 @@ export default function DealerPage() {
   ];
   const whyDisplayMode: 'cards' | 'paragraph' = disp.whyDisplayMode ?? 'cards';
   const whyParagraph: string = disp.whyParagraph ?? '';
-  const whyChooseUs: { icon: string; title: string; text: string }[] =
+  const whyChooseUs: { icon: string; title: string; text: string; bold?: boolean; caps?: boolean; ctaUrl?: string; ctaLabel?: string }[] =
     (disp.whyChooseUs && disp.whyChooseUs.length > 0) ? disp.whyChooseUs : DEFAULT_WHY_ITEMS;
   const WHY_SIZE_MAP: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
   const whyTitleStyle = disp.whyTitleStyle ?? { bold: true,  italic: false, size: '', font: '' };
@@ -2136,11 +2136,15 @@ export default function DealerPage() {
     // Card titles live inside a <button>, whose descendants have their typography
     // reverted by the injected CSS (buttons keep their own styles). Global H2
     // settings must therefore be applied INLINE — inline styles beat the revert rule.
+    const _ctMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
+    const _cd = disp as any;
     const titleStyle: React.CSSProperties = {
       ...h2InlineStyle,                                   // fontFamily / color / fontSize / fontStyle when configured
-      fontSize: h2InlineStyle.fontSize ?? '1.125rem',     // default text-lg when no global h2 size
-      fontWeight: (disp as any).h2Bold === false ? 400 : 700,
-      textTransform: (disp as any).h2Caps ? 'uppercase' : undefined,
+      fontSize: (_cd.cardTitleSize && _ctMap[_cd.cardTitleSize]) || h2InlineStyle.fontSize || '1.125rem', // cardTitle > h2 > default
+      color: _cd.cardTitleColor || h2InlineStyle.color,
+      fontWeight: _cd.cardTitleBold === false ? 400 : _cd.cardTitleBold ? 700 : (_cd.h2Bold === false ? 400 : 700),
+      textTransform: _cd.cardTitleCaps === false ? 'none' : _cd.cardTitleCaps ? 'uppercase' : (_cd.h2Caps ? 'uppercase' : undefined),
+      fontStyle: _cd.cardTitleItalic === false ? 'normal' : _cd.cardTitleItalic ? 'italic' : h2InlineStyle.fontStyle,
     };
     const introStyle: React.CSSProperties = { fontSize: _txMap[disp.globalTextSize as string] ? `calc(${_txMap[disp.globalTextSize as string]} - 0.0625rem)` : undefined, color: (disp.globalTextColor as string | undefined) ?? undefined };
     return (
@@ -2802,6 +2806,7 @@ export default function DealerPage() {
         disp.h3Color || disp.h3Size || disp.h3Bold != null || disp.h3Italic || disp.h3Caps || disp.h3Align ||
         disp.h4Color || disp.h4Size || disp.h4Bold != null || disp.h4Italic || disp.h4Caps || disp.h4Align ||
         disp.globalFontFamily || disp.globalTitleColor || disp.globalTextColor || disp.globalTitleSize || disp.globalTextSize ||
+        disp.cardTitleColor || disp.cardTitleSize || disp.cardTitleBold != null || disp.cardTitleItalic != null || disp.cardTitleCaps != null ||
         disp.textBold || disp.textItalic) && (() => {
         const tsMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
         const txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
@@ -2827,6 +2832,12 @@ export default function DealerPage() {
         const bs   = disp.globalTextSize  as string|undefined;
         const tfw  = disp.textBold   ? 'bold'   : '';
         const tfi  = disp.textItalic ? 'italic' : '';
+        // Card titles: cardTitle* override first, else fall back to the H2 value.
+        const ctc  = (disp.cardTitleColor || h2c) as string|undefined;
+        const cts  = (disp.cardTitleSize  || h2s) as string|undefined;
+        const ctfw = disp.cardTitleBold   === false ? 'normal' : disp.cardTitleBold   ? 'bold'      : h2fw;
+        const ctfi = disp.cardTitleItalic === false ? 'normal' : disp.cardTitleItalic ? 'italic' : h2fi;
+        const cttt = disp.cardTitleCaps   === false ? 'none'   : disp.cardTitleCaps   ? 'uppercase' : h2tt;
         return (
           <style dangerouslySetInnerHTML={{ __html: `
              /* Font loaded via <link> in useEffect — @import in dynamic <style> is ignored by Chrome */
@@ -2848,15 +2859,16 @@ export default function DealerPage() {
               ${h3tt ? `text-transform:${h3tt};` : ''}
               ${disp.h3Align ? `text-align:${disp.h3Align};` : ''}
             }
-            /* Card titles (listing / blog / guide cards) follow the GLOBAL H2 settings.
+            /* Card titles (listing / blog / guide cards) follow the cardTitle* settings
+               when set, otherwise the GLOBAL H2 settings.
                Specificity 0,2,1 — beats the generic h3 rule above and Tailwind classes. */
             [data-dealer-content] h3.listing-card-title,
             [data-dealer-content] h3.post-card-title {
-              ${h2c ? `color:${h2c};` : ''}
-              ${h2s && tsMap[h2s] ? `font-size:${tsMap[h2s]};` : ''}
-              ${h2fw ? `font-weight:${h2fw};` : ''}
-              ${h2fi ? `font-style:${h2fi};` : ''}
-              ${h2tt ? `text-transform:${h2tt};` : ''}
+              ${ctc ? `color:${ctc};` : ''}
+              ${cts && tsMap[cts] ? `font-size:${tsMap[cts]};` : ''}
+              ${ctfw ? `font-weight:${ctfw};` : ''}
+              ${ctfi ? `font-style:${ctfi};` : ''}
+              ${cttt ? `text-transform:${cttt};` : ''}
             }
             [data-dealer-content] h4 {
               ${h4c ? `color:${h4c};` : ''}
@@ -3283,7 +3295,7 @@ export default function DealerPage() {
                         onClick={async () => {
                           if (!user) { setLocation('/login'); return; }
                           try {
-                            const conv = await startConversation.mutateAsync({ data: { dealerId: d.id } });
+                            const conv = await startConversation.mutateAsync({ data: { dealerId: d.id } as any });
                             setLocation(`/messages/${conv.id}`);
                           } catch {
                             toast({ title: 'Erreur', description: "Impossible d'ouvrir la conversation.", variant: 'destructive' });
@@ -4441,11 +4453,15 @@ export default function DealerPage() {
         const _txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
         // Card titles live inside a <button>; injected CSS reverts button-descendant
         // typography, so global H2 settings must be applied inline (inline wins).
+        const _ctMap2: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem', '4xl':'2.25rem' };
+        const _cd2 = disp as any;
         const titleStyle: React.CSSProperties = {
           ...h2InlineStyle,
-          fontSize: h2InlineStyle.fontSize ?? '1.125rem',
-          fontWeight: (disp as any).h2Bold === false ? 400 : 700,
-          textTransform: (disp as any).h2Caps ? 'uppercase' : undefined,
+          fontSize: (_cd2.cardTitleSize && _ctMap2[_cd2.cardTitleSize]) || h2InlineStyle.fontSize || '1.125rem',
+          color: _cd2.cardTitleColor || h2InlineStyle.color,
+          fontWeight: _cd2.cardTitleBold === false ? 400 : _cd2.cardTitleBold ? 700 : (_cd2.h2Bold === false ? 400 : 700),
+          textTransform: _cd2.cardTitleCaps === false ? 'none' : _cd2.cardTitleCaps ? 'uppercase' : (_cd2.h2Caps ? 'uppercase' : undefined),
+          fontStyle: _cd2.cardTitleItalic === false ? 'normal' : _cd2.cardTitleItalic ? 'italic' : h2InlineStyle.fontStyle,
         };
         const introStyle: React.CSSProperties = {
           fontSize: _txMap[disp.globalTextSize as string]

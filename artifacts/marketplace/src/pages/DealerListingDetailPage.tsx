@@ -119,7 +119,7 @@ export default function DealerListingDetailPage() {
     if (!isAuthenticated) { setLocation('/login'); return; }
     setCallingConvId(-1);
     try {
-      const conv = await initiateCall.mutateAsync({ data: { listingId: listing.id } });
+      const conv = await initiateCall.mutateAsync({ data: { listingId: listing.id } } as any);
       setCallingConvId(null);
       setLocation(`/messages/${(conv as any).id}`);
     } catch (err: any) {
@@ -194,7 +194,7 @@ export default function DealerListingDetailPage() {
                   {images.map((img, idx) => (
                     <button key={img} type="button" onClick={() => setActiveIdx(idx)}
                       className={`flex-none rounded-lg overflow-hidden transition-all ${activeIdx === idx ? 'ring-2 ring-offset-1' : 'opacity-70 hover:opacity-100'}`}
-                      style={activeIdx === idx && brandPrimary ? { ringColor: brandPrimary, outlineColor: brandPrimary } : undefined}
+                      style={activeIdx === idx && brandPrimary ? { ringColor: brandPrimary, outlineColor: brandPrimary } as any : undefined}
                     >
                       <img src={img} alt={`${listing.title} — ${dealerName} — photo ${idx + 1}`} className="w-24 h-24 object-cover" />
                     </button>

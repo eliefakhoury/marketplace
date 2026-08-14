@@ -359,7 +359,7 @@ function MarkdownToolbar({ textareaRef, setValue }: { textareaRef: React.RefObje
 }
 
 // ── Field ────────────────────────────────────────────────────────────────────
-function Field({ label, required, hint, children }: { label: string; required?: boolean; hint?: string; children: React.ReactNode }) {
+function Field({ label, required, hint, children }: { label: string; required?: boolean; hint?: string; className?: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
       <label className="text-sm font-medium text-foreground">
@@ -466,7 +466,7 @@ export default function EditListingPage() {
       vehicleType: listing.vehicleType ?? 'car',
       condition:   listing.condition ?? 'used',
       fuelType:    listing.fuelType ?? 'essence',
-      isNegotiable: listing.isNegotiable ?? false,
+      isNegotiable: (listing as any).isNegotiable ?? false,
       isUrgent: (listing as any).isUrgent ?? false,
       engineSize:  listing.engineSize ?? '',
       engineVariant: (listing as any).engineVariant ?? '',
@@ -654,7 +654,7 @@ export default function EditListingPage() {
           features,
           paymentMethods,
           images: finalImages,
-        },
+        } as any,
       },
       {
         onSuccess: () => {
@@ -1465,7 +1465,7 @@ export default function EditListingPage() {
             onClick={async () => {
               if (!confirm('Créer une copie de cette annonce ?')) return;
               try {
-                const res = await customFetch(`/api/listings/${listingId}/duplicate`, { method: 'POST' });
+                const res = await customFetch(`/api/listings/${listingId}/duplicate`, { method: 'POST' }) as any;
                 const copy = await res.json();
                 if (copy?.id) { toast({ title: 'Annonce dupliquée', description: 'Vous pouvez maintenant la modifier.' }); setLocation(`/sell/modifier/${copy.id}`); }
               } catch { toast({ title: 'Erreur lors de la duplication', variant: 'destructive' }); }

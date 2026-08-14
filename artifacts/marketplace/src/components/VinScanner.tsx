@@ -84,8 +84,8 @@ export default function VinScanner({ open, onOpenChange, onDecoded }: Props) {
     try {
       // Get supported formats — polyfill always supports all; native varies by platform
       const supported = await BarcodeDetectorImpl.getSupportedFormats();
-      const formats   = BARCODE_FORMATS.filter(f => supported.includes(f));
-      const detector  = new BarcodeDetectorImpl({ formats: formats.length ? formats : supported });
+      const formats   = BARCODE_FORMATS.filter(f => supported.includes(f as any));
+      const detector  = new BarcodeDetectorImpl({ formats: (formats.length ? formats : supported) as any });
 
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {

@@ -29,8 +29,9 @@ type VerifyResult = { matched: boolean; registeredName?: string; skipped?: boole
 
 export default function OnboardingPage() {
   const [, setLocation] = useLocation();
-  const { user, refreshUser } = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   // Force back to name step if the user has a name but it didn't match the registry
   const [step, setStep] = useState<Step>(

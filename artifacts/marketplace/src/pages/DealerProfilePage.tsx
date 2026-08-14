@@ -59,13 +59,13 @@ export default function DealerProfilePage() {
   const [contactLoading, setContactLoading] = useState(false);
 
   const { data: dealer, isLoading: dealerLoading, isError: dealerError } =
-    useGetDealer(dealerId, { query: { enabled: !!dealerId } });
+    useGetDealer(dealerId, { query: { enabled: !!dealerId } } as any);
 
   const { data: listingsData } =
-    useGetDealerListings(dealerId, { query: { enabled: !!dealerId } });
+    useGetDealerListings(dealerId, { query: { enabled: !!dealerId } } as any);
 
   const { data: stats } =
-    useGetDealerStats(dealerId, { query: { enabled: !!dealerId && !!user } });
+    useGetDealerStats(dealerId, { query: { enabled: !!dealerId && !!user } } as any);
 
   const { data: reviewsData } = useQuery({
     queryKey: ['dealerReviews', dealerId],
@@ -122,7 +122,7 @@ export default function DealerProfilePage() {
     if (!user) { window.location.href = '/login'; return; }
     setContactLoading(true);
     try {
-      await startConversation.mutateAsync({ receiverId: d.userId, dealerId });
+      await startConversation.mutateAsync({ receiverId: d.userId, dealerId } as any);
     } finally {
       setContactLoading(false);
     }

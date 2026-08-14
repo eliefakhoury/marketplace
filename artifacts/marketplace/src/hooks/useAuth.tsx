@@ -16,6 +16,7 @@ export type AuthUser = {
 
 type AuthCtx = { 
   user: AuthUser | null; 
+  token?: string | null;
   isLoading: boolean; 
   isAuthenticated: boolean; 
   login: (token: string, user: AuthUser) => void; 

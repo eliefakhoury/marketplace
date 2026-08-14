@@ -211,6 +211,7 @@ export default function ListingsPage() {
     minYear:     searchParams.get('minYear')     || '',
     maxYear:     searchParams.get('maxYear')     || '',
     location:    searchParams.get('location')    || '',
+    city:        '',
     sort:        searchParams.get('sort')        || '',
     q:           searchParams.get('q')           || '',
     sellerId:    searchParams.get('sellerId')    || '',
@@ -242,6 +243,7 @@ export default function ListingsPage() {
       minYear:     sp.get('minYear')     || '',
       maxYear:     sp.get('maxYear')     || '',
       location:    sp.get('location')    || '',
+      city:        '',
       sort:        sp.get('sort')        || '',
       q:           sp.get('q')           || '',
       sellerId:    sp.get('sellerId')    || '',
@@ -276,7 +278,7 @@ export default function ListingsPage() {
   };
 
   const resetAll = () => {
-    setFilters({ vehicleType:'', make:'', model:'', condition:'', fuelType:'', minPrice:'', maxPrice:'', minYear:'', maxYear:'', location:'', sort:'', q:'', sellerId:'', maxMileage:'', transmission:'', color:'', firstOwner:'', hasWarranty:'', doors:'', bodyType:'', listingType:'' });
+    setFilters({ vehicleType:'', make:'', model:'', condition:'', fuelType:'', minPrice:'', maxPrice:'', minYear:'', maxYear:'', location:'', city:'', sort:'', q:'', sellerId:'', maxMileage:'', transmission:'', color:'', firstOwner:'', hasWarranty:'', doors:'', bodyType:'', listingType:'' });
     setSearchInput('');
     setPage(1);
   };

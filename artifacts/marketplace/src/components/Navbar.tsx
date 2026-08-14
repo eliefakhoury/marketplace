@@ -105,7 +105,7 @@ export default function Navbar() {
         old.map((n) => ({ ...n, read: true })),
       );
       // Then persist to server
-      markAllRead({}, {
+      markAllRead(undefined, {
         onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
       });
     }
