@@ -4451,11 +4451,22 @@ export default function DealerPage() {
           const totalBlogPages = Math.ceil(filteredPosts.length / BLOG_PAGE_SIZE);
           const safeBlogPage   = Math.min(blogPage, Math.max(0, totalBlogPages - 1));
           const pagePosts      = filteredPosts.slice(safeBlogPage * BLOG_PAGE_SIZE, (safeBlogPage + 1) * BLOG_PAGE_SIZE);
+          const _szM: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+          const _mkTitleSt = (ov: any, level: 'h2'|'h3'): React.CSSProperties => {
+            const _bold  = ov?.bold   !== undefined ? ov.bold   : (level==='h2' ? (disp as any).h2Bold !== false : (disp as any).h3Bold !== false);
+            const _ital  = ov?.italic !== undefined ? ov.italic : !!(level==='h2' ? (disp as any).h2Italic : (disp as any).h3Italic);
+            const _caps  = ov?.caps   !== undefined ? ov.caps   : !!(level==='h2' ? (disp as any).h2Caps  : (disp as any).h3Caps);
+            const _sz    = ov?.size   || (level==='h2' ? ((disp as any).h2Size || (disp as any).globalTitleSize) : ((disp as any).h3Size || (disp as any).globalTitleSize));
+            const _color = level==='h2' ? ((disp as any).h2Color || (disp as any).globalTitleColor) : ((disp as any).h3Color || (disp as any).globalTitleColor);
+            return { fontFamily: ov?.font || (disp as any).globalFontFamily || undefined, fontSize: _sz ? (_szM[_sz] ?? undefined) : undefined, fontWeight: _bold ? 700 : 400, fontStyle: _ital ? 'italic' : undefined, textTransform: _caps ? 'uppercase' : undefined, color: _color || undefined };
+          };
+          const _bts = (disp as any).blogTitleStyle ?? {};
+          const _bss = (disp as any).blogSubtitleStyle ?? {};
           return (
             <div className="space-y-6">
             <div>
-              <h2 className={`text-2xl font-bold ${h2AlignCls}`}>{_tabSeo.h1 || (disp as any).blogTitle || 'Blog'}</h2>
-              {(disp as any).blogSubtitle && <p className={`text-sm text-muted-foreground mt-1 ${h2AlignCls}`}>{(disp as any).blogSubtitle}</p>}
+              <h2 className={h2AlignCls} style={_mkTitleSt(_bts,'h2')}>{_tabSeo.h1 || (disp as any).blogTitle || 'Blog'}</h2>
+              {(disp as any).blogSubtitle && <p className={`text-sm mt-1 ${h2AlignCls}`} style={_mkTitleSt(_bss,'h3')}>{(disp as any).blogSubtitle}</p>}
               {posts.length > 0 && <p className={`text-xs text-muted-foreground mt-1 ${h2AlignCls}`}>{blogSearch.trim() ? `${filteredPosts.length} sur ${posts.length}` : posts.length} article{posts.length > 1 ? 's' : ''}</p>}
             </div>
             {posts.length > 3 && (
@@ -4597,11 +4608,22 @@ export default function DealerPage() {
           const totalGuidePages  = Math.ceil(filteredPosts.length / GUIDE_PAGE_SIZE);
           const safeGuidePage    = Math.min(guidePage, Math.max(0, totalGuidePages - 1));
           const pagePosts        = filteredPosts.slice(safeGuidePage * GUIDE_PAGE_SIZE, (safeGuidePage + 1) * GUIDE_PAGE_SIZE);
+          const _szM2: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
+          const _mkTitleSt2 = (ov: any, level: 'h2'|'h3'): React.CSSProperties => {
+            const _bold  = ov?.bold   !== undefined ? ov.bold   : (level==='h2' ? (disp as any).h2Bold !== false : (disp as any).h3Bold !== false);
+            const _ital  = ov?.italic !== undefined ? ov.italic : !!(level==='h2' ? (disp as any).h2Italic : (disp as any).h3Italic);
+            const _caps  = ov?.caps   !== undefined ? ov.caps   : !!(level==='h2' ? (disp as any).h2Caps  : (disp as any).h3Caps);
+            const _sz    = ov?.size   || (level==='h2' ? ((disp as any).h2Size || (disp as any).globalTitleSize) : ((disp as any).h3Size || (disp as any).globalTitleSize));
+            const _color = level==='h2' ? ((disp as any).h2Color || (disp as any).globalTitleColor) : ((disp as any).h3Color || (disp as any).globalTitleColor);
+            return { fontFamily: ov?.font || (disp as any).globalFontFamily || undefined, fontSize: _sz ? (_szM2[_sz] ?? undefined) : undefined, fontWeight: _bold ? 700 : 400, fontStyle: _ital ? 'italic' : undefined, textTransform: _caps ? 'uppercase' : undefined, color: _color || undefined };
+          };
+          const _gts = (disp as any).guideTitleStyle ?? {};
+          const _gss = (disp as any).guideSubtitleStyle ?? {};
           return (
             <div className="space-y-6">
             <div>
-              <h2 className={`text-2xl font-bold ${h2AlignCls}`}>{_tabSeo.h1 || (disp as any).guideTitle || 'Guide'}</h2>
-              {(disp as any).guideSubtitle && <p className={`text-sm text-muted-foreground mt-1 ${h2AlignCls}`}>{(disp as any).guideSubtitle}</p>}
+              <h2 className={h2AlignCls} style={_mkTitleSt2(_gts,'h2')}>{_tabSeo.h1 || (disp as any).guideTitle || 'Guide'}</h2>
+              {(disp as any).guideSubtitle && <p className={`text-sm mt-1 ${h2AlignCls}`} style={_mkTitleSt2(_gss,'h3')}>{(disp as any).guideSubtitle}</p>}
               {posts.length > 0 && <p className={`text-xs text-muted-foreground mt-1 ${h2AlignCls}`}>{guideSearch.trim() ? `${filteredPosts.length} sur ${posts.length}` : posts.length} guide{posts.length > 1 ? 's' : ''}</p>}
             </div>
             {posts.length > 3 && (
