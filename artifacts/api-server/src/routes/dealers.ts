@@ -120,6 +120,7 @@ router.get("/guides", async (req, res): Promise<void> => {
     guides.sort((a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime());
     res.json(guides.slice(0, limit));
   } catch (err) {
+    console.error("[GET /guides] Unexpected error:", err);
     res.status(500).json({ message: "Internal server error" });
   }
 });

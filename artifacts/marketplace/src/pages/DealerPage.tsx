@@ -1372,7 +1372,7 @@ export default function DealerPage() {
   // Reset to page 0 whenever any filter changes
   useEffect(() => { setVehPage(0); }, [vehMake, vehType, vehEngine, vehCondition, vehYear, vehMaxPrice, vehSort, vehSearch]);
   // Reset annonces page when switching tabs
-  useEffect(() => { setAnnoncesPage(0); }, [tab]);
+  useEffect(() => { setAnnoncesPage(0); setSelectedPostId(null); setBlogSearch(''); setGuideSearch(''); }, [tab]);
 
   // ── Storefront view tracking — fire once when a real dealerId is resolved ──
   const viewTrackedRef = useRef(false);
@@ -1482,6 +1482,20 @@ export default function DealerPage() {
       if (metaDesc) metaDesc.content = origDesc;
     };
   }, [selectedPostId, (dealer as any)?.displayOptions]);
+
+  // Scroll the opened post into view — col-span-full causes the grid to move the
+  // article to a new row (before the other cards), so it may leave the viewport.
+  useEffect(() => {
+    if (!selectedPostId) return;
+    const id = setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(`[data-post-id="${selectedPostId}"]`);
+      if (!el) return;
+      const navOffset = 80; // height of sticky nav
+      const top = el.getBoundingClientRect().top + window.scrollY - navOffset - 12;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    }, 80);
+    return () => clearTimeout(id);
+  }, [selectedPostId]);
 
   const startConversation = useStartConversation();
 
@@ -4522,7 +4536,6 @@ export default function DealerPage() {
           type FtSection = { id: string; image: string; text: string };
           type FtPost = { id: string; title: string; coverImage: string; intro?: string; body: string; sections?: FtSection[]; createdAt: string };
           const posts: FtPost[] = (() => { try { const r = (disp as any).blogPosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
-          const openPost = posts.find(p => p.id === selectedPostId) ?? null;
           const _szM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
           const _bts = (disp as any).blogTitleStyle ?? {};
           const _bss = (disp as any).blogSubtitleStyle ?? {};
@@ -4561,12 +4574,20 @@ export default function DealerPage() {
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              {filteredPosts.length === 0 && (
+                <div className="col-span-full py-16 text-center text-muted-foreground">
+                  <p className="text-sm font-medium">Aucun article pour « {blogSearch} ».</p>
+                  <button type="button" onClick={() => setBlogSearch('')} className="mt-3 text-xs underline hover:text-foreground transition-colors">Effacer la recherche</button>
+                </div>
+              )}
               {pagePosts.map(post => {
                 const isOpen = post.id === selectedPostId;
                 return (
                   <article
                     key={post.id}
+                    data-post-id={post.id}
                     className={`border border-border bg-card overflow-hidden transition-shadow ${isOpen ? 'col-span-full' : 'flex flex-col group cursor-pointer hover:shadow-md'}`}
+                    style={{ borderRadius: _cardRad ? _cardRad + 'px' : undefined }}
                     onClick={isOpen ? undefined : () => setSelectedPostId(post.id)}
                   >
                     {isOpen ? (
@@ -4684,7 +4705,6 @@ export default function DealerPage() {
           type FtSection = { id: string; image: string; text: string };
           type FtPost = { id: string; title: string; coverImage: string; intro?: string; body: string; sections?: FtSection[]; createdAt: string };
           const posts: FtPost[] = (() => { try { const r = (disp as any).guidePosts; return Array.isArray(r) ? r : []; } catch { return []; } })();
-          const openPost = posts.find(p => p.id === selectedPostId) ?? null;
           const _szM2: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem', '3xl':'1.875rem' };
           const _gts = (disp as any).guideTitleStyle ?? {};
           const _gss = (disp as any).guideSubtitleStyle ?? {};
@@ -4723,12 +4743,20 @@ export default function DealerPage() {
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              {filteredPosts.length === 0 && (
+                <div className="col-span-full py-16 text-center text-muted-foreground">
+                  <p className="text-sm font-medium">Aucun guide pour « {guideSearch} ».</p>
+                  <button type="button" onClick={() => setGuideSearch('')} className="mt-3 text-xs underline hover:text-foreground transition-colors">Effacer la recherche</button>
+                </div>
+              )}
               {pagePosts.map(post => {
                 const isOpen = post.id === selectedPostId;
                 return (
                   <article
                     key={post.id}
+                    data-post-id={post.id}
                     className={`border border-border bg-card overflow-hidden transition-shadow ${isOpen ? 'col-span-full' : 'flex flex-col group cursor-pointer hover:shadow-md'}`}
+                    style={{ borderRadius: _cardRad ? _cardRad + 'px' : undefined }}
                     onClick={isOpen ? undefined : () => setSelectedPostId(post.id)}
                   >
                     {isOpen ? (
