@@ -5020,6 +5020,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const [blogSubtitleStyle, setBlogSubtitleStyle] = React.useState<PageTitleStyle>(() => currentDispOpts.blogSubtitleStyle ?? {});
   const [guideTitleStyle,    setGuideTitleStyle]    = React.useState<PageTitleStyle>(() => currentDispOpts.guideTitleStyle    ?? {});
   const [guideSubtitleStyle, setGuideSubtitleStyle] = React.useState<PageTitleStyle>(() => currentDispOpts.guideSubtitleStyle ?? {});
+  const [blogCardDefaults,  setBlogCardDefaults]  = React.useState<{titleSize:string,textSize:string}>(() => currentDispOpts.blogCardDefaults  ?? {titleSize:'',textSize:''});
+  const [guideCardDefaults, setGuideCardDefaults] = React.useState<{titleSize:string,textSize:string}>(() => currentDispOpts.guideCardDefaults ?? {titleSize:'',textSize:''});
   const [savingPageMeta, setSavingPageMeta] = useState<'blog' | 'guide' | null>(null);
   // Keep posts + titles in sync when dealer data reloads (e.g. after a PATCH or page focus)
   useEffect(() => {
@@ -5034,17 +5036,20 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       setBlogSubtitleStyle(opts.blogSubtitleStyle ?? {});
       setGuideTitleStyle(opts.guideTitleStyle       ?? {});
       setGuideSubtitleStyle(opts.guideSubtitleStyle ?? {});
+      setBlogCardDefaults(opts.blogCardDefaults  ?? {titleSize:'',textSize:''});
+      setGuideCardDefaults(opts.guideCardDefaults ?? {titleSize:'',textSize:''});
     } catch {}
   }, [dealer?.displayOptions]);
   const _hasOverride = (s: PageTitleStyle) => Object.values(s).some(v => v !== undefined && v !== '');
-  const savePageMeta = async (type: 'blog' | 'guide', title: string, subtitle: string, titleStyle: PageTitleStyle = {}, subtitleStyle: PageTitleStyle = {}) => {
+  const savePageMeta = async (type: 'blog' | 'guide', title: string, subtitle: string, titleStyle: PageTitleStyle = {}, subtitleStyle: PageTitleStyle = {}, cardDefaults?: {titleSize:string,textSize:string}) => {
     setSavingPageMeta(type);
     const titleKey         = type === 'blog' ? 'blogTitle'         : 'guideTitle';
     const subtitleKey      = type === 'blog' ? 'blogSubtitle'      : 'guideSubtitle';
     const titleStyleKey    = type === 'blog' ? 'blogTitleStyle'    : 'guideTitleStyle';
     const subtitleStyleKey = type === 'blog' ? 'blogSubtitleStyle' : 'guideSubtitleStyle';
+    const cardDefaultsKey  = type === 'blog' ? 'blogCardDefaults'  : 'guideCardDefaults';
     try {
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), [titleKey]: title.trim() || undefined, [subtitleKey]: subtitle.trim() || undefined, [titleStyleKey]: _hasOverride(titleStyle) ? titleStyle : undefined, [subtitleStyleKey]: _hasOverride(subtitleStyle) ? subtitleStyle : undefined });
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), [titleKey]: title.trim() || undefined, [subtitleKey]: subtitle.trim() || undefined, [titleStyleKey]: _hasOverride(titleStyle) ? titleStyle : undefined, [subtitleStyleKey]: _hasOverride(subtitleStyle) ? subtitleStyle : undefined, [cardDefaultsKey]: cardDefaults });
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       // Use setQueryData only (no invalidateQueries) so blogPosts/guidePosts state is not reset by a refetch
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
@@ -5291,7 +5296,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
   const addBlogInfoCard = () => {
     const id = nextBlogInfoId.current++;
-    setBlogInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: undefined, titleItalic: undefined, titleCaps: undefined, subtitleBold: undefined, subtitleItalic: undefined, subtitleCaps: undefined, subtitleFont: '', image: '', shadow: false }]);
+    setBlogInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: blogCardDefaults.titleSize, textSize: blogCardDefaults.textSize, titleFont: '', textFont: '', titleBold: undefined, titleItalic: undefined, titleCaps: undefined, subtitleBold: undefined, subtitleItalic: undefined, subtitleCaps: undefined, subtitleFont: '', image: '', shadow: false }]);
   };
   const addBlogFaq = () => {
     const id = nextBlogInfoId.current++;
@@ -5359,7 +5364,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
   const addGuideInfoCard = () => {
     const id = nextGuideInfoId.current++;
-    setGuideInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: undefined, titleItalic: undefined, titleCaps: undefined, subtitleBold: undefined, subtitleItalic: undefined, subtitleCaps: undefined, subtitleFont: '', image: '', shadow: false }]);
+    setGuideInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'lg' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: guideCardDefaults.titleSize, textSize: guideCardDefaults.textSize, titleFont: '', textFont: '', titleBold: undefined, titleItalic: undefined, titleCaps: undefined, subtitleBold: undefined, subtitleItalic: undefined, subtitleCaps: undefined, subtitleFont: '', image: '', shadow: false }]);
   };
   const addGuideFaq = () => {
     const id = nextGuideInfoId.current++;
@@ -7657,7 +7662,25 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                          ))}
                       </div>
                     </div>
-                    <button type="button" disabled={savingPageMeta === 'blog'} onClick={() => savePageMeta('blog', blogTitle, blogSubtitle, blogTitleStyle, blogSubtitleStyle)}
+                    {/* Défauts des blocs */}
+                    <div className="pt-1.5 border-t border-border/30 space-y-1">
+                      <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Défauts des blocs</p>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-muted-foreground shrink-0 w-9">Titre</span>
+                        {INFO_TITLE_SIZES.map(opt => (
+                          <button key={opt.value} type="button" onClick={() => setBlogCardDefaults(s => ({...s, titleSize: opt.value}))}
+                            className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${blogCardDefaults.titleSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{opt.label}</button>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-muted-foreground shrink-0 w-9">Texte</span>
+                        {INFO_TEXT_SIZES.map(opt => (
+                          <button key={opt.value} type="button" onClick={() => setBlogCardDefaults(s => ({...s, textSize: opt.value}))}
+                            className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${blogCardDefaults.textSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{opt.label}</button>
+                        ))}
+                      </div>
+                    </div>
+                    <button type="button" disabled={savingPageMeta === 'blog'} onClick={() => savePageMeta('blog', blogTitle, blogSubtitle, blogTitleStyle, blogSubtitleStyle, blogCardDefaults)}
                       className="flex items-center gap-1.5 px-4 py-1.5 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
                       {savingPageMeta === 'blog' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}Enregistrer le titre
                     </button>
@@ -8116,7 +8139,25 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                          ))}
                       </div>
                     </div>
-                    <button type="button" disabled={savingPageMeta === 'guide'} onClick={() => savePageMeta('guide', guideTitle, guideSubtitle, guideTitleStyle, guideSubtitleStyle)}
+                    {/* Défauts des blocs */}
+                    <div className="pt-1.5 border-t border-border/30 space-y-1">
+                      <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Défauts des blocs</p>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-muted-foreground shrink-0 w-9">Titre</span>
+                        {INFO_TITLE_SIZES.map(opt => (
+                          <button key={opt.value} type="button" onClick={() => setGuideCardDefaults(s => ({...s, titleSize: opt.value}))}
+                            className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${guideCardDefaults.titleSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{opt.label}</button>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-muted-foreground shrink-0 w-9">Texte</span>
+                        {INFO_TEXT_SIZES.map(opt => (
+                          <button key={opt.value} type="button" onClick={() => setGuideCardDefaults(s => ({...s, textSize: opt.value}))}
+                            className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${guideCardDefaults.textSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{opt.label}</button>
+                        ))}
+                      </div>
+                    </div>
+                    <button type="button" disabled={savingPageMeta === 'guide'} onClick={() => savePageMeta('guide', guideTitle, guideSubtitle, guideTitleStyle, guideSubtitleStyle, guideCardDefaults)}
                       className="flex items-center gap-1.5 px-4 py-1.5 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
                       {savingPageMeta === 'guide' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}Enregistrer le titre
                     </button>
