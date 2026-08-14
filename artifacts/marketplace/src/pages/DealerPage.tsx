@@ -237,7 +237,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                       <span className={`text-sm font-semibold leading-snug ${c.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: c.titleFont || undefined }}>{c.title || 'Question'}</span>
                       <ChevronDown className="w-4 h-4 flex-shrink-0 transition-transform group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
                     </summary>
-                    {c.text && <div className="px-5 pb-4 pt-2 text-sm leading-relaxed bg-white border border-gray-300 text-foreground/80"
+                    {c.text && <div className="px-5 pb-4 pt-2 text-sm leading-relaxed bg-white border-t border-gray-300 text-foreground/80"
                       style={{ fontFamily: c.textFont || undefined }}>{c.text}</div>}
                   </details>
                 ))}
@@ -1840,7 +1840,7 @@ export default function DealerPage() {
       <h2 className={`text-lg font-bold mb-6 ${h2AlignCls} uppercase tracking-wide`}>
         Horaires &amp; Contact
       </h2>
-      <div className="rounded-3xl overflow-hidden shadow-lg border border-border bg-white grid grid-cols-1 lg:grid-cols-2 min-h-[560px]">
+      <div className="overflow-hidden shadow-lg border border-border bg-white grid grid-cols-1 lg:grid-cols-2 min-h-[560px]" style={_cardRadStyle}>
         {/* Left — map */}
         <div className="relative min-h-[320px] lg:min-h-0 bg-muted">
           {(() => {
@@ -2079,7 +2079,7 @@ export default function DealerPage() {
               return (
                 <button key={post.id} type="button"
                   onClick={() => { setTab(post._kind); setSelectedPostId(post.id); }}
-                  className="group flex flex-col bg-card border border-border rounded-3xl overflow-hidden shadow-sm hover:shadow-md hover:border-accent/30 transition-all text-left focus:outline-none w-full min-h-[520px]">
+                  className="group flex flex-col bg-card border border-border overflow-hidden shadow-sm hover:shadow-md hover:border-accent/30 transition-all text-left focus:outline-none w-full min-h-[520px]" style={_cardRadStyle}>
                   {post.coverImage ? (
                     <div className="overflow-hidden flex-shrink-0">
                       <img src={post.coverImage} alt="" className="w-full h-56 object-cover group-hover:scale-[1.02] transition-transform duration-300" />
@@ -2825,7 +2825,7 @@ export default function DealerPage() {
           <>
             {/* Description preview on home tab */}
             {disp.showDescOnHome && d?.description && (
-              <div className={`mb-6 p-5 rounded-2xl border border-border bg-card${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
+              <div className={`mb-6 p-5 border border-border bg-card${disp.descriptionCardShadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
                 <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3" style={{ fontFamily: (disp as any).descriptionFont || undefined }}>
                   {d.description}
                 </p>
@@ -3457,7 +3457,7 @@ export default function DealerPage() {
                             <span className={`text-sm font-semibold leading-snug ${c.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: c.titleFont || undefined }}>{c.title || 'Question'}</span>
                             <ChevronDown className="w-4 h-4 flex-shrink-0 transition-transform group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
                           </summary>
-                          {c.text && <div className="px-5 pb-4 pt-2 text-sm leading-relaxed bg-white border border-gray-300 text-foreground/80"
+                          {c.text && <div className="px-5 pb-4 pt-2 text-sm leading-relaxed bg-white border-t border-gray-300 text-foreground/80"
                             style={{ fontFamily: c.textFont || undefined }}>{c.text}</div>}
                         </details>
                       ))}
@@ -3500,7 +3500,7 @@ export default function DealerPage() {
                   return (
                     <div key={gi}>
                       {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
-                      <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '520px', ..._cardRadStyle }}>
+                      <div className={`bg-card border border-border overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '520px', ..._cardRadStyle }}>
                         {card.image && (<div className="w-1/2 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>)}
                         <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
                           {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
@@ -3515,7 +3515,7 @@ export default function DealerPage() {
                 return (
                   <div key={gi}>
                     {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleBold !== false ? 'font-bold' : 'font-normal'} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined }}>{card.title}</h2>}
-                    <div className={`bg-card border border-border rounded-2xl p-5 flex items-start gap-4${card.shadow ? ' shadow-md' : ''}`}>
+                    <div className={`bg-card border border-border p-5 flex items-start gap-4${card.shadow ? ' shadow-md' : ''}`}>
                       <div className={`rounded-xl ${icoH2Cls}`} style={icoH2BoxStyle}>{renderWhyIcon(card.icon, icoH2IcnCls)}</div>
                       <div>
                         {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${h3AlignCls} ${card.subtitleBold !== false ? 'font-bold' : 'font-normal'} ${card.subtitleCaps ? 'uppercase' : ''}`}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
@@ -3551,7 +3551,7 @@ export default function DealerPage() {
                         {disp.descriptionSubtitle && (
                           <h3 className={`text-lg mb-4 tracking-wide ${h3AlignCls} flex items-center ${h3JustifyCls} gap-1.5 ${disp.descriptionSubtitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionSubtitleCaps ? 'uppercase' : ''}`}>{disp.descriptionSubtitleIcon && <span className={`${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(disp.descriptionSubtitleIcon as string, icoH3IcnCls)}</span>}{disp.descriptionSubtitle as string}</h3>
                         )}
-                        <div className={`bg-card border border-border rounded-2xl p-6${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
+                        <div className={`bg-card border border-border p-6${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
                           {hasVideo
                             ? <div className="flex flex-col sm:flex-row gap-6 items-center">
                                 <p className={`flex-1 ${disp.descriptionSize ? `text-${disp.descriptionSize}` : ''} text-gray-700 leading-relaxed whitespace-pre-line`} style={{ fontFamily: (disp.descriptionFont as string) || undefined }}>{d.description}</p>
@@ -3573,7 +3573,7 @@ export default function DealerPage() {
                         <h2 className={`text-xl font-bold mb-6 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
                           <Play className="w-5 h-5" />Vidéo de présentation
                         </h2>
-                        <div className="bg-card border border-border rounded-2xl overflow-hidden sm:w-1/2">
+                        <div className="bg-card border border-border overflow-hidden sm:w-1/2" style={_cardRadStyle}>
                           {ytEmbed
                             ? <div className="relative w-full" style={{ paddingBottom: '56.25%' }}>
                                 <iframe src={ytEmbed} title="Vidéo de présentation"
@@ -3651,7 +3651,7 @@ export default function DealerPage() {
                     const initials = name.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase();
                     const roleLabel = s.role === 'manager' ? 'Manager' : 'Vendeur';
                     return (
-                      <div key={s.id} className="flex flex-col items-center gap-2.5 p-5 rounded-2xl border border-border bg-card text-center min-h-[190px] justify-start">
+                      <div key={s.id} className="flex flex-col items-center gap-2.5 p-5 border border-border bg-card text-center min-h-[190px] justify-start" style={_cardRadStyle}>
                         <div className={`w-20 h-20 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center text-xl font-bold text-white ${icoH2Cls}`} style={(s.photoUrl || s.user?.avatarUrl) ? undefined : _icoColorSt}>
                           {(s.photoUrl || s.user?.avatarUrl)
                             ? <img src={s.photoUrl || s.user?.avatarUrl} alt={name} className="w-full h-full object-cover" />
@@ -3723,7 +3723,7 @@ export default function DealerPage() {
                 <h2 className={`text-xl font-bold mb-6 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
                   <BarChart2 className="w-5 h-5" />Statistiques
                 </h2>
-                <div className={`bg-card border border-border rounded-2xl p-6${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
+                <div className={`bg-card border border-border p-6${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                     <div>
                       <p className="text-2xl font-bold text-green-600">{liveCount}</p>
@@ -3771,7 +3771,7 @@ export default function DealerPage() {
                   <h2 className={`text-xl font-bold mb-6 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
                     <Clock className="w-5 h-5" />Horaires d'ouverture
                   </h2>
-                  <div className={`bg-card border border-border rounded-2xl p-6${(disp as any).descriptionCardShadow ? ' shadow-md' : ''}`}>
+                  <div className={`bg-card border border-border p-6${(disp as any).descriptionCardShadow ? ' shadow-md' : ''}`}>
                     <div className="flex items-center gap-3 mb-4">
                       {todayRowAP && (
                         <span className={`text-sm px-3 py-1.5 rounded-full font-semibold ${isOpenNowAP ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
@@ -3819,7 +3819,7 @@ export default function DealerPage() {
                   <h2 className={`text-xl font-bold mb-4 uppercase tracking-wide flex items-center ${h2JustifyCls} gap-2`}>
                     <ShieldCheck className="w-5 h-5" />Certifications
                   </h2>
-                  <div className={`bg-card border border-border rounded-2xl p-5${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
+                  <div className={`bg-card border border-border p-5${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
                     <p className="text-sm text-muted-foreground leading-relaxed">{(disp as any).certifications}</p>
                   </div>
                 </div>
@@ -4078,7 +4078,7 @@ export default function DealerPage() {
                 })()}
               </div>
             ) : (
-              <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-8 text-center text-muted-foreground">
+              <div className="bg-muted/30 border border-dashed border-border p-8 text-center text-muted-foreground" style={_cardRadStyle}>
                 <Phone className="w-8 h-8 mx-auto mb-2 opacity-30" />
                 <p className="text-sm">Aucune information de contact renseignée.</p>
               </div>
@@ -4086,7 +4086,7 @@ export default function DealerPage() {
 
             {/* ── Map embed ── */}
             {(d.address || d.city) && (
-              <div className="rounded-2xl overflow-hidden border border-border">
+              <div className="overflow-hidden border border-border" style={_cardRadStyle}>
                 <div style={{ height: 260 }} className="relative">
                   <DealerMapGeocoded
                     address={[d.address, d.city].filter(Boolean).join(', ')}
@@ -4096,7 +4096,7 @@ export default function DealerPage() {
             )}
 
             {/* ── Inline booking form ── */}
-            <div className={`bg-card border border-border rounded-2xl p-5 space-y-4${disp.contactCardShadow ? ' shadow-md' : ''}`}>
+            <div className={`bg-card border border-border p-5 space-y-4${disp.contactCardShadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
               <div className="flex items-center gap-2 pb-1 border-b border-border">
                 <CalendarDays className="w-5 h-5 text-primary" />
                 <h3 className={`text-base ${(disp as any).contactBookingTitleBold !== false ? 'font-bold' : 'font-normal'} ${(disp as any).contactBookingTitleCaps ? 'uppercase tracking-wide' : ''}`}>
@@ -4238,7 +4238,7 @@ export default function DealerPage() {
                     let hoursRows: { day: string; open: boolean; from: string; to: string }[] = [];
                     try { if (b.openingHours) hoursRows = JSON.parse(b.openingHours); } catch {}
                     return (
-                      <div key={b.id} className={`bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border${disp.contactCardShadow ? ' shadow-md' : ''}`}>
+                      <div key={b.id} className={`bg-card border border-border overflow-hidden divide-y divide-border${disp.contactCardShadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
                         {/* Header */}
                         <div className="flex items-center gap-3 px-5 py-4">
                           <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
@@ -4374,7 +4374,7 @@ export default function DealerPage() {
                 )}
               </div>
             ) : (
-              <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-6 text-center text-sm text-muted-foreground">
+              <div className="bg-muted/30 border border-dashed border-border p-6 text-center text-sm text-muted-foreground" style={_cardRadStyle}>
                 Connectez-vous pour laisser un avis sur ce concessionnaire.{' '}
                 <a href="/auth" className="font-medium underline underline-offset-2" style={brandLinkStyle ?? { color: 'hsl(var(--accent))' }}>
                   Créer un compte
@@ -4420,11 +4420,11 @@ export default function DealerPage() {
 
             {/* Reviews list */}
             {reviewsLoading ? (
-              <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="h-24 bg-muted animate-pulse rounded-2xl" />)}</div>
+              <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="h-24 bg-muted animate-pulse" style={_cardRadStyle} />)}</div>
             ) : (reviewsData as any)?.items?.length > 0 ? (
               <ReviewsList reviewsData={reviewsData} dealerId={dealerId} isOwnDealer={isOwnDealer} cardRadius={_cardRad} />
             ) : (
-              <div className="bg-muted/30 border border-dashed border-border rounded-2xl p-8 text-center text-muted-foreground">
+              <div className="bg-muted/30 border border-dashed border-border p-8 text-center text-muted-foreground" style={_cardRadStyle}>
                 <Star className="w-8 h-8 mx-auto mb-2 opacity-30" />
                 <p className="text-sm">Aucun avis pour le moment. Soyez le premier à en laisser un !</p>
               </div>
@@ -4472,14 +4472,14 @@ export default function DealerPage() {
                 return (
                   <article
                     key={post.id}
-                    className={`border border-border rounded-2xl bg-card overflow-hidden transition-shadow ${isOpen ? 'col-span-full' : 'flex flex-col group cursor-pointer hover:shadow-md'}`}
+                    className={`border border-border bg-card overflow-hidden transition-shadow ${isOpen ? 'col-span-full' : 'flex flex-col group cursor-pointer hover:shadow-md'}`}
                     onClick={isOpen ? undefined : () => setSelectedPostId(post.id)}
                   >
                     {isOpen ? (
                       <>
                         {post.coverImage ? (
                           <div className="relative">
-                            <div className="w-full rounded-t-2xl overflow-hidden" style={{ maxHeight: 400 }}>
+                            <div className="w-full overflow-hidden" style={{ borderTopLeftRadius: _cardRad + 'px', borderTopRightRadius: _cardRad + 'px', maxHeight: 400 }}>
                               <img src={post.coverImage} alt={post.title} className="w-full object-cover" style={{ maxHeight: 400 }} />
                             </div>
                             <button type="button" onClick={() => setSelectedPostId(null)} className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center hover:bg-black/60 transition-colors text-white">
@@ -4618,14 +4618,14 @@ export default function DealerPage() {
                 return (
                   <article
                     key={post.id}
-                    className={`border border-border rounded-2xl bg-card overflow-hidden transition-shadow ${isOpen ? 'col-span-full' : 'flex flex-col group cursor-pointer hover:shadow-md'}`}
+                    className={`border border-border bg-card overflow-hidden transition-shadow ${isOpen ? 'col-span-full' : 'flex flex-col group cursor-pointer hover:shadow-md'}`}
                     onClick={isOpen ? undefined : () => setSelectedPostId(post.id)}
                   >
                     {isOpen ? (
                       <>
                         {post.coverImage ? (
                           <div className="relative">
-                            <div className="w-full rounded-t-2xl overflow-hidden" style={{ maxHeight: 400 }}>
+                            <div className="w-full overflow-hidden" style={{ borderTopLeftRadius: _cardRad + 'px', borderTopRightRadius: _cardRad + 'px', maxHeight: 400 }}>
                               <img src={post.coverImage} alt={post.title} className="w-full object-cover" style={{ maxHeight: 400 }} />
                             </div>
                             <button type="button" onClick={() => setSelectedPostId(null)} className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center hover:bg-black/60 transition-colors text-white">
@@ -4762,7 +4762,7 @@ export default function DealerPage() {
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
                   {whyChooseUs.map((item, i) => (
-                    <div key={i} className="flex gap-5 px-6 py-8 rounded-2xl border border-border bg-background">
+                    <div key={i} className="flex gap-5 px-6 py-8 border border-border bg-background" style={_cardRadStyle}>
                       <div className={`flex-shrink-0 w-14 h-14 flex items-center justify-center rounded-2xl ${!_resolvedBg && !_resolvedFg ? 'bg-gray-100 text-gray-400' : ''}`} style={_icoColorSt}>
                         {renderWhyIcon(item.icon || 'Star', 'w-7 h-7')}
                       </div>
@@ -4800,56 +4800,71 @@ export default function DealerPage() {
           </div>
         );
         const _homeInfoCards: any[] = Array.isArray((disp as any).homeInfoCards) ? (disp as any).homeInfoCards : [];
-        const _nonFaqInfoCards = _homeInfoCards.filter((c: any) => c.size !== 'faq');
-        const _faqInfoCards    = _homeInfoCards.filter((c: any) => c.size === 'faq');
-        // Non-FAQ cards → normal infocards block
-        const _nonFaqBlock = _nonFaqInfoCards.length > 0 ? (
-          <div key="infocards-nonfaq" className="w-full max-w-[1320px] mx-auto px-4 sm:px-6 pb-8">
-            <InfoPageBlocks
-              content={JSON.stringify({ __infoPage: true, infoCards: _nonFaqInfoCards })}
-              icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle}
-              icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls}
-              icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls}
-              h2Align={_h2a} h3Align={_h3a}
-              altSectionColor={brandPrimary} cardRadius={_cardRad}
-              sectionSpacing={(disp as any).sectionSpacing ?? 40}
-            />
-          </div>
-        ) : null;
-        // Each Q&A card → its own alternating-background section
-        const _faqSections = _faqInfoCards.map((c: any, idx: number) => {
-          const _faqBg = idx % 2 === 0
-            ? { cls: 'bg-white', style: undefined as React.CSSProperties | undefined }
-            : _pageBackground
-              ? { cls: '', style: { backgroundColor: _pageBackground } as React.CSSProperties }
-              : { cls: 'bg-muted/30', style: undefined as React.CSSProperties | undefined };
-          return (
-            <div key={`faq-${c._id ?? idx}`} className={`w-full border-t border-border/40 py-10 ${_faqBg.cls}`} style={_faqBg.style}>
-              <div className="max-w-[860px] mx-auto px-4 sm:px-6">
-                <details className="group">
-                  <summary className="flex items-center justify-between gap-3 cursor-pointer list-none py-4 px-5 rounded-xl font-semibold select-none"
-                    style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
-                    <span style={{ fontFamily: c.titleFont || undefined, fontSize: c.titleSize || undefined }}>
-                      {c.title || 'Question fréquente ?'}
-                    </span>
-                    <ChevronDown className="w-5 h-5 flex-shrink-0 transition-transform duration-200 group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
-                  </summary>
-                  {c.text && (
-                    <div className="px-5 pt-3 pb-4 text-sm leading-relaxed bg-white border border-gray-300 text-foreground/80"
-                      style={{ fontFamily: c.textFont || undefined }}>
-                      {c.text}
-                    </div>
-                  )}
-                </details>
-              </div>
-            </div>
-          );
-        });
-        // Combine under the 'infocards' slot in _sectionOrder
-        const _infocards = (_nonFaqBlock !== null || _faqSections.length > 0) ? (
+        // Walk cards in order: dividers split groups; each FAQ gets its own section entry.
+        const _cardGroups: Array<{ kind: 'cards'; cards: any[] } | { kind: 'faq'; card: any }> = [];
+        let _groupBuf: any[] = [];
+        for (const c of _homeInfoCards) {
+          if (c.size === 'divider') {
+            if (_groupBuf.length > 0) { _cardGroups.push({ kind: 'cards', cards: _groupBuf }); _groupBuf = []; }
+          } else if (c.size === 'faq') {
+            if (_groupBuf.length > 0) { _cardGroups.push({ kind: 'cards', cards: _groupBuf }); _groupBuf = []; }
+            _cardGroups.push({ kind: 'faq', card: c });
+          } else {
+            _groupBuf.push(c);
+          }
+        }
+        if (_groupBuf.length > 0) _cardGroups.push({ kind: 'cards', cards: _groupBuf });
+
+        // Each group / FAQ card gets its own alternating-background section.
+        const _infocards = _cardGroups.length > 0 ? (
           <React.Fragment key="infocards">
-            {_nonFaqBlock}
-            {_faqSections}
+            {_cardGroups.map((grp, idx) => {
+              const _bg = idx % 2 === 0
+                ? { cls: 'bg-white', style: undefined as React.CSSProperties | undefined }
+                : _pageBackground
+                  ? { cls: '', style: { backgroundColor: _pageBackground } as React.CSSProperties }
+                  : { cls: 'bg-muted/30', style: undefined as React.CSSProperties | undefined };
+              if (grp.kind === 'faq') {
+                const c = grp.card;
+                return (
+                  <div key={`faq-${c._id ?? idx}`} className={`w-full border-t border-border/40 py-10 ${_bg.cls}`} style={_bg.style}>
+                    <div className="max-w-[860px] mx-auto px-4 sm:px-6">
+                      <details className="group border border-gray-300 overflow-hidden" style={{ borderRadius: _cardRad + 'px' }}>
+                        <summary className="flex items-center justify-between gap-3 cursor-pointer list-none py-4 px-5 font-semibold select-none"
+                          style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
+                          <span style={{ fontFamily: c.titleFont || undefined, fontSize: c.titleSize || undefined }}>
+                            {c.title || 'Question fréquente ?'}
+                          </span>
+                          <ChevronDown className="w-5 h-5 flex-shrink-0 transition-transform duration-200 group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
+                        </summary>
+                        {c.text && (
+                          <div className="px-5 pt-3 pb-4 text-sm leading-relaxed bg-white border-t border-gray-300 text-foreground/80"
+                            style={{ fontFamily: c.textFont || undefined }}>
+                            {c.text}
+                          </div>
+                        )}
+                      </details>
+                    </div>
+                  </div>
+                );
+              }
+              // Group of non-FAQ cards → InfoPageBlocks in its own section
+              return (
+                <div key={`group-${idx}`} className={`w-full border-t border-border/40 py-10 ${_bg.cls}`} style={_bg.style}>
+                  <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
+                    <InfoPageBlocks
+                      content={JSON.stringify({ __infoPage: true, infoCards: grp.cards })}
+                      icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle}
+                      icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls}
+                      icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls}
+                      h2Align={_h2a} h3Align={_h3a}
+                      altSectionColor={brandPrimary} cardRadius={_cardRad}
+                      sectionSpacing={(disp as any).sectionSpacing ?? 40}
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </React.Fragment>
         ) : null;
         // ── Complementary sections — defined here so they use the order-aware _bottomSectionProps ──
@@ -4873,7 +4888,7 @@ export default function DealerPage() {
             <h2 className={`text-lg font-bold mb-6 ${h2AlignCls} uppercase tracking-wide`}>
               Horaires & Contact
             </h2>
-            <div className="rounded-3xl overflow-hidden shadow-lg border border-border bg-white grid grid-cols-1 lg:grid-cols-2 min-h-[560px]">
+            <div className="overflow-hidden shadow-lg border border-border bg-white grid grid-cols-1 lg:grid-cols-2 min-h-[560px]" style={_cardRadStyle}>
 
               {/* Left — map (tracks selected location) */}
               <div className="relative min-h-[320px] lg:min-h-0 bg-muted">
@@ -5168,7 +5183,7 @@ export default function DealerPage() {
                   return (
                     <button key={post.id} type="button"
                       onClick={() => { setTab(post._kind); setSelectedPostId(post.id); }}
-                      className="group flex flex-col bg-card border border-border rounded-3xl overflow-hidden shadow-sm hover:shadow-md hover:border-accent/30 transition-all text-left focus:outline-none w-full min-h-[520px]">
+                      className="group flex flex-col bg-card border border-border overflow-hidden shadow-sm hover:shadow-md hover:border-accent/30 transition-all text-left focus:outline-none w-full min-h-[520px]" style={_cardRadStyle}>
                       {post.coverImage ? (
                         <div className="overflow-hidden flex-shrink-0">
                           <img src={post.coverImage} alt="" className="w-full h-56 object-cover group-hover:scale-[1.02] transition-transform duration-300" />

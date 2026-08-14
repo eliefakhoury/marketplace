@@ -5136,25 +5136,33 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       // Re-enforce Q&A grouping: if FAQ cards are no longer contiguous after the
       // drag, re-cluster them at the position of the first FAQ in the reordered array.
       const faqCards = reordered.filter(c => c.size === 'faq');
-      if (faqCards.length <= 1) return reordered; // 0 or 1 FAQ → always grouped
-      const faqIndices = reordered.reduce((acc: number[], c, i) =>
-        c.size === 'faq' ? [...acc, i] : acc, []);
-      const contiguous = faqIndices.every((idx, i) =>
-        i === 0 || idx === faqIndices[i - 1] + 1);
-      if (contiguous) return reordered;
-
-      // Non-contiguous: keep non-FAQ cards in their relative order and insert all
-      // FAQ cards as a group at the position of the first FAQ that appears.
-      const result: typeof reordered = [];
-      let faqsPlaced = false;
-      for (const card of reordered) {
-        if (card.size === 'faq') {
-          if (!faqsPlaced) { faqCards.forEach(f => result.push(f)); faqsPlaced = true; }
-          // individual FAQ instances are skipped — they were already pushed as a group
-        } else {
-          result.push(card);
+      let result: typeof reordered = reordered;
+      if (faqCards.length > 1) {
+        const faqIndices = reordered.reduce((acc: number[], c, i) =>
+          c.size === 'faq' ? [...acc, i] : acc, []);
+        const contiguous = faqIndices.every((idx, i) =>
+          i === 0 || idx === faqIndices[i - 1] + 1);
+        if (!contiguous) {
+          result = [];
+          let faqsPlaced = false;
+          for (const card of reordered) {
+            if (card.size === 'faq') {
+              if (!faqsPlaced) { faqCards.forEach(f => result.push(f)); faqsPlaced = true; }
+            } else {
+              result.push(card);
+            }
+          }
         }
       }
+
+      // Auto-save the new order immediately so the storefront reflects it without
+      // requiring a manual "Enregistrer" click.
+      const clean = result.map(({ _id, ...rest }) => rest);
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), homeInfoCards: clean });
+      customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) })
+        .then(() => qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }))
+        .catch(() => toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' }));
+
       return result;
     });
   };
