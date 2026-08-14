@@ -68,3 +68,6 @@ The injected storefront CSS deliberately reverts color/font-size/weight/style/tr
 
 ## Card titles follow H2, not H3
 All storefront card titles (vehicle ListingCard, blog/guide list cards) are `<h3>` elements, but dealers expect them to follow the GLOBAL H2 settings. Solution: marker classes `listing-card-title` / `post-card-title` + an injected rule `[data-dealer-content] h3.listing-card-title, [data-dealer-content] h3.post-card-title { ...h2 values... }` (specificity 0,2,1, beats the generic h3 rule). When debugging "global settings don't apply", first run a LOUD test (set red/3xl/caps directly in DB, screenshot, restore) — the dealer's real settings are often visually identical to defaults (#000000 + bold), which masquerades as a bug.
+
+## Stale displayOptions keys can hijack new fallback features
+When adding new displayOptions keys with "absent = fallback" semantics (e.g. cardTitle*), first check dealer rows for pre-existing keys with the same names — dealer 2 had inert cardTitleColor/#444444 + cardTitleItalic from an old experiment that instantly activated and looked like "global settings not followed". Query: `SELECT id FROM dealers WHERE display_options::jsonb ?| array['newKey1','newKey2']` and clear inert leftovers before shipping.
