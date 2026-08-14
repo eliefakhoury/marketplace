@@ -13,10 +13,11 @@ interface DealerGuideTabProps {
   guidePage:        number;
   setGuidePage:     (n: number) => void;
   disp:             any;
-  brandPrimary:     string;
+  brandPrimary:     string | null;
   _cardRad:         number;
   h2AlignCls:       string;
   h2BoldCls:        string;
+  h2CapsCls:        string;
   h2InlineStyle:    React.CSSProperties;
   _gh2Size:         string;
   _gh2Bold:         boolean | null;
@@ -41,7 +42,7 @@ interface DealerGuideTabProps {
 export function DealerGuideTab({
   posts: rawPosts, selectedPostId, setSelectedPostId,
   guideSearch, setGuideSearch, guidePage, setGuidePage,
-  disp, brandPrimary, _cardRad, h2AlignCls, h2BoldCls, h2InlineStyle,
+  disp, brandPrimary, _cardRad, h2AlignCls, h2BoldCls, h2CapsCls, h2InlineStyle,
   _gh2Size, _gh2Bold, _gh2Caps, _gh2Italic, _tabSeo,
   renderLinkedText, stripLinks, PostShareBar, InfoPageBlocks,
   icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls,
@@ -175,12 +176,12 @@ export function DealerGuideTab({
                     <p className="text-xs text-muted-foreground mb-6 opacity-60">
                       {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
                     </p>
-                    {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro, brandPrimary, setTab)}</p>}
-                    {post.body  && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body,  brandPrimary, setTab)}</p>}
+                    {post.intro && <p className="text-base font-medium text-foreground/80 leading-relaxed mb-6 border-l-4 border-border pl-4">{renderLinkedText(post.intro, brandPrimary ?? '', setTab)}</p>}
+                    {post.body  && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap mb-8">{renderLinkedText(post.body,  brandPrimary ?? '', setTab)}</p>}
                     {(post.sections ?? []).map(section => (
                       <div key={section.id} className="mb-8">
                         {section.image && <div className="w-full rounded-xl overflow-hidden mb-4"><img src={section.image} alt="" className="w-full object-cover max-h-96" loading="lazy" /></div>}
-                        {section.text  && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text, brandPrimary, setTab)}</p>}
+                        {section.text  && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text, brandPrimary ?? '', setTab)}</p>}
                       </div>
                     ))}
                     <PostShareBar title={post.title} />

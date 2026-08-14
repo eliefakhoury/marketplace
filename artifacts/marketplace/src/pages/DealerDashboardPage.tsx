@@ -5088,22 +5088,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingPageMeta(null);
   };
-  const savePostList = async (type: 'blog' | 'guide', posts: Post[]) => {
-    const key = type === 'blog' ? 'blogPosts' : 'guidePosts';
-    setSavingPosts(type);
-    try {
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), [key]: posts });
-      // Optimistic update first so the UI reflects the change immediately
-      const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
-      qc.setQueryData(['/api/dealers/my'], _upd);
-      qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
-      toast({ title: 'Enregistré ✓' });
-    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
-    setSavingPosts(null);
-  };
-
   const [annoncesShowBy,  setAnnoncesShowBy]  = useState<string>(currentDispOpts.annoncesShowBy  ?? 'none');
   const [annoncesShowTag, setAnnoncesShowTag] = useState<string>(currentDispOpts.annoncesShowTag ?? 'new-arrival');
 

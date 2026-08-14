@@ -1,0 +1,336 @@
+import React from 'react';
+import { SlidersHorizontal, X, LayoutGrid, List, ChevronLeft, ChevronRight, Car, ExternalLink } from 'lucide-react';
+import ListingCard from '@/components/ListingCard';
+
+interface DealerVehiclesTabProps {
+  d: any;
+  dealerId: number | undefined;
+  listings: any;
+  listingsLoading: boolean;
+  listingsError: any;
+  vehiculeShowBy: string;
+  vehiculeShowTag: string;
+  vehSearch: string;
+  vehMake: string;
+  vehType: string;
+  vehEngine: string;
+  vehGearbox: string;
+  vehCondition: string;
+  vehYear: string;
+  vehMinPrice: string;
+  vehMaxPrice: string;
+  vehMaxKm: string;
+  vehFirstOwner: boolean;
+  vehWarranty: boolean;
+  vehSort: string;
+  vehView: string;
+  vehPage: number;
+  vehiculesLimit: number | null | undefined;
+  vehiculesGridClass: string;
+  brandCta: string | null | undefined;
+  brandCtaRadius: string | undefined;
+  brandCtaTextColor: string | undefined;
+  brandCtaKind: 'solid' | 'ghost' | 'modern' | undefined;
+  brandCtaHover: string | undefined;
+  _cardRad: number;
+  setVehSearch: React.Dispatch<React.SetStateAction<string>>;
+  setVehMake: React.Dispatch<React.SetStateAction<string>>;
+  setVehType: React.Dispatch<React.SetStateAction<string>>;
+  setVehEngine: React.Dispatch<React.SetStateAction<string>>;
+  setVehGearbox: React.Dispatch<React.SetStateAction<string>>;
+  setVehCondition: React.Dispatch<React.SetStateAction<string>>;
+  setVehYear: React.Dispatch<React.SetStateAction<string>>;
+  setVehMinPrice: React.Dispatch<React.SetStateAction<string>>;
+  setVehMaxPrice: React.Dispatch<React.SetStateAction<string>>;
+  setVehMaxKm: React.Dispatch<React.SetStateAction<string>>;
+  setVehFirstOwner: React.Dispatch<React.SetStateAction<boolean>>;
+  setVehWarranty: React.Dispatch<React.SetStateAction<boolean>>;
+  setVehSort: React.Dispatch<React.SetStateAction<string>>;
+  setVehView: React.Dispatch<React.SetStateAction<string>>;
+  setVehPage: React.Dispatch<React.SetStateAction<number>>;
+  setTab: (tab: string) => void;
+  setLocation: (path: string) => void;
+}
+
+export default function DealerVehiclesTab({
+  d, dealerId, listings, listingsLoading, listingsError,
+  vehiculeShowBy, vehiculeShowTag,
+  vehSearch, vehMake, vehType, vehEngine, vehGearbox, vehCondition,
+  vehYear, vehMinPrice, vehMaxPrice, vehMaxKm, vehFirstOwner, vehWarranty, vehSort, vehView, vehPage,
+  vehiculesLimit, vehiculesGridClass,
+  brandCta, brandCtaRadius, brandCtaTextColor, brandCtaKind, brandCtaHover, _cardRad,
+  setVehSearch, setVehMake, setVehType, setVehEngine, setVehGearbox, setVehCondition,
+  setVehYear, setVehMinPrice, setVehMaxPrice, setVehMaxKm, setVehFirstOwner, setVehWarranty,
+  setVehSort, setVehView, setVehPage, setTab, setLocation,
+}: DealerVehiclesTabProps) {
+  let allItems = (listings?.items ?? []) as any[];
+  if (vehiculeShowBy === 'tag' && vehiculeShowTag) {
+    allItems = allItems.filter((l: any) => l.storefrontTag === vehiculeShowTag);
+  } else if (vehiculeShowBy === 'random') {
+    allItems = [...allItems].sort(() => Math.random() - 0.5);
+  }
+
+  const makes       = [...new Set(allItems.map((l:any) => l.make).filter(Boolean))].sort() as string[];
+  const years       = [...new Set(allItems.map((l:any) => l.year).filter(Boolean))].sort((a:any,b:any) => b - a) as number[];
+  const stockTypes  = [...new Set(allItems.map((l:any) => l.vehicleType).filter(Boolean))].sort() as string[];
+  const stockFuels  = [...new Set(allItems.map((l:any) => l.fuelType).filter(Boolean))].sort() as string[];
+  const engineOptions: string[] = [
+    ...stockFuels,
+    ...(stockTypes.includes('ev') && !stockFuels.includes('ev') ? ['ev'] : []),
+  ];
+  const gearboxOptions: string[] = [...new Set(allItems.map((l:any) => l.gearbox).filter(Boolean))].sort() as string[];
+
+  const maxStock = allItems.reduce((m:number, l:any) => Math.max(m, l.price ?? 0), 0);
+  const budgetBuckets: { label: string; value: string }[] = [];
+  if (maxStock > 0) {
+    [500000, 1000000, 2000000, 5000000, 10000000, 20000000, 50000000, 100000000]
+      .filter(t => t <= maxStock * 1.1)
+      .forEach(t => budgetBuckets.push({ label: `< ${(t/1000000).toLocaleString('fr-FR')} M`, value: String(t) }));
+  }
+
+  const VEH_LABELS: Record<string,string> = { car:'Voiture', van:'Van / Camion', motorbike:'Moto', motorcycle:'Moto', ev:'Électrique', truck:'Camion', pickup:'Pickup', minivan:'Minivan' };
+  const ENGINE_LABELS: Record<string,string> = { essence:'Essence', diesel:'Diesel', hybride:'Hybride', gpl:'GPL', ev:'Électrique' };
+
+  const filtered = allItems.filter((l:any) => {
+    if (vehSearch.trim()) {
+      const q = vehSearch.toLowerCase();
+      if (!((l.title ?? '').toLowerCase().includes(q) || (l.make ?? '').toLowerCase().includes(q) || (l.model ?? '').toLowerCase().includes(q))) return false;
+    }
+    if (vehMake && l.make !== vehMake) return false;
+    if (vehType && l.vehicleType !== vehType) return false;
+    if (vehEngine) {
+      if (vehEngine === 'ev') { if (l.vehicleType !== 'ev') return false; }
+      else                    { if (l.fuelType !== vehEngine) return false; }
+    }
+    if (vehGearbox && l.gearbox !== vehGearbox) return false;
+    if (vehCondition && l.condition !== vehCondition) return false;
+    if ((vehFirstOwner as boolean) && !l.firstOwner)  return false;
+    if ((vehWarranty   as boolean) && !l.hasWarranty) return false;
+    if (vehYear     && String(l.year) !== vehYear) return false;
+    if (vehMinPrice && l.price < Number(vehMinPrice)) return false;
+    if (vehMaxPrice && l.price > Number(vehMaxPrice)) return false;
+    if (vehMaxKm && (l.mileage ?? 999999) > Number(vehMaxKm)) return false;
+    return true;
+  });
+  const clearAll = () => { setVehMake(''); setVehType(''); setVehEngine(''); setVehGearbox(''); setVehCondition(''); setVehYear(''); setVehMinPrice(''); setVehMaxPrice(''); setVehSort(''); setVehSearch(''); setVehMaxKm(''); setVehFirstOwner(false); setVehWarranty(false); };
+  const hasFilters = !!(vehMake || vehType || vehEngine || vehGearbox || vehCondition || vehYear || vehMinPrice || vehMaxPrice || vehSort || vehSearch.trim() || vehMaxKm || vehFirstOwner || vehWarranty);
+  const sortedFiltered = [...filtered].sort((a: any, b: any) => {
+    if (vehSort === 'price_asc')  return (a.price ?? 0) - (b.price ?? 0);
+    if (vehSort === 'price_desc') return (b.price ?? 0) - (a.price ?? 0);
+    if (vehSort === 'year_desc')  return (b.year  ?? 0) - (a.year  ?? 0);
+    if (vehSort === 'year_asc')   return (a.year  ?? 0) - (b.year  ?? 0);
+    return 0;
+  });
+  const displayItems = vehSort ? sortedFiltered : filtered;
+
+  const chipClass = (active: boolean) =>
+    `h-8 px-3 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${
+      active ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'
+    }`;
+
+  return (
+    <div className="space-y-6">
+      {/* Filter bar */}
+      {allItems.length > 0 && (
+        <div className="bg-card border border-border rounded-2xl px-4 py-3 flex flex-wrap gap-2 items-center">
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium shrink-0">
+            <SlidersHorizontal className="w-3.5 h-3.5" /> Filtrer
+          </span>
+
+          {makes.length > 1 && (
+            <select value={vehMake} onChange={e => setVehMake(e.target.value)}
+              className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+              <option value="">Toutes marques</option>
+              {makes.map(m => <option key={m} value={m}>{m}</option>)}
+            </select>
+          )}
+
+          {stockTypes.filter(t => t !== 'ev').length > 1 && stockTypes.filter(t => t !== 'ev').map(t => (
+            <button key={t} type="button" onClick={() => setVehType(vehType === t ? '' : t)} className={chipClass(vehType === t)}>
+              {VEH_LABELS[t] ?? t}
+            </button>
+          ))}
+
+          {engineOptions.length > 1 && engineOptions.map(e => (
+            <button key={e} type="button" onClick={() => setVehEngine(vehEngine === e ? '' : e)} className={chipClass(vehEngine === e)}>
+              {ENGINE_LABELS[e] ?? e}
+            </button>
+          ))}
+
+          {gearboxOptions.length > 1 && gearboxOptions.map(g => (
+            <button key={g} type="button" onClick={() => setVehGearbox(vehGearbox === g ? '' : g)} className={chipClass(vehGearbox === g)}>
+              {g === 'automatic' ? 'Automatique' : g === 'manual' ? 'Manuelle' : g === 'semi-automatic' ? 'Semi-auto' : g}
+            </button>
+          ))}
+
+          {(() => {
+            const hasNew  = allItems.some((l: any) => l.condition === 'new');
+            const hasUsed = allItems.some((l: any) => l.condition === 'used');
+            if (!hasNew || !hasUsed) return null;
+            return (
+              <>
+                <button type="button" onClick={() => setVehCondition(vehCondition === 'new'  ? '' : 'new')}  className={chipClass(vehCondition === 'new')}>Neuf</button>
+                <button type="button" onClick={() => setVehCondition(vehCondition === 'used' ? '' : 'used')} className={chipClass(vehCondition === 'used')}>Occasion</button>
+              </>
+            );
+          })()}
+
+          {allItems.some((l: any) => l.firstOwner) && (
+            <button type="button" onClick={() => setVehFirstOwner(v => !v)} className={chipClass(vehFirstOwner)}>Première main</button>
+          )}
+          {allItems.some((l: any) => l.hasWarranty) && (
+            <button type="button" onClick={() => setVehWarranty(v => !v)} className={chipClass(vehWarranty)}>Sous garantie</button>
+          )}
+
+          {years.length > 1 && (
+            <select value={vehYear} onChange={e => setVehYear(e.target.value)}
+              className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+              <option value="">Toutes années</option>
+              {years.map(y => <option key={y} value={String(y)}>{y}</option>)}
+            </select>
+          )}
+
+          {budgetBuckets.length > 0 && (
+            <select value={vehMinPrice} onChange={e => setVehMinPrice(e.target.value)}
+              className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+              <option value="">Prix min</option>
+              {budgetBuckets.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}
+            </select>
+          )}
+          {budgetBuckets.length > 0 && (
+            <select value={vehMaxPrice} onChange={e => setVehMaxPrice(e.target.value)}
+              className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+              <option value="">Prix max</option>
+              {budgetBuckets.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}
+            </select>
+          )}
+
+          <select value={vehMaxKm} onChange={e => setVehMaxKm(e.target.value)}
+            className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+            <option value="">Tous km</option>
+            <option value="30000">&lt; 30 000 km</option>
+            <option value="60000">&lt; 60 000 km</option>
+            <option value="100000">&lt; 100 000 km</option>
+            <option value="150000">&lt; 150 000 km</option>
+            <option value="200000">&lt; 200 000 km</option>
+          </select>
+
+          <select value={vehSort} onChange={e => setVehSort(e.target.value)}
+            className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring ml-auto">
+            <option value="">Trier par</option>
+            <option value="price_asc">Prix croissant</option>
+            <option value="price_desc">Prix décroissant</option>
+            <option value="year_desc">Plus récent</option>
+            <option value="year_asc">Plus ancien</option>
+          </select>
+
+          {hasFilters && (
+            <button type="button" onClick={clearAll}
+              className="h-8 px-2.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-muted flex items-center gap-1 transition-colors focus:outline-none">
+              <X className="w-3 h-3" /> Effacer
+            </button>
+          )}
+          <div className="relative">
+            <input type="text" value={vehSearch} onChange={e => setVehSearch(e.target.value)}
+              placeholder="Titre, marque…"
+              className="h-8 pl-7 pr-3 text-xs border border-border rounded-lg bg-background focus:outline-none focus:ring-1 focus:ring-accent/40 w-36" />
+            <svg className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            {vehSearch && <button type="button" onClick={() => setVehSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="w-3 h-3"/></button>}
+          </div>
+          <span className="text-xs text-muted-foreground">{displayItems.length} véhicule{displayItems.length !== 1 ? 's' : ''}</span>
+          <div className="flex items-center border border-border rounded-lg overflow-hidden h-8 ml-1">
+            <button type="button" onClick={() => setVehView('grid')}
+              className={`px-2 h-full flex items-center transition-colors ${vehView === 'grid' ? 'bg-accent text-accent-foreground' : 'bg-background text-muted-foreground hover:bg-muted'}`}
+              title="Vue grille"><LayoutGrid className="w-3.5 h-3.5" /></button>
+            <button type="button" onClick={() => setVehView('list')}
+              className={`px-2 h-full flex items-center border-l border-border transition-colors ${vehView === 'list' ? 'bg-accent text-accent-foreground' : 'bg-background text-muted-foreground hover:bg-muted'}`}
+              title="Vue liste"><List className="w-3.5 h-3.5" /></button>
+          </div>
+        </div>
+      )}
+
+      {/* Grid */}
+      {listingsLoading ? (
+        <div className={vehiculesGridClass}>
+          {[1,2,3,4,5,6].map(i => <div key={i} className="h-72 rounded-xl bg-muted animate-pulse" />)}
+        </div>
+      ) : listingsError ? (
+        <div className="text-center py-10 text-muted-foreground text-sm">Impossible de charger les annonces.</div>
+      ) : displayItems.length > 0 ? (
+        (() => {
+          const pageSize   = vehiculesLimit ?? displayItems.length;
+          const totalPages = Math.ceil(displayItems.length / pageSize);
+          const safePage   = Math.min(vehPage, totalPages - 1);
+          const pageItems  = displayItems.slice(safePage * pageSize, (safePage + 1) * pageSize);
+          return (
+            <>
+              {vehView === 'list' ? (
+                <div className="space-y-3">
+                  {pageItems.map((listing: any) => (
+                    <div key={listing.id} className="bg-card border border-border rounded-xl overflow-hidden hover:border-primary/30 transition-colors cursor-pointer flex gap-3 p-3"
+                      onClick={() => { const slug = listing.dealer?.slug ?? listing.dealerId ?? dealerId; setLocation(`/dealers/${slug}/annonces/${listing.id}?vitrine`); }}>
+                      {listing.images?.[0]
+                        ? <img src={`/api/objects/${listing.images[0]}`} alt={listing.title} className="w-24 h-20 object-cover rounded-lg flex-shrink-0" loading="lazy" />
+                        : <div className="w-24 h-20 rounded-lg bg-muted flex items-center justify-center flex-shrink-0"><Car className="w-8 h-8 text-muted-foreground/40" /></div>
+                      }
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-sm leading-snug line-clamp-1">{listing.title || `${listing.make} ${listing.model}`}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{listing.year} · {listing.mileage ? listing.mileage.toLocaleString('fr-FR') + ' km' : 'Km N/A'} · {listing.location}</p>
+                        <p className="text-sm font-bold mt-1" style={{ color: brandCta ?? undefined }}>{listing.price?.toLocaleString('fr-FR')} FCFA</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+              <div className={vehiculesGridClass}>
+                {pageItems.map((listing: any) => (
+                  <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} fromDealerId={dealerId} fromDealerSlug={d.slug} />
+                ))}
+              </div>
+              )}
+              {totalPages > 1 && (
+                <div className="flex items-center justify-center gap-3 mt-6">
+                  <button type="button" onClick={() => setVehPage(p => Math.max(0, p - 1))} disabled={safePage === 0}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors focus:outline-none">
+                    <ChevronLeft className="w-4 h-4" /> Précédent
+                  </button>
+                  <span className="text-xs text-muted-foreground tabular-nums">{safePage + 1} / {totalPages}</span>
+                  <button type="button" onClick={() => setVehPage(p => Math.min(totalPages - 1, p + 1))} disabled={safePage === totalPages - 1}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors focus:outline-none">
+                    Suivant <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </>
+          );
+        })()
+      ) : (
+        <div className="text-center py-20 text-muted-foreground">
+          <Car className="w-10 h-10 mx-auto mb-3 opacity-30" />
+          <p className="text-sm italic">
+            {hasFilters ? 'Aucun véhicule ne correspond à ces critères.' : 'Aucune annonce active pour le moment.'}
+          </p>
+          {hasFilters && (
+            <button type="button" onClick={clearAll} className="mt-3 text-xs text-accent underline focus:outline-none">Effacer les filtres</button>
+          )}
+          {!hasFilters && (
+            <button type="button" onClick={() => setTab('contact')}
+              className="mt-4 text-xs px-4 py-2 rounded-lg bg-accent text-accent-foreground hover:bg-accent/90 transition-colors focus:outline-none">
+              Contacter le concessionnaire
+            </button>
+          )}
+        </div>
+      )}
+      {/* External AutoMoto link at bottom of full catalogue */}
+      {(listings?.items?.length ?? 0) > 0 && (
+        <div className="flex justify-center mt-6 pt-4 border-t border-border/40">
+          <a href={`/listings?sellerId=${d.userId}`} target="_blank" rel="noopener noreferrer"
+            className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
+            <ExternalLink className="w-3.5 h-3.5" />
+            Voir toutes les annonces sur AutoMoto
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
