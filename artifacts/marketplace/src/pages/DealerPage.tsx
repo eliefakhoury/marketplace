@@ -2055,6 +2055,14 @@ export default function DealerPage() {
     ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     const pageContenus = allContenus.slice(0, 3);
     if (allContenus.length === 0) return null;
+    const _hasBlog  = blogPosts.length  > 0;
+    const _hasGuide = guidePosts.length > 0;
+    const _blogLbl  = (disp as any).blogTitle  || 'Actualités';
+    const _guideLbl = (disp as any).guideTitle || 'Guides';
+    const _sectionLabel = _hasBlog && _hasGuide ? `${_blogLbl} & ${_guideLbl}`
+                        : _hasBlog  ? _blogLbl
+                        : _hasGuide ? _guideLbl
+                        : `${_blogLbl} & ${_guideLbl}`;
     const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
     const _tsMap: Record<string,string> = { sm:'0.875rem', base:'1rem', lg:'1.125rem', xl:'1.25rem', '2xl':'1.5rem' };
     const _txMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1rem', lg:'1.125rem' };
@@ -2076,7 +2084,7 @@ export default function DealerPage() {
               <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
                 <FileText className="w-3.5 h-3.5" />
               </div>
-              <span className="tracking-widest text-sm" style={labelStyle}>Actualités &amp; Guides</span>
+              <span className="tracking-widest text-sm" style={labelStyle}>{_sectionLabel}</span>
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
@@ -5269,6 +5277,14 @@ export default function DealerPage() {
         const pageContenus = allContenus.slice(0, 3);
         if (allContenus.length === 0) return null;
 
+        const _hasBlog  = blogPosts.length  > 0;
+        const _hasGuide = guidePosts.length > 0;
+        const _blogLbl  = (disp as any).blogTitle  || 'Actualités';
+        const _guideLbl = (disp as any).guideTitle || 'Guides';
+        const _sectionLabel = _hasBlog && _hasGuide ? `${_blogLbl} & ${_guideLbl}`
+                            : _hasBlog  ? _blogLbl
+                            : _hasGuide ? _guideLbl
+                            : `${_blogLbl} & ${_guideLbl}`;
         const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
 
         // Mirror the size maps from the global typography <style> block
@@ -5301,7 +5317,7 @@ export default function DealerPage() {
                   <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
                     <FileText className="w-3.5 h-3.5" />
                   </div>
-                  <span className="tracking-widest text-sm" style={labelStyle}>Actualités &amp; Guides</span>
+                  <span className="tracking-widest text-sm" style={labelStyle}>{_sectionLabel}</span>
                 </div>
               </div>
 
