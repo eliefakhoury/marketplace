@@ -5711,25 +5711,48 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                   )}
 
                   {/* Texte promotionnel */}
-                  <div className="border-t border-border/60 pt-4">
-                    <p className="text-xs font-semibold text-muted-foreground mb-2">Bandeau promotionnel</p>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        defaultValue={(getLatestDispOpts() as any).promoText ?? ''}
-                        key={(getLatestDispOpts() as any).promoText ?? 'promo'}
-                        placeholder="Ex : ⚡ Promotion -10% ce mois-ci !"
-                        className="flex-1 h-8 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-1 focus:ring-ring"
-                        onBlur={async (e) => {
-                          const val = e.target.value.trim();
-                          const cur = getLatestDispOpts();
-                          const newOpts = JSON.stringify({ ...cur, promoText: val || undefined });
-                          await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
-                          qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-                        }}
-                      />
+                  <div className="border-t border-border/60 pt-4 space-y-2">
+                    <p className="text-xs font-semibold text-muted-foreground">Bandeau promotionnel</p>
+                    <input
+                      type="text"
+                      defaultValue={(getLatestDispOpts() as any).promoText ?? ''}
+                      key={(getLatestDispOpts() as any).promoText ?? 'promo'}
+                      placeholder="Ex : ⚡ Promotion -10% ce mois-ci !"
+                      className="w-full h-8 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                      onBlur={async (e) => {
+                        const val = e.target.value.trim();
+                        const cur = getLatestDispOpts();
+                        const newOpts = JSON.stringify({ ...cur, promoText: val || undefined });
+                        await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                        qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                      }}
+                    />
+                    {/* Height selector */}
+                    <div className="flex items-center gap-2">
+                      <p className="text-[10px] text-muted-foreground shrink-0">Hauteur :</p>
+                      <div className="flex rounded-lg border border-border overflow-hidden text-[10px]">
+                        {([['compact','Compact'],['normal','Normal'],['tall','Grand']] as const).map(([val, label], i) => (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={async () => {
+                              const cur = getLatestDispOpts();
+                              const newOpts = JSON.stringify({ ...cur, promoHeight: val });
+                              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                              qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                            }}
+                            className={`px-2.5 py-1.5 transition-colors focus:outline-none ${i > 0 ? 'border-l border-border' : ''} ${
+                              ((getLatestDispOpts() as any).promoHeight ?? 'normal') === val
+                                ? 'bg-accent text-accent-foreground font-semibold'
+                                : 'text-muted-foreground hover:bg-muted'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                    <p className="text-[10px] text-muted-foreground mt-1">Laissez vide pour désactiver. Affiché en bandeau coloré au-dessus des annonces.</p>
+                    <p className="text-[10px] text-muted-foreground">Laissez vide pour désactiver. S'étend sur toute la largeur du site, sous les logos marques.</p>
                   </div>
 
                   {/* Pourquoi nous choisir ? */}

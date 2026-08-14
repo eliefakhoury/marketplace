@@ -2514,6 +2514,21 @@ export default function DealerPage() {
           `}} />
         );
       })()}
+      {/* ── Promotional band — full-width, directly below brand logos strip ── */}
+      {(disp as any).promoText && (() => {
+        const ph = (disp as any).promoHeight as string | undefined;
+        const padY = ph === 'compact' ? '0.5rem' : ph === 'tall' ? '1.5rem' : '0.875rem';
+        return (
+          <div
+            className="w-full flex items-center justify-center gap-2 text-sm font-semibold text-white overflow-hidden"
+            style={{ backgroundColor: (disp as any).primaryColor || '#f59e0b', padding: `${padY} 1.5rem` }}
+          >
+            <Zap className="w-4 h-4 flex-shrink-0" />
+            <span>{(disp as any).promoText}</span>
+          </div>
+        );
+      })()}
+
       <div key={tab} className="w-full max-w-[1320px] mx-auto px-4 sm:px-6 pt-8 pb-12 animate-tab-in">
 
         {/* Annonces */}
@@ -2525,14 +2540,6 @@ export default function DealerPage() {
                 <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3" style={{ fontFamily: (disp as any).descriptionFont || undefined }}>
                   {d.description}
                 </p>
-              </div>
-            )}
-            {/* Promotional text strip */}
-            {(disp as any).promoText && (
-              <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white"
-                style={{ backgroundColor: (disp as any).primaryColor || '#f59e0b' }}>
-                <Zap className="w-4 h-4 flex-shrink-0" />
-                {(disp as any).promoText}
               </div>
             )}
             {listingsLoading ? (
