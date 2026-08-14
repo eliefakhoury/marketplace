@@ -5157,6 +5157,28 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setHomeInfoCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
   const removeHomeInfoCard = (id: number) =>
     setHomeInfoCards(prev => prev.filter(c => c._id !== id));
+  const addHomeDivider = () => {
+    const id = nextHomeInfoId.current++;
+    setHomeInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'divider' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: false, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
+  };
+
+  // ── Home section order ──
+  const [homeSectionOrder, setHomeSectionOrder] = React.useState<string[]>(
+    currentDispOpts.homeSectionOrder ?? ['whyus', 'infocards']
+  );
+  const handleHomeSectionDragEnd = (event: any) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIdx = homeSectionOrder.indexOf(active.id as string);
+    const newIdx = homeSectionOrder.indexOf(over.id as string);
+    if (oldIdx < 0 || newIdx < 0) return;
+    const next = arrayMove(homeSectionOrder, oldIdx, newIdx);
+    setHomeSectionOrder(next);
+    const newOpts = JSON.stringify({ ...getLatestDispOpts(), homeSectionOrder: next });
+    customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) })
+      .then(() => qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }))
+      .catch(() => {});
+  };
 
   // Scroll newly-added card into view
   React.useEffect(() => {
