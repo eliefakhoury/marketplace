@@ -5711,88 +5711,113 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                   )}
 
                   {/* Texte promotionnel */}
-                  <div className="border-t border-border/60 pt-4 space-y-2">
-                    <p className="text-xs font-semibold text-muted-foreground">Bandeau promotionnel</p>
-                    <input
-                      type="text"
-                      defaultValue={(getLatestDispOpts() as any).promoText ?? ''}
-                      key={(getLatestDispOpts() as any).promoText ?? 'promo'}
-                      placeholder="Ex : ⚡ Promotion -10% ce mois-ci !"
-                      className="w-full h-8 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-1 focus:ring-ring"
-                      onBlur={async (e) => {
-                        const val = e.target.value.trim();
-                        const cur = getLatestDispOpts();
-                        const newOpts = JSON.stringify({ ...cur, promoText: val || undefined });
-                        await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
-                        qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-                      }}
-                    />
-                    {/* Colours */}
-                    <div className="flex items-center gap-3 flex-wrap">
-                      {/* Background colour */}
-                      <label className="flex items-center gap-1.5 cursor-pointer">
-                        <span className="text-[10px] text-muted-foreground shrink-0">Fond :</span>
-                        <div className="relative w-7 h-7 rounded-lg border border-border overflow-hidden">
-                          <div className="absolute inset-0" style={{ backgroundColor: (getLatestDispOpts() as any).promoBgColor || (getLatestDispOpts() as any).primaryColor || '#f59e0b' }} />
-                          <input
-                            type="color"
-                            value={(getLatestDispOpts() as any).promoBgColor || (getLatestDispOpts() as any).primaryColor || '#f59e0b'}
-                            className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
-                            onChange={async (e) => {
-                              const cur = getLatestDispOpts();
-                              const newOpts = JSON.stringify({ ...cur, promoBgColor: e.target.value });
-                              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
-                              qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-                            }}
-                          />
-                        </div>
-                      </label>
-                      {/* Text colour */}
-                      <label className="flex items-center gap-1.5 cursor-pointer">
-                        <span className="text-[10px] text-muted-foreground shrink-0">Texte :</span>
-                        <div className="relative w-7 h-7 rounded-lg border border-border overflow-hidden">
-                          <div className="absolute inset-0" style={{ backgroundColor: (getLatestDispOpts() as any).promoTextColor || '#ffffff' }} />
-                          <input
-                            type="color"
-                            value={(getLatestDispOpts() as any).promoTextColor || '#ffffff'}
-                            className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
-                            onChange={async (e) => {
-                              const cur = getLatestDispOpts();
-                              const newOpts = JSON.stringify({ ...cur, promoTextColor: e.target.value });
-                              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
-                              qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-                            }}
-                          />
-                        </div>
-                      </label>
-                    </div>
-                    {/* Height selector */}
-                    <div className="flex items-center gap-2">
-                      <p className="text-[10px] text-muted-foreground shrink-0">Hauteur :</p>
-                      <div className="flex rounded-lg border border-border overflow-hidden text-[10px]">
-                        {([['compact','Compact'],['normal','Normal'],['tall','Grand']] as const).map(([val, label], i) => (
+                  {(() => {
+                    const promoEnabled = (getLatestDispOpts() as any).promoEnabled !== false;
+                    return (
+                      <div className="border-t border-border/60 pt-4 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs font-semibold text-muted-foreground">Bandeau promotionnel</p>
                           <button
-                            key={val}
                             type="button"
+                            role="switch"
+                            aria-checked={promoEnabled}
                             onClick={async () => {
                               const cur = getLatestDispOpts();
-                              const newOpts = JSON.stringify({ ...cur, promoHeight: val });
+                              const newOpts = JSON.stringify({ ...cur, promoEnabled: !promoEnabled });
                               await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
                               qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                             }}
-                            className={`px-2.5 py-1.5 transition-colors focus:outline-none ${i > 0 ? 'border-l border-border' : ''} ${
-                              ((getLatestDispOpts() as any).promoHeight ?? 'normal') === val
-                                ? 'bg-accent text-accent-foreground font-semibold'
-                                : 'text-muted-foreground hover:bg-muted'
-                            }`}
+                            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${promoEnabled ? 'bg-accent' : 'bg-muted'}`}
                           >
-                            {label}
+                            <span className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-sm ring-0 transition-transform duration-200 ${promoEnabled ? 'translate-x-4' : 'translate-x-0'}`} />
                           </button>
-                        ))}
+                        </div>
+                        {promoEnabled && (
+                          <>
+                            <input
+                              type="text"
+                              defaultValue={(getLatestDispOpts() as any).promoText ?? ''}
+                              key={(getLatestDispOpts() as any).promoText ?? 'promo'}
+                              placeholder="Ex : ⚡ Promotion -10% ce mois-ci !"
+                              className="w-full h-8 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                              onBlur={async (e) => {
+                                const val = e.target.value.trim();
+                                const cur = getLatestDispOpts();
+                                const newOpts = JSON.stringify({ ...cur, promoText: val || undefined });
+                                await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                                qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                              }}
+                            />
+                            {/* Colours */}
+                            <div className="flex items-center gap-3 flex-wrap">
+                              {/* Background colour */}
+                              <label className="flex items-center gap-1.5 cursor-pointer">
+                                <span className="text-[10px] text-muted-foreground shrink-0">Fond :</span>
+                                <div className="relative w-7 h-7 rounded-lg border border-border overflow-hidden">
+                                  <div className="absolute inset-0" style={{ backgroundColor: (getLatestDispOpts() as any).promoBgColor || (getLatestDispOpts() as any).primaryColor || '#f59e0b' }} />
+                                  <input
+                                    type="color"
+                                    value={(getLatestDispOpts() as any).promoBgColor || (getLatestDispOpts() as any).primaryColor || '#f59e0b'}
+                                    className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                                    onChange={async (e) => {
+                                      const cur = getLatestDispOpts();
+                                      const newOpts = JSON.stringify({ ...cur, promoBgColor: e.target.value });
+                                      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                                      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                                    }}
+                                  />
+                                </div>
+                              </label>
+                              {/* Text colour */}
+                              <label className="flex items-center gap-1.5 cursor-pointer">
+                                <span className="text-[10px] text-muted-foreground shrink-0">Texte :</span>
+                                <div className="relative w-7 h-7 rounded-lg border border-border overflow-hidden">
+                                  <div className="absolute inset-0" style={{ backgroundColor: (getLatestDispOpts() as any).promoTextColor || '#ffffff' }} />
+                                  <input
+                                    type="color"
+                                    value={(getLatestDispOpts() as any).promoTextColor || '#ffffff'}
+                                    className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                                    onChange={async (e) => {
+                                      const cur = getLatestDispOpts();
+                                      const newOpts = JSON.stringify({ ...cur, promoTextColor: e.target.value });
+                                      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                                      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                                    }}
+                                  />
+                                </div>
+                              </label>
+                            </div>
+                            {/* Height selector */}
+                            <div className="flex items-center gap-2">
+                              <p className="text-[10px] text-muted-foreground shrink-0">Hauteur :</p>
+                              <div className="flex rounded-lg border border-border overflow-hidden text-[10px]">
+                                {([['compact','Compact'],['normal','Normal'],['tall','Grand']] as const).map(([val, label], i) => (
+                                  <button
+                                    key={val}
+                                    type="button"
+                                    onClick={async () => {
+                                      const cur = getLatestDispOpts();
+                                      const newOpts = JSON.stringify({ ...cur, promoHeight: val });
+                                      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                                      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                                    }}
+                                    className={`px-2.5 py-1.5 transition-colors focus:outline-none ${i > 0 ? 'border-l border-border' : ''} ${
+                                      ((getLatestDispOpts() as any).promoHeight ?? 'normal') === val
+                                        ? 'bg-accent text-accent-foreground font-semibold'
+                                        : 'text-muted-foreground hover:bg-muted'
+                                    }`}
+                                  >
+                                    {label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                            <p className="text-[10px] text-muted-foreground">S'étend sur toute la largeur du site, sous les logos marques.</p>
+                          </>
+                        )}
                       </div>
-                    </div>
-                    <p className="text-[10px] text-muted-foreground">Laissez vide pour désactiver. S'étend sur toute la largeur du site, sous les logos marques.</p>
-                  </div>
+                    );
+                  })()}
 
                   {/* Pourquoi nous choisir ? */}
                   <div className="border-t border-border/60 pt-4">

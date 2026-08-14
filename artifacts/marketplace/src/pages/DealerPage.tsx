@@ -2517,7 +2517,7 @@ export default function DealerPage() {
         );
       })()}
       {/* ── Promotional band — full-width, directly below brand logos strip ── */}
-      {(disp as any).promoText && (() => {
+      {(disp as any).promoText && (disp as any).promoEnabled !== false && (() => {
         const ph  = (disp as any).promoHeight   as string | undefined;
         const bg  = (disp as any).promoBgColor  as string | undefined;
         const tc  = (disp as any).promoTextColor as string | undefined;
