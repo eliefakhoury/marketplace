@@ -8777,6 +8777,41 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
   const [permEditing, setPermEditing] = useState<number | null>(null); // staffId being edited
   const [permDraft, setPermDraft] = useState<string[] | null>(null);   // null = full access
   const [savingPerms, setSavingPerms] = useState(false);
+  const [uploadingStaffId, setUploadingStaffId] = useState<number | null>(null);
+  const staffPhotoRef = React.useRef<HTMLInputElement>(null);
+
+  const handleStaffPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || uploadingStaffId === null) return;
+    const id = uploadingStaffId;
+    setUploadingStaffId(null);
+    try {
+      const url = await uploadImage(file, token);
+      await fetch(`/api/dealers/${dealerId}/staff/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ photoUrl: url }),
+      });
+      setStaff(s => s.map(x => x.id === id ? { ...x, photoUrl: url } : x));
+      toast({ title: 'Photo mise à jour ✓' });
+    } catch {
+      toast({ title: 'Erreur lors du téléchargement', variant: 'destructive' });
+    }
+  };
+
+  const removeStaffPhoto = async (staffId: number) => {
+    try {
+      await fetch(`/api/dealers/${dealerId}/staff/${staffId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ photoUrl: null }),
+      });
+      setStaff(s => s.map(x => x.id === staffId ? { ...x, photoUrl: null } : x));
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    }
+  };
 
   const fetchStaff = async () => {
     setLoadingStaff(true);
@@ -8878,9 +8913,38 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
             return (
             <div key={m.id} className="py-3 space-y-2">
               <div className="flex items-center justify-between gap-3">
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate">{m.user?.name ?? m.user?.phone ?? `Utilisateur #${m.userId}`}</p>
-                  <p className="text-xs text-muted-foreground">{m.user?.phone}</p>
+                {/* Avatar with upload */}
+                <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                  <div className="relative flex-shrink-0">
+                    <div
+                      className="w-10 h-10 rounded-full overflow-hidden border border-border bg-muted flex items-center justify-center cursor-pointer group"
+                      onClick={() => { setUploadingStaffId(m.id); staffPhotoRef.current?.click(); }}
+                      title="Changer la photo"
+                    >
+                      {(m.photoUrl || m.user?.avatarUrl)
+                        ? <img src={m.photoUrl || m.user?.avatarUrl} className="w-full h-full object-cover" alt="" />
+                        : <span className="text-xs font-bold text-muted-foreground select-none">
+                            {(m.user?.name || '?').split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase()}
+                          </span>}
+                      <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center rounded-full transition-opacity">
+                        <Camera className="w-3 h-3 text-white" />
+                      </div>
+                    </div>
+                    {m.photoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => removeStaffPhoto(m.id)}
+                        className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-destructive text-white flex items-center justify-center hover:bg-destructive/80 transition-colors"
+                        title="Supprimer la photo"
+                      >
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium truncate">{m.user?.name ?? m.user?.phone ?? `Utilisateur #${m.userId}`}</p>
+                    <p className="text-xs text-muted-foreground">{m.user?.phone}</p>
+                  </div>
                 </div>
                 {isOwnerRow ? (
                   <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary flex items-center gap-1">
@@ -9006,6 +9070,9 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
       ) : (
         <p className="text-xs text-muted-foreground italic">Aucun collaborateur pour l'instant.</p>
       )}
+
+      {/* Hidden file input for staff photo upload */}
+      <input ref={staffPhotoRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleStaffPhotoUpload} />
 
       {/* Add staff form */}
       <div className="pt-3 border-t border-border space-y-2.5">

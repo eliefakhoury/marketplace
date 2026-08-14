@@ -625,14 +625,15 @@ router.get("/dealers/:dealerId/staff", async (req, res): Promise<void> => {
   } catch {}
 
   const staffRows = await db
-    .select({ id: dealerStaffTable.id, dealerId: dealerStaffTable.dealerId, userId: dealerStaffTable.userId, role: dealerStaffTable.role, permissions: dealerStaffTable.permissions, name: usersTable.name, phone: usersTable.phone, avatarUrl: usersTable.avatarUrl })
+    .select({ id: dealerStaffTable.id, dealerId: dealerStaffTable.dealerId, userId: dealerStaffTable.userId, role: dealerStaffTable.role, permissions: dealerStaffTable.permissions, photoUrl: dealerStaffTable.photoUrl, name: usersTable.name, phone: usersTable.phone, avatarUrl: usersTable.avatarUrl })
     .from(dealerStaffTable)
     .leftJoin(usersTable, eq(dealerStaffTable.userId, usersTable.id))
     .where(eq(dealerStaffTable.dealerId, dealerId));
 
-  // Public view: name + role + avatarUrl only. Owner/admin: include phone + permissions.
+  // Public view: name + role + avatarUrl + photoUrl only. Owner/admin: include phone + permissions.
   res.json(staffRows.map(r => ({
     id: r.id, dealerId: r.dealerId, userId: r.userId, role: r.role,
+    photoUrl: r.photoUrl,
     permissions: isOwner ? (r.permissions ? JSON.parse(r.permissions) : null) : undefined,
     user: { id: r.userId, name: r.name, avatarUrl: r.avatarUrl, ...(isOwner ? { phone: r.phone } : {}) },
   })));
@@ -690,7 +691,7 @@ router.patch("/dealers/:dealerId/staff/:staffId", requireAuth, async (req, res):
   const staffId = parseInt(rawStaff, 10);
   if (isNaN(dealerId) || isNaN(staffId)) { res.status(400).json({ error: "Invalid params" }); return; }
 
-  const { role, permissions } = req.body as { role?: string; permissions?: string[] | null };
+  const { role, permissions, photoUrl } = req.body as { role?: string; permissions?: string[] | null; photoUrl?: string | null };
   if (role !== undefined && role !== "seller" && role !== "manager") {
     res.status(400).json({ error: "role must be 'seller' or 'manager'" }); return; // owner role is not assignable via API
   }
@@ -703,6 +704,7 @@ router.patch("/dealers/:dealerId/staff/:staffId", requireAuth, async (req, res):
   const patch: Record<string, any> = {};
   if (role !== undefined) patch.role = role;
   if (permissions !== undefined) patch.permissions = permissions === null ? null : JSON.stringify(permissions);
+  if (photoUrl !== undefined) patch.photoUrl = photoUrl ?? null;
 
   const [updated] = await db.update(dealerStaffTable).set(patch as any).where(and(eq(dealerStaffTable.id, staffId), eq(dealerStaffTable.dealerId, dealerId))).returning();
   if (!updated) { res.status(404).json({ error: "Staff member not found" }); return; }

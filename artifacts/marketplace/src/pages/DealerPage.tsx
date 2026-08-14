@@ -1801,6 +1801,33 @@ export default function DealerPage() {
     ...(avgRating != null && reviewCount > 0 ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: avgRating.toFixed(1), reviewCount } } : {}),
   };
 
+  // Collect FAQ items from À propos and all custom pages for FAQPage schema markup
+  const _faqItems: { question: string; answer: string }[] = [];
+  if (Array.isArray(disp.infoCards)) {
+    for (const c of disp.infoCards as any[]) {
+      if (c.size === 'faq' && c.title && c.text) _faqItems.push({ question: c.title, answer: c.text });
+    }
+  }
+  for (const p of (customPages as any[])) {
+    try {
+      const _pc = JSON.parse(p.content || '{}');
+      if (Array.isArray(_pc.infoCards)) {
+        for (const c of _pc.infoCards) {
+          if (c.size === 'faq' && c.title && c.text) _faqItems.push({ question: c.title, answer: c.text });
+        }
+      }
+    } catch {}
+  }
+  const faqJsonLd = _faqItems.length > 0 ? {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: _faqItems.map(({ question, answer }) => ({
+      '@type': 'Question',
+      name: question,
+      acceptedAnswer: { '@type': 'Answer', text: answer },
+    })),
+  } : null;
+
   return (
     <>
       <SeoHead
@@ -1812,6 +1839,7 @@ export default function DealerPage() {
       />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
+      {faqJsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />}
       {/* Dealer inventory schema — shown only on annonces/vehicules tabs with listings */}
       {(tab === 'annonces' || tab === 'vehicules') && listings?.items && listings.items.length > 0 && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
@@ -3326,9 +3354,9 @@ export default function DealerPage() {
                     const roleLabel = s.role === 'manager' ? 'Manager' : 'Vendeur';
                     return (
                       <div key={s.id} className="flex flex-col items-center gap-2.5 p-5 rounded-2xl border border-border bg-card text-center min-h-[190px] justify-start">
-                        <div className={`w-20 h-20 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center text-xl font-bold text-white ${icoH2Cls}`} style={s.user?.avatarUrl ? undefined : _icoColorSt}>
-                          {s.user?.avatarUrl
-                            ? <img src={s.user.avatarUrl} alt={name} className="w-full h-full object-cover" />
+                        <div className={`w-20 h-20 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center text-xl font-bold text-white ${icoH2Cls}`} style={(s.photoUrl || s.user?.avatarUrl) ? undefined : _icoColorSt}>
+                          {(s.photoUrl || s.user?.avatarUrl)
+                            ? <img src={s.photoUrl || s.user?.avatarUrl} alt={name} className="w-full h-full object-cover" />
                             : (initials || <Users className="w-6 h-6" />)}
                         </div>
                         <div>

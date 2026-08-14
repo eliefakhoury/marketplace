@@ -11,6 +11,8 @@ export const dealerStaffTable = pgTable("dealer_staff", {
   role:        staffRoleEnum("role").notNull().default("seller"),
   /** JSON array of Section IDs the staff member may access. null = all sections (full access). */
   permissions: text("permissions"),
+  /** Dealer-uploaded profile photo URL (overrides user's own avatarUrl on the storefront). */
+  photoUrl:    text("photo_url"),
 }, (t) => [
   index("idx_dealer_staff_dealer_id").on(t.dealerId),
   index("idx_dealer_staff_user_id").on(t.userId),
