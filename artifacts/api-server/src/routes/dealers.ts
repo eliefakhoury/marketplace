@@ -152,8 +152,16 @@ router.get("/dealers/my", requireAuth, async (req, res): Promise<void> => {
     .where(eq(dealersTable.userId, user.id)).limit(1);
 
   if (dealer) {
-    // User is the owner — full access
-    res.json({ ...(await formatDealerFull(dealer)), isOwner: true });
+    // User is the owner — full access.
+    // Lazy migration: ensure an owner row exists in dealer_staff so staff lists are unified.
+    const [existingOwnerRow] = await db.select({ id: dealerStaffTable.id })
+      .from(dealerStaffTable)
+      .where(and(eq(dealerStaffTable.dealerId, dealer.id), eq(dealerStaffTable.userId, user.id)))
+      .limit(1);
+    if (!existingOwnerRow) {
+      await db.insert(dealerStaffTable).values({ dealerId: dealer.id, userId: user.id, role: 'owner' as any }).catch(() => {});
+    }
+    res.json({ ...(await formatDealerFull(dealer)), isOwner: true, staffRole: 'owner' });
     return;
   }
 
@@ -228,6 +236,8 @@ router.post("/dealers", requireAuth, async (req, res): Promise<void> => {
 
   const slug = await generateUniqueSlug(parsed.data.name, (parsed.data as any).city);
   const [dealer] = await db.insert(dealersTable).values({ userId: user.id, ...parsed.data, slug }).returning();
+  // Auto-insert owner row in dealer_staff so staff lists are unified from day one
+  await db.insert(dealerStaffTable).values({ dealerId: dealer.id, userId: user.id, role: 'owner' as any }).catch(() => {});
   // Onboarding notification — fire-and-forget
   try {
     const { createNotification } = await import("../lib/notifications.js");
@@ -640,7 +650,21 @@ router.post("/dealers/:dealerId/staff", requireAuth, async (req, res): Promise<v
   const user = (req as AuthenticatedRequest).user;
   const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
   if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
-  if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+
+  const isOwnerUser = dealer.userId === user.id;
+  const isAdminUser = user.role === "admin";
+
+  // Managers may also invite sellers (but not other managers or owners)
+  let isManagerUser = false;
+  if (!isOwnerUser && !isAdminUser) {
+    const [managerRow] = await db.select({ id: dealerStaffTable.id })
+      .from(dealerStaffTable)
+      .where(and(eq(dealerStaffTable.dealerId, dealerId), eq(dealerStaffTable.userId, user.id), eq(dealerStaffTable.role, 'manager' as any)))
+      .limit(1);
+    isManagerUser = !!managerRow;
+  }
+  if (!isOwnerUser && !isAdminUser && !isManagerUser) { res.status(403).json({ error: "Forbidden" }); return; }
+  if (isManagerUser && parsed.data.role !== "seller") { res.status(403).json({ error: "Managers can only add sellers" }); return; }
 
   // Find user by phone
   const [targetUser] = await db.select().from(usersTable).where(eq(usersTable.phone, parsed.data.phone)).limit(1);
@@ -668,7 +692,7 @@ router.patch("/dealers/:dealerId/staff/:staffId", requireAuth, async (req, res):
 
   const { role, permissions } = req.body as { role?: string; permissions?: string[] | null };
   if (role !== undefined && role !== "seller" && role !== "manager") {
-    res.status(400).json({ error: "role must be 'seller' or 'manager'" }); return;
+    res.status(400).json({ error: "role must be 'seller' or 'manager'" }); return; // owner role is not assignable via API
   }
 
   const user = (req as AuthenticatedRequest).user;

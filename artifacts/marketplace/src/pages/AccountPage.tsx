@@ -4909,7 +4909,12 @@ export default function AccountPage() {
 
   const { data: myDealer } = useGetMyDealer();
   const dealerId = (myDealer as any)?.id as number | undefined;
-  const isOwner = !!(myDealer && (myDealer as any).userId === user?.id);
+  // staffRole === 'owner' is set by the API for the dealer owner (unified with staff model)
+  // Fall back to userId comparison for dealers that haven't been lazy-migrated yet
+  const staffRole: string | undefined = (myDealer as any)?.staffRole;
+  const isOwner = !!(myDealer && (staffRole === 'owner' || (myDealer as any).userId === user?.id));
+  const isManager = staffRole === 'manager';
+  const canManageMembers = isOwner || isManager;
   const { data: dealerStats } = useGetDealerStats(dealerId!, { query: { enabled: !!dealerId } });
   const { data: dealerAllListings } = useGetDealerListings(dealerId!, { limit: 500, page: 1 }, { query: { enabled: !!dealerId } });
 
@@ -4936,7 +4941,7 @@ export default function AccountPage() {
       { key: 'dealer-leads'    as Tab, label: 'Leads',            icon: MessageCircle },
       { key: 'dealer-rdv'      as Tab, label: 'Rendez-vous',      icon: CalendarCheck },
       { key: 'dealer-avis'     as Tab, label: 'Avis clients',     icon: Star },
-      ...(isOwner ? [{ key: 'dealer-membres' as Tab, label: 'Membres', icon: Users }] : []),
+      ...(canManageMembers ? [{ key: 'dealer-membres' as Tab, label: 'Membres', icon: Users }] : []),
     ] : []),
   ];
 
@@ -4969,7 +4974,7 @@ export default function AccountPage() {
                 <div className="flex flex-wrap items-center gap-2 mt-1.5">
                   <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-white/80">
                     <User className="w-3 h-3" />
-                    {isOwner ? 'Propriétaire' : ((myDealer as any).staffRole === 'manager' ? 'Manager' : 'Vendeur')}
+                    {staffRole === 'owner' ? 'Propriétaire' : staffRole === 'manager' ? 'Manager' : 'Vendeur'}
                   </span>
                   {(user as any)?.identityVerifiedAt && (
                     <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
@@ -5087,7 +5092,7 @@ export default function AccountPage() {
           {activeTab === 'dealer-avis' && dealerId && (
             <DealerAvisSection dealerId={dealerId} />
           )}
-          {activeTab === 'dealer-membres' && dealerId && isOwner && (
+          {activeTab === 'dealer-membres' && dealerId && canManageMembers && (
             <div className="space-y-6">
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">

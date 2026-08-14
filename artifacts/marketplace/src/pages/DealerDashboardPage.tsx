@@ -8808,49 +8808,59 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
         <div className="flex justify-center py-4"><Loader2 className="w-4 h-4 animate-spin text-muted-foreground" /></div>
       ) : staff.length > 0 ? (
         <div className="divide-y divide-border">
-          {staff.map(m => (
+          {staff.map(m => {
+            const isOwnerRow = m.role === 'owner';
+            return (
             <div key={m.id} className="py-3 space-y-2">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{m.user?.name ?? m.user?.phone ?? `Utilisateur #${m.userId}`}</p>
                   <p className="text-xs text-muted-foreground">{m.user?.phone}</p>
                 </div>
-                <select
-                  value={m.role}
-                  disabled={updatingRoleId === m.id}
-                  onChange={async e => {
-                    const newRole = e.target.value as 'seller' | 'manager';
-                    setUpdatingRoleId(m.id);
-                    try {
-                      const r = await fetch(`/api/dealers/${dealerId}/staff/${m.id}`, {
-                        method: 'PATCH',
-                        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                        body: JSON.stringify({ role: newRole }),
-                      });
-                      if (!r.ok) throw new Error();
-                      setStaff(s => s.map(x => x.id === m.id ? { ...x, role: newRole } : x));
-                      toast({ title: 'Rôle mis à jour ✓' });
-                    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
-                    setUpdatingRoleId(null);
-                  }}
-                  className="text-xs rounded-lg border border-border bg-background px-2 py-1 focus:outline-none disabled:opacity-50"
-                >
-                  <option value="seller">Vendeur</option>
-                  <option value="manager">Manager</option>
-                </select>
-                <button
-                  onClick={() => permEditing === m.id ? setPermEditing(null) : openPermEditor(m)}
-                  className={`text-xs px-2.5 py-1 rounded-lg border transition-colors focus:outline-none flex items-center gap-1 ${permEditing === m.id ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:text-foreground'}`}
-                >
-                  <ShieldCheck className="w-3 h-3" />Droits
-                </button>
-                <button
-                  onClick={() => removeStaff(m.id)}
-                  disabled={removingId === m.id}
-                  className="text-xs text-destructive hover:text-destructive/80 transition-colors flex items-center gap-1 disabled:opacity-50"
-                >
-                  {removingId === m.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
-                </button>
+                {isOwnerRow ? (
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary flex items-center gap-1">
+                    <ShieldCheck className="w-3 h-3" />Propriétaire
+                  </span>
+                ) : (
+                  <>
+                    <select
+                      value={m.role}
+                      disabled={updatingRoleId === m.id}
+                      onChange={async e => {
+                        const newRole = e.target.value as 'seller' | 'manager';
+                        setUpdatingRoleId(m.id);
+                        try {
+                          const r = await fetch(`/api/dealers/${dealerId}/staff/${m.id}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                            body: JSON.stringify({ role: newRole }),
+                          });
+                          if (!r.ok) throw new Error();
+                          setStaff(s => s.map(x => x.id === m.id ? { ...x, role: newRole } : x));
+                          toast({ title: 'Rôle mis à jour ✓' });
+                        } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+                        setUpdatingRoleId(null);
+                      }}
+                      className="text-xs rounded-lg border border-border bg-background px-2 py-1 focus:outline-none disabled:opacity-50"
+                    >
+                      <option value="seller">Vendeur</option>
+                      <option value="manager">Manager</option>
+                    </select>
+                    <button
+                      onClick={() => permEditing === m.id ? setPermEditing(null) : openPermEditor(m)}
+                      className={`text-xs px-2.5 py-1 rounded-lg border transition-colors focus:outline-none flex items-center gap-1 ${permEditing === m.id ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:text-foreground'}`}
+                    >
+                      <ShieldCheck className="w-3 h-3" />Droits
+                    </button>
+                    <button
+                      onClick={() => removeStaff(m.id)}
+                      disabled={removingId === m.id}
+                      className="text-xs text-destructive hover:text-destructive/80 transition-colors flex items-center gap-1 disabled:opacity-50"
+                    >
+                      {removingId === m.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+                    </button>
+                  </>
+                )}
               </div>
 
               {/* Permissions editor — inline, expands per row */}
@@ -8906,8 +8916,8 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
                 </div>
               )}
 
-              {/* Permissions summary badge */}
-              {permEditing !== m.id && (
+              {/* Permissions summary badge — only for non-owner rows */}
+              {!isOwnerRow && permEditing !== m.id && (
                 <div className="flex flex-wrap gap-1 ml-0">
                   {m.permissions === null || m.permissions === undefined ? (
                     <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium">
@@ -8925,7 +8935,8 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
                 </div>
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <p className="text-xs text-muted-foreground italic">Aucun collaborateur pour l'instant.</p>
