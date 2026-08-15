@@ -8,6 +8,7 @@ import BookingModal from '@/components/BookingModal';
 import { DealerBlogTab }  from './dealer/DealerBlogTab';
 import { DealerGuideTab } from './dealer/DealerGuideTab';
 import { DealerAboutTab } from './dealer/DealerAboutTab';
+import { storefrontLangs, makeSfT } from './dealer/storefrontI18n';
 import DealerVehiclesTab from './dealer/DealerVehiclesTab';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
@@ -16,7 +17,7 @@ import {
   AlertTriangle, MapPin, Phone, Mail, CheckCircle, BarChart2,
   FileText, Car, Info, Clock, ChevronLeft, ChevronRight, Star, Send, Loader2, ExternalLink,
   ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap, CalendarCheck, CalendarDays, Play, BookOpen,
-  LayoutGrid, SlidersHorizontal, X, MessageCircle, Eye, Link2, Check, Building2, Share2, List, Download, QrCode, Settings, Bell, BellOff,
+  LayoutGrid, SlidersHorizontal, X, MessageCircle, Globe, Eye, Link2, Check, Building2, Share2, List, Download, QrCode, Settings, Bell, BellOff,
   PhoneCall, ChevronDown,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -1522,6 +1523,10 @@ export default function DealerPage() {
   const [myComment, setMyComment] = useState('');
   const [copiedShare, setCopiedShare] = useState(false);
 
+  // ── Storefront language (UI chrome translation) — default French ──
+  const [sfLang, setSfLang] = useState<string>(() => { try { return localStorage.getItem('sf-lang') || 'fr'; } catch { return 'fr'; } });
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+
   // ── Follow dealer state ──
   const [following, setFollowing] = useState(false);
   const [followerCount, setFollowerCount] = useState<number | null>(null);
@@ -1809,17 +1814,22 @@ export default function DealerPage() {
     const rawOpts = previewDisplayOptions ?? (d as any).displayOptions;
     try { return rawOpts ? { ...def, ...JSON.parse(rawOpts) } : def; } catch { return def; }
   })();
+  // ── Storefront languages: options come from "Langues parlées" (info settings); French always available/default ──
+  const _sfLangs = storefrontLangs(disp);
+  const _sfLang = _sfLangs.some(l => l.code === sfLang) ? sfLang : 'fr';
+  const t = makeSfT(_sfLang);
+
   // Global card border-radius (px) — 16 = rounded-2xl default
   const _cardRad: number = (disp as any).cardRadius ?? 16;
   const _cardRadStyle: React.CSSProperties = { borderRadius: `${_cardRad}px` };
 
   // Build tab list, honouring the drag order saved in the dashboard
   const _sysTabs: { id: string; label: string; icon: React.ElementType; count?: number }[] = [
-    { id: 'annonces',  label: 'Home',          icon: Car,        count: liveCount },
-    { id: 'vehicules', label: 'Nos véhicules', icon: LayoutGrid, count: liveCount > 0 ? liveCount : undefined },
-    { id: 'apropos',   label: 'À propos',      icon: Info },
-    { id: 'contact',   label: 'Contact',       icon: Phone },
-    { id: 'avis',      label: 'Avis',          icon: Star,       count: reviewCount > 0 ? reviewCount : undefined },
+    { id: 'annonces',  label: t('Home'),          icon: Car,        count: liveCount },
+    { id: 'vehicules', label: t('Nos véhicules'), icon: LayoutGrid, count: liveCount > 0 ? liveCount : undefined },
+    { id: 'apropos',   label: t('À propos'),      icon: Info },
+    { id: 'contact',   label: t('Contact'),       icon: Phone },
+    { id: 'avis',      label: t('Avis'),          icon: Star,       count: reviewCount > 0 ? reviewCount : undefined },
   ];
   const _savedSysOrder: string[] = (() => {
     try {
@@ -2223,7 +2233,7 @@ export default function DealerPage() {
                   <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${icoH2Cls}`} style={_icoColorSt}>
                     <Phone className="w-4 h-4" />
                   </div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Téléphone</p>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{t('Téléphone')}</p>
                   <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{displayPhone}</p>
                 </a>
               );
@@ -2305,20 +2315,20 @@ export default function DealerPage() {
               <div className="w-full">
                 <div className="flex items-center justify-center gap-2 mb-3">
                   <Clock className="w-4 h-4 text-muted-foreground" />
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">Horaires d'ouverture</p>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">{t("Horaires d'ouverture")}</p>
                   {todayRow && (
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${isOpenNow ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'}`}>
-                      {isOpenNow ? 'Ouvert maintenant' : 'Fermé'}
+                      {isOpenNow ? t('Ouvert maintenant') : t('Fermé')}
                     </span>
                   )}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-1.5 gap-x-6">
                   {rows.map(r => (
                     <div key={r.day} className={`flex items-center justify-between gap-3 text-sm ${r.day === todayAbbr ? 'font-semibold' : ''}`}>
-                      <span className="font-semibold text-foreground w-8 shrink-0">{r.day}</span>
+                      <span className="font-semibold text-foreground w-8 shrink-0">{t(r.day)}</span>
                       {r.open
                         ? <span className="text-muted-foreground tabular-nums">{r.from} – {r.to}</span>
-                        : <span className="text-muted-foreground/60 italic text-xs">Fermé</span>
+                        : <span className="text-muted-foreground/60 italic text-xs">{t('Fermé')}</span>
                       }
                     </div>
                   ))}
@@ -2356,7 +2366,7 @@ export default function DealerPage() {
               className={`flex-1 min-w-[130px] flex items-center justify-center gap-2 whitespace-nowrap font-semibold shadow transition-opacity hover:opacity-90 focus:outline-none ${ctaSizeCls((disp as any).buttonSize)}`}
               style={{ backgroundColor: brandCta ?? 'var(--accent)', color: brandCtaTextColor, borderRadius: brandCtaRadius }}>
               <PhoneCall className="w-4 h-4 flex-shrink-0" />
-              Être rappelé
+              {t('Être rappelé')}
             </button>
             )}
           </div>
@@ -2751,6 +2761,43 @@ export default function DealerPage() {
 
                 {/* ── Quick-action icons — always flush right ── */}
                 <div className="ml-auto flex-shrink-0 flex items-center gap-0.5 pl-2">
+                  {/* Language selector — options come from "Langues parlées" (info settings); French default */}
+                  {_sfLangs.length > 1 && (
+                    <div className="relative">
+                      <button
+                        type="button"
+                        aria-label="Choisir la langue"
+                        onClick={() => setLangMenuOpen(o => !o)}
+                        className={`h-9 px-2 rounded-full flex items-center gap-1 text-xs font-semibold transition-colors focus:outline-none ${isDark ? 'text-white/75 hover:text-white hover:bg-white/20 active:bg-white/30' : 'text-gray-700 hover:text-gray-900 hover:bg-black/10 active:bg-black/15'}`}
+                      >
+                        <Globe className="w-[18px] h-[18px]" />
+                        {(_sfLangs.find(l => l.code === _sfLang) ?? _sfLangs[0]).short}
+                      </button>
+                      {langMenuOpen && (
+                        <>
+                          <div className="fixed inset-0 z-40" onClick={() => setLangMenuOpen(false)} />
+                          <div className="absolute right-0 top-full mt-1 z-50 bg-card border border-border rounded-xl shadow-lg py-1 min-w-[140px]">
+                            {_sfLangs.map(l => (
+                              <button
+                                key={l.code}
+                                type="button"
+                                onClick={() => {
+                                  setSfLang(l.code);
+                                  try { localStorage.setItem('sf-lang', l.code); } catch {}
+                                  setLangMenuOpen(false);
+                                }}
+                                className={`w-full text-left px-3 py-1.5 text-sm flex items-center justify-between gap-2 hover:bg-muted transition-colors ${l.code === _sfLang ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}
+                              >
+                                {l.label}
+                                {l.code === _sfLang && <Check className="w-3.5 h-3.5" />}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+
                   {/* Messages → contact tab */}
                   <button
                     type="button"
@@ -2837,9 +2884,9 @@ export default function DealerPage() {
         {/* Breadcrumb — shown on internal pages only, not on the homepage tab */}
         {tab !== 'annonces' && <nav aria-label="Fil d'Ariane" className="absolute top-[68px] left-3 z-30 pointer-events-auto">
           <ol className="flex items-center gap-1 text-[11px] text-white/90 bg-black/35 backdrop-blur-sm px-2.5 py-1 rounded-full leading-none">
-            <li><a href="/" className="hover:text-white transition-colors">Accueil</a></li>
+            <li><a href="/" className="hover:text-white transition-colors">{t('Accueil')}</a></li>
             <li className="opacity-50 select-none mx-0.5">/</li>
-            <li><a href="/dealers" className="hover:text-white transition-colors">Concessionnaires</a></li>
+            <li><a href="/dealers" className="hover:text-white transition-colors">{t('Concessionnaires')}</a></li>
             <li className="opacity-50 select-none mx-0.5">/</li>
             <li className="font-medium truncate max-w-[180px]">{d.name}</li>
           </ol>
@@ -2947,8 +2994,8 @@ export default function DealerPage() {
                 style={brandCta ? { backgroundColor: brandCta, color: '#fff' } : undefined}
               >
                 <CalendarCheck className="w-4 h-4" />
-                <span className="hidden sm:inline">Prendre un rendez-vous</span>
-                <span className="sm:hidden">Rendez-vous</span>
+                <span className="hidden sm:inline">{t('Prendre un rendez-vous')}</span>
+                <span className="sm:hidden">{t('Rendez-vous')}</span>
               </button>
             )}
           </div>
@@ -3551,7 +3598,7 @@ export default function DealerPage() {
                         <Phone className="w-4 h-4" />
                       </div>
                       <div>
-                        <p className="text-xs text-muted-foreground">Téléphone</p>
+                        <p className="text-xs text-muted-foreground">{t('Téléphone')}</p>
                         <p className="font-medium" style={brandLinkStyle ?? { color: 'inherit' }}>{d.phone}</p>
                       </div>
                     </a>
@@ -3623,7 +3670,7 @@ export default function DealerPage() {
                       <MapPin className="w-4 h-4" />
                     </div>
                     <div>
-                      <p className="text-xs text-muted-foreground">Adresse</p>
+                      <p className="text-xs text-muted-foreground">{t('Adresse')}</p>
                       {d.address && <p className="font-medium text-foreground leading-snug">{d.address}</p>}
                       {d.city    && <p className="text-sm text-muted-foreground">{d.city}</p>}
                     </div>
@@ -3650,20 +3697,20 @@ export default function DealerPage() {
                         <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
                           <Clock className="w-4 h-4" />
                         </div>
-                        <p className="text-xs text-muted-foreground">Horaires d'ouverture</p>
+                        <p className="text-xs text-muted-foreground">{t("Horaires d'ouverture")}</p>
                         {todayRowCT && (
                           <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${isOpenNowCT ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'}`}>
-                            {isOpenNowCT ? 'Ouvert maintenant' : 'Fermé'}
+                            {isOpenNowCT ? t('Ouvert maintenant') : t('Fermé')}
                           </span>
                         )}
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-1.5 gap-x-6 pl-12">
                         {rows.map(r => (
                           <div key={r.day} className={`flex items-center justify-between gap-2 text-sm ${r.day === todayAbbrCT ? 'font-semibold' : ''}`}>
-                            <span className="font-medium text-foreground w-8">{r.day}</span>
+                            <span className="font-medium text-foreground w-8">{t(r.day)}</span>
                             {r.open
                               ? <span className="text-muted-foreground">{r.from} – {r.to}</span>
-                              : <span className="text-muted-foreground italic">Fermé</span>
+                              : <span className="text-muted-foreground italic">{t('Fermé')}</span>
                             }
                           </div>
                         ))}
@@ -3693,7 +3740,7 @@ export default function DealerPage() {
                         <Share2 className="w-4 h-4" />
                       </div>
                       <div>
-                        <p className="text-xs text-muted-foreground mb-2">Réseaux sociaux</p>
+                        <p className="text-xs text-muted-foreground mb-2">{t('Réseaux sociaux')}</p>
                         <div className="flex items-center gap-3 flex-wrap">
                           {active.map(p => (
                             <a key={p.id} href={sl[p.id]} target="_blank" rel="noopener noreferrer"
@@ -3715,7 +3762,7 @@ export default function DealerPage() {
             ) : (
               <div className="bg-muted/30 border border-dashed border-border p-8 text-center text-muted-foreground" style={_cardRadStyle}>
                 <Phone className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                <p className="text-sm">Aucune information de contact renseignée.</p>
+                <p className="text-sm">{t('Aucune information de contact renseignée.')}</p>
               </div>
             )}
 
@@ -3735,7 +3782,7 @@ export default function DealerPage() {
               <div className="flex items-center gap-2 pb-1 border-b border-border">
                 <CalendarDays className="w-5 h-5 text-primary" />
                 <h3 className={`text-base ${(disp as any).contactBookingTitleBold !== false ? 'font-bold' : 'font-normal'} ${(disp as any).contactBookingTitleCaps ? 'uppercase tracking-wide' : ''}`}>
-                  {(disp as any).contactBookingTitle || 'Prendre un rendez-vous'}
+                  {(disp as any).contactBookingTitle || t('Prendre un rendez-vous')}
                 </h3>
               </div>
 
@@ -3756,12 +3803,12 @@ export default function DealerPage() {
                 </div>
               ) : !user ? (
                 <div className="py-4 text-center space-y-3">
-                  <p className="text-sm text-muted-foreground">Connectez-vous pour prendre un rendez-vous.</p>
+                  <p className="text-sm text-muted-foreground">{t('Connectez-vous pour prendre un rendez-vous.')}</p>
                   <button
                     onClick={() => setLocation('/login')}
                     className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white"
                     style={{ backgroundColor: brandCta ?? 'var(--accent)' }}
-                  >Se connecter</button>
+                  >{t('Se connecter')}</button>
                 </div>
               ) : (
                 <form
@@ -3866,7 +3913,7 @@ export default function DealerPage() {
                   <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
                     <Building2 className="w-3.5 h-3.5" />
                   </div>
-                  <h3 className="font-bold text-base">Nos autres points de vente</h3>
+                  <h3 className="font-bold text-base">{t('Nos autres points de vente')}</h3>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {branches.map(b => {
@@ -3912,15 +3959,15 @@ export default function DealerPage() {
                               <div className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
                                 <Clock className="w-3.5 h-3.5" />
                               </div>
-                              <p className="text-xs text-muted-foreground">Horaires</p>
+                              <p className="text-xs text-muted-foreground">{t('Horaires')}</p>
                             </div>
                             <div className="grid grid-cols-1 gap-y-1 pl-5">
                               {hoursRows.map(r => (
                                 <div key={r.day} className="flex items-center justify-between gap-2 text-xs">
-                                  <span className="font-medium text-foreground w-7">{r.day}</span>
+                                  <span className="font-medium text-foreground w-7">{t(r.day)}</span>
                                   {r.open
                                     ? <span className="text-muted-foreground">{r.from} – {r.to}</span>
-                                    : <span className="text-muted-foreground italic">Fermé</span>}
+                                    : <span className="text-muted-foreground italic">{t('Fermé')}</span>}
                                 </div>
                               ))}
                             </div>
@@ -3934,7 +3981,7 @@ export default function DealerPage() {
                               target="_blank" rel="noopener noreferrer"
                               className="inline-flex items-center gap-1.5 text-xs font-medium hover:underline"
                               style={{ color: brandPrimary || undefined }}>
-                              <MapPin className="w-3 h-3" />Voir sur la carte
+                              <MapPin className="w-3 h-3" />{t('Voir sur la carte')}
                             </a>
                           </div>
                         )}
@@ -4515,7 +4562,7 @@ export default function DealerPage() {
                         <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${icoH2Cls}`} style={_icoColorSt}>
                           <Phone className="w-4 h-4" />
                         </div>
-                        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Téléphone</p>
+                        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{t('Téléphone')}</p>
                         <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{displayPhone}</p>
                       </a>
                     );
@@ -4602,20 +4649,20 @@ export default function DealerPage() {
                     <div className="w-full">
                       <div className="flex items-center justify-center gap-2 mb-3">
                         <Clock className="w-4 h-4 text-muted-foreground" />
-                        <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">Horaires d'ouverture</p>
+                        <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">{t("Horaires d'ouverture")}</p>
                         {todayRow && (
                           <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${isOpenNow ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'}`}>
-                            {isOpenNow ? 'Ouvert maintenant' : 'Fermé'}
+                            {isOpenNow ? t('Ouvert maintenant') : t('Fermé')}
                           </span>
                         )}
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-1.5 gap-x-6">
                         {rows.map(r => (
                           <div key={r.day} className={`flex items-center justify-between gap-3 text-sm ${r.day === todayAbbr ? 'font-semibold' : ''}`}>
-                            <span className="font-semibold text-foreground w-8 shrink-0">{r.day}</span>
+                            <span className="font-semibold text-foreground w-8 shrink-0">{t(r.day)}</span>
                             {r.open
                               ? <span className="text-muted-foreground tabular-nums">{r.from} – {r.to}</span>
-                              : <span className="text-muted-foreground/60 italic text-xs">Fermé</span>
+                              : <span className="text-muted-foreground/60 italic text-xs">{t('Fermé')}</span>
                             }
                           </div>
                         ))}
@@ -4666,7 +4713,7 @@ export default function DealerPage() {
                     style={{ backgroundColor: brandCta ?? 'var(--accent)', color: brandCtaTextColor, borderRadius: brandCtaRadius }}
                   >
                     <PhoneCall className="w-4 h-4 flex-shrink-0" />
-                    Être rappelé
+                    {t('Être rappelé')}
                   </button>
                   )}
                 </div>
@@ -4876,7 +4923,7 @@ export default function DealerPage() {
 
                 {/* Navigation column */}
                 <div className="space-y-3">
-                  <p className="text-xs font-semibold uppercase tracking-widest" style={{ ...ftStyle, opacity: 0.5 }}>Navigation</p>
+                  <p className="text-xs font-semibold uppercase tracking-widest" style={{ ...ftStyle, opacity: 0.5 }}>{t('Navigation')}</p>
                   <ul className="space-y-2">
                     {TABS.map(t => (
                       <li key={t.id}>
@@ -4895,7 +4942,7 @@ export default function DealerPage() {
 
                 {/* Pages column */}
                 <div className="space-y-3">
-                  <p className="text-xs font-semibold uppercase tracking-widest" style={{ ...ftStyle, opacity: 0.5 }}>Pages</p>
+                  <p className="text-xs font-semibold uppercase tracking-widest" style={{ ...ftStyle, opacity: 0.5 }}>{t('Pages')}</p>
                   <ul className="space-y-2">
                     {(customPages ?? []).map((cp: any) => (
                       <li key={cp.id}>
@@ -4903,17 +4950,17 @@ export default function DealerPage() {
                       </li>
                     ))}
                     <li>
-                      <button type="button" onClick={() => setTab('blog')} className="block text-left hover:opacity-100 transition-opacity opacity-80" style={ftStyle}>Blog</button>
+                      <button type="button" onClick={() => setTab('blog')} className="block text-left hover:opacity-100 transition-opacity opacity-80" style={ftStyle}>{t('Blog')}</button>
                     </li>
                     <li>
-                      <button type="button" onClick={() => setTab('guide')} className="block text-left hover:opacity-100 transition-opacity opacity-80" style={ftStyle}>Guide</button>
+                      <button type="button" onClick={() => setTab('guide')} className="block text-left hover:opacity-100 transition-opacity opacity-80" style={ftStyle}>{t('Guide')}</button>
                     </li>
                   </ul>
                 </div>
 
                 {/* Contact column */}
                 <div className="space-y-3">
-                  <p className="text-xs font-semibold uppercase tracking-widest" style={{ ...ftStyle, opacity: 0.5 }}>Contact</p>
+                  <p className="text-xs font-semibold uppercase tracking-widest" style={{ ...ftStyle, opacity: 0.5 }}>{t('Contact')}</p>
                   <ul className="space-y-2">
                     {disp.showAddress && d.address && (
                       <li className="flex items-start gap-2" style={{ ...ftStyle, opacity: 0.8 }}>
@@ -4938,7 +4985,7 @@ export default function DealerPage() {
                         style={ftStyle}
                       >
                         <MessageCircle className="w-4 h-4 flex-shrink-0 opacity-60" />
-                        Envoyer un message
+                        {t('Envoyer un message')}
                       </button>
                     </li>
                     {disp.showEmail && d.email && (
@@ -5048,7 +5095,7 @@ export default function DealerPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <PhoneCall className="w-5 h-5 text-accent" />
-              Être rappelé
+              {t('Être rappelé')}
             </DialogTitle>
             <DialogDescription>
               Laissez vos coordonnées et un conseiller du concession vous contactera dès que possible.
