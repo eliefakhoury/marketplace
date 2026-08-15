@@ -7028,8 +7028,11 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                         <button type="button" onClick={() => { const v=(card as any).titleItalic; updateHomeInfoCard(card._id,'titleItalic', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${(card as any).titleItalic===true?'bg-foreground text-background border-foreground':(card as any).titleItalic===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>I</button>
                                         <button type="button" onClick={() => { const v=(card as any).titleCaps; updateHomeInfoCard(card._id,'titleCaps', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] tracking-widest transition-colors focus:outline-none ${(card as any).titleCaps===true?'bg-foreground text-background border-foreground':(card as any).titleCaps===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>C</button>
                                       </div>
-                                      <Input value={(card as any).subtitle || ''} onChange={e => updateHomeInfoCard(card._id, 'subtitle', e.target.value)}
-                                        autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
+                                      <div className="flex items-center gap-1.5">
+                                        <SectionTitleIconPicker value={(card as any).subtitleIcon || ''} onChange={v => updateHomeInfoCard(card._id, 'subtitleIcon', v)} />
+                                        <Input value={(card as any).subtitle || ''} onChange={e => updateHomeInfoCard(card._id, 'subtitle', e.target.value)}
+                                        autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8 flex-1" />
+                                      </div>
                                       <textarea value={(card as any).text || ''} onChange={e => updateHomeInfoCard(card._id, 'text', e.target.value)}
                                         autoCapitalize="sentences" spellCheck autoCorrect="on" placeholder="Description" rows={2}
                                         className="w-full text-sm rounded-md border border-input bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
@@ -7687,6 +7690,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                     )}
                                   </div>
                                   <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
+                                   <SectionTitleIconPicker value={(card as any).subtitleIcon || ''} onChange={v => updateInfoCard(card._id, 'subtitleIcon', v)} />
                                    <button type="button" title="Gras" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: !card.subtitleBold } : c))}
                                      className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
                                    <button type="button" title="Majuscules" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: !card.subtitleCaps } : c))}
@@ -8855,7 +8859,10 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                   ) : (
                                     <div className="space-y-1.5">
                                       <Input value={card.title} onChange={e => updateBlogInfoCard(card._id, 'title', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Titre" className="text-sm h-8" />
-                                      <Input value={card.subtitle} onChange={e => updateBlogInfoCard(card._id, 'subtitle', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
+                                      <div className="flex items-center gap-1.5">
+                                        <SectionTitleIconPicker value={(card as any).subtitleIcon || ''} onChange={v => updateBlogInfoCard(card._id, 'subtitleIcon', v)} />
+                                        <Input value={card.subtitle} onChange={e => updateBlogInfoCard(card._id, 'subtitle', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8 flex-1" />
+                                      </div>
                                       <textarea value={card.text} onChange={e => updateBlogInfoCard(card._id, 'text', e.target.value)} autoCapitalize="sentences" spellCheck autoCorrect="on" placeholder="Description" rows={2} className="w-full text-sm rounded-md border border-input bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
                                       <div className="flex items-center gap-2 flex-wrap">
                                         <input {...proseProps} type="text" value={card.cta} onChange={e => updateBlogInfoCard(card._id, 'cta', e.target.value)} placeholder="Bouton (opt.)" className="h-7 px-2 rounded border border-border bg-background text-xs focus:outline-none focus:ring-1 focus:ring-ring flex-1 min-w-0" />
@@ -9391,7 +9398,10 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                   ) : (
                                     <div className="space-y-1.5">
                                       <Input value={card.title} onChange={e => updateGuideInfoCard(card._id, 'title', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Titre" className="text-sm h-8" />
-                                      <Input value={card.subtitle} onChange={e => updateGuideInfoCard(card._id, 'subtitle', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
+                                      <div className="flex items-center gap-1.5">
+                                        <SectionTitleIconPicker value={(card as any).subtitleIcon || ''} onChange={v => updateGuideInfoCard(card._id, 'subtitleIcon', v)} />
+                                        <Input value={card.subtitle} onChange={e => updateGuideInfoCard(card._id, 'subtitle', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8 flex-1" />
+                                      </div>
                                       <textarea value={card.text} onChange={e => updateGuideInfoCard(card._id, 'text', e.target.value)} autoCapitalize="sentences" spellCheck autoCorrect="on" placeholder="Description" rows={2} className="w-full text-sm rounded-md border border-input bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
                                       <div className="flex items-center gap-2 flex-wrap">
                                         <input {...proseProps} type="text" value={card.cta} onChange={e => updateGuideInfoCard(card._id, 'cta', e.target.value)} placeholder="Bouton (opt.)" className="h-7 px-2 rounded border border-border bg-background text-xs focus:outline-none focus:ring-1 focus:ring-ring flex-1 min-w-0" />

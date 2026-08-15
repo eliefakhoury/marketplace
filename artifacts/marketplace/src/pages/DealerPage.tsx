@@ -356,7 +356,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                         // Original behaviour: caps default ON, bold tri-state, no global colour/size.
                         return <h2 className={`text-xl tracking-wide ${_h2Cls} ${_cp !== false ? 'uppercase' : ''}`} style={{
                           ...(_b === false ? { fontWeight: 400 } : _b === true ? { fontWeight: 700 } : {}),
-                        }}>{group.h2}</h2>;
+                        }}>{_c0.subtitleIcon ? <span className={`align-middle mr-2 relative -top-px ${_H2C}`} style={{ ..._H2S, display: 'inline-flex', verticalAlign: 'middle' }}>{renderWhyIcon(_c0.subtitleIcon as string, _H2I)}</span> : null}{group.h2}</h2>;
                       }
                       const _sz = (_c0.subtitleSize || _gH2.size || '') as string;
                       return <h2 className={`text-xl tracking-wide ${_h2Cls}`} style={{
@@ -366,7 +366,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                         fontWeight: (_b != null ? _b : (_gH2.bold !== false)) ? 700 : 400,
                         fontStyle: (_c0.subtitleItalic ?? _gH2.italic) ? 'italic' : undefined,
                         textTransform: (_cp != null ? _cp : (_gH2.caps !== false)) ? 'uppercase' : undefined,
-                      }}>{group.h2}</h2>;
+                      }}>{_c0.subtitleIcon ? <span className={`align-middle mr-2 relative -top-px ${_H2C}`} style={{ ..._H2S, display: 'inline-flex', verticalAlign: 'middle' }}>{renderWhyIcon(_c0.subtitleIcon as string, _H2I)}</span> : null}{group.h2}</h2>;
                     })()}
                     <div className={`grid gap-3 ${group.cards.length === 1 ? 'grid-cols-1 max-w-sm' : group.cards.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
                       {group.cards.map((card: any, i: number) => (
