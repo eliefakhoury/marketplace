@@ -10679,7 +10679,7 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
 
 // ── Branches editor ───────────────────────────────────────────────────────────
 
-type Branch = { id: string; name: string; city: string; address: string; phone: string; openingHours: string; lat: string; lng: string };
+type Branch = { id: string; name: string; city: string; address: string; phone: string; openingHours: string; lat: string; lng: string; nameBold?: boolean | null; nameCaps?: boolean | null; nameSize?: string; nameFont?: string };
 
 /** Parse and type-guard a raw branches JSON string into a valid Branch array. */
 function parseBranches(raw?: string | null): Branch[] {
@@ -10701,6 +10701,10 @@ function parseBranches(raw?: string | null): Branch[] {
       openingHours: typeof b.openingHours === 'string' ? b.openingHours : '',
       lat:          typeof b.lat          === 'string' ? b.lat          : '',
       lng:          typeof b.lng          === 'string' ? b.lng          : '',
+      nameBold:     typeof b.nameBold     === 'boolean' ? b.nameBold    : null,
+      nameCaps:     typeof b.nameCaps     === 'boolean' ? b.nameCaps    : null,
+      nameSize:     typeof b.nameSize     === 'string' ? b.nameSize     : '',
+      nameFont:     typeof b.nameFont     === 'string' ? b.nameFont     : '',
     }));
   } catch { return []; }
 }
@@ -11907,6 +11911,27 @@ function BranchesEditor({ raw, onSave }: { raw?: string | null; onSave: (v: stri
               <input {...nameProps} value={b.name} onChange={e => updateField(b.id, 'name', e.target.value)}
                 placeholder="Ex : Succursale Zone 4"
                 className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent" />
+              <div className="flex items-center gap-2 flex-wrap mt-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                <button type="button" title="Gras" onClick={() => updateField(b.id, 'nameBold', (b.nameBold == null ? true : !b.nameBold) as any)}
+                  className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${b.nameBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                <button type="button" title="Majuscules" onClick={() => updateField(b.id, 'nameCaps', (b.nameCaps == null ? true : !b.nameCaps) as any)}
+                  className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${b.nameCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
+                {([{ value: '', label: 'Défaut' }, { value: 'xs', label: 'XS' }, { value: 'sm', label: 'S' }, { value: 'base', label: 'M' }, { value: 'lg', label: 'L' }, { value: 'xl', label: 'XL' }] as const).map(opt => (
+                  <button key={opt.value} type="button" onClick={() => updateField(b.id, 'nameSize', opt.value as any)}
+                    className={`${opt.value === '' ? 'px-2' : 'w-7'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(b.nameSize ?? '') === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                    {opt.label}
+                  </button>
+                ))}
+                <select value={b.nameFont ?? ''} onChange={e => updateField(b.id, 'nameFont', e.target.value as any)}
+                  className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                  <option value="">Défaut</option>
+                  <option value="serif">Serif</option>
+                  <option value="monospace">Mono</option>
+                  <option value="cursive">Déco</option>
+                </select>
+              </div>
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1">Ville *</p>

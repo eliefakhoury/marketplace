@@ -1640,7 +1640,7 @@ export default function DealerPage() {
   const [locationIndex, setLocationIndex] = useState(0);   // which location is shown in the horaires address slider
 
   // ── Parse branches (multi-outlet dealers) — must be before early returns ───
-  type BranchDef = { id: string; name: string; city: string; address?: string; phone?: string; openingHours?: string; lat?: string; lng?: string };
+  type BranchDef = { id: string; name: string; city: string; address?: string; phone?: string; openingHours?: string; lat?: string; lng?: string; nameBold?: boolean | null; nameCaps?: boolean | null; nameSize?: string; nameFont?: string };
   const branches: BranchDef[] = React.useMemo(() => {
     try {
       const raw = (dealer as any)?.branches;
@@ -2087,6 +2087,15 @@ export default function DealerPage() {
   const h2BoldCls = _gh2Bold === false ? 'font-normal' : 'font-bold';
   const h2CapsCls = _gh2Caps === false ? ''            : 'uppercase';
   const h3JustifyCls = _h3a === 'center' ? 'justify-center' : _h3a === 'right' ? 'justify-end' : 'justify-start';
+  const _branchNameProps = (b: BranchDef): { cls: string; style: React.CSSProperties } => ({
+    cls: `leading-tight ${b.nameBold != null ? (b.nameBold ? 'font-bold' : 'font-normal') : (_gh3Bold === false ? 'font-normal' : 'font-semibold')} ${b.nameCaps != null ? (b.nameCaps ? 'uppercase tracking-wide' : '') : (_gh3Caps ? 'uppercase tracking-wide' : '')}`,
+    style: {
+      ...(_gh3Color ? { color: _gh3Color } : {}),
+      ...(_gh3Italic ? { fontStyle: 'italic' as const } : {}),
+      ...((b.nameSize && _gh2SzM[b.nameSize]) ? { fontSize: _gh2SzM[b.nameSize] } : (_gh3Size && _gh2SzM[_gh3Size]) ? { fontSize: _gh2SzM[_gh3Size] } : {}),
+      ...((b.nameFont || _gh2Font) ? { fontFamily: b.nameFont || _gh2Font } : {}),
+    },
+  });
   // Resolved global-H2 tokens passed to InfoPageBlocks so its section headers
   // inherit the typography panel. Precedence in InfoPageBlocks:
   //   per-card sectionTitle* > this sectionH2Style > local defaults.
@@ -4143,7 +4152,7 @@ export default function DealerPage() {
                                 : 'border-border hover:border-primary/40 hover:bg-muted/50'
                             }`}>
                             <div className="min-w-0">
-                              <p className="font-medium text-sm text-foreground leading-tight truncate">{b.name}</p>
+                              <p className={`text-sm text-foreground truncate ${_branchNameProps(b).cls}`} style={_branchNameProps(b).style}>{b.name}</p>
                               <p className="text-xs text-muted-foreground truncate">{b.city}{b.address ? ` · ${b.address}` : ''}</p>
                             </div>
                             <ChevronRight className={`w-4 h-4 flex-shrink-0 transition-colors ${inlineBookingBranchId === b.id ? 'text-primary' : 'text-muted-foreground/40'}`} />
@@ -4254,7 +4263,7 @@ export default function DealerPage() {
                             <MapPin className="w-4 h-4" />
                           </div>
                           <div>
-                            <p className="font-semibold text-foreground leading-tight">{b.name}</p>
+                            <h3 className={`text-foreground ${_branchNameProps(b).cls}`} style={_branchNameProps(b).style}>{b.name}</h3>
                             {b.city && <p className="text-xs text-muted-foreground">{b.city}</p>}
                           </div>
                         </div>
