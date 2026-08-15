@@ -2875,16 +2875,6 @@ export default function DealerPage() {
             </div>
           );
         })()}
-        {/* Breadcrumb — shown on internal pages only, not on the homepage tab */}
-        {tab !== 'annonces' && <nav aria-label={t("Fil d'Ariane")} className="absolute top-[68px] left-3 z-30 pointer-events-auto">
-          <ol className="flex items-center gap-1 text-[11px] text-white/90 bg-black/35 backdrop-blur-sm px-2.5 py-1 rounded-full leading-none">
-            <li><a href="/" className="hover:text-white transition-colors">{t('Accueil')}</a></li>
-            <li className="opacity-50 select-none mx-0.5">/</li>
-            <li><a href="/dealers" className="hover:text-white transition-colors">{t('Concessionnaires')}</a></li>
-            <li className="opacity-50 select-none mx-0.5">/</li>
-            <li className="font-medium truncate max-w-[180px]">{d.name}</li>
-          </ol>
-        </nav>}
         {/* Hero video background (YouTube, plays when no cover photos set) */}
         {(disp as any).heroVideoUrl && !d.coverPhotos?.length && (() => {
           const ytId = (() => {
@@ -3738,6 +3728,18 @@ export default function DealerPage() {
         {/* ── Custom pages ── */}
         {(customPages as any[]).map(p => tab === p.slug && (
           <div key={p.id} className="max-w-none text-foreground">
+            {/* Breadcrumb — just above the first card on internal pages */}
+            <nav aria-label={t("Fil d'Ariane")} className="mb-5">
+              <ol className="flex items-center gap-1 text-[11px] text-muted-foreground leading-none">
+                <li><a href="/" className="hover:text-foreground transition-colors">{t('Accueil')}</a></li>
+                <li className="opacity-40 select-none mx-0.5">/</li>
+                <li><a href="/dealers" className="hover:text-foreground transition-colors">{t('Concessionnaires')}</a></li>
+                <li className="opacity-40 select-none mx-0.5">/</li>
+                <li><a href={`/dealers/${d.slug ?? d.id}/storefront`} className="hover:text-foreground transition-colors">{d.name}</a></li>
+                <li className="opacity-40 select-none mx-0.5">/</li>
+                <li className="font-medium text-foreground truncate max-w-[200px]">{p.title}</li>
+              </ol>
+            </nav>
             {(() => {
               let tb: boolean | undefined, tc: boolean | undefined, isInfo = false;
               try { const c = JSON.parse(p.content || '{}'); tb = c.titleBold !== undefined ? !!c.titleBold : undefined; tc = c.titleCaps !== undefined ? !!c.titleCaps : undefined; isInfo = c.__infoPage === true; } catch {}
