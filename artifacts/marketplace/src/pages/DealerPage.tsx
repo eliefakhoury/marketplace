@@ -3615,9 +3615,9 @@ export default function DealerPage() {
                   return {
                     fontFamily:    (disp as any).reviewsTitleFont || (disp as any).globalFontFamily || undefined,
                     fontSize:      _s ? (_m[_s] ?? undefined) : undefined,
-                    fontWeight:    _b != null ? (_b ? 700 : 400) : undefined,
-                    fontStyle:     _i ? 'italic' : undefined,
-                    textTransform: _c ? 'uppercase' : undefined,
+                    fontWeight:    _b != null ? (_b ? 700 : 400) : ((disp as any).h2Bold === false ? 400 : 700),
+                    fontStyle:     (_i ?? (disp as any).h2Italic) ? 'italic' : undefined,
+                    textTransform: (_c != null ? _c : (disp as any).h2Caps !== false) ? 'uppercase' : undefined,
                     color:         ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined,
                   };
                 })()}
@@ -3877,9 +3877,9 @@ export default function DealerPage() {
                   return {
                     fontFamily:    (disp as any).contactTitleFont || (disp as any).globalFontFamily || undefined,
                     fontSize:      _s ? (_m[_s] ?? undefined) : undefined,
-                    fontWeight:    _b != null ? (_b ? 700 : 400) : undefined,
-                    fontStyle:     _i ? 'italic' : undefined,
-                    textTransform: _c ? 'uppercase' : undefined,
+                    fontWeight:    _b != null ? (_b ? 700 : 400) : ((disp as any).h2Bold === false ? 400 : 700),
+                    fontStyle:     (_i ?? (disp as any).h2Italic) ? 'italic' : undefined,
+                    textTransform: (_c != null ? _c : (disp as any).h2Caps !== false) ? 'uppercase' : undefined,
                     color:         ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined,
                   };
                 })()}
@@ -4143,7 +4143,7 @@ export default function DealerPage() {
                   const _s = (disp as any).contactBookingTitleSize;
                   return {
                     ...h2InlineStyle,
-                    fontSize: (_s && _gh2SzM[_s]) || h2InlineStyle.fontSize || '1rem',
+                    fontSize: (_s && _gh2SzM[_s]) || h2InlineStyle.fontSize || '1.25rem',
                     fontFamily: (disp as any).contactBookingTitleFont || h2InlineStyle.fontFamily,
                   };
                 })()}
@@ -4311,7 +4311,7 @@ export default function DealerPage() {
                       const _s = (disp as any).contactBranchesTitleSize;
                       return {
                         ...h2InlineStyle,
-                        fontSize: (_s && _gh2SzM[_s]) || h2InlineStyle.fontSize || '1rem',
+                        fontSize: (_s && _gh2SzM[_s]) || h2InlineStyle.fontSize || '1.25rem',
                         fontFamily: (disp as any).contactBranchesTitleFont || h2InlineStyle.fontFamily,
                       };
                     })()}
@@ -4586,7 +4586,7 @@ export default function DealerPage() {
               // Global H2 defaults — per-card overrides apply only when explicitly set (non-undefined)
               const _gH2bold   = (disp as any).h2Bold !== false;          // h2Bold defaults true
               const _gH2italic = !!(disp as any).h2Italic;
-              const _gH2caps   = !!(disp as any).h2Caps;
+              const _gH2caps   = (disp as any).h2Caps !== false; // default uppercase, same as homepage h2CapsCls
               const _gH2size   = ((disp as any).h2Size || (disp as any).globalTitleSize || '') as string;
               const _gH2color  = ((disp as any).h2Color || (disp as any).globalTitleColor || '') as string;
               const _gH2font   = ((disp as any).globalFontFamily || '') as string;
