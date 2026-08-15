@@ -9732,7 +9732,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis' | 'membres' | 'forfait';
+type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis' | 'membres' | 'forfait' | 'marketplace';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean; leadsBadge?: boolean }[] = [
   // Activité — operational sections
@@ -9741,6 +9741,7 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
   { id: 'rendez-vous', label: 'Rendez-vous',      icon: CalendarCheck, badge: true },
   { id: 'leads',       label: 'Leads',            icon: MessageCircle, leadsBadge: true },
   { id: 'avis',        label: 'Avis clients',     icon: Star },
+  { id: 'marketplace', label: 'Place de marché',  icon: Building2 },
   // Vitrine — storefront configuration
   { id: 'profil',      label: 'Profil',           icon: User },
   { id: 'vitrine',     label: 'Vitrine hero',     icon: Image },
@@ -9758,7 +9759,7 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
 // Sections that belong under the "Vitrine" collapsible group
 const SETTINGS_SECTIONS: Section[] = ['profil', 'vitrine', 'logo', 'pages', 'content', 'domaine', 'seo'];
 // Operational sections shown under the "Activité" category
-const ACTIVITY_SECTIONS: Section[] = ['annonces', 'stats', 'rendez-vous', 'leads', 'avis'];
+const ACTIVITY_SECTIONS: Section[] = ['annonces', 'stats', 'rendez-vous', 'leads', 'avis', 'marketplace'];
 // Team / subscription categories
 const TEAM_SECTIONS: Section[] = ['membres'];
 const SUBSCRIPTION_SECTIONS: Section[] = ['forfait'];
@@ -12615,6 +12616,7 @@ export default function DealerDashboardPage() {
     if (n.adminOnly) return isAdmin;
     if (n.id === 'membres') return canManageMembers; // team management: owner/manager only
     if (n.id === 'forfait') return isOwner;          // subscription: owner only
+    if (n.id === 'marketplace') return isOwner || staffPermissions === null || staffPermissions.includes('annonces');
     if (isOwner) return true; // owner always has full access
     if (staffPermissions === null) return true; // null = all sections granted
     return staffPermissions.includes(n.id);
@@ -12678,7 +12680,7 @@ export default function DealerDashboardPage() {
                 {sidebarOperationalNav.map(({ id, label, icon: Icon, badge, leadsBadge }) => (
                   <button
                     key={id}
-                    onClick={() => setSection(id)}
+                    onClick={() => { if (id === 'marketplace') { window.location.assign('/dealer/marketplace'); return; } setSection(id); }}
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
                       section === id ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
                     }`}
@@ -12818,7 +12820,7 @@ export default function DealerDashboardPage() {
           {visibleNav.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
-              onClick={() => setSection(id)}
+              onClick={() => { if (id === 'marketplace') { window.location.assign('/dealer/marketplace'); return; } setSection(id); }}
               className={`flex flex-col items-center gap-1 px-4 py-2.5 text-[10px] font-medium flex-shrink-0 transition-colors focus:outline-none border-b-2 ${
                 section === id
                   ? 'text-white border-accent'
