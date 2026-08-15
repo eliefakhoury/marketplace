@@ -11911,7 +11911,15 @@ function BranchesEditor({ raw, onSave }: { raw?: string | null; onSave: (v: stri
                   className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${b.nameCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
                 <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
                 {([{ value: '', label: 'Défaut' }, { value: 'xs', label: 'XS' }, { value: 'sm', label: 'S' }, { value: 'base', label: 'M' }, { value: 'lg', label: 'L' }, { value: 'xl', label: 'XL' }] as const).map(opt => (
-                  <button key={opt.value} type="button" onClick={() => updateField(b.id, 'nameSize', opt.value as any)}
+                  <button key={opt.value} type="button" onClick={() => {
+                    if (opt.value === '') {
+                      // "Défaut" = revert this branch name entirely to the global title styles:
+                      // clear bold/caps/font overrides too, not just the size
+                      setDrafts(prev => prev.map(x => x.id === b.id ? { ...x, nameSize: '', nameBold: null, nameCaps: null, nameFont: '' } : x));
+                    } else {
+                      updateField(b.id, 'nameSize', opt.value as any);
+                    }
+                  }}
                     className={`${opt.value === '' ? 'px-2' : 'w-7'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(b.nameSize ?? '') === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                     {opt.label}
                   </button>
