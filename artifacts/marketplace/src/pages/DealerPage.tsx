@@ -2187,6 +2187,14 @@ export default function DealerPage() {
   const activeTabStyle = brandPrimary ? { borderColor: brandPrimary, color: brandPrimary } : undefined;
   const activeTabBadgeStyle = brandPrimary ? { backgroundColor: brandPrimary + '22', color: brandPrimary } : undefined;
   const brandBtnStyle = brandPrimary ? { backgroundColor: brandPrimary, color: '#fff' } : undefined;
+  // Form fields inside dealer-branded dialogs: corner radius follows the card
+  // cornering setting (capped so fields stay usable) and the focus ring uses the accent.
+  const _brandFieldStyle: React.CSSProperties | undefined = (brandPrimary || _cardRad)
+    ? {
+        ...(_cardRad ? { borderRadius: `${Math.min(_cardRad, 14)}px` } : {}),
+        ...(brandPrimary ? { ['--tw-ring-color' as any]: brandPrimary + '66' } : {}),
+      }
+    : undefined;
   const brandLinkStyle = brandSecondary ? { color: brandSecondary } : undefined;
   const premiumBadgeStyle = brandPrimary ? { color: brandPrimary, backgroundColor: brandPrimary + '18' } : undefined;
 
@@ -5200,10 +5208,10 @@ export default function DealerPage() {
 
       {/* ── Callback request Dialog ─────────────────────────────────────────── */}
       <Dialog open={showCallbackForm} onOpenChange={(open) => { if (!open) setShowCallbackForm(false); }}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md" style={_cardRad ? { borderRadius: `${_cardRad}px` } : undefined}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <PhoneCall className="w-5 h-5 text-accent" />
+              <PhoneCall className={`w-5 h-5 ${brandPrimary ? '' : 'text-accent'}`} style={brandPrimary ? { color: brandPrimary } : undefined} />
               {t('Être rappelé')}
             </DialogTitle>
             <DialogDescription>
@@ -5221,7 +5229,8 @@ export default function DealerPage() {
               <button
                 type="button"
                 onClick={() => setShowCallbackForm(false)}
-                className="mt-2 px-5 py-2 rounded-xl text-sm font-medium bg-accent text-accent-foreground hover:bg-accent/90 transition-colors"
+                className={`mt-2 px-5 py-2 text-sm font-medium ${brandCta ? '' : 'rounded-xl bg-accent text-accent-foreground hover:bg-accent/90'} ${brandCtaHover === 'lift' ? 'hover:-translate-y-0.5 hover:shadow-lg transition-all duration-200' : brandCtaHover === 'grow' ? 'hover:scale-105 transition-transform duration-200' : 'transition-colors hover:opacity-90'}`}
+                style={brandCta ? { backgroundColor: brandCta, color: brandCtaTextColor, borderRadius: brandCtaRadius } : undefined}
               >
                 {t('Fermer')}
               </button>
@@ -5263,7 +5272,7 @@ export default function DealerPage() {
                     placeholder={t('Votre nom')}
                     value={callbackForm.name}
                     onChange={e => setCallbackForm(f => ({ ...f, name: e.target.value }))}
-                    className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
+                    className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50" style={_brandFieldStyle}
                   />
                 </div>
                 <div className="space-y-1">
@@ -5275,7 +5284,7 @@ export default function DealerPage() {
                     placeholder="+224 620 000 000"
                     value={callbackForm.phone}
                     onChange={e => setCallbackForm(f => ({ ...f, phone: e.target.value }))}
-                    className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
+                    className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50" style={_brandFieldStyle}
                   />
                 </div>
               </div>
@@ -5287,7 +5296,7 @@ export default function DealerPage() {
                   placeholder="votre@email.com"
                   value={callbackForm.email}
                   onChange={e => setCallbackForm(f => ({ ...f, email: e.target.value }))}
-                  className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
+                  className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50" style={_brandFieldStyle}
                 />
               </div>
 
@@ -5299,7 +5308,7 @@ export default function DealerPage() {
                   placeholder={t('Ex: SUV essence, berline, 4x4…')}
                   value={callbackForm.vehicleInterest}
                   onChange={e => setCallbackForm(f => ({ ...f, vehicleInterest: e.target.value }))}
-                  className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
+                  className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50" style={_brandFieldStyle}
                 />
               </div>
 
@@ -5308,7 +5317,7 @@ export default function DealerPage() {
                 <select
                   value={callbackForm.preferredTime}
                   onChange={e => setCallbackForm(f => ({ ...f, preferredTime: e.target.value }))}
-                  className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
+                  className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50" style={_brandFieldStyle}
                 >
                   <option value="">{t('-- Choisir un moment --')}</option>
                   <option value="Matin">{t('Matin')}</option>
@@ -5326,14 +5335,17 @@ export default function DealerPage() {
                   value={callbackForm.message}
                   onChange={e => setCallbackForm(f => ({ ...f, message: e.target.value }))}
                   onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setCallbackForm(f => ({ ...f, message: v })); }}
-                  className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background resize-none focus:outline-none focus:ring-2 focus:ring-accent/50"
+                  className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background resize-none focus:outline-none focus:ring-2 focus:ring-accent/50" style={_brandFieldStyle}
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={callbackSubmitting || !callbackForm.name.trim() || !callbackForm.phone.trim()}
-                className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl font-semibold text-sm text-white bg-accent hover:bg-accent/90 transition-colors disabled:opacity-50 focus:outline-none"
+                className={`w-full flex items-center justify-center gap-2 py-3 font-semibold text-sm disabled:opacity-50 focus:outline-none ${brandCta ? '' : 'rounded-2xl text-white bg-accent hover:bg-accent/90'} ${brandCtaHover === 'lift' ? 'hover:-translate-y-0.5 hover:shadow-lg transition-all duration-200' : brandCtaHover === 'grow' ? 'hover:scale-[1.02] transition-transform duration-200' : 'transition-colors hover:opacity-90'}`}
+                style={brandCta ? (brandCtaKind === 'modern'
+                  ? { color: brandCta, border: `2px solid ${brandCta}`, backgroundColor: 'transparent', borderRadius: '9999px' }
+                  : { backgroundColor: brandCta, color: brandCtaTextColor, borderRadius: brandCtaRadius }) : undefined}
               >
                 {callbackSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <PhoneCall className="w-4 h-4" />}
                 {t('Demander un rappel')}
