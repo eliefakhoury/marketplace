@@ -303,7 +303,7 @@ function NotificationSettings({ dealerId }: { dealerId: number }) {
   );
 }
 
-export default function DealerMarketplacePage() {
+export function DealerMarketplaceContent() {
   const { isAuthenticated } = useAuth();
   const [, setLocation] = useLocation();
   const [page, setPage] = useState(1);
@@ -322,24 +322,22 @@ export default function DealerMarketplacePage() {
   const totalPages = Math.ceil(total / 20);
 
   return (
-    <div className="min-h-screen bg-muted/30">
-      {/* Header */}
-      <div className="bg-white border-b border-border sticky top-0 z-10">
-        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-4 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-accent/10 flex items-center justify-center flex-shrink-0">
-            <Building2 className="w-5 h-5 text-accent" />
-          </div>
-          <div>
-            <h1 className="font-bold text-foreground text-base leading-tight">Place de marché concessionnaires</h1>
-            <p className="text-xs text-muted-foreground">Véhicules diffusés aux concessionnaires</p>
-          </div>
+    <div className="space-y-4">
+      {/* Heading */}
+      <div className="flex items-center gap-3">
+        <div className="w-9 h-9 rounded-full bg-accent/10 flex items-center justify-center flex-shrink-0">
+          <Building2 className="w-5 h-5 text-accent" />
+        </div>
+        <div>
+          <h1 className="font-bold text-foreground text-base leading-tight">Place de marché concessionnaires</h1>
+          <p className="text-xs text-muted-foreground">Véhicules diffusés aux concessionnaires</p>
         </div>
       </div>
 
       {/* Notification preferences — only when dealer is loaded */}
       {(myDealer as any)?.id && <NotificationSettings dealerId={(myDealer as any).id} />}
 
-      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-6 space-y-4">
+      <div className="space-y-4">
         {isError && (
           <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-5 py-4 text-sm text-destructive">
             Accès réservé aux concessionnaires approuvés. Assurez-vous que votre espace concessionnaire est validé.
@@ -391,4 +389,13 @@ export default function DealerMarketplacePage() {
       )}
     </div>
   );
+}
+
+/** The old standalone route redirects into the dashboard so the sidebar stays visible. */
+export default function DealerMarketplacePage() {
+  const [, setLocation] = useLocation();
+  useEffect(() => {
+    setLocation('/dealer/dashboard?section=marketplace', { replace: true });
+  }, [setLocation]);
+  return null;
 }

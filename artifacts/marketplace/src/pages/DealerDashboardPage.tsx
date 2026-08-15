@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
+import { DealerMarketplaceContent } from '@/pages/DealerMarketplacePage';
 import {
   useGetMyDealer,
   useUpdateDealer,
@@ -1071,7 +1072,7 @@ function ListingFeesEditor() {
           </div>
         </div>
         <Button size="sm" className="gap-1.5 bg-accent text-accent-foreground hover:bg-accent/90 border-transparent flex-shrink-0"
-          onClick={() => window.location.assign('/dealer/marketplace')}>
+          onClick={() => window.location.assign('/dealer/dashboard?section=marketplace')}>
           Voir les annonces
         </Button>
       </div>
@@ -12488,13 +12489,13 @@ export default function DealerDashboardPage() {
   const initialPage    = urlParams.get('page') ?? undefined;
 
   const [section, setSection] = useState<Section>(() =>
-    (['vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin'] as Section[]).includes(initialSection as Section)
+    (['vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin','marketplace'] as Section[]).includes(initialSection as Section)
       ? initialSection as Section
       : 'vitrine'
   );
   const [settingsOpen, setSettingsOpen] = useState<boolean>(() =>
     SETTINGS_SECTIONS.includes(
-      (['vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin'] as Section[]).includes(initialSection as Section)
+      (['vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin','marketplace'] as Section[]).includes(initialSection as Section)
         ? initialSection as Section
         : 'vitrine'
     )
@@ -12680,7 +12681,7 @@ export default function DealerDashboardPage() {
                 {sidebarOperationalNav.map(({ id, label, icon: Icon, badge, leadsBadge }) => (
                   <button
                     key={id}
-                    onClick={() => { if (id === 'marketplace') { window.location.assign('/dealer/marketplace'); return; } setSection(id); }}
+                    onClick={() => setSection(id)}
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
                       section === id ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
                     }`}
@@ -12820,7 +12821,7 @@ export default function DealerDashboardPage() {
           {visibleNav.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
-              onClick={() => { if (id === 'marketplace') { window.location.assign('/dealer/marketplace'); return; } setSection(id); }}
+              onClick={() => setSection(id)}
               className={`flex flex-col items-center gap-1 px-4 py-2.5 text-[10px] font-medium flex-shrink-0 transition-colors focus:outline-none border-b-2 ${
                 section === id
                   ? 'text-white border-accent'
@@ -12835,6 +12836,9 @@ export default function DealerDashboardPage() {
 
         {/* ── Content panel ── */}
         <main className="flex-1 min-w-0 p-6 md:p-8 space-y-6">
+
+          {/* ── PLACE DE MARCHÉ ── */}
+          {section === 'marketplace' && <DealerMarketplaceContent />}
 
           {/* ── VITRINE ── */}
           {section === 'vitrine' && hasDealer && (
@@ -14868,7 +14872,7 @@ export default function DealerDashboardPage() {
             <DealerListingsManager
               dealerId={dealerId!}
               onSell={() => setLocation('/sell/formulaire')}
-              onMarketplace={() => setLocation('/dealer/marketplace')}
+              onMarketplace={() => setSection('marketplace')}
               storefrontUrl={`/dealers/${(d as any)?.slug ?? dealerId}/storefront`}
             />
           )}
