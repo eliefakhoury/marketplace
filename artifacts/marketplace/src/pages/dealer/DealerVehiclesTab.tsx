@@ -192,8 +192,11 @@ export default function DealerVehiclesTab({
 
   const chipClass = (active: boolean) =>
     `h-8 px-3 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${
-      active ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'
+      active ? '' : 'border-border text-muted-foreground hover:bg-muted'
     }`;
+  // Selected chips follow the dealer's global accent color, not the marketplace theme accent
+  const chipStyle = (active: boolean): React.CSSProperties | undefined =>
+    active && brandCta ? { backgroundColor: brandCta, borderColor: brandCta, color: brandCtaTextColor ?? '#fff' } : undefined;
 
   return (
     <div className="space-y-6">
@@ -263,10 +266,10 @@ export default function DealerVehiclesTab({
           })()}
 
           {allItems.some((l: any) => l.firstOwner) && (
-            <button type="button" onClick={() => setVehFirstOwner(v => !v)} className={chipClass(vehFirstOwner)}>{t('Première main')}</button>
+            <button type="button" onClick={() => setVehFirstOwner(v => !v)} className={chipClass(vehFirstOwner)} style={chipStyle(vehFirstOwner)}>{t('Première main')}</button>
           )}
           {allItems.some((l: any) => l.hasWarranty) && (
-            <button type="button" onClick={() => setVehWarranty(v => !v)} className={chipClass(vehWarranty)}>{t('Sous garantie')}</button>
+            <button type="button" onClick={() => setVehWarranty(v => !v)} className={chipClass(vehWarranty)} style={chipStyle(vehWarranty)}>{t('Sous garantie')}</button>
           )}
 
           {years.length > 1 && (
@@ -326,11 +329,11 @@ export default function DealerVehiclesTab({
           </div>
           <span className="text-xs text-muted-foreground">{displayItems.length} {displayItems.length !== 1 ? t('véhicules') : t('véhicule')}</span>
           <div className="flex items-center border border-border rounded-lg overflow-hidden h-8 ml-1">
-            <button type="button" onClick={() => setVehView('grid')}
-              className={`px-2 h-full flex items-center transition-colors ${vehView === 'grid' ? 'bg-accent text-accent-foreground' : 'bg-background text-muted-foreground hover:bg-muted'}`}
+            <button type="button" onClick={() => setVehView('grid')} style={chipStyle(vehView === 'grid')}
+              className={`px-2 h-full flex items-center transition-colors ${vehView === 'grid' ? '' : 'bg-background text-muted-foreground hover:bg-muted'}`}
               title={t('Vue grille')}><LayoutGrid className="w-3.5 h-3.5" /></button>
-            <button type="button" onClick={() => setVehView('list')}
-              className={`px-2 h-full flex items-center border-l border-border transition-colors ${vehView === 'list' ? 'bg-accent text-accent-foreground' : 'bg-background text-muted-foreground hover:bg-muted'}`}
+            <button type="button" onClick={() => setVehView('list')} style={chipStyle(vehView === 'list')}
+              className={`px-2 h-full flex items-center border-l border-border transition-colors ${vehView === 'list' ? '' : 'bg-background text-muted-foreground hover:bg-muted'}`}
               title={t('Vue liste')}><List className="w-3.5 h-3.5" /></button>
           </div>
         </div>
@@ -402,7 +405,7 @@ export default function DealerVehiclesTab({
           )}
           {!hasFilters && (
             <button type="button" onClick={() => setTab('contact')}
-              className="mt-4 text-xs px-4 py-2 rounded-lg bg-accent text-accent-foreground hover:bg-accent/90 transition-colors focus:outline-none">
+              className="mt-4 text-xs px-4 py-2 rounded-lg transition-colors focus:outline-none hover:opacity-90" style={chipStyle(true) ?? { backgroundColor: 'hsl(var(--accent))', color: 'hsl(var(--accent-foreground))' }}>
               {t('Contacter le concessionnaire')}
             </button>
           )}
