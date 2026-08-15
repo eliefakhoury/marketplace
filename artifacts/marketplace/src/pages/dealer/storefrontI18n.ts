@@ -51,6 +51,7 @@ const D: Record<string, Record<string, string>> = {
   'Rendez-vous':       { en: 'Book now', es: 'Cita', pt: 'Agendar', de: 'Termin', zh: '预约' },
   'avis':              { en: 'reviews', es: 'opiniones', pt: 'avaliações', de: 'Bewertungen', zh: '条评价' },
   'Écrivez-nous':      { en: 'Write to us', es: 'Escríbanos', pt: 'Escreva-nos', de: 'Schreiben Sie uns', zh: '给我们留言' },
+  'Télécharger le QR': { en: 'Download QR', es: 'Descargar QR', pt: 'Baixar QR', de: 'QR herunterladen', zh: '下载二维码' },
   'Tous droits réservés.': { en: 'All rights reserved.', es: 'Todos los derechos reservados.', pt: 'Todos os direitos reservados.', de: 'Alle Rechte vorbehalten.', zh: '版权所有。' },
   'Prendre un rendez-vous': { en: 'Book an appointment', ar: 'احجز موعدًا', es: 'Pedir una cita', pt: 'Agendar uma visita', de: 'Termin vereinbaren', zh: '预约' },
   'Être rappelé':      { en: 'Request a callback', ar: 'اطلب معاودة الاتصال', es: 'Solicitar llamada', pt: 'Pedir retorno de chamada', de: 'Rückruf anfordern', zh: '请求回电' },

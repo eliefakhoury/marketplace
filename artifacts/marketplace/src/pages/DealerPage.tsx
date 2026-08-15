@@ -3569,7 +3569,7 @@ export default function DealerPage() {
                       <a href={`https://api.qrserver.com/v1/create-qr-code/?size=400x400&qzone=2&data=${encodeURIComponent(storefrontUrl)}`}
                         download={`qr-${(d as any).slug ?? d.id}.png`} target="_blank" rel="noreferrer"
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-medium hover:bg-muted transition-colors focus:outline-none">
-                        <QrCode className="w-3.5 h-3.5" />Télécharger le QR
+                        <QrCode className="w-3.5 h-3.5" />{t('Télécharger le QR')}
                       </a>
                     </div>
                   </div>
@@ -3767,12 +3767,12 @@ export default function DealerPage() {
             </div>
 
             {/* ── Inline booking form — own section with divider heading ── */}
-            <div className="flex items-center gap-2 pt-4 pb-2 border-b border-border">
+            <div className={`flex items-center gap-2 pt-4 pb-2 border-b border-border ${h2JustifyCls}`}>
               {(disp as any).contactBookingTitleIcon ? (
                 <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon((disp as any).contactBookingTitleIcon as string, icoH2IcnCls)}</span>
               ) : null}
               <h2
-                className={`${(disp as any).contactBookingTitleBold != null ? ((disp as any).contactBookingTitleBold ? 'font-bold' : 'font-normal') : h2BoldCls} ${(disp as any).contactBookingTitleCaps != null ? ((disp as any).contactBookingTitleCaps ? 'uppercase tracking-wide' : '') : h2CapsCls}`}
+                className={`${(disp as any).contactBookingTitleBold != null ? ((disp as any).contactBookingTitleBold ? 'font-bold' : 'font-normal') : h2BoldCls} ${(disp as any).contactBookingTitleCaps != null ? ((disp as any).contactBookingTitleCaps ? 'uppercase tracking-wide' : '') : h2CapsCls} ${h2AlignCls}`}
                 style={(() => {
                   // Global H2 style as base, per-section overrides on top (same pattern as other section H2s)
                   const _s = (disp as any).contactBookingTitleSize;
@@ -3787,7 +3787,7 @@ export default function DealerPage() {
               </h2>
             </div>
             {(disp as any).contactBookingSubtitle && (
-              <div className="flex items-center gap-2 pb-1">
+              <div className={`flex items-center gap-2 pb-1 ${h3JustifyCls}`}>
                 {(disp as any).contactBookingSubtitleIcon ? (
                   <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon((disp as any).contactBookingSubtitleIcon as string, icoH2IcnCls)}</span>
                 ) : null}
@@ -3934,12 +3934,45 @@ export default function DealerPage() {
             {/* ── Branch locations ── */}
             {branches.length > 0 && (
               <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
-                    <Building2 className="w-3.5 h-3.5" />
-                  </div>
-                  <h3 className="font-bold text-base">{t('Nos autres points de vente')}</h3>
+                <div className={`flex items-center gap-2 ${h2JustifyCls}`}>
+                  {(disp as any).contactBranchesTitleIcon ? (
+                    <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon((disp as any).contactBranchesTitleIcon as string, icoH2IcnCls)}</span>
+                  ) : null}
+                  <h2
+                    className={`${(disp as any).contactBranchesTitleBold != null ? ((disp as any).contactBranchesTitleBold ? 'font-bold' : 'font-normal') : h2BoldCls} ${(disp as any).contactBranchesTitleCaps != null ? ((disp as any).contactBranchesTitleCaps ? 'uppercase tracking-wide' : '') : h2CapsCls} ${h2AlignCls}`}
+                    style={(() => {
+                      const _s = (disp as any).contactBranchesTitleSize;
+                      return {
+                        ...h2InlineStyle,
+                        fontSize: (_s && _gh2SzM[_s]) || h2InlineStyle.fontSize || '1rem',
+                        fontFamily: (disp as any).contactBranchesTitleFont || h2InlineStyle.fontFamily,
+                      };
+                    })()}
+                  >
+                    {(disp as any).contactBranchesTitle || t('Nos autres points de vente')}
+                  </h2>
                 </div>
+                {(disp as any).contactBranchesSubtitle && (
+                  <div className={`flex items-center gap-2 ${h3JustifyCls}`}>
+                    {(disp as any).contactBranchesSubtitleIcon ? (
+                      <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon((disp as any).contactBranchesSubtitleIcon as string, icoH2IcnCls)}</span>
+                    ) : null}
+                    <h3
+                      className={`${(disp as any).contactBranchesSubtitleBold != null ? ((disp as any).contactBranchesSubtitleBold ? 'font-bold' : 'font-normal') : (_gh3Bold === false ? 'font-normal' : _gh3Bold ? 'font-bold' : 'font-normal')} ${(disp as any).contactBranchesSubtitleCaps != null ? ((disp as any).contactBranchesSubtitleCaps ? 'uppercase tracking-wide' : '') : (_gh3Caps ? 'uppercase tracking-wide' : '')} ${!_gh3Color ? 'text-muted-foreground' : ''}`}
+                      style={(() => {
+                        const _s = (disp as any).contactBranchesSubtitleSize;
+                        return {
+                          ...(_gh3Color ? { color: _gh3Color } : {}),
+                          ...(_gh3Italic ? { fontStyle: 'italic' as const } : {}),
+                          fontSize: (_s && _gh2SzM[_s]) || (_gh3Size && _gh2SzM[_gh3Size]) || '0.875rem',
+                          fontFamily: (disp as any).contactBranchesSubtitleFont || _gh2Font || undefined,
+                        };
+                      })()}
+                    >
+                      {(disp as any).contactBranchesSubtitle}
+                    </h3>
+                  </div>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {branches.map(b => {
                     let hoursRows: { day: string; open: boolean; from: string; to: string }[] = [];
