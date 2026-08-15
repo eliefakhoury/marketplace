@@ -1008,7 +1008,7 @@ function ReviewsList({ reviewsData: initial, dealerId, isOwnDealer, cardRadius }
         <div key={r.id} className="bg-card border border-border rounded-2xl px-5 py-4" style={_cardRadStyle}>
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold flex-shrink-0">
+              <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center text-gray-600 dark:text-gray-300 text-xs font-bold flex-shrink-0">
                 {(r.userName ?? 'U').charAt(0).toUpperCase()}
               </div>
               <div>
@@ -2377,7 +2377,7 @@ export default function DealerPage() {
         {(reviewsData as any).items.slice(0, 6).map((r: any) => (
           <div key={r.id} className="bg-card border border-border rounded-2xl px-5 py-4" style={_cardRadStyle}>
             <div className="flex items-center gap-3 mb-2">
-              <div className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold flex-shrink-0">
+              <div className="w-9 h-9 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center text-gray-600 dark:text-gray-300 text-xs font-bold flex-shrink-0">
                 {(r.userName ?? 'U').charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0">
@@ -4689,7 +4689,7 @@ export default function DealerPage() {
               {(reviewsData as any).items.slice(0, 6).map((r: any) => (
                 <div key={r.id} className="bg-card border border-border rounded-2xl px-5 py-4" style={_cardRadStyle}>
                   <div className="flex items-center gap-3 mb-2">
-                    <div className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold flex-shrink-0">
+                    <div className="w-9 h-9 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center text-gray-600 dark:text-gray-300 text-xs font-bold flex-shrink-0">
                       {(r.userName ?? 'U').charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0">
