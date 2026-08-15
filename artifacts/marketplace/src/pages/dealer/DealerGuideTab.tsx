@@ -185,7 +185,9 @@ export function DealerGuideTab({
                   ) : null}
                   <div className="p-6 sm:p-8">
                     <div className="flex items-start justify-between gap-4 mb-1">
-                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-muted text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide${brandPrimary ? '' : ' bg-muted text-muted-foreground'}`}
+                        style={brandPrimary ? { backgroundColor: brandPrimary + '22', color: brandPrimary } : undefined}>
                         <BookOpen className="w-3 h-3" />{t('Guide')}
                       </span>
                       {!post.coverImage && (
@@ -224,7 +226,9 @@ export function DealerGuideTab({
                     </div>
                   )}
                   <div className="p-5 flex flex-col flex-1">
-                    <span className="inline-flex items-center self-start gap-1 px-2 py-0.5 mb-2 rounded-full bg-muted text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <span
+                      className={`inline-flex items-center self-start gap-1 px-2 py-0.5 mb-2 rounded-full text-[10px] font-semibold uppercase tracking-wide${brandPrimary ? '' : ' bg-muted text-muted-foreground'}`}
+                      style={brandPrimary ? { backgroundColor: brandPrimary + '22', color: brandPrimary } : undefined}>
                       <BookOpen className="w-2.5 h-2.5" />{t('Guide')}
                     </span>
                     <h3 className="post-card-title font-semibold leading-snug mb-2" style={_postH3Style}>{post.title}</h3>

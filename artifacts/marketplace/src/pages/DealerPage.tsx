@@ -2535,7 +2535,9 @@ export default function DealerPage() {
                   )}
                   <div className="flex flex-col flex-1 px-5 pt-4 pb-5 gap-2">
                     <div className="flex items-center gap-2">
-                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${icoH2Cls}`} style={_icoColorSt}>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold${brandPrimary ? '' : ' bg-muted text-muted-foreground'}`}
+                        style={brandPrimary ? { backgroundColor: brandPrimary + '22', color: brandPrimary } : undefined}>
                         <Icon className="w-2.5 h-2.5" />
                         {isBlog ? t('Actualité') : t('Guide')}
                       </span>
