@@ -3910,7 +3910,7 @@ export default function DealerPage() {
                             : following
                               ? <Check className="w-3.5 h-3.5" />
                               : <Bell className="w-3.5 h-3.5" />}
-                          {following ? t('Abonné') : `🔔 ${t('Suivre')}`}
+                          {following ? t('Abonné') : t('Suivre')}
                           {followerCount != null && (
                             <span className="text-xs font-normal opacity-70">({followerCount})</span>
                           )}
@@ -4304,7 +4304,7 @@ export default function DealerPage() {
                               <Phone className="w-3.5 h-3.5" />
                             </div>
                             <a href={`tel:${b.phone}`} className="text-sm font-medium hover:underline"
-                              style={{ color: brandPrimary || undefined }}>
+                              style={brandLinkStyle ?? { color: brandPrimary || undefined }}>
                               {b.phone}
                             </a>
                           </div>
