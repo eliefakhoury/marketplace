@@ -4496,9 +4496,6 @@ export default function AccountPage() {
 
   const { data: myDealer } = useGetMyDealer();
   const dealerId = (myDealer as any)?.id as number | undefined;
-  // staffRole === 'owner' is set by the API for the dealer owner (unified with staff model)
-  // Fall back to userId comparison for dealers that haven't been lazy-migrated yet
-  const staffRole: string | undefined = (myDealer as any)?.staffRole;
 
   const { data: convData } = useGetConversations({} as any);
   const allConversations: any[] = (convData as any) ?? [];
@@ -4524,67 +4521,32 @@ export default function AccountPage() {
       {/* ── Dark profile banner ──────────────────────────────────────────── */}
       <div className="bg-[#040e24] text-white">
         <div className="max-w-[1320px] mx-auto px-6 py-6 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
-          {/* Avatar: dealer logo or personal avatar */}
-          {myDealer ? (
-            (myDealer as any).logoUrl ? (
-              <img src={(myDealer as any).logoUrl} alt="" className="w-14 h-14 rounded-2xl object-cover border-2 border-white/20 flex-shrink-0" />
-            ) : (
-              <div className="w-14 h-14 rounded-2xl bg-primary/20 flex items-center justify-center flex-shrink-0">
-                <Building2 className="w-7 h-7 text-primary" />
-              </div>
-            )
-          ) : (
-            <UserAvatar user={user!} dark />
-          )}
+          {/* Personal avatar — the account page is always the individual's space */}
+          <UserAvatar user={user!} dark />
 
           <div className="flex-1 min-w-0">
-            {myDealer ? (
-              <>
-                <h1 className="text-xl font-bold text-white">{(myDealer as any).name}</h1>
-                <p className="text-white/60 text-sm">
-                  {[(myDealer as any).city, (myDealer as any).plan === 'pro' ? 'Plan Pro' : 'Plan Basic'].filter(Boolean).join(' · ')}
-                </p>
-                <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-white/80">
-                    <User className="w-3 h-3" />
-                    {staffRole === 'owner' ? 'Propriétaire' : staffRole === 'manager' ? 'Manager' : 'Vendeur'}
-                  </span>
-                  {(user as any)?.identityVerifiedAt && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
-                      <ShieldCheck className="w-3 h-3" />Identité vérifiée
-                    </span>
-                  )}
-                </div>
-                <p className="text-white/40 text-xs mt-1">{user?.name ?? user?.phone}</p>
-              </>
-            ) : (
-              <>
-                <h1 className="text-xl font-bold text-white">{user?.name || 'Mon compte'}</h1>
-                <p className="text-white/60 text-sm">{user?.phone}</p>
-                {user?.email && <p className="text-white/60 text-sm">{user.email}</p>}
-                {(user as any)?.createdAt && (
-                  <p className="text-xs text-white/50 mt-1">
-                    Membre depuis {new Date((user as any).createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
-                  </p>
-                )}
-                {(user as any)?.identityVerifiedAt && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 mt-1">
-                    <ShieldCheck className="w-3 h-3" />Identité vérifiée
-                  </span>
-                )}
-              </>
+            <h1 className="text-xl font-bold text-white">{user?.name || 'Mon compte'}</h1>
+            <p className="text-white/60 text-sm">{user?.phone}</p>
+            {user?.email && <p className="text-white/60 text-sm">{user.email}</p>}
+            {(user as any)?.createdAt && (
+              <p className="text-xs text-white/50 mt-1">
+                Membre depuis {new Date((user as any).createdAt).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
+              </p>
+            )}
+            {(user as any)?.identityVerifiedAt && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 mt-1">
+                <ShieldCheck className="w-3 h-3" />Identité vérifiée
+              </span>
             )}
           </div>
 
-          {!myDealer && (
-            <Button
-              size="sm"
-              className="self-start sm:self-auto bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
-              onClick={() => { if (!user?.phone) { toast({ title: 'Numéro requis', description: 'Ajoutez un numéro de téléphone avant de déposer une annonce.', variant: 'destructive' }); setLocation('/account?tab=parametres'); return; } setLocation('/sell'); }}
-            >
-              <Plus className="w-4 h-4 mr-1.5" />Déposer une annonce
-            </Button>
-          )}
+          <Button
+            size="sm"
+            className="self-start sm:self-auto bg-accent text-accent-foreground hover:bg-accent/90 border-transparent"
+            onClick={() => { if (!user?.phone) { toast({ title: 'Numéro requis', description: 'Ajoutez un numéro de téléphone avant de déposer une annonce.', variant: 'destructive' }); setLocation('/account?tab=parametres'); return; } setLocation('/sell'); }}
+          >
+            <Plus className="w-4 h-4 mr-1.5" />Déposer une annonce
+          </Button>
         </div>
       </div>
 
