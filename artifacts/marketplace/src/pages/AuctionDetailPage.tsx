@@ -161,15 +161,53 @@ export default function AuctionDetailPage() {
     try {
       const res = await fetch(`/api/auctions/${id}`);
       if (!res.ok) throw new Error('not found');
-      const data: AuctionDetail = await res.json();
-      setAuction(data);
+      const data: any = await res.json();
+      // Normalize the API response into the page's shape
+      const statusMap: Record<string, AuctionStatus> = { live: 'active', scheduled: 'scheduled', draft: 'scheduled', ended: 'ended', cancelled: 'cancelled' };
+      const normalized: AuctionDetail = {
+        id: data.id,
+        listingId: data.listingId,
+        startPrice: data.startingBid,
+        reservePrice: data.reservePrice ?? (data.isReserveSet ? 0 : null),
+        startTime: data.startsAt,
+        endTime: data.endsAt,
+        status: statusMap[data.status] ?? 'ended',
+        currentBidAmount: data.currentBid ?? null,
+        bidCount: data.bidCount ?? 0,
+        winnerUserId: data.winnerId ?? null,
+        listing: {
+          id: data.listingId,
+          userId: data.sellerId,
+          title: data.listing?.title ?? '',
+          make: data.listing?.make ?? '',
+          model: data.listing?.model ?? '',
+          year: data.listing?.year ?? 0,
+          images: data.listing?.images ?? [],
+          location: data.listing?.location ?? '',
+          vehicleType: data.listing?.vehicleType ?? 'car',
+          condition: data.listing?.condition ?? 'used',
+          mileage: data.listing?.mileage ?? null,
+          description: data.listing?.description ?? null,
+          fuelType: data.listing?.fuelType ?? null,
+          transmission: data.listing?.transmission ?? null,
+          color: data.listing?.color ?? null,
+        },
+        bids: (data.bidHistory ?? []).map((b: any, i: number) => ({
+          id: i,
+          amount: b.amount,
+          createdAt: b.createdAt,
+          bidderName: b.bidderLabel ?? b.bidderName ?? null,
+          bidderId: b.isYours && user?.id ? user.id : -(i + 1),
+        })),
+      };
+      setAuction(normalized);
       setFetchError(false);
     } catch {
       setFetchError(true);
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, user?.id]);
 
   // ── Fetch watch status ─────────────────────────────────────────────────────
   const fetchWatchStatus = useCallback(async () => {
@@ -279,7 +317,7 @@ export default function AuctionDetailPage() {
     try {
       const body: Record<string, unknown> = { amount };
       if (autoBidOn && maxAutoBid) body.maxAutoBid = Number(maxAutoBid);
-      const res = await fetch(`/api/auctions/${id}/bids`, {
+      const res = await fetch(`/api/auctions/${id}/bid`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
