@@ -3188,6 +3188,8 @@ const TITLE_SIZES = [
   { value: 'lg',  label: 'M',   css: '1.5rem'   },
   { value: 'xl',  label: 'L',   css: '2rem'     },
   { value: '2xl', label: 'XL',  css: '2.75rem'  },
+  { value: '3xl', label: '2XL', css: '3.25rem'  },
+  { value: '4xl', label: '3XL', css: '3.75rem'  },
 ] as const;
 const TEXT_SIZES = [
   { value: 'xs',  label: 'XS', css: '0.75rem'  },
@@ -4022,6 +4024,12 @@ const INFO_TEXT_SIZES = [
   { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
   { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
 ];
+// Title-size chips use the WIDENED title scale (sm:0.875 base:1.125 lg:1.5 xl:2 2xl:2.75)
+// via the storefront _sM map, matching the global TITLE_SIZES vocabulary.
+const INFO_TITLE_SIZES_MOD = [
+  { label: 'Défaut', value: '' }, { label: 'XS', value: 'sm' }, { label: 'S', value: 'base' }, { label: 'M', value: 'lg' },
+  { label: 'L', value: 'xl' }, { label: 'XL', value: '2xl' }, { label: '2XL', value: '3xl' }, { label: '3XL', value: '4xl' },
+];
 
 function InfoPageBlockEditor({
   pageId, dealerId, initialContent = '', pageTitle = '', onSaved, onCancel,
@@ -4575,7 +4583,7 @@ function InfoPageBlockEditor({
                   </div>
                   <div className="flex items-center gap-1">
                     <span className="text-[10px] text-muted-foreground">Titre</span>
-                    {INFO_TEXT_SIZES.map(opt => (
+                    {INFO_TITLE_SIZES_MOD.map(opt => (
                       <button key={opt.value} type="button" onClick={() => updateCard(card._id, 'titleSize', opt.value)}
                         className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-5 rounded text-[10px] font-medium border transition-colors focus:outline-none ${card.titleSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                         {opt.label}
@@ -5287,7 +5295,13 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
     { label: 'L', value: 'lg' }, { label: 'XL', value: 'xl' },
   ];
-  const INFO_TITLE_SIZES = INFO_FONT_SIZES;
+  // Title pickers map their tokens through the WIDENED title scale on the storefront
+  // (sm:0.875 base:1.125 lg:1.5 xl:2 2xl:2.75). Offer the same chip labels as the
+  // global TITLE_SIZES scale so card titles can reach the larger sizes.
+  const INFO_TITLE_SIZES = [
+    { label: 'Défaut', value: '' }, { label: 'XS', value: 'sm' }, { label: 'S', value: 'base' }, { label: 'M', value: 'lg' },
+    { label: 'L', value: 'xl' }, { label: 'XL', value: '2xl' }, { label: '2XL', value: '3xl' }, { label: '3XL', value: '4xl' },
+  ];
   const INFO_TEXT_SIZES  = INFO_FONT_SIZES;
   const [infoCardsTitle, setInfoCardsTitle] = useState<string>(currentDispOpts.infoCardsTitle ?? '');
   const [infoCards, setInfoCards] = useState<InfoCard[]>(

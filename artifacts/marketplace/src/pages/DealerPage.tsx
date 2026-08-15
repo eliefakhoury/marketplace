@@ -199,7 +199,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                             {renderWhyIcon(card.icon, _H2I)}
                           </div>
                           <div className="min-w-0">
-                            {card.title && <h3 className={`leading-snug ${_h3Cls} ${card.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...(card.titleSize ? { fontSize: _sM[card.titleSize] ?? undefined } : {}), ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}) }}>{card.title}</h3>}
+                            {card.title && <h3 className={`sec-card-title leading-snug ${_h3Cls} ${card.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...(card.titleSize ? { fontSize: _sM[card.titleSize] ?? undefined } : {}), ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}) }}>{card.title}</h3>}
                             {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                           </div>
                         </div>
@@ -2863,7 +2863,9 @@ export default function DealerPage() {
                when set, otherwise the GLOBAL H2 settings.
                Specificity 0,2,1 — beats the generic h3 rule above and Tailwind classes. */
             [data-dealer-content] h3.listing-card-title,
-            [data-dealer-content] h3.post-card-title {
+            [data-dealer-content] h3.post-card-title,
+            [data-dealer-content] h3.sec-card-title,
+            [data-dealer-content] h2.sec-card-title {
               ${ctc ? `color:${ctc};` : ''}
               ${cts && tsMap[cts] ? `font-size:${tsMap[cts]};` : ''}
               ${ctfw ? `font-weight:${ctfw};` : ''}
@@ -4076,7 +4078,7 @@ export default function DealerPage() {
               const _bg = _sectionBg(colorIdx);
               if (grp.kind === 'faqs') {
                 const { sectionTitle, sectionSubtitle, sectionTitleIcon, sectionTitleStyle } = grp;
-                const _szMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem' };
+                const _szMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
                 // Global H2 defaults — per-card overrides apply only when explicitly set (non-undefined)
                 const _gH2bold   = (disp as any).h2Bold !== false;          // h2Bold defaults true
                 const _gH2italic = !!(disp as any).h2Italic;
@@ -4112,7 +4114,7 @@ export default function DealerPage() {
                           <details key={fi} className="group border border-gray-300 overflow-hidden" style={{ borderRadius: _cardRad + 'px' }}>
                             <summary className="flex items-center justify-between gap-3 cursor-pointer list-none py-4 px-5 font-semibold select-none"
                               style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
-                              <span style={{ fontFamily: c.titleFont || undefined, fontSize: c.titleSize || undefined }}>
+                              <span style={{ fontFamily: c.titleFont || undefined, fontSize: c.titleSize ? (_szMap[c.titleSize] ?? undefined) : undefined }}>
                                 {c.title || 'Question fréquente ?'}
                               </span>
                               <ChevronDown className="w-5 h-5 flex-shrink-0 transition-transform duration-200 group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />

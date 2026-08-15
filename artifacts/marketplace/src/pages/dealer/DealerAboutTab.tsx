@@ -134,7 +134,7 @@ export function DealerAboutTab({
                       {renderWhyIcon(card.icon, icoH2IcnCls)}
                     </div>
                     <div className="min-w-0">
-                      {card.title && <h3 className={`leading-snug ${h3AlignCls} ${card.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...(card.titleSize ? { fontSize: _gh2SzM[card.titleSize] ?? undefined } : {}), ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}) }}>{card.title}</h3>}
+                      {card.title && <h3 className={`sec-card-title leading-snug ${h3AlignCls} ${card.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...(card.titleSize ? { fontSize: _gh2SzM[card.titleSize] ?? undefined } : {}), ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}) }}>{card.title}</h3>}
                       {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                     </div>
                   </div>
