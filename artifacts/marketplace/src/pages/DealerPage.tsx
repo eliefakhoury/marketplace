@@ -2051,7 +2051,18 @@ export default function DealerPage() {
   // InfoPageBlocks output of custom info pages / blog cards / guide cards; the
   // à-propos and legacy pages end on trailing non-banded content, so they keep
   // the historical "start bottom sections white" behaviour.
-  const _pageBackground: string | undefined = (disp.pageBackground as string | undefined) || undefined;
+  // 'auto' follows the automated scheme: a very light tint derived from the primary colour.
+  const _autoPageBg = (() => {
+    const hex = (brandPrimary || '#2563EB').replace('#', '');
+    if (hex.length < 6) return '#f7f6f4';
+    const mix = (c: number) => Math.round(c + (255 - c) * 0.93);
+    const r = mix(parseInt(hex.slice(0, 2), 16)), g = mix(parseInt(hex.slice(2, 4), 16)), b = mix(parseInt(hex.slice(4, 6), 16));
+    return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+  })();
+  const _pageBackground: string | undefined = (() => {
+    const raw = (disp.pageBackground as string | undefined) || undefined;
+    return raw === 'auto' ? _autoPageBg : raw;
+  })();
   const _activeBottom = (tab === 'annonces'
     ? (((disp as any).homeSectionOrder ?? ['whyus', 'infocards']) as string[])
         .filter((k: string) => (['horaires', 'avis', 'contenus'] as string[]).includes(k) && tabBottomSecs.includes(k as 'horaires' | 'avis' | 'contenus'))
@@ -2672,7 +2683,7 @@ export default function DealerPage() {
         const lp = Math.round(l*100), sp = Math.round(s*100), hp = Math.round(h*360);
         return [`${hp} ${sp}% ${lp}%`, `${hp} ${sp}% ${Math.max(0,lp-5)}%`];
       };
-      const activeBg = disp.pageBackground as string | undefined;
+      const activeBg = (disp.pageBackground as string | undefined) === 'auto' ? _autoPageBg : (disp.pageBackground as string | undefined);
       if (!activeBg) return undefined;
       const pair = presets[activeBg] ?? hexToHsl(activeBg);
       return pair ? { '--background': pair[0], '--muted': pair[1] } as React.CSSProperties : undefined;

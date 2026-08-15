@@ -13925,8 +13925,17 @@ export default function DealerDashboardPage() {
                 <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
                 {(() => {
                   const currentPageBg: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).pageBackground ?? '' : ''; } catch { return ''; } })();
+                  // 'auto' = tint dérivé automatiquement de la couleur principale (suit le schéma automatisé)
+                  const autoTint = (() => {
+                    const hex = (((d as any)?.primaryColor as string | undefined) || '#2563EB').replace('#', '');
+                    if (hex.length < 6) return '#f7f6f4';
+                    const mix = (c: number) => Math.round(c + (255 - c) * 0.93);
+                    const r = mix(parseInt(hex.slice(0, 2), 16)), g = mix(parseInt(hex.slice(2, 4), 16)), b = mix(parseInt(hex.slice(4, 6), 16));
+                    return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+                  })();
                   const BG_OPTIONS: { value: string; label: string; color: string }[] = [
                     { value: '',        label: 'Défaut', color: '#f7f6f4' },
+                    { value: 'auto',    label: 'Auto — suit la couleur principale', color: autoTint },
                     { value: '#ffffff', label: 'Blanc',  color: '#ffffff' },
                     { value: '#f5f5f5', label: 'Gris 1', color: '#f5f5f5' },
                     { value: '#ebebeb', label: 'Gris 2', color: '#ebebeb' },
