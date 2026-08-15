@@ -275,6 +275,14 @@ export function DealerGuideTab({
             h2Align={_h2a} h3Align={_h3a}
             altSectionColor={brandPrimary} cardRadius={_cardRad}
             sectionSpacing={disp.sectionSpacing ?? 40}
+            sectionH2Style={{
+              font: disp.globalFontFamily || '',
+              size: disp.h2Size || disp.globalTitleSize || '',
+              bold: disp.h2Bold !== false,
+              italic: !!disp.h2Italic,
+              caps: !!disp.h2Caps,
+              color: disp.h2Color || disp.globalTitleColor || '',
+            }}
           />
         );
       })()}

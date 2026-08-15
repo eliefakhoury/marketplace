@@ -62,8 +62,21 @@ export function DealerAboutTab({
   const hasVideo = !!(disp.promoVideoUrl && disp.showPromoVideo !== false);
   const hasCards = !!(disp.infoCards && (disp.infoCards as any[]).length > 0);
 
-  // Build card groups: consecutive sm/team-member → grid, lg/banner → individual, divider → separator
-  const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'team-grid'; cards: any[] } | { kind: 'faq-group'; cards: any[]; sectionTitle: string; sectionSubtitle: string; sectionTitleIcon: string; sectionTitleFont: string; sectionTitleSize: string; sectionTitleBold?: boolean; sectionTitleItalic?: boolean; sectionTitleCaps?: boolean; sectionTitleColor: string } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
+  // Build card groups. Generalized section rule (applies to ALL card kinds):
+  //  • A card with a non-empty sectionTitle emits a 'section-header' group (one
+  //    H2) right before it, then the card renders normally beneath it. This is
+  //    the sectionTitle-level header — NOT the cards' own inner titles, which
+  //    still render inside their group.
+  //  • A card with a blank sectionTitle joins the current section (no new H2).
+  //  • Consecutive sm/team/faq cards still merge into their grids/accordions,
+  //    but a filled sectionTitle mid-run starts a fresh run (and header).
+  //  • Divider → separator (splits alternating background bands, as before).
+  const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'team-grid'; cards: any[] } | { kind: 'faq-group'; cards: any[] } | { kind: 'section-header'; sectionTitle: string; sectionSubtitle: string; sectionTitleIcon: string; sectionTitleFont: string; sectionTitleSize: string; sectionTitleBold?: boolean; sectionTitleItalic?: boolean; sectionTitleCaps?: boolean; sectionTitleColor: string } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
+  const _emitHeader = (c: any) => {
+    if (c.sectionTitle?.trim()) {
+      cardGroups.push({ kind: 'section-header', sectionTitle: c.sectionTitle || '', sectionSubtitle: c.sectionSubtitle || '', sectionTitleIcon: c.sectionTitleIcon || '', sectionTitleFont: c.sectionTitleFont || '', sectionTitleSize: c.sectionTitleSize || '', sectionTitleBold: c.sectionTitleBold, sectionTitleItalic: c.sectionTitleItalic, sectionTitleCaps: c.sectionTitleCaps, sectionTitleColor: c.sectionTitleColor || '' });
+    }
+  };
   if (hasCards) {
     let ci = 0;
     const allCards: any[] = disp.infoCards as any[];
@@ -71,19 +84,22 @@ export function DealerAboutTab({
       if (allCards[ci].size === 'divider') {
         cardGroups.push({ kind: 'divider' }); ci++;
       } else if (allCards[ci].size === 'sm') {
-        const grp: any[] = [];
-        while (ci < allCards.length && allCards[ci].size === 'sm') { grp.push(allCards[ci]); ci++; }
+        _emitHeader(allCards[ci]);
+        const grp: any[] = [allCards[ci]]; ci++;
+        while (ci < allCards.length && allCards[ci].size === 'sm' && !allCards[ci].sectionTitle?.trim()) { grp.push(allCards[ci]); ci++; }
         cardGroups.push({ kind: 'sm-grid', cards: grp });
       } else if (allCards[ci].size === 'team-member') {
-        const grp: any[] = [];
-        while (ci < allCards.length && allCards[ci].size === 'team-member') { grp.push(allCards[ci]); ci++; }
+        _emitHeader(allCards[ci]);
+        const grp: any[] = [allCards[ci]]; ci++;
+        while (ci < allCards.length && allCards[ci].size === 'team-member' && !allCards[ci].sectionTitle?.trim()) { grp.push(allCards[ci]); ci++; }
         cardGroups.push({ kind: 'team-grid', cards: grp });
       } else if (allCards[ci].size === 'faq') {
-        const _startCard = allCards[ci];
-        const grp: any[] = [_startCard]; ci++;
+        _emitHeader(allCards[ci]);
+        const grp: any[] = [allCards[ci]]; ci++;
         while (ci < allCards.length && allCards[ci].size === 'faq' && !allCards[ci].sectionTitle?.trim()) { grp.push(allCards[ci]); ci++; }
-        cardGroups.push({ kind: 'faq-group', cards: grp, sectionTitle: _startCard.sectionTitle || '', sectionSubtitle: _startCard.sectionSubtitle || '', sectionTitleIcon: _startCard.sectionTitleIcon || '', sectionTitleFont: _startCard.sectionTitleFont || '', sectionTitleSize: _startCard.sectionTitleSize || '', sectionTitleBold: _startCard.sectionTitleBold, sectionTitleItalic: _startCard.sectionTitleItalic, sectionTitleCaps: _startCard.sectionTitleCaps, sectionTitleColor: _startCard.sectionTitleColor || '' });
+        cardGroups.push({ kind: 'faq-group', cards: grp });
       } else {
+        _emitHeader(allCards[ci]);
         cardGroups.push({ kind: 'single', card: allCards[ci] }); ci++;
       }
     }
@@ -104,11 +120,27 @@ export function DealerAboutTab({
     return null;
   };
 
-  // Split into sections at dividers for alternating section backgrounds
+  // Split into sections for alternating section backgrounds.
+  //  • A divider ends the current section and starts a fresh one (divider itself
+  //    is a split marker, not rendered as section content).
+  //  • A section-header (emitted when a card has a non-empty sectionTitle) also
+  //    ends the current section and starts a NEW visual band; the header node is
+  //    placed as the first element of that new section so its H2 renders inside
+  //    the new band. This mirrors the main DealerPage home-info-card path where
+  //    each filled sectionTitle advances the alternating background.
+  //  • A headerless first run stays in section 0 (no band, normal page flow).
   const _aprSec: any[][] = [[]];
   for (const _g of cardGroups) {
-    if (_g.kind === 'divider') _aprSec.push([]);
-    else _aprSec[_aprSec.length - 1].push(_g);
+    if (_g.kind === 'divider') {
+      _aprSec.push([]);
+    } else if (_g.kind === 'section-header') {
+      // Only start a new band if the current section already has content;
+      // otherwise reuse the empty section so we don't create a blank band.
+      if (_aprSec[_aprSec.length - 1].length > 0) _aprSec.push([]);
+      _aprSec[_aprSec.length - 1].push(_g);
+    } else {
+      _aprSec[_aprSec.length - 1].push(_g);
+    }
   }
 
   const _renderAprGrp = (grp: any, gi: number): React.ReactNode => {
@@ -167,7 +199,7 @@ export function DealerAboutTab({
         </div>
       );
     }
-    if (grp.kind === 'faq-group') {
+    if (grp.kind === 'section-header') {
       const _fszM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
       const _fgBold   = (disp as any).h2Bold !== false;
       const _fgItalic = !!(disp as any).h2Italic;
@@ -190,13 +222,15 @@ export function DealerAboutTab({
         color: _feColor || undefined,
       };
       return (
+        <div key={gi} className={`${h2AlignCls}`}>
+          <h2 className={`font-bold tracking-tight flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls}`} style={_fSecHSt}>{grp.sectionTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(grp.sectionTitleIcon as string, icoH2IcnCls)}</span> : null}{grp.sectionTitle}</h2>
+          {grp.sectionSubtitle && <p className="mt-1.5 text-sm text-foreground/60">{grp.sectionSubtitle}</p>}
+        </div>
+      );
+    }
+    if (grp.kind === 'faq-group') {
+      return (
         <div key={gi}>
-          {grp.sectionTitle && (
-            <div className={`mb-4 ${h2AlignCls}`}>
-              <h2 className={`font-bold tracking-tight flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls}`} style={_fSecHSt}>{grp.sectionTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(grp.sectionTitleIcon as string, icoH2IcnCls)}</span> : null}{grp.sectionTitle}</h2>
-              {grp.sectionSubtitle && <p className="mt-1.5 text-sm text-foreground/60">{grp.sectionSubtitle}</p>}
-            </div>
-          )}
           <div className={`border border-border overflow-hidden divide-y divide-border${(grp.cards as any[]).some((c: any) => c.shadow) ? ' shadow-md' : ''}`} style={_cardRadStyle}>
             {(grp.cards as any[]).map((c: any, i: number) => (
               <details key={i} className="group">

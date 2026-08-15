@@ -3259,6 +3259,76 @@ function SectionTitleIconPicker({ value, onChange }: { value: string; onChange: 
   );
 }
 
+// ── Reusable "Titre de section" field group ────────────────────────────────
+// Exposes the section-header controls (title / subtitle / icon + style) for ANY
+// card kind. Blank sectionTitle = the card joins the previous section; a filled
+// value starts a new section (H2 + colour band) on the storefront. Rendered in a
+// collapsed <details> so it never clutters the card editor.
+//   card          — the card object (reads sectionTitle* keys, tolerant of missing keys)
+//   update        — the editor's existing per-card updater: (field, value) => void
+//   sizeOptions   — the title-size chips for this editor's scope (INFO_TITLE_SIZES / _MOD)
+function SectionTitleFields({
+  card,
+  update,
+  sizeOptions,
+}: {
+  card: any;
+  update: (field: string, value: string | boolean | undefined) => void;
+  sizeOptions: { label: string; value: string }[];
+}) {
+  const hasSection = !!(card.sectionTitle || card.sectionSubtitle || card.sectionTitleIcon);
+  return (
+    <details className="rounded-lg bg-muted/40 border border-dashed border-border/60" open={hasSection}>
+      <summary className="flex items-center gap-1.5 px-2 py-1.5 cursor-pointer select-none list-none">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
+        <span className="text-[10px] text-muted-foreground flex-1">Titre de section (démarre une nouvelle section)</span>
+        {hasSection && <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" />}
+      </summary>
+      <div className="px-2 pb-2 space-y-1.5">
+        <p className="text-[9px] text-muted-foreground/70 leading-tight">Vide = la carte rejoint la section précédente.</p>
+        <div className="flex items-center gap-1.5">
+          <SectionTitleIconPicker value={card.sectionTitleIcon || ''} onChange={v => update('sectionTitleIcon', v)} />
+          <Input value={card.sectionTitle || ''} onChange={e => update('sectionTitle', e.target.value)}
+            autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Ex. : Nos services" className="text-sm h-8 flex-1" />
+        </div>
+        <Input value={card.sectionSubtitle || ''} onChange={e => update('sectionSubtitle', e.target.value)}
+          autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
+        <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+          <select value={card.sectionTitleFont || ''}
+            onChange={e => update('sectionTitleFont', e.target.value)}
+            className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+            <option value="">Police</option>
+            <option value="serif">Serif</option>
+            <option value="monospace">Mono</option>
+            <option value="cursive">Déco</option>
+          </select>
+          {sizeOptions.map(opt => (<button key={opt.value} type="button" onClick={() => update('sectionTitleSize', opt.value)} className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${(card.sectionTitleSize || '') === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{opt.label}</button>))}
+          {/* B/I/C tristate: undefined=auto(global), true=on, false=off */}
+          <button type="button" title={card.sectionTitleBold === undefined ? 'Auto (global)' : ''} onClick={() => { const v=card.sectionTitleBold; update('sectionTitleBold', v===undefined?true:v===true?false:undefined); }}
+            className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${card.sectionTitleBold===true?'bg-foreground text-background border-foreground':card.sectionTitleBold===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>B</button>
+          <button type="button" title={card.sectionTitleItalic === undefined ? 'Auto (global)' : ''} onClick={() => { const v=card.sectionTitleItalic; update('sectionTitleItalic', v===undefined?true:v===true?false:undefined); }}
+            className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${card.sectionTitleItalic===true?'bg-foreground text-background border-foreground':card.sectionTitleItalic===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>I</button>
+          <button type="button" title={card.sectionTitleCaps === undefined ? 'Auto (global)' : ''} onClick={() => { const v=card.sectionTitleCaps; update('sectionTitleCaps', v===undefined?true:v===true?false:undefined); }}
+            className={`h-6 px-1.5 rounded border text-[10px] tracking-widest transition-colors focus:outline-none ${card.sectionTitleCaps===true?'bg-foreground text-background border-foreground':card.sectionTitleCaps===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>C</button>
+          <label className="flex items-center gap-1 cursor-pointer" title="Couleur du titre (vide = hérite du global)">
+            <span className="text-[10px] text-muted-foreground shrink-0">A</span>
+            <div className="relative w-5 h-5 rounded border border-border overflow-hidden">
+              <div className="absolute inset-0" style={{ backgroundColor: card.sectionTitleColor || '' }} />
+              <input type="color" value={card.sectionTitleColor || '#000000'}
+                onChange={e => update('sectionTitleColor', e.target.value)}
+                className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+            </div>
+            {card.sectionTitleColor && (
+              <button type="button" onClick={() => update('sectionTitleColor', '')}
+                className="text-[9px] text-muted-foreground/60 hover:text-destructive transition-colors focus:outline-none leading-tight">×</button>
+            )}
+          </label>
+        </div>
+      </div>
+    </details>
+  );
+}
+
 function TypographySection({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
   const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
   // Per-heading keys; fall back to old globalTitleColor/globalTitleSize for existing dealers
@@ -4291,6 +4361,10 @@ function InfoPageBlockEditor({
                 </div>
               )}
               <div className="flex-1 min-w-0 space-y-1.5">
+                {card.size !== 'divider' && (
+                  <SectionTitleFields card={card} sizeOptions={INFO_TITLE_SIZES_MOD}
+                    update={(field, value) => updateCard(card._id, field, value as any)} />
+                )}
                 {card.size === 'faq' ? (
                   <div className="space-y-1.5">
                     <Input value={card.title} onChange={e => updateCard(card._id, 'title', e.target.value)}
@@ -6689,53 +6763,12 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                               ) : (
                               <div className="flex gap-2 items-start bg-card border border-border rounded-xl p-3">
                                 <div className="flex-1 min-w-0 space-y-1.5">
+                                  {(card.size as string) !== 'divider' && (
+                                    <SectionTitleFields card={card} sizeOptions={INFO_TITLE_SIZES}
+                                      update={(field, value) => updateHomeInfoCard(card._id, field, value)} />
+                                  )}
                                   {card.size === 'faq' ? (
                                     <div className="space-y-2">
-                                      {/* ── Section header (optional) ── */}
-                                      <div className="rounded-lg bg-muted/40 border border-dashed border-border/60 p-2 space-y-1.5">
-                                        <div className="flex items-center gap-1.5">
-                                          <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
-                                          <span className="text-[10px] text-muted-foreground">Titre de section (optionnel)</span>
-                                        </div>
-                                        <div className="flex items-center gap-1.5">
-                                          <SectionTitleIconPicker value={(card as any).sectionTitleIcon || ''} onChange={v => updateHomeInfoCard(card._id, 'sectionTitleIcon', v)} />
-                                          <Input value={(card as any).sectionTitle || ''} onChange={e => updateHomeInfoCard(card._id, 'sectionTitle', e.target.value)}
-                                            autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Ex. : Questions fréquentes" className="text-sm h-8 flex-1" />
-                                        </div>
-                                        <Input value={(card as any).sectionSubtitle || ''} onChange={e => updateHomeInfoCard(card._id, 'sectionSubtitle', e.target.value)}
-                                          autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
-                                        <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                                          <select value={(card as any).sectionTitleFont || ''}
-                                            onChange={e => updateHomeInfoCard(card._id, 'sectionTitleFont', e.target.value)}
-                                            className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
-                                            <option value="">Police</option>
-                                            <option value="serif">Serif</option>
-                                            <option value="monospace">Mono</option>
-                                            <option value="cursive">Déco</option>
-                                          </select>
-                                          {INFO_TITLE_SIZES.map(opt => (<button key={opt.value} type="button" onClick={() => updateHomeInfoCard(card._id, 'sectionTitleSize', opt.value)} className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${((card as any).sectionTitleSize || '') === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{opt.label}</button>))}
-                                          {/* B/I/C tristate: undefined=auto(global), true=on, false=off */}
-                                          <button type="button" title={(card as any).sectionTitleBold === undefined ? 'Auto (global)' : ''} onClick={() => { const v=(card as any).sectionTitleBold; updateHomeInfoCard(card._id,'sectionTitleBold', v===undefined?true:v===true?false:undefined); }}
-                                            className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${(card as any).sectionTitleBold===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleBold===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>B</button>
-                                          <button type="button" title={(card as any).sectionTitleItalic === undefined ? 'Auto (global)' : ''} onClick={() => { const v=(card as any).sectionTitleItalic; updateHomeInfoCard(card._id,'sectionTitleItalic', v===undefined?true:v===true?false:undefined); }}
-                                            className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${(card as any).sectionTitleItalic===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleItalic===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>I</button>
-                                          <button type="button" title={(card as any).sectionTitleCaps === undefined ? 'Auto (global)' : ''} onClick={() => { const v=(card as any).sectionTitleCaps; updateHomeInfoCard(card._id,'sectionTitleCaps', v===undefined?true:v===true?false:undefined); }}
-                                            className={`h-6 px-1.5 rounded border text-[10px] tracking-widest transition-colors focus:outline-none ${(card as any).sectionTitleCaps===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleCaps===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>C</button>
-                                          <label className="flex items-center gap-1 cursor-pointer" title="Couleur du titre (vide = hérite du global)">
-                                            <span className="text-[10px] text-muted-foreground shrink-0">A</span>
-                                            <div className="relative w-5 h-5 rounded border border-border overflow-hidden">
-                                              <div className="absolute inset-0" style={{ backgroundColor: (card as any).sectionTitleColor || '' }} />
-                                              <input type="color" value={(card as any).sectionTitleColor || '#000000'}
-                                                onChange={e => updateHomeInfoCard(card._id, 'sectionTitleColor', e.target.value)}
-                                                className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
-                                            </div>
-                                            {(card as any).sectionTitleColor && (
-                                              <button type="button" onClick={() => updateHomeInfoCard(card._id, 'sectionTitleColor', '')}
-                                                className="text-[9px] text-muted-foreground/60 hover:text-destructive transition-colors focus:outline-none leading-tight">×</button>
-                                            )}
-                                          </label>
-                                        </div>
-                                      </div>
                                       {/* ── Question & answer ── */}
                                       <Input value={card.title} onChange={e => updateHomeInfoCard(card._id, 'title', e.target.value)}
                                         autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Question" className="text-sm h-8" />
@@ -7255,53 +7288,12 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                             </div>
                           )}
                           <div className="flex-1 min-w-0 space-y-1.5">
+                            {(card.size as string) !== 'divider' && (
+                              <SectionTitleFields card={card} sizeOptions={INFO_TITLE_SIZES}
+                                update={(field, value) => updateInfoCard(card._id, field as any, value as any)} />
+                            )}
                             {card.size === 'faq' ? (
                               <div className="space-y-2">
-                                {/* ── Section header (optional) ── */}
-                                <div className="rounded-lg bg-muted/40 border border-dashed border-border/60 p-2 space-y-1.5">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
-                                    <span className="text-[10px] text-muted-foreground">Titre de section (optionnel)</span>
-                                  </div>
-                                  <div className="flex items-center gap-1.5">
-                                    <SectionTitleIconPicker value={(card as any).sectionTitleIcon || ''} onChange={v => updateInfoCard(card._id, 'sectionTitleIcon' as any, v)} />
-                                    <Input value={(card as any).sectionTitle || ''} onChange={e => updateInfoCard(card._id, 'sectionTitle' as any, e.target.value)}
-                                      autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Ex. : Questions fréquentes" className="text-sm h-8 flex-1" />
-                                  </div>
-                                  <Input value={(card as any).sectionSubtitle || ''} onChange={e => updateInfoCard(card._id, 'sectionSubtitle' as any, e.target.value)}
-                                    autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
-                                  <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                                    <select value={(card as any).sectionTitleFont || ''}
-                                      onChange={e => updateInfoCard(card._id, 'sectionTitleFont' as any, e.target.value)}
-                                      className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
-                                      <option value="">Police</option>
-                                      <option value="serif">Serif</option>
-                                      <option value="monospace">Mono</option>
-                                      <option value="cursive">Déco</option>
-                                    </select>
-                                    {INFO_TITLE_SIZES.map(opt => (<button key={opt.value} type="button" onClick={() => updateInfoCard(card._id, 'sectionTitleSize' as any, opt.value)} className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${((card as any).sectionTitleSize || '') === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{opt.label}</button>))}
-                                    {/* B/I/C tristate: undefined=auto(global), true=on, false=off */}
-                                    <button type="button" title={(card as any).sectionTitleBold === undefined ? 'Auto (global)' : ''} onClick={() => { const v=(card as any).sectionTitleBold; updateInfoCard(card._id,'sectionTitleBold' as any, v===undefined?true:v===true?false:undefined as any); }}
-                                      className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${(card as any).sectionTitleBold===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleBold===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>B</button>
-                                    <button type="button" title={(card as any).sectionTitleItalic === undefined ? 'Auto (global)' : ''} onClick={() => { const v=(card as any).sectionTitleItalic; updateInfoCard(card._id,'sectionTitleItalic' as any, v===undefined?true:v===true?false:undefined as any); }}
-                                      className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${(card as any).sectionTitleItalic===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleItalic===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>I</button>
-                                    <button type="button" title={(card as any).sectionTitleCaps === undefined ? 'Auto (global)' : ''} onClick={() => { const v=(card as any).sectionTitleCaps; updateInfoCard(card._id,'sectionTitleCaps' as any, v===undefined?true:v===true?false:undefined as any); }}
-                                      className={`h-6 px-1.5 rounded border text-[10px] tracking-widest transition-colors focus:outline-none ${(card as any).sectionTitleCaps===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleCaps===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>C</button>
-                                    <label className="flex items-center gap-1 cursor-pointer" title="Couleur du titre (vide = hérite du global)">
-                                      <span className="text-[10px] text-muted-foreground shrink-0">A</span>
-                                      <div className="relative w-5 h-5 rounded border border-border overflow-hidden">
-                                        <div className="absolute inset-0" style={{ backgroundColor: (card as any).sectionTitleColor || '' }} />
-                                        <input type="color" value={(card as any).sectionTitleColor || '#000000'}
-                                          onChange={e => updateInfoCard(card._id, 'sectionTitleColor' as any, e.target.value)}
-                                          className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
-                                      </div>
-                                      {(card as any).sectionTitleColor && (
-                                        <button type="button" onClick={() => updateInfoCard(card._id, 'sectionTitleColor' as any, '')}
-                                          className="text-[9px] text-muted-foreground/60 hover:text-destructive transition-colors focus:outline-none leading-tight">×</button>
-                                      )}
-                                    </label>
-                                  </div>
-                                </div>
                                 {/* ── Question & answer ── */}
                                 <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
                                   autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Question" className="text-sm h-8" />
@@ -8380,33 +8372,12 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                               ) : (
                               <div className="flex gap-2 items-start bg-card border border-border rounded-xl p-3">
                                 <div className="flex-1 min-w-0 space-y-1.5">
+                                  {(card.size as string) !== 'divider' && (
+                                    <SectionTitleFields card={card} sizeOptions={INFO_TITLE_SIZES}
+                                      update={(field, value) => updateBlogInfoCard(card._id, field, value)} />
+                                  )}
                                   {card.size === 'faq' ? (
                                     <div className="space-y-2">
-                                      <div className="rounded-lg bg-muted/40 border border-dashed border-border/60 p-2 space-y-1.5">
-                                        <div className="flex items-center gap-1.5">
-                                          <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
-                                          <span className="text-[10px] text-muted-foreground">Titre de section (optionnel)</span>
-                                        </div>
-                                        <div className="flex items-center gap-1.5">
-                                          <SectionTitleIconPicker value={(card as any).sectionTitleIcon || ''} onChange={v => updateBlogInfoCard(card._id, 'sectionTitleIcon', v)} />
-                                          <Input value={(card as any).sectionTitle || ''} onChange={e => updateBlogInfoCard(card._id, 'sectionTitle', e.target.value)}
-                                            autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Ex. : Questions fréquentes" className="text-sm h-8 flex-1" />
-                                        </div>
-                                        <Input value={(card as any).sectionSubtitle || ''} onChange={e => updateBlogInfoCard(card._id, 'sectionSubtitle', e.target.value)}
-                                          autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
-                                        <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                                          <select value={(card as any).sectionTitleFont || ''} onChange={e => updateBlogInfoCard(card._id, 'sectionTitleFont', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Police</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Déco</option></select>
-                                          {INFO_TITLE_SIZES.map(opt => (<button key={opt.value} type="button" onClick={() => updateBlogInfoCard(card._id, 'sectionTitleSize', opt.value)} className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${((card as any).sectionTitleSize || '') === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{opt.label}</button>))}
-                                          <button type="button" onClick={() => { const v=(card as any).sectionTitleBold; updateBlogInfoCard(card._id,'sectionTitleBold', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${(card as any).sectionTitleBold===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleBold===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>B</button>
-                                          <button type="button" onClick={() => { const v=(card as any).sectionTitleItalic; updateBlogInfoCard(card._id,'sectionTitleItalic', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${(card as any).sectionTitleItalic===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleItalic===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>I</button>
-                                          <button type="button" onClick={() => { const v=(card as any).sectionTitleCaps; updateBlogInfoCard(card._id,'sectionTitleCaps', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] tracking-widest transition-colors focus:outline-none ${(card as any).sectionTitleCaps===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleCaps===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>C</button>
-                                          <label className="flex items-center gap-1 cursor-pointer" title="Couleur du titre">
-                                            <span className="text-[10px] text-muted-foreground shrink-0">A</span>
-                                            <div className="relative w-5 h-5 rounded border border-border overflow-hidden"><div className="absolute inset-0" style={{ backgroundColor: (card as any).sectionTitleColor || '' }} /><input type="color" value={(card as any).sectionTitleColor || '#000000'} onChange={e => updateBlogInfoCard(card._id, 'sectionTitleColor', e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></div>
-                                            {(card as any).sectionTitleColor && (<button type="button" onClick={() => updateBlogInfoCard(card._id, 'sectionTitleColor', '')} className="text-[9px] text-muted-foreground/60 hover:text-destructive transition-colors focus:outline-none leading-tight">×</button>)}
-                                          </label>
-                                        </div>
-                                      </div>
                                       <Input value={card.title} onChange={e => updateBlogInfoCard(card._id, 'title', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Question" className="text-sm h-8" />
                                       <textarea value={card.text} onChange={e => updateBlogInfoCard(card._id, 'text', e.target.value)} autoCapitalize="sentences" spellCheck autoCorrect="on" placeholder="Réponse" rows={3} className="w-full text-sm rounded-md border border-input bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
                                       <div className="flex items-center gap-3 flex-wrap pt-0.5">
@@ -8934,33 +8905,12 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                               ) : (
                               <div className="flex gap-2 items-start bg-card border border-border rounded-xl p-3">
                                 <div className="flex-1 min-w-0 space-y-1.5">
+                                  {(card.size as string) !== 'divider' && (
+                                    <SectionTitleFields card={card} sizeOptions={INFO_TITLE_SIZES}
+                                      update={(field, value) => updateGuideInfoCard(card._id, field, value)} />
+                                  )}
                                   {card.size === 'faq' ? (
                                     <div className="space-y-2">
-                                      <div className="rounded-lg bg-muted/40 border border-dashed border-border/60 p-2 space-y-1.5">
-                                        <div className="flex items-center gap-1.5">
-                                          <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
-                                          <span className="text-[10px] text-muted-foreground">Titre de section (optionnel)</span>
-                                        </div>
-                                        <div className="flex items-center gap-1.5">
-                                          <SectionTitleIconPicker value={(card as any).sectionTitleIcon || ''} onChange={v => updateGuideInfoCard(card._id, 'sectionTitleIcon', v)} />
-                                          <Input value={(card as any).sectionTitle || ''} onChange={e => updateGuideInfoCard(card._id, 'sectionTitle', e.target.value)}
-                                            autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Ex. : Questions fréquentes" className="text-sm h-8 flex-1" />
-                                        </div>
-                                        <Input value={(card as any).sectionSubtitle || ''} onChange={e => updateGuideInfoCard(card._id, 'sectionSubtitle', e.target.value)}
-                                          autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
-                                        <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                                          <select value={(card as any).sectionTitleFont || ''} onChange={e => updateGuideInfoCard(card._id, 'sectionTitleFont', e.target.value)} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Police</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Déco</option></select>
-                                          {INFO_TITLE_SIZES.map(opt => (<button key={opt.value} type="button" onClick={() => updateGuideInfoCard(card._id, 'sectionTitleSize', opt.value)} className={`${opt.value === '' ? 'px-1.5' : 'w-6'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${((card as any).sectionTitleSize || '') === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>{opt.label}</button>))}
-                                          <button type="button" onClick={() => { const v=(card as any).sectionTitleBold; updateGuideInfoCard(card._id,'sectionTitleBold', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] font-bold transition-colors focus:outline-none ${(card as any).sectionTitleBold===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleBold===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>B</button>
-                                          <button type="button" onClick={() => { const v=(card as any).sectionTitleItalic; updateGuideInfoCard(card._id,'sectionTitleItalic', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] italic transition-colors focus:outline-none ${(card as any).sectionTitleItalic===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleItalic===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>I</button>
-                                          <button type="button" onClick={() => { const v=(card as any).sectionTitleCaps; updateGuideInfoCard(card._id,'sectionTitleCaps', v===undefined?true:v===true?false:undefined); }} className={`h-6 px-1.5 rounded border text-[10px] tracking-widest transition-colors focus:outline-none ${(card as any).sectionTitleCaps===true?'bg-foreground text-background border-foreground':(card as any).sectionTitleCaps===false?'border-border text-muted-foreground/50':'border-dashed border-border/60 text-muted-foreground/60 hover:bg-muted'}`}>C</button>
-                                          <label className="flex items-center gap-1 cursor-pointer" title="Couleur du titre">
-                                            <span className="text-[10px] text-muted-foreground shrink-0">A</span>
-                                            <div className="relative w-5 h-5 rounded border border-border overflow-hidden"><div className="absolute inset-0" style={{ backgroundColor: (card as any).sectionTitleColor || '' }} /><input type="color" value={(card as any).sectionTitleColor || '#000000'} onChange={e => updateGuideInfoCard(card._id, 'sectionTitleColor', e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></div>
-                                            {(card as any).sectionTitleColor && (<button type="button" onClick={() => updateGuideInfoCard(card._id, 'sectionTitleColor', '')} className="text-[9px] text-muted-foreground/60 hover:text-destructive transition-colors focus:outline-none leading-tight">×</button>)}
-                                          </label>
-                                        </div>
-                                      </div>
                                       <Input value={card.title} onChange={e => updateGuideInfoCard(card._id, 'title', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Question" className="text-sm h-8" />
                                       <textarea value={card.text} onChange={e => updateGuideInfoCard(card._id, 'text', e.target.value)} autoCapitalize="sentences" spellCheck autoCorrect="on" placeholder="Réponse" rows={3} className="w-full text-sm rounded-md border border-input bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
                                       <div className="flex items-center gap-3 flex-wrap pt-0.5">

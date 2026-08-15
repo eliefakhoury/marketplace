@@ -110,7 +110,7 @@ function parseInfoBlocksForView(content: string | null): InfoBlock[] | null {
   return null;
 }
 
-function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls, h2Align, h3Align, altSectionColor, cardRadius, sectionSpacing }: {
+function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls, h2Align, h3Align, altSectionColor, cardRadius, sectionSpacing, sectionH2Style }: {
   content: string | null;
   icoH2BoxStyle?: React.CSSProperties;
   icoH3BoxStyle?: React.CSSProperties;
@@ -123,6 +123,10 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
   altSectionColor?: string | null;
   cardRadius?: number;
   sectionSpacing?: number;
+  // Resolved global-H2 tokens supplied by callers that have `disp` H2 vars.
+  // Section headers fall back to these when a card has no per-card override.
+  // Precedence: per-card sectionTitle* > sectionH2Style > local defaults.
+  sectionH2Style?: { font?: string; size?: string; bold?: boolean; italic?: boolean; caps?: boolean; color?: string };
 }) {
   const _cardRad = cardRadius ?? 16;
   const _cardRadStyle: React.CSSProperties = { borderRadius: `${_cardRad}px` };
@@ -149,36 +153,83 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
     const hasDesc = !!(parsed.description);
     const hasCards = !!(parsed.infoCards && parsed.infoCards.length > 0);
 
-    // Build card groups for info cards rendering
-    const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'team-grid'; cards: any[] } | { kind: 'faq-group'; cards: any[] } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
+    // Build card groups for info cards rendering.
+    // Generalized section rule (all card kinds): a card with a non-empty
+    // sectionTitle emits a 'section-header' group (one H2) before it; a card
+    // with a blank sectionTitle joins the current section (no new H2). A filled
+    // sectionTitle mid-run also starts a fresh grid/accordion run.
+    const cardGroups: Array<{ kind: 'sm-grid'; cards: any[] } | { kind: 'team-grid'; cards: any[] } | { kind: 'faq-group'; cards: any[] } | { kind: 'section-header'; card: any } | { kind: 'single'; card: any } | { kind: 'divider' }> = [];
     if (hasCards) {
       let ci = 0; const allCards: any[] = parsed.infoCards;
+      const _emitHeader = (c: any) => { if (c.sectionTitle?.trim()) cardGroups.push({ kind: 'section-header', card: c }); };
       while (ci < allCards.length) {
         if (allCards[ci].size === 'divider') {
           cardGroups.push({ kind: 'divider' }); ci++;
         } else if (allCards[ci].size === 'sm') {
-          const grp: any[] = [];
-          while (ci < allCards.length && allCards[ci].size === 'sm') { grp.push(allCards[ci]); ci++; }
+          _emitHeader(allCards[ci]);
+          const grp: any[] = [allCards[ci]]; ci++;
+          while (ci < allCards.length && allCards[ci].size === 'sm' && !allCards[ci].sectionTitle?.trim()) { grp.push(allCards[ci]); ci++; }
           cardGroups.push({ kind: 'sm-grid', cards: grp });
         } else if (allCards[ci].size === 'team-member') {
-          const grp: any[] = [];
-          while (ci < allCards.length && allCards[ci].size === 'team-member') { grp.push(allCards[ci]); ci++; }
+          _emitHeader(allCards[ci]);
+          const grp: any[] = [allCards[ci]]; ci++;
+          while (ci < allCards.length && allCards[ci].size === 'team-member' && !allCards[ci].sectionTitle?.trim()) { grp.push(allCards[ci]); ci++; }
           cardGroups.push({ kind: 'team-grid', cards: grp });
         } else if (allCards[ci].size === 'faq') {
-          const grp: any[] = [];
-          while (ci < allCards.length && allCards[ci].size === 'faq') { grp.push(allCards[ci]); ci++; }
+          _emitHeader(allCards[ci]);
+          const grp: any[] = [allCards[ci]]; ci++;
+          while (ci < allCards.length && allCards[ci].size === 'faq' && !allCards[ci].sectionTitle?.trim()) { grp.push(allCards[ci]); ci++; }
           cardGroups.push({ kind: 'faq-group', cards: grp });
-        } else { cardGroups.push({ kind: 'single', card: allCards[ci] }); ci++; }
+        } else { _emitHeader(allCards[ci]); cardGroups.push({ kind: 'single', card: allCards[ci] }); ci++; }
       }
     }
 
-    // Split card groups into sections at dividers for alternating backgrounds
+    // Split card groups into sections for alternating backgrounds.
+    //  • A divider ends the current section and starts a fresh one (split marker).
+    //  • A section-header (emitted for a card with a non-empty sectionTitle) also
+    //    ends the current section and starts a NEW visual band; the header node is
+    //    placed first in that new section so its H2 renders inside the new band.
+    //    This gives Blog/Guide info cards real section boundaries with their own
+    //    alternating background, matching the main DealerPage home-info-card path.
+    //  • A headerless first run stays in section 0 (no band, normal page flow).
     const _sections: any[][] = [[]];
     for (const _g of cardGroups) {
-      if (_g.kind === 'divider') _sections.push([]);
-      else _sections[_sections.length - 1].push(_g);
+      if (_g.kind === 'divider') {
+        _sections.push([]);
+      } else if (_g.kind === 'section-header') {
+        if (_sections[_sections.length - 1].length > 0) _sections.push([]);
+        _sections[_sections.length - 1].push(_g);
+      } else {
+        _sections[_sections.length - 1].push(_g);
+      }
     }
     const _renderGrp = (grp: any, gi: number): React.ReactNode => {
+          if (grp.kind === 'section-header') {
+            const c = grp.card;
+            // sectionTitle-level H2 — separate from the cards' own inner titles.
+            // Precedence: per-card sectionTitle* > passed global-H2 (sectionH2Style) > local defaults.
+            const _gh = sectionH2Style ?? {};
+            const _shBold   = c.sectionTitleBold   !== undefined ? c.sectionTitleBold   : (_gh.bold   !== undefined ? _gh.bold   : true);
+            const _shItalic = c.sectionTitleItalic !== undefined ? c.sectionTitleItalic : (_gh.italic !== undefined ? _gh.italic : false);
+            const _shCaps   = c.sectionTitleCaps   !== undefined ? c.sectionTitleCaps   : (_gh.caps   !== undefined ? _gh.caps   : false);
+            const _shSize   = c.sectionTitleSize  || _gh.size  || '';
+            const _shFont   = c.sectionTitleFont  || _gh.font  || '';
+            const _shColor  = c.sectionTitleColor || _gh.color || '';
+            const _shSt: React.CSSProperties = {
+              fontFamily: _shFont || undefined,
+              fontSize: _shSize ? (_sM[_shSize] ?? undefined) : undefined,
+              fontWeight: _shBold ? 700 : 400,
+              fontStyle: _shItalic ? 'italic' : undefined,
+              textTransform: _shCaps ? 'uppercase' : undefined,
+              color: _shColor || undefined,
+            };
+            return (
+              <div key={gi} className={_h2Cls}>
+                <h2 className={`text-xl tracking-tight flex items-center gap-2 ${_h2JustCls}`} style={_shSt}>{c.sectionTitleIcon ? <span className={`shrink-0 ${_H2C}`} style={_H2S}>{renderWhyIcon(c.sectionTitleIcon as string, _H2I)}</span> : null}{c.sectionTitle}</h2>
+                {c.sectionSubtitle && <p className="mt-1.5 text-sm text-foreground/60">{c.sectionSubtitle}</p>}
+              </div>
+            );
+          }
           if (grp.kind === 'sm-grid') {
             type SmGroup = { h2: string | null; cards: any[] };
             const smGroups: SmGroup[] = [];
@@ -490,7 +541,8 @@ const WHY_ICON_MAP: Record<string, React.ElementType> = {
   ShieldCheck, CreditCard, Headphones, Star, Clock, Truck, Wrench,
   Award, ThumbsUp, MapPin, Phone, Zap, Users, Heart, CheckCircle,
 };
-function renderWhyIcon(icon: string, className: string) {
+function renderWhyIcon(icon: string | undefined | null, className: string) {
+  if (!icon) return null;
   if (icon.startsWith('/') || icon.startsWith('http')) {
     return <img src={icon} alt="" className={`object-contain ${className}`} />;
   }
@@ -1780,6 +1832,17 @@ export default function DealerPage() {
   const h2BoldCls = _gh2Bold === false ? 'font-normal' : 'font-bold';
   const h2CapsCls = _gh2Caps === false ? ''            : 'uppercase';
   const h3JustifyCls = _h3a === 'center' ? 'justify-center' : _h3a === 'right' ? 'justify-end' : 'justify-start';
+  // Resolved global-H2 tokens passed to InfoPageBlocks so its section headers
+  // inherit the typography panel. Precedence in InfoPageBlocks:
+  //   per-card sectionTitle* > this sectionH2Style > local defaults.
+  const _dispSectionH2 = {
+    font: _gh2Font || '',
+    size: _gh2Size || '',
+    bold: _gh2Bold !== false,   // global default is bold
+    italic: !!_gh2Italic,
+    caps: !!_gh2Caps,
+    color: _gh2Color || '',
+  };
 
   // ── Global icon style (from displayOptions) ──
   const _icoBgRaw: string = String((disp as any).iconBgColor ?? '');
@@ -3930,7 +3993,7 @@ export default function DealerPage() {
                 >{p.title}</h2>
               );
             })()}
-            <InfoPageBlocks content={p.content ?? null} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} cardRadius={_cardRad} sectionSpacing={(disp as any).sectionSpacing ?? 40} />
+            <InfoPageBlocks content={p.content ?? null} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} cardRadius={_cardRad} sectionSpacing={(disp as any).sectionSpacing ?? 40} sectionH2Style={_dispSectionH2} />
           </div>
         ))}
       </div>
@@ -4001,49 +4064,51 @@ export default function DealerPage() {
         const _homeInfoCards: any[] = (Array.isArray((disp as any).homeInfoCards) ? (disp as any).homeInfoCards : []).map((c: any) => ({ ...c, titleSize: c.titleSize || _aprDef.titleSize || '', textSize: c.textSize || _aprDef.textSize || '' }));
 
         // ── Build rendering groups ───────────────────────────────────────────────
-        // Rules:
-        //  • Each non-FAQ, non-divider card → its own 'single' entry (H2 = new band).
-        //  • FAQ cards are grouped by sectionTitle:
-        //      – A FAQ with a non-empty sectionTitle starts a NEW colour band.
-        //      – A FAQ with a blank sectionTitle continues the current band.
-        //    This lets dealers have one H2 heading over many Q&As, or split Q&As
-        //    into multiple distinct sections each with their own H2 + background.
-        //  • Divider cards → 'divider' entry (thin rule, no colour band).
-        type _FaqStyle = { font: string; size: string; bold?: boolean; italic?: boolean; caps?: boolean; color?: string };
+        // Generalized section rule (applies to ALL card kinds):
+        //  • A card with a non-empty sectionTitle STARTS a new section: a new
+        //    colour band with one H2 header (its sectionTitleIcon/style apply).
+        //  • A card with a blank sectionTitle JOINS the current section: it is
+        //    rendered inside the same band, under the same H2, with no new heading.
+        //  • Consecutive card-sm inside a section still merge into the 3-per-row
+        //    grid, and consecutive faq cards still merge into one accordion — both
+        //    handled downstream by InfoPageBlocks.
+        //  • The first card being blank = a section with no header (band, no H2).
+        //  • Divider cards → 'divider' entry (thin rule, no colour band); they end
+        //    the current section so the next card starts fresh.
+        //  • Colour-band cycling advances once per section, never per card.
+        type _SecStyle = { font: string; size: string; bold?: boolean; italic?: boolean; caps?: boolean; color?: string };
         type _IG =
-          | { kind: 'single'; card: any }
-          | { kind: 'faqs'; sectionTitle: string; sectionSubtitle: string; sectionTitleIcon: string; sectionTitleStyle: _FaqStyle; cards: any[] }
+          | { kind: 'section'; sectionTitle: string; sectionSubtitle: string; sectionTitleIcon: string; sectionTitleStyle: _SecStyle; cards: any[] }
           | { kind: 'divider' };
         const _cardGroups: _IG[] = [];
-        let _faqSec: { sectionTitle: string; sectionSubtitle: string; sectionTitleIcon: string; sectionTitleStyle: _FaqStyle; cards: any[] } | null = null;
-        const _flushFaq = () => {
-          if (_faqSec && _faqSec.cards.length > 0) {
-            _cardGroups.push({ kind: 'faqs', ..._faqSec });
-            _faqSec = null;
+        let _sec: { sectionTitle: string; sectionSubtitle: string; sectionTitleIcon: string; sectionTitleStyle: _SecStyle; cards: any[] } | null = null;
+        const _flushSec = () => {
+          if (_sec && _sec.cards.length > 0) {
+            _cardGroups.push({ kind: 'section', ..._sec });
+            _sec = null;
           }
         };
         for (const c of _homeInfoCards) {
-          if (c.size === 'faq') {
-            const _hasNewTitle = !!(c.sectionTitle?.trim());
-            if (_faqSec === null || _hasNewTitle) {
-              _flushFaq();
-              _faqSec = {
-                sectionTitle: c.sectionTitle || '',
-                sectionSubtitle: c.sectionSubtitle || '',
-                sectionTitleIcon: c.sectionTitleIcon || '',
-                sectionTitleStyle: { font: c.sectionTitleFont || '', size: c.sectionTitleSize || '', bold: c.sectionTitleBold, italic: c.sectionTitleItalic, caps: c.sectionTitleCaps, color: c.sectionTitleColor || '' },
-                cards: [c],
-              };
-            } else {
-              _faqSec.cards.push(c);
-            }
+          if (c.size === 'divider') {
+            _flushSec();
+            _cardGroups.push({ kind: 'divider' });
+            continue;
+          }
+          const _hasNewTitle = !!(c.sectionTitle?.trim());
+          if (_sec === null || _hasNewTitle) {
+            _flushSec();
+            _sec = {
+              sectionTitle: c.sectionTitle || '',
+              sectionSubtitle: c.sectionSubtitle || '',
+              sectionTitleIcon: c.sectionTitleIcon || '',
+              sectionTitleStyle: { font: c.sectionTitleFont || '', size: c.sectionTitleSize || '', bold: c.sectionTitleBold, italic: c.sectionTitleItalic, caps: c.sectionTitleCaps, color: c.sectionTitleColor || '' },
+              cards: [c],
+            };
           } else {
-            _flushFaq();
-            if (c.size === 'divider') _cardGroups.push({ kind: 'divider' });
-            else                      _cardGroups.push({ kind: 'single', card: c });
+            _sec.cards.push(c);
           }
         }
-        _flushFaq();
+        _flushSec();
 
         // ── Global-alternating section backgrounds ───────────────────────────────
         // One colour counter flows across the whole page:
@@ -4076,76 +4141,102 @@ export default function DealerPage() {
                 return <div key={`div-${i}`} className="w-full border-t border-border/60" />;
               }
               const _bg = _sectionBg(colorIdx);
-              if (grp.kind === 'faqs') {
-                const { sectionTitle, sectionSubtitle, sectionTitleIcon, sectionTitleStyle } = grp;
-                const _szMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
-                // Global H2 defaults — per-card overrides apply only when explicitly set (non-undefined)
-                const _gH2bold   = (disp as any).h2Bold !== false;          // h2Bold defaults true
-                const _gH2italic = !!(disp as any).h2Italic;
-                const _gH2caps   = !!(disp as any).h2Caps;
-                const _gH2size   = ((disp as any).h2Size || (disp as any).globalTitleSize || '') as string;
-                const _gH2color  = ((disp as any).h2Color || (disp as any).globalTitleColor || '') as string;
-                const _gH2font   = ((disp as any).globalFontFamily || '') as string;
-                const _effBold   = sectionTitleStyle.bold   !== undefined ? sectionTitleStyle.bold   : _gH2bold;
-                const _effItalic = sectionTitleStyle.italic !== undefined ? sectionTitleStyle.italic : _gH2italic;
-                const _effCaps   = sectionTitleStyle.caps   !== undefined ? sectionTitleStyle.caps   : _gH2caps;
-                const _effSize   = sectionTitleStyle.size || _gH2size;
-                const _effFont   = sectionTitleStyle.font || _gH2font;
-                const _effColor  = sectionTitleStyle.color || _gH2color;
-                const _hStyle: React.CSSProperties = {
-                  fontFamily: _effFont || undefined,
-                  fontSize: _effSize ? (_szMap[_effSize] ?? undefined) : undefined,
-                  fontWeight: _effBold ? 700 : 400,
-                  fontStyle: _effItalic ? 'italic' : undefined,
-                  textTransform: _effCaps ? 'uppercase' : undefined,
-                  color: _effColor || undefined,
-                };
-                return (
-                  <div key={`faqs-${i}`} className={`w-full border-t border-border/40 py-10 ${_bg.cls}`} style={_bg.style}>
-                    <div className="max-w-[860px] mx-auto px-4 sm:px-6">
-                      {sectionTitle && (
-                        <div className="mb-7 text-center">
-                          <h2 className="text-xl tracking-tight flex items-center justify-center gap-2" style={_hStyle}>{sectionTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(sectionTitleIcon as string, icoH2IcnCls)}</span> : null}{sectionTitle}</h2>
-                          {sectionSubtitle && <p className="mt-2 text-base text-foreground/60">{sectionSubtitle}</p>}
-                        </div>
-                      )}
-                      <div className="space-y-3">
-                        {grp.cards.map((c: any, fi: number) => (
-                          <details key={fi} className="group border border-gray-300 overflow-hidden" style={{ borderRadius: _cardRad + 'px' }}>
-                            <summary className="flex items-center justify-between gap-3 cursor-pointer list-none py-4 px-5 font-semibold select-none"
-                              style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
-                              <span style={{ fontFamily: c.titleFont || undefined, fontSize: c.titleSize ? (_szMap[c.titleSize] ?? undefined) : undefined }}>
-                                {c.title || 'Question fréquente ?'}
-                              </span>
-                              <ChevronDown className="w-5 h-5 flex-shrink-0 transition-transform duration-200 group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
-                            </summary>
-                            {c.text && (
-                              <div className="px-5 pt-3 pb-4 text-sm leading-relaxed bg-white border-t border-gray-300 text-foreground/80"
-                                style={{ fontFamily: c.textFont || undefined }}>
-                                {c.text}
-                              </div>
-                            )}
-                          </details>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                );
+              // grp.kind === 'section'
+              const { sectionTitle, sectionSubtitle, sectionTitleIcon, sectionTitleStyle } = grp;
+              const _szMap: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
+              // Global H2 defaults — per-card overrides apply only when explicitly set (non-undefined)
+              const _gH2bold   = (disp as any).h2Bold !== false;          // h2Bold defaults true
+              const _gH2italic = !!(disp as any).h2Italic;
+              const _gH2caps   = !!(disp as any).h2Caps;
+              const _gH2size   = ((disp as any).h2Size || (disp as any).globalTitleSize || '') as string;
+              const _gH2color  = ((disp as any).h2Color || (disp as any).globalTitleColor || '') as string;
+              const _gH2font   = ((disp as any).globalFontFamily || '') as string;
+              const _effBold   = sectionTitleStyle.bold   !== undefined ? sectionTitleStyle.bold   : _gH2bold;
+              const _effItalic = sectionTitleStyle.italic !== undefined ? sectionTitleStyle.italic : _gH2italic;
+              const _effCaps   = sectionTitleStyle.caps   !== undefined ? sectionTitleStyle.caps   : _gH2caps;
+              const _effSize   = sectionTitleStyle.size || _gH2size;
+              const _effFont   = sectionTitleStyle.font || _gH2font;
+              const _effColor  = sectionTitleStyle.color || _gH2color;
+              const _hStyle: React.CSSProperties = {
+                fontFamily: _effFont || undefined,
+                fontSize: _effSize ? (_szMap[_effSize] ?? undefined) : undefined,
+                fontWeight: _effBold ? 700 : 400,
+                fontStyle: _effItalic ? 'italic' : undefined,
+                textTransform: _effCaps ? 'uppercase' : undefined,
+                color: _effColor || undefined,
+              };
+              // Section H2 header (rendered once above the section's cards).
+              // This is the sectionTitle-level header — NOT the cards' own inner
+              // titles, which still render via InfoPageBlocks / the FAQ accordion.
+              const _secHeader = sectionTitle ? (
+                <div className="mb-7 text-center">
+                  <h2 className="text-xl tracking-tight flex items-center justify-center gap-2" style={_hStyle}>{sectionTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(sectionTitleIcon as string, icoH2IcnCls)}</span> : null}{sectionTitle}</h2>
+                  {sectionSubtitle && <p className="mt-2 text-base text-foreground/60">{sectionSubtitle}</p>}
+                </div>
+              ) : null;
+              // Split the section's cards into runs so consecutive FAQ cards
+              // become one accordion (narrow container) while every other run
+              // renders through InfoPageBlocks (wide container, keeps sm-grid
+              // merging, banners, etc.). All runs live in the SAME colour band.
+              type _Run = { type: 'faq'; cards: any[] } | { type: 'other'; cards: any[] };
+              const _runs: _Run[] = [];
+              for (const _c of grp.cards) {
+                const _t: 'faq' | 'other' = _c.size === 'faq' ? 'faq' : 'other';
+                const _last = _runs[_runs.length - 1];
+                if (_last && _last.type === _t) _last.cards.push(_c);
+                else _runs.push({ type: _t, cards: [_c] } as _Run);
               }
-              // Single non-FAQ card — each H2 title = its own background band
               return (
-                <div key={`card-${i}`} className={`w-full border-t border-border/40 py-10 ${_bg.cls}`} style={_bg.style}>
-                  <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
-                    <InfoPageBlocks
-                      content={JSON.stringify({ __infoPage: true, infoCards: [grp.card] })}
-                      icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle}
-                      icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls}
-                      icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls}
-                      h2Align={_h2a} h3Align={_h3a}
-                      altSectionColor={brandPrimary} cardRadius={_cardRad}
-                      sectionSpacing={(disp as any).sectionSpacing ?? 40}
-                    />
-                  </div>
+                <div key={`section-${i}`} className={`w-full border-t border-border/40 py-10 ${_bg.cls}`} style={_bg.style}>
+                  {_secHeader && (
+                    <div className="max-w-[1320px] mx-auto px-4 sm:px-6">{_secHeader}</div>
+                  )}
+                  {_runs.map((run, ri) => {
+                    if (run.type === 'faq') {
+                      return (
+                        <div key={`run-${ri}`} className="max-w-[860px] mx-auto px-4 sm:px-6">
+                          <div className={`space-y-3${ri > 0 ? ' mt-8' : ''}`}>
+                            {run.cards.map((c: any, fi: number) => (
+                              <details key={fi} className="group border border-gray-300 overflow-hidden" style={{ borderRadius: _cardRad + 'px' }}>
+                                <summary className="flex items-center justify-between gap-3 cursor-pointer list-none py-4 px-5 font-semibold select-none"
+                                  style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
+                                  <span style={{ fontFamily: c.titleFont || undefined, fontSize: c.titleSize ? (_szMap[c.titleSize] ?? undefined) : undefined }}>
+                                    {c.title || 'Question fréquente ?'}
+                                  </span>
+                                  <ChevronDown className="w-5 h-5 flex-shrink-0 transition-transform duration-200 group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
+                                </summary>
+                                {c.text && (
+                                  <div className="px-5 pt-3 pb-4 text-sm leading-relaxed bg-white border-t border-gray-300 text-foreground/80"
+                                    style={{ fontFamily: c.textFont || undefined }}>
+                                    {c.text}
+                                  </div>
+                                )}
+                              </details>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    }
+                    // Strip sectionTitle so InfoPageBlocks does not re-emit the
+                    // section H2 (already rendered above via _secHeader). The
+                    // section-header precedence lives at this level, which has
+                    // access to the global disp H2 vars.
+                    const _runCards = run.cards.map((c: any) => ({ ...c, sectionTitle: '' }));
+                    return (
+                      <div key={`run-${ri}`} className={`max-w-[1320px] mx-auto px-4 sm:px-6${ri > 0 ? ' mt-8' : ''}`}>
+                        <InfoPageBlocks
+                          content={JSON.stringify({ __infoPage: true, infoCards: _runCards })}
+                          icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle}
+                          icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls}
+                          icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls}
+                          h2Align={_h2a} h3Align={_h3a}
+                          altSectionColor={brandPrimary} cardRadius={_cardRad}
+                          sectionSpacing={(disp as any).sectionSpacing ?? 40}
+                          sectionH2Style={_dispSectionH2}
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               );
             })}
