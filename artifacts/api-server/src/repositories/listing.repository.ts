@@ -7,7 +7,7 @@
  * Business logic (expiry calculation, ownership checks, storage cleanup) lives
  * in `services/listing.service.ts`.
  */
-import { eq, and, desc, asc, sql, like, gte, lte, count, isNotNull, notInArray } from "drizzle-orm";
+import { eq, and, desc, asc, sql, like, gte, lte, count, isNotNull, isNull, notInArray } from "drizzle-orm";
 import {
   db,
   listingsTable,
@@ -348,9 +348,13 @@ export async function findMyListings(
     status !== "all"
       ? eq(listingsTable.status, status as "pending" | "live" | "rejected")
       : undefined;
-  const where = statusFilter
-    ? and(eq(listingsTable.userId, userId), statusFilter)
-    : eq(listingsTable.userId, userId);
+  // Personal space only: dealership inventory is managed in the pro dashboard,
+  // so "Mes annonces" must exclude listings attached to a dealer.
+  const where = and(
+    eq(listingsTable.userId, userId),
+    isNull(listingsTable.dealerId),
+    statusFilter,
+  );
 
   const [rows, [{ total }]] = await Promise.all([
     db
