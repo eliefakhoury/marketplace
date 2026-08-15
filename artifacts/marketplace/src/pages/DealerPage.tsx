@@ -110,6 +110,42 @@ function parseInfoBlocksForView(content: string | null): InfoBlock[] | null {
   return null;
 }
 
+// Counts the number of alternating colour BANDS an InfoPageBlocks render will
+// produce for the given __infoPage content — i.e. the length of `_sections`
+// slice(1) after empty sections are removed. Mirrors the exact grouping and
+// section-splitting rules used inside InfoPageBlocks so the page-level band
+// counter can flow continuously from page content into the bottom sections.
+// Section 0 (a headerless first run) is intentionally NOT counted: it renders
+// in normal page flow with no band background.
+// Returns 0 when there are no banded sections (content sits on page background).
+function countInfoPageBands(content: string | null): number {
+  let parsed: any = null;
+  try { parsed = JSON.parse(content ?? ''); } catch {}
+  if (!parsed || parsed.__infoPage !== true) return 0;
+  const allCards: any[] = Array.isArray(parsed.infoCards) ? parsed.infoCards : [];
+  if (allCards.length === 0) return 0;
+  // Rebuild the same card groups (only the group KINDS matter for band counting).
+  const groups: Array<{ kind: string }> = [];
+  let ci = 0;
+  const emitHeader = (c: any) => { if (c.sectionTitle?.trim()) groups.push({ kind: 'section-header' }); };
+  while (ci < allCards.length) {
+    if (allCards[ci].size === 'divider') { groups.push({ kind: 'divider' }); ci++; }
+    else if (allCards[ci].size === 'sm') { emitHeader(allCards[ci]); ci++; while (ci < allCards.length && allCards[ci].size === 'sm' && !allCards[ci].sectionTitle?.trim()) ci++; groups.push({ kind: 'sm-grid' }); }
+    else if (allCards[ci].size === 'team-member') { emitHeader(allCards[ci]); ci++; while (ci < allCards.length && allCards[ci].size === 'team-member' && !allCards[ci].sectionTitle?.trim()) ci++; groups.push({ kind: 'team-grid' }); }
+    else if (allCards[ci].size === 'faq') { emitHeader(allCards[ci]); ci++; while (ci < allCards.length && allCards[ci].size === 'faq' && !allCards[ci].sectionTitle?.trim()) ci++; groups.push({ kind: 'faq-group' }); }
+    else { emitHeader(allCards[ci]); groups.push({ kind: 'single' }); ci++; }
+  }
+  // Split into sections exactly like InfoPageBlocks._sections.
+  const sections: number[] = [0];
+  for (const g of groups) {
+    if (g.kind === 'divider') sections.push(0);
+    else if (g.kind === 'section-header') { if (sections[sections.length - 1] > 0) sections.push(0); sections[sections.length - 1]++; }
+    else sections[sections.length - 1]++;
+  }
+  // Bands are sections 1+ that are non-empty (section 0 is the un-banded lead-in).
+  return sections.slice(1).filter(len => len > 0).length;
+}
+
 function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls, h2Align, h3Align, altSectionColor, cardRadius, sectionSpacing, sectionH2Style }: {
   content: string | null;
   icoH2BoxStyle?: React.CSSProperties;
@@ -1788,16 +1824,50 @@ export default function DealerPage() {
     return `rgba(${r},${g},${b},${alpha})`;
   })();
 
-  // Alternating bottom-section backgrounds — fixed display order: horaires → avis → contenus
-  // Home page (annonces): the white "Pourquoi nous choisir" band sits just above → idx=0 starts gray
-  // All other pages: content sits on the page-background gray → idx=0 starts white to contrast it
+  // ── Alternating bottom-section backgrounds — visual-order aware ──────────────
+  // Bottom sections always render in DOM order horaires → avis → contenus (only
+  // the visible ones). Their colour band must CONTINUE the alternation of the
+  // page content rendered above them, so the whole page reads as one continuous
+  // striped stack (matching the homepage's _slotsBefore counter).
+  //
+  // The homepage (annonces) uses its own visual-order slot counter (_bsp) and is
+  // not routed through this helper. For every OTHER tab, the only content that
+  // ends on a coloured BAND (rather than the plain page background) is the
+  // InfoPageBlocks output of custom info pages / blog cards / guide cards; the
+  // à-propos and legacy pages end on trailing non-banded content, so they keep
+  // the historical "start bottom sections white" behaviour.
   const _pageBackground: string | undefined = (disp.pageBackground as string | undefined) || undefined;
   const _activeBottom = (tab === 'annonces'
     ? (((disp as any).homeSectionOrder ?? ['whyus', 'infocards']) as string[])
         .filter((k: string) => (['horaires', 'avis', 'contenus'] as string[]).includes(k) && tabBottomSecs.includes(k as 'horaires' | 'avis' | 'contenus'))
     : (['horaires', 'avis', 'contenus'] as const).filter(k => tabBottomSecs.includes(k))
   ) as ('horaires' | 'avis' | 'contenus')[];
-  const _bottomStartsWhite = tab !== 'annonces';
+  // Number of colour bands rendered by the current non-home tab's content that
+  // sit DIRECTLY above the bottom sections (0 = content ends on page background).
+  const _tabContentBands: number = (() => {
+    if (tab === 'annonces') return 0; // homepage uses its own slot counter
+    // Blog/Guide tabs early-return their empty state (no InfoPageBlocks) when
+    // there are no posts — only count bands when the cards actually render.
+    const _effBlog:  any[] = blogPosts.length  > 0 ? blogPosts  : (Array.isArray((disp as any).blogPosts)  ? (disp as any).blogPosts  : []);
+    const _effGuide: any[] = guidePosts.length > 0 ? guidePosts : (Array.isArray((disp as any).guidePosts) ? (disp as any).guidePosts : []);
+    if (tab === 'blog')  return _effBlog.length  === 0 ? 0 : countInfoPageBands(JSON.stringify({ __infoPage: true, infoCards: Array.isArray((disp as any).blogInfoCards)  ? (disp as any).blogInfoCards  : [] }));
+    if (tab === 'guide') return _effGuide.length === 0 ? 0 : countInfoPageBands(JSON.stringify({ __infoPage: true, infoCards: Array.isArray((disp as any).guideInfoCards) ? (disp as any).guideInfoCards : [] }));
+    // Custom info pages end on their InfoPageBlocks output. Non-info custom pages
+    // and à-propos end on non-banded trailing content → 0 bands.
+    const _cp = (customPages as any[]).find(p => p.slug === tab);
+    if (_cp) { try { if (JSON.parse(_cp.content || '{}').__infoPage === true) return countInfoPageBands(_cp.content); } catch {} }
+    return 0;
+  })();
+  // Parity of the LAST content band (see InfoPageBlocks' end-anchored colouring):
+  //   0 bands → content on page background (treat as "not white")
+  //   1 band  → last band is white
+  //   ≥2 bands→ last band is muted/gray
+  // The first bottom section must be the OPPOSITE colour of whatever sits above.
+  const _lastContentBandIsWhite = _tabContentBands === 1;
+  // idx 0 of the bottom stack starts white unless the last content band is
+  // already white (then it starts gray to alternate). à-propos / legacy / no-band
+  // pages fall through to the historical white start.
+  const _bottomStartsWhite = tab !== 'annonces' && !_lastContentBandIsWhite;
   const _bottomSectionProps = (key: 'horaires' | 'avis' | 'contenus'): { cls: string; style?: React.CSSProperties } => {
     const idx = _activeBottom.indexOf(key);
     const base = 'w-full border-t border-border/40 py-12';
