@@ -2350,6 +2350,7 @@ export default function DealerPage() {
               <CalendarDays className="w-4 h-4 flex-shrink-0" />
               Rendez-vous
             </button>
+            {((disp as any).showCallback ?? true) && (
             <button data-dealer-cta type="button"
               onClick={() => { setCallbackDone(false); setCallbackForm({ name: '', phone: '', email: '', vehicleInterest: '', preferredTime: '', message: '' }); setShowCallbackForm(true); }}
               className={`flex-1 min-w-[130px] flex items-center justify-center gap-2 whitespace-nowrap font-semibold shadow transition-opacity hover:opacity-90 focus:outline-none ${ctaSizeCls((disp as any).buttonSize)}`}
@@ -2357,6 +2358,7 @@ export default function DealerPage() {
               <PhoneCall className="w-4 h-4 flex-shrink-0" />
               Être rappelé
             </button>
+            )}
           </div>
         </div>
       </div>
@@ -4655,6 +4657,7 @@ export default function DealerPage() {
                     <CalendarDays className="w-4 h-4 flex-shrink-0" />
                     Rendez-vous
                   </button>
+                  {((disp as any).showCallback ?? true) && (
                   <button
                     data-dealer-cta
                     type="button"
@@ -4665,6 +4668,7 @@ export default function DealerPage() {
                     <PhoneCall className="w-4 h-4 flex-shrink-0" />
                     Être rappelé
                   </button>
+                  )}
                 </div>
 
               </div>

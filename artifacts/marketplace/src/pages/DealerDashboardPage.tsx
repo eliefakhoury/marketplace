@@ -1212,6 +1212,7 @@ type DisplayOptions = {
   showAddress: boolean;
   showOpeningHours: boolean;
   showLicense: boolean;
+  showCallback: boolean;
 };
 
 const DISPLAY_DEFAULTS: DisplayOptions = {
@@ -1222,6 +1223,7 @@ const DISPLAY_DEFAULTS: DisplayOptions = {
   showAddress: true,
   showOpeningHours: true,
   showLicense: false,
+  showCallback: true,
 };
 
 const DISPLAY_LABELS: { key: keyof DisplayOptions; label: string; desc: string }[] = [
@@ -1232,6 +1234,7 @@ const DISPLAY_LABELS: { key: keyof DisplayOptions; label: string; desc: string }
   { key: 'showAddress',      label: 'Adresse',                    desc: 'Ville et adresse physique' },
   { key: 'showOpeningHours', label: "Horaires d'ouverture",       desc: 'Grille des jours et heures' },
   { key: 'showLicense',      label: 'Numéro de licence',          desc: 'Numéro de licence professionnelle' },
+  { key: 'showCallback',     label: 'Être rappelé',               desc: 'Bouton de demande de rappel sur la vitrine' },
 ];
 
 function parseDisplayOptions(raw: string | null | undefined): DisplayOptions {
