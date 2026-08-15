@@ -3605,10 +3605,10 @@ export default function DealerPage() {
           <div className="space-y-6">
             {((disp as any).reviewsPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'avis')?.label) && (
               <h2
-                className={`flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls}`}
+                className={`text-xl flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls}`}
                 style={(() => {
-                  const _m: Record<string,string> = { sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem' };
-                  const _s  = (disp as any).reviewsTitleSize;
+                  const _m: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
+                  const _s  = (disp as any).reviewsTitleSize || (disp as any).h2Size || (disp as any).globalTitleSize;
                   const _b  = (disp as any).reviewsTitleBold;
                   const _i  = (disp as any).reviewsTitleItalic;
                   const _c  = (disp as any).reviewsTitleCaps;
@@ -3867,10 +3867,10 @@ export default function DealerPage() {
               <div className="max-w-[1320px] mx-auto px-4 sm:px-6 space-y-4">
             {((disp as any).contactPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'contact')?.label) && (
               <h2
-                className={`flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls}`}
+                className={`text-xl flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls}`}
                 style={(() => {
                   const _m: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
-                  const _s  = (disp as any).contactTitleSize;
+                  const _s  = (disp as any).contactTitleSize || (disp as any).h2Size || (disp as any).globalTitleSize;
                   const _b  = (disp as any).contactTitleBold;
                   const _i  = (disp as any).contactTitleItalic;
                   const _c  = (disp as any).contactTitleCaps;
