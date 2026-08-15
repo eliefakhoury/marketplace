@@ -76,12 +76,38 @@ export default function DealerVehiclesTab({
   const makes       = [...new Set(allItems.map((l:any) => l.make).filter(Boolean))].sort() as string[];
   const years       = [...new Set(allItems.map((l:any) => l.year).filter(Boolean))].sort((a:any,b:any) => b - a) as number[];
   const stockTypes  = [...new Set(allItems.map((l:any) => l.vehicleType).filter(Boolean))].sort() as string[];
-  const stockFuels  = [...new Set(allItems.map((l:any) => l.fuelType).filter(Boolean))].sort() as string[];
+  // Normalize fuel spellings so 'electrique'/'électrique'/'electric'/'ev' all count as electric,
+  // and 'hybrid'/'hybride' as hybrid — otherwise EVs stored under fuelType never surface as an option.
+  const normFuel = (f: any): string => {
+    const s = String(f ?? '').toLowerCase().trim();
+    if (['ev', 'electrique', 'électrique', 'electric', 'electricite', 'électricité'].includes(s)) return 'ev';
+    if (['hybride', 'hybrid', 'hybride rechargeable', 'plug-in hybrid', 'phev'].includes(s)) return 'hybride';
+    return s;
+  };
+  const isElectric = (l: any) => l.vehicleType === 'ev' || normFuel(l.fuelType) === 'ev';
+  const stockFuels = [...new Set(allItems.map((l:any) => normFuel(l.fuelType)).filter(Boolean))].sort() as string[];
   const engineOptions: string[] = [
     ...stockFuels,
-    ...(stockTypes.includes('ev') && !stockFuels.includes('ev') ? ['ev'] : []),
+    ...(allItems.some(isElectric) && !stockFuels.includes('ev') ? ['ev'] : []),
   ];
   const gearboxOptions: string[] = [...new Set(allItems.map((l:any) => l.gearbox).filter(Boolean))].sort() as string[];
+
+  // Reconcile active filter values against the current option sets: if the catalogue
+  // changes (tag switch, refetch) and a selected value is no longer offered, clear it —
+  // otherwise a hidden predicate silently filters the list to zero.
+  const hasNewStock  = allItems.some((l: any) => l.condition === 'new');
+  const hasUsedStock = allItems.some((l: any) => l.condition === 'used');
+  React.useEffect(() => {
+    if (allItems.length === 0) return; // don't wipe filters during loading/empty refetch
+    if (vehMake    && !makes.includes(vehMake))                setVehMake('');
+    if (vehType    && !stockTypes.includes(vehType))           setVehType('');
+    if (vehEngine  && !engineOptions.includes(vehEngine))      setVehEngine('');
+    if (vehGearbox && !gearboxOptions.includes(vehGearbox))    setVehGearbox('');
+    if (vehCondition === 'new'  && !hasNewStock)               setVehCondition('');
+    if (vehCondition === 'used' && !hasUsedStock)              setVehCondition('');
+  }, [vehMake, vehType, vehEngine, vehGearbox, vehCondition,
+      makes.join('|'), stockTypes.join('|'), engineOptions.join('|'), gearboxOptions.join('|'),
+      hasNewStock, hasUsedStock, allItems.length]);
 
   const maxStock = allItems.reduce((m:number, l:any) => Math.max(m, l.price ?? 0), 0);
   const budgetBuckets: { label: string; value: string }[] = [];
@@ -102,8 +128,8 @@ export default function DealerVehiclesTab({
     if (vehMake && l.make !== vehMake) return false;
     if (vehType && l.vehicleType !== vehType) return false;
     if (vehEngine) {
-      if (vehEngine === 'ev') { if (l.vehicleType !== 'ev') return false; }
-      else                    { if (l.fuelType !== vehEngine) return false; }
+      if (vehEngine === 'ev') { if (!isElectric(l)) return false; }
+      else                    { if (normFuel(l.fuelType) !== vehEngine) return false; }
     }
     if (vehGearbox && l.gearbox !== vehGearbox) return false;
     if (vehCondition && l.condition !== vehCondition) return false;
@@ -148,33 +174,47 @@ export default function DealerVehiclesTab({
             </select>
           )}
 
-          {stockTypes.filter(vt => vt !== 'ev').length > 1 && stockTypes.filter(vt => vt !== 'ev').map(vt => (
-            <button key={vt} type="button" onClick={() => setVehType(vehType === vt ? '' : vt)} className={chipClass(vehType === vt)}>
-              {VEH_LABELS[vt] ? t(VEH_LABELS[vt]) : vt}
-            </button>
-          ))}
+          {(() => {
+            const typeOpts = stockTypes.filter(vt => vt !== 'ev');
+            if (typeOpts.length <= 1) return null;
+            return (
+              <select value={vehType} onChange={e => setVehType(e.target.value)}
+                className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                <option value="">{t('Tous types')}</option>
+                {typeOpts.map(vt => <option key={vt} value={vt}>{VEH_LABELS[vt] ? t(VEH_LABELS[vt]) : vt}</option>)}
+              </select>
+            );
+          })()}
 
-          {engineOptions.length > 1 && engineOptions.map(eng => (
-            <button key={eng} type="button" onClick={() => setVehEngine(vehEngine === eng ? '' : eng)} className={chipClass(vehEngine === eng)}>
-              {ENGINE_LABELS[eng] ? t(ENGINE_LABELS[eng]) : eng}
-            </button>
-          ))}
+          {engineOptions.length > 1 && (
+            <select value={vehEngine} onChange={e => setVehEngine(e.target.value)}
+              className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+              <option value="">{t('Toutes énergies')}</option>
+              {engineOptions.map(eng => <option key={eng} value={eng}>{ENGINE_LABELS[eng] ? t(ENGINE_LABELS[eng]) : eng}</option>)}
+            </select>
+          )}
 
-          {gearboxOptions.length > 1 && gearboxOptions.map(g => (
-            <button key={g} type="button" onClick={() => setVehGearbox(vehGearbox === g ? '' : g)} className={chipClass(vehGearbox === g)}>
-              {g === 'automatic' ? t('Automatique') : g === 'manual' ? t('Manuelle') : g === 'semi-automatic' ? t('Semi-auto') : g}
-            </button>
-          ))}
+          {gearboxOptions.length > 1 && (
+            <select value={vehGearbox} onChange={e => setVehGearbox(e.target.value)}
+              className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+              <option value="">{t('Toutes boîtes')}</option>
+              {gearboxOptions.map(g => (
+                <option key={g} value={g}>{g === 'automatic' ? t('Automatique') : g === 'manual' ? t('Manuelle') : g === 'semi-automatic' ? t('Semi-auto') : g}</option>
+              ))}
+            </select>
+          )}
 
           {(() => {
             const hasNew  = allItems.some((l: any) => l.condition === 'new');
             const hasUsed = allItems.some((l: any) => l.condition === 'used');
             if (!hasNew || !hasUsed) return null;
             return (
-              <>
-                <button type="button" onClick={() => setVehCondition(vehCondition === 'new'  ? '' : 'new')}  className={chipClass(vehCondition === 'new')}>{t('Neuf')}</button>
-                <button type="button" onClick={() => setVehCondition(vehCondition === 'used' ? '' : 'used')} className={chipClass(vehCondition === 'used')}>{t('Occasion')}</button>
-              </>
+              <select value={vehCondition} onChange={e => setVehCondition(e.target.value)}
+                className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                <option value="">{t('Neuf & occasion')}</option>
+                <option value="new">{t('Neuf')}</option>
+                <option value="used">{t('Occasion')}</option>
+              </select>
             );
           })()}
 
