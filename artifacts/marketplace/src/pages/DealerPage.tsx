@@ -2335,10 +2335,11 @@ export default function DealerPage() {
             return (
               <a href={`https://www.google.com/maps/dir/?api=1&destination=${mapsQuery}`}
                 target="_blank" rel="noopener noreferrer"
-                className="flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-medium border border-border bg-background hover:bg-muted transition-colors">
-                <MapPin className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
+                className="inline-flex items-center gap-1.5 text-sm font-medium hover:underline transition-colors"
+                style={{ color: brandPrimary ?? 'var(--accent)' }}>
+                <MapPin className="w-4 h-4 flex-shrink-0" />
                 Itinéraire
-                <ExternalLink className="w-3.5 h-3.5 text-muted-foreground" />
+                <ExternalLink className="w-3 h-3" />
               </a>
             );
           })()}
@@ -4631,11 +4632,12 @@ export default function DealerPage() {
                       href={`https://www.google.com/maps/dir/?api=1&destination=${mapsQuery}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-medium border border-border bg-background hover:bg-muted transition-colors"
+                      className="inline-flex items-center gap-1.5 text-sm font-medium hover:underline transition-colors"
+                      style={{ color: brandPrimary ?? 'var(--accent)' }}
                     >
-                      <MapPin className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
+                      <MapPin className="w-4 h-4 flex-shrink-0" />
                       Itinéraire
-                      <ExternalLink className="w-3.5 h-3.5 text-muted-foreground" />
+                      <ExternalLink className="w-3 h-3" />
                     </a>
                   );
                 })()}
