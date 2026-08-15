@@ -461,20 +461,6 @@ export function DealerAboutTab({
       })()}
 
       {/* Accepted payment methods */}
-      {(d.acceptedPayments as any as string[] | undefined)?.length ? (
-        <div>
-          <h2 className={`text-xl ${h2BoldCls} mb-4 ${h2CapsCls} tracking-wide flex items-center ${h2JustifyCls} gap-2`} style={h2InlineStyle}>
-            <CreditCard className="w-5 h-5" />{t('Paiements acceptés')}
-          </h2>
-          <div className="flex flex-wrap gap-2">
-            {(d.acceptedPayments as any as string[]).map((method: string) => (
-              <span key={method} className="text-sm px-3 py-1.5 rounded-full border border-border bg-card font-medium">
-                {method}
-              </span>
-            ))}
-          </div>
-        </div>
-      ) : null}
 
       {/* Notre équipe — staff */}
       {staffData && staffData.length > 0 && (

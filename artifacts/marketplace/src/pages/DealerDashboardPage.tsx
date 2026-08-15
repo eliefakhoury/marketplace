@@ -14013,31 +14013,6 @@ export default function DealerDashboardPage() {
                     className="w-full h-9 rounded-lg border border-border bg-background text-sm px-3 focus:outline-none focus:ring-1 focus:ring-accent"
                   />
                 </div>
-                {/* Accepted payment methods */}
-                <div className="sm:col-span-2">
-                  <p className="text-xs text-muted-foreground font-medium mb-2 flex items-center gap-1.5"><CreditCard className="w-3.5 h-3.5" />Moyens de paiement acceptés</p>
-                  <div className="flex flex-wrap gap-2">
-                    {(['Espèces', 'Virement bancaire', 'CinetPay', 'Wave', 'Orange Money', 'MTN Mobile Money', 'Chèque', 'PayCard'] as const).map(method => {
-                      const current: string[] = (d as any)?.acceptedPayments ?? [];
-                      const active = current.includes(method);
-                      return (
-                        <button
-                          key={method}
-                          type="button"
-                          onClick={async () => {
-                            const next = active ? current.filter((m: string) => m !== method) : [...current, method];
-                            const updated = await update.mutateAsync({ dealerId: dealerId!, data: { acceptedPayments: next } as any });
-                            qc.setQueryData(['/api/dealers/my'], updated);
-                            qc.setQueryData([`/api/dealers/${dealerId}`], updated);
-                          }}
-                          className={`text-xs px-3 py-1.5 rounded-full border font-medium transition-colors ${active ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-muted-foreground hover:border-primary hover:text-primary'}`}
-                        >
-                          {method}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
                 <LocationPicker
                   initialLat={(() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).mapLat ?? null : null; } catch { return null; } })()}
                   initialLng={(() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).mapLng ?? null : null; } catch { return null; } })()}
