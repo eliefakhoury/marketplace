@@ -2797,11 +2797,13 @@ function AccentColorPicker({ dealerId, primaryColor, secondaryColor }: { dealerI
           <input {...plainProps} type="text" value={colorB} placeholder="#ffffff"
             onChange={e => setColorB(e.target.value)}
             className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
-          {colorB && (
+          {colorB ? (
             <button type="button" onClick={() => setColorB('')}
               className="text-xs px-3 py-1.5 rounded-lg border border-border text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
-              Réinitialiser
+              Revenir au blanc
             </button>
+          ) : (
+            <span className="text-xs text-muted-foreground">Blanc (défaut) sélectionné</span>
           )}
         </div>
       </div>
@@ -13580,9 +13582,9 @@ export default function DealerDashboardPage() {
 
               <div>
                 <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <Palette className="w-4 h-4 text-muted-foreground" />Couleur d'accent
+                  <Palette className="w-4 h-4 text-muted-foreground" />Couleurs du thème — A &amp; B
                 </h2>
-                <p className="text-sm text-muted-foreground mb-3">Couleur utilisée pour les onglets actifs, badges et éléments de navigation de votre vitrine.</p>
+                <p className="text-sm text-muted-foreground mb-3">Couleur A : onglets actifs, badges et navigation. Couleur B : fonds de page (blanc par défaut), suivie par le mode Auto du fond des pages.</p>
                 {dealerId && <AccentColorPicker dealerId={dealerId} primaryColor={(d as any)?.primaryColor} secondaryColor={(d as any)?.secondaryColor} />}
               </div>
 
