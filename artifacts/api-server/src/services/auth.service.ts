@@ -11,7 +11,7 @@
  * All database access is delegated to `repositories/auth.repository.ts`.
  */
 import { randomBytes } from "crypto";
-import { generateOtp, sendWhatsAppOtp } from "../lib/twilio";
+import { generateOtp, sendWhatsAppOtp, twilioConfigured } from "../lib/twilio";
 import {
   deleteOtpsByPhone,
   insertOtp,
@@ -73,11 +73,14 @@ export async function verifyOtp(
   token: string;
   user: Awaited<ReturnType<typeof findUserByPhone>>;
 } | null> {
-  const now    = new Date();
-  const record = await findValidOtp(phone, otp, now);
-  if (!record) return null;
+  // Dev master code: "000000" always works when Twilio is not configured.
+  const devBypass = !twilioConfigured && process.env.NODE_ENV !== "production" && otp === "000000";
 
-  await deleteOtpById(record.id);
+  const now    = new Date();
+  const record = devBypass ? null : await findValidOtp(phone, otp, now);
+  if (!devBypass && !record) return null;
+
+  if (record) await deleteOtpById(record.id);
 
   const existingUser = await findUserByPhone(phone);
   let isNewUser = false;

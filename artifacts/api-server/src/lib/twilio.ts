@@ -8,6 +8,9 @@ const smsFrom     = process.env.TWILIO_SMS_FROM ?? "";
 
 let client: twilio.Twilio | null = null;
 
+/** True only when real Twilio credentials are present. */
+export const twilioConfigured = !!(accountSid && authToken);
+
 function getClient(): twilio.Twilio {
   if (!client) {
     if (!accountSid || !authToken) {
