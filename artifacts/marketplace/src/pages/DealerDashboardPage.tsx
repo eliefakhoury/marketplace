@@ -2820,82 +2820,6 @@ function AccentColorPicker({ dealerId, primaryColor }: { dealerId: number; prima
   );
 }
 
-function CustomDomainBgSection({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
-  const parsed = latestDispOptsRaw(displayOptions);
-  const [color,  setColor]  = useState<string>(parsed.customDomainBackground ?? '#f0f0f0');
-  const [domain, setDomain] = useState<string>(parsed.customDomain ?? '');
-  const [saving, setSaving] = useState(false);
-  const { toast } = useToast();
-  const qc = useQueryClient();
-
-  // Sync when dealer data refreshes
-  useEffect(() => {
-    const p = latestDispOptsRaw(displayOptions);
-    setColor(p.customDomainBackground ?? '#f0f0f0');
-    setDomain(p.customDomain ?? '');
-  }, [displayOptions]);
-
-  const handleSave = async () => {
-    setSaving(true);
-    try {
-      const current = latestDispOptsRaw(displayOptions);
-      const newOpts = JSON.stringify({ ...current, customDomainBackground: color, customDomain: domain.trim() || undefined });
-      const _uq2 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq2); qc.setQueryData([`/api/dealers/${dealerId}`], _uq2);
-      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
-      const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
-      qc.setQueryData(['/api/dealers/my'], _upd);
-      qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      toast({ title: 'Fond personnalisé enregistré ✓' });
-    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
-    finally { setSaving(false); }
-  };
-
-  return (
-    <div className="mt-4 p-4 bg-muted/30 rounded-xl border border-border/60">
-      <div className="flex items-center gap-2 mb-1">
-        <Globe className="w-3.5 h-3.5 text-muted-foreground" />
-        <p className="text-sm font-semibold">Couleur sur domaine personnalisé</p>
-        <span className="text-[10px] font-bold uppercase tracking-wide text-accent bg-accent/10 px-1.5 py-0.5 rounded-full">Domaine propre</span>
-      </div>
-      <p className="text-xs text-muted-foreground mb-3">
-        Choisissez n'importe quelle couleur de fond. Elle ne s'affichera que lorsque votre vitrine est consultée via votre propre nom de domaine.
-      </p>
-      <div className="flex items-center gap-2 flex-wrap">
-        <input
-          type="color"
-          value={color}
-          onChange={e => setColor(e.target.value)}
-          className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0"
-        />
-        <input {...plainProps}
-          type="text"
-          value={color}
-          onChange={e => setColor(e.target.value)}
-          placeholder="#rrggbb"
-          className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent"
-        />
-        <span className="text-xs text-muted-foreground">·</span>
-        <input {...plainProps}
-          type="text"
-          value={domain}
-          onChange={e => setDomain(e.target.value)}
-          placeholder="maconcession.ci"
-          className="flex-1 min-w-[150px] text-sm rounded-lg border border-border bg-background px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent"
-        />
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold bg-accent text-accent-foreground rounded-lg hover:opacity-90 disabled:opacity-50 transition-opacity focus:outline-none flex-shrink-0"
-        >
-          {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-          Enregistrer
-        </button>
-      </div>
-      <div className="mt-2 h-6 rounded-lg border border-border/50 transition-colors" style={{ backgroundColor: color }} />
-    </div>
-  );
-}
 
 function SeoSection({ dealerId, displayOptions, dealerName, dealerCity }: { dealerId: number; displayOptions?: string | null; dealerName?: string | null; dealerCity?: string | null }) {
   const parsed = latestDispOptsRaw(displayOptions);
@@ -14588,10 +14512,6 @@ export default function DealerDashboardPage() {
                 <div>
                   <p className="text-sm font-semibold mb-1">Nom de domaine</p>
                   <p className="text-xs text-muted-foreground mb-3">Entrez le domaine ou sous-domaine que vous souhaitez utiliser (sans <code className="bg-muted px-1 rounded">https://</code>).</p>
-                  {(() => {
-                    const parsed = latestDispOptsRaw(d?.displayOptions);
-                    return <CustomDomainBgSection dealerId={dealerId!} displayOptions={d?.displayOptions} />;
-                  })()}
                 </div>
               </div>
 

@@ -2621,11 +2621,7 @@ export default function DealerPage() {
         const lp = Math.round(l*100), sp = Math.round(s*100), hp = Math.round(h*360);
         return [`${hp} ${sp}% ${lp}%`, `${hp} ${sp}% ${Math.max(0,lp-5)}%`];
       };
-      // Custom domain colour: only apply when hostname matches dealer's registered domain
-      const customDomain = disp.customDomain as string | undefined;
-      const customBg = disp.customDomainBackground as string | undefined;
-      const onCustomDomain = !!(customDomain && typeof window !== 'undefined' && window.location.hostname === customDomain);
-      const activeBg = (onCustomDomain && customBg) ? customBg : (disp.pageBackground as string | undefined);
+      const activeBg = disp.pageBackground as string | undefined;
       if (!activeBg) return undefined;
       const pair = presets[activeBg] ?? hexToHsl(activeBg);
       return pair ? { '--background': pair[0], '--muted': pair[1] } as React.CSSProperties : undefined;
