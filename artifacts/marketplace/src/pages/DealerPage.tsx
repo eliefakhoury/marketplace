@@ -3236,19 +3236,15 @@ export default function DealerPage() {
         {tab !== 'annonces' && tab !== 'contact' && (
           <nav aria-label={t("Fil d'Ariane")} className="mb-5">
             <ol className="flex items-center gap-1 text-[11px] text-muted-foreground leading-none">
-              <li><a href="/" className="hover:text-foreground transition-colors">{t('Accueil')}</a></li>
+              <li>
+                <button type="button" onClick={() => setTab('annonces')} className="hover:text-foreground transition-colors">
+                  {t('Accueil')}
+                </button>
+              </li>
               <li className="opacity-40 select-none mx-0.5">/</li>
-              <li><a href="/dealers" className="hover:text-foreground transition-colors">{t('Concessionnaires')}</a></li>
-              <li className="opacity-40 select-none mx-0.5">/</li>
-              <li><a href={`/dealers/${(d as any).slug ?? d.id}/storefront`} className="hover:text-foreground transition-colors">{d.name}</a></li>
-              {tab !== 'apropos' && (
-                <>
-                  <li className="opacity-40 select-none mx-0.5">/</li>
-                  <li className="font-medium text-foreground truncate max-w-[200px]">
-                    {TABS.find((t: any) => t.id === tab)?.label ?? tab}
-                  </li>
-                </>
-              )}
+              <li className="font-medium text-foreground truncate max-w-[240px]">
+                {TABS.find((t: any) => t.id === tab)?.label ?? tab}
+              </li>
             </ol>
           </nav>
         )}
