@@ -2611,7 +2611,7 @@ export default function DealerPage() {
               return (
                 <button key={post.id} type="button"
                   onClick={() => { setTab(post._kind); setSelectedPostId(post.id); }}
-                  className="group flex flex-col bg-card border border-border overflow-hidden shadow-sm hover:shadow-md hover:border-accent/30 transition-all text-left focus:outline-none w-full min-h-[520px]" style={_cardRadStyle}>
+                  className="group flex flex-col bg-card border border-border overflow-hidden shadow-sm hover:shadow-md transition-all text-left focus:outline-none w-full min-h-[520px]" style={_cardRadStyle}>
                   {post.coverImage ? (
                     <div className="overflow-hidden flex-shrink-0">
                       <img src={post.coverImage} alt="" className="w-full h-56 object-cover group-hover:scale-[1.02] transition-transform duration-300" />
@@ -5036,7 +5036,7 @@ export default function DealerPage() {
                   return (
                     <button key={post.id} type="button"
                       onClick={() => { setTab(post._kind); setSelectedPostId(post.id); }}
-                      className="group flex flex-col bg-card border border-border overflow-hidden shadow-sm hover:shadow-md hover:border-accent/30 transition-all text-left focus:outline-none w-full min-h-[520px]" style={_cardRadStyle}>
+                      className="group flex flex-col bg-card border border-border overflow-hidden shadow-sm hover:shadow-md transition-all text-left focus:outline-none w-full min-h-[520px]" style={_cardRadStyle}>
                       {post.coverImage ? (
                         <div className="overflow-hidden flex-shrink-0">
                           <img src={post.coverImage} alt="" className="w-full h-56 object-cover group-hover:scale-[1.02] transition-transform duration-300" />
