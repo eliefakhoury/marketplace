@@ -1232,6 +1232,77 @@ function parseCSV(text: string): string[][] {
     });
 }
 
+// POST /dealers/:dealerId/listings — internal listing creation from the pro dashboard.
+// The listing is attached to the dealership (dealerId set), unlike the public
+// /sell flow which always creates a personal listing.
+router.post('/dealers/:dealerId/listings', requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const dealerId = parseInt(raw, 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: 'Invalid dealerId' }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: 'Dealer not found' }); return; }
+  if (dealer.status !== 'approved') { res.status(403).json({ error: 'Dealer not approved' }); return; }
+
+  // Owner, staff member, or admin — same policy as CSV import
+  let authorized = dealer.userId === user.id || user.role === 'admin';
+  if (!authorized) {
+    const [staff] = await db.select().from(dealerStaffTable)
+      .where(and(eq(dealerStaffTable.dealerId, dealerId), eq(dealerStaffTable.userId, user.id)))
+      .limit(1);
+    authorized = !!staff;
+  }
+  if (!authorized) { res.status(403).json({ error: 'Forbidden' }); return; }
+
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+  const num = (v: unknown): number => (typeof v === 'number' ? v : parseInt(String(v ?? ''), 10));
+
+  const title = str(b.title);
+  const make  = str(b.make);
+  const model = str(b.model);
+  const year  = num(b.year);
+  const price = num(b.price);
+  const errors: string[] = [];
+  if (!title) errors.push('title is required');
+  if (!make)  errors.push('make is required');
+  if (isNaN(year) || year < 1900 || year > new Date().getFullYear() + 2) errors.push('year must be a valid year');
+  if (isNaN(price) || price < 0) errors.push('price must be a non-negative number');
+  if (errors.length > 0) { res.status(400).json({ error: errors.join('; ') }); return; }
+
+  const VALID_FUEL = ['essence', 'diesel', 'hybride', 'electrique', 'gpl', 'autre'];
+  const VALID_VEHICLE = ['car', 'van', 'motorbike', 'ev'];
+  const fuelRaw = str(b.fuelType).toLowerCase();
+  const vehicleRaw = str(b.vehicleType).toLowerCase();
+  const mileageParsed = num(b.mileage);
+  const images = Array.isArray(b.images)
+    ? (b.images as unknown[]).filter((i): i is string => typeof i === 'string').slice(0, 20)
+    : [];
+
+  const [listing] = await db.insert(listingsTable).values({
+    userId: user.id,
+    dealerId,
+    title,
+    make,
+    model: model || make,
+    year,
+    price,
+    mileage: !isNaN(mileageParsed) ? mileageParsed : undefined,
+    fuelType: (VALID_FUEL.includes(fuelRaw) ? fuelRaw : undefined) as any,
+    transmission: str(b.transmission) || undefined,
+    location: str(b.location) || dealer.city || '',
+    description: str(b.description) || null,
+    vehicleType: (VALID_VEHICLE.includes(vehicleRaw) ? vehicleRaw : 'car') as any,
+    condition: (str(b.condition) === 'new' ? 'new' : 'used') as any,
+    images,
+    status: 'pending',
+  }).returning();
+
+  res.status(201).json(listing);
+});
+
 // POST /dealers/:dealerId/listings/import-csv
 router.post('/dealers/:dealerId/listings/import-csv', requireAuth, async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;

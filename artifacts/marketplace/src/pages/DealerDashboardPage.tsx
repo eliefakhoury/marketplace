@@ -11203,6 +11203,166 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
   );
 }
 
+
+// ── Internal deposit dialog — create a dealership listing without leaving the pro space ──
+function DealerDepositDialog({ dealerId, onClose, onCreated }: { dealerId: number; onClose: () => void; onCreated: () => void }) {
+  const { toast } = useToast();
+  const [form, setForm] = useState({
+    title: '', make: '', model: '', year: '', price: '', mileage: '',
+    fuelType: '', transmission: '', location: '', description: '',
+    vehicleType: 'car', condition: 'used',
+  });
+  const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
+  const [photos, setPhotos] = useState<{ file: File; previewUrl: string; objectPath: string | null; status: 'uploading' | 'done' | 'error' }[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFiles = async (files: FileList | null) => {
+    if (!files) return;
+    const token = localStorage.getItem('automoto_token') ?? '';
+    for (const file of Array.from(files).slice(0, 20 - photos.length)) {
+      const entry = { file, previewUrl: URL.createObjectURL(file), objectPath: null as string | null, status: 'uploading' as const };
+      setPhotos(p => [...p, entry]);
+      try {
+        const r = await fetch('/api/storage/uploads/request-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type || 'application/octet-stream' }),
+        });
+        if (!r.ok) throw new Error();
+        const { uploadURL, objectPath } = await r.json();
+        const up = await fetch(uploadURL, { method: 'PUT', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream' } });
+        if (!up.ok) throw new Error();
+        setPhotos(p => p.map(x => x.previewUrl === entry.previewUrl ? { ...x, objectPath, status: 'done' } : x));
+      } catch {
+        setPhotos(p => p.map(x => x.previewUrl === entry.previewUrl ? { ...x, status: 'error' } : x));
+        toast({ title: "Échec de l'upload d'une photo", variant: 'destructive' });
+      }
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (!form.title.trim() || !form.make.trim() || !form.year || !form.price) {
+      toast({ title: 'Champs requis manquants', description: 'Titre, marque, année et prix sont obligatoires.', variant: 'destructive' });
+      return;
+    }
+    if (photos.some(p => p.status === 'uploading')) {
+      toast({ title: 'Photos en cours d\'upload', description: 'Patientez quelques secondes.', variant: 'destructive' });
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await customFetch(`/api/dealers/${dealerId}/listings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: form.title.trim(), make: form.make.trim(), model: form.model.trim(),
+          year: parseInt(form.year, 10), price: parseInt(form.price, 10),
+          ...(form.mileage ? { mileage: parseInt(form.mileage, 10) } : {}),
+          ...(form.fuelType ? { fuelType: form.fuelType } : {}),
+          ...(form.transmission ? { transmission: form.transmission } : {}),
+          ...(form.location.trim() ? { location: form.location.trim() } : {}),
+          ...(form.description.trim() ? { description: form.description.trim() } : {}),
+          vehicleType: form.vehicleType, condition: form.condition,
+          images: photos.filter(p => p.status === 'done' && p.objectPath).map(p => `/api/storage/objects${p.objectPath!.replace(/^\/objects/, '')}`),
+        }),
+      });
+      toast({ title: 'Annonce créée ✓', description: 'Elle sera visible après validation.' });
+      onCreated();
+      onClose();
+    } catch (err: any) {
+      toast({ title: 'Erreur', description: err?.message ?? 'La création a échoué.', variant: 'destructive' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const inputCls = 'w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-accent/40';
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="bg-background rounded-2xl shadow-xl w-full max-w-2xl flex flex-col max-h-[90vh]">
+        <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
+          <div>
+            <h3 className="font-semibold text-base">Déposer une annonce</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">Publiée au nom de la concession, sans quitter l'espace pro.</p>
+          </div>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors"><X className="w-5 h-5" /></button>
+        </div>
+        <div className="p-5 space-y-4 overflow-y-auto">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="sm:col-span-2">
+              <label className="text-xs font-medium text-muted-foreground">Titre *</label>
+              <input className={inputCls} value={form.title} onChange={e => set('title', e.target.value)} placeholder="Ex : Toyota Corolla 2019 — première main" />
+            </div>
+            <div><label className="text-xs font-medium text-muted-foreground">Marque *</label>
+              <input className={inputCls} value={form.make} onChange={e => set('make', e.target.value)} placeholder="Toyota" /></div>
+            <div><label className="text-xs font-medium text-muted-foreground">Modèle</label>
+              <input className={inputCls} value={form.model} onChange={e => set('model', e.target.value)} placeholder="Corolla" /></div>
+            <div><label className="text-xs font-medium text-muted-foreground">Année *</label>
+              <input className={inputCls} type="number" value={form.year} onChange={e => set('year', e.target.value)} placeholder="2019" /></div>
+            <div><label className="text-xs font-medium text-muted-foreground">Prix (FCFA) *</label>
+              <input className={inputCls} type="number" value={form.price} onChange={e => set('price', e.target.value)} placeholder="8500000" /></div>
+            <div><label className="text-xs font-medium text-muted-foreground">Kilométrage</label>
+              <input className={inputCls} type="number" value={form.mileage} onChange={e => set('mileage', e.target.value)} placeholder="45000" /></div>
+            <div><label className="text-xs font-medium text-muted-foreground">Localisation</label>
+              <input className={inputCls} value={form.location} onChange={e => set('location', e.target.value)} placeholder="Abidjan" /></div>
+            <div><label className="text-xs font-medium text-muted-foreground">Type de véhicule</label>
+              <select className={inputCls} value={form.vehicleType} onChange={e => set('vehicleType', e.target.value)}>
+                <option value="car">Voiture</option><option value="van">Utilitaire</option>
+                <option value="motorbike">Moto</option><option value="ev">Électrique</option>
+              </select></div>
+            <div><label className="text-xs font-medium text-muted-foreground">État</label>
+              <select className={inputCls} value={form.condition} onChange={e => set('condition', e.target.value)}>
+                <option value="used">Occasion</option><option value="new">Neuf</option>
+              </select></div>
+            <div><label className="text-xs font-medium text-muted-foreground">Carburant</label>
+              <select className={inputCls} value={form.fuelType} onChange={e => set('fuelType', e.target.value)}>
+                <option value="">—</option><option value="essence">Essence</option><option value="diesel">Diesel</option>
+                <option value="hybride">Hybride</option><option value="electrique">Électrique</option>
+                <option value="gpl">GPL</option><option value="autre">Autre</option>
+              </select></div>
+            <div><label className="text-xs font-medium text-muted-foreground">Transmission</label>
+              <select className={inputCls} value={form.transmission} onChange={e => set('transmission', e.target.value)}>
+                <option value="">—</option><option value="manuelle">Manuelle</option><option value="automatique">Automatique</option>
+              </select></div>
+            <div className="sm:col-span-2">
+              <label className="text-xs font-medium text-muted-foreground">Description</label>
+              <textarea className={`${inputCls} min-h-[80px]`} value={form.description} onChange={e => set('description', e.target.value)} placeholder="Détails du véhicule, entretien, options…" />
+            </div>
+          </div>
+
+          {/* Photos */}
+          <div>
+            <label className="text-xs font-medium text-muted-foreground">Photos</label>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {photos.map((p, i) => (
+                <div key={i} className="relative w-20 h-20 rounded-lg overflow-hidden border border-border">
+                  <img src={p.previewUrl} className={`w-full h-full object-cover ${p.status === 'error' ? 'opacity-30' : ''}`} />
+                  {p.status === 'uploading' && <div className="absolute inset-0 flex items-center justify-center bg-black/30"><Loader2 className="w-4 h-4 text-white animate-spin" /></div>}
+                  <button onClick={() => setPhotos(ph => ph.filter((_, j) => j !== i))}
+                    className="absolute top-0.5 right-0.5 bg-black/60 text-white rounded-full p-0.5"><X className="w-3 h-3" /></button>
+                </div>
+              ))}
+              <button onClick={() => fileInputRef.current?.click()}
+                className="w-20 h-20 rounded-lg border-2 border-dashed border-border flex items-center justify-center text-muted-foreground hover:bg-muted transition-colors">
+                <Plus className="w-5 h-5" />
+              </button>
+              <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden"
+                onChange={e => { handleFiles(e.target.files); e.currentTarget.value = ''; }} />
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center justify-end gap-2 p-5 border-t border-border flex-shrink-0">
+          <Button variant="outline" onClick={onClose} disabled={submitting}>Annuler</Button>
+          <Button onClick={handleSubmit} disabled={submitting} className="bg-accent text-accent-foreground hover:bg-accent/90">
+            {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Plus className="w-4 h-4 mr-1.5" />}Publier l'annonce
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Dealer listings manager ────────────────────────────────────────────────────
 export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl, allExportListings }: {
   dealerId: number; onSell: () => void; onMarketplace: () => void; storefrontUrl: string; allExportListings?: any[];
@@ -11214,6 +11374,9 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
   const [listPage, setListPage] = useState(1);
   const [listSearch, setListSearch] = useState('');
   const [listSort, setListSort] = useState<'newest' | 'price_asc' | 'price_desc' | 'views'>('newest');
+
+  // Internal deposit dialog state
+  const [depositOpen, setDepositOpen] = useState(false);
 
   // CSV import dialog state
   const [csvDialogOpen, setCsvDialogOpen] = useState(false);
@@ -11345,7 +11508,7 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
           <p className="text-sm text-muted-foreground">Gérez vos véhicules en vente.{total > 0 && <> · <span className="font-medium text-foreground">{total}</span> au total</>}</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={onSell}
+          <button onClick={() => setDepositOpen(true)}
             className="flex items-center gap-1.5 text-sm px-4 py-2 rounded-xl bg-accent text-accent-foreground hover:bg-accent/90 transition-colors font-medium">
             <Plus className="w-4 h-4" />Déposer
           </button>
@@ -11386,6 +11549,11 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
           </button>
         </div>
       </div>
+
+      {/* Internal deposit dialog */}
+      {depositOpen && (
+        <DealerDepositDialog dealerId={dealerId} onClose={() => setDepositOpen(false)} onCreated={() => refetch()} />
+      )}
 
       {/* CSV Import Dialog */}
       {csvDialogOpen && (
@@ -11559,7 +11727,7 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
         <div className="text-center py-16 bg-muted/20 rounded-2xl border border-dashed">
           <Car className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
           <p className="font-medium">Aucune annonce {listStatus !== 'all' ? `(${STATUS_LABEL[listStatus]})` : ''}</p>
-          <button onClick={onSell} className="mt-3 text-sm text-accent hover:underline">Déposer ma première annonce →</button>
+          <button onClick={() => setDepositOpen(true)} className="mt-3 text-sm text-accent hover:underline">Déposer ma première annonce →</button>
         </div>
       ) : (
         <div className="space-y-3">
