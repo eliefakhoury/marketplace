@@ -33,3 +33,4 @@
 - [Text-assist input presets](text-assist.md) — spread proseProps/nameProps/plainProps on new inputs; capSentences onBlur for prose only, never on comparison values; protects URLs/emails
 - [Storefront i18n system](storefront-i18n.md) — French-keyed dictionary, t() prop into tab components; translate chrome only, never filter values or dealer content; never shadow `t`
 - [Tab component H2 style base pattern](tab-h2-style-base.md) — extracted tab components must spread h2InlineStyle as base then layer per-section overrides; local re-computation loses new keys and stale overrides shadow global settings
+- [Display-options save pipeline](display-options-save-pipeline.md) — every displayOptions write: cache-first base + pre-publish to both caches + per-dealer serialized PATCH queue; stale render-prop bases silently erase concurrent saves

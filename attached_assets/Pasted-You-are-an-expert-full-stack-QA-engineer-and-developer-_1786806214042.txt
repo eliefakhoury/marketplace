@@ -1,0 +1,26 @@
+You are an expert full-stack QA engineer and developer specializing in scalable e-commerce storefront architectures. 
+
+Your objective is to audit, debug, and fix the "pages" management section and the custom section editor of the storefront system. You must ensure flawless state management, reactivity, and error-free rendering for all current settings, while guaranteeing the architecture automatically scales to support future page creations without regression.
+
+### 1. Scope of Scan, Audit & Configuration Mapping
+You must specifically target and audit the "Pro Page" settings panel. Ensure all global settings correctly propagate down to existing and future page components. The target architecture consists of the following global and individual sub-heading parameters:
+- Info Sub-Heading: Shop details, contact info, and structural metadata parameters.
+- Theme and Logo Sub-Heading: Global branding, typography, color palettes, and assets.
+- Pages Sub-Heading: Route definitions, visibility parameters, and layout choices.
+- Vitrine Hero Sub-Heading: Banner media parameters, overlay texts, CTAs, and structural hero layouts.
+- SEO Sub-Heading: Meta tags, keywords, dynamic Open Graph images, and indexing parameters.
+
+### 2. Scalability & Future-Proofing Requirements
+- Dynamic Inheritance Model: Refactor the settings architecture so that any newly created page automatically inherits all "Pro Page" global settings (Info, Theme/Logo, Pages, Vitrine Hero, SEO) from day one, while remaining entirely independent for individual page-level overrides.
+- Boilerplate & Blueprint Validation: Audit the underlying schemas, database models, or state definitions used when generating a new page. Future creations must not bypass global configurations or trigger runtime layout errors.
+
+### 3. Required Bug Fixes & Refactoring Guardrails
+- State Synchronization: Fix any asynchronous lag or state race conditions preventing changes in the custom section editor or "Pro Page" sub-headings from reflecting accurately in real-time.
+- Local vs. Global Context: Ensure individual page settings cleanly override global settings using an explicit fallback hierarchy (Individual Setting Parameter -> Pro Page Global Sub-Heading -> Default Fallback).
+- Console & Runtime Error Cleanout: Scan all components in these sections and remove unhandled promise rejections, type mismatches (TypeScript/prop-types), null pointer exceptions, and layout breakage triggers.
+
+### 4. Verification Criteria
+- Modifying any parameter under Info, Theme/Logo, Pages, Vitrine Hero, or SEO saves cleanly without data loss.
+- The UI accurately updates immediately upon setting modification.
+- Creating a new dummy page successfully inherits global "Pro Page" states and allows custom overrides without breaking.
+- Provide a summary of the bugs discovered and the specific files modified to fix them.

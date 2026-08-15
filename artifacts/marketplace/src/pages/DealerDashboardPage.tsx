@@ -33,6 +33,25 @@ import { CSS } from '@dnd-kit/utilities';
 import { proseProps, nameProps, plainProps, capSentences } from '@/lib/textAssist';
 
 // Icon picker options for "Pourquoi nous choisir ?"
+// Module-level ref to the page's QueryClient so every displayOptions merge can read the
+// authoritative optimistic cache instead of a possibly-stale render snapshot.
+let _qcRef: ReturnType<typeof useQueryClient> | null = null;
+function latestDispOptsRaw(fallbackRaw?: string | null): Record<string, any> {
+  try {
+    const raw = ((_qcRef?.getQueryData(['/api/dealers/my']) as any)?.displayOptions ?? fallbackRaw) as string | null | undefined;
+    return raw ? JSON.parse(raw) : {};
+  } catch { return {}; }
+}
+
+// Serializes all displayOptions PATCHes per dealer so rapid saves cannot complete out of order on the server.
+const _dispOptsPatchQueue: Record<string, Promise<unknown>> = {};
+function queueDisplayOptionsPatch<T>(dealerKey: string | number | null | undefined, run: () => Promise<T>): Promise<T> {
+  const k = String(dealerKey ?? '');
+  const next = (_dispOptsPatchQueue[k] ?? Promise.resolve()).then(run, run);
+  _dispOptsPatchQueue[k] = next.catch(() => {});
+  return next;
+}
+
 const WHY_ICON_OPTIONS = [
   { name: 'ShieldCheck', Comp: ShieldCheck },
   { name: 'CreditCard',  Comp: CreditCard  },
@@ -228,14 +247,20 @@ function BrandLogoCarouselManager({
   const [uploading, setUploading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+  const parsed = latestDispOptsRaw(displayOptions);
   const logos: string[] = parsed.brandLogos ?? [];
   const speed: number = parsed.brandCarouselSpeed ?? 30;
 
-  const saveOpts = async (patch: Record<string, unknown>) => {
-    const next = JSON.stringify({ ...parsed, ...patch });
+  const saveOpts = async (patch: Record<string, unknown> | ((latest: Record<string, any>) => Record<string, unknown>)) => {
+    const _lraw = ((qc.getQueryData(['/api/dealers/my']) as any)?.displayOptions ?? (qc.getQueryData([`/api/dealers/${dealerId}`]) as any)?.displayOptions ?? displayOptions) as string | null | undefined;
+    const _latest = (() => { try { return _lraw ? JSON.parse(_lraw) : {}; } catch { return {}; } })();
+    const resolved = typeof patch === 'function' ? patch(_latest) : patch;
+    const next = JSON.stringify({ ..._latest, ...resolved });
+    const _updC = (old: any) => old ? { ...old, displayOptions: next } : old;
+    qc.setQueryData(['/api/dealers/my'], _updC);
+    qc.setQueryData([`/api/dealers/${dealerId}`], _updC);
     try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: next }); } catch {}
-    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: next }) });
+    await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: next }) }));
     await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
     await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
   };
@@ -247,7 +272,7 @@ function BrandLogoCarouselManager({
     try {
       const token = localStorage.getItem('automoto_token');
       const urls = await Promise.all(files.map(f => uploadImage(f, token)));
-      await saveOpts({ brandLogos: [...logos, ...urls] });
+      await saveOpts((l) => ({ brandLogos: [...(Array.isArray(l.brandLogos) ? l.brandLogos : []), ...urls] }));
       toast({ title: `${urls.length} logo(s) ajouté(s) ✓` });
     } catch {
       toast({ title: "Erreur lors de l'upload", variant: 'destructive' });
@@ -258,7 +283,7 @@ function BrandLogoCarouselManager({
   };
 
   const removeLogo = async (idx: number) => {
-    await saveOpts({ brandLogos: logos.filter((_, i) => i !== idx) });
+    await saveOpts((l) => ({ brandLogos: (Array.isArray(l.brandLogos) ? l.brandLogos : logos).filter((_: string, i: number) => i !== idx) }));
     toast({ title: 'Logo supprimé ✓' });
   };
 
@@ -606,7 +631,8 @@ function CoverUploader({
   };
 
   const handleTextSave = async (v: string) => {
-    const parsed: HeroTextConfig = JSON.parse(v);
+    let parsed: HeroTextConfig;
+    try { parsed = JSON.parse(v); } catch { toast({ title: 'Erreur', description: 'Texte du hero invalide.', variant: 'destructive' }); return; }
     const next = [...heroTexts];
     while (next.length <= safeIdx) next.push(null);
     next[safeIdx] = parsed;
@@ -1554,10 +1580,11 @@ function CtaEditor({
         data: { ctaEnabled: enabled, ctaText: text || null, ctaUrl: url || null, ctaColor: color, ctaShape: shape, ctaSlideIndex: slideIndex } as any,
       });
       // Save ctaSize + ctaHover + ctaTextColor into displayOptions (no DB column needed)
-      const prevDisp = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+      const prevDisp = latestDispOptsRaw(displayOptions);
       const newCtaDisp = JSON.stringify({ ...prevDisp, ctaSize: size, ctaHover: hoverEffect, ctaTextColor: textColor });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newCtaDisp }); } catch {}
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newCtaDisp }) });
+      const _uq1 = (old: any) => old ? { ...old, displayOptions: newCtaDisp } : old; qc.setQueryData(['/api/dealers/my'], _uq1); qc.setQueryData([`/api/dealers/${dealerId}`], _uq1);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newCtaDisp }) }));
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Bouton mis à jour ✓' });
@@ -2202,15 +2229,17 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
 
   const save = async (patch: Partial<Record<string, string>>, showToast = false) => {
     try {
-      const newOpts = JSON.stringify({ ...parsed, ...patch });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
-      await customFetch(`/api/dealers/${dealerId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ displayOptions: newOpts }),
-      });
+      const _lraw = ((qc.getQueryData(['/api/dealers/my']) as any)?.displayOptions ?? (qc.getQueryData([`/api/dealers/${dealerId}`]) as any)?.displayOptions ?? displayOptions) as string | null | undefined;
+      const _latest = (() => { try { return _lraw ? JSON.parse(_lraw) : {}; } catch { return {}; } })();
+      const newOpts = JSON.stringify({ ..._latest, ...patch });
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ displayOptions: newOpts }),
+      }));
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       if (showToast) toast({ title: 'Icônes enregistrées ✓' });
@@ -2366,7 +2395,7 @@ const BANNER_COLOR_PRESETS = [
 ];
 
 function BannerColorPicker({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
-  const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+  const parsed = latestDispOptsRaw(displayOptions);
   const [color,   setColor]   = useState<string>(parsed.bannerColor   ?? '#000000');
   const [opacity, setOpacity] = useState<number>(parsed.bannerOpacity ?? 0.45);
   const [saving,  setSaving]  = useState(false);
@@ -2375,7 +2404,7 @@ function BannerColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
 
   useEffect(() => {
     try {
-      const p = displayOptions ? JSON.parse(displayOptions) : {};
+      const p = latestDispOptsRaw(displayOptions);
       if (p.bannerColor   !== undefined) setColor(p.bannerColor);
       if (p.bannerOpacity !== undefined) setOpacity(p.bannerOpacity);
     } catch {}
@@ -2383,7 +2412,7 @@ function BannerColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
 
   // Live preview — broadcast on each change so storefront tabs update instantly
   useEffect(() => {
-    const cur = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+    const cur = latestDispOptsRaw(displayOptions);
     const bannerOpts = JSON.stringify({ ...cur, bannerColor: color, bannerOpacity: opacity });
     const t = setTimeout(() => {
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: bannerOpts }); } catch {}
@@ -2395,13 +2424,16 @@ function BannerColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
   const handleSave = async () => {
     setSaving(true);
     try {
-      const cur = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+      const cur = latestDispOptsRaw(displayOptions);
       const bannerOpts = JSON.stringify({ ...cur, bannerColor: color, bannerOpacity: opacity });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: bannerOpts }); } catch {}
-      await customFetch(`/api/dealers/${dealerId}`, {
+      const _uqm = (old: any) => old ? { ...old, displayOptions: bannerOpts } : old;
+      qc.setQueryData(['/api/dealers/my'], _uqm);
+      qc.setQueryData([`/api/dealers/${dealerId}`], _uqm);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
         body: JSON.stringify({ displayOptions: bannerOpts }),
-      });
+      }));
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Bandeau enregistré ✓' });
@@ -2500,7 +2532,7 @@ function FooterColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
 
   // Live preview — broadcast footer changes immediately so storefront tabs update without saving
   useEffect(() => {
-    const cur = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+    const cur = latestDispOptsRaw(displayOptions);
     const footerOpts = JSON.stringify({
       ...cur,
       footerColor: color, footerTagline: tagline,
@@ -2517,7 +2549,7 @@ function FooterColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
   const handleSave = async () => {
     setSaving(true);
     try {
-      const cur = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+      const cur = latestDispOptsRaw(displayOptions);
       const footerOpts = JSON.stringify({
         ...cur,
         footerColor: color, footerTagline: tagline,
@@ -2525,10 +2557,13 @@ function FooterColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
         footerFont: ftFont, footerTextColor: ftColor,
       });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: footerOpts }); } catch {}
-      await customFetch(`/api/dealers/${dealerId}`, {
+      const _uqm = (old: any) => old ? { ...old, displayOptions: footerOpts } : old;
+      qc.setQueryData(['/api/dealers/my'], _uqm);
+      qc.setQueryData([`/api/dealers/${dealerId}`], _uqm);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
         body: JSON.stringify({ displayOptions: footerOpts }),
-      });
+      }));
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Pied de page enregistré ✓' });
@@ -2755,7 +2790,7 @@ function AccentColorPicker({ dealerId, primaryColor }: { dealerId: number; prima
 }
 
 function CustomDomainBgSection({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
-  const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+  const parsed = latestDispOptsRaw(displayOptions);
   const [color,  setColor]  = useState<string>(parsed.customDomainBackground ?? '#f0f0f0');
   const [domain, setDomain] = useState<string>(parsed.customDomain ?? '');
   const [saving, setSaving] = useState(false);
@@ -2764,7 +2799,7 @@ function CustomDomainBgSection({ dealerId, displayOptions }: { dealerId: number;
 
   // Sync when dealer data refreshes
   useEffect(() => {
-    const p = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+    const p = latestDispOptsRaw(displayOptions);
     setColor(p.customDomainBackground ?? '#f0f0f0');
     setDomain(p.customDomain ?? '');
   }, [displayOptions]);
@@ -2772,9 +2807,10 @@ function CustomDomainBgSection({ dealerId, displayOptions }: { dealerId: number;
   const handleSave = async () => {
     setSaving(true);
     try {
-      const current = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+      const current = latestDispOptsRaw(displayOptions);
       const newOpts = JSON.stringify({ ...current, customDomainBackground: color, customDomain: domain.trim() || undefined });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq2 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq2); qc.setQueryData([`/api/dealers/${dealerId}`], _uq2);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
@@ -2833,7 +2869,7 @@ function CustomDomainBgSection({ dealerId, displayOptions }: { dealerId: number;
 }
 
 function SeoSection({ dealerId, displayOptions, dealerName, dealerCity }: { dealerId: number; displayOptions?: string | null; dealerName?: string | null; dealerCity?: string | null }) {
-  const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+  const parsed = latestDispOptsRaw(displayOptions);
   const [title,    setTitle]    = useState<string>(parsed.seoTitle       ?? '');
   const [desc,     setDesc]     = useState<string>(parsed.seoDescription ?? '');
   const [keywords, setKeywords] = useState<string>(parsed.seoKeywords    ?? '');
@@ -2847,7 +2883,7 @@ function SeoSection({ dealerId, displayOptions, dealerName, dealerCity }: { deal
   const qc = useQueryClient();
 
   useEffect(() => {
-    const p = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+    const p = latestDispOptsRaw(displayOptions);
     setTitle(p.seoTitle ?? '');
     setDesc(p.seoDescription ?? '');
     setKeywords(p.seoKeywords ?? '');
@@ -2857,7 +2893,7 @@ function SeoSection({ dealerId, displayOptions, dealerName, dealerCity }: { deal
   const handleSave = async () => {
     setSaving(true);
     try {
-      const current = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+      const current = latestDispOptsRaw(displayOptions);
       const newOpts = JSON.stringify({
         ...current,
         seoTitle:       title.trim()    || undefined,
@@ -2865,11 +2901,11 @@ function SeoSection({ dealerId, displayOptions, dealerName, dealerCity }: { deal
         seoKeywords:    keywords.trim() || undefined,
         seoH1:          h1.trim()       || undefined,
       });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'SEO enregistré ✓' });
@@ -3167,10 +3203,11 @@ function PageSeoEditor({ dealerId, tab, displayOptions, pageLabel, dealerName, d
   const save = async () => {
     setSaving(true);
     try {
-      const current = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+      const current = latestDispOptsRaw(displayOptions);
       const pageSeo = { ...(current.pageSeo ?? {}), [tab]: { title: title.trim() || undefined, description: desc.trim() || undefined, h1: h1.trim() || undefined } };
       const newOpts = JSON.stringify({ ...current, pageSeo });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq3 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq3); qc.setQueryData([`/api/dealers/${dealerId}`], _uq3);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
@@ -3393,7 +3430,7 @@ function SectionTitleFields({
 }
 
 function TypographySection({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
-  const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+  const parsed = latestDispOptsRaw(displayOptions);
   // Per-heading keys; fall back to old globalTitleColor/globalTitleSize for existing dealers
   const [h2Color,  setH2Color]  = useState<string>(parsed.h2Color ?? parsed.globalTitleColor ?? '');
   const [h2Size,   setH2Size]   = useState<string>(parsed.h2Size  ?? parsed.globalTitleSize  ?? '');
@@ -3433,7 +3470,7 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
   const qc = useQueryClient();
 
   useEffect(() => {
-    const p = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+    const p = latestDispOptsRaw(displayOptions);
     setH2Color(p.h2Color  ?? p.globalTitleColor ?? '');
     setH2Size(p.h2Size    ?? p.globalTitleSize  ?? '');
     setH2Bold(p.h2Bold    ?? true);
@@ -3470,7 +3507,7 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
   const handleSave = async () => {
     setSaving(true);
     try {
-      const current = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+      const current = latestDispOptsRaw(displayOptions);
 
       // Reset ALL per-section typography overrides (size + bold/italic/caps) so the
       // global settings govern everything. Individual sections can re-override afterwards;
@@ -3555,7 +3592,8 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
       // Instant preview — broadcast before network round-trip so the storefront tab updates immediately
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       // Save dealer displayOptions
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq4 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq4); qc.setQueryData([`/api/dealers/${dealerId}`], _uq4);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
@@ -3780,7 +3818,7 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         </button>
         {(() => {
           // Check if current local state differs from saved displayOptions
-          const saved = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+          const saved = latestDispOptsRaw(displayOptions);
           const hasChanges =
             (h2Color   || '') !== (saved.h2Color   ?? saved.globalTitleColor ?? '') ||
             (h2Size    || '') !== (saved.h2Size     ?? saved.globalTitleSize  ?? '') ||
@@ -3819,7 +3857,7 @@ const SOCIAL_PLATFORMS = [
 ] as const;
 
 function SocialLinksEditor({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
-  const parsed  = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+  const parsed  = latestDispOptsRaw(displayOptions);
   const initial = (parsed.socialLinks ?? {}) as Record<string, string>;
   const [links, setLinks] = useState<Record<string, string>>(() =>
     Object.fromEntries(SOCIAL_PLATFORMS.map(p => [p.id, initial[p.id] ?? '']))
@@ -3829,7 +3867,7 @@ function SocialLinksEditor({ dealerId, displayOptions }: { dealerId: number; dis
   const qc = useQueryClient();
 
   useEffect(() => {
-    const p = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+    const p = latestDispOptsRaw(displayOptions);
     const sl = (p.socialLinks ?? {}) as Record<string, string>;
     setLinks(Object.fromEntries(SOCIAL_PLATFORMS.map(px => [px.id, sl[px.id] ?? ''])));
   }, [displayOptions]);
@@ -3837,14 +3875,17 @@ function SocialLinksEditor({ dealerId, displayOptions }: { dealerId: number; dis
   const handleSave = async () => {
     setSaving(true);
     try {
-      const current = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+      const current = latestDispOptsRaw(displayOptions);
       const socialLinks = Object.fromEntries(Object.entries(links).filter(([, v]) => v.trim()));
       const newSocialDisp = JSON.stringify({ ...current, socialLinks });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newSocialDisp }); } catch {}
-      await customFetch(`/api/dealers/${dealerId}`, {
+      const _uqm = (old: any) => old ? { ...old, displayOptions: newSocialDisp } : old;
+      qc.setQueryData(['/api/dealers/my'], _uqm);
+      qc.setQueryData([`/api/dealers/${dealerId}`], _uqm);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
         body: JSON.stringify({ displayOptions: newSocialDisp }),
-      });
+      }));
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Réseaux sociaux enregistrés ✓' });
@@ -3889,7 +3930,7 @@ function SocialLinksEditor({ dealerId, displayOptions }: { dealerId: number; dis
 // ── Button theme ──────────────────────────────────────────────────────────────
 
 function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
-  const parsed = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+  const parsed = latestDispOptsRaw(displayOptions);
   const [btnColor,    setBtnColor]    = useState<string>(parsed.buttonColor     ?? '#2563EB');
   const [btnText,     setBtnText]     = useState<string>(parsed.buttonTextColor ?? '#ffffff');
   const [btnShape,    setBtnShape]    = useState<string>(parsed.buttonShape     ?? 'rounded');
@@ -3900,7 +3941,7 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
   const qc = useQueryClient();
 
   useEffect(() => {
-    const p = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+    const p = latestDispOptsRaw(displayOptions);
     setBtnColor(p.buttonColor     ?? '#2563EB');
     setBtnText(p.buttonTextColor  ?? '#ffffff');
     setBtnShape(p.buttonShape     ?? 'rounded');
@@ -3910,7 +3951,7 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
 
   // Broadcast live preview whenever any value changes so the storefront tab updates in real-time
   const broadcastPreview = (patch: Record<string, string>) => {
-    const current = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+    const current = latestDispOptsRaw(displayOptions);
     const preview = JSON.stringify({ ...current, buttonColor: btnColor, buttonTextColor: btnText, buttonShape: btnShape, buttonSize: btnSize, buttonHover: btnHover, ...patch });
     try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: preview }); } catch {}
   };
@@ -3918,14 +3959,14 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
   const handleSave = async () => {
     setSaving(true);
     try {
-      const current = (() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } })();
+      const current = latestDispOptsRaw(displayOptions);
       const newOpts = JSON.stringify({ ...current, buttonColor: btnColor, buttonTextColor: btnText, buttonShape: btnShape, buttonSize: btnSize, buttonHover: btnHover });
       // Broadcast BEFORE the network round-trip so the storefront tab updates immediately
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
-      await customFetch(`/api/dealers/${dealerId}`, {
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
         body: JSON.stringify({ displayOptions: newOpts }),
-      });
+      }));
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Thème des boutons enregistré ✓' });
@@ -4197,9 +4238,9 @@ function InfoPageBlockEditor({
   const [descFont, setDescFont] = useState<string>(parsed.descFont ?? '');
 
   // Info cards
-  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaBtnSize: string; ctaBg: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'faq' | string; bgColor?: string; faqTextColor?: string; faqTitleColor?: string; faqBodyColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean; sectionTitleIcon?: string };
+  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaBtnSize: string; ctaBg: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'faq' | string; bgColor?: string; faqTextColor?: string; faqTitleColor?: string; faqBodyColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold?: boolean; titleCaps?: boolean; subtitleBold?: boolean; subtitleCaps?: boolean; image: string; shadow: boolean; sectionTitleIcon?: string };
   const [cards, setCards] = useState<PageInfoCard[]>(() =>
-    (parsed.infoCards ?? []).map((x: any, i: number) => ({ ...x, _id: i }))
+    ((Array.isArray(parsed.infoCards) ? parsed.infoCards : []) as any).map((x: any, i: number) => ({ ...x, _id: i }))
   );
   const nextCardId = useRef(cards.length);
   const [openIconPicker, setOpenIconPicker] = useState<number | null>(null);
@@ -4223,7 +4264,7 @@ function InfoPageBlockEditor({
   const icoPreview = React.useMemo(() => {
     const _H2D: Record<string, [number, string, number]> = { sm: [36, 'w-4 h-4', 8], md: [48, 'w-6 h-6', 10], lg: [56, 'w-7 h-7', 12] };
     try {
-      const p = displayOptions ? JSON.parse(displayOptions) : {};
+      const p = latestDispOptsRaw(displayOptions);
       const bg: string = String(p.iconBgColor ?? '');
       const fg: string = String(p.iconFgColor ?? '');
       const sz: string = String(p.iconSizeH2 ?? 'md');
@@ -4236,8 +4277,8 @@ function InfoPageBlockEditor({
     }
   }, [displayOptions, primaryColor]);
 
-  const addCard    = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'lg',      titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
-  const addDivider = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '',     subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'divider', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
+  const addCard    = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'lg',      titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: undefined, titleCaps: undefined, subtitleBold: undefined, subtitleCaps: undefined, image: '', shadow: false }]);
+  const addDivider = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '',     subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'divider', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: undefined, titleCaps: undefined, subtitleBold: undefined, subtitleCaps: undefined, image: '', shadow: false }]);
   const addTestimonial = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '5', subtitleIcon: '', title: 'Client satisfait', subtitle: 'Achat vérifié', text: 'Service impeccable, je recommande vivement cette concession.', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'testimonial', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
   const addFaq        = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'faq', bgColor: '', faqTextColor: '', faqTitleColor: '', faqBodyColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
   const updateCard = (id: number, field: string, value: string | boolean) => setCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
@@ -4292,12 +4333,13 @@ function InfoPageBlockEditor({
         // Migrate per-page banner key if slug changed (Task #227)
         if (newSlug !== oldSlug && displayOptions) {
           try {
-            const cur = JSON.parse(displayOptions);
+            const cur = latestDispOptsRaw(displayOptions);
             const migratedBanners = migratePageBanners(cur.pageBanners ?? {}, oldSlug, newSlug);
             if (migratedBanners !== (cur.pageBanners ?? {})) {
               const migOpts = JSON.stringify({ ...cur, pageBanners: migratedBanners });
               try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: migOpts }); } catch {}
-              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: migOpts }) });
+              const _uq5 = (old: any) => old ? { ...old, displayOptions: migOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq5); qc.setQueryData([`/api/dealers/${dealerId}`], _uq5);
+              await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: migOpts }) }));
             }
           } catch { /* non-fatal — banner stays under old key */ }
         }
@@ -4518,10 +4560,10 @@ function InfoPageBlockEditor({
                       )}
                     </div>
                       <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
-                      <button type="button" title="Gras" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, titleBold: !card.titleBold } : c))}
-                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
-                      <button type="button" title="Majuscules" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, titleCaps: !card.titleCaps } : c))}
-                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleCaps !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                      <button type="button" title="Gras" onClick={() => { const v = card.titleBold; setCards(prev => prev.map(c => c._id === card._id ? { ...c, titleBold: v === undefined ? true : v === true ? false : undefined } : c)); }}
+                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleBold === true ? 'bg-accent text-accent-foreground' : card.titleBold === false ? 'text-muted-foreground/50 hover:bg-muted' : 'border border-dashed border-border text-muted-foreground/60 hover:bg-muted'}`}>B</button>
+                      <button type="button" title="Majuscules" onClick={() => { const v = card.titleCaps; setCards(prev => prev.map(c => c._id === card._id ? { ...c, titleCaps: v === undefined ? true : v === true ? false : undefined } : c)); }}
+                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleCaps === true ? 'bg-accent text-accent-foreground' : card.titleCaps === false ? 'text-muted-foreground/50 hover:bg-muted' : 'border border-dashed border-border text-muted-foreground/60 hover:bg-muted'}`}>AA</button>
                       <Input value={card.title} onChange={e => updateCard(card._id, 'title', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Titre principal" className="text-sm h-8 flex-1" />
                     </div>
                     <div className="flex items-center gap-2">
@@ -4556,10 +4598,10 @@ function InfoPageBlockEditor({
                         )}
                       </div>
                       <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
-                      <button type="button" title="Gras" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: !card.subtitleBold } : c))}
-                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
-                      <button type="button" title="Majuscules" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: !card.subtitleCaps } : c))}
-                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                      <button type="button" title="Gras" onClick={() => { const v = card.subtitleBold; setCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: v === undefined ? true : v === true ? false : undefined } : c)); }}
+                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold === true ? 'bg-accent text-accent-foreground' : card.subtitleBold === false ? 'text-muted-foreground/50 hover:bg-muted' : 'border border-dashed border-border text-muted-foreground/60 hover:bg-muted'}`}>B</button>
+                      <button type="button" title="Majuscules" onClick={() => { const v = card.subtitleCaps; setCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: v === undefined ? true : v === true ? false : undefined } : c)); }}
+                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps === true ? 'bg-accent text-accent-foreground' : card.subtitleCaps === false ? 'text-muted-foreground/50 hover:bg-muted' : 'border border-dashed border-border text-muted-foreground/60 hover:bg-muted'}`}>AA</button>
                       <Input value={card.subtitle} onChange={e => updateCard(card._id, 'subtitle', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8 flex-1" />
                     </div>
                   </div>
@@ -4597,10 +4639,10 @@ function InfoPageBlockEditor({
                       )}
                     </div>
                       <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
-                      <button type="button" title="Gras" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: !card.subtitleBold } : c))}
-                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
-                      <button type="button" title="Majuscules" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: !card.subtitleCaps } : c))}
-                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                      <button type="button" title="Gras" onClick={() => { const v = card.subtitleBold; setCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: v === undefined ? true : v === true ? false : undefined } : c)); }}
+                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold === true ? 'bg-accent text-accent-foreground' : card.subtitleBold === false ? 'text-muted-foreground/50 hover:bg-muted' : 'border border-dashed border-border text-muted-foreground/60 hover:bg-muted'}`}>B</button>
+                      <button type="button" title="Majuscules" onClick={() => { const v = card.subtitleCaps; setCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: v === undefined ? true : v === true ? false : undefined } : c)); }}
+                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps === true ? 'bg-accent text-accent-foreground' : card.subtitleCaps === false ? 'text-muted-foreground/50 hover:bg-muted' : 'border border-dashed border-border text-muted-foreground/60 hover:bg-muted'}`}>AA</button>
                       <Input value={card.subtitle} onChange={e => updateCard(card._id, 'subtitle', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="En-tête de sous-section (optionnel)" className="text-sm h-8 flex-1" />
                     </div>
                     <div className="flex items-center gap-2">
@@ -4637,10 +4679,10 @@ function InfoPageBlockEditor({
                       )}
                     </div>
                       <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
-                      <button type="button" title="Gras" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, titleBold: !card.titleBold } : c))}
-                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
-                      <button type="button" title="Majuscules" onClick={() => setCards(prev => prev.map(c => c._id === card._id ? { ...c, titleCaps: !card.titleCaps } : c))}
-                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                      <button type="button" title="Gras" onClick={() => { const v = card.titleBold; setCards(prev => prev.map(c => c._id === card._id ? { ...c, titleBold: v === undefined ? true : v === true ? false : undefined } : c)); }}
+                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleBold === true ? 'bg-accent text-accent-foreground' : card.titleBold === false ? 'text-muted-foreground/50 hover:bg-muted' : 'border border-dashed border-border text-muted-foreground/60 hover:bg-muted'}`}>B</button>
+                      <button type="button" title="Majuscules" onClick={() => { const v = card.titleCaps; setCards(prev => prev.map(c => c._id === card._id ? { ...c, titleCaps: v === undefined ? true : v === true ? false : undefined } : c)); }}
+                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleCaps === true ? 'bg-accent text-accent-foreground' : card.titleCaps === false ? 'text-muted-foreground/50 hover:bg-muted' : 'border border-dashed border-border text-muted-foreground/60 hover:bg-muted'}`}>AA</button>
                       <Input value={card.title} onChange={e => updateCard(card._id, 'title', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Titre de la fiche" className="text-sm h-8 flex-1" />
                     </div>
                   </div>
@@ -4909,11 +4951,12 @@ function PageBannerUploader({ dealerId, slug, label, displayOptions }: {
   })();
   const saveBanner = async (url: string | null) => {
     try {
-      const cur = (() => { try { return JSON.parse(displayOptions ?? '{}'); } catch { return {}; } })();
+      const cur = latestDispOptsRaw(displayOptions);
       const pageBanners = { ...(cur.pageBanners ?? {}), [slug]: url };
       const bannerOpts = JSON.stringify({ ...cur, pageBanners });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: bannerOpts }); } catch {}
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: bannerOpts }) });
+      const _uq6 = (old: any) => old ? { ...old, displayOptions: bannerOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq6); qc.setQueryData([`/api/dealers/${dealerId}`], _uq6);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: bannerOpts }) }));
       qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
     } catch { /* non-critical */ }
   };
@@ -4986,7 +5029,8 @@ function PageBottomSectionsEditor({ dealerId, pageKey, displayOptions }: {
       const cur = _parse(displayOptions);
       const pageBottomSections = { ...(cur.pageBottomSections ?? {}), [pageKey]: sections };
       const newOpts = JSON.stringify({ ...cur, pageBottomSections });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq7 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq7); qc.setQueryData([`/api/dealers/${dealerId}`], _uq7);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Section mise à jour ✓' });
@@ -5036,8 +5080,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, [editingSystem]);
-  const currentDispOpts = (() => { try { return dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {}; } catch { return {}; } })();
-  const getLatestDispOpts = () => { try { return dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {}; } catch { return {}; } };
+  const currentDispOpts = latestDispOptsRaw(dealer?.displayOptions);
+  const getLatestDispOpts = () => { try { const _raw = ((qc.getQueryData(['/api/dealers/my']) as any)?.displayOptions ?? dealer?.displayOptions) as string | null | undefined; return _raw ? JSON.parse(_raw) : {}; } catch { return {}; } };
   // backward-compat: old data stored 'carousel' in listingsColumns
   const _rawCols = currentDispOpts.listingsColumns;
   const [selectedColumns, setSelectedColumns] = useState<ListingsColumns>(
@@ -5063,7 +5107,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setSavingVehLayout(true);
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), vehiculesColumns: cols, vehiculesRows: rows });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq8 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq8); qc.setQueryData([`/api/dealers/${dealerId}`], _uq8);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
@@ -5076,7 +5121,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const saveVehiculesShowBy = async (showBy: string, showTag: string) => {
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), vehiculeShowBy: showBy, vehiculeShowTag: showTag });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq9 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq9); qc.setQueryData([`/api/dealers/${dealerId}`], _uq9);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
@@ -5169,11 +5215,11 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setSavingAvis(true);
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), reviewsPageTitle: reviewsPageTitle.trim(), reviewsTitleBold, reviewsTitleCaps, reviewsTitleSize, reviewsTitleFont, reviewsTitleIcon: reviewsTitleIcon.trim(), reviewsFormTitle: reviewsFormTitle.trim(), reviewsFormTitleBold, reviewsFormTitleCaps, reviewsFormTitleIcon: reviewsFormTitleIcon.trim() });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Avis enregistré ✓' });
@@ -5201,7 +5247,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setSavingAbout(true);
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), descriptionSize, descriptionTitleSize, descriptionFont, descriptionTitleFont, descriptionTitleBold, descriptionTitleCaps, descriptionTitleItalic, descriptionTitleColor, descriptionTitleAlign, descriptionSubtitleBold, descriptionSubtitleCaps, descriptionSubtitleItalic, descriptionSubtitleColor, descriptionSubtitleAlign, descriptionSubtitleSize, descriptionSubtitleFont, descriptionTitle: descriptionTitle.trim() || 'À propos', descriptionSubtitle: descriptionSubtitle.trim(), descriptionTitleIcon: descriptionTitleIcon.trim(), descriptionSubtitleIcon: descriptionSubtitleIcon.trim(), descriptionCardShadow, aproposCardDefaults });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ description: aboutText.trim() || null, displayOptions: newOpts }) });
+      const _uq10 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq10); qc.setQueryData([`/api/dealers/${dealerId}`], _uq10);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ description: aboutText.trim() || null, displayOptions: newOpts }) }));
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
@@ -5235,7 +5282,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setSavingYt(true);
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), promoVideoUrl: url, showPromoVideo: true });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq11 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq11); qc.setQueryData([`/api/dealers/${dealerId}`], _uq11);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
@@ -5251,7 +5299,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setShowPromoVideo(next);
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), showPromoVideo: next });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq12 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq12); qc.setQueryData([`/api/dealers/${dealerId}`], _uq12);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
@@ -5270,7 +5319,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const url = await uploadImage(file, token);
       setFreshVideoUrl(url);
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), promoVideoUrl: url });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq13 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq13); qc.setQueryData([`/api/dealers/${dealerId}`], _uq13);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
@@ -5285,7 +5335,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setFreshVideoUrl('');
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), promoVideoUrl: null });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq14 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq14); qc.setQueryData([`/api/dealers/${dealerId}`], _uq14);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
@@ -5305,7 +5356,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const url = await uploadImage(file, token);
       setFreshThumbnail(url);
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), promoVideoThumbnail: url });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq15 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq15); qc.setQueryData([`/api/dealers/${dealerId}`], _uq15);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
@@ -5320,7 +5372,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setFreshThumbnail('');
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), promoVideoThumbnail: null });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq16 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq16); qc.setQueryData([`/api/dealers/${dealerId}`], _uq16);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
@@ -5382,11 +5435,11 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setSavingContactTypo(true);
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), contactPageTitle: contactPageTitle.trim(), contactTitleBold, contactTitleCaps, contactTitleSize, contactTitleFont, contactTitleIcon: contactTitleIcon.trim(), contactBookingTitle: contactBookingTitle.trim(), contactBookingTitleBold, contactBookingTitleCaps, contactBookingTitleSize, contactBookingTitleFont, contactBookingTitleIcon: contactBookingTitleIcon.trim(), contactBookingSubtitle: contactBookingSubtitle.trim(), contactBookingSubtitleBold, contactBookingSubtitleCaps, contactBookingSubtitleSize, contactBookingSubtitleFont, contactBookingSubtitleIcon: contactBookingSubtitleIcon.trim(), contactBranchesTitle: contactBranchesTitle.trim(), contactBranchesTitleBold, contactBranchesTitleCaps, contactBranchesTitleSize, contactBranchesTitleFont, contactBranchesTitleIcon: contactBranchesTitleIcon.trim(), contactBranchesSubtitle: contactBranchesSubtitle.trim(), contactBranchesSubtitleBold, contactBranchesSubtitleCaps, contactBranchesSubtitleSize, contactBranchesSubtitleFont, contactBranchesSubtitleIcon: contactBranchesSubtitleIcon.trim() });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Contact enregistré ✓' });
@@ -5398,7 +5451,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), contactCardShadow });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ city: contactCity.trim() || null, address: contactAddress.trim() || null, phone: contactPhone.trim() || null, email: contactEmail.trim() || null, displayOptions: newOpts }) });
+      const _uq17 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq17); qc.setQueryData([`/api/dealers/${dealerId}`], _uq17);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ city: contactCity.trim() || null, address: contactAddress.trim() || null, phone: contactPhone.trim() || null, email: contactEmail.trim() || null, displayOptions: newOpts }) }));
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
@@ -5432,10 +5486,13 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setSavingFooter(true);
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), footerSections: sections });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
+      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+      qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Footer mis à jour ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingFooter(false);
@@ -5486,7 +5543,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   useEffect(() => {
     if (!dealer?.displayOptions) return;
     try {
-      const opts = JSON.parse(dealer.displayOptions);
+      const opts = latestDispOptsRaw(dealer?.displayOptions);
       setBlogTitle(opts.blogTitle    ?? '');
       setBlogSubtitle(opts.blogSubtitle ?? '');
       setGuideTitle(opts.guideTitle    ?? '');
@@ -5513,7 +5570,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     const subtitleIconVal  = (type === 'blog' ? blogSubtitleIcon  : guideSubtitleIcon).trim();
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), [titleKey]: title.trim() || undefined, [subtitleKey]: subtitle.trim() || undefined, [titleStyleKey]: _hasOverride(titleStyle) ? titleStyle : undefined, [subtitleStyleKey]: _hasOverride(subtitleStyle) ? subtitleStyle : undefined, [cardDefaultsKey]: cardDefaults, [titleIconKey]: titleIconVal, [subtitleIconKey]: subtitleIconVal });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq18 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq18); qc.setQueryData([`/api/dealers/${dealerId}`], _uq18);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       // Use setQueryData only (no invalidateQueries) so blogPosts/guidePosts state is not reset by a refetch
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
@@ -5530,7 +5588,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setSavingLayout(true);
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), listingsColumns: cols, listingsMode: mode, listingsRows: rows });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq19 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq19); qc.setQueryData([`/api/dealers/${dealerId}`], _uq19);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
@@ -5544,7 +5603,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const saveAnnoncesShowBy = async (showBy: string, showTag: string) => {
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), annoncesShowBy: showBy, annoncesShowTag: showTag });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq20 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq20); qc.setQueryData([`/api/dealers/${dealerId}`], _uq20);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
@@ -5570,7 +5630,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const INFO_TEXT_SIZES  = INFO_FONT_SIZES;
   const [infoCardsTitle, setInfoCardsTitle] = useState<string>(currentDispOpts.infoCardsTitle ?? '');
   const [infoCards, setInfoCards] = useState<InfoCard[]>(
-    (currentDispOpts.infoCards ?? []).map((x: any, i: number) => ({
+    ((Array.isArray(currentDispOpts.infoCards) ? currentDispOpts.infoCards : []) as any).map((x: any, i: number) => ({
       _id: i, icon: x.icon ?? 'Star', subtitleIcon: x.subtitleIcon ?? '', title: x.title ?? '', subtitle: x.subtitle ?? '', text: x.text ?? '', cta: x.cta ?? '', ctaUrl: x.ctaUrl ?? '', ctaAlign: x.ctaAlign ?? 'left', size: x.size ?? 'lg',
       titleSize: (x.titleSize === 'base' || x.titleSize === 'sm' ? '' : x.titleSize) ?? '', textSize: (x.textSize === 'sm' ? '' : x.textSize) ?? '', titleFont: x.titleFont ?? '', textFont: x.textFont ?? '', titleBold: x.titleBold ?? true, titleCaps: x.titleCaps ?? (x.size === 'lg' || x.size === 'banner' ? true : false), subtitleBold: x.subtitleBold ?? true, subtitleCaps: x.subtitleCaps ?? (x.size === 'sm' ? true : false), image: x.image ?? '',
     }))
@@ -5590,7 +5650,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
 
   // ── Home page info cards ──
   const [homeInfoCards, setHomeInfoCards] = React.useState<InfoCard[]>(
-    (currentDispOpts.homeInfoCards ?? []).map((x: any, i: number) => ({
+    ((Array.isArray(currentDispOpts.homeInfoCards) ? currentDispOpts.homeInfoCards : []) as any).map((x: any, i: number) => ({
       _id: i, icon: x.icon ?? '', subtitleIcon: x.subtitleIcon ?? '', title: x.title ?? '',
       subtitle: x.subtitle ?? '', text: x.text ?? '', cta: x.cta ?? '', ctaUrl: x.ctaUrl ?? '',
       ctaAlign: x.ctaAlign ?? 'left', size: x.size ?? 'lg',
@@ -5612,7 +5672,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     const clean = cards.map(({ _id, ...rest }) => rest);
     const newOpts = JSON.stringify({ ...getLatestDispOpts(), homeInfoCards: clean });
     try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
-    customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) })
+    const _uq21 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq21); qc.setQueryData([`/api/dealers/${dealerId}`], _uq21);
+    queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }))
       .then(() => {
         qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
         qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
@@ -5662,7 +5723,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const clean = cards.map(({ _id, ...rest }) => rest);
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), homeInfoCards: clean });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq22 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq22); qc.setQueryData([`/api/dealers/${dealerId}`], _uq22);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: 'Fiches enregistrées ✓' });
@@ -5699,7 +5761,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
 
   // ── Blog info cards ──
   const [blogInfoCards, setBlogInfoCards] = React.useState<InfoCard[]>(
-    (currentDispOpts.blogInfoCards ?? []).map((x: any, i: number) => ({
+    ((Array.isArray(currentDispOpts.blogInfoCards) ? currentDispOpts.blogInfoCards : []) as any).map((x: any, i: number) => ({
       _id: i, icon: x.icon ?? '', subtitleIcon: x.subtitleIcon ?? '', title: x.title ?? '',
       subtitle: x.subtitle ?? '', text: x.text ?? '', cta: x.cta ?? '', ctaUrl: x.ctaUrl ?? '',
       ctaAlign: x.ctaAlign ?? 'left', size: x.size ?? 'lg',
@@ -5720,7 +5782,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     const clean = cards.map(({ _id, ...rest }) => rest);
     const newOpts = JSON.stringify({ ...getLatestDispOpts(), blogInfoCards: clean });
     try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
-    customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) })
+    const _uq23 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq23); qc.setQueryData([`/api/dealers/${dealerId}`], _uq23);
+    queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }))
       .then(() => { qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] }); qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }); })
       .catch(() => toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' }));
   };
@@ -5740,7 +5803,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const clean = cards.map(({ _id, ...rest }) => rest);
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), blogInfoCards: clean });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq24 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq24); qc.setQueryData([`/api/dealers/${dealerId}`], _uq24);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: 'Blocs enregistrés ✓' });
@@ -5767,7 +5831,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
 
   // ── Guide info cards ──
   const [guideInfoCards, setGuideInfoCards] = React.useState<InfoCard[]>(
-    (currentDispOpts.guideInfoCards ?? []).map((x: any, i: number) => ({
+    ((Array.isArray(currentDispOpts.guideInfoCards) ? currentDispOpts.guideInfoCards : []) as any).map((x: any, i: number) => ({
       _id: i, icon: x.icon ?? '', subtitleIcon: x.subtitleIcon ?? '', title: x.title ?? '',
       subtitle: x.subtitle ?? '', text: x.text ?? '', cta: x.cta ?? '', ctaUrl: x.ctaUrl ?? '',
       ctaAlign: x.ctaAlign ?? 'left', size: x.size ?? 'lg',
@@ -5788,7 +5852,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     const clean = cards.map(({ _id, ...rest }) => rest);
     const newOpts = JSON.stringify({ ...getLatestDispOpts(), guideInfoCards: clean });
     try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
-    customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) })
+    const _uq25 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq25); qc.setQueryData([`/api/dealers/${dealerId}`], _uq25);
+    queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }))
       .then(() => { qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] }); qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }); })
       .catch(() => toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' }));
   };
@@ -5808,7 +5873,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const clean = cards.map(({ _id, ...rest }) => rest);
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), guideInfoCards: clean });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq26 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq26); qc.setQueryData([`/api/dealers/${dealerId}`], _uq26);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: 'Blocs enregistrés ✓' });
@@ -5859,7 +5925,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     const next = arrayMove(homeSectionOrder, oldIdx, newIdx);
     setHomeSectionOrder(next);
     const newOpts = JSON.stringify({ ...getLatestDispOpts(), homeSectionOrder: next });
-    customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) })
+    const _uq27 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq27); qc.setQueryData([`/api/dealers/${dealerId}`], _uq27);
+    queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }))
       .then(() => qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }))
       .catch(() => {});
   };
@@ -5880,7 +5947,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const next = arrayMove(prev, oldIdx, newIdx);
       const clean = next.map(({ _id, ...rest }) => rest);
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), infoCards: clean });
-      customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) })
+      const _uq28 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq28); qc.setQueryData([`/api/dealers/${dealerId}`], _uq28);
+      queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }))
         .then(() => qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }))
         .catch(() => toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' }));
       return next;
@@ -5958,7 +6026,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     try {
       const clean = infoCards.map(({ _id, ...rest }) => rest);
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), infoCards: clean, infoCardsTitle: infoCardsTitle.trim() });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq29 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq29); qc.setQueryData([`/api/dealers/${dealerId}`], _uq29);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: 'Fiches enregistrées ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
@@ -6038,7 +6107,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
         whySectionSize,
         whySectionIcon: whySectionIcon.trim(),
       });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq30 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq30); qc.setQueryData([`/api/dealers/${dealerId}`], _uq30);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Section mise à jour ✓' });
@@ -6114,12 +6184,13 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       // Migrate the banner key when the slug changed
       if (editOrigSlug && newSlug !== editOrigSlug && dealerId) {
         try {
-          const cur = dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {};
+          const cur = latestDispOptsRaw(dealer?.displayOptions);
           if (cur.pageBanners && editOrigSlug in cur.pageBanners) {
             const bannerUrl = cur.pageBanners[editOrigSlug];
             const { [editOrigSlug]: _old, ...rest } = cur.pageBanners;
             const next = bannerUrl ? { ...rest, [newSlug]: bannerUrl } : rest;
-            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, pageBanners: next }) }) });
+            const _nq31 = JSON.stringify({ ...cur, pageBanners: next }); const _uq31 = (old: any) => old ? { ...old, displayOptions: _nq31 } : old; qc.setQueryData(['/api/dealers/my'], _uq31); qc.setQueryData([`/api/dealers/${dealerId}`], _uq31);
+            await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: _nq31 }) }));
           }
         } catch { /* non-critical — banner migration is best-effort */ }
       }
@@ -6144,10 +6215,11 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       // Remove the deleted page's banner from displayOptions.pageBanners
       if (pageSlug && dealerId) {
         try {
-          const cur = dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {};
+          const cur = latestDispOptsRaw(dealer?.displayOptions);
           if (cur.pageBanners && pageSlug in cur.pageBanners) {
             const { [pageSlug]: _removed, ...rest } = cur.pageBanners;
-            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, pageBanners: rest }) }) });
+            const _nq32 = JSON.stringify({ ...cur, pageBanners: rest }); const _uq32 = (old: any) => old ? { ...old, displayOptions: _nq32 } : old; qc.setQueryData(['/api/dealers/my'], _uq32); qc.setQueryData([`/api/dealers/${dealerId}`], _uq32);
+            await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: _nq32 }) }));
           }
         } catch { /* non-critical — banner entry cleanup is best-effort */ }
       }
@@ -6211,7 +6283,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setSysOrder(newOrder);
     try {
       const newOpts = JSON.stringify({ ...getDispOpts(), systemPageOrder: newOrder });
-      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+      const _uq33 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq33); qc.setQueryData([`/api/dealers/${dealerId}`], _uq33);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       qc.setQueryData(['myDealer'], (old: any) => old ? { ...old, displayOptions: newOpts } : old);
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
@@ -6536,7 +6609,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                             onClick={async () => {
                               const cur = getLatestDispOpts();
                               const newOpts = JSON.stringify({ ...cur, promoEnabled: !promoEnabled });
-                              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                              const _uq34 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq34); qc.setQueryData([`/api/dealers/${dealerId}`], _uq34);
+                              await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
                               qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                             }}
                             className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${promoEnabled ? 'bg-accent' : 'bg-muted'}`}
@@ -6556,7 +6630,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                 const val = e.target.value.trim();
                                 const cur = getLatestDispOpts();
                                 const newOpts = JSON.stringify({ ...cur, promoText: val || undefined });
-                                await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                                const _uq35 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq35); qc.setQueryData([`/api/dealers/${dealerId}`], _uq35);
+                                await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
                                 qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                               }}
                             />
@@ -6574,7 +6649,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                     onChange={async (e) => {
                                       const cur = getLatestDispOpts();
                                       const newOpts = JSON.stringify({ ...cur, promoBgColor: e.target.value });
-                                      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                                      const _uq36 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq36); qc.setQueryData([`/api/dealers/${dealerId}`], _uq36);
+                                      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
                                       qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                                     }}
                                   />
@@ -6592,7 +6668,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                     onChange={async (e) => {
                                       const cur = getLatestDispOpts();
                                       const newOpts = JSON.stringify({ ...cur, promoTextColor: e.target.value });
-                                      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                                      const _uq37 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq37); qc.setQueryData([`/api/dealers/${dealerId}`], _uq37);
+                                      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
                                       qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                                     }}
                                   />
@@ -6610,7 +6687,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                     onClick={async () => {
                                       const cur = getLatestDispOpts();
                                       const newOpts = JSON.stringify({ ...cur, promoHeight: val });
-                                      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                                      const _uq38 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq38); qc.setQueryData([`/api/dealers/${dealerId}`], _uq38);
+                                      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
                                       qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                                     }}
                                     className={`px-2.5 py-1.5 transition-colors focus:outline-none ${i > 0 ? 'border-l border-border' : ''} ${
@@ -7610,9 +7688,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                   </div>
                                   <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
                                    <button type="button" title="Gras" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, titleBold: !card.titleBold } : c))}
-                                     className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                                     className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleBold === true ? 'bg-accent text-accent-foreground' : card.titleBold === false ? 'text-muted-foreground/50 hover:bg-muted' : 'border border-dashed border-border text-muted-foreground/60 hover:bg-muted'}`}>B</button>
                                    <button type="button" title="Majuscules" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, titleCaps: !card.titleCaps } : c))}
-                                     className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleCaps !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                                     className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleCaps === true ? 'bg-accent text-accent-foreground' : card.titleCaps === false ? 'text-muted-foreground/50 hover:bg-muted' : 'border border-dashed border-border text-muted-foreground/60 hover:bg-muted'}`}>AA</button>
                                   <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
                                     autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Titre principal" className="text-sm h-8 flex-1" />
                                 </div>
@@ -7649,9 +7727,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                   </div>
                                    <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
                                     <button type="button" title="Gras" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: !card.subtitleBold } : c))}
-                                      className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                                      className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold === true ? 'bg-accent text-accent-foreground' : card.subtitleBold === false ? 'text-muted-foreground/50 hover:bg-muted' : 'border border-dashed border-border text-muted-foreground/60 hover:bg-muted'}`}>B</button>
                                     <button type="button" title="Majuscules" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: !card.subtitleCaps } : c))}
-                                      className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                                      className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps === true ? 'bg-accent text-accent-foreground' : card.subtitleCaps === false ? 'text-muted-foreground/50 hover:bg-muted' : 'border border-dashed border-border text-muted-foreground/60 hover:bg-muted'}`}>AA</button>
                                    <Input value={card.subtitle} onChange={e => updateInfoCard(card._id, 'subtitle', e.target.value)}
                                      autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8 flex-1" />
                                  </div>
@@ -7692,9 +7770,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                   <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
                                    <SectionTitleIconPicker value={(card as any).subtitleIcon || ''} onChange={v => updateInfoCard(card._id, 'subtitleIcon', v)} />
                                    <button type="button" title="Gras" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleBold: !card.subtitleBold } : c))}
-                                     className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                                     className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleBold === true ? 'bg-accent text-accent-foreground' : card.subtitleBold === false ? 'text-muted-foreground/50 hover:bg-muted' : 'border border-dashed border-border text-muted-foreground/60 hover:bg-muted'}`}>B</button>
                                    <button type="button" title="Majuscules" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, subtitleCaps: !card.subtitleCaps } : c))}
-                                     className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                                     className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.subtitleCaps === true ? 'bg-accent text-accent-foreground' : card.subtitleCaps === false ? 'text-muted-foreground/50 hover:bg-muted' : 'border border-dashed border-border text-muted-foreground/60 hover:bg-muted'}`}>AA</button>
                                   <Input value={card.subtitle} onChange={e => updateInfoCard(card._id, 'subtitle', e.target.value)}
                                     autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="En-tête de sous-section (optionnel)" className="text-sm h-8 flex-1" />
                                 </div>
@@ -7731,9 +7809,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                   </div>
                                   <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
                                   <button type="button" title="Gras" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, titleBold: !card.titleBold } : c))}
-                                    className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleBold !== false ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                                    className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleBold === true ? 'bg-accent text-accent-foreground' : card.titleBold === false ? 'text-muted-foreground/50 hover:bg-muted' : 'border border-dashed border-border text-muted-foreground/60 hover:bg-muted'}`}>B</button>
                                   <button type="button" title="Majuscules" onClick={() => setInfoCards(prev => prev.map(c => c._id === card._id ? { ...c, titleCaps: !card.titleCaps } : c))}
-                                    className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                                    className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${card.titleCaps === true ? 'bg-accent text-accent-foreground' : card.titleCaps === false ? 'text-muted-foreground/50 hover:bg-muted' : 'border border-dashed border-border text-muted-foreground/60 hover:bg-muted'}`}>AA</button>
                                   <Input value={card.title} onChange={e => updateInfoCard(card._id, 'title', e.target.value)}
                                     autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Titre de la fiche" className="text-sm h-8 flex-1" />
                                 </div>
@@ -7826,7 +7904,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                   try {
                                     const clean = newCards.map(({ _id, ...rest }) => rest);
                                     const newOpts = JSON.stringify({ ...getLatestDispOpts(), infoCards: clean, infoCardsTitle: infoCardsTitle.trim() });
-                                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                                    const _uq39 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq39); qc.setQueryData([`/api/dealers/${dealerId}`], _uq39);
+                                    await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
                                     const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
                                     qc.setQueryData(['/api/dealers/my'], _upd);
                                     qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
@@ -9790,7 +9869,7 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
   const autoCleanedRef = React.useRef(false);
 
   const parseOpts = React.useCallback(
-    () => { try { return JSON.parse(dealer?.displayOptions ?? '{}'); } catch { return {}; } },
+    () => latestDispOptsRaw(dealer?.displayOptions),
     [dealer?.displayOptions],
   );
 
@@ -9842,10 +9921,14 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
 
     autoCleanedRef.current = true;
     const cur = parseOpts();
-    customFetch(`/api/dealers/${dealerId}`, {
+    const _nAC = JSON.stringify({ ...cur, blogPosts: newBlog, guidePosts: newGuide });
+    const _uAC = (old: any) => old ? { ...old, displayOptions: _nAC } : old;
+    qc.setQueryData(['/api/dealers/my'], _uAC);
+    qc.setQueryData([`/api/dealers/${dealerId}`], _uAC);
+    queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, {
       method: 'PATCH',
-      body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, blogPosts: newBlog, guidePosts: newGuide }) }),
-    }).then(() => {
+      body: JSON.stringify({ displayOptions: _nAC }),
+    })).then(() => {
       qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: `${removed} contenu${removed > 1 ? 's' : ''} supprimé${removed > 1 ? 's' : ''} automatiquement` });
     }).catch(() => { autoCleanedRef.current = false; });
@@ -9859,10 +9942,14 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
       const cur = parseOpts();
       const key = type === 'blog' ? 'blogPosts' : 'guidePosts';
       const updated = (Array.isArray(cur[key]) ? cur[key] : []).filter((p: any) => p.id !== id);
-      await customFetch(`/api/dealers/${dealerId}`, {
+      const _nDP = JSON.stringify({ ...cur, [key]: updated });
+      const _uDP = (old: any) => old ? { ...old, displayOptions: _nDP } : old;
+      qc.setQueryData(['/api/dealers/my'], _uDP);
+      qc.setQueryData([`/api/dealers/${dealerId}`], _uDP);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, [key]: updated }) }),
-      });
+        body: JSON.stringify({ displayOptions: _nDP }),
+      }));
       qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: type === 'blog' ? 'Article supprimé ✓' : 'Guide supprimé ✓' });
     } catch {
@@ -9877,10 +9964,14 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
     setSaving(true);
     try {
       const cur = parseOpts();
-      await customFetch(`/api/dealers/${dealerId}`, {
+      const _nPO = JSON.stringify({ ...cur, ...patch });
+      const _uPO = (old: any) => old ? { ...old, displayOptions: _nPO } : old;
+      qc.setQueryData(['/api/dealers/my'], _uPO);
+      qc.setQueryData([`/api/dealers/${dealerId}`], _uPO);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, ...patch }) }),
-      });
+        body: JSON.stringify({ displayOptions: _nPO }),
+      }));
       qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: 'Paramètre enregistré ✓' });
     } catch {
@@ -12444,6 +12535,7 @@ export function DealerAvisSection({ dealerId }: { dealerId: number }) {
 }
 
 export default function DealerDashboardPage() {
+  _qcRef = useQueryClient();
   const { user } = useAuth();
   const [, setLocation] = useLocation();
   const search = useSearch();
@@ -12492,13 +12584,13 @@ export default function DealerDashboardPage() {
   const hasDealer = !!dealer;
 
   // Helper used in real-time preview panels — reads the latest parsed displayOptions
-  const getLatestDispOpts = () => { try { return (dealer as any)?.displayOptions ? JSON.parse((dealer as any).displayOptions) : {}; } catch { return {}; } };
+  const getLatestDispOpts = () => { try { const _raw = ((qc.getQueryData(['/api/dealers/my']) as any)?.displayOptions ?? (dealer as any)?.displayOptions) as string | null | undefined; return _raw ? JSON.parse(_raw) : {}; } catch { return {}; } };
 
   // Task #227 — clean up orphaned pageBanner keys after pages load
   useEffect(() => {
     if (!dealerId || !dealer || !Array.isArray(customPages)) return;
     try {
-      const cur = (dealer as any).displayOptions ? JSON.parse((dealer as any).displayOptions) : {};
+      const cur = latestDispOptsRaw((dealer as any)?.displayOptions);
       const pageBanners: Record<string, string> = cur.pageBanners ?? {};
       if (Object.keys(pageBanners).length === 0) return;
       // Valid keys = system page tabs + custom page slugs
@@ -12510,7 +12602,8 @@ export default function DealerDashboardPage() {
       );
       if (Object.keys(cleaned).length !== Object.keys(pageBanners).length) {
         const newOpts = JSON.stringify({ ...cur, pageBanners: cleaned });
-        customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) })
+        const _uq40 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq40); qc.setQueryData([`/api/dealers/${dealerId}`], _uq40);
+        queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }))
           .then(() => qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }))
           .catch(() => { /* non-fatal */ });
       }
@@ -12519,7 +12612,8 @@ export default function DealerDashboardPage() {
 
   const save = async (field: string, value: string | null) => {
     if (!dealerId) return;
-    const updated = await update.mutateAsync({ dealerId, data: { [field]: value || null } });
+    const _run = () => update.mutateAsync({ dealerId, data: { [field]: value || null } });
+    const updated = await (field === 'displayOptions' ? queueDisplayOptionsPatch(dealerId, _run) : _run());
     qc.setQueryData(['/api/dealers/my'], updated);
     qc.setQueryData([`/api/dealers/${dealerId}`], updated);
     try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: (updated as any)?.displayOptions ?? null }); } catch {}
@@ -12529,7 +12623,7 @@ export default function DealerDashboardPage() {
   const savePageBackground = async (color: string) => {
     if (!dealerId) return;
     try {
-      const current = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+      const current = latestDispOptsRaw(d?.displayOptions);
       const newOpts = JSON.stringify({ ...current, pageBackground: color || undefined });
       await update.mutateAsync({ dealerId, data: { displayOptions: newOpts } as any });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
@@ -12790,25 +12884,37 @@ export default function DealerDashboardPage() {
                   coverHeroSize={(() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).coverHeroSize ?? 'default' : 'default'; } catch { return 'default'; } })()}
                   onActiveChange={setActivePhotoIdx}
                   onSaveDisplayMode={async (mode) => {
-                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    const cur = getLatestDispOpts();
                     const modeOpts = JSON.stringify({ ...cur, coverDisplayMode: mode });
+                    const _updC = (old: any) => old ? { ...old, displayOptions: modeOpts } : old;
+                    qc.setQueryData(['/api/dealers/my'], _updC);
+                    qc.setQueryData([`/api/dealers/${dealerId}`], _updC);
                     try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: modeOpts }); } catch {}
-                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: modeOpts }) });
+                    await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: modeOpts }) }));
                     qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                    qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
                   }}
                   onSaveDarken={async (v) => {
-                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    const cur = getLatestDispOpts();
                     const darkenOpts = JSON.stringify({ ...cur, coverDarken: v });
+                    const _updC = (old: any) => old ? { ...old, displayOptions: darkenOpts } : old;
+                    qc.setQueryData(['/api/dealers/my'], _updC);
+                    qc.setQueryData([`/api/dealers/${dealerId}`], _updC);
                     try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: darkenOpts }); } catch {}
-                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: darkenOpts }) });
+                    await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: darkenOpts }) }));
                     qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                    qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
                   }}
                   onSaveHeroSize={async (v) => {
-                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    const cur = getLatestDispOpts();
                     const newOpts = JSON.stringify({ ...cur, coverHeroSize: v });
-                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                    const _updC = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
+                    qc.setQueryData(['/api/dealers/my'], _updC);
+                    qc.setQueryData([`/api/dealers/${dealerId}`], _updC);
+                    await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
                     try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
                     qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                    qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
                   }}
                 />
                  {/* ── CTA button — lives on the hero ── */}
@@ -12846,14 +12952,19 @@ export default function DealerDashboardPage() {
                   Format recommandé : <strong>1920 × 380 px</strong> · ratio 5:1.
                 </p>
                 {(() => {
-                  const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                  const cur = getLatestDispOpts();
                   const pageBanners: Record<string, string | null> = cur.pageBanners ?? {};
                   const savePageBanner = async (pageKey: string, url: string | null) => {
-                    const next = { ...pageBanners, [pageKey]: url };
-                    const pbOpts = JSON.stringify({ ...cur, pageBanners: next });
+                    const _latest = getLatestDispOpts();
+                    const next = { ...((_latest.pageBanners as Record<string, string | null>) ?? {}), [pageKey]: url };
+                    const pbOpts = JSON.stringify({ ..._latest, pageBanners: next });
+                    const _updC = (old: any) => old ? { ...old, displayOptions: pbOpts } : old;
+                    qc.setQueryData(['/api/dealers/my'], _updC);
+                    qc.setQueryData([`/api/dealers/${dealerId}`], _updC);
                     try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: pbOpts }); } catch {}
-                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: pbOpts }) });
+                    await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: pbOpts }) }));
                     qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                    qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
                   };
                   const PAGE_SLOTS = [
                     { key: 'vehicules', label: 'Nos véhicules' },
@@ -12961,7 +13072,7 @@ export default function DealerDashboardPage() {
                     { value: 'xl', label: 'Très grand',  desc: '72 px', aa: 30 },
                   ];
                   const saveSz = (v: string) => {
-                    const prev = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    const prev = latestDispOptsRaw(d?.displayOptions);
                     save('displayOptions', JSON.stringify({ ...prev, bannerLogoSize: v }));
                   };
                   return (
@@ -12981,7 +13092,7 @@ export default function DealerDashboardPage() {
                   {(() => {
                     const showTagline: boolean = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).showTagline !== false : true; } catch { return true; } })();
                     const toggleTagline = () => {
-                      const prev = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                      const prev = latestDispOptsRaw(d?.displayOptions);
                       save('displayOptions', JSON.stringify({ ...prev, showTagline: !showTagline }));
                     };
                     return (
@@ -13011,7 +13122,7 @@ export default function DealerDashboardPage() {
                   {(() => {
                     const ts = (() => { try { return d?.displayOptions ? (JSON.parse(d.displayOptions).taglineStyle ?? {}) : {}; } catch { return {}; } })();
                     const saveTs = async (patch: Record<string, unknown>) => {
-                      const prev = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                      const prev = latestDispOptsRaw(d?.displayOptions);
                       await save('displayOptions', JSON.stringify({ ...prev, taglineStyle: { ...ts, ...patch } }));
                     };
                     const preview: React.CSSProperties = {
@@ -13137,7 +13248,8 @@ export default function DealerDashboardPage() {
                               const c = getLatestDispOpts();
                               const menuOpts = JSON.stringify({ ...c, menuBgColor: p.value });
                               try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: menuOpts }); } catch {}
-                              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: menuOpts }) });
+                              const _uq41 = (old: any) => old ? { ...old, displayOptions: menuOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq41); qc.setQueryData([`/api/dealers/${dealerId}`], _uq41);
+                              await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: menuOpts }) }));
                               qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                             }}
                             className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${menuBg === p.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
@@ -13153,11 +13265,12 @@ export default function DealerDashboardPage() {
                             const c = getLatestDispOpts();
                             const menuCustomOpts = JSON.stringify({ ...c, menuBgColor: e.target.value });
                             try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: menuCustomOpts }); } catch {}
-                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: menuCustomOpts }) });
+                            const _uq42 = (old: any) => old ? { ...old, displayOptions: menuCustomOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq42); qc.setQueryData([`/api/dealers/${dealerId}`], _uq42);
+                            await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: menuCustomOpts }) }));
                             qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                           }}
                           className="w-9 h-8 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent focus:outline-none" />
-                        {menuBg && <button type="button" onClick={async () => { const c = getLatestDispOpts(); await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...c, menuBgColor: '' }) }) }); qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }); }} className="text-xs text-muted-foreground underline hover:text-foreground transition-colors">Réinitialiser</button>}
+                        {menuBg && <button type="button" onClick={async () => { const c = getLatestDispOpts(); const _o = JSON.stringify({ ...c, menuBgColor: '' }); const _updC = (old: any) => old ? { ...old, displayOptions: _o } : old; qc.setQueryData(['/api/dealers/my'], _updC); qc.setQueryData([`/api/dealers/${dealerId}`], _updC); try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: _o }); } catch {} await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: _o }) })); qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }); qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] }); }} className="text-xs text-muted-foreground underline hover:text-foreground transition-colors">Réinitialiser</button>}
                       </div>
                     </div>
                   </div>
@@ -13183,7 +13296,8 @@ export default function DealerDashboardPage() {
                             const cur = getLatestDispOpts();
                             const heroVidOpts = JSON.stringify({ ...cur, heroVideoUrl: e.target.value.trim() });
                             try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: heroVidOpts }); } catch {}
-                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: heroVidOpts }) });
+                            const _uq43 = (old: any) => old ? { ...old, displayOptions: heroVidOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq43); qc.setQueryData([`/api/dealers/${dealerId}`], _uq43);
+                            await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: heroVidOpts }) }));
                             qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                           }}
                           className="flex-1 h-9 rounded-lg border border-border bg-background text-sm px-3 focus:outline-none focus:ring-1 focus:ring-accent"
@@ -13191,8 +13305,14 @@ export default function DealerDashboardPage() {
                         {heroVidUrl && (
                           <button type="button" onClick={async () => {
                             const cur = getLatestDispOpts();
-                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, heroVideoUrl: '' }) }) });
+                            const _o = JSON.stringify({ ...cur, heroVideoUrl: '' });
+                            const _updC = (old: any) => old ? { ...old, displayOptions: _o } : old;
+                            qc.setQueryData(['/api/dealers/my'], _updC);
+                            qc.setQueryData([`/api/dealers/${dealerId}`], _updC);
+                            try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: _o }); } catch {}
+                            await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: _o }) }));
                             qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+                            qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
                           }} className="text-xs text-muted-foreground hover:text-foreground underline px-2 transition-colors">Retirer</button>
                         )}
                       </div>
@@ -13229,10 +13349,13 @@ export default function DealerDashboardPage() {
                     { label: 'Violet', value: '#4c1d95' },
                   ];
                   const saveHeroBg = async (val: string) => {
-                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    const cur = getLatestDispOpts();
                     const heroBgOpts = JSON.stringify({ ...cur, heroBgColor: val });
+                    const _updC = (old: any) => old ? { ...old, displayOptions: heroBgOpts } : old;
+                    qc.setQueryData(['/api/dealers/my'], _updC);
+                    qc.setQueryData([`/api/dealers/${dealerId}`], _updC);
                     try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: heroBgOpts }); } catch {}
-                    await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: heroBgOpts }) });
+                    await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: heroBgOpts }) }));
                     qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                   };
                   return (
@@ -13277,8 +13400,8 @@ export default function DealerDashboardPage() {
                     { value: 'chip',       label: 'Chips',      desc: 'Badges bordés'    },
                   ] as const;
                   const saveMenuStyle = (v: string) => {
-                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
-                    save('displayOptions', JSON.stringify({ ...cur, menuStyle: v }));
+                    const cur = getLatestDispOpts();
+                    { const _n = JSON.stringify({ ...cur, menuStyle: v }); const _updC = (old: any) => old ? { ...old, displayOptions: _n } : old; qc.setQueryData(['/api/dealers/my'], _updC); qc.setQueryData([`/api/dealers/${dealerId}`], _updC); save('displayOptions', _n); }
                   };
                   const TABS_P = ['Home', 'Véhicules', 'À propos'];
                   const menuFontSize: number   = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).menuFontSize  ?? 14   : 14;   } catch { return 14;   } })();
@@ -13291,7 +13414,7 @@ export default function DealerDashboardPage() {
                   // Pre-load selected Google font
                   if (menuFont) { const mf = HERO_FONTS.find(f => f.value === menuFont); if (mf?.google) loadGoogleFont(menuFont); }
                   const saveMenuTypo = (patch: Record<string, unknown>) => {
-                    const cur2 = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    const cur2 = latestDispOptsRaw(d?.displayOptions);
                     save('displayOptions', JSON.stringify({ ...cur2, ...patch }));
                   };
                   return (
@@ -13440,7 +13563,7 @@ export default function DealerDashboardPage() {
                           <div className="flex gap-2">
                             {ALIGN_OPTS.map(opt => (
                               <button key={opt.value} type="button"
-                                onClick={() => { const cur2 = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })(); save('displayOptions', JSON.stringify({ ...cur2, menuAlign: opt.value })); }}
+                                onClick={() => { const cur2 = latestDispOptsRaw(d?.displayOptions); save('displayOptions', JSON.stringify({ ...cur2, menuAlign: opt.value })); }}
                                 className={`flex-1 flex flex-col items-center gap-1 px-2 py-2 rounded-xl border-2 text-xs transition-all focus:outline-none ${menuAlign === opt.value ? 'border-accent bg-accent/8 text-accent font-semibold' : 'border-border hover:border-accent/50 text-muted-foreground'}`}>
                                 <span className="text-base font-mono leading-none">{opt.icon}</span>
                                 <span>{opt.label}</span>
@@ -13579,7 +13702,8 @@ export default function DealerDashboardPage() {
                               const cur = getLatestDispOpts();
                               const spacingOpts = JSON.stringify({ ...cur, sectionSpacing: val });
                               try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: spacingOpts }); } catch {}
-                              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: spacingOpts }) });
+                              const _uq44 = (old: any) => old ? { ...old, displayOptions: spacingOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq44); qc.setQueryData([`/api/dealers/${dealerId}`], _uq44);
+                              await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: spacingOpts }) }));
                               qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                             }}
                             className={`flex-1 h-9 text-xs font-medium rounded-lg border transition-colors focus:outline-none ${(getLatestDispOpts() as any).sectionSpacing === val || (!((getLatestDispOpts() as any).sectionSpacing) && val === 40) ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
@@ -13611,7 +13735,8 @@ export default function DealerDashboardPage() {
                             const cur = getLatestDispOpts();
                             const radiusOpts = JSON.stringify({ ...cur, cardRadius: val });
                             try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: radiusOpts }); } catch {}
-                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: radiusOpts }) });
+                            const _uq45 = (old: any) => old ? { ...old, displayOptions: radiusOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq45); qc.setQueryData([`/api/dealers/${dealerId}`], _uq45);
+                            await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: radiusOpts }) }));
                             qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                           }}
                           className="flex-1 accent-accent cursor-pointer"
@@ -13625,7 +13750,8 @@ export default function DealerDashboardPage() {
                               const cur = getLatestDispOpts();
                               const radiusPresetOpts = JSON.stringify({ ...cur, cardRadius: r });
                               try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: radiusPresetOpts }); } catch {}
-                              await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: radiusPresetOpts }) });
+                              const _uq46 = (old: any) => old ? { ...old, displayOptions: radiusPresetOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq46); qc.setQueryData([`/api/dealers/${dealerId}`], _uq46);
+                              await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: radiusPresetOpts }) }));
                               qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                             }}
                             className={`flex-1 h-8 border text-xs font-medium transition-colors focus:outline-none ${(getLatestDispOpts() as any).cardRadius === r ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}
@@ -13656,8 +13782,8 @@ export default function DealerDashboardPage() {
                     { value: '#eab308', label: 'Jaune',  color: '#eab308' },
                   ];
                   const saveAvisColor = (v: string) => {
-                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
-                    save('displayOptions', JSON.stringify({ ...cur, avisColor: v }));
+                    const cur = getLatestDispOpts();
+                    { const _n = JSON.stringify({ ...cur, avisColor: v }); const _updC = (old: any) => old ? { ...old, displayOptions: _n } : old; qc.setQueryData(['/api/dealers/my'], _updC); qc.setQueryData([`/api/dealers/${dealerId}`], _updC); save('displayOptions', _n); }
                   };
                   return (
                     <div>
@@ -13701,8 +13827,8 @@ export default function DealerDashboardPage() {
                     { value: 'bottom-right', icon: '↘', label: 'Bas droite' },
                   ] as const;
                   const save_ = (key: string, v: string) => {
-                    const cur = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
-                    save('displayOptions', JSON.stringify({ ...cur, [key]: v }));
+                    const cur = getLatestDispOpts();
+                    { const _n = JSON.stringify({ ...cur, [key]: v }); const _updC = (old: any) => old ? { ...old, displayOptions: _n } : old; qc.setQueryData(['/api/dealers/my'], _updC); qc.setQueryData([`/api/dealers/${dealerId}`], _updC); save('displayOptions', _n); }
                   };
                   return (
                     <div>
@@ -13860,12 +13986,13 @@ export default function DealerDashboardPage() {
               {(() => {
                 const allItems: any[] = (allListingsForStats as any)?.items ?? [];
                 if (allItems.length === 0) return null;
-                const parsed = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                const parsed = latestDispOptsRaw(d?.displayOptions);
                 const pinnedIds: number[] = Array.isArray(parsed.pinnedListingIds) ? parsed.pinnedListingIds : [];
 
                 const savePinned = async (ids: number[]) => {
                   const newOpts = JSON.stringify({ ...parsed, pinnedListingIds: ids });
-                  await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
+                  const _uq47 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq47); qc.setQueryData([`/api/dealers/${dealerId}`], _uq47);
+                  await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
                   qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                 };
 
@@ -13989,7 +14116,8 @@ export default function DealerDashboardPage() {
                           const next = (cur as any).dealerType === type ? '' : type;
                           const dtOpts = JSON.stringify({ ...cur, dealerType: next });
                           try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: dtOpts }); } catch {}
-                          await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: dtOpts }) });
+                          const _uq48 = (old: any) => old ? { ...old, displayOptions: dtOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq48); qc.setQueryData([`/api/dealers/${dealerId}`], _uq48);
+                          await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: dtOpts }) }));
                           qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                         }}
                         className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors focus:outline-none ${(getLatestDispOpts() as any).dealerType === type ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
@@ -14024,7 +14152,8 @@ export default function DealerDashboardPage() {
                             const cur = getLatestDispOpts();
                             const prev: string[] = JSON.parse((cur as any).languesParlees || '[]');
                             const next = active ? prev.filter(l => l !== lang) : [...prev, lang];
-                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, languesParlees: JSON.stringify(next) }) }) });
+                            const _nq49 = JSON.stringify({ ...cur, languesParlees: JSON.stringify(next) }); const _uq49 = (old: any) => old ? { ...old, displayOptions: _nq49 } : old; qc.setQueryData(['/api/dealers/my'], _uq49); qc.setQueryData([`/api/dealers/${dealerId}`], _uq49);
+                            await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: _nq49 }) }));
                             qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                           }}
                           className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors focus:outline-none ${active ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
@@ -14043,7 +14172,8 @@ export default function DealerDashboardPage() {
                     placeholder="Ex : Agrément DGSN, ISO 9001, Membre OICA…"
                     onBlur={async (e) => {
                       const cur = getLatestDispOpts();
-                      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, certifications: e.target.value.trim() }) }) });
+                      const _nq50 = JSON.stringify({ ...cur, certifications: e.target.value.trim() }); const _uq50 = (old: any) => old ? { ...old, displayOptions: _nq50 } : old; qc.setQueryData(['/api/dealers/my'], _uq50); qc.setQueryData([`/api/dealers/${dealerId}`], _uq50);
+                      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: _nq50 }) }));
                       qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                     }}
                     className="w-full h-9 rounded-lg border border-border bg-background text-sm px-3 focus:outline-none focus:ring-1 focus:ring-accent"
@@ -14055,7 +14185,7 @@ export default function DealerDashboardPage() {
                   address={d?.address}
                   city={d?.city}
                   onConfirm={async (lat, lng, resolvedAddress, resolvedCity) => {
-                    const curOpts = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    const curOpts = latestDispOptsRaw(d?.displayOptions);
                     const newOpts = JSON.stringify({ ...curOpts, mapLat: lat, mapLng: lng });
                     const body: Record<string, unknown> = { displayOptions: newOpts };
                     if (resolvedAddress) body.address = resolvedAddress;
@@ -14093,7 +14223,8 @@ export default function DealerDashboardPage() {
                 const brands: string[] = Array.isArray(cur.representedBrands) ? cur.representedBrands : [];
                 const removeBrand = async (b: string) => {
                   const next = brands.filter(x => x !== b);
-                  await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, representedBrands: next }) }) });
+                  const _nq51 = JSON.stringify({ ...cur, representedBrands: next }); const _uq51 = (old: any) => old ? { ...old, displayOptions: _nq51 } : old; qc.setQueryData(['/api/dealers/my'], _uq51); qc.setQueryData([`/api/dealers/${dealerId}`], _uq51);
+                  await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: _nq51 }) }));
                   qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                 };
                 return (
@@ -14129,7 +14260,8 @@ export default function DealerDashboardPage() {
                             const next = [...brands, val];
                             const brandAddOpts = JSON.stringify({ ...getLatestDispOpts(), representedBrands: next });
                             try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: brandAddOpts }); } catch {}
-                            await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: brandAddOpts }) });
+                            const _uq52 = (old: any) => old ? { ...old, displayOptions: brandAddOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq52); qc.setQueryData([`/api/dealers/${dealerId}`], _uq52);
+                            await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: brandAddOpts }) }));
                             (e.target as HTMLInputElement).value = '';
                             qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                           }
@@ -14144,7 +14276,8 @@ export default function DealerDashboardPage() {
                           const next = [...brands, val];
                           const brandBtnOpts = JSON.stringify({ ...getLatestDispOpts(), representedBrands: next });
                           try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: brandBtnOpts }); } catch {}
-                          await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: brandBtnOpts }) });
+                          const _uq53 = (old: any) => old ? { ...old, displayOptions: brandBtnOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq53); qc.setQueryData([`/api/dealers/${dealerId}`], _uq53);
+                          await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: brandBtnOpts }) }));
                           inp.value = '';
                           qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                         }}
@@ -14252,7 +14385,7 @@ export default function DealerDashboardPage() {
                 <p className="text-sm text-muted-foreground mb-3">Choisissez quelles informations sont visibles par les acheteurs sur votre page publique.</p>
                 <div className="bg-card border border-border rounded-2xl p-5">
                   <DisplayOptionsEditor value={d?.displayOptions} onSave={v => {
-                    const preserved = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    const preserved = latestDispOptsRaw(d?.displayOptions);
                     const incoming  = (() => { try { return v ? JSON.parse(v) : {}; } catch { return {}; } })();
                     save('displayOptions', JSON.stringify({ ...preserved, ...incoming }));
                   }} />
@@ -14513,7 +14646,7 @@ export default function DealerDashboardPage() {
                   <p className="text-sm font-semibold mb-1">Nom de domaine</p>
                   <p className="text-xs text-muted-foreground mb-3">Entrez le domaine ou sous-domaine que vous souhaitez utiliser (sans <code className="bg-muted px-1 rounded">https://</code>).</p>
                   {(() => {
-                    const parsed = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions) : {}; } catch { return {}; } })();
+                    const parsed = latestDispOptsRaw(d?.displayOptions);
                     return <CustomDomainBgSection dealerId={dealerId!} displayOptions={d?.displayOptions} />;
                   })()}
                 </div>
