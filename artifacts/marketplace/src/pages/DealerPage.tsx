@@ -3772,14 +3772,14 @@ export default function DealerPage() {
                 <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon((disp as any).contactBookingTitleIcon as string, icoH2IcnCls)}</span>
               ) : null}
               <h2
-                className={`${(disp as any).contactBookingTitleBold !== false ? 'font-bold' : 'font-normal'} ${(disp as any).contactBookingTitleCaps ? 'uppercase tracking-wide' : ''}`}
+                className={`${(disp as any).contactBookingTitleBold != null ? ((disp as any).contactBookingTitleBold ? 'font-bold' : 'font-normal') : h2BoldCls} ${(disp as any).contactBookingTitleCaps != null ? ((disp as any).contactBookingTitleCaps ? 'uppercase tracking-wide' : '') : h2CapsCls}`}
                 style={(() => {
-                  const _m: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
+                  // Global H2 style as base, per-section overrides on top (same pattern as other section H2s)
                   const _s = (disp as any).contactBookingTitleSize;
                   return {
-                    fontSize: _s ? (_m[_s] ?? undefined) : '1rem',
-                    fontFamily: (disp as any).contactBookingTitleFont || (disp as any).contactTitleFont || (disp as any).globalFontFamily || undefined,
-                    color: ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined,
+                    ...h2InlineStyle,
+                    fontSize: (_s && _gh2SzM[_s]) || h2InlineStyle.fontSize || '1rem',
+                    fontFamily: (disp as any).contactBookingTitleFont || h2InlineStyle.fontFamily,
                   };
                 })()}
               >
@@ -3792,13 +3792,15 @@ export default function DealerPage() {
                   <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon((disp as any).contactBookingSubtitleIcon as string, icoH2IcnCls)}</span>
                 ) : null}
                 <h3
-                  className={`${(disp as any).contactBookingSubtitleBold ? 'font-bold' : 'font-normal'} ${(disp as any).contactBookingSubtitleCaps ? 'uppercase tracking-wide' : ''} text-muted-foreground`}
+                  className={`${(disp as any).contactBookingSubtitleBold != null ? ((disp as any).contactBookingSubtitleBold ? 'font-bold' : 'font-normal') : (_gh3Bold === false ? 'font-normal' : _gh3Bold ? 'font-bold' : 'font-normal')} ${(disp as any).contactBookingSubtitleCaps != null ? ((disp as any).contactBookingSubtitleCaps ? 'uppercase tracking-wide' : '') : (_gh3Caps ? 'uppercase tracking-wide' : '')} ${!_gh3Color ? 'text-muted-foreground' : ''}`}
                   style={(() => {
-                    const _m: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
+                    // Global H3 tokens as base, per-section overrides on top
                     const _s = (disp as any).contactBookingSubtitleSize;
                     return {
-                      fontSize: _s ? (_m[_s] ?? undefined) : '0.875rem',
-                      fontFamily: (disp as any).contactBookingSubtitleFont || (disp as any).contactTitleFont || (disp as any).globalFontFamily || undefined,
+                      ...(_gh3Color ? { color: _gh3Color } : {}),
+                      ...(_gh3Italic ? { fontStyle: 'italic' as const } : {}),
+                      fontSize: (_s && _gh2SzM[_s]) || (_gh3Size && _gh2SzM[_gh3Size]) || '0.875rem',
+                      fontFamily: (disp as any).contactBookingSubtitleFont || _gh2Font || undefined,
                     };
                   })()}
                 >
