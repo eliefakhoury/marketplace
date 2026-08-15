@@ -2240,6 +2240,17 @@ export default function DealerPage() {
     ...(firstCoverUrl ? { image: firstCoverUrl } : {}),
     url: `https://automoto.ci/dealers/${d.slug ?? d.id}/storefront`,
     ...(avgRating != null && reviewCount > 0 ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: avgRating.toFixed(1), reviewCount } } : {}),
+    ...((() => {
+      // openingHoursSpecification from the dealer's saved schedule (French day keys)
+      try {
+        const rows: { day: string; open: boolean; from: string; to: string }[] = d.openingHours ? JSON.parse(d.openingHours) : [];
+        const dayMap: Record<string, string> = { Lun: 'Monday', Mar: 'Tuesday', Mer: 'Wednesday', Jeu: 'Thursday', Ven: 'Friday', Sam: 'Saturday', Dim: 'Sunday' };
+        const spec = rows
+          .filter(r => r.open && dayMap[r.day] && r.from && r.to)
+          .map(r => ({ '@type': 'OpeningHoursSpecification', dayOfWeek: dayMap[r.day], opens: r.from, closes: r.to }));
+        return spec.length ? { openingHoursSpecification: spec } : {};
+      } catch { return {}; }
+    })()),
   };
 
   // Collect FAQ items from À propos and all custom pages for FAQPage schema markup
