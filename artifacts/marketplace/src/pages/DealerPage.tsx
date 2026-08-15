@@ -2350,10 +2350,10 @@ export default function DealerPage() {
               <CalendarDays className="w-4 h-4 flex-shrink-0" />
               Rendez-vous
             </button>
-            <button type="button"
+            <button data-dealer-cta type="button"
               onClick={() => { setCallbackDone(false); setCallbackForm({ name: '', phone: '', email: '', vehicleInterest: '', preferredTime: '', message: '' }); setShowCallbackForm(true); }}
-              className={`flex-1 min-w-[130px] flex items-center justify-center gap-2 font-semibold border bg-transparent transition-opacity hover:opacity-70 focus:outline-none ${ctaSizeCls((disp as any).buttonSize)}`}
-              style={{ borderColor: brandCta ?? 'var(--accent)', color: brandCta ?? 'var(--accent)', borderRadius: brandCtaRadius }}>
+              className={`flex-1 min-w-[130px] flex items-center justify-center gap-2 font-semibold shadow transition-opacity hover:opacity-90 focus:outline-none ${ctaSizeCls((disp as any).buttonSize)}`}
+              style={{ backgroundColor: brandCta ?? 'var(--accent)', color: brandCtaTextColor, borderRadius: brandCtaRadius }}>
               <PhoneCall className="w-4 h-4 flex-shrink-0" />
               Être rappelé
             </button>
@@ -4656,10 +4656,11 @@ export default function DealerPage() {
                     Rendez-vous
                   </button>
                   <button
+                    data-dealer-cta
                     type="button"
                     onClick={() => { setCallbackDone(false); setCallbackForm({ name: '', phone: '', email: '', vehicleInterest: '', preferredTime: '', message: '' }); setShowCallbackForm(true); }}
-                    className={`flex-1 min-w-[130px] flex items-center justify-center gap-2 font-semibold border bg-transparent transition-opacity hover:opacity-70 focus:outline-none ${ctaSizeCls((disp as any).buttonSize)}`}
-                    style={{ borderColor: brandCta ?? 'var(--accent)', color: brandCta ?? 'var(--accent)', borderRadius: brandCtaRadius }}
+                    className={`flex-1 min-w-[130px] flex items-center justify-center gap-2 font-semibold shadow transition-opacity hover:opacity-90 focus:outline-none ${ctaSizeCls((disp as any).buttonSize)}`}
+                    style={{ backgroundColor: brandCta ?? 'var(--accent)', color: brandCtaTextColor, borderRadius: brandCtaRadius }}
                   >
                     <PhoneCall className="w-4 h-4 flex-shrink-0" />
                     Être rappelé
