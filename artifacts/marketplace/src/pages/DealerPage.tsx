@@ -2056,6 +2056,15 @@ export default function DealerPage() {
   const icoH3BoxStyle: React.CSSProperties = { width: _h3d[0], height: _h3d[0], borderRadius: _h3d[2], display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, ..._icoColorSt };
   const icoH2IcnCls: string = String(_h2d[1]);
   const icoH3IcnCls: string = String(_h3d[1]);
+  // ── Homepage icon sizing (FIXED — global iconSizeH2/H3 must NOT affect the homepage).
+  // Size/box radius are pinned to the 'md' defaults; global COLOUR (_icoColorSt) still applies.
+  const _h2dHome = _H2D.md;   // [48, 'w-6 h-6', 10]
+  const _h3dHome = _H3D.md;   // [30, 'w-4 h-4', 6]
+  const icoH2BoxStyleHome: React.CSSProperties = { width: _h2dHome[0], height: _h2dHome[0], borderRadius: _h2dHome[2], display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, ..._icoColorSt };
+  const icoH2InlBoxStyleHome: React.CSSProperties = { ...icoH2BoxStyleHome, display: 'inline-flex' };
+  const icoH3BoxStyleHome: React.CSSProperties = { width: _h3dHome[0], height: _h3dHome[0], borderRadius: _h3dHome[2], display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, ..._icoColorSt };
+  const icoH2IcnClsHome: string = String(_h2dHome[1]);
+  const icoH3IcnClsHome: string = String(_h3dHome[1]);
 
   // Avis (star rating) colour + badge placement
   const avisColor: string       = (disp as any).avisColor       ?? '';
@@ -4201,7 +4210,7 @@ export default function DealerPage() {
                 const _wm: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
                 return { fontFamily: (disp as any).whySectionFont || (disp as any).globalFontFamily || undefined, fontSize: (disp as any).whySectionSize ? (_wm[(disp as any).whySectionSize] ?? undefined) : (((disp as any).h2Size || (disp as any).globalTitleSize) ? (_wm[((disp as any).h2Size || (disp as any).globalTitleSize) as string] ?? undefined) : undefined), fontWeight: (disp as any).whySectionBold != null ? ((disp as any).whySectionBold ? 700 : 400) : ((disp as any).h2Bold === false ? 400 : 700), fontStyle: ((disp as any).whySectionItalic ?? (disp as any).h2Italic) ? 'italic' : undefined, textTransform: ((disp as any).whySectionCaps != null ? (disp as any).whySectionCaps : (disp as any).h2Caps !== false) ? 'uppercase' : undefined, color: ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined };
               })()}>
-                {(disp as any).whySectionIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon((disp as any).whySectionIcon as string, icoH2IcnCls)}</span> : null}Pourquoi nous choisir ?
+                {(disp as any).whySectionIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyleHome}>{renderWhyIcon((disp as any).whySectionIcon as string, icoH2IcnClsHome)}</span> : null}Pourquoi nous choisir ?
               </h2>
               {whyDisplayMode === 'paragraph' ? (
                 <p className="max-w-2xl mx-auto text-center whitespace-pre-wrap leading-relaxed" style={{
@@ -4376,8 +4385,8 @@ export default function DealerPage() {
               // This is the sectionTitle-level header — NOT the cards' own inner
               // titles, which still render via InfoPageBlocks / the FAQ accordion.
               const _secHeader = sectionTitle ? (
-                <div className="mb-7 text-center">
-                  <h2 className="text-xl tracking-tight flex items-center justify-center gap-2" style={_hStyle}>{sectionTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(sectionTitleIcon as string, icoH2IcnCls)}</span> : null}{sectionTitle}</h2>
+                <div className={`mb-7 ${h2AlignCls}`}>
+                  <h2 className={`text-xl tracking-tight flex items-center ${h2JustifyCls} gap-2`} style={_hStyle}>{sectionTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyleHome}>{renderWhyIcon(sectionTitleIcon as string, icoH2IcnClsHome)}</span> : null}{sectionTitle}</h2>
                   {sectionSubtitle && <p className="mt-2 text-base text-foreground/60">{sectionSubtitle}</p>}
                 </div>
               ) : null;
@@ -4433,8 +4442,8 @@ export default function DealerPage() {
                       <div key={`run-${ri}`} className={`max-w-[1320px] mx-auto px-4 sm:px-6${ri > 0 ? ' mt-8' : ''}`}>
                         <InfoPageBlocks
                           content={JSON.stringify({ __infoPage: true, infoCards: _runCards })}
-                          icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle}
-                          icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls}
+                          icoH2BoxStyle={icoH2BoxStyleHome} icoH3BoxStyle={icoH3BoxStyleHome}
+                          icoH2IcnCls={icoH2IcnClsHome} icoH3IcnCls={icoH3IcnClsHome}
                           icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls}
                           h2Align={_h2a} h3Align={_h3a}
                           altSectionColor={brandPrimary} cardRadius={_cardRad}

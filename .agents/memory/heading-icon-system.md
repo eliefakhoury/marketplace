@@ -22,3 +22,6 @@ Every H2/H3 heading icon (name from WHY_ICON_OPTIONS or an uploaded image URL) i
 - H3-level headings must use the h3* global keys, NOT _gh2*.
 - HOMEPAGE is intentionally excluded: InfoPageBlocks gates the global fallback on `_applyGlobals = (sectionH3Style != null)`; the homepage call site does NOT pass sectionH3Style, so home cards keep per-item-only behavior. Don't pass sectionH3Style there.
 - Helpers: `_h2St/_h3St` in InfoPageBlocks (DealerPage.tsx), `_h3St/_h3CapsOn` in DealerAboutTab, `_postH2Style/_postH3Style` in blog/guide tabs.
+
+## Homepage icon rule — 2026-08
+- Homepage icons: per-card icon choice works; global iconSizeH2/H3 must NOT apply (size pinned via *Home helper variants — icoH2InlBoxStyleHome/icoH2IcnClsHome etc., md defaults); global iconBgColor/iconFgColor DO apply; icon rows follow h2JustifyCls/h2AlignCls; icon boxes are never removable by globals (why-items use item.icon||'Star' unconditional). Size-pinning is gated at the homepage InfoPageBlocks CALL SITE (passes Home variants); custom/info pages keep global-size variants.
