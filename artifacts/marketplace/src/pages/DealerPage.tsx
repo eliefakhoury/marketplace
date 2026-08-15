@@ -2515,7 +2515,7 @@ export default function DealerPage() {
     return (
       <div key={sectionKey} className={(bgProps ?? _bottomSectionProps('contenus')).cls.replace('py-12', 'py-10')} style={(bgProps ?? _bottomSectionProps('contenus')).style}>
         <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
-          <h2 className={`mb-5 ${h2BoldCls} ${h2CapsCls} ${h2AlignCls}`} style={h2InlineStyle}>{_sectionLabel}</h2>
+          <h2 className={`text-xl mb-5 ${h2BoldCls} ${h2CapsCls} ${h2AlignCls}`} style={h2InlineStyle}>{_sectionLabel}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
             {pageContenus.map((post: any) => {
               const isBlog = post._kind === 'blog';
@@ -4930,7 +4930,7 @@ export default function DealerPage() {
           <div className={_bottomSectionProps('contenus').cls.replace('py-12', 'py-10')} style={_bottomSectionProps('contenus').style}>
             <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
               {/* Section header — uses the same h2InlineStyle / h2BoldCls / h2CapsCls as every other section */}
-              <h2 className={`mb-5 ${h2BoldCls} ${h2CapsCls} ${h2AlignCls}`} style={h2InlineStyle}>{_sectionLabel}</h2>
+              <h2 className={`text-xl mb-5 ${h2BoldCls} ${h2CapsCls} ${h2AlignCls}`} style={h2InlineStyle}>{_sectionLabel}</h2>
 
               {/* 3-column grid */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">

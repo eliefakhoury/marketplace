@@ -103,7 +103,7 @@ export function DealerGuideTab({
 
   const Header = () => (
     <div>
-      <h2 className={`flex items-center gap-2 ${_gtsAlign === 'text-center' ? 'justify-center' : _gtsAlign === 'text-right' ? 'justify-end' : 'justify-start'} ${h2Cls}`} style={h2Style}>{disp.guideTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(disp.guideTitleIcon as string, icoH2IcnCls)}</span> : null}{disp.guideTitle || _tabSeo.h1 || 'Guide'}</h2>
+      <h2 className={`text-xl flex items-center gap-2 ${_gtsAlign === 'text-center' ? 'justify-center' : _gtsAlign === 'text-right' ? 'justify-end' : 'justify-start'} ${h2Cls}`} style={h2Style}>{disp.guideTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(disp.guideTitleIcon as string, icoH2IcnCls)}</span> : null}{disp.guideTitle || _tabSeo.h1 || 'Guide'}</h2>
       {disp.guideSubtitle && <p className={`flex items-center gap-1.5 ${subCls.includes('text-center') ? 'justify-center' : subCls.includes('text-right') ? 'justify-end' : 'justify-start'} ${subCls}`} style={subStyle}>{disp.guideSubtitleIcon ? <span className={`${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(disp.guideSubtitleIcon as string, icoH3IcnCls)}</span> : null}{disp.guideSubtitle}</p>}
     </div>
   );
