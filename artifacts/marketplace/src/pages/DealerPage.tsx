@@ -528,7 +528,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
             const quote = card.text || '';
             const initials = authorName.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase();
             return (
-              <div key={gi} className={`p-6 rounded-2xl border border-border bg-card${card.shadow ? ' shadow-md' : ''}`} style={{ ..._cardRadStyle, ...((card as any).bgColor ? { background: (card as any).bgColor } : {}) }}>
+              <div key={gi} className={`p-6 rounded-2xl border border-border ${card.image ? 'bg-card' : 'bg-gray-100 dark:bg-gray-800'}${card.shadow ? ' shadow-md' : ''}`} style={{ ..._cardRadStyle, ...((card as any).bgColor ? { background: (card as any).bgColor } : {}) }}>
                 <div className={`flex flex-col items-${card.ctaAlign === 'center' ? 'center text-center' : card.ctaAlign === 'right' ? 'end text-right' : 'start text-left'} gap-3`}>
                   <div className="text-amber-400 text-lg tracking-widest">{ratingLabel}</div>
                   {quote && <p className={`text-sm italic leading-relaxed text-muted-foreground`} style={{ fontFamily: card.textFont || undefined }}>"{quote}"</p>}
