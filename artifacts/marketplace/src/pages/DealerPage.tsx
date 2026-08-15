@@ -59,7 +59,7 @@ const SHARE_SVGS: Record<string, string> = {
   linkedin: 'M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.605 0 4.276 2.372 4.276 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z',
 };
 
-function PostShareBar({ title }: { title: string }) {
+function PostShareBar({ title, t = (s) => s }: { title: string; t?: (s: string) => string }) {
   const [copied, setCopied] = React.useState(false);
   const url = typeof window !== 'undefined' ? window.location.href : '';
   const handleCopy = async () => {
@@ -67,7 +67,7 @@ function PostShareBar({ title }: { title: string }) {
   };
   return (
     <div className="mt-8 pt-6 border-t border-border flex items-center gap-3 flex-wrap">
-      <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Partager</span>
+      <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t('Partager')}</span>
       {SHARE_PLATFORMS.map(p => (
         <a key={p.id} href={p.getUrl(url, title)} target="_blank" rel="noopener noreferrer"
           title={p.label}
@@ -76,7 +76,7 @@ function PostShareBar({ title }: { title: string }) {
           <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white"><path d={SHARE_SVGS[p.id]} /></svg>
         </a>
       ))}
-      <button type="button" onClick={handleCopy} title="Copier le lien"
+      <button type="button" onClick={handleCopy} title={t('Copier le lien')}
         className={`w-8 h-8 rounded-full border flex items-center justify-center transition-all ${copied ? 'border-green-500 bg-green-50 text-green-600' : 'border-border text-muted-foreground hover:border-accent/50 hover:text-foreground'}`}>
         {copied ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
       </button>
@@ -147,8 +147,9 @@ function countInfoPageBands(content: string | null): number {
   return sections.slice(1).filter(len => len > 0).length;
 }
 
-function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls, h2Align, h3Align, altSectionColor, cardRadius, sectionSpacing, sectionH2Style, sectionH3Style }: {
+function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls, h2Align, h3Align, altSectionColor, cardRadius, sectionSpacing, sectionH2Style, sectionH3Style, t = (s) => s }: {
   content: string | null;
+  t?: (s: string) => string;
   icoH2BoxStyle?: React.CSSProperties;
   icoH3BoxStyle?: React.CSSProperties;
   icoH2IcnCls?: string;
@@ -434,7 +435,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                   <details key={i} className="group">
                     <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none hover:opacity-90 transition-opacity"
                       style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
-                      <span className={`text-sm font-semibold leading-snug ${c.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: c.titleFont || undefined, fontStyle: (c as any).titleItalic ? 'italic' : undefined, color: (c as any).faqTitleColor || undefined }}>{c.title || 'Question'}</span>
+                      <span className={`text-sm font-semibold leading-snug ${c.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: c.titleFont || undefined, fontStyle: (c as any).titleItalic ? 'italic' : undefined, color: (c as any).faqTitleColor || undefined }}>{c.title || t('Question')}</span>
                       <ChevronDown className="w-4 h-4 flex-shrink-0 transition-transform group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
                     </summary>
                     {c.text && <div className="px-5 pb-4 pt-2 text-sm leading-relaxed bg-white border-t border-gray-300 text-foreground/80"
@@ -525,7 +526,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
           if (card.size === 'testimonial') {
             const stars = Math.min(5, Math.max(1, parseInt((card.icon || '').replace(/[^0-9]/g, '') || '5', 10)));
             const ratingLabel = '★'.repeat(stars) + '☆'.repeat(5 - stars);
-            const authorName = card.title || 'Client satisfait';
+            const authorName = card.title || t('Client satisfait');
             const quote = card.text || '';
             const initials = authorName.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase();
             return (
@@ -950,7 +951,7 @@ const TAB_HASH_MAP: Record<string, string> = {
 };
 
 // ── Paginated reviews list ────────────────────────────────────────────────────
-function ReviewsList({ reviewsData: initial, dealerId, isOwnDealer, cardRadius }: { reviewsData: any; dealerId: number; isOwnDealer?: boolean; cardRadius?: number }) {
+function ReviewsList({ reviewsData: initial, dealerId, isOwnDealer, cardRadius, t = (s) => s }: { reviewsData: any; dealerId: number; isOwnDealer?: boolean; cardRadius?: number; t?: (s: string) => string }) {
   const _cardRadStyle: React.CSSProperties = { borderRadius: `${cardRadius ?? 16}px` };
   const { user } = useAuth();
   const PAGE = 8;
@@ -990,7 +991,7 @@ function ReviewsList({ reviewsData: initial, dealerId, isOwnDealer, cardRadius }
       {/* Sort controls */}
       {(data?.total ?? 0) > 1 && (
         <div className="flex items-center gap-2 justify-end flex-wrap">
-          <span className="text-xs text-muted-foreground">Trier par :</span>
+          <span className="text-xs text-muted-foreground">{t('Trier par')} :</span>
           {([
             { value: 'newest',  label: 'Plus récents' },
             { value: 'highest', label: 'Meilleures notes' },
@@ -998,13 +999,13 @@ function ReviewsList({ reviewsData: initial, dealerId, isOwnDealer, cardRadius }
           ] as const).map(opt => (
             <button key={opt.value} type="button" onClick={() => handleSort(opt.value)}
               className={`text-xs px-2.5 py-1 rounded-full border font-medium transition-colors ${sort === opt.value ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-muted-foreground hover:border-primary'}`}>
-              {opt.label}
+              {t(opt.label)}
             </button>
           ))}
         </div>
       )}
       {loading ? (
-        <div className="h-20 flex items-center justify-center"><span className="text-sm text-muted-foreground">Chargement…</span></div>
+        <div className="h-20 flex items-center justify-center"><span className="text-sm text-muted-foreground">{t('Chargement…')}</span></div>
       ) : items.map((r: any) => (
         <div key={r.id} className="bg-card border border-border rounded-2xl px-5 py-4" style={_cardRadStyle}>
           <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -1013,7 +1014,7 @@ function ReviewsList({ reviewsData: initial, dealerId, isOwnDealer, cardRadius }
                 {(r.userName ?? 'U').charAt(0).toUpperCase()}
               </div>
               <div>
-                <p className="text-sm font-medium">{r.userName ?? 'Utilisateur'}</p>
+                <p className="text-sm font-medium">{r.userName ?? t('Utilisateur')}</p>
                 <div className="flex items-center gap-0.5">
                   {[1,2,3,4,5].map(i => (
                     <Star key={i} className={`w-3 h-3 ${i <= r.rating ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25'}`} />
@@ -1030,7 +1031,7 @@ function ReviewsList({ reviewsData: initial, dealerId, isOwnDealer, cardRadius }
                 <button
                   disabled={deletingId === r.id}
                   onClick={async () => {
-                    if (!confirm('Supprimer cet avis ?')) return;
+                    if (!confirm(t('Supprimer cet avis ?'))) return;
                     setDeletingId(r.id);
                     try {
                       const token = localStorage.getItem('automoto_token') ?? '';
@@ -1043,11 +1044,11 @@ function ReviewsList({ reviewsData: initial, dealerId, isOwnDealer, cardRadius }
                         items: (prev?.items ?? []).filter((rv: any) => rv.id !== r.id),
                         total: Math.max(0, (prev?.total ?? 1) - 1),
                       }));
-                    } catch { alert('Erreur lors de la suppression'); }
+                    } catch { alert(t('Erreur lors de la suppression')); }
                     setDeletingId(null);
                   }}
                   className="text-xs text-muted-foreground/60 hover:text-destructive transition-colors leading-none"
-                  title="Supprimer mon avis"
+                  title={t('Supprimer mon avis')}
                 >
                   {deletingId === r.id ? '…' : '✕'}
                 </button>
@@ -1058,7 +1059,7 @@ function ReviewsList({ reviewsData: initial, dealerId, isOwnDealer, cardRadius }
           {/* Dealer reply */}
           {r.dealerReply && (
             <div className="ml-10 mt-2 bg-primary/5 border border-primary/15 rounded-xl px-4 py-2.5">
-              <p className="text-xs font-semibold text-primary mb-0.5">Réponse du concessionnaire</p>
+              <p className="text-xs font-semibold text-primary mb-0.5">{t('Réponse du concessionnaire')}</p>
               <p className="text-sm text-foreground/90">{r.dealerReply}</p>
             </div>
           )}
@@ -1172,9 +1173,10 @@ interface FloatingChatWidgetProps {
   dealer: any;
   listings: any[];
   brandColor: string | null;
+  t?: (s: string) => string;
 }
 
-function FloatingChatWidget({ dealer, listings, brandColor }: FloatingChatWidgetProps) {
+function FloatingChatWidget({ dealer, listings, brandColor, t = (s) => s }: FloatingChatWidgetProps) {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -1237,7 +1239,7 @@ function FloatingChatWidget({ dealer, listings, brandColor }: FloatingChatWidget
         // Need a listingId to start a conversation — use the first live listing
         const firstListing = listings.find((l: any) => l.status === 'approved' || l.status === 'active') ?? listings[0];
         if (!firstListing) {
-          toast({ title: 'Aucune annonce disponible', description: 'Ce concessionnaire n\'a pas encore d\'annonces.', variant: 'destructive' });
+          toast({ title: t('Aucune annonce disponible'), description: t("Ce concessionnaire n'a pas encore d'annonces."), variant: 'destructive' });
           return;
         }
         const conv = await startConversation.mutateAsync({ data: { listingId: firstListing.id } });
@@ -1247,9 +1249,9 @@ function FloatingChatWidget({ dealer, listings, brandColor }: FloatingChatWidget
       }
     } catch (err: any) {
       if (err?.status === 403) {
-        toast({ title: 'Vérification requise', description: 'Vérifiez votre identité pour envoyer un message.', variant: 'destructive' });
+        toast({ title: t('Vérification requise'), description: t('Vérifiez votre identité pour envoyer un message.'), variant: 'destructive' });
       } else {
-        toast({ title: 'Erreur', description: 'Impossible d\'envoyer le message.', variant: 'destructive' });
+        toast({ title: t('Erreur'), description: t("Impossible d'envoyer le message."), variant: 'destructive' });
       }
     }
   };
@@ -1263,8 +1265,8 @@ function FloatingChatWidget({ dealer, listings, brandColor }: FloatingChatWidget
   // Response time label
   const avgResp = (dealer as any).avgResponseTime;
   const responseLabel = avgResp
-    ? `Répond en ${avgResp}`
-    : 'Répond habituellement rapidement';
+    ? `${t('Répond en')} ${avgResp}`
+    : t('Répond habituellement rapidement');
 
   return (
     <>
@@ -1294,7 +1296,7 @@ function FloatingChatWidget({ dealer, listings, brandColor }: FloatingChatWidget
               type="button"
               onClick={() => setOpen(false)}
               className="text-white/80 hover:text-white transition-colors shrink-0"
-              aria-label="Fermer"
+              aria-label={t('Fermer')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -1307,7 +1309,7 @@ function FloatingChatWidget({ dealer, listings, brandColor }: FloatingChatWidget
               <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
                 <MessageCircle className="w-10 h-10 text-muted-foreground/50" />
                 <p className="text-sm text-muted-foreground">
-                  Connectez-vous pour chatter avec {dealer.name}
+                  {t('Connectez-vous pour chatter avec')} {dealer.name}
                 </p>
                 <button
                   type="button"
@@ -1315,7 +1317,7 @@ function FloatingChatWidget({ dealer, listings, brandColor }: FloatingChatWidget
                   className="px-4 py-2 rounded-xl text-sm font-semibold text-white transition-opacity hover:opacity-90"
                   style={{ backgroundColor: accentColor }}
                 >
-                  Se connecter
+                  {t('Se connecter')}
                 </button>
               </div>
             ) : (
@@ -1326,7 +1328,7 @@ function FloatingChatWidget({ dealer, listings, brandColor }: FloatingChatWidget
                     <div className="flex flex-col items-center justify-center h-full gap-2 text-center">
                       <MessageCircle className="w-8 h-8 text-muted-foreground/40" />
                       <p className="text-xs text-muted-foreground px-2">
-                        Envoyez un message à {dealer.name}
+                        {t('Envoyez un message à')} {dealer.name}
                       </p>
                     </div>
                   )}
@@ -1361,7 +1363,7 @@ function FloatingChatWidget({ dealer, listings, brandColor }: FloatingChatWidget
                     className="text-xs text-center py-1 hover:underline shrink-0"
                     style={{ color: accentColor }}
                   >
-                    Voir la conversation complète →
+                    {t('Voir la conversation complète')} →
                   </button>
                 )}
 
@@ -1371,7 +1373,7 @@ function FloatingChatWidget({ dealer, listings, brandColor }: FloatingChatWidget
                     value={msgText}
                     onChange={e => setMsgText(e.target.value)}
                     onKeyDown={handleKeyDown}
-                    placeholder="Votre message…"
+                    placeholder={t('Votre message…')}
                     rows={2}
                     className="flex-1 resize-none text-sm px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent/50 placeholder:text-muted-foreground"
                   />
@@ -1381,7 +1383,7 @@ function FloatingChatWidget({ dealer, listings, brandColor }: FloatingChatWidget
                     disabled={isPending || !msgText.trim()}
                     className="shrink-0 w-9 h-9 rounded-xl flex items-center justify-center text-white transition-opacity hover:opacity-90 disabled:opacity-50"
                     style={{ backgroundColor: accentColor }}
-                    aria-label="Envoyer"
+                    aria-label={t('Envoyer')}
                   >
                     {isPending ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -1402,7 +1404,7 @@ function FloatingChatWidget({ dealer, listings, brandColor }: FloatingChatWidget
         onClick={() => setOpen(o => !o)}
         className="hidden md:flex fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full shadow-2xl items-center justify-center transition-transform hover:scale-105 focus:outline-none"
         style={{ backgroundColor: accentColor }}
-        aria-label={open ? 'Fermer le chat' : 'Ouvrir le chat'}
+        aria-label={open ? t('Fermer le chat') : t('Ouvrir le chat')}
       >
         {open ? (
           <X className="w-6 h-6 text-white" />
@@ -1556,7 +1558,7 @@ export default function DealerPage() {
       if (res.followerCount != null) setFollowerCount(res.followerCount);
       else setFollowerCount(fc => fc != null ? fc + (following ? -1 : 1) : null);
     } catch {
-      toast({ title: 'Erreur', description: 'Impossible de mettre à jour l\'abonnement.', variant: 'destructive' });
+      toast({ title: t('Erreur'), description: t("Impossible de mettre à jour l'abonnement."), variant: 'destructive' });
     } finally {
       setFollowLoading(false);
     }
@@ -1742,14 +1744,14 @@ export default function DealerPage() {
     const items: any[] = (listings?.items ?? []) as any[];
     const firstListing = items.find((l: any) => l.status === 'approved' || l.status === 'active') ?? items[0];
     if (!firstListing) {
-      toast({ title: 'Aucune annonce disponible', description: "Ce concessionnaire n'a pas encore d'annonces.", variant: 'destructive' });
+      toast({ title: t('Aucune annonce disponible'), description: t("Ce concessionnaire n'a pas encore d'annonces."), variant: 'destructive' });
       return;
     }
     try {
       const conv = await startConversation.mutateAsync({ data: { listingId: firstListing.id } });
       setLocation(`/messages/${conv.id}`);
     } catch {
-      toast({ title: 'Erreur', description: "Impossible d'ouvrir la conversation.", variant: 'destructive' });
+      toast({ title: t('Erreur'), description: t("Impossible d'ouvrir la conversation."), variant: 'destructive' });
     }
   };
 
@@ -1758,7 +1760,7 @@ export default function DealerPage() {
       customFetch(`/api/dealers/${dealerId}/reviews`, { method: 'POST', body: JSON.stringify({ rating, comment }) }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['dealerReviews', dealerId] });
-      toast({ title: 'Avis publié ✓', description: 'Merci pour votre retour !' });
+      toast({ title: t('Avis publié ✓'), description: t('Merci pour votre retour !') });
       setMyRating(0);
       qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       setMyComment('');
@@ -1898,9 +1900,9 @@ export default function DealerPage() {
   const vehiculesColCount = Number(vehiculesColumns) || 3;
   const vehiculesLimit = vehiculesRows === '1' ? vehiculesColCount : vehiculesRows === '2' ? vehiculesColCount * 2 : vehiculesRows === '3' ? vehiculesColCount * 3 : null;
   const DEFAULT_WHY_ITEMS = [
-    { icon: 'ShieldCheck', title: 'Véhicules vérifiés',    text: 'Tous nos véhicules sont inspectés avant mise en vente.' },
-    { icon: 'CreditCard',  title: 'Financement disponible', text: 'Des solutions adaptées à chaque budget.' },
-    { icon: 'Headphones',  title: 'Service client dédié',  text: "Notre équipe est à votre écoute avant et après l'achat." },
+    { icon: 'ShieldCheck', title: t('Véhicules vérifiés'),    text: t('Tous nos véhicules sont inspectés avant mise en vente.') },
+    { icon: 'CreditCard',  title: t('Financement disponible'), text: t('Des solutions adaptées à chaque budget.') },
+    { icon: 'Headphones',  title: t('Service client dédié'),  text: t("Notre équipe est à votre écoute avant et après l'achat.") },
   ];
   const whyDisplayMode: 'cards' | 'paragraph' = disp.whyDisplayMode ?? 'cards';
   const whyParagraph: string = disp.whyParagraph ?? '';
@@ -2217,7 +2219,7 @@ export default function DealerPage() {
               <div className="absolute inset-0 flex items-center justify-center bg-muted/60">
                 <div className="text-center text-muted-foreground">
                   <MapPin className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">Adresse non renseignée</p>
+                  <p className="text-sm">{t('Adresse non renseignée')}</p>
                 </div>
               </div>
             );
@@ -2243,7 +2245,7 @@ export default function DealerPage() {
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${icoH2Cls}`} style={_icoColorSt}>
                   <Mail className="w-4 h-4" />
                 </div>
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Email</p>
+                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{t('Email')}</p>
                 <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{d.email}</p>
               </a>
             )}
@@ -2258,11 +2260,11 @@ export default function DealerPage() {
                     <MapPin className="w-4 h-4" />
                   </div>
                   <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                    {total > 1 ? (locationIndex === 0 ? 'Siège principal' : 'Succursale') : 'Adresse'}
+                    {total > 1 ? (locationIndex === 0 ? t('Siège principal') : t('Succursale')) : t('Adresse')}
                   </p>
                   <div className="flex items-center justify-center gap-2 w-full">
                     {total > 1 && (
-                      <button type="button" onClick={prev} aria-label="Localisation précédente"
+                      <button type="button" onClick={prev} aria-label={t('Localisation précédente')}
                         className="w-7 h-7 flex items-center justify-center rounded-full border bg-white hover:opacity-80 transition-opacity flex-shrink-0"
                         style={brandPrimary ? { borderColor: brandPrimary, color: brandPrimary } : undefined}>
                         <ChevronLeft className={`w-4 h-4 ${brandPrimary ? '' : 'text-muted-foreground'}`} />
@@ -2274,7 +2276,7 @@ export default function DealerPage() {
                       {loc.city && <p className="text-sm text-muted-foreground">{loc.city}</p>}
                     </div>
                     {total > 1 && (
-                      <button type="button" onClick={next} aria-label="Localisation suivante"
+                      <button type="button" onClick={next} aria-label={t('Localisation suivante')}
                         className="w-7 h-7 flex items-center justify-center rounded-full border bg-white hover:opacity-80 transition-opacity flex-shrink-0"
                         style={brandPrimary ? { borderColor: brandPrimary, color: brandPrimary } : undefined}>
                         <ChevronRight className={`w-4 h-4 ${brandPrimary ? '' : 'text-muted-foreground'}`} />
@@ -2284,7 +2286,7 @@ export default function DealerPage() {
                   {total > 1 && (
                     <div className="flex items-center gap-1 mt-1">
                       {locations.map((_, i) => (
-                        <button key={i} type="button" onClick={() => setLocationIndex(i)} aria-label={`Localisation ${i + 1}`}
+                        <button key={i} type="button" onClick={() => setLocationIndex(i)} aria-label={`${t('Localisation')} ${i + 1}`}
                           className={`rounded-full transition-all ${i === locationIndex ? 'w-4 h-1.5 bg-primary' : 'w-1.5 h-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/50'}`} />
                       ))}
                     </div>
@@ -2348,7 +2350,7 @@ export default function DealerPage() {
                 className="inline-flex items-center gap-1.5 text-sm font-medium hover:underline transition-colors"
                 style={{ color: brandPrimary ?? 'var(--accent)' }}>
                 <MapPin className="w-4 h-4 flex-shrink-0" />
-                Itinéraire
+                {t('Itinéraire')}
                 <ExternalLink className="w-3 h-3" />
               </a>
             );
@@ -2358,7 +2360,7 @@ export default function DealerPage() {
               className={`flex-1 min-w-[130px] flex items-center justify-center gap-2 whitespace-nowrap font-semibold shadow transition-opacity hover:opacity-90 focus:outline-none ${ctaSizeCls((disp as any).buttonSize)}`}
               style={{ backgroundColor: brandCta ?? 'var(--accent)', color: brandCtaTextColor, borderRadius: brandCtaRadius }}>
               <CalendarDays className="w-4 h-4 flex-shrink-0" />
-              Rendez-vous
+              {t('Rendez-vous')}
             </button>
             {((disp as any).showCallback ?? true) && (
             <button data-dealer-cta type="button"
@@ -2376,7 +2378,7 @@ export default function DealerPage() {
   );
   const _renderAvis = () => (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
-      <h2 className={`text-xl ${h2BoldCls} mb-2 ${h2CapsCls} tracking-wide ${h2AlignCls}`} style={h2InlineStyle}>Avis clients</h2>
+      <h2 className={`text-xl ${h2BoldCls} mb-2 ${h2CapsCls} tracking-wide ${h2AlignCls}`} style={h2InlineStyle}>{t('Avis clients')}</h2>
       {avgRating != null && (
         <div className="flex items-center justify-center gap-2 mb-6">
           <div className="flex items-center gap-0.5">
@@ -2385,7 +2387,7 @@ export default function DealerPage() {
             ))}
           </div>
           <span className="text-sm font-semibold">{avgRating.toFixed(1)}</span>
-          <span className="text-sm text-muted-foreground">({reviewCount} avis)</span>
+          <span className="text-sm text-muted-foreground">({reviewCount} {t('avis')})</span>
         </div>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -2425,8 +2427,8 @@ export default function DealerPage() {
     if (allContenus.length === 0) return null;
     const _hasBlog  = _bp.length > 0;
     const _hasGuide = _gp.length > 0;
-    const _blogLbl  = (disp as any).blogTitle  || 'Actualités';
-    const _guideLbl = (disp as any).guideTitle || 'Guides';
+    const _blogLbl  = (disp as any).blogTitle  || t('Actualités');
+    const _guideLbl = (disp as any).guideTitle || t('Guides');
     const _sectionLabel = _hasBlog && _hasGuide ? `${_blogLbl} & ${_guideLbl}`
                         : _hasBlog  ? _blogLbl
                         : _hasGuide ? _guideLbl
@@ -2472,7 +2474,7 @@ export default function DealerPage() {
                     <div className="flex items-center gap-2">
                       <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${icoH2Cls}`} style={_icoColorSt}>
                         <Icon className="w-2.5 h-2.5" />
-                        {isBlog ? 'Actualité' : 'Guide'}
+                        {isBlog ? t('Actualité') : t('Guide')}
                       </span>
                       <span className="text-[10px] text-muted-foreground">{fmt(post.createdAt)}</span>
                     </div>
@@ -2480,7 +2482,7 @@ export default function DealerPage() {
                     {post.intro && <p className="text-muted-foreground text-sm line-clamp-2 leading-relaxed" style={introStyle}>{post.intro}</p>}
                     <div className="mt-auto pt-3">
                       <span className="inline-flex items-center gap-1 text-sm font-semibold" style={{ color: brandPrimary || undefined }}>
-                        Lire <ChevronRight className="w-3.5 h-3.5" />
+                        {t('Lire')} <ChevronRight className="w-3.5 h-3.5" />
                       </span>
                     </div>
                   </div>
@@ -2766,7 +2768,7 @@ export default function DealerPage() {
                     <div className="relative">
                       <button
                         type="button"
-                        aria-label="Choisir la langue"
+                        aria-label={t('Choisir la langue')}
                         onClick={() => setLangMenuOpen(o => !o)}
                         className={`h-9 px-2 rounded-full flex items-center gap-1 text-xs font-semibold transition-colors focus:outline-none ${isDark ? 'text-white/75 hover:text-white hover:bg-white/20 active:bg-white/30' : 'text-gray-700 hover:text-gray-900 hover:bg-black/10 active:bg-black/15'}`}
                       >
@@ -2802,7 +2804,7 @@ export default function DealerPage() {
                   <button
                     type="button"
                     onClick={() => setTab('contact')}
-                    aria-label="Messagerie"
+                    aria-label={t('Messagerie')}
                     className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors focus:outline-none ${isDark ? 'text-white/75 hover:text-white hover:bg-white/20 active:bg-white/30' : 'text-gray-700 hover:text-gray-900 hover:bg-black/10 active:bg-black/15'}`}
                   >
                     <MessageCircle className="w-5 h-5" />
@@ -2812,7 +2814,7 @@ export default function DealerPage() {
                   {disp.showPhone && d.phone && (
                     <a
                       href={`tel:${d.phone}`}
-                      aria-label={`Appeler ${d.name}`}
+                      aria-label={`${t('Appeler')} ${d.name}`}
                       className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors focus:outline-none ${isDark ? 'text-white/75 hover:text-white hover:bg-white/20 active:bg-white/30' : 'text-gray-700 hover:text-gray-900 hover:bg-black/10 active:bg-black/15'}`}
                     >
                       <Phone className="w-5 h-5" />
@@ -2825,7 +2827,7 @@ export default function DealerPage() {
                       href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([d.address, d.city].filter(Boolean).join(', '))}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label="Nous trouver sur la carte"
+                      aria-label={t('Nous trouver sur la carte')}
                       className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors focus:outline-none ${isDark ? 'text-white/75 hover:text-white hover:bg-white/20 active:bg-white/30' : 'text-gray-700 hover:text-gray-900 hover:bg-black/10 active:bg-black/15'}`}
                     >
                       <MapPin className="w-5 h-5" />
@@ -2836,12 +2838,12 @@ export default function DealerPage() {
                   {!isOwnDealer && (
                     <button
                       type="button"
-                      aria-label={following ? 'Se désabonner' : 'Suivre ce concessionnaire'}
+                      aria-label={following ? t('Se désabonner') : t('Suivre ce concessionnaire')}
                       onClick={handleToggleFollow}
                       disabled={followLoading}
                       title={following
-                        ? `Abonné${followerCount != null ? ` · ${followerCount} abonnés` : ''}`
-                        : `Suivre${followerCount != null ? ` · ${followerCount} abonnés` : ''}`}
+                        ? `${t('Abonné')}${followerCount != null ? ` · ${followerCount} ${t('abonnés')}` : ''}`
+                        : `${t('Suivre')}${followerCount != null ? ` · ${followerCount} ${t('abonnés')}` : ''}`}
                       className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors focus:outline-none disabled:opacity-50 ${
                         following
                           ? (isDark ? 'text-amber-300 hover:text-white hover:bg-white/20' : 'text-amber-600 hover:text-gray-900 hover:bg-black/10')
@@ -2859,11 +2861,11 @@ export default function DealerPage() {
                   {/* Share storefront */}
                   <button
                     type="button"
-                    aria-label="Partager la vitrine"
+                    aria-label={t('Partager la vitrine')}
                     onClick={() => {
                       const url = window.location.href;
                       if (navigator.share) {
-                        navigator.share({ title: d.name, text: `Découvrez la vitrine de ${d.name} sur AutoMoto`, url }).catch(() => {});
+                        navigator.share({ title: d.name, text: `${t('Découvrez la vitrine de')} ${d.name} ${t('sur AutoMoto')}`, url }).catch(() => {});
                       } else {
                         navigator.clipboard?.writeText(url).then(() => {
                           setCopiedShare(true);
@@ -2872,7 +2874,7 @@ export default function DealerPage() {
                       }
                     }}
                     className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors focus:outline-none ${isDark ? 'text-white/75 hover:text-white hover:bg-white/20 active:bg-white/30' : 'text-gray-700 hover:text-gray-900 hover:bg-black/10 active:bg-black/15'}`}
-                    title={copiedShare ? 'Lien copié !' : 'Partager la vitrine'}
+                    title={copiedShare ? t('Lien copié !') : t('Partager la vitrine')}
                   >
                     {copiedShare ? <Check className="w-5 h-5 text-green-400" /> : <Share2 className="w-5 h-5" />}
                   </button>
@@ -2882,7 +2884,7 @@ export default function DealerPage() {
           );
         })()}
         {/* Breadcrumb — shown on internal pages only, not on the homepage tab */}
-        {tab !== 'annonces' && <nav aria-label="Fil d'Ariane" className="absolute top-[68px] left-3 z-30 pointer-events-auto">
+        {tab !== 'annonces' && <nav aria-label={t("Fil d'Ariane")} className="absolute top-[68px] left-3 z-30 pointer-events-auto">
           <ol className="flex items-center gap-1 text-[11px] text-white/90 bg-black/35 backdrop-blur-sm px-2.5 py-1 rounded-full leading-none">
             <li><a href="/" className="hover:text-white transition-colors">{t('Accueil')}</a></li>
             <li className="opacity-50 select-none mx-0.5">/</li>
@@ -2953,13 +2955,13 @@ export default function DealerPage() {
             }
           })();
           return (
-            <div className="absolute" style={{ ...posStyle, zIndex: 25 }} onClick={() => setTab('avis')} role="button" aria-label="Voir les avis">
+            <div className="absolute" style={{ ...posStyle, zIndex: 25 }} onClick={() => setTab('avis')} role="button" aria-label={t('Voir les avis')}>
               <div className="flex items-center gap-1.5 bg-black/50 backdrop-blur-sm rounded-full px-3 py-1.5 cursor-pointer hover:bg-black/70 transition-colors">
                 {[1,2,3,4,5].map(i => (
                   <Star key={i} className={`w-3 h-3 flex-shrink-0 ${i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-white/25 fill-white/10'}`} />
                 ))}
                 <span className="text-xs font-medium ml-0.5 whitespace-nowrap" style={{ color: avisColor || 'rgba(255,255,255,0.9)' }}>
-                  {avgRating.toFixed(1)} <span style={{ color: avisColor ? avisColor + 'bb' : 'rgba(255,255,255,0.6)' }}>({reviewCount} avis)</span>
+                  {avgRating.toFixed(1)} <span style={{ color: avisColor ? avisColor + 'bb' : 'rgba(255,255,255,0.6)' }}>({reviewCount} {t('avis')})</span>
                 </span>
               </div>
             </div>
@@ -3043,7 +3045,7 @@ export default function DealerPage() {
                 className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-border hover:bg-muted transition-colors flex-shrink-0"
                 style={brandCta ? { borderColor: brandCta + '80', color: brandCta } : undefined}
               >
-                <Phone className="w-3.5 h-3.5" /> Appeler
+                <Phone className="w-3.5 h-3.5" /> {t('Appeler')}
               </a>
             )}
           </div>
@@ -3066,7 +3068,7 @@ export default function DealerPage() {
                 ))}
               </div>
               <span className="text-sm font-semibold" style={{ color: avisColor || undefined }}>{avgRating.toFixed(1)}</span>
-              <span className="text-sm text-muted-foreground" style={{ color: avisColor ? avisColor + 'bb' : undefined }}>({reviewCount} avis)</span>
+              <span className="text-sm text-muted-foreground" style={{ color: avisColor ? avisColor + 'bb' : undefined }}>({reviewCount} {t('avis')})</span>
             </button>
           </div>
         </div>
@@ -3283,7 +3285,7 @@ export default function DealerPage() {
                   >
                     {loopedListings.map((listing, idx) => (
                       <div key={`${listing.id}-${idx}`} className="flex-shrink-0 pb-3" style={{ width: carouselCardWidth }}>
-                        <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} fromDealerId={dealerId} fromDealerSlug={d.slug} />
+                        <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} fromDealerId={dealerId} fromDealerSlug={d.slug} t={t} />
                       </div>
                     ))}
                   </div>
@@ -3318,15 +3320,15 @@ export default function DealerPage() {
                           <div className="flex items-center gap-3 mb-4 flex-wrap">
                             <div className="relative flex-1 min-w-[180px] max-w-sm">
                               <input type="text" value={annoncesSearch} onChange={e => { setAnnoncesSearch(e.target.value); setAnnoncesPage(0); }}
-                                placeholder="Rechercher une annonce\u2026"
+                                placeholder={t('Rechercher une annonce…')}
                                 className="w-full pl-9 pr-3 py-2 text-sm border border-border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-accent/50" />
                               <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
                             </div>
                             <select value={annoncesSort} onChange={e => { setAnnoncesSort(e.target.value as any); setAnnoncesPage(0); }}
                               className="text-sm border border-border rounded-xl px-3 py-2 bg-background focus:outline-none cursor-pointer">
-                              <option value="newest">Plus récents</option>
-                              <option value="price_asc">Prix croissant</option>
-                              <option value="price_desc">Prix décroissant</option>
+                              <option value="newest">{t('Plus récents')}</option>
+                              <option value="price_asc">{t('Prix croissant')}</option>
+                              <option value="price_desc">{t('Prix décroissant')}</option>
                             </select>
                           </div>
                         )}
@@ -3337,7 +3339,7 @@ export default function DealerPage() {
                               onClick={() => { setFilterMake(''); setAnnoncesPage(0); }}
                               className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors focus:outline-none ${filterMake === '' ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground'}`}
                             >
-                              Toutes
+                              {t('Toutes')}
                             </button>
                             {availableMakes.map(make => (
                               <button
@@ -3359,12 +3361,12 @@ export default function DealerPage() {
                           return (
                             <div className="mb-6">
                               <p className="text-xs font-bold uppercase tracking-widest text-amber-500 mb-3 flex items-center gap-1.5">
-                                <Star className="w-3.5 h-3.5 fill-amber-400" />À la une
+                                <Star className="w-3.5 h-3.5 fill-amber-400" />{t('À la une')}
                               </p>
                               <div className="flex gap-4 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' } as React.CSSProperties}>
                                 {featured.map(listing => (
                                   <div key={listing.id} className="flex-shrink-0 w-64">
-                                    <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} fromDealerId={dealerId} fromDealerSlug={d.slug} />
+                                    <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} fromDealerId={dealerId} fromDealerSlug={d.slug} t={t} />
                                   </div>
                                 ))}
                               </div>
@@ -3373,7 +3375,7 @@ export default function DealerPage() {
                           );
                         })()}
                         <div className={listingsGridClass}>
-                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} fromDealerId={dealerId} fromDealerSlug={d.slug} />)}
+                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} fromDealerId={dealerId} fromDealerSlug={d.slug} t={t} />)}
                         </div>
                         {totalPages > 1 && (
                           <div className="mt-6 flex items-center justify-center gap-3">
@@ -3383,7 +3385,7 @@ export default function DealerPage() {
                               className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none"
                               style={brandPrimary && safePage > 0 ? { borderColor: brandPrimary + '60', color: brandPrimary } : undefined}
                             >
-                              <ChevronLeft className="w-4 h-4" /> Précédent
+                              <ChevronLeft className="w-4 h-4" /> {t('Précédent')}
                             </button>
                             <span className="text-sm text-muted-foreground tabular-nums">
                               {safePage + 1} / {totalPages}
@@ -3394,7 +3396,7 @@ export default function DealerPage() {
                               className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none"
                               style={brandPrimary && safePage < totalPages - 1 ? { borderColor: brandPrimary + '60', color: brandPrimary } : undefined}
                             >
-                              Suivant <ChevronRight className="w-4 h-4" />
+                              {t('Suivant')} <ChevronRight className="w-4 h-4" />
                             </button>
                           </div>
                         )}
@@ -3406,7 +3408,7 @@ export default function DealerPage() {
             ) : (
               <div className="text-center py-20 text-muted-foreground">
                 <Car className="w-10 h-10 mx-auto mb-3 opacity-30" />
-                <p className="text-sm italic">Aucune annonce active pour le moment.</p>
+                <p className="text-sm italic">{t('Aucune annonce active pour le moment.')}</p>
               </div>
             )}
             {/* Voir tout */}
@@ -3416,22 +3418,22 @@ export default function DealerPage() {
                   const _hCls = brandCtaHover === 'lift' ? 'hover:-translate-y-0.5 hover:shadow-lg transition-all duration-200' : brandCtaHover === 'grow' ? 'hover:scale-105 transition-transform duration-200' : 'transition-colors';
                   if (brandCta && brandCtaKind === 'ghost') return (
                     <button type="button" onClick={() => setTab('vehicules')} className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-transparent border-none focus:outline-none cursor-pointer ${_hCls}`} style={{ color: brandCta }}>
-                      Voir tout le catalogue <span className="leading-none">→</span>
+                      {t('Voir tout le catalogue')} <span className="leading-none">→</span>
                     </button>
                   );
                   if (brandCta && brandCtaKind === 'modern') return (
                     <button type="button" onClick={() => setTab('vehicules')} className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-2 bg-transparent focus:outline-none cursor-pointer ${_hCls}`} style={{ color: brandCta, borderColor: brandCta, borderRadius: '9999px' }}>
-                      Voir tout le catalogue <span className="w-4 h-4 rounded-full border border-current flex items-center justify-center text-[10px] flex-shrink-0">↗</span>
+                      {t('Voir tout le catalogue')} <span className="w-4 h-4 rounded-full border border-current flex items-center justify-center text-[10px] flex-shrink-0">↗</span>
                     </button>
                   );
                   if (brandCta) return (
                     <button type="button" onClick={() => setTab('vehicules')} className={`flex items-center gap-2 px-5 py-2.5 text-sm font-medium border-none focus:outline-none cursor-pointer ${_hCls}`} style={{ backgroundColor: brandCta, color: brandCtaTextColor, borderRadius: brandCtaRadius }}>
-                      Voir tout le catalogue <ChevronRight className="w-4 h-4" />
+                      {t('Voir tout le catalogue')} <ChevronRight className="w-4 h-4" />
                     </button>
                   );
                   return (
                     <button type="button" onClick={() => setTab('vehicules')} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none`} style={brandPrimary ? { borderColor: brandPrimary + '60', color: brandPrimary } : undefined}>
-                      Voir tout le catalogue <ChevronRight className="w-4 h-4" />
+                      {t('Voir tout le catalogue')} <ChevronRight className="w-4 h-4" />
                     </button>
                   );
                 })()}
@@ -3442,7 +3444,7 @@ export default function DealerPage() {
                   className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                  Voir sur AutoMoto
+                  {t('Voir sur AutoMoto')}
                 </a>
               </div>
             )}
@@ -3564,7 +3566,7 @@ export default function DealerPage() {
                       height={140}
                       className="rounded-xl border border-border"
                     />
-                    <p className="text-[10px] text-muted-foreground text-center">Scanner pour accéder à la vitrine</p>
+                    <p className="text-[10px] text-muted-foreground text-center">{t('Scanner pour accéder à la vitrine')}</p>
                   </div>
                   <div className="flex-1 flex flex-col gap-2 items-start">
                     <p className="text-sm font-semibold">{d.name}</p>
@@ -3613,7 +3615,7 @@ export default function DealerPage() {
                         {startConversation.isPending
                           ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           : <MessageCircle className="w-3.5 h-3.5" />}
-                        Message
+                        {t('Message')}
                       </button>
                       {/* Follow button in contact tab — only for non-owners */}
                       {!isOwnDealer && (
@@ -3631,7 +3633,7 @@ export default function DealerPage() {
                             : following
                               ? <Check className="w-3.5 h-3.5" />
                               : <Bell className="w-3.5 h-3.5" />}
-                          {following ? 'Abonné' : '🔔 Suivre'}
+                          {following ? t('Abonné') : `🔔 ${t('Suivre')}`}
                           {followerCount != null && (
                             <span className="text-xs font-normal opacity-70">({followerCount})</span>
                           )}
@@ -3646,7 +3648,7 @@ export default function DealerPage() {
                       <Mail className="w-4 h-4" />
                     </div>
                     <div>
-                      <p className="text-xs text-muted-foreground">Email</p>
+                      <p className="text-xs text-muted-foreground">{t('Email')}</p>
                       <p className="font-medium" style={brandLinkStyle ?? { color: 'inherit' }}>{d.email}</p>
                     </div>
                   </a>
@@ -3657,7 +3659,7 @@ export default function DealerPage() {
                       <ExternalLink className="w-4 h-4" />
                     </div>
                     <div>
-                      <p className="text-xs text-muted-foreground">Site web</p>
+                      <p className="text-xs text-muted-foreground">{t('Site web')}</p>
                       <p className="font-medium" style={brandLinkStyle ?? { color: 'inherit' }}>{(d as any).websiteUrl.replace(/^https?:\/\//, '')}</p>
                     </div>
                   </a>
@@ -3726,7 +3728,7 @@ export default function DealerPage() {
                       <FileText className="w-4 h-4" />
                     </div>
                     <div>
-                      <p className="text-xs text-muted-foreground">Numéro de licence</p>
+                      <p className="text-xs text-muted-foreground">{t('Numéro de licence')}</p>
                       <p className="font-medium text-foreground">{d.licenseNumber}</p>
                     </div>
                   </div>
@@ -3791,17 +3793,17 @@ export default function DealerPage() {
               {inlineBookingDone ? (
                 <div className="py-6 text-center space-y-2">
                   <CalendarCheck className="w-10 h-10 mx-auto text-green-500" />
-                  <p className="font-semibold text-sm">Demande envoyée ✓</p>
+                  <p className="font-semibold text-sm">{t('Demande envoyée')} ✓</p>
                   {inlineBookingDate && inlineBookingTime && (
                     <p className="text-xs font-medium text-foreground/80">
                       {new Date(`${inlineBookingDate}T${inlineBookingTime}:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} à {inlineBookingTime}
                     </p>
                   )}
-                  <p className="text-xs text-muted-foreground">Le concessionnaire sera informé de votre demande.</p>
+                  <p className="text-xs text-muted-foreground">{t('Le concessionnaire sera informé de votre demande.')}</p>
                   <button
                     className="mt-2 text-xs underline text-muted-foreground"
                     onClick={() => { setInlineBookingDone(false); setInlineBookingDate(''); setInlineBookingTime(''); setInlineBookingNote(''); setInlineBookingPurpose(''); }}
-                  >Faire une autre demande</button>
+                  >{t('Faire une autre demande')}</button>
                 </div>
               ) : !user ? (
                 <div className="py-4 text-center space-y-3">
@@ -3831,7 +3833,7 @@ export default function DealerPage() {
                       await customFetch('/api/bookings', { method: 'POST', body: JSON.stringify({ scheduledAt, dealerId: d.id, note: finalNote || undefined }) });
                       setInlineBookingDone(true);
                     } catch {
-                      toast({ title: 'Erreur', description: "Impossible d'envoyer la demande.", variant: 'destructive' });
+                      toast({ title: t('Erreur'), description: t("Impossible d'envoyer la demande."), variant: 'destructive' });
                     } finally {
                       setInlineBookingSaving(false);
                     }
@@ -3842,7 +3844,7 @@ export default function DealerPage() {
                   {branches.length > 1 && (
                     <div>
                       <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1 mb-2">
-                        <MapPin className="w-3 h-3" />Succursale
+                        <MapPin className="w-3 h-3" />{t('Succursale')}
                       </label>
                       <div className="space-y-1.5">
                         {branches.map(b => (
@@ -3862,37 +3864,37 @@ export default function DealerPage() {
                         ))}
                       </div>
                       {branches.length > 1 && !inlineBookingBranchId && (
-                        <p className="text-xs text-muted-foreground mt-1.5">Sélectionnez une succursale pour continuer.</p>
+                        <p className="text-xs text-muted-foreground mt-1.5">{t('Sélectionnez une succursale pour continuer.')}</p>
                       )}
                     </div>
                   )}
                   <div>
-                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Type de rendez-vous</label>
+                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">{t('Type de rendez-vous')}</label>
                     <select value={inlineBookingPurpose} onChange={e => setInlineBookingPurpose(e.target.value)}
                       className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40">
-                      <option value="">Visite / Inspection</option>
-                      <option value="essai">Essai routier</option>
-                      <option value="achat">Finalisation achat</option>
-                      <option value="sav">Service après-vente</option>
-                      <option value="autre">Autre</option>
+                      <option value="">{t('Visite / Inspection')}</option>
+                      <option value="essai">{t('Essai routier')}</option>
+                      <option value="achat">{t('Finalisation achat')}</option>
+                      <option value="sav">{t('Service après-vente')}</option>
+                      <option value="autre">{t('Autre')}</option>
                     </select>
                   </div>
                   <div>
-                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Date</label>
+                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">{t('Date')}</label>
                     <input type="date" value={inlineBookingDate} min={new Date().toISOString().slice(0,10)}
                       onChange={e => setInlineBookingDate(e.target.value)} required
                       className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Heure</label>
+                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">{t('Heure')}</label>
                     <input type="time" value={inlineBookingTime}
                       onChange={e => setInlineBookingTime(e.target.value)} required
                       className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Message (optionnel)</label>
+                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">{t('Message (optionnel)')}</label>
                     <textarea value={inlineBookingNote} onChange={e => setInlineBookingNote(e.target.value)}
-                      placeholder="Ex : Je souhaite venir avec un mécanicien…"
+                      placeholder={t('Ex : Je souhaite venir avec un mécanicien…')}
                       rows={3} maxLength={400}
                       className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40" />
                   </div>
@@ -3901,8 +3903,8 @@ export default function DealerPage() {
                     style={{ backgroundColor: brandCta ?? 'var(--accent)' }}
                   >
                     {inlineBookingSaving
-                      ? <><Loader2 className="w-4 h-4 animate-spin" />Envoi…</>
-                      : <><CalendarCheck className="w-4 h-4" />Envoyer la demande</>}
+                      ? <><Loader2 className="w-4 h-4 animate-spin" />{t('Envoi…')}</>
+                      : <><CalendarCheck className="w-4 h-4" />{t('Envoyer la demande')}</>}
                   </button>
                 </form>
               )}
@@ -4039,25 +4041,25 @@ export default function DealerPage() {
                       <Star className={`w-7 h-7 transition-colors ${i <= (hoverRating || myRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/30'}`} />
                     </button>
                   ))}
-                  {myRating > 0 && <span className="ml-2 text-sm text-muted-foreground">{['','Mauvais','Moyen','Bien','Très bien','Excellent'][myRating]}</span>}
+                  {myRating > 0 && <span className="ml-2 text-sm text-muted-foreground">{t(['','Mauvais','Moyen','Bien','Très bien','Excellent'][myRating])}</span>}
                 </div>
                 <textarea
                   value={myComment}
                   onChange={e => setMyComment(e.target.value)}
-                  placeholder="Décrivez votre expérience avec ce concessionnaire (optionnel)…"
+                  placeholder={t('Décrivez votre expérience avec ce concessionnaire (optionnel)…')}
                   rows={3}
                   maxLength={500}
                   className="w-full text-sm border border-border rounded-xl px-3 py-2 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent mb-1"
                 />
                 <p className="text-[10px] text-muted-foreground text-right mb-2">{myComment.length}/500</p>
                 {isOwnDealer ? (
-                  <p className="text-xs text-muted-foreground italic">Vous ne pouvez pas noter votre propre concessionnaire.</p>
+                  <p className="text-xs text-muted-foreground italic">{t('Vous ne pouvez pas noter votre propre concessionnaire.')}</p>
                 ) : (
                   <button
                     onClick={() => {
                       if (myRating === 0) return;
                       if (myComment.trim().length > 0 && myComment.trim().length < 10) {
-                        toast({ title: 'Commentaire trop court', description: 'Votre commentaire doit faire au moins 10 caractères.', variant: 'destructive' });
+                        toast({ title: t('Commentaire trop court'), description: t('Votre commentaire doit faire au moins 10 caractères.'), variant: 'destructive' });
                         return;
                       }
                       submitReview.mutate({ rating: myRating, comment: myComment });
@@ -4067,15 +4069,15 @@ export default function DealerPage() {
                     style={brandBtnStyle}
                   >
                     {submitReview.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                    {myRating > 0 && reviewsData?.items?.some((r: any) => r.userId === user?.id) ? 'Modifier mon avis' : "Publier l'avis"}
+                    {myRating > 0 && reviewsData?.items?.some((r: any) => r.userId === user?.id) ? t('Modifier mon avis') : t("Publier l'avis")}
                   </button>
                 )}
               </div>
             ) : (
               <div className="bg-muted/30 border border-dashed border-border p-6 text-center text-sm text-muted-foreground" style={_cardRadStyle}>
-                Connectez-vous pour laisser un avis sur ce concessionnaire.{' '}
+                {t('Connectez-vous pour laisser un avis sur ce concessionnaire.')}{' '}
                 <a href="/auth" className="font-medium underline underline-offset-2" style={brandLinkStyle ?? { color: 'hsl(var(--accent))' }}>
-                  Créer un compte
+                  {t('Créer un compte')}
                 </a>
               </div>
             )}
@@ -4120,7 +4122,7 @@ export default function DealerPage() {
             {reviewsLoading ? (
               <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="h-24 bg-muted animate-pulse" style={_cardRadStyle} />)}</div>
             ) : (reviewsData as any)?.items?.length > 0 ? (
-              <ReviewsList reviewsData={reviewsData} dealerId={dealerId} isOwnDealer={isOwnDealer} cardRadius={_cardRad} />
+              <ReviewsList reviewsData={reviewsData} dealerId={dealerId} isOwnDealer={isOwnDealer} cardRadius={_cardRad} t={t} />
             ) : (
               <div className="bg-muted/30 border border-dashed border-border p-8 text-center text-muted-foreground" style={_cardRadStyle}>
                 <Star className="w-8 h-8 mx-auto mb-2 opacity-30" />
@@ -4236,7 +4238,7 @@ export default function DealerPage() {
                 >{p.title}</h2>
               );
             })()}
-            <InfoPageBlocks content={p.content ?? null} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} cardRadius={_cardRad} sectionSpacing={(disp as any).sectionSpacing ?? 40} sectionH2Style={_dispSectionH2} sectionH3Style={_dispSectionH3} />
+            <InfoPageBlocks content={p.content ?? null} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} cardRadius={_cardRad} sectionSpacing={(disp as any).sectionSpacing ?? 40} sectionH2Style={_dispSectionH2} sectionH3Style={_dispSectionH3} t={t} />
           </div>
         ))}
       </div>
@@ -4458,7 +4460,7 @@ export default function DealerPage() {
                                 <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none hover:opacity-90 transition-opacity"
                                   style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
                                   <span className="text-sm font-semibold leading-snug" style={{ fontFamily: c.titleFont || undefined, fontSize: c.titleSize ? (_szMap[c.titleSize] ?? undefined) : undefined, color: c.faqTitleColor || undefined }}>
-                                    {c.title || 'Question fréquente ?'}
+                                    {c.title || t('Question fréquente ?')}
                                   </span>
                                   <ChevronDown className="w-4 h-4 flex-shrink-0 transition-transform duration-200 group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
                                 </summary>
@@ -4490,6 +4492,7 @@ export default function DealerPage() {
                           altSectionColor={brandPrimary} cardRadius={_cardRad}
                           sectionSpacing={(disp as any).sectionSpacing ?? 40}
                           sectionH2Style={_dispSectionH2}
+                          t={t}
                         />
                       </div>
                     );
@@ -4547,7 +4550,7 @@ export default function DealerPage() {
                     <div className="absolute inset-0 flex items-center justify-center bg-muted/60">
                       <div className="text-center text-muted-foreground">
                         <MapPin className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                        <p className="text-sm">Adresse non renseignée</p>
+                        <p className="text-sm">{t('Adresse non renseignée')}</p>
                       </div>
                     </div>
                   );
@@ -4576,7 +4579,7 @@ export default function DealerPage() {
                       <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${icoH2Cls}`} style={_icoColorSt}>
                         <Mail className="w-4 h-4" />
                       </div>
-                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Email</p>
+                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{t('Email')}</p>
                       <p className="text-sm font-semibold text-foreground group-hover:underline" style={brandLinkStyle ?? undefined}>{d.email}</p>
                     </a>
                   )}
@@ -4591,12 +4594,12 @@ export default function DealerPage() {
                           <MapPin className="w-4 h-4" />
                         </div>
                         <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                          {total > 1 ? (locationIndex === 0 ? 'Siège principal' : 'Succursale') : 'Adresse'}
+                          {total > 1 ? (locationIndex === 0 ? t('Siège principal') : t('Succursale')) : t('Adresse')}
                         </p>
                         {/* Slider row */}
                         <div className="flex items-center justify-center gap-2 w-full">
                           {total > 1 && (
-                            <button type="button" onClick={prev} aria-label="Localisation précédente"
+                            <button type="button" onClick={prev} aria-label={t('Localisation précédente')}
                               className="w-7 h-7 flex items-center justify-center rounded-full border bg-white hover:opacity-80 transition-opacity flex-shrink-0"
                               style={brandPrimary ? { borderColor: brandPrimary, color: brandPrimary } : undefined}>
                               <ChevronLeft className={`w-4 h-4 ${brandPrimary ? '' : 'text-muted-foreground'}`} />
@@ -4608,7 +4611,7 @@ export default function DealerPage() {
                             {loc.city   && <p className="text-sm text-muted-foreground">{loc.city}</p>}
                           </div>
                           {total > 1 && (
-                            <button type="button" onClick={next} aria-label="Localisation suivante"
+                            <button type="button" onClick={next} aria-label={t('Localisation suivante')}
                               className="w-7 h-7 flex items-center justify-center rounded-full border bg-white hover:opacity-80 transition-opacity flex-shrink-0"
                               style={brandPrimary ? { borderColor: brandPrimary, color: brandPrimary } : undefined}>
                               <ChevronRight className={`w-4 h-4 ${brandPrimary ? '' : 'text-muted-foreground'}`} />
@@ -4619,7 +4622,7 @@ export default function DealerPage() {
                         {total > 1 && (
                           <div className="flex items-center gap-1 mt-1">
                             {locations.map((_, i) => (
-                              <button key={i} type="button" onClick={() => setLocationIndex(i)} aria-label={`Localisation ${i + 1}`}
+                              <button key={i} type="button" onClick={() => setLocationIndex(i)} aria-label={`${t('Localisation')} ${i + 1}`}
                                 className={`rounded-full transition-all ${i === locationIndex ? 'w-4 h-1.5 bg-primary' : 'w-1.5 h-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/50'}`} />
                             ))}
                           </div>
@@ -4691,7 +4694,7 @@ export default function DealerPage() {
                       style={{ color: brandPrimary ?? 'var(--accent)' }}
                     >
                       <MapPin className="w-4 h-4 flex-shrink-0" />
-                      Itinéraire
+                      {t('Itinéraire')}
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   );
@@ -4706,7 +4709,7 @@ export default function DealerPage() {
                     style={{ backgroundColor: brandCta ?? 'var(--accent)', color: brandCtaTextColor, borderRadius: brandCtaRadius }}
                   >
                     <CalendarDays className="w-4 h-4 flex-shrink-0" />
-                    Rendez-vous
+                    {t('Rendez-vous')}
                   </button>
                   {((disp as any).showCallback ?? true) && (
                   <button
@@ -4732,7 +4735,7 @@ export default function DealerPage() {
         <div className={_bottomSectionProps('avis').cls} style={_bottomSectionProps('avis').style}>
           <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
             <h2 className={`text-xl ${h2BoldCls} mb-2 ${h2CapsCls} tracking-wide ${h2AlignCls}`} style={h2InlineStyle}>
-              Avis clients
+              {t('Avis clients')}
             </h2>
             {avgRating != null && (
               <div className="flex items-center justify-center gap-2 mb-6">
@@ -4742,7 +4745,7 @@ export default function DealerPage() {
                   ))}
                 </div>
                 <span className="text-sm font-semibold">{avgRating.toFixed(1)}</span>
-                <span className="text-sm text-muted-foreground">({reviewCount} avis)</span>
+                <span className="text-sm text-muted-foreground">({reviewCount} {t('avis')})</span>
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -4789,8 +4792,8 @@ export default function DealerPage() {
 
         const _hasBlog  = blogPosts.length  > 0;
         const _hasGuide = guidePosts.length > 0;
-        const _blogLbl  = (disp as any).blogTitle  || 'Actualités';
-        const _guideLbl = (disp as any).guideTitle || 'Guides';
+        const _blogLbl  = (disp as any).blogTitle  || t('Actualités');
+        const _guideLbl = (disp as any).guideTitle || t('Guides');
         const _sectionLabel = _hasBlog && _hasGuide ? `${_blogLbl} & ${_guideLbl}`
                             : _hasBlog  ? _blogLbl
                             : _hasGuide ? _guideLbl
@@ -4845,7 +4848,7 @@ export default function DealerPage() {
                         <div className="flex items-center gap-2">
                           <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${icoH2Cls}`} style={_icoColorSt}>
                             <Icon className="w-2.5 h-2.5" />
-                            {isBlog ? 'Actualité' : 'Guide'}
+                            {isBlog ? t('Actualité') : t('Guide')}
                           </span>
                           <span className="text-[10px] text-muted-foreground">{fmt(post.createdAt)}</span>
                         </div>
@@ -4854,7 +4857,7 @@ export default function DealerPage() {
                         <div className="mt-auto pt-3">
                           <span className="inline-flex items-center gap-1 text-sm font-semibold"
                             style={{ color: brandPrimary || undefined }}>
-                            Lire <ChevronRight className="w-3.5 h-3.5" />
+                            {t('Lire')} <ChevronRight className="w-3.5 h-3.5" />
                           </span>
                         </div>
                       </div>
@@ -4878,7 +4881,7 @@ export default function DealerPage() {
               ))}
             </div>
             <span className="text-sm font-semibold" style={{ color: avisColor || undefined }}>{avgRating.toFixed(1)}</span>
-            <span className="text-sm text-muted-foreground" style={{ color: avisColor ? avisColor + 'bb' : undefined }}>({reviewCount} avis)</span>
+            <span className="text-sm text-muted-foreground" style={{ color: avisColor ? avisColor + 'bb' : undefined }}>({reviewCount} {t('avis')})</span>
           </div>
         </div>
       )}
@@ -5067,7 +5070,7 @@ export default function DealerPage() {
             {/* Bottom bar */}
             <div style={{ backgroundColor: 'rgba(0,0,0,0.25)' }} className="px-6 py-4">
               <div className="max-w-[1320px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-                <span className="text-xs" style={{ ...ftStyle, fontSize: '11px', opacity: 0.5 }}>© {year} {d.name}. Tous droits réservés.</span>
+                <span className="text-xs" style={{ ...ftStyle, fontSize: '11px', opacity: 0.5 }}>© {year} {d.name}. {t('Tous droits réservés.')}</span>
                 <a
                   href="https://automoto.ci"
                   target="_blank"
@@ -5075,7 +5078,7 @@ export default function DealerPage() {
                   className="text-xs hover:opacity-70 transition-opacity opacity-40"
                   style={ftStyle}
                 >
-                  Propulsé par AutoMoto
+                  {t('Propulsé par AutoMoto')}
                 </a>
               </div>
             </div>
@@ -5102,7 +5105,7 @@ export default function DealerPage() {
               {t('Être rappelé')}
             </DialogTitle>
             <DialogDescription>
-              Laissez vos coordonnées et un conseiller du concession vous contactera dès que possible.
+              {t('Laissez vos coordonnées et un conseiller du concession vous contactera dès que possible.')}
             </DialogDescription>
           </DialogHeader>
 
@@ -5111,14 +5114,14 @@ export default function DealerPage() {
               <div className="w-14 h-14 rounded-full bg-emerald-100 flex items-center justify-center">
                 <CheckCircle className="w-7 h-7 text-emerald-600" />
               </div>
-              <p className="font-semibold text-foreground">Demande envoyée !</p>
-              <p className="text-sm text-muted-foreground">Votre demande a été envoyée. Un conseiller vous contactera bientôt.</p>
+              <p className="font-semibold text-foreground">{t('Demande envoyée !')}</p>
+              <p className="text-sm text-muted-foreground">{t('Votre demande a été envoyée. Un conseiller vous contactera bientôt.')}</p>
               <button
                 type="button"
                 onClick={() => setShowCallbackForm(false)}
                 className="mt-2 px-5 py-2 rounded-xl text-sm font-medium bg-accent text-accent-foreground hover:bg-accent/90 transition-colors"
               >
-                Fermer
+                {t('Fermer')}
               </button>
             </div>
           ) : (
@@ -5141,7 +5144,7 @@ export default function DealerPage() {
                   });
                   setCallbackDone(true);
                 } catch (err: any) {
-                  toast({ title: 'Erreur', description: err?.message ?? 'Une erreur est survenue.', variant: 'destructive' });
+                  toast({ title: t('Erreur'), description: err?.message ?? t('Une erreur est survenue.'), variant: 'destructive' });
                 } finally {
                   setCallbackSubmitting(false);
                 }
@@ -5150,18 +5153,18 @@ export default function DealerPage() {
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nom *</label>
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t('Nom *')}</label>
                   <input
                     required
                     type="text"
-                    placeholder="Votre nom"
+                    placeholder={t('Votre nom')}
                     value={callbackForm.name}
                     onChange={e => setCallbackForm(f => ({ ...f, name: e.target.value }))}
                     className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Téléphone *</label>
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t('Téléphone *')}</label>
                   <input
                     required
                     type="tel"
@@ -5174,7 +5177,7 @@ export default function DealerPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Email (optionnel)</label>
+                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t('Email (optionnel)')}</label>
                 <input
                   type="email"
                   placeholder="votre@email.com"
@@ -5185,10 +5188,10 @@ export default function DealerPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Quel type de véhicule cherchez-vous ?</label>
+                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t('Quel type de véhicule cherchez-vous ?')}</label>
                 <input
                   type="text"
-                  placeholder="Ex: SUV essence, berline, 4x4…"
+                  placeholder={t('Ex: SUV essence, berline, 4x4…')}
                   value={callbackForm.vehicleInterest}
                   onChange={e => setCallbackForm(f => ({ ...f, vehicleInterest: e.target.value }))}
                   className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
@@ -5196,23 +5199,23 @@ export default function DealerPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Moment préféré pour être rappelé</label>
+                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t('Moment préféré pour être rappelé')}</label>
                 <select
                   value={callbackForm.preferredTime}
                   onChange={e => setCallbackForm(f => ({ ...f, preferredTime: e.target.value }))}
                   className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
                 >
-                  <option value="">-- Choisir un moment --</option>
-                  <option value="Matin">Matin</option>
-                  <option value="Après-midi">Après-midi</option>
-                  <option value="Soirée">Soirée</option>
+                  <option value="">{t('-- Choisir un moment --')}</option>
+                  <option value="Matin">{t('Matin')}</option>
+                  <option value="Après-midi">{t('Après-midi')}</option>
+                  <option value="Soirée">{t('Soirée')}</option>
                 </select>
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Message (optionnel)</label>
+                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t('Message (optionnel)')}</label>
                 <textarea
-                  placeholder="Décrivez votre besoin…"
+                  placeholder={t('Décrivez votre besoin…')}
                   rows={3}
                   value={callbackForm.message}
                   onChange={e => setCallbackForm(f => ({ ...f, message: e.target.value }))}
@@ -5226,7 +5229,7 @@ export default function DealerPage() {
                 className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl font-semibold text-sm text-white bg-accent hover:bg-accent/90 transition-colors disabled:opacity-50 focus:outline-none"
               >
                 {callbackSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <PhoneCall className="w-4 h-4" />}
-                Demander un rappel
+                {t('Demander un rappel')}
               </button>
             </form>
           )}
@@ -5242,14 +5245,14 @@ export default function DealerPage() {
               className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-colors"
             >
               <Phone className="w-4 h-4 flex-shrink-0" />
-              Appeler
+              {t('Appeler')}
             </a>
           )}
           {(disp as any).showBookingTab !== false && (
             <button type="button" onClick={() => setShowBooking(true)}
               className="flex-shrink-0 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-medium border border-border hover:bg-muted transition-colors">
               <CalendarDays className="w-4 h-4 flex-shrink-0" />
-              <span className="hidden sm:inline">RDV</span>
+              <span className="hidden sm:inline">{t('RDV')}</span>
             </button>
           )}
           <button
@@ -5258,7 +5261,7 @@ export default function DealerPage() {
             style={{ backgroundColor: brandCta ?? brandPrimary ?? '#0f172a' }}
           >
             <MessageCircle className="w-4 h-4 flex-shrink-0" />
-            Message
+            {t('Message')}
           </button>
         </div>
       )}
@@ -5269,7 +5272,7 @@ export default function DealerPage() {
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           className="fixed bottom-24 right-6 z-40 w-10 h-10 rounded-full shadow-lg flex items-center justify-center transition-opacity hover:opacity-80 focus:outline-none"
           style={{ backgroundColor: brandCta ?? '#0f172a', color: '#fff' }}
-          aria-label="Retour en haut"
+          aria-label={t('Retour en haut')}
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
         </button>
@@ -5281,6 +5284,7 @@ export default function DealerPage() {
           dealer={d}
           listings={(listings as any)?.items ?? []}
           brandColor={brandCta ?? brandPrimary}
+          t={t}
         />
       )}
     </div>

@@ -286,7 +286,7 @@ export default function DealerVehiclesTab({
               ) : (
               <div className={vehiculesGridClass}>
                 {pageItems.map((listing: any) => (
-                  <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} fromDealerId={dealerId} fromDealerSlug={d.slug} />
+                  <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} fromDealerId={dealerId} fromDealerSlug={d.slug} t={t} />
                 ))}
               </div>
               )}

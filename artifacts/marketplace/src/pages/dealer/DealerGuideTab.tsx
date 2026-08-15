@@ -26,7 +26,7 @@ interface DealerGuideTabProps {
   _tabSeo:          any;
   renderLinkedText: (text: string, color: string, setTab: (t: string) => void) => React.ReactNode;
   stripLinks:       (text: string) => string;
-  PostShareBar:     React.ComponentType<{ title: string }>;
+  PostShareBar:     React.ComponentType<{ title: string; t?: (s: string) => string }>;
   InfoPageBlocks:   React.ComponentType<any>;
   icoH2BoxStyle:    React.CSSProperties;
   icoH3BoxStyle:    React.CSSProperties;
@@ -206,7 +206,7 @@ export function DealerGuideTab({
                         {section.text  && <p className="text-base text-foreground leading-relaxed whitespace-pre-wrap">{renderLinkedText(section.text, brandPrimary ?? '', setTab)}</p>}
                       </div>
                     ))}
-                    <PostShareBar title={post.title} />
+                    <PostShareBar title={post.title} t={t} />
                   </div>
                 </>
               ) : (
@@ -310,6 +310,7 @@ export function DealerGuideTab({
               caps: disp.h3Caps,
               color: disp.h3Color || disp.globalTitleColor || '',
             }}
+            t={t}
           />
         );
       })()}

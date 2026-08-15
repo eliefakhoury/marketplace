@@ -10,18 +10,18 @@ import { useToast } from '@/hooks/use-toast';
 import { useStartConversation } from '@workspace/api-client-react';
 import { useComparison } from '@/hooks/useComparison';
 
-function relativeAge(dateStr: string): string {
+function relativeAge(dateStr: string, t: (s: string) => string = (s) => s): string {
   const now = Date.now();
   const then = new Date(dateStr).getTime();
   const diffMs = now - then;
   const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-  if (diffDays === 0) return "Aujourd'hui";
-  if (diffDays === 1) return 'Hier';
-  if (diffDays < 7) return `Il y a ${diffDays} jours`;
+  if (diffDays === 0) return t("Aujourd'hui");
+  if (diffDays === 1) return t('Hier');
+  if (diffDays < 7) return `${t('Il y a')} ${diffDays} ${t('jours')}`.trim();
   const diffWeeks = Math.floor(diffDays / 7);
-  if (diffWeeks < 5) return `Il y a ${diffWeeks} semaine${diffWeeks > 1 ? 's' : ''}`;
+  if (diffWeeks < 5) return `${t('Il y a')} ${diffWeeks} ${diffWeeks > 1 ? t('semaines') : t('semaine')}`.trim();
   const diffMonths = Math.floor(diffDays / 30);
-  return `Il y a ${diffMonths} mois`;
+  return `${t('Il y a')} ${diffMonths} ${t('mois')}`.trim();
 }
 
 // Accept a flexible shape so it works with both full Listing objects and
@@ -86,6 +86,8 @@ interface ListingCardProps {
   fromDealerSlug?: string | null;
   /** Called when user clicks the quick-view button */
   onQuickView?: (id: number) => void;
+  /** Optional translator for fixed UI chrome — supplied by dealer storefront call sites only. Defaults to identity (French). */
+  t?: (s: string) => string;
 }
 
 function accentHoverCls(hover?: string | null) {
@@ -124,7 +126,7 @@ function ModernCtaButton({ label, accentColor, accentHover, onClick, disabled }:
   );
 }
 
-export default function ListingCard({ listing, hideSave = false, accentColor, accentRadius, accentTextColor, accentKind, accentHover, cardRadius, fromDealerId, fromDealerSlug, onQuickView }: ListingCardProps) {
+export default function ListingCard({ listing, hideSave = false, accentColor, accentRadius, accentTextColor, accentKind, accentHover, cardRadius, fromDealerId, fromDealerSlug, onQuickView, t = (s) => s }: ListingCardProps) {
   const [, setLocation] = useLocation();
   const { isAuthenticated, user } = useAuth();
   const { toast } = useToast();
@@ -154,7 +156,7 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
         setLocation(`/listings/${listing.id}`);
         return;
       }
-      toast({ title: 'Erreur', description: 'Impossible de démarrer la conversation.', variant: 'destructive' });
+      toast({ title: t('Erreur'), description: t('Impossible de démarrer la conversation.'), variant: 'destructive' });
     } finally {
       setContacting(false);
     }
@@ -173,11 +175,11 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
     }
     if (isSaved) {
       unsave(listing.id, {
-        onSuccess: () => toast({ title: 'Retiré des favoris' }),
+        onSuccess: () => toast({ title: t('Retiré des favoris') }),
       });
     } else {
       save(listing.id, {
-        onSuccess: () => toast({ title: 'Ajouté aux favoris ♥' }),
+        onSuccess: () => toast({ title: t('Ajouté aux favoris ♥') }),
       });
     }
   };
@@ -205,32 +207,32 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
                 : { backgroundColor: 'hsl(var(--accent))', color: 'hsl(var(--accent-foreground))' }
               }
             >
-              ★ À la Une
+              ★ {t('À la Une')}
             </Badge>
           )}
           {(listing.boostType === 'top_category' || listing.boostType === 'both_boosts') && (
             <Badge className="border-none font-semibold bg-blue-600 text-white">
-              ↑ Top catégorie
+              ↑ {t('Top catégorie')}
             </Badge>
           )}
           {(() => {
             const isNew = listing.createdAt && (Date.now() - new Date(listing.createdAt as any).getTime()) < 48 * 60 * 60 * 1000;
             return isNew ? (
-              <Badge className="border-none font-semibold bg-emerald-500 text-white">Nouveau</Badge>
+              <Badge className="border-none font-semibold bg-emerald-500 text-white">{t('Nouveau')}</Badge>
             ) : listing.condition === 'damaged' ? (
-              <Badge variant="destructive" className="backdrop-blur-sm">Endommagé</Badge>
+              <Badge variant="destructive" className="backdrop-blur-sm">{t('Endommagé')}</Badge>
             ) : listing.condition === 'new' ? (
-              <span className="text-[10px] font-medium bg-green-100 text-green-700 border border-green-200 rounded-full px-1.5 py-0.5">Neuf</span>
+              <span className="text-[10px] font-medium bg-green-100 text-green-700 border border-green-200 rounded-full px-1.5 py-0.5">{t('Neuf')}</span>
             ) : listing.condition === 'excellent' ? (
-              <span className="text-[10px] font-medium bg-blue-100 text-blue-700 border border-blue-200 rounded-full px-1.5 py-0.5">Excellent état</span>
+              <span className="text-[10px] font-medium bg-blue-100 text-blue-700 border border-blue-200 rounded-full px-1.5 py-0.5">{t('Excellent état')}</span>
             ) : listing.condition === 'good' ? (
-              <span className="text-[10px] font-medium bg-sky-50 text-sky-700 border border-sky-200 rounded-full px-1.5 py-0.5">Bon état</span>
+              <span className="text-[10px] font-medium bg-sky-50 text-sky-700 border border-sky-200 rounded-full px-1.5 py-0.5">{t('Bon état')}</span>
             ) : listing.condition === 'fair' ? (
-              <span className="text-[10px] font-medium bg-yellow-100 text-yellow-700 border border-yellow-200 rounded-full px-1.5 py-0.5">État correct</span>
+              <span className="text-[10px] font-medium bg-yellow-100 text-yellow-700 border border-yellow-200 rounded-full px-1.5 py-0.5">{t('État correct')}</span>
             ) : listing.condition === 'poor' ? (
-              <span className="text-[10px] font-medium bg-orange-100 text-orange-700 border border-orange-200 rounded-full px-1.5 py-0.5">À rénover</span>
+              <span className="text-[10px] font-medium bg-orange-100 text-orange-700 border border-orange-200 rounded-full px-1.5 py-0.5">{t('À rénover')}</span>
             ) : (
-              <Badge variant="secondary" className="backdrop-blur-sm bg-background/80">Occasion</Badge>
+              <Badge variant="secondary" className="backdrop-blur-sm bg-background/80">{t('Occasion')}</Badge>
             );
           })()}
           {(() => {
@@ -238,38 +240,38 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
             const isPopular = (listing as any).views >= 50 && !isNew && listing.status !== 'sold';
             return isPopular ? (
               <span className="text-[10px] font-medium bg-orange-50 text-orange-700 border border-orange-200 rounded-full px-1.5 py-0.5">
-                🔥 Populaire
+                🔥 {t('Populaire')}
               </span>
             ) : null;
           })()}
           {listing.firstOwner && (
-            <Badge className="border-none font-semibold bg-teal-600 text-white text-[10px] px-2 py-0.5">1re main</Badge>
+            <Badge className="border-none font-semibold bg-teal-600 text-white text-[10px] px-2 py-0.5">{t('1re main')}</Badge>
           )}
           {!listing.firstOwner && listing.sellerTags?.includes('1er propriétaire') && (
-            <span className="text-[10px] font-semibold bg-teal-100 text-teal-800 border border-teal-300 rounded-full px-1.5 py-0.5">1er prop.</span>
+            <span className="text-[10px] font-semibold bg-teal-100 text-teal-800 border border-teal-300 rounded-full px-1.5 py-0.5">{t('1er prop.')}</span>
           )}
           {listing.hasWarranty && (
-            <Badge className="border-none font-semibold bg-blue-600 text-white text-[10px] px-2 py-0.5">Garantie</Badge>
+            <Badge className="border-none font-semibold bg-blue-600 text-white text-[10px] px-2 py-0.5">{t('Garantie')}</Badge>
           )}
           {listing.dealBadge === 'tres_bonne_affaire' && (
-            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-red-500 text-white">⚡ Très bonne affaire</span>
+            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-red-500 text-white">⚡ {t('Très bonne affaire')}</span>
           )}
           {listing.dealBadge === 'bonne_affaire' && (
-            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-green-500 text-white">🔥 Bonne Affaire</span>
+            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-green-500 text-white">🔥 {t('Bonne Affaire')}</span>
           )}
         </div>
 
         {/* Auction badge — top right */}
         {listing.auctionStatus === 'live' && (
           <span className="absolute top-2 right-2 z-10 bg-red-600 text-white text-xs px-2 py-0.5 rounded-full font-bold">
-            🔨 ENCHÈRE
+            🔨 {t('ENCHÈRE')}
           </span>
         )}
 
         {/* Urgent badge — top right */}
         {listing.isUrgent && !listing.auctionStatus && (
           <span className="absolute top-2 right-2 z-10 bg-red-600 text-white text-xs px-2 py-0.5 rounded-full font-bold">
-            🔴 Urgent
+            🔴 {t('Urgent')}
           </span>
         )}
 
@@ -278,7 +280,7 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
           <button
             onClick={handleSaveToggle}
             disabled={saving || unsaving}
-            aria-label={isSaved ? 'Retirer des favoris' : 'Sauvegarder'}
+            aria-label={isSaved ? t('Retirer des favoris') : t('Sauvegarder')}
             className="absolute top-2 right-2 w-11 h-11 rounded-full bg-background/80 backdrop-blur-sm flex items-center justify-center hover:bg-background transition-colors shadow-sm disabled:opacity-50"
           >
             <Heart
@@ -291,24 +293,24 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
         {/* Sold overlay */}
         {listing.status === 'sold' && (
           <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-            <span className="text-white font-black text-2xl tracking-widest rotate-[-12deg] border-4 border-white px-3 py-1 rounded opacity-90">VENDU</span>
+            <span className="text-white font-black text-2xl tracking-widest rotate-[-12deg] border-4 border-white px-3 py-1 rounded opacity-90">{t('VENDU')}</span>
           </div>
         )}
         {/* Bottom-left badges: Reserved and/or quick-responder */}
         <div className="absolute bottom-2 left-2 flex flex-col gap-1">
           {listing.isReserved && listing.status !== 'sold' && (
-            <Badge className="border-none font-semibold bg-amber-500 text-white">🔒 Réservé</Badge>
+            <Badge className="border-none font-semibold bg-amber-500 text-white">🔒 {t('Réservé')}</Badge>
           )}
           {listing.sellerResponseLabel === 'Rapide' && listing.status !== 'sold' && (
             <span className="bg-yellow-400/90 text-yellow-900 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
-              ⚡ Vite
+              ⚡ {t('Vite')}
             </span>
           )}
           {(listing as any).listingType === 'rental' && (
-            <Badge className="border-none font-semibold bg-indigo-600 text-white">🔑 Location</Badge>
+            <Badge className="border-none font-semibold bg-indigo-600 text-white">🔑 {t('Location')}</Badge>
           )}
           {(listing as any).listingType === 'both' && (
-            <Badge className="border-none font-semibold bg-violet-600 text-white">🔄 Vente & Location</Badge>
+            <Badge className="border-none font-semibold bg-violet-600 text-white">🔄 {t('Vente & Location')}</Badge>
           )}
         </div>
         {/* Photo count badge */}
@@ -322,11 +324,11 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
         {onQuickView && (
           <button
             onClick={(e) => { e.preventDefault(); e.stopPropagation(); onQuickView(listing.id); }}
-            aria-label="Aperçu rapide"
+            aria-label={t('Aperçu rapide')}
             className="absolute bottom-2 left-1/2 -translate-x-1/2 z-10 opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-white/90 hover:bg-white rounded-full px-3 py-1.5 shadow-md flex items-center gap-1.5 text-xs font-medium text-foreground whitespace-nowrap"
           >
             <Eye className="w-3.5 h-3.5" />
-            Aperçu rapide
+            {t('Aperçu rapide')}
           </button>
         )}
       </div>
@@ -344,12 +346,12 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
               )}
               {((listing as any).listingType === 'rental' || (listing as any).listingType === 'both') && (listing as any).dailyRate && (
                 <span className="text-xl font-bold text-indigo-600">
-                  {Number((listing as any).dailyRate).toLocaleString('fr-FR')} FCFA<span className="text-sm font-normal text-muted-foreground"> / jour</span>
+                  {Number((listing as any).dailyRate).toLocaleString('fr-FR')} FCFA<span className="text-sm font-normal text-muted-foreground"> / {t('jour')}</span>
                 </span>
               )}
               {listing.isNegotiable && (listing as any).listingType !== 'rental' && (
                 <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-1.5 py-0.5">
-                  Négociable
+                  {t('Négociable')}
                 </span>
               )}
             </div>
@@ -357,7 +359,7 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
           : (
             <div className="flex items-center gap-2 mb-4 text-sm text-muted-foreground">
               <Lock className="w-4 h-4" />
-              <span className="italic">Connectez-vous pour voir le prix</span>
+              <span className="italic">{t('Connectez-vous pour voir le prix')}</span>
             </div>
           )
         }
@@ -366,15 +368,15 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
           <div className="flex items-center justify-between -mt-2 mb-3 text-xs">
             <span className="text-red-600 font-semibold">
               {listing.auctionCurrentBid
-                ? `Enchère: ${Number(listing.auctionCurrentBid).toLocaleString('fr-FR')} FCFA`
-                : 'Mise de départ'}
+                ? `${t('Enchère:')} ${Number(listing.auctionCurrentBid).toLocaleString('fr-FR')} FCFA`
+                : t('Mise de départ')}
             </span>
             {listing.auctionEndsAt && (() => {
               const ms = new Date(listing.auctionEndsAt).getTime() - Date.now();
-              if (ms <= 0) return <span className="text-muted-foreground">Terminée</span>;
+              if (ms <= 0) return <span className="text-muted-foreground">{t('Terminée')}</span>;
               const h = Math.floor(ms / 3600000);
               const m = Math.floor((ms % 3600000) / 60000);
-              return <span className="text-muted-foreground font-medium">{h}h {m}m restant</span>;
+              return <span className="text-muted-foreground font-medium">{h}h {m}m {t('restant')}</span>;
             })()}
           </div>
         )}
@@ -393,17 +395,17 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
           {listing.fuelType && listing.vehicleType !== 'ev' && (
             <div className="flex items-center gap-1.5 min-w-0">
               <Fuel className="w-4 h-4 text-primary/70 shrink-0" />
-              <span className="capitalize truncate">{listing.fuelType === 'gpl' ? 'GPL' : listing.fuelType.charAt(0).toUpperCase() + listing.fuelType.slice(1)}</span>
+              <span className="capitalize truncate">{listing.fuelType === 'gpl' ? 'GPL' : t(listing.fuelType.charAt(0).toUpperCase() + listing.fuelType.slice(1))}</span>
             </div>
           )}
           {(listing as any).transmission && (
             <div className="flex items-center gap-1.5 min-w-0">
-              <span className="truncate text-xs">{(listing as any).transmission === 'automatic' ? 'Auto' : 'Manuelle'}</span>
+              <span className="truncate text-xs">{(listing as any).transmission === 'automatic' ? t('Auto') : t('Manuelle')}</span>
             </div>
           )}
           {listing.doors != null && (
             <div className="flex items-center gap-1.5 min-w-0">
-              <span className="truncate text-xs">{listing.doors} portes</span>
+              <span className="truncate text-xs">{listing.doors} {t('portes')}</span>
             </div>
           )}
           {listing.engineSize && (
@@ -425,14 +427,14 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
           const isNew = (Date.now() - new Date(listing.createdAt as any).getTime()) < 48 * 60 * 60 * 1000;
           if (isNew) return null;
           return (
-            <p className="mt-1.5 text-[10px] text-muted-foreground/70">{relativeAge(listing.createdAt)}</p>
+            <p className="mt-1.5 text-[10px] text-muted-foreground/70">{relativeAge(listing.createdAt, t)}</p>
           );
         })()}
 
         {listing.sellerVerified && (
           <div className="mt-3">
             <span className="inline-flex items-center gap-1 text-[10px] font-medium text-green-700 bg-green-50 border border-green-200 rounded-full px-1.5 py-0.5">
-              <ShieldCheck className="w-3 h-3" />Vérifié
+              <ShieldCheck className="w-3 h-3" />{t('Vérifié')}
             </span>
           </div>
         )}
@@ -441,14 +443,14 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
           isAuthenticated ? (
             accentKind === 'ghost' ? (
               <GhostCtaButton
-                label={<><MessageCircle className="w-3.5 h-3.5" />{(listing as any).dealerId ? ' Nous écrire' : ' Contacter le vendeur'}</>}
+                label={<><MessageCircle className="w-3.5 h-3.5" />{(listing as any).dealerId ? ` ${t('Nous écrire')}` : ` ${t('Contacter le vendeur')}`}</>}
                 accentColor={accentColor}
                 accentHover={accentHover}
                 onClick={e => { e.stopPropagation(); handleContact(e); }}
               />
             ) : accentKind === 'modern' ? (
               <ModernCtaButton
-                label={<><MessageCircle className="w-3.5 h-3.5" />{(listing as any).dealerId ? ' Nous écrire' : ' Contacter'}</>}
+                label={<><MessageCircle className="w-3.5 h-3.5" />{(listing as any).dealerId ? ` ${t('Nous écrire')}` : ` ${t('Contacter')}`}</>}
                 accentColor={accentColor}
                 accentHover={accentHover}
                 disabled={contacting}
@@ -464,24 +466,24 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
                 onClick={e => { e.stopPropagation(); handleContact(e as any); }}
               >
                 {contacting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MessageCircle className="w-3.5 h-3.5" />}
-                {(listing as any).dealerId ? 'Nous écrire' : 'Contacter le vendeur'}
+                {(listing as any).dealerId ? t('Nous écrire') : t('Contacter le vendeur')}
               </button>
             ) : (
               <Button variant="outline" size="sm" className="mt-3 w-full gap-2 min-h-[44px]" onClick={handleContact} disabled={contacting}>
                 {contacting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MessageCircle className="w-3.5 h-3.5" />}
-                {(listing as any).dealerId ? 'Nous écrire' : 'Contacter le vendeur'}
+                {(listing as any).dealerId ? t('Nous écrire') : t('Contacter le vendeur')}
               </Button>
             )
           ) : accentKind === 'ghost' ? (
             <GhostCtaButton
-              label={<><Lock className="w-3.5 h-3.5" /> Créer un compte pour contacter</>}
+              label={<><Lock className="w-3.5 h-3.5" /> {t('Créer un compte pour contacter')}</>}
               accentColor={accentColor}
               accentHover={accentHover}
               onClick={e => { e.stopPropagation(); setLocation('/login'); }}
             />
           ) : accentKind === 'modern' ? (
             <ModernCtaButton
-              label={<><Lock className="w-3.5 h-3.5" /> Créer un compte</>}
+              label={<><Lock className="w-3.5 h-3.5" /> {t('Créer un compte')}</>}
               accentColor={accentColor}
               accentHover={accentHover}
               onClick={e => { e.stopPropagation(); setLocation('/login'); }}
@@ -495,12 +497,12 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
               onClick={e => { e.stopPropagation(); setLocation('/login'); }}
             >
               <Lock className="w-3.5 h-3.5" />
-              Créer un compte pour contacter
+              {t('Créer un compte pour contacter')}
             </button>
           ) : (
             <Button variant="default" size="sm" className="mt-3 w-full gap-2 min-h-[44px]" onClick={e => { e.stopPropagation(); setLocation('/login'); }}>
               <Lock className="w-3.5 h-3.5" />
-              Créer un compte pour contacter
+              {t('Créer un compte pour contacter')}
             </Button>
           )
         )}
@@ -515,7 +517,7 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
             }
           }}
           disabled={comparisonFull}
-          aria-label={inComparison ? 'Retirer de la comparaison' : 'Ajouter à la comparaison'}
+          aria-label={inComparison ? t('Retirer de la comparaison') : t('Ajouter à la comparaison')}
           className={`mt-2 w-full flex items-center justify-center gap-1.5 text-xs py-1.5 rounded-md border transition-colors
             ${inComparison
               ? 'border-primary/40 text-primary bg-primary/5 hover:bg-primary/10'
@@ -525,7 +527,7 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
             }`}
         >
           <Scale className={`w-3.5 h-3.5 ${inComparison ? 'text-primary' : ''}`} />
-          {inComparison ? 'Dans la comparaison' : comparisonFull ? 'Comparaison pleine' : 'Comparer'}
+          {inComparison ? t('Dans la comparaison') : comparisonFull ? t('Comparaison pleine') : t('Comparer')}
         </button>
       </div>
     </div>
