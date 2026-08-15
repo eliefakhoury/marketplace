@@ -3038,7 +3038,7 @@ export default function DealerPage() {
                 </button>
               ))}
             </nav>
-            {d.phone && (
+            {disp.showPhone && d.phone && (
               <a href={`tel:${d.phone}`}
                 className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-border hover:bg-muted transition-colors flex-shrink-0"
                 style={brandCta ? { borderColor: brandCta + '80', color: brandCta } : undefined}
@@ -5232,7 +5232,7 @@ export default function DealerPage() {
       {/* Sticky mobile CTA bar */}
       {d && (
         <div className="fixed bottom-0 left-0 right-0 z-50 md:hidden safe-area-pb bg-background/95 backdrop-blur-sm border-t border-border shadow-lg px-4 py-3 flex items-center gap-2">
-          {d.phone && (
+          {disp.showPhone && d.phone && (
             <a
               href={`tel:${d.phone}`}
               className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-colors"
