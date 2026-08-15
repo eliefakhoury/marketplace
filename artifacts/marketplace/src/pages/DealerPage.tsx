@@ -146,7 +146,7 @@ function countInfoPageBands(content: string | null): number {
   return sections.slice(1).filter(len => len > 0).length;
 }
 
-function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls, h2Align, h3Align, altSectionColor, cardRadius, sectionSpacing, sectionH2Style }: {
+function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls, h2Align, h3Align, altSectionColor, cardRadius, sectionSpacing, sectionH2Style, sectionH3Style }: {
   content: string | null;
   icoH2BoxStyle?: React.CSSProperties;
   icoH3BoxStyle?: React.CSSProperties;
@@ -163,6 +163,9 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
   // Section headers fall back to these when a card has no per-card override.
   // Precedence: per-card sectionTitle* > sectionH2Style > local defaults.
   sectionH2Style?: { font?: string; size?: string; bold?: boolean; italic?: boolean; caps?: boolean; color?: string };
+  // Resolved global-H3 tokens for card subtitles / H3-level headings.
+  // Precedence: per-item override > sectionH3Style > local defaults.
+  sectionH3Style?: { font?: string; size?: string; bold?: boolean; italic?: boolean; caps?: boolean; color?: string };
 }) {
   const _cardRad = cardRadius ?? 16;
   const _cardRadStyle: React.CSSProperties = { borderRadius: `${_cardRad}px` };
@@ -179,6 +182,70 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
   const _H3I = icoH3IcnCls ?? 'w-3 h-3';
   const _H2C = icoH2Cls ?? 'bg-muted text-muted-foreground';
   const _H3C = icoH3Cls ?? 'bg-muted text-foreground';
+  // ── Global H2 / H3 typography fallbacks (per-item override > global > default) ──
+  // Global fallbacks apply ONLY on the custom/info-page render path, which is the
+  // only caller that supplies `sectionH3Style`. The homepage call site omits it, so
+  // `_applyGlobals` is false there and every card H2/H3 renders EXACTLY as before
+  // this change (per-item only, tri-state bold/caps, no global colour/size). This
+  // keeps the homepage render path completely untouched.
+  const _gH2 = sectionH2Style;
+  const _gH3 = sectionH3Style;
+  const _applyGlobals = _gH3 != null;
+  // H2-level style: per-item wins, global fills gaps.
+  //   font  = perItemFont || _gH2.font
+  //   color = perItemColor || _gH2.color
+  //   size  = (perItemSize || _gH2.size) via _sM
+  //   bold  = perItemBold != null ? perItemBold : (_gH2.bold !== false)   [global default = ON]
+  //   caps  = perItemCaps != null ? perItemCaps : (_gH2.caps !== false)   [global default = ON]
+  //   italic= perItemItalic ?? _gH2.italic
+  const _h2St = (c: any): React.CSSProperties => {
+    const _b = c?.titleBold;
+    const _cp = c?.titleCaps;
+    if (!_applyGlobals || !_gH2) {
+      // Original behaviour: tri-state bold, caps default ON, no global colour.
+      const _sz = (c?.titleSize || '') as string;
+      return {
+        fontFamily: c?.titleFont || undefined,
+        fontStyle: c?.titleItalic ? 'italic' : undefined,
+        ...(_b === false ? { fontWeight: 400 } : _b === true ? { fontWeight: 700 } : {}),
+        ...(_sz ? { fontSize: _sM[_sz] ?? undefined } : {}),
+        textTransform: (_cp != null ? _cp : true) ? 'uppercase' : undefined,
+      };
+    }
+    const _sz = (c?.titleSize || _gH2.size || '') as string;
+    return {
+      fontFamily: c?.titleFont || _gH2.font || undefined,
+      color: c?.titleColor || _gH2.color || undefined,
+      fontSize: _sz ? (_sM[_sz] ?? undefined) : undefined,
+      fontWeight: (_b != null ? _b : (_gH2.bold !== false)) ? 700 : 400,
+      fontStyle: (c?.titleItalic ?? _gH2.italic) ? 'italic' : undefined,
+      textTransform: (_cp != null ? _cp : (_gH2.caps !== false)) ? 'uppercase' : undefined,
+    };
+  };
+  // H3-level style for card subtitles.
+  //   global bold/caps are tri-state: undefined keeps the section's structural default.
+  const _h3St = (c: any): React.CSSProperties => {
+    if (!_applyGlobals || !_gH3) {
+      // Original behaviour: tri-state bold, caps via per-item only (default OFF), no global colour.
+      return {
+        fontFamily: c?.subtitleFont || undefined,
+        fontStyle: c?.subtitleItalic ? 'italic' : undefined,
+        ...(c?.subtitleBold === false ? { fontWeight: 400 } : c?.subtitleBold === true ? { fontWeight: 700 } : {}),
+        ...(c?.subtitleCaps != null ? { textTransform: (c.subtitleCaps ? 'uppercase' : 'none') as React.CSSProperties['textTransform'] } : {}),
+      };
+    }
+    const _b = c?.subtitleBold  != null ? c.subtitleBold  : _gH3.bold;
+    const _cp = c?.subtitleCaps != null ? c.subtitleCaps : _gH3.caps;
+    const _sz = (c?.subtitleSize || _gH3.size || '') as string;
+    return {
+      fontFamily: c?.subtitleFont || _gH3.font || undefined,
+      color: c?.subtitleColor || _gH3.color || undefined,
+      fontSize: _sz ? (_sM[_sz] ?? undefined) : undefined,
+      ...(_b != null ? { fontWeight: _b ? 700 : 400 } : {}),
+      fontStyle: (c?.subtitleItalic ?? _gH3.italic) ? 'italic' : undefined,
+      ...(_cp != null ? { textTransform: (_cp ? 'uppercase' : 'none') as React.CSSProperties['textTransform'] } : {}),
+    };
+  };
   // Try to parse new format (descTitle + description + infoCards)
   let parsed: any = null;
   try { parsed = JSON.parse(content ?? ''); } catch {}
@@ -278,7 +345,26 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
               <div key={gi} className="space-y-4">
                 {smGroups.map((group, gIdx) => (
                   <div key={gIdx} className="space-y-3">
-                    {group.h2 && <h2 className={`text-xl tracking-wide ${_h2Cls} ${group.cards[0]?.subtitleCaps !== false ? 'uppercase' : ''}`} style={{ ...(group.cards[0]?.subtitleBold === false ? { fontWeight: 400 } : group.cards[0]?.subtitleBold === true ? { fontWeight: 700 } : {}) }}>{group.h2}</h2>}
+                    {group.h2 && (() => {
+                      const _c0 = group.cards[0] ?? {};
+                      const _b = _c0.subtitleBold;
+                      const _cp = _c0.subtitleCaps;
+                      if (!_applyGlobals || !_gH2) {
+                        // Original behaviour: caps default ON, bold tri-state, no global colour/size.
+                        return <h2 className={`text-xl tracking-wide ${_h2Cls} ${_cp !== false ? 'uppercase' : ''}`} style={{
+                          ...(_b === false ? { fontWeight: 400 } : _b === true ? { fontWeight: 700 } : {}),
+                        }}>{group.h2}</h2>;
+                      }
+                      const _sz = (_c0.subtitleSize || _gH2.size || '') as string;
+                      return <h2 className={`text-xl tracking-wide ${_h2Cls}`} style={{
+                        fontFamily: _c0.subtitleFont || _gH2.font || undefined,
+                        color: _c0.subtitleColor || _gH2.color || undefined,
+                        fontSize: _sz ? (_sM[_sz] ?? undefined) : undefined,
+                        fontWeight: (_b != null ? _b : (_gH2.bold !== false)) ? 700 : 400,
+                        fontStyle: (_c0.subtitleItalic ?? _gH2.italic) ? 'italic' : undefined,
+                        textTransform: (_cp != null ? _cp : (_gH2.caps !== false)) ? 'uppercase' : undefined,
+                      }}>{group.h2}</h2>;
+                    })()}
                     <div className={`grid gap-3 ${group.cards.length === 1 ? 'grid-cols-1 max-w-sm' : group.cards.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
                       {group.cards.map((card: any, i: number) => (
                         <div key={i} className={`bg-card border border-border rounded-2xl p-4 flex items-start gap-3${card.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
@@ -286,7 +372,28 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                             {renderWhyIcon(card.icon, _H2I)}
                           </div>
                           <div className="min-w-0">
-                            {card.title && <h3 className={`sec-card-title leading-snug ${_h3Cls} ${card.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...(card.titleSize ? { fontSize: _sM[card.titleSize] ?? undefined } : {}), ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}) }}>{card.title}</h3>}
+                            {card.title && (() => {
+                              if (!_applyGlobals || !_gH3) {
+                                // Original behaviour: caps via per-item only (default OFF), bold tri-state, no global colour.
+                                return <h3 className={`sec-card-title leading-snug ${_h3Cls} ${card.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{
+                                  fontFamily: card.titleFont || undefined,
+                                  fontStyle: (card as any).titleItalic ? 'italic' : undefined,
+                                  ...(card.titleSize ? { fontSize: _sM[card.titleSize] ?? undefined } : {}),
+                                  ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}),
+                                }}>{card.title}</h3>;
+                              }
+                              const _b = (card as any).titleBold  != null ? (card as any).titleBold  : _gH3.bold;
+                              const _cp = card.titleCaps           != null ? card.titleCaps           : _gH3.caps;
+                              const _sz = (card.titleSize || _gH3.size || '') as string;
+                              return <h3 className={`sec-card-title leading-snug ${_h3Cls} ${_cp ? 'tracking-wide' : ''}`} style={{
+                                fontFamily: card.titleFont || _gH3.font || undefined,
+                                color: (card as any).titleColor || _gH3.color || undefined,
+                                fontStyle: ((card as any).titleItalic ?? _gH3.italic) ? 'italic' : undefined,
+                                fontSize: _sz ? (_sM[_sz] ?? undefined) : undefined,
+                                ...(_b != null ? { fontWeight: _b ? 700 : 400 } : {}),
+                                ...(_cp != null ? { textTransform: (_cp ? 'uppercase' : 'none') as React.CSSProperties['textTransform'] } : {}),
+                              }}>{card.title}</h3>;
+                            })()}
                             {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                           </div>
                         </div>
@@ -344,13 +451,13 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                 {(card.title || card.icon) && (
                   <div className={`flex items-center ${_h2JustCls} gap-3 mb-4`}>
                     {card.icon && <div className={`rounded-xl ${_H2C} flex-shrink-0`} style={_H2S}>{renderWhyIcon(card.icon, _H2I)}</div>}
-                    {card.title && <h2 className={`text-xl tracking-wide ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}), ...(card.titleSize ? { fontSize: _sM[card.titleSize] ?? undefined } : {}) }}>{card.title}</h2>}
+                    {card.title && <h2 className={`text-xl tracking-wide`} style={_h2St(card)}>{card.title}</h2>}
                   </div>
                 )}
                 <div className={`bg-card border border-border rounded-2xl overflow-hidden${card.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
                   {card.image && <div className="relative w-full" style={{ height: imgH }}><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
                   <div className="flex flex-col justify-center p-6">
-                    {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls} ${card.subtitleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (card as any).subtitleFont || undefined, fontStyle: (card as any).subtitleItalic ? 'italic' : undefined, ...((card as any).subtitleBold === false ? { fontWeight: 400 } : (card as any).subtitleBold === true ? { fontWeight: 700 } : {}) }}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
+                    {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls}`} style={_h3St(card)}>{card.subtitleIcon ? <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span> : null}{card.subtitle}</h3>}
                     {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                     {card.cta && card.ctaUrl && <div className={`mt-4 flex ${{ center: 'justify-center', right: 'justify-end' }[(card as any).ctaAlign as string] ?? 'justify-start'}`}><a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors">{card.cta}</a></div>}
                   </div>
@@ -364,13 +471,13 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                 {(card.title || card.icon) && (
                   <div className={`flex items-center ${_h2JustCls} gap-3 mb-4`}>
                     {card.icon && <div className={`rounded-xl ${_H2C} flex-shrink-0`} style={_H2S}>{renderWhyIcon(card.icon, _H2I)}</div>}
-                    {card.title && <h2 className={`text-xl tracking-wide ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}), ...(card.titleSize ? { fontSize: _sM[card.titleSize] ?? undefined } : {}) }}>{card.title}</h2>}
+                    {card.title && <h2 className={`text-xl tracking-wide`} style={_h2St(card)}>{card.title}</h2>}
                   </div>
                 )}
                 <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '280px', ..._cardRadStyle }}>
                   {card.image && <div className="w-2/5 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
                   <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-3/5' : 'w-full'}`}>
-                    {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls} ${card.subtitleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (card as any).subtitleFont || undefined, fontStyle: (card as any).subtitleItalic ? 'italic' : undefined, ...((card as any).subtitleBold === false ? { fontWeight: 400 } : (card as any).subtitleBold === true ? { fontWeight: 700 } : {}) }}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
+                    {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls}`} style={_h3St(card)}>{card.subtitleIcon ? <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span> : null}{card.subtitle}</h3>}
                     {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                     {card.cta && card.ctaUrl && <div className={`mt-4 flex ${{ center: 'justify-center', right: 'justify-end' }[(card as any).ctaAlign as string] ?? 'justify-start'}`}><a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors">{card.cta}</a></div>}
                   </div>
@@ -384,13 +491,13 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                 {(card.title || card.icon) && (
                   <div className={`flex items-center ${_h2JustCls} gap-3 mb-4`}>
                     {card.icon && <div className={`rounded-xl ${_H2C} flex-shrink-0`} style={_H2S}>{renderWhyIcon(card.icon, _H2I)}</div>}
-                    {card.title && <h2 className={`text-xl tracking-wide ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}), ...(card.titleSize ? { fontSize: _sM[card.titleSize] ?? undefined } : {}) }}>{card.title}</h2>}
+                    {card.title && <h2 className={`text-xl tracking-wide`} style={_h2St(card)}>{card.title}</h2>}
                   </div>
                 )}
                 <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '520px', ..._cardRadStyle }}>
                   {card.image && <div className="w-1/2 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
                   <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
-                    {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls} ${card.subtitleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (card as any).subtitleFont || undefined, fontStyle: (card as any).subtitleItalic ? 'italic' : undefined, ...((card as any).subtitleBold === false ? { fontWeight: 400 } : (card as any).subtitleBold === true ? { fontWeight: 700 } : {}) }}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
+                    {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls}`} style={_h3St(card)}>{card.subtitleIcon ? <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span> : null}{card.subtitle}</h3>}
                     {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                   </div>
                 </div>
@@ -440,11 +547,11 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
               {(card.title || card.icon) && (
                 <div className={`flex items-center ${_h2JustCls} gap-3 mb-4`}>
                   {card.icon && <div className={`rounded-xl ${_H2C} flex-shrink-0`} style={_H2S}>{renderWhyIcon(card.icon, _H2I)}</div>}
-                  {card.title && <h2 className={`text-xl tracking-wide ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}), ...(card.titleSize ? { fontSize: _sM[card.titleSize] ?? undefined } : {}) }}>{card.title}</h2>}
+                  {card.title && <h2 className={`text-xl tracking-wide`} style={_h2St(card)}>{card.title}</h2>}
                 </div>
               )}
               <div className={`bg-card border border-border rounded-2xl p-5${card.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
-                {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${_h3Cls} ${card.subtitleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (card as any).subtitleFont || undefined, fontStyle: (card as any).subtitleItalic ? 'italic' : undefined, ...((card as any).subtitleBold === false ? { fontWeight: 400 } : (card as any).subtitleBold === true ? { fontWeight: 700 } : {}) }}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span>}{card.subtitle}</h3>}
+                {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${_h3Cls}`} style={_h3St(card)}>{card.subtitleIcon ? <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span> : null}{card.subtitle}</h3>}
                 {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                 {card.cta && card.ctaUrl && <div className={`mt-4 flex ${{ center: 'justify-center', right: 'justify-end' }[(card as any).ctaAlign as string] ?? 'justify-start'}`}><a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors">{card.cta}</a></div>}
               </div>
@@ -1912,6 +2019,22 @@ export default function DealerPage() {
     italic: !!_gh2Italic,
     caps: !!_gh2Caps,
     color: _gh2Color || '',
+  };
+  // Resolved global-H3 tokens passed to InfoPageBlocks so its card subtitles /
+  // H3-level headings inherit the typography panel the same way H2 does.
+  //   per-card override > this sectionH3Style > local defaults.
+  const _gh3Bold   = (disp as any).h3Bold;
+  const _gh3Italic = (disp as any).h3Italic;
+  const _gh3Caps   = (disp as any).h3Caps;
+  const _gh3Size   = (disp as any).h3Size  || (disp as any).globalTitleSize || '';
+  const _gh3Color  = (disp as any).h3Color || (disp as any).globalTitleColor || '';
+  const _dispSectionH3 = {
+    font: _gh2Font || '',   // font family is global (no separate h3 font key)
+    size: _gh3Size || '',
+    bold: _gh3Bold,         // undefined = keep structural default
+    italic: !!_gh3Italic,
+    caps: _gh3Caps,         // undefined = keep structural default
+    color: _gh3Color || '',
   };
 
   // ── Global icon style (from displayOptions) ──
@@ -4063,7 +4186,7 @@ export default function DealerPage() {
                 >{p.title}</h2>
               );
             })()}
-            <InfoPageBlocks content={p.content ?? null} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} cardRadius={_cardRad} sectionSpacing={(disp as any).sectionSpacing ?? 40} sectionH2Style={_dispSectionH2} />
+            <InfoPageBlocks content={p.content ?? null} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} cardRadius={_cardRad} sectionSpacing={(disp as any).sectionSpacing ?? 40} sectionH2Style={_dispSectionH2} sectionH3Style={_dispSectionH3} />
           </div>
         ))}
       </div>

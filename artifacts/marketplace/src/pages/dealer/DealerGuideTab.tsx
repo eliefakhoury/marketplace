@@ -81,6 +81,23 @@ export function DealerGuideTab({
   };
   const subCls = `text-sm mt-1 ${_gss.align ? (_gss.align === 'right' ? 'text-right' : _gss.align === 'left' ? 'text-left' : 'text-center') : h2AlignCls}`;
 
+  // Expanded post title (H2-level): global H2 typography fills gaps; falls back to text-2xl when no global size set.
+  const _postH2Style: React.CSSProperties = {
+    ...h2InlineStyle,
+    color: h2InlineStyle.color || disp.h2Color || disp.globalTitleColor || undefined,
+    fontFamily: h2InlineStyle.fontFamily || disp.globalFontFamily || undefined,
+    ...(_gh2Size ? { fontSize: _szM[_gh2Size] ?? undefined } : {}),
+  };
+  // Post card title (H3-level): global H3 typography fills gaps; falls back to card default size when none set.
+  const _postH3Style: React.CSSProperties = {
+    fontFamily:    disp.globalFontFamily || undefined,
+    fontSize:      (disp.h3Size || disp.globalTitleSize) ? (_szM[disp.h3Size || disp.globalTitleSize] ?? undefined) : undefined,
+    fontWeight:    disp.h3Bold != null ? (disp.h3Bold ? 700 : 400) : undefined,
+    fontStyle:     disp.h3Italic ? 'italic' : undefined,
+    textTransform: disp.h3Caps ? 'uppercase' : undefined,
+    color:         disp.h3Color || disp.globalTitleColor || undefined,
+  };
+
   const Header = () => (
     <div>
       <h2 className={`flex items-center gap-2 ${_gtsAlign === 'text-center' ? 'justify-center' : _gtsAlign === 'text-right' ? 'justify-end' : 'justify-start'} ${h2Cls}`} style={h2Style}>{disp.guideTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(disp.guideTitleIcon as string, icoH2IcnCls)}</span> : null}{disp.guideTitle || _tabSeo.h1 || 'Guide'}</h2>
@@ -174,7 +191,7 @@ export function DealerGuideTab({
                       )}
                     </div>
                     <div className="flex items-start justify-between gap-4 mb-2">
-                      <h2 className={`text-2xl ${h2BoldCls} ${h2CapsCls} text-foreground leading-tight`} style={h2InlineStyle}>{post.title}</h2>
+                      <h2 className={`${_gh2Size ? '' : 'text-2xl'} ${h2BoldCls} ${h2CapsCls} leading-tight`} style={_postH2Style}>{post.title}</h2>
                     </div>
                     <p className="text-xs text-muted-foreground mb-6 opacity-60">
                       {(() => { try { return new Date(post.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } })()}
@@ -206,7 +223,7 @@ export function DealerGuideTab({
                     <span className="inline-flex items-center self-start gap-1 px-2 py-0.5 mb-2 rounded-full bg-muted text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                       <BookOpen className="w-2.5 h-2.5" />Guide
                     </span>
-                    <h3 className="post-card-title font-semibold text-foreground leading-snug mb-2">{post.title}</h3>
+                    <h3 className="post-card-title font-semibold leading-snug mb-2" style={_postH3Style}>{post.title}</h3>
                     {post.intro && <p className="text-sm font-medium text-foreground/70 leading-relaxed mb-2 line-clamp-2">{stripLinks(post.intro)}</p>}
                     {post.body  && <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3 flex-1 whitespace-pre-wrap">{stripLinks(post.body)}</p>}
                     {(post.sections ?? []).length > 0 && (
@@ -282,6 +299,14 @@ export function DealerGuideTab({
               italic: !!disp.h2Italic,
               caps: !!disp.h2Caps,
               color: disp.h2Color || disp.globalTitleColor || '',
+            }}
+            sectionH3Style={{
+              font: disp.globalFontFamily || '',
+              size: disp.h3Size || disp.globalTitleSize || '',
+              bold: disp.h3Bold,
+              italic: !!disp.h3Italic,
+              caps: disp.h3Caps,
+              color: disp.h3Color || disp.globalTitleColor || '',
             }}
           />
         );

@@ -143,6 +143,36 @@ export function DealerAboutTab({
     }
   }
 
+  // ── Global H3 settings (per-item wins; global fills gaps; globalTitle* is the
+  //    final fallback for size/color — mirroring the compliant sibling sites). ──
+  const _gh3Bold   = (disp as any).h3Bold;
+  const _gh3Italic = (disp as any).h3Italic;
+  const _gh3Caps   = (disp as any).h3Caps;
+  const _gh3Size   = ((disp as any).h3Size  || (disp as any).globalTitleSize  || '') as string;
+  const _gh3Color  = ((disp as any).h3Color || (disp as any).globalTitleColor || '') as string;
+  const _gh3Font   = ((disp as any).globalFontFamily || '') as string;
+  // Resolve an H3-level heading's inline style from a per-item source object,
+  // using the given per-item key prefix ('title' or 'subtitle').
+  const _h3St = (src: any, key: 'title' | 'subtitle'): React.CSSProperties => {
+    const piFont   = src?.[`${key}Font`];
+    const piColor  = src?.[`${key}Color`];
+    const piSize   = src?.[`${key}Size`];
+    const piBold   = src?.[`${key}Bold`];
+    const piItalic = src?.[`${key}Italic`];
+    const size     = piSize || _gh3Size;
+    const boldOn   = piBold != null ? piBold : (_gh3Bold !== false);
+    const italicOn = piItalic != null ? piItalic : !!_gh3Italic;
+    return {
+      fontFamily: piFont || _gh3Font || undefined,
+      color:      piColor || _gh3Color || undefined,
+      fontSize:   size ? (_gh2SzM[size] ?? undefined) : undefined,
+      fontWeight: boldOn ? 700 : 400,
+      fontStyle:  italicOn ? 'italic' : undefined,
+    };
+  };
+  // Tri-state caps for the className (undefined = follow global; false = off; true = on).
+  const _h3CapsOn = (piCaps: any): boolean => piCaps != null ? !!piCaps : (_gh3Caps !== false);
+
   const _renderAprGrp = (grp: any, gi: number): React.ReactNode => {
     if (grp.kind === 'sm-grid') {
       type SmGroup = { h2: string | null; cards: any[] };
@@ -157,16 +187,16 @@ export function DealerAboutTab({
           {smGroups.map((group, gIdx) => (
             <div key={gIdx} className="space-y-3">
               {group.h2 && (
-                <h2 className={`text-xl tracking-wide ${h2AlignCls} ${group.cards[0]?.subtitleBold === false ? 'font-normal' : group.cards[0]?.subtitleBold === true ? 'font-bold' : h2BoldCls} ${group.cards[0]?.subtitleCaps !== false ? 'uppercase' : h2CapsCls}`} style={h2InlineStyle}>{group.h2}</h2>
+                <h2 className={`text-xl tracking-wide ${h2AlignCls} ${group.cards[0]?.subtitleBold === false ? 'font-normal' : group.cards[0]?.subtitleBold === true ? 'font-bold' : h2BoldCls} ${group.cards[0]?.subtitleCaps !== false ? 'uppercase' : h2CapsCls}`} style={{ ...h2InlineStyle, fontFamily: (group.cards[0] as any)?.subtitleFont || _gh2Font || (h2InlineStyle as any).fontFamily || undefined, color: (group.cards[0] as any)?.subtitleColor || _gh2Color || (h2InlineStyle as any).color || undefined, fontSize: (group.cards[0] as any)?.subtitleSize ? (_gh2SzM[(group.cards[0] as any).subtitleSize] ?? undefined) : (_gh2Size ? (_gh2SzM[_gh2Size] ?? undefined) : (h2InlineStyle as any).fontSize), fontStyle: (group.cards[0] as any)?.subtitleItalic != null ? ((group.cards[0] as any).subtitleItalic ? 'italic' : undefined) : (_gh2Italic ? 'italic' : (h2InlineStyle as any).fontStyle) }}>{group.h2}</h2>
               )}
               <div className={`grid gap-3 ${group.cards.length === 1 ? 'grid-cols-1 max-w-sm' : group.cards.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
                 {group.cards.map((card: any, i: number) => (
                   <div key={i} className={`bg-card border border-border rounded-2xl p-4 flex items-start gap-3${card.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
-                    <div className={`rounded-xl ${icoH2Cls}`} style={{ ...icoH2BoxStyle, marginTop: '0.125rem' }}>
+                    {card.icon ? <div className={`rounded-xl ${icoH2Cls}`} style={{ ...icoH2BoxStyle, marginTop: '0.125rem' }}>
                       {renderWhyIcon(card.icon, icoH2IcnCls)}
-                    </div>
+                    </div> : null}
                     <div className="min-w-0">
-                      {card.title && <h3 className={`sec-card-title leading-snug ${h3AlignCls} ${card.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...(card.titleSize ? { fontSize: _gh2SzM[card.titleSize] ?? undefined } : {}), ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}) }}>{card.title}</h3>}
+                      {card.title && <h3 className={`sec-card-title leading-snug ${h3AlignCls} ${_h3CapsOn((card as any).titleCaps) ? 'uppercase tracking-wide' : ''}`} style={_h3St(card, 'title')}>{card.title}</h3>}
                       {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground mt-0.5 leading-relaxed line-clamp-2`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                     </div>
                   </div>
@@ -190,7 +220,7 @@ export function DealerAboutTab({
                     ? <img src={c.image} alt={nm} className="w-full h-full object-cover" />
                     : ini}
                 </div>
-                {nm && <p className={`text-sm font-semibold leading-tight ${c.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: c.titleFont || undefined, fontStyle: (c as any).titleItalic ? 'italic' : undefined }}>{nm}</p>}
+                {nm && <p className={`text-sm leading-tight ${_h3CapsOn((c as any).titleCaps) ? 'uppercase tracking-wide' : ''}`} style={_h3St(c, 'title')}>{nm}</p>}
                 {c.subtitle && <p className="text-xs text-muted-foreground leading-snug -mt-1">{c.subtitle}</p>}
                 {c.text && <p className="text-xs text-muted-foreground leading-relaxed">{c.text}</p>}
               </div>
@@ -236,7 +266,7 @@ export function DealerAboutTab({
               <details key={i} className="group">
                 <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none hover:opacity-90 transition-opacity"
                   style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
-                  <span className={`text-sm font-semibold leading-snug ${c.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: c.titleFont || undefined, fontStyle: (c as any).titleItalic ? 'italic' : undefined }}>{c.title || 'Question'}</span>
+                  <span className={`text-sm leading-snug ${_h3CapsOn((c as any).titleCaps) ? 'uppercase tracking-wide' : ''}`} style={{ ..._h3St(c, 'title'), color: (c as any).titleColor || c.faqTextColor || _gh3Color || undefined }}>{c.title || 'Question'}</span>
                   <ChevronDown className="w-4 h-4 flex-shrink-0 transition-transform group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
                 </summary>
                 {c.text && <div className="px-5 pb-4 pt-2 text-sm leading-relaxed bg-white border-t border-gray-300 text-foreground/80"
@@ -252,11 +282,11 @@ export function DealerAboutTab({
       const imgH = card.size === 'vertical-lg' ? 320 : 200;
       return (
         <div key={gi}>
-          {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || _gh2Font || undefined, fontStyle: (card as any).titleItalic ? 'italic' : (_gh2Italic ? 'italic' : undefined), fontSize: card.titleSize ? (_gh2SzM[card.titleSize] ?? undefined) : (_gh2Size ? (_gh2SzM[_gh2Size] ?? undefined) : undefined), fontWeight: (card as any).titleBold === false ? 400 : (card as any).titleBold === true ? 700 : (_gh2Bold === false ? 400 : 700), color: _gh2Color || undefined }}>{card.title}</h2>}
+          {card.title && <h2 className={`text-xl mb-4 tracking-wide flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || _gh2Font || undefined, fontStyle: (card as any).titleItalic ? 'italic' : (_gh2Italic ? 'italic' : undefined), fontSize: card.titleSize ? (_gh2SzM[card.titleSize] ?? undefined) : (_gh2Size ? (_gh2SzM[_gh2Size] ?? undefined) : undefined), fontWeight: (card as any).titleBold === false ? 400 : (card as any).titleBold === true ? 700 : (_gh2Bold === false ? 400 : 700), color: (card as any).titleColor || _gh2Color || undefined }}>{card.icon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(card.icon, icoH2IcnCls)}</span> : null}{card.title}</h2>}
           <div className={`bg-card border border-border rounded-2xl overflow-hidden${card.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
             {card.image && <div className="relative w-full" style={{ height: imgH }}><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>}
             <div className="flex flex-col justify-center p-6">
-              {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${card.subtitleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (card as any).subtitleFont || undefined, fontStyle: (card as any).subtitleItalic ? 'italic' : undefined, ...((card as any).subtitleBold === false ? { fontWeight: 400 } : (card as any).subtitleBold === true ? { fontWeight: 700 } : {}) }}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
+              {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${_h3CapsOn((card as any).subtitleCaps) ? 'uppercase' : ''}`} style={_h3St(card, 'subtitle')}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
               {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
               {card.cta && card.ctaUrl && <div className={`mt-4 flex ${{ center: 'justify-center', right: 'justify-end' }[(card as any).ctaAlign as string] ?? 'justify-start'}`}><a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors">{card.cta}</a></div>}
             </div>
@@ -267,11 +297,11 @@ export function DealerAboutTab({
     if (card.size === 'banner-md') {
       return (
         <div key={gi}>
-          {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || _gh2Font || undefined, fontStyle: (card as any).titleItalic ? 'italic' : (_gh2Italic ? 'italic' : undefined), fontSize: card.titleSize ? (_gh2SzM[card.titleSize] ?? undefined) : (_gh2Size ? (_gh2SzM[_gh2Size] ?? undefined) : undefined), fontWeight: (card as any).titleBold === false ? 400 : (card as any).titleBold === true ? 700 : (_gh2Bold === false ? 400 : 700), color: _gh2Color || undefined }}>{card.title}</h2>}
+          {card.title && <h2 className={`text-xl mb-4 tracking-wide flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || _gh2Font || undefined, fontStyle: (card as any).titleItalic ? 'italic' : (_gh2Italic ? 'italic' : undefined), fontSize: card.titleSize ? (_gh2SzM[card.titleSize] ?? undefined) : (_gh2Size ? (_gh2SzM[_gh2Size] ?? undefined) : undefined), fontWeight: (card as any).titleBold === false ? 400 : (card as any).titleBold === true ? 700 : (_gh2Bold === false ? 400 : 700), color: (card as any).titleColor || _gh2Color || undefined }}>{card.icon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(card.icon, icoH2IcnCls)}</span> : null}{card.title}</h2>}
           <div className={`bg-card border border-border rounded-2xl overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '280px', ..._cardRadStyle }}>
             {card.image && (<div className="w-2/5 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>)}
             <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-3/5' : 'w-full'}`}>
-              {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${card.subtitleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (card as any).subtitleFont || undefined, fontStyle: (card as any).subtitleItalic ? 'italic' : undefined, ...((card as any).subtitleBold === false ? { fontWeight: 400 } : (card as any).subtitleBold === true ? { fontWeight: 700 } : {}) }}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
+              {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${_h3CapsOn((card as any).subtitleCaps) ? 'uppercase' : ''}`} style={_h3St(card, 'subtitle')}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
               {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
               {card.cta && card.ctaUrl && <div className={`mt-4 flex ${{ center: 'justify-center', right: 'justify-end' }[(card as any).ctaAlign as string] ?? 'justify-start'}`}><a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors">{card.cta}</a></div>}
             </div>
@@ -282,11 +312,11 @@ export function DealerAboutTab({
     if (card.size === 'banner') {
       return (
         <div key={gi}>
-          {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || _gh2Font || undefined, fontStyle: (card as any).titleItalic ? 'italic' : (_gh2Italic ? 'italic' : undefined), fontSize: card.titleSize ? (_gh2SzM[card.titleSize] ?? undefined) : (_gh2Size ? (_gh2SzM[_gh2Size] ?? undefined) : undefined), fontWeight: (card as any).titleBold === false ? 400 : (card as any).titleBold === true ? 700 : (_gh2Bold === false ? 400 : 700), color: _gh2Color || undefined }}>{card.title}</h2>}
+          {card.title && <h2 className={`text-xl mb-4 tracking-wide flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || _gh2Font || undefined, fontStyle: (card as any).titleItalic ? 'italic' : (_gh2Italic ? 'italic' : undefined), fontSize: card.titleSize ? (_gh2SzM[card.titleSize] ?? undefined) : (_gh2Size ? (_gh2SzM[_gh2Size] ?? undefined) : undefined), fontWeight: (card as any).titleBold === false ? 400 : (card as any).titleBold === true ? 700 : (_gh2Bold === false ? 400 : 700), color: (card as any).titleColor || _gh2Color || undefined }}>{card.icon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(card.icon, icoH2IcnCls)}</span> : null}{card.title}</h2>}
           <div className={`bg-card border border-border overflow-hidden flex${card.shadow ? ' shadow-md' : ''}`} style={{ minHeight: '520px', ..._cardRadStyle }}>
             {card.image && (<div className="w-1/2 flex-shrink-0 relative"><img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover" /></div>)}
             <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-1/2' : 'w-full'}`}>
-              {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${card.subtitleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (card as any).subtitleFont || undefined, fontStyle: (card as any).subtitleItalic ? 'italic' : undefined, ...((card as any).subtitleBold === false ? { fontWeight: 400 } : (card as any).subtitleBold === true ? { fontWeight: 700 } : {}) }}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
+              {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${h3AlignCls} ${_h3CapsOn((card as any).subtitleCaps) ? 'uppercase' : ''}`} style={_h3St(card, 'subtitle')}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
               {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
               {card.cta && card.ctaUrl && <div className={`mt-4 flex ${{ center: 'justify-center', right: 'justify-end' }[(card as any).ctaAlign as string] ?? 'justify-start'}`}><a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors">{card.cta}</a></div>}
             </div>
@@ -297,11 +327,11 @@ export function DealerAboutTab({
     // lg
     return (
       <div key={gi}>
-        {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || _gh2Font || undefined, fontStyle: (card as any).titleItalic ? 'italic' : (_gh2Italic ? 'italic' : undefined), fontSize: card.titleSize ? (_gh2SzM[card.titleSize] ?? undefined) : (_gh2Size ? (_gh2SzM[_gh2Size] ?? undefined) : undefined), fontWeight: (card as any).titleBold === false ? 400 : (card as any).titleBold === true ? 700 : (_gh2Bold === false ? 400 : 700), color: _gh2Color || undefined }}>{card.title}</h2>}
+        {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || _gh2Font || undefined, fontStyle: (card as any).titleItalic ? 'italic' : (_gh2Italic ? 'italic' : undefined), fontSize: card.titleSize ? (_gh2SzM[card.titleSize] ?? undefined) : (_gh2Size ? (_gh2SzM[_gh2Size] ?? undefined) : undefined), fontWeight: (card as any).titleBold === false ? 400 : (card as any).titleBold === true ? 700 : (_gh2Bold === false ? 400 : 700), color: (card as any).titleColor || _gh2Color || undefined }}>{card.title}</h2>}
         <div className={`bg-card border border-border p-5 flex items-start gap-4${card.shadow ? ' shadow-md' : ''}`}>
-          <div className={`rounded-xl ${icoH2Cls}`} style={icoH2BoxStyle}>{renderWhyIcon(card.icon, icoH2IcnCls)}</div>
+          {card.icon ? <div className={`rounded-xl ${icoH2Cls}`} style={icoH2BoxStyle}>{renderWhyIcon(card.icon, icoH2IcnCls)}</div> : null}
           <div>
-            {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${h3AlignCls} ${card.subtitleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (card as any).subtitleFont || undefined, fontStyle: (card as any).subtitleItalic ? 'italic' : undefined, ...((card as any).subtitleBold === false ? { fontWeight: 400 } : (card as any).subtitleBold === true ? { fontWeight: 700 } : {}) }}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
+            {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${h3AlignCls} ${_h3CapsOn((card as any).subtitleCaps) ? 'uppercase' : ''}`} style={_h3St(card, 'subtitle')}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
             {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
             {card.cta && card.ctaUrl && <div className={`mt-4 flex ${{ center: 'justify-center', right: 'justify-end' }[(card as any).ctaAlign as string] ?? 'justify-start'}`}><a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors">{card.cta}</a></div>}
           </div>
