@@ -149,7 +149,7 @@ function countInfoPageBands(content: string | null): number {
   return sections.slice(1).filter(len => len > 0).length;
 }
 
-function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls, h2Align, h3Align, altSectionColor, cardRadius, sectionSpacing, sectionH2Style, sectionH3Style, t = (s) => s }: {
+function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls, h2Align, h3Align, altSectionColor, cardRadius, sectionSpacing, sectionH2Style, sectionH3Style, pageBg, pageBg2, t = (s) => s }: {
   content: string | null;
   t?: (s: string) => string;
   icoH2BoxStyle?: React.CSSProperties;
@@ -161,6 +161,8 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
   h2Align?: string;
   h3Align?: string;
   altSectionColor?: string | null;
+  pageBg?: string | null;
+  pageBg2?: string | null;
   cardRadius?: number;
   sectionSpacing?: number;
   // Resolved global-H2 tokens supplied by callers that have `disp` H2 vars.
@@ -513,7 +515,13 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
             return (
               <div key={gi} className="rounded-2xl overflow-hidden py-10 px-6 text-center flex flex-col items-center gap-4" style={{ background: bgCol ?? 'var(--accent)', color: '#fff', ..._cardRadStyle }}>
                 {card.icon && <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0 mx-auto">{renderWhyIcon(card.icon, 'w-5 h-5')}</div>}
-                {card.title && <h2 className={`text-xl ${card.titleCaps ? 'uppercase tracking-wide' : ''} drop-shadow-sm`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}), ...((card.titleSize || (_applyGlobals && _gH2?.size)) ? { fontSize: _sM[(card.titleSize || _gH2?.size) as string] ?? undefined } : {}) }}>{card.title}</h2>}
+                {card.title && <h2 className="text-xl drop-shadow-sm" style={(() => {
+                  // Same global-H2 precedence as other cards, except colour: text stays
+                  // white on the accent background unless a per-card colour is set.
+                  const _st = _h2St(card);
+                  if (!(card as any).titleColor) delete (_st as any).color;
+                  return _st;
+                })()}>{card.title}</h2>}
                 {card.text && <p className="text-white/85 max-w-lg leading-relaxed" style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                 {card.cta && card.ctaUrl && (
                   <a href={safeHref(card.ctaUrl)} {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
@@ -583,13 +591,17 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
               return (
                 <div style={{ width: '100vw', marginLeft: 'calc(-50vw + 50%)' }}>
                   {nonEmpty.map((sec, ri) => {
-                    const bgCls = n === 1
-                      ? 'bg-white dark:bg-zinc-900'
-                      : (n - 1 - ri) % 2 === 0
-                        ? 'bg-muted'
-                        : 'bg-white dark:bg-zinc-900';
+                    // Band colours honour the "Fond des pages" pair: Couleur 1
+                    // replaces the muted band, Couleur 2 replaces the white band.
+                    const isMuted = n !== 1 && (n - 1 - ri) % 2 === 0;
+                    const bgCls = isMuted
+                      ? (pageBg ? '' : 'bg-muted')
+                      : (pageBg2 ? '' : 'bg-white dark:bg-zinc-900');
+                    const bgStyle = isMuted
+                      ? (pageBg ? { backgroundColor: pageBg } : {})
+                      : (pageBg2 ? { backgroundColor: pageBg2 } : {});
                     return (
-                      <div key={ri} className={`${bgCls}`} style={{ paddingTop: `${_sectionSpacing}px`, paddingBottom: `${_sectionSpacing}px` }}>
+                      <div key={ri} className={`${bgCls}`} style={{ ...bgStyle, paddingTop: `${_sectionSpacing}px`, paddingBottom: `${_sectionSpacing}px` }}>
                         <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
                           <div className="space-y-8">{sec.map(_renderGrp)}</div>
                         </div>
@@ -2169,7 +2181,7 @@ export default function DealerPage() {
     size: _gh2Size || '',
     bold: _gh2Bold !== false,   // global default is bold
     italic: !!_gh2Italic,
-    caps: !!_gh2Caps,
+    caps: _gh2Caps !== false, // default uppercase, same as h2CapsCls
     color: _gh2Color || '',
   };
   // Resolved global-H3 tokens passed to InfoPageBlocks so its card subtitles /
@@ -3628,7 +3640,15 @@ export default function DealerPage() {
             {/* Submit form */}
             {user ? (
               <div className="bg-card border border-border rounded-2xl p-5" style={_cardRadStyle}>
-                <h3 className={`text-sm mb-3 flex items-center gap-1.5 ${(disp as any).reviewsFormTitleBold !== false ? 'font-semibold' : 'font-normal'} ${(disp as any).reviewsFormTitleCaps ? 'uppercase tracking-wide' : ''}`}>
+                <h3
+                  className={`mb-3 flex items-center gap-1.5 ${(disp as any).reviewsFormTitleBold != null ? ((disp as any).reviewsFormTitleBold ? 'font-semibold' : 'font-normal') : (_gh3Bold === false ? 'font-normal' : 'font-semibold')} ${(disp as any).reviewsFormTitleCaps != null ? ((disp as any).reviewsFormTitleCaps ? 'uppercase tracking-wide' : '') : (_gh3Caps ? 'uppercase tracking-wide' : '')}`}
+                  style={{
+                    ...(_gh3Color ? { color: _gh3Color } : {}),
+                    ...(_gh3Italic ? { fontStyle: 'italic' as const } : {}),
+                    fontSize: (_gh3Size && _gh2SzM[_gh3Size]) || '0.875rem',
+                    fontFamily: _gh2Font || undefined,
+                  }}
+                >
                   {(disp as any).reviewsFormTitleIcon ? <span className={`${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon((disp as any).reviewsFormTitleIcon as string, icoH3IcnCls)}</span> : null}{(disp as any).reviewsFormTitle || 'Laisser un avis'}
                 </h3>
                 <div className="flex items-center gap-1 mb-3">
@@ -3842,7 +3862,7 @@ export default function DealerPage() {
                 >{p.title}</h2>
               );
             })()}
-            <InfoPageBlocks content={p.content ?? null} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} cardRadius={_cardRad} sectionSpacing={(disp as any).sectionSpacing ?? 40} sectionH2Style={_dispSectionH2} sectionH3Style={_dispSectionH3} t={t} />
+            <InfoPageBlocks content={p.content ?? null} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} cardRadius={_cardRad} sectionSpacing={(disp as any).sectionSpacing ?? 40} sectionH2Style={_dispSectionH2} sectionH3Style={_dispSectionH3} pageBg={_pageBackground} pageBg2={_pageBackground2} t={t} />
           </div>
         ))}
       </div>
@@ -4673,6 +4693,7 @@ export default function DealerPage() {
                           sectionSpacing={(disp as any).sectionSpacing ?? 40}
                           sectionH2Style={_dispSectionH2}
                           sectionH3Style={_dispSectionH3}
+                          pageBg={_pageBackground} pageBg2={_pageBackground2}
                           t={t}
                         />
                       </div>
