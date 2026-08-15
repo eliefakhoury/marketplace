@@ -34,6 +34,7 @@ interface DealerVehiclesTabProps {
   brandCtaKind: 'solid' | 'ghost' | 'modern' | undefined;
   brandCtaHover: string | undefined;
   priceStyle?: React.CSSProperties | null;
+  priceVariants?: { offer?: string | null; old?: string | null; rental?: string | null } | null;
   _cardRad: number;
   setVehSearch: React.Dispatch<React.SetStateAction<string>>;
   setVehMake: React.Dispatch<React.SetStateAction<string>>;
@@ -61,7 +62,7 @@ export default function DealerVehiclesTab({
   vehSearch, vehMake, vehType, vehEngine, vehGearbox, vehCondition,
   vehYear, vehMinPrice, vehMaxPrice, vehMaxKm, vehFirstOwner, vehWarranty, vehSort, vehView, vehPage,
   vehiculesLimit, vehiculesGridClass,
-  brandCta, brandCtaRadius, brandCtaTextColor, brandCtaKind, brandCtaHover, priceStyle, _cardRad,
+  brandCta, brandCtaRadius, brandCtaTextColor, brandCtaKind, brandCtaHover, priceStyle, priceVariants, _cardRad,
   setVehSearch, setVehMake, setVehType, setVehEngine, setVehGearbox, setVehCondition,
   setVehYear, setVehMinPrice, setVehMaxPrice, setVehMaxKm, setVehFirstOwner, setVehWarranty,
   setVehSort, setVehView, setVehPage, setTab, setLocation,
@@ -375,7 +376,7 @@ export default function DealerVehiclesTab({
               ) : (
               <div className={vehiculesGridClass}>
                 {pageItems.map((listing: any) => (
-                  <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceStyle} fromDealerId={dealerId} fromDealerSlug={d.slug} t={t} />
+                  <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceStyle} priceVariants={priceVariants} fromDealerId={dealerId} fromDealerSlug={d.slug} t={t} />
                 ))}
               </div>
               )}

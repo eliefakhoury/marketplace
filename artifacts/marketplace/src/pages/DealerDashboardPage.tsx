@@ -13858,6 +13858,29 @@ export default function DealerDashboardPage() {
                           </p>
                         );
                       })()}
+                      {/* Per-situation colours */}
+                      <div className="border-t border-border pt-3 space-y-2">
+                        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">Couleurs selon la situation</p>
+                        {([
+                          { key: 'offerColor',    label: 'Prix en promotion',       hint: 'quand le véhicule est en réduction', fallback: '#DC2626' },
+                          { key: 'oldPriceColor', label: 'Ancien prix barré',        hint: 'affiché à côté du prix réduit',      fallback: '#9CA3AF' },
+                          { key: 'rentalColor',   label: 'Tarif de location / jour', hint: 'véhicules proposés à la location',   fallback: '#4F46E5' },
+                        ] as const).map(row => (
+                          <div key={row.key} className="flex items-center gap-2">
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-medium">{row.label}</p>
+                              <p className="text-[10px] text-muted-foreground truncate">{row.hint}</p>
+                            </div>
+                            <input type="color" value={ps[row.key] || row.fallback}
+                              onChange={e => savePs({ [row.key]: e.target.value })}
+                              className="w-8 h-8 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
+                            <input {...plainProps} type="text" value={ps[row.key] || ''}
+                              placeholder="Défaut"
+                              onChange={e => savePs({ [row.key]: e.target.value || undefined })}
+                              className="w-20 text-xs rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
+                          </div>
+                        ))}
+                      </div>
                       {/* Font + size row */}
                       <div className="flex items-center gap-2">
                         <div className="flex-1">

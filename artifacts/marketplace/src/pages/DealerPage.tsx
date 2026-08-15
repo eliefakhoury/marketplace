@@ -2019,6 +2019,16 @@ export default function DealerPage() {
     if (ps.italic) st.fontStyle = 'italic';
     return Object.keys(st).length ? st : null;
   })();
+  // Per-situation price colour overrides (offer / crossed-out old price / rental daily rate)
+  const priceVariantColors = (() => {
+    const ps = (disp as any).priceStyle;
+    if (!ps || typeof ps !== 'object') return null;
+    const v: { offer?: string; old?: string; rental?: string } = {};
+    if (ps.offerColor) v.offer = ps.offerColor;
+    if (ps.oldPriceColor) v.old = ps.oldPriceColor;
+    if (ps.rentalColor) v.rental = ps.rentalColor;
+    return Object.keys(v).length ? v : null;
+  })();
   // Nav background colour (for sticky secondary nav) — derived from banner settings
   const _navBgColor: string = (() => {
     const hex = (disp.bannerColor as string | undefined) ?? brandPrimary ?? '#0f172a';
@@ -3326,7 +3336,7 @@ export default function DealerPage() {
                   >
                     {loopedListings.map((listing, idx) => (
                       <div key={`${listing.id}-${idx}`} className="flex-shrink-0 pb-3" style={{ width: carouselCardWidth }}>
-                        <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceTextStyle} fromDealerId={dealerId} fromDealerSlug={d.slug} t={t} />
+                        <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceTextStyle} priceVariants={priceVariantColors} fromDealerId={dealerId} fromDealerSlug={d.slug} t={t} />
                       </div>
                     ))}
                   </div>
@@ -3407,7 +3417,7 @@ export default function DealerPage() {
                               <div className="flex gap-4 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' } as React.CSSProperties}>
                                 {featured.map(listing => (
                                   <div key={listing.id} className="flex-shrink-0 w-64">
-                                    <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceTextStyle} fromDealerId={dealerId} fromDealerSlug={d.slug} t={t} />
+                                    <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceTextStyle} priceVariants={priceVariantColors} fromDealerId={dealerId} fromDealerSlug={d.slug} t={t} />
                                   </div>
                                 ))}
                               </div>
@@ -3416,7 +3426,7 @@ export default function DealerPage() {
                           );
                         })()}
                         <div className={listingsGridClass}>
-                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceTextStyle} fromDealerId={dealerId} fromDealerSlug={d.slug} t={t} />)}
+                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceTextStyle} priceVariants={priceVariantColors} fromDealerId={dealerId} fromDealerSlug={d.slug} t={t} />)}
                         </div>
                         {totalPages > 1 && (
                           <div className="mt-6 flex items-center justify-center gap-3">
@@ -3504,7 +3514,7 @@ export default function DealerPage() {
             vehView={vehView} vehPage={vehPage}
             vehiculesLimit={vehiculesLimit} vehiculesGridClass={vehiculesGridClass}
             brandCta={brandCta} brandCtaRadius={brandCtaRadius} brandCtaTextColor={brandCtaTextColor}
-            brandCtaKind={brandCtaKind} brandCtaHover={brandCtaHover} priceStyle={priceTextStyle} _cardRad={_cardRad}
+            brandCtaKind={brandCtaKind} brandCtaHover={brandCtaHover} priceStyle={priceTextStyle} priceVariants={priceVariantColors} _cardRad={_cardRad}
             setVehSearch={setVehSearch} setVehMake={setVehMake} setVehType={setVehType}
             setVehEngine={setVehEngine} setVehGearbox={setVehGearbox} setVehCondition={setVehCondition}
             setVehYear={setVehYear} setVehMinPrice={setVehMinPrice} setVehMaxPrice={setVehMaxPrice}
