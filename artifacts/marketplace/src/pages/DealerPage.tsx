@@ -953,7 +953,7 @@ const TAB_HASH_MAP: Record<string, string> = {
 };
 
 // ── Paginated reviews list ────────────────────────────────────────────────────
-function ReviewsList({ reviewsData: initial, dealerId, isOwnDealer, cardRadius, t = (s) => s }: { reviewsData: any; dealerId: number; isOwnDealer?: boolean; cardRadius?: number; t?: (s: string) => string }) {
+function ReviewsList({ reviewsData: initial, dealerId, isOwnDealer, cardRadius, accentColor, t = (s) => s }: { reviewsData: any; dealerId: number; isOwnDealer?: boolean; cardRadius?: number; accentColor?: string | null; t?: (s: string) => string }) {
   const _cardRadStyle: React.CSSProperties = { borderRadius: `${cardRadius ?? 16}px` };
   const { user } = useAuth();
   const PAGE = 8;
@@ -1000,7 +1000,10 @@ function ReviewsList({ reviewsData: initial, dealerId, isOwnDealer, cardRadius, 
             { value: 'lowest',  label: 'Notes basses' },
           ] as const).map(opt => (
             <button key={opt.value} type="button" onClick={() => handleSort(opt.value)}
-              className={`text-xs px-2.5 py-1 rounded-full border font-medium transition-colors ${sort === opt.value ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-muted-foreground hover:border-primary'}`}>
+              className={`text-xs px-2.5 py-1 rounded-full border font-medium transition-colors ${sort === opt.value ? 'border-transparent' : 'border-border text-muted-foreground'}`}
+              style={sort === opt.value
+                ? { backgroundColor: accentColor ?? 'hsl(var(--accent))', color: '#fff', borderColor: accentColor ?? 'hsl(var(--accent))' }
+                : undefined}>
               {t(opt.label)}
             </button>
           ))}
@@ -3649,7 +3652,7 @@ export default function DealerPage() {
             {reviewsLoading ? (
               <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="h-24 bg-muted animate-pulse" style={_cardRadStyle} />)}</div>
             ) : (reviewsData as any)?.items?.length > 0 ? (
-              <ReviewsList reviewsData={reviewsData} dealerId={dealerId} isOwnDealer={isOwnDealer} cardRadius={_cardRad} t={t} />
+              <ReviewsList reviewsData={reviewsData} dealerId={dealerId} isOwnDealer={isOwnDealer} cardRadius={_cardRad} accentColor={brandPrimary || avisColor || null} t={t} />
             ) : (
               <div className="bg-muted/30 border border-dashed border-border p-8 text-center text-muted-foreground" style={_cardRadStyle}>
                 <Star className="w-8 h-8 mx-auto mb-2 opacity-30" />
