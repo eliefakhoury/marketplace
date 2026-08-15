@@ -2176,7 +2176,7 @@ export default function DealerPage() {
       </div>
     </div>
   );
-  const _renderContenus = (sectionKey: string) => {
+  const _renderContenus = (sectionKey: string, bgProps?: { cls: string; style?: React.CSSProperties }) => {
     // Use API data when loaded; fall back to disp (synchronous) while fetch is in-flight
     const _bp: any[] = blogPosts.length  > 0 ? blogPosts  : (Array.isArray((disp as any).blogPosts)  ? (disp as any).blogPosts  : []);
     const _gp: any[] = guidePosts.length > 0 ? guidePosts : (Array.isArray((disp as any).guidePosts) ? (disp as any).guidePosts : []);
@@ -2211,7 +2211,7 @@ export default function DealerPage() {
     };
     const introStyle: React.CSSProperties = { fontSize: _txMap[disp.globalTextSize as string] ? `calc(${_txMap[disp.globalTextSize as string]} - 0.0625rem)` : undefined, color: (disp.globalTextColor as string | undefined) ?? undefined };
     return (
-      <div key={sectionKey} className={_bottomSectionProps('contenus').cls.replace('py-12', 'py-10')} style={_bottomSectionProps('contenus').style}>
+      <div key={sectionKey} className={(bgProps ?? _bottomSectionProps('contenus')).cls.replace('py-12', 'py-10')} style={(bgProps ?? _bottomSectionProps('contenus')).style}>
         <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
           <h2 className={`mb-5 ${h2BoldCls} ${h2CapsCls} ${h2AlignCls}`} style={h2InlineStyle}>{_sectionLabel}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
@@ -4111,14 +4111,29 @@ export default function DealerPage() {
         _flushSec();
 
         // ── Global-alternating section backgrounds ───────────────────────────────
-        // One colour counter flows across the whole page:
-        //   whyus (always white, global idx 0)
-        //   → each infocard band (single cards + ONE faq group; dividers skipped)
-        //   → horaires → avis → contenus
-        const _infocardsPos    = _sectionOrder.indexOf('infocards');
-        const _whyusPos        = _sectionOrder.indexOf('whyus');
-        const _whyusBeforeInfo = _whyusPos >= 0 && (_infocardsPos < 0 || _whyusPos < _infocardsPos);
-        const _colorOffset     = _whyusBeforeInfo ? 1 : 0;
+        // One colour counter flows across the whole page in the ACTUAL visual order
+        // given by _sectionOrder (dealers can reorder sections). Each visible section
+        // consumes colour slots: whyus/horaires/avis/contenus → 1 slot each,
+        // infocards → one slot per band (dividers consume none).
+        const _hasHorairesContent = tabBottomSecs.includes('horaires') && ((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours));
+        const _hasAvis = tabBottomSecs.includes('avis') && (reviewsData as any)?.items?.length > 0;
+        const _hasContenus = tabBottomSecs.includes('contenus');
+        const _numInfoBands = _cardGroups.filter(g => g.kind !== 'divider').length;
+        const _slotsFor = (sec: string): number =>
+          sec === 'whyus' ? 1 :
+          sec === 'infocards' ? _numInfoBands :
+          sec === 'horaires' ? (_hasHorairesContent ? 1 : 0) :
+          sec === 'avis' ? (_hasAvis ? 1 : 0) :
+          sec === 'contenus' ? (_hasContenus ? 1 : 0) : 0;
+        const _slotsBefore = (target: string): number => {
+          let n = 0;
+          for (const sec of _sectionOrder) {
+            if (sec === target) break;
+            n += _slotsFor(sec);
+          }
+          return n;
+        };
+        const _colorOffset = _slotsBefore('infocards');
 
         const _accentBg = _pageBackground
           ? { cls: '', style: { backgroundColor: _pageBackground } as React.CSSProperties }
@@ -4132,7 +4147,6 @@ export default function DealerPage() {
           grp,
           colorIdx: grp.kind === 'divider' ? -1 : _nextColorIdx++,
         }));
-        const _bottomColorIdx = _nextColorIdx;
 
         const _infocards = _coloredGroups.length > 0 ? (
           <React.Fragment key="infocards">
@@ -4243,24 +4257,17 @@ export default function DealerPage() {
           </React.Fragment>
         ) : null;
 
-        // ── Bottom sections continue the global colour counter ───────────────────
-        // IMPORTANT: use the actually-visible bottom sections, not _activeBottom,
-        // which is empty for the default homeSectionOrder=['whyus','infocards'].
-        const _hasHorairesContent = tabBottomSecs.includes('horaires') && ((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours));
-        const _hasAvis = tabBottomSecs.includes('avis') && (reviewsData as any)?.items?.length > 0;
-        const _hasContenus = tabBottomSecs.includes('contenus');
-        const _visibleBottomOrder = (['horaires', 'avis', 'contenus'] as const)
-          .filter(k => k === 'horaires' ? _hasHorairesContent : k === 'avis' ? _hasAvis : _hasContenus);
+        // ── Bottom sections take their colour slot from their ACTUAL visual
+        // position in _sectionOrder (see _slotsBefore above).
         const _bsp = (key: 'horaires' | 'avis' | 'contenus'): { cls: string; style?: React.CSSProperties } => {
-          const ki   = _visibleBottomOrder.indexOf(key);
           const base = 'w-full border-t border-border/40 py-12';
-          if (ki < 0) return { cls: `${base} bg-white` };
-          const bg = _sectionBg(_bottomColorIdx + ki);
+          if (_slotsFor(key) === 0) return { cls: `${base} bg-white` };
+          const bg = _sectionBg(_slotsBefore(key));
           return bg.style ? { cls: base, style: bg.style } : { cls: `${base} ${bg.cls}` };
         };
         const _horaires = _hasHorairesContent ? <div key="horaires" className={_bsp('horaires').cls} style={_bsp('horaires').style}>{_renderHoraires()}</div> : null;
         const _avis = _hasAvis ? <div key="avis" className={_bsp('avis').cls} style={_bsp('avis').style}>{_renderAvis()}</div> : null;
-        const _contenus = _hasContenus ? _renderContenus('contenus') : null;
+        const _contenus = _hasContenus ? _renderContenus('contenus', _bsp('contenus')) : null;
         return _sectionOrder.map(sec =>
           sec === 'whyus' ? _whyus :
           sec === 'infocards' ? _infocards :
