@@ -1356,6 +1356,45 @@ router.post('/dealers/:dealerId/listings', requireAuth, async (req, res): Promis
   res.status(201).json({ ...listing, auction });
 });
 
+// GET /dealers/:dealerId/auctions — auctions on this dealership's listings (pro space)
+router.get('/dealers/:dealerId/auctions', requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const dealerId = parseInt(raw, 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: 'Invalid dealer id' }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: 'Dealer not found' }); return; }
+  if (user.role !== 'admin' && !(await hasDealerSection(user.id, dealer, ['annonces']))) {
+    res.status(403).json({ error: 'Forbidden' }); return;
+  }
+
+  const rows = await db
+    .select({
+      id: auctionsTable.id,
+      listingId: auctionsTable.listingId,
+      listingTitle: listingsTable.title,
+      listingStatus: listingsTable.status,
+      startingBid: auctionsTable.startingBid,
+      reservePrice: auctionsTable.reservePrice,
+      currentBid: auctionsTable.currentBid,
+      status: auctionsTable.status,
+      startsAt: auctionsTable.startsAt,
+      endsAt: auctionsTable.endsAt,
+      winnerId: auctionsTable.winnerId,
+      winnerName: usersTable.name,
+      winnerPhone: usersTable.phone,
+    })
+    .from(auctionsTable)
+    .innerJoin(listingsTable, eq(auctionsTable.listingId, listingsTable.id))
+    .leftJoin(usersTable, eq(auctionsTable.winnerId, usersTable.id))
+    .where(eq(listingsTable.dealerId, dealerId))
+    .orderBy(desc(auctionsTable.endsAt))
+    .limit(50);
+
+  res.json(rows);
+});
+
 // PATCH /dealers/:dealerId/listings/:listingId — internal edit from the pro dashboard.
 // Strictly scoped to dealership listings: the target row must carry this dealerId.
 // Personal listings (dealer_id NULL) are never editable through this route.

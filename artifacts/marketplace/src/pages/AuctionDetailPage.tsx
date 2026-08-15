@@ -726,9 +726,15 @@ export default function AuctionDetailPage() {
 
               {/* Ended states */}
               {isEnded && auction.winnerUserId != null && isWinner && (
-                <div className="rounded-xl bg-green-50 border border-green-200 p-3 text-sm text-green-800 font-medium flex items-center gap-2">
-                  <Trophy className="w-4 h-4 text-green-600 flex-shrink-0" />
-                  🏆 Vous avez remporté cette enchère ! Le vendeur va vous contacter.
+                <div className="rounded-xl bg-green-50 border border-green-200 p-3 space-y-2">
+                  <div className="text-sm text-green-800 font-medium flex items-center gap-2">
+                    <Trophy className="w-4 h-4 text-green-600 flex-shrink-0" />
+                    🏆 Vous avez remporté cette enchère pour {formatFCFA(auction.currentBidAmount ?? auction.startPrice)} !
+                  </div>
+                  <p className="text-xs text-green-700">Une conversation avec le vendeur a été ouverte dans votre messagerie pour convenir du paiement et de la remise du véhicule.</p>
+                  <Button onClick={() => navigate('/messages')} className="w-full bg-green-600 hover:bg-green-700 text-white font-semibold">
+                    Contacter le vendeur →
+                  </Button>
                 </div>
               )}
               {isEnded && auction.winnerUserId != null && !isWinner && (

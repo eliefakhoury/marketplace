@@ -10,7 +10,7 @@
  *   - Sets winnerNotifiedAt
  */
 import { eq, and, lte, sql } from "drizzle-orm";
-import { db, auctionsTable, usersTable, listingsTable } from "@workspace/db";
+import { db, auctionsTable, usersTable, listingsTable, conversationsTable, messagesTable } from "@workspace/db";
 import { logger } from "./logger";
 import { createNotification } from "./notifications";
 import { sendPushToUser } from "./pushNotifications";
@@ -122,6 +122,29 @@ async function closeAuction(auction: {
 
   // Send notifications (in-app + push where the user opted in)
   if (winnerId) {
+    // Open (or reuse) a conversation between winner and seller so the
+    // transaction can be finalized directly in the messagerie.
+    try {
+      const [conv] = await db
+        .insert(conversationsTable)
+        .values({ listingId: auction.listingId, buyerId: winnerId, sellerId: auction.sellerId })
+        .onConflictDoUpdate({
+          target: [conversationsTable.listingId, conversationsTable.buyerId],
+          set: { lastMessageAt: new Date() },
+        })
+        .returning({ id: conversationsTable.id });
+      if (conv) {
+        await db.insert(messagesTable).values({
+          conversationId: conv.id,
+          senderId: auction.sellerId,
+          body: `🏆 Enchère terminée — « ${listingTitle} » vous est adjugé pour ${bidStr} FCFA. Écrivez-nous ici pour convenir du paiement et de la remise du véhicule.`,
+        });
+      }
+      logger.info({ auctionId: auction.id, winnerId }, "Winner-seller conversation opened");
+    } catch (err) {
+      logger.error({ err, auctionId: auction.id }, "Failed to open winner conversation");
+    }
+
     // Notify winner
     try {
       const [winner] = await db
@@ -138,14 +161,14 @@ async function closeAuction(auction: {
         type: "listing_approved",
         title: winnerTitle,
         body: winnerBody,
-        url: `/auctions/${auction.id}`,
+        url: `/encheres/${auction.id}`,
       });
 
       if (parseNotifPrefs(winner?.notificationPrefs).offers) {
         await sendPushToUser(winnerId, {
           title: winnerTitle,
           body: winnerBody,
-          url: `/auctions/${auction.id}`,
+          url: `/encheres/${auction.id}`,
           data: { screen: "Auction", auctionId: auction.id },
         }).catch((err) =>
           logger.warn({ err, auctionId: auction.id, winnerId }, "Failed to send winner push"),
@@ -172,14 +195,14 @@ async function closeAuction(auction: {
         type: "listing_approved",
         title: sellerTitle,
         body: sellerBody,
-        url: `/auctions/${auction.id}`,
+        url: `/encheres/${auction.id}`,
       });
 
       if (parseNotifPrefs(seller?.notificationPrefs).offers) {
         await sendPushToUser(auction.sellerId, {
           title: sellerTitle,
           body: sellerBody,
-          url: `/auctions/${auction.id}`,
+          url: `/encheres/${auction.id}`,
           data: { screen: "Auction", auctionId: auction.id },
         }).catch((err) =>
           logger.warn({ err, auctionId: auction.id, sellerId: auction.sellerId }, "Failed to send seller push"),
@@ -210,14 +233,14 @@ async function closeAuction(auction: {
         type: "listing_approved",
         title: noWinnerTitle,
         body: noWinnerBody,
-        url: `/auctions/${auction.id}`,
+        url: `/encheres/${auction.id}`,
       });
 
       if (parseNotifPrefs(seller?.notificationPrefs).offers) {
         await sendPushToUser(auction.sellerId, {
           title: noWinnerTitle,
           body: noWinnerBody,
-          url: `/auctions/${auction.id}`,
+          url: `/encheres/${auction.id}`,
           data: { screen: "Auction", auctionId: auction.id },
         }).catch((err) =>
           logger.warn({ err, auctionId: auction.id, sellerId: auction.sellerId }, "Failed to send seller (no winner) push"),

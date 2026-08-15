@@ -193,15 +193,38 @@ export default function AuctionBrowsePage() {
   const [error, setError] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const statusParam = activeTab === 'active' ? 'active' : activeTab === 'scheduled' ? 'scheduled' : 'ended';
+  // API statuses: live / scheduled / ended / cancelled — the page uses 'active' for live
+  const statusParam = activeTab === 'active' ? 'live' : activeTab === 'scheduled' ? 'scheduled' : 'ended,cancelled';
 
   const fetchAuctions = async () => {
     try {
       const res = await fetch(`/api/auctions?status=${statusParam}&limit=24`);
       if (!res.ok) throw new Error('fetch failed');
-      const data: AuctionsResponse = await res.json();
-      // Filter client-side by status since API may return mixed
-      const filtered = (data.items ?? []).filter((a) => {
+      const data: any = await res.json();
+      const statusMap: Record<string, AuctionStatus> = { live: 'active', scheduled: 'scheduled', ended: 'ended', cancelled: 'cancelled' };
+      const normalized: AuctionItem[] = (data.items ?? []).map((a: any) => ({
+        id: a.id,
+        listingId: a.listingId,
+        startPrice: a.startingBid,
+        currentBidAmount: a.currentBid ?? null,
+        bidCount: a.bidCount ?? 0,
+        endTime: a.endsAt,
+        startTime: a.startsAt,
+        status: statusMap[a.status] ?? 'ended',
+        listing: {
+          id: a.listingId,
+          title: a.listing?.title ?? '',
+          make: a.listing?.make ?? '',
+          model: a.listing?.model ?? '',
+          year: a.listing?.year ?? 0,
+          images: a.listing?.images ?? [],
+          location: a.listing?.location ?? '',
+          vehicleType: a.listing?.vehicleType ?? 'car',
+          condition: a.listing?.condition ?? 'used',
+          mileage: a.listing?.mileage ?? null,
+        },
+      }));
+      const filtered = normalized.filter((a) => {
         if (activeTab === 'ended') return a.status === 'ended' || a.status === 'cancelled';
         return a.status === activeTab;
       });

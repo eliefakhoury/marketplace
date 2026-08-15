@@ -11648,6 +11648,54 @@ function DealerAuctionPanel({ listing, onClose, onCreated }: { listing: any; onC
   );
 }
 
+
+// ── Pro-space auctions overview: live + won auctions on the dealership's vehicles ──
+function DealerAuctionsOverview({ dealerId, onMarkSold }: { dealerId: number; onMarkSold: (listingId: number) => void }) {
+  const [, setLocation] = useLocation();
+  const [rows, setRows] = useState<any[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    customFetch(`/api/dealers/${dealerId}/auctions`)
+      .then((d: any) => { if (alive) { setRows(Array.isArray(d) ? d : []); setLoaded(true); } })
+      .catch(() => { if (alive) setLoaded(true); });
+    return () => { alive = false; };
+  }, [dealerId]);
+
+  const relevant = rows.filter(a => a.status === 'live' || (a.status === 'ended' && a.winnerId != null && a.listingStatus !== 'sold'));
+  if (!loaded || relevant.length === 0) return null;
+
+  return (
+    <div className="bg-card border border-border rounded-2xl p-4 space-y-2">
+      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Enchères en cours et remportées</p>
+      {relevant.map(a => (
+        <div key={a.id} className="flex flex-wrap items-center gap-2 justify-between border border-border rounded-xl px-3 py-2">
+          <div className="min-w-0">
+            <p className="text-sm font-medium truncate">{a.listingTitle}</p>
+            <p className="text-xs text-muted-foreground">
+              {a.status === 'live'
+                ? <>En direct — offre actuelle : <span className="font-medium text-foreground">{(a.currentBid ?? a.startingBid).toLocaleString('fr-FR')} FCFA</span> · fin {new Date(a.endsAt).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}</>
+                : <>🏆 Adjugé à <span className="font-medium text-foreground">{a.winnerName ?? 'un acheteur'}</span> pour <span className="font-medium text-foreground">{(a.currentBid ?? a.startingBid).toLocaleString('fr-FR')} FCFA</span>{a.winnerPhone ? ` · ${a.winnerPhone}` : ''}</>}
+            </p>
+          </div>
+          <div className="flex gap-1.5 shrink-0">
+            <button onClick={() => setLocation(`/encheres/${a.id}`)}
+              className="text-xs px-2.5 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors">
+              Voir l'enchère
+            </button>
+            {a.status === 'ended' && a.winnerId != null && (
+              <button onClick={() => onMarkSold(a.listingId)}
+                className="text-xs px-2.5 py-1.5 rounded-lg border border-green-300 text-green-700 hover:bg-green-50 transition-colors">
+                Marquer vendu
+              </button>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ── Dealer listings manager ────────────────────────────────────────────────────
 export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl, allExportListings }: {
   dealerId: number; onSell: () => void; onMarketplace: () => void; storefrontUrl: string; allExportListings?: any[];
@@ -11841,6 +11889,16 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
       {depositOpen && !editListing && (
         <DealerDepositPanel dealerId={dealerId} onClose={() => setDepositOpen(false)} onCreated={() => refetch()} />
       )}
+
+      {/* Auctions overview — live + won auctions on the dealership's vehicles */}
+      <DealerAuctionsOverview dealerId={dealerId} onMarkSold={async (listingId) => {
+        if (!confirm('Marquer ce véhicule comme vendu ?')) return;
+        try {
+          await markSold.mutateAsync({ listingId });
+          toast({ title: 'Annonce marquée comme vendue ✓' });
+          refetch();
+        } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+      }} />
 
       {/* Internal auction form — inline within the page */}
       {auctionListing && (
