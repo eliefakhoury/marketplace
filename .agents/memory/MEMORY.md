@@ -35,4 +35,5 @@
 - [Tab component H2 style base pattern](tab-h2-style-base.md) — extracted tab components must spread h2InlineStyle as base then layer per-section overrides; local re-computation loses new keys and stale overrides shadow global settings
 - [Deploy readiness lessons](deploy-readiness.md) — dev servers hide type errors; marketplace prod = vite preview (not static) so OG plugin runs; Metro port collision; prod enum values must sync
 - [SEO bot OG rendering](seo-bot-og-rendering.md) — vite plugin serves OG HTML to social bots; fixed origins only (never forwarded headers); no-store + Vary: User-Agent; Googlebot excluded
+- [Storefront two-color scheme](storefront-color-scheme.md) — Couleur A/B are dealer top-level fields via UpdateDealerBody (zod strips unknown keys — update openapi.yaml + codegen); pageBackground 'auto' = B else tint of A
 - [Display-options save pipeline](display-options-save-pipeline.md) — every displayOptions write: cache-first base + pre-publish to both caches + per-dealer serialized PATCH queue; stale render-prop bases silently erase concurrent saves

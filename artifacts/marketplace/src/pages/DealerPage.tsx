@@ -1455,6 +1455,7 @@ export default function DealerPage() {
   // Instant preview state — applied when dashboard broadcasts displayOptions/primaryColor before save completes
   const [previewDisplayOptions, setPreviewDisplayOptions] = useState<string | null>(null);
   const [previewPrimaryColor, setPreviewPrimaryColor] = useState<string | null>(null);
+  const [previewSecondaryColor, setPreviewSecondaryColor] = useState<string | null>(null);
 
   // Listen for dashboard display-option saves (cross-tab via BroadcastChannel)
   useEffect(() => {
@@ -1472,6 +1473,10 @@ export default function DealerPage() {
           if (typeof e.data.primaryColor === 'string') {
             setPreviewPrimaryColor(e.data.primaryColor);
           }
+          // Apply secondaryColor (Couleur B) immediately if provided
+          if ('secondaryColor' in (e.data ?? {})) {
+            setPreviewSecondaryColor(typeof e.data.secondaryColor === 'string' && e.data.secondaryColor ? e.data.secondaryColor : '');
+          }
           qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
         }
       };
@@ -1487,6 +1492,10 @@ export default function DealerPage() {
   useEffect(() => {
     setPreviewPrimaryColor(null);
   }, [(dealer as any)?.primaryColor]);
+
+  useEffect(() => {
+    setPreviewSecondaryColor(null);
+  }, [(dealer as any)?.secondaryColor]);
   // Load global font family via a reliable <link> tag (Chrome ignores @import in dynamic <style> tags)
   useEffect(() => {
     const rawOpts = previewDisplayOptions ?? (dealer as any)?.displayOptions;
@@ -1993,7 +2002,7 @@ export default function DealerPage() {
   // Brand colors — fall back to CSS accent var when not set
   // Use previewPrimaryColor for instant live preview when dashboard broadcasts before save
   const brandPrimary: string | null = previewPrimaryColor || (d as any).primaryColor || null;
-  const brandSecondary: string | null = (d as any).secondaryColor || null;
+  const brandSecondary: string | null = previewSecondaryColor !== null ? (previewSecondaryColor || null) : ((d as any).secondaryColor || null);
   // Button colour for listing cards: global buttonColor (display options) → hero ctaColor → secondaryColor
   const brandCta: string | null = (disp as any).buttonColor || (d as any).ctaColor || brandSecondary;
   // Button theme for listing cards — from the global "Thème des boutons" panel in Espace Pro
@@ -2051,8 +2060,10 @@ export default function DealerPage() {
   // InfoPageBlocks output of custom info pages / blog cards / guide cards; the
   // à-propos and legacy pages end on trailing non-banded content, so they keep
   // the historical "start bottom sections white" behaviour.
-  // 'auto' follows the automated scheme: a very light tint derived from the primary colour.
+  // 'auto' follows the automated scheme: Couleur B (secondary) when set, otherwise a very
+  // light tint derived from the primary colour (Couleur A).
   const _autoPageBg = (() => {
+    if (brandSecondary) return brandSecondary;
     const hex = (brandPrimary || '#2563EB').replace('#', '');
     if (hex.length < 6) return '#f7f6f4';
     const mix = (c: number) => Math.round(c + (255 - c) * 0.93);

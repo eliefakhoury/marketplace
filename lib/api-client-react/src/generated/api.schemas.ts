@@ -602,6 +602,10 @@ export interface DealerUpdate {
   foundingYear?: number | null;
   /** WhatsApp number if different from phone */
   whatsappNumber?: string | null;
+  /** Storefront Couleur A — primary/accent colour (hex) */
+  primaryColor?: string | null;
+  /** Storefront Couleur B — secondary colour used by the automated scheme (hex) */
+  secondaryColor?: string | null;
 }
 
 export type MobileMoneyInitiateInputProvider = typeof MobileMoneyInitiateInputProvider[keyof typeof MobileMoneyInitiateInputProvider];

@@ -2725,29 +2725,31 @@ function FooterColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
   );
 }
 
-function AccentColorPicker({ dealerId, primaryColor }: { dealerId: number; primaryColor?: string | null }) {
+function AccentColorPicker({ dealerId, primaryColor, secondaryColor }: { dealerId: number; primaryColor?: string | null; secondaryColor?: string | null }) {
   const [color,   setColor]   = useState<string>(primaryColor ?? '#2563EB');
+  const [colorB,  setColorB]  = useState<string>(secondaryColor ?? '');
   const [saving,  setSaving]  = useState(false);
   const { toast } = useToast();
   const qc = useQueryClient();
 
   useEffect(() => { setColor(primaryColor ?? '#2563EB'); }, [primaryColor]);
+  useEffect(() => { setColorB(secondaryColor ?? ''); }, [secondaryColor]);
 
-  // Live preview — broadcast primaryColor change immediately so storefront tabs update without saving
+  // Live preview — broadcast colour changes immediately so storefront tabs update without saving
   useEffect(() => {
     const t = setTimeout(() => {
-      try { if (!_dispOptsChannel) _dispOptsChannel = new BroadcastChannel('dealer-display-options'); _dispOptsChannel.postMessage({ dealerId, primaryColor: color }); } catch {}
+      try { if (!_dispOptsChannel) _dispOptsChannel = new BroadcastChannel('dealer-display-options'); _dispOptsChannel.postMessage({ dealerId, primaryColor: color, secondaryColor: colorB || null }); } catch {}
     }, 100);
     return () => clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [color]);
+  }, [color, colorB]);
 
   const handleSave = async () => {
     setSaving(true);
     try {
       await customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ primaryColor: color }),
+        body: JSON.stringify({ primaryColor: color, secondaryColor: colorB || null }),
       });
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
@@ -2775,14 +2777,32 @@ function AccentColorPicker({ dealerId, primaryColor }: { dealerId: number; prima
         </div>
       </div>
 
-      {/* Custom picker */}
+      {/* Custom picker — Couleur A */}
       <div>
-        <p className="text-sm font-semibold mb-2">Couleur personnalisée</p>
+        <p className="text-sm font-semibold mb-2">Couleur A — principale <span className="text-xs text-muted-foreground font-normal">(accents, onglets, badges)</span></p>
         <div className="flex items-center gap-2">
           <input type="color" value={color} onChange={e => setColor(e.target.value)}
             className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
           <input {...plainProps} type="text" value={color} onChange={e => setColor(e.target.value)}
             className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
+        </div>
+      </div>
+
+      {/* Couleur B — secondaire */}
+      <div className="border-t border-border pt-4">
+        <p className="text-sm font-semibold mb-2">Couleur B — secondaire <span className="text-xs text-muted-foreground font-normal">(fonds de page en mode Auto ; blanc par défaut)</span></p>
+        <div className="flex items-center gap-2">
+          <input type="color" value={colorB || '#ffffff'} onChange={e => setColorB(e.target.value)}
+            className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
+          <input {...plainProps} type="text" value={colorB} placeholder="#ffffff"
+            onChange={e => setColorB(e.target.value)}
+            className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
+          {colorB && (
+            <button type="button" onClick={() => setColorB('')}
+              className="text-xs px-3 py-1.5 rounded-lg border border-border text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+              Réinitialiser
+            </button>
+          )}
         </div>
       </div>
 
@@ -13563,7 +13583,7 @@ export default function DealerDashboardPage() {
                   <Palette className="w-4 h-4 text-muted-foreground" />Couleur d'accent
                 </h2>
                 <p className="text-sm text-muted-foreground mb-3">Couleur utilisée pour les onglets actifs, badges et éléments de navigation de votre vitrine.</p>
-                {dealerId && <AccentColorPicker dealerId={dealerId} primaryColor={(d as any)?.primaryColor} />}
+                {dealerId && <AccentColorPicker dealerId={dealerId} primaryColor={(d as any)?.primaryColor} secondaryColor={(d as any)?.secondaryColor} />}
               </div>
 
 
@@ -13925,8 +13945,10 @@ export default function DealerDashboardPage() {
                 <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
                 {(() => {
                   const currentPageBg: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).pageBackground ?? '' : ''; } catch { return ''; } })();
-                  // 'auto' = tint dérivé automatiquement de la couleur principale (suit le schéma automatisé)
+                  // 'auto' = Couleur B (secondaire) si définie, sinon tint dérivé de la couleur principale
                   const autoTint = (() => {
+                    const sec = (d as any)?.secondaryColor as string | undefined;
+                    if (sec) return sec;
                     const hex = (((d as any)?.primaryColor as string | undefined) || '#2563EB').replace('#', '');
                     if (hex.length < 6) return '#f7f6f4';
                     const mix = (c: number) => Math.round(c + (255 - c) * 0.93);

@@ -2415,6 +2415,14 @@ components:
           type: string
           nullable: true
           description: "WhatsApp number if different from phone"
+        primaryColor:
+          type: string
+          nullable: true
+          description: "Storefront Couleur A — primary/accent colour (hex)"
+        secondaryColor:
+          type: string
+          nullable: true
+          description: "Storefront Couleur B — secondary colour used by the automated scheme (hex)"
 
     MobileMoneyInitiateInput:
       type: object
