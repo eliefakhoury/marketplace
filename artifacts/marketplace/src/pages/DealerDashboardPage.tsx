@@ -11207,24 +11207,36 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
 
 
 // ── Internal deposit dialog — create a dealership listing without leaving the pro space ──
-function DealerDepositPanel({ dealerId, onClose, onCreated }: { dealerId: number; onClose: () => void; onCreated: () => void }) {
+function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerId: number; listing?: any; onClose: () => void; onCreated: () => void }) {
   const { toast } = useToast();
+  const isEdit = !!listing;
   const [form, setForm] = useState({
-    title: '', make: '', model: '', year: '', price: '', mileage: '',
-    fuelType: '', transmission: '', location: '', description: '',
-    vehicleType: 'car', condition: 'used',
-    engineSize: '', engineVariant: '', color: '', doors: '', bodyType: '',
-    originalPrice: '', videoUrl: '', vin: '', listingType: 'sale', dailyRate: '',
+    title: listing?.title ?? '', make: listing?.make ?? '', model: listing?.model ?? '',
+    year: listing?.year != null ? String(listing.year) : '', price: listing?.price != null ? String(listing.price) : '',
+    mileage: listing?.mileage != null ? String(listing.mileage) : '',
+    fuelType: listing?.fuelType ?? '', transmission: listing?.transmission ?? '',
+    location: listing?.location ?? '', description: listing?.description ?? '',
+    vehicleType: listing?.vehicleType ?? 'car', condition: listing?.condition ?? 'used',
+    engineSize: listing?.engineSize ?? '', engineVariant: listing?.engineVariant ?? '',
+    color: listing?.color ?? '', doors: listing?.doors != null ? String(listing.doors) : '', bodyType: listing?.bodyType ?? '',
+    originalPrice: listing?.originalPrice != null ? String(listing.originalPrice) : '',
+    videoUrl: listing?.videoUrl ?? '', vin: listing?.vin ?? '',
+    listingType: listing?.listingType ?? 'sale', dailyRate: listing?.dailyRate != null ? String(listing.dailyRate) : '',
   });
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
-  const [features, setFeatures] = useState<string[]>([]);
-  const [paymentMethods, setPaymentMethods] = useState<string[]>(['cash']);
-  const [storefrontTag, setStorefrontTag] = useState('');
-  const [flags, setFlags] = useState({ hasWarranty: false, firstOwner: false, isNegotiable: false, isUrgent: false });
+  const [features, setFeatures] = useState<string[]>(listing?.features ?? []);
+  const [paymentMethods, setPaymentMethods] = useState<string[]>(listing ? (listing.paymentMethods ?? []) : ['cash']);
+  const [storefrontTag, setStorefrontTag] = useState(listing?.storefrontTag ?? '');
+  const [flags, setFlags] = useState({
+    hasWarranty: listing?.hasWarranty === true, firstOwner: listing?.firstOwner === true,
+    isNegotiable: listing?.isNegotiable === true, isUrgent: listing?.isUrgent === true,
+  });
   const toggleFeature = (k: string) => setFeatures(f => f.includes(k) ? f.filter(x => x !== k) : [...f, k]);
   const togglePM = (k: string) => setPaymentMethods(f => f.includes(k) ? f.filter(x => x !== k) : [...f, k]);
   const isCarOrVan = form.vehicleType === 'car' || form.vehicleType === 'van';
-  const [photos, setPhotos] = useState<{ file: File; previewUrl: string; objectPath: string | null; status: 'uploading' | 'done' | 'error' }[]>([]);
+  const [photos, setPhotos] = useState<{ file: File | null; previewUrl: string; objectPath: string | null; url?: string; status: 'uploading' | 'done' | 'error' }[]>(
+    () => (listing?.images ?? []).map((img: string) => ({ file: null, previewUrl: img, objectPath: null, url: img, status: 'done' as const })),
+  );
   const [submitting, setSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -11263,36 +11275,27 @@ function DealerDepositPanel({ dealerId, onClose, onCreated }: { dealerId: number
     }
     setSubmitting(true);
     try {
-      await customFetch(`/api/dealers/${dealerId}/listings`, {
-        method: 'POST',
+      await customFetch(isEdit ? `/api/dealers/${dealerId}/listings/${listing.id}` : `/api/dealers/${dealerId}/listings`, {
+        method: isEdit ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: form.title.trim(), make: form.make.trim(), model: form.model.trim(),
           year: parseInt(form.year, 10), price: parseInt(form.price, 10),
-          ...(form.mileage ? { mileage: parseInt(form.mileage, 10) } : {}),
-          ...(form.fuelType ? { fuelType: form.fuelType } : {}),
-          ...(form.transmission ? { transmission: form.transmission } : {}),
-          ...(form.location.trim() ? { location: form.location.trim() } : {}),
-          ...(form.description.trim() ? { description: form.description.trim() } : {}),
+          mileage: form.mileage, fuelType: form.fuelType, transmission: form.transmission,
+          location: form.location.trim(), description: form.description.trim(),
           vehicleType: form.vehicleType, condition: form.condition,
-          ...(form.engineSize ? { engineSize: form.engineSize } : {}),
-          ...(form.engineVariant ? { engineVariant: form.engineVariant } : {}),
-          ...(form.color ? { color: form.color } : {}),
-          ...(isCarOrVan && form.doors ? { doors: parseInt(form.doors, 10) } : {}),
-          ...(isCarOrVan && form.bodyType ? { bodyType: form.bodyType } : {}),
-          ...(form.originalPrice ? { originalPrice: parseInt(form.originalPrice, 10) } : {}),
-          ...(form.videoUrl.trim().startsWith('http') ? { videoUrl: form.videoUrl.trim() } : {}),
-          ...(form.vin.trim() ? { vin: form.vin.trim() } : {}),
-          listingType: form.listingType,
-          ...((form.listingType === 'rental' || form.listingType === 'both') && form.dailyRate ? { dailyRate: parseInt(form.dailyRate, 10) } : {}),
-          ...(features.length > 0 ? { features } : {}),
-          ...(paymentMethods.length > 0 ? { paymentMethods } : {}),
-          ...(storefrontTag ? { storefrontTag } : {}),
+          engineSize: form.engineSize, engineVariant: form.engineVariant, color: form.color,
+          doors: isCarOrVan ? form.doors : '', bodyType: isCarOrVan ? form.bodyType : '',
+          originalPrice: form.originalPrice, videoUrl: form.videoUrl.trim(), vin: form.vin.trim(),
+          listingType: form.listingType, dailyRate: form.dailyRate,
+          features, paymentMethods, storefrontTag,
           ...flags,
-          images: photos.filter(p => p.status === 'done' && p.objectPath).map(p => `/api/storage/objects${p.objectPath!.replace(/^\/objects/, '')}`),
+          images: photos.filter(p => p.status === 'done').map(p => p.url ?? `/api/storage/objects${p.objectPath!.replace(/^\/objects/, '')}`),
         }),
       });
-      toast({ title: 'Annonce créée ✓', description: 'Elle sera visible après validation.' });
+      toast(isEdit
+        ? { title: 'Annonce mise à jour ✓' }
+        : { title: 'Annonce créée ✓', description: 'Elle sera visible après validation.' });
       onCreated();
       onClose();
     } catch (err: any) {
@@ -11308,8 +11311,8 @@ function DealerDepositPanel({ dealerId, onClose, onCreated }: { dealerId: number
       <div className="flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
           <div>
-            <h3 className="font-semibold text-base">Déposer une annonce</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">Publiée au nom de la concession, sans quitter l'espace pro.</p>
+            <h3 className="font-semibold text-base">{isEdit ? `Modifier : ${listing.title}` : 'Déposer une annonce'}</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">{isEdit ? 'Annonce de la concession — modifiée sans quitter l\'espace pro.' : 'Publiée au nom de la concession, sans quitter l\'espace pro.'}</p>
           </div>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors"><X className="w-5 h-5" /></button>
         </div>
@@ -11491,7 +11494,7 @@ function DealerDepositPanel({ dealerId, onClose, onCreated }: { dealerId: number
         <div className="flex items-center justify-end gap-2 p-5 border-t border-border flex-shrink-0">
           <Button variant="outline" onClick={onClose} disabled={submitting}>Annuler</Button>
           <Button onClick={handleSubmit} disabled={submitting} className="bg-accent text-accent-foreground hover:bg-accent/90">
-            {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Plus className="w-4 h-4 mr-1.5" />}Publier l'annonce
+            {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Plus className="w-4 h-4 mr-1.5" />}{isEdit ? 'Enregistrer les modifications' : "Publier l'annonce"}
           </Button>
         </div>
       </div>
@@ -11513,6 +11516,7 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
 
   // Internal deposit dialog state
   const [depositOpen, setDepositOpen] = useState(false);
+  const [editListing, setEditListing] = useState<any | null>(null);
 
   // CSV import dialog state
   const [csvDialogOpen, setCsvDialogOpen] = useState(false);
@@ -11687,8 +11691,14 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
       </div>
 
       {/* Internal deposit form — inline within the page */}
-      {depositOpen && (
+      {depositOpen && !editListing && (
         <DealerDepositPanel dealerId={dealerId} onClose={() => setDepositOpen(false)} onCreated={() => refetch()} />
+      )}
+
+      {/* Internal edit form — pro listings only, inline within the page */}
+      {editListing && (
+        <DealerDepositPanel key={editListing.id} dealerId={dealerId} listing={editListing}
+          onClose={() => setEditListing(null)} onCreated={() => refetch()} />
       )}
 
       {/* CSV Import Dialog */}
@@ -12037,7 +12047,7 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
                   >
                     <Eye className="w-3 h-3" /> Aperçu
                   </button>
-                  <button onClick={() => setLocation(`/sell/modifier/${l.id}`)}
+                  <button onClick={() => { setDepositOpen(false); setEditListing(l); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                     className="text-xs px-2.5 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors">
                     Modifier
                   </button>
@@ -12068,7 +12078,7 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
                   {l.status === 'rejected' && (
                     <button
                       disabled={actionId === l.id}
-                      onClick={() => setLocation(`/sell/modifier/${l.id}`)}
+                      onClick={() => { setDepositOpen(false); setEditListing(l); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                       className="text-xs px-2.5 py-1.5 rounded-lg border border-amber-300 text-amber-700 hover:bg-amber-50 transition-colors disabled:opacity-50"
                       title="Corriger et relancer pour validation"
                     >
@@ -12099,10 +12109,10 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
                       if (!confirm('Dupliquer cette annonce ? Elle sera créée en brouillon (en attente de validation).')) return;
                       setActionId(l.id);
                       try {
-                        const dup: any = await customFetch(`/api/listings/${l.id}/duplicate`, { method: 'POST' });
+                        const dup: any = await customFetch(`/api/dealers/${dealerId}/listings/${l.id}/duplicate`, { method: 'POST' });
                         toast({ title: 'Annonce dupliquée ✓', description: 'Elle est en attente de validation.' });
                         refetch();
-                        setLocation(`/sell/modifier/${dup.id}`);
+                        setDepositOpen(false); setEditListing(dup); window.scrollTo({ top: 0, behavior: 'smooth' });
                       } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
                       setActionId(null);
                     }}

@@ -21,3 +21,8 @@ Helpers live in the dealers route file: `getDealerAccess(userId, dealer)` → `{
 **Approval gate:** `getDealerAccess` returns null unless `dealers.status === 'approved'` (fetches status if the caller's select omitted it). Self-service `POST /dealers` creates a *pending* dealer; pending/rejected dealers get no pro APIs, no dashboard (frontend shows an "en attente d'approbation" screen), and no "Espace pro" nav entry. Admin approval panel (`PATCH /admin/dealers/:id/status`) or admin pro-access grant (creates approved) unlocks it.
 
 Related: admin Pro grant/revoke endpoints (`/admin/users/:id/pro-access`) create/attach dealerships. Verified 2026-08 with a 24-check curl matrix (owner/manager/restricted-seller/outsider personas; dev OTP bypass `000000`).
+
+## Dealer listing write routes (internal pro CRUD)
+- POST/PATCH/duplicate under /dealers/:dealerId/listings* must gate with `hasDealerSection(user.id, dealer, ['annonces'])` + admin override + approved-dealer check — plain staff-membership checks are an authz hole (restricted staff could write inventory).
+- PATCH is scoped `and(id, dealerId)` so personal listings (dealer_id NULL) are never editable via dealer routes.
+- Generic /listings/:id/duplicate authorizes only listing.userId — dealer dashboards must use the dealer-scoped duplicate instead.

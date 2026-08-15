@@ -1246,15 +1246,10 @@ router.post('/dealers/:dealerId/listings', requireAuth, async (req, res): Promis
   if (!dealer) { res.status(404).json({ error: 'Dealer not found' }); return; }
   if (dealer.status !== 'approved') { res.status(403).json({ error: 'Dealer not approved' }); return; }
 
-  // Owner, staff member, or admin — same policy as CSV import
-  let authorized = dealer.userId === user.id || user.role === 'admin';
-  if (!authorized) {
-    const [staff] = await db.select().from(dealerStaffTable)
-      .where(and(eq(dealerStaffTable.dealerId, dealerId), eq(dealerStaffTable.userId, user.id)))
-      .limit(1);
-    authorized = !!staff;
+  // Admin, or dealer member with the 'annonces' section permission
+  if (user.role !== 'admin' && !(await hasDealerSection(user.id, dealer, ['annonces']))) {
+    res.status(403).json({ error: 'Forbidden' }); return;
   }
-  if (!authorized) { res.status(403).json({ error: 'Forbidden' }); return; }
 
   const b = (req.body ?? {}) as Record<string, unknown>;
   const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
@@ -1327,6 +1322,143 @@ router.post('/dealers/:dealerId/listings', requireAuth, async (req, res): Promis
   }).returning();
 
   res.status(201).json(listing);
+});
+
+// PATCH /dealers/:dealerId/listings/:listingId — internal edit from the pro dashboard.
+// Strictly scoped to dealership listings: the target row must carry this dealerId.
+// Personal listings (dealer_id NULL) are never editable through this route.
+router.patch('/dealers/:dealerId/listings/:listingId', requireAuth, async (req, res): Promise<void> => {
+  const rawD = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const rawL = Array.isArray(req.params.listingId) ? req.params.listingId[0] : req.params.listingId;
+  const dealerId = parseInt(rawD, 10);
+  const listingId = parseInt(rawL, 10);
+  if (isNaN(dealerId) || isNaN(listingId)) { res.status(400).json({ error: 'Invalid id' }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: 'Dealer not found' }); return; }
+
+  if (user.role !== 'admin' && !(await hasDealerSection(user.id, dealer, ['annonces']))) {
+    res.status(403).json({ error: 'Forbidden' }); return;
+  }
+
+  // The listing must belong to THIS dealership — personal listings are out of scope.
+  const [existing] = await db.select().from(listingsTable)
+    .where(and(eq(listingsTable.id, listingId), eq(listingsTable.dealerId, dealerId)))
+    .limit(1);
+  if (!existing) { res.status(404).json({ error: 'Listing not found for this dealer' }); return; }
+
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+  const num = (v: unknown): number => (typeof v === 'number' ? v : parseInt(String(v ?? ''), 10));
+  const strArray = (v: unknown, max: number): string[] =>
+    Array.isArray(v) ? (v as unknown[]).filter((i): i is string => typeof i === 'string').slice(0, max) : [];
+
+  const VALID_FUEL = ['essence', 'diesel', 'hybride', 'electrique', 'gpl', 'autre'];
+  const VALID_VEHICLE = ['car', 'van', 'motorbike', 'ev'];
+  const VALID_LISTING_TYPE = ['sale', 'rental', 'both'];
+
+  const updates: Record<string, unknown> = {};
+  const has = (k: string) => Object.prototype.hasOwnProperty.call(b, k);
+
+  if (has('title')) { const v = str(b.title); if (!v) { res.status(400).json({ error: 'title cannot be empty' }); return; } updates.title = v; }
+  if (has('make'))  { const v = str(b.make);  if (!v) { res.status(400).json({ error: 'make cannot be empty' });  return; } updates.make = v; }
+  if (has('model')) updates.model = str(b.model) || str(b.make) || existing.make;
+  if (has('year'))  { const v = num(b.year);  if (isNaN(v) || v < 1900 || v > new Date().getFullYear() + 2) { res.status(400).json({ error: 'invalid year' }); return; } updates.year = v; }
+  if (has('price')) { const v = num(b.price); if (isNaN(v) || v < 0) { res.status(400).json({ error: 'invalid price' }); return; } updates.price = v; }
+  if (has('mileage')) { const v = num(b.mileage); updates.mileage = !isNaN(v) ? v : null; }
+  if (has('fuelType')) { const v = str(b.fuelType).toLowerCase(); updates.fuelType = VALID_FUEL.includes(v) ? v : null; }
+  if (has('transmission')) updates.transmission = str(b.transmission) || null;
+  if (has('location')) updates.location = str(b.location) || dealer.city || existing.location;
+  if (has('description')) updates.description = str(b.description) || null;
+  if (has('vehicleType')) { const v = str(b.vehicleType).toLowerCase(); if (VALID_VEHICLE.includes(v)) updates.vehicleType = v; }
+  if (has('condition')) updates.condition = str(b.condition) === 'new' ? 'new' : 'used';
+  if (has('images')) updates.images = strArray(b.images, 20);
+  if (has('features')) updates.features = strArray(b.features, 50);
+  if (has('paymentMethods')) updates.paymentMethods = strArray(b.paymentMethods, 10);
+  if (has('sellerTags')) updates.sellerTags = strArray(b.sellerTags, 5);
+  if (has('engineSize')) updates.engineSize = str(b.engineSize) || null;
+  if (has('engineVariant')) updates.engineVariant = str(b.engineVariant) || null;
+  if (has('color')) updates.color = str(b.color) || null;
+  if (has('doors')) { const v = num(b.doors); updates.doors = !isNaN(v) && v >= 2 && v <= 5 ? v : null; }
+  if (has('bodyType')) updates.bodyType = str(b.bodyType) || null;
+  if (has('originalPrice')) { const v = num(b.originalPrice); updates.originalPrice = !isNaN(v) && v > 0 ? v : null; }
+  if (has('videoUrl')) updates.videoUrl = str(b.videoUrl).startsWith('http') ? str(b.videoUrl) : null;
+  if (has('vin')) updates.vin = str(b.vin) ? str(b.vin).toUpperCase().slice(0, 17) : null;
+  if (has('storefrontTag')) updates.storefrontTag = str(b.storefrontTag) || null;
+  if (has('hasWarranty')) updates.hasWarranty = b.hasWarranty === true;
+  if (has('firstOwner')) updates.firstOwner = b.firstOwner === true;
+  if (has('isNegotiable')) updates.isNegotiable = b.isNegotiable === true;
+  if (has('isUrgent')) updates.isUrgent = b.isUrgent === true;
+  if (has('listingType')) {
+    const v = str(b.listingType).toLowerCase();
+    if (VALID_LISTING_TYPE.includes(v)) updates.listingType = v;
+  }
+  if (has('dailyRate')) {
+    const v = num(b.dailyRate);
+    const lt = (updates.listingType as string) ?? existing.listingType;
+    updates.dailyRate = (lt === 'rental' || lt === 'both') && !isNaN(v) && v > 0 ? v : null;
+  }
+
+  if (Object.keys(updates).length === 0) { res.status(400).json({ error: 'No valid fields to update' }); return; }
+
+  // Rejected listings go back into the validation queue after an edit
+  if (existing.status === 'rejected') { updates.status = 'pending'; updates.rejectionReason = null; }
+
+  const [updated] = await db.update(listingsTable)
+    .set(updates as any)
+    .where(and(eq(listingsTable.id, listingId), eq(listingsTable.dealerId, dealerId)))
+    .returning();
+
+  res.json(updated);
+});
+
+// POST /dealers/:dealerId/listings/:listingId/duplicate — dealer-scoped duplicate.
+// Unlike the generic /listings/:id/duplicate (which only authorizes the creating
+// user), this authorizes by dealership membership so any staff with the
+// 'annonces' permission can duplicate a colleague's dealership listing.
+router.post('/dealers/:dealerId/listings/:listingId/duplicate', requireAuth, async (req, res): Promise<void> => {
+  const rawD = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const rawL = Array.isArray(req.params.listingId) ? req.params.listingId[0] : req.params.listingId;
+  const dealerId = parseInt(rawD, 10);
+  const listingId = parseInt(rawL, 10);
+  if (isNaN(dealerId) || isNaN(listingId)) { res.status(400).json({ error: 'Invalid id' }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: 'Dealer not found' }); return; }
+  if (dealer.status !== 'approved') { res.status(403).json({ error: 'Dealer not approved' }); return; }
+  if (user.role !== 'admin' && !(await hasDealerSection(user.id, dealer, ['annonces']))) {
+    res.status(403).json({ error: 'Forbidden' }); return;
+  }
+
+  const [src] = await db.select().from(listingsTable)
+    .where(and(eq(listingsTable.id, listingId), eq(listingsTable.dealerId, dealerId)))
+    .limit(1);
+  if (!src) { res.status(404).json({ error: 'Listing not found for this dealer' }); return; }
+
+  const [dup] = await db.insert(listingsTable).values({
+    userId: user.id,
+    dealerId,
+    title: `${src.title} (copie)`,
+    make: src.make, model: src.model, year: src.year, price: src.price,
+    mileage: src.mileage, location: src.location,
+    vehicleType: src.vehicleType, condition: src.condition, fuelType: src.fuelType,
+    engineSize: src.engineSize, engineVariant: src.engineVariant, color: src.color,
+    transmission: src.transmission, doors: src.doors, bodyType: src.bodyType,
+    description: src.description, images: src.images, features: src.features,
+    paymentMethods: src.paymentMethods, sellerTags: src.sellerTags,
+    videoUrl: src.videoUrl, vin: null, storefrontTag: src.storefrontTag,
+    hasWarranty: src.hasWarranty, firstOwner: src.firstOwner,
+    isNegotiable: src.isNegotiable, isUrgent: src.isUrgent,
+    listingType: src.listingType, dailyRate: src.dailyRate,
+    durationDays: src.durationDays,
+    status: 'pending',
+  }).returning();
+
+  res.status(201).json(dup);
 });
 
 // POST /dealers/:dealerId/listings/import-csv
