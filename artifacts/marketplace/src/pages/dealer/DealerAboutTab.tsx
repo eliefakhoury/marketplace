@@ -331,8 +331,17 @@ export function DealerAboutTab({
               ) : null;
               return (
                 <div>
-                  <h2 className={`text-xl mb-4 tracking-wide flex items-center ${(disp as any).descriptionTitleAlign === 'center' ? 'justify-center text-center' : (disp as any).descriptionTitleAlign === 'right' ? 'justify-end text-right' : (disp as any).descriptionTitleAlign === 'left' ? 'justify-start text-left' : h2JustifyCls} gap-2 ${disp.descriptionTitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionTitleCaps !== false ? 'uppercase' : ''}`}
-                    style={{ fontFamily: (disp.descriptionTitleFont as string) || undefined, fontStyle: (disp as any).descriptionTitleItalic ? 'italic' : undefined, color: (disp as any).descriptionTitleColor || undefined }}>
+                  <h2 className={`text-xl mb-4 tracking-wide flex items-center ${(disp as any).descriptionTitleAlign === 'center' ? 'justify-center text-center' : (disp as any).descriptionTitleAlign === 'right' ? 'justify-end text-right' : (disp as any).descriptionTitleAlign === 'left' ? 'justify-start text-left' : h2JustifyCls} gap-2 ${(disp.descriptionTitleBold != null ? disp.descriptionTitleBold : (disp as any).h2Bold !== false) ? 'font-bold' : 'font-normal'} ${((disp as any).descriptionTitleCaps != null ? (disp as any).descriptionTitleCaps : (disp as any).h2Caps !== false) ? 'uppercase' : ''}`}
+                    style={(() => {
+                      const _szM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
+                      const _sz = ((disp as any).descriptionTitleSize || (disp as any).h2Size || (disp as any).globalTitleSize || '') as string;
+                      return {
+                        fontFamily: (disp.descriptionTitleFont as string) || ((disp as any).globalFontFamily as string) || undefined,
+                        fontStyle: ((disp as any).descriptionTitleItalic ?? (disp as any).h2Italic) ? 'italic' : undefined,
+                        color: ((disp as any).descriptionTitleColor || (disp as any).h2Color || (disp as any).globalTitleColor) || undefined,
+                        fontSize: _sz ? (_szM[_sz] ?? undefined) : undefined,
+                      } as React.CSSProperties;
+                    })()}>
                     {disp.descriptionTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(disp.descriptionTitleIcon as string, icoH2IcnCls)}</span> : null}{disp.descriptionTitle ?? 'À propos'}
                   </h2>
                   {disp.descriptionSubtitle && (
