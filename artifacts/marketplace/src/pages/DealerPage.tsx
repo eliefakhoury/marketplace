@@ -3225,7 +3225,7 @@ export default function DealerPage() {
         );
       })()}
 
-      <div key={tab} className="w-full max-w-[1320px] mx-auto px-4 sm:px-6 pt-8 pb-12 animate-tab-in">
+      <div key={tab} className={`w-full max-w-[1320px] mx-auto px-4 sm:px-6 animate-tab-in ${tab === 'contact' ? 'hidden' : 'pt-8 pb-12'}`}>
 
         {/* Annonces */}
         {tab === 'annonces' && (

@@ -7903,6 +7903,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
               {p.tab === 'contact' && editingSystem === 'contact' && (
                 <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-4">
                   {/* H2 — page title */}
+                  <p className="text-sm font-semibold">Titre de la page</p>
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
                       <div className="relative shrink-0">
@@ -7965,7 +7966,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                   </div>
                   <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={contactTitleIconUploadRef} className="hidden" onChange={handleContactTitleIconUpload} />
                   {/* ── Section : Prendre un rendez-vous ── */}
-                  <p className="text-sm font-medium pt-2">Prendre un rendez-vous</p>
+                  <p className="text-sm font-semibold border-t border-border/60 pt-4">Prendre un rendez-vous</p>
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
                       <div className="relative shrink-0">
@@ -8087,7 +8088,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                   <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={contactBookingIconUploadRef} className="hidden" onChange={handleContactBookingIconUpload} />
                   <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={contactBookingSubIconUploadRef} className="hidden" onChange={handleContactBookingSubIconUpload} />
                   {/* ── Section : Nos autres points de vente ── */}
-                  <p className="text-sm font-medium pt-2">Nos autres points de vente</p>
+                  <p className="text-sm font-semibold border-t border-border/60 pt-4">Nos autres points de vente</p>
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
                       <div className="relative shrink-0">
@@ -8215,7 +8216,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                       Enregistrer
                     </button>
                   </div>
-                  <p className="text-sm font-medium">Coordonnées de contact</p>
+                  <p className="text-sm font-semibold border-t border-border/60 pt-4">Coordonnées de contact</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="text-xs text-muted-foreground mb-1 block">Ville</label>
