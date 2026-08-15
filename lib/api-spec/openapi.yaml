@@ -1341,6 +1341,48 @@ paths:
               schema:
                 $ref: "#/components/schemas/User"
 
+  /admin/users/{userId}/pro-access:
+    post:
+      operationId: adminGrantProAccess
+      tags: [admin]
+      summary: Admin — grant Pro access to a user (create a dealership or attach to an existing one)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminGrantProAccessBody"
+      responses:
+        "200":
+          description: Pro access granted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProAccessResult"
+    delete:
+      operationId: adminRevokeProAccess
+      tags: [admin]
+      summary: Admin — revoke a user's Pro access (detach from their dealership)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Pro access revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProAccessResult"
+
   /admin/reports:
     get:
       operationId: adminGetReports
@@ -1907,6 +1949,32 @@ components:
         isBanned:
           type: boolean
         name:
+          type: string
+
+    AdminGrantProAccessBody:
+      type: object
+      required: [mode]
+      properties:
+        mode:
+          type: string
+          enum: [create, attach]
+        dealerName:
+          type: string
+        dealerId:
+          type: number
+        role:
+          type: string
+          enum: [seller, manager]
+
+    ProAccessResult:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+        dealerId:
+          type: number
+        message:
           type: string
 
     UserPage:

@@ -106,6 +106,35 @@ export interface AdminUserUpdate {
   name?: string;
 }
 
+export type AdminGrantProAccessBodyMode = typeof AdminGrantProAccessBodyMode[keyof typeof AdminGrantProAccessBodyMode];
+
+
+export const AdminGrantProAccessBodyMode = {
+  create: 'create',
+  attach: 'attach',
+} as const;
+
+export type AdminGrantProAccessBodyRole = typeof AdminGrantProAccessBodyRole[keyof typeof AdminGrantProAccessBodyRole];
+
+
+export const AdminGrantProAccessBodyRole = {
+  seller: 'seller',
+  manager: 'manager',
+} as const;
+
+export interface AdminGrantProAccessBody {
+  mode: AdminGrantProAccessBodyMode;
+  dealerName?: string;
+  dealerId?: number;
+  role?: AdminGrantProAccessBodyRole;
+}
+
+export interface ProAccessResult {
+  success: boolean;
+  dealerId?: number;
+  message?: string;
+}
+
 export interface UserPage {
   items: User[];
   total: number;

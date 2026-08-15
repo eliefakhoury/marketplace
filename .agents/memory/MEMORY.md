@@ -37,3 +37,4 @@
 - [SEO bot OG rendering](seo-bot-og-rendering.md) — vite plugin serves OG HTML to social bots; fixed origins only (never forwarded headers); no-store + Vary: User-Agent; Googlebot excluded
 - [Storefront two-color scheme](storefront-color-scheme.md) — Couleur A/B are dealer top-level fields via UpdateDealerBody (zod strips unknown keys — update openapi.yaml + codegen); pageBackground 'auto' = B else tint of A
 - [Display-options save pipeline](display-options-save-pipeline.md) — every displayOptions write: cache-first base + pre-publish to both caches + per-dealer serialized PATCH queue; stale render-prop bases silently erase concurrent saves
+- [Dealer route authz model](dealer-authz-model.md) — hasDealerSection enforces staff permission lists server-side; visibleNav is cosmetic; listings status leak fixed; last-owner guard

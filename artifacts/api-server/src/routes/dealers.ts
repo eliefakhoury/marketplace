@@ -72,7 +72,51 @@ function slugify(str: string): string {
     .replace(/^-+|-+$/g, "");          // trim leading/trailing dashes
 }
 
-async function generateUniqueSlug(name: string, city?: string | null, excludeId?: number): Promise<string> {
+/**
+ * Resolve a user's role on a dealership: 'owner' (primary owner or staff owner row),
+ * 'manager', 'seller', or null when the user has no link to this dealer.
+ * Admins are handled by callers separately (user.role === 'admin').
+ */
+async function getDealerAccess(userId: number, dealer: { id: number; userId: number }): Promise<{ role: 'owner' | 'manager' | 'seller'; permissions: string[] | null } | null> {
+  if (dealer.userId === userId) return { role: 'owner', permissions: null };
+  const [row] = await db.select({ role: dealerStaffTable.role, permissions: dealerStaffTable.permissions })
+    .from(dealerStaffTable)
+    .where(and(eq(dealerStaffTable.dealerId, dealer.id), eq(dealerStaffTable.userId, userId)))
+    .limit(1);
+  if (!row) return null;
+  let permissions: string[] | null = null;
+  try { permissions = row.permissions ? JSON.parse(row.permissions) : null; } catch { permissions = null; }
+  return { role: row.role as 'owner' | 'manager' | 'seller', permissions };
+}
+
+async function getDealerRole(userId: number, dealer: { id: number; userId: number }): Promise<'owner' | 'manager' | 'seller' | null> {
+  return (await getDealerAccess(userId, dealer))?.role ?? null;
+}
+
+/**
+ * True when the user may act on the given dashboard section(s) of this dealer.
+ * Owners and managers have full access; sellers are limited to their stored
+ * permissions list (null = all sections, mirroring the dashboard nav gating).
+ */
+async function hasDealerSection(userId: number, dealer: { id: number; userId: number }, sections: string[]): Promise<boolean> {
+  const access = await getDealerAccess(userId, dealer);
+  if (!access) return false;
+  if (access.role === 'owner' || access.role === 'manager') return true;
+  if (access.permissions === null) return true;
+  return sections.some(sec => access.permissions!.includes(sec));
+}
+
+/** Resolve the dealership a user works for: owned first, else first staff membership. */
+async function resolveMyDealer(userId: number) {
+  const [owned] = await db.select().from(dealersTable).where(eq(dealersTable.userId, userId)).limit(1);
+  if (owned) return owned;
+  const [staffRow] = await db.select({ dealerId: dealerStaffTable.dealerId }).from(dealerStaffTable).where(eq(dealerStaffTable.userId, userId)).limit(1);
+  if (!staffRow) return null;
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, staffRow.dealerId)).limit(1);
+  return dealer ?? null;
+}
+
+export async function generateUniqueSlug(name: string, city?: string | null, excludeId?: number): Promise<string> {
   const base = slugify([name, city].filter(Boolean).join("-")) || `dealer-${Date.now()}`;
   let candidate = base;
   let n = 2;
@@ -201,7 +245,7 @@ router.post("/dealers/:dealerId/posts", requireAuth, async (req, res): Promise<v
   try {
     const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
     if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
-    if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+    if (user.role !== "admin" && !(await hasDealerSection(user.id, dealer, ["content"]))) { res.status(403).json({ error: "Forbidden" }); return; }
 
     const { kind, title, coverImage, intro, body, sections, seoTitle, seoDescription } = req.body;
     if (!kind || (kind !== "blog" && kind !== "guide")) { res.status(400).json({ error: "kind must be 'blog' or 'guide'" }); return; }
@@ -253,7 +297,7 @@ router.patch("/dealers/:dealerId/posts/reorder", requireAuth, async (req, res): 
   try {
     const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
     if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
-    if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+    if (user.role !== "admin" && !(await hasDealerSection(user.id, dealer, ["content"]))) { res.status(403).json({ error: "Forbidden" }); return; }
 
     const { kind, order } = req.body;
     if (!Array.isArray(order)) { res.status(400).json({ error: "order must be an array of post IDs" }); return; }
@@ -288,7 +332,7 @@ router.patch("/dealers/:dealerId/posts/:postId", requireAuth, async (req, res): 
   try {
     const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
     if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
-    if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+    if (user.role !== "admin" && !(await hasDealerSection(user.id, dealer, ["content"]))) { res.status(403).json({ error: "Forbidden" }); return; }
 
     const [existing] = await db.select().from(dealerPostsTable)
       .where(and(eq(dealerPostsTable.id, postId), eq(dealerPostsTable.dealerId, dealerId))).limit(1);
@@ -326,7 +370,7 @@ router.delete("/dealers/:dealerId/posts/:postId", requireAuth, async (req, res):
   try {
     const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
     if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
-    if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+    if (user.role !== "admin" && !(await hasDealerSection(user.id, dealer, ["content"]))) { res.status(403).json({ error: "Forbidden" }); return; }
 
     const [existing] = await db.select().from(dealerPostsTable)
       .where(and(eq(dealerPostsTable.id, postId), eq(dealerPostsTable.dealerId, dealerId))).limit(1);
@@ -535,7 +579,7 @@ router.patch("/dealers/:dealerId", requireAuth, async (req, res): Promise<void> 
   const user = (req as AuthenticatedRequest).user;
   const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
   if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
-  if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+  if (user.role !== "admin" && !(await hasDealerSection(user.id, dealer, ["profil","vitrine","logo","pages","content","domaine","seo"]))) { res.status(403).json({ error: "Forbidden" }); return; }
 
   // Strip undefined values so Drizzle never receives an empty set
   const cleanData = Object.fromEntries(Object.entries(updateData).filter(([, v]) => v !== undefined));
@@ -636,7 +680,8 @@ router.post("/dealers/:dealerId/reviews/:reviewId/reply", requireAuth, async (re
   const user = (req as AuthenticatedRequest).user;
   const [dealer] = await db.select({ id: dealersTable.id, userId: dealersTable.userId }).from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
   if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
-  if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+  const _role = user.role === "admin" ? "owner" : await getDealerRole(user.id, dealer);
+  if (_role !== "owner" && _role !== "manager") { res.status(403).json({ error: "Forbidden" }); return; }
 
   const reply = typeof req.body.reply === "string" ? req.body.reply.trim() : null;
 
@@ -731,13 +776,18 @@ router.get("/dealers/:dealerId/listings", async (req, res): Promise<void> => {
   const VALID_STATUSES = ["live", "pending", "rejected", "sold", "expired", "all"] as const;
   const statusFilter = VALID_STATUSES.includes(rawStatus as any) ? rawStatus : "live";
 
-  // Determine if request is from an authenticated owner/admin (allows viewing non-live)
-  const isOwner = (() => {
-    try {
-      const u = (req as any).session?.user ?? (req as any).user;
-      return u ? true : false; // simplified: authenticated requests can filter any status
-    } catch { return false; }
-  })();
+  // Determine if request is from the dealer's owner/staff or an admin (allows viewing non-live)
+  let isOwner = false;
+  try {
+    const u = (req as any).session?.user ?? (req as any).user;
+    if (u) {
+      if (u.role === 'admin') isOwner = true;
+      else {
+        const [dRow] = await db.select({ id: dealersTable.id, userId: dealersTable.userId }).from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+        if (dRow) isOwner = await hasDealerSection(u.id, dRow, ["annonces", "stats"]);
+      }
+    }
+  } catch { /* treat as public */ }
   // Public pages only see live; authenticated owner/dashboard can filter by status
   const effectiveStatus = isOwner ? statusFilter : "live";
   const statusCond = effectiveStatus === "all"
@@ -839,7 +889,10 @@ router.get("/dealers/:dealerId/staff", async (req, res): Promise<void> => {
   let isOwner = false;
   try {
     const sessionUser = (req as any).session?.user ?? (req as any).user;
-    if (sessionUser) isOwner = sessionUser.id === dealer.userId || sessionUser.role === 'admin';
+    if (sessionUser) {
+      isOwner = sessionUser.id === dealer.userId || sessionUser.role === 'admin'
+        || !!(await getDealerRole(sessionUser.id, dealer));
+    }
   } catch {}
 
   const staffRows = await db
@@ -917,7 +970,15 @@ router.patch("/dealers/:dealerId/staff/:staffId", requireAuth, async (req, res):
   const user = (req as AuthenticatedRequest).user;
   const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
   if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
-  if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+  const _role = user.role === "admin" ? "owner" : await getDealerRole(user.id, dealer);
+  if (_role !== "owner" && _role !== "manager") { res.status(403).json({ error: "Forbidden" }); return; }
+
+  if (_role === "manager") {
+    const [tRow] = await db.select({ role: dealerStaffTable.role }).from(dealerStaffTable).where(and(eq(dealerStaffTable.id, staffId), eq(dealerStaffTable.dealerId, dealerId))).limit(1);
+    if (!tRow || tRow.role !== "seller" || (role !== undefined && role !== "seller")) {
+      res.status(403).json({ error: "Managers can only manage sellers" }); return;
+    }
+  }
 
   const patch: Record<string, any> = {};
   if (role !== undefined) patch.role = role;
@@ -940,7 +1001,19 @@ router.delete("/dealers/:dealerId/staff/:staffId", requireAuth, async (req, res)
   const user = (req as AuthenticatedRequest).user;
   const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
   if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
-  if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+  const _role = user.role === "admin" ? "owner" : await getDealerRole(user.id, dealer);
+  if (_role !== "owner" && _role !== "manager") { res.status(403).json({ error: "Forbidden" }); return; }
+
+  const [targetRow] = await db.select().from(dealerStaffTable).where(and(eq(dealerStaffTable.id, staffId), eq(dealerStaffTable.dealerId, dealerId))).limit(1);
+  if (!targetRow) { res.status(404).json({ error: "Staff member not found" }); return; }
+  // Managers can only remove sellers
+  if (_role === "manager" && targetRow.role !== "seller") { res.status(403).json({ error: "Managers can only remove sellers" }); return; }
+  // Last-owner guard: never orphan the dealership
+  if (targetRow.role === "owner") {
+    const owners = await db.select({ id: dealerStaffTable.id }).from(dealerStaffTable)
+      .where(and(eq(dealerStaffTable.dealerId, dealerId), eq(dealerStaffTable.role, "owner" as any)));
+    if (owners.length <= 1) { res.status(400).json({ error: "Impossible de retirer le dernier propriétaire de la concession" }); return; }
+  }
 
   await db.delete(dealerStaffTable).where(and(eq(dealerStaffTable.id, staffId), eq(dealerStaffTable.dealerId, dealerId)));
   res.json({ success: true });
@@ -951,8 +1024,9 @@ router.delete("/dealers/:dealerId/staff/:staffId", requireAuth, async (req, res)
 // GET /dealers/my/pages — authenticated dealer (MUST be before /:dealerId/pages)
 router.get("/dealers/my/pages", requireAuth, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
-  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.userId, user.id)).limit(1);
+  const dealer = await resolveMyDealer(user.id);
   if (!dealer) { res.status(404).json({ error: "No dealership found" }); return; }
+  if (user.role !== "admin" && !(await hasDealerSection(user.id, dealer, ["pages"]))) { res.status(403).json({ error: "Forbidden" }); return; }
   const pages = await db.select().from(dealerCustomPagesTable)
     .where(eq(dealerCustomPagesTable.dealerId, dealer.id))
     .orderBy(dealerCustomPagesTable.sortOrder, dealerCustomPagesTable.createdAt);
@@ -962,8 +1036,9 @@ router.get("/dealers/my/pages", requireAuth, async (req, res): Promise<void> => 
 // POST /dealers/my/pages — create page
 router.post("/dealers/my/pages", requireAuth, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
-  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.userId, user.id)).limit(1);
+  const dealer = await resolveMyDealer(user.id);
   if (!dealer) { res.status(404).json({ error: "No dealership found" }); return; }
+  if (user.role !== "admin" && !(await hasDealerSection(user.id, dealer, ["pages"]))) { res.status(403).json({ error: "Forbidden" }); return; }
   const { title, content, slug } = req.body;
   if (!title || !slug) { res.status(400).json({ error: "title and slug required" }); return; }
   const [page] = await db.insert(dealerCustomPagesTable)
@@ -977,8 +1052,9 @@ router.patch("/dealers/my/pages/:pageId", requireAuth, async (req, res): Promise
   const user = (req as AuthenticatedRequest).user;
   const pageId = parseInt(String(req.params.pageId), 10);
   if (isNaN(pageId)) { res.status(400).json({ error: "Invalid pageId" }); return; }
-  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.userId, user.id)).limit(1);
+  const dealer = await resolveMyDealer(user.id);
   if (!dealer) { res.status(404).json({ error: "No dealership found" }); return; }
+  if (user.role !== "admin" && !(await hasDealerSection(user.id, dealer, ["pages"]))) { res.status(403).json({ error: "Forbidden" }); return; }
   const [existing] = await db.select().from(dealerCustomPagesTable)
     .where(and(eq(dealerCustomPagesTable.id, pageId), eq(dealerCustomPagesTable.dealerId, dealer.id))).limit(1);
   if (!existing) { res.status(404).json({ error: "Page not found" }); return; }
@@ -1012,8 +1088,9 @@ router.delete("/dealers/my/pages/:pageId", requireAuth, async (req, res): Promis
   const user = (req as AuthenticatedRequest).user;
   const pageId = parseInt(String(req.params.pageId), 10);
   if (isNaN(pageId)) { res.status(400).json({ error: "Invalid pageId" }); return; }
-  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.userId, user.id)).limit(1);
+  const dealer = await resolveMyDealer(user.id);
   if (!dealer) { res.status(404).json({ error: "No dealership found" }); return; }
+  if (user.role !== "admin" && !(await hasDealerSection(user.id, dealer, ["pages"]))) { res.status(403).json({ error: "Forbidden" }); return; }
   await db.delete(dealerCustomPagesTable)
     .where(and(eq(dealerCustomPagesTable.id, pageId), eq(dealerCustomPagesTable.dealerId, dealer.id)));
   res.json({ success: true });
@@ -1444,7 +1521,7 @@ router.get("/dealers/:dealerId/leads", requireAuth, async (req, res): Promise<vo
     .where(eq(dealersTable.id, dealerId))
     .limit(1);
   if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
-  if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+  if (user.role !== "admin" && !(await hasDealerSection(user.id, dealer, ["leads"]))) { res.status(403).json({ error: "Forbidden" }); return; }
 
   const leads = await db
     .select()
@@ -1468,7 +1545,7 @@ router.patch("/dealers/:dealerId/leads/:leadId", requireAuth, async (req, res): 
     .where(eq(dealersTable.id, dealerId))
     .limit(1);
   if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
-  if (dealer.userId !== user.id && user.role !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+  if (user.role !== "admin" && !(await hasDealerSection(user.id, dealer, ["leads"]))) { res.status(403).json({ error: "Forbidden" }); return; }
 
   const { status } = req.body;
   const validStatuses = ["new", "contacted", "converted", "lost"] as const;

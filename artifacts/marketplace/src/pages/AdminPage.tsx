@@ -20,6 +20,8 @@ import {
   useAdminGetDealers,
   useAdminUpdateDealerStatus,
   useAdminGetListings,
+  useAdminGrantProAccess,
+  useAdminRevokeProAccess,
   customFetch,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
@@ -1355,6 +1357,99 @@ function VerificationReviewPanel() {
 }
 
 // ── Users tab ─────────────────────────────────────────────────────────────────
+// ── Pro access grant/revoke control (Task: split private portal from pro space) ──
+function ProAccessControl({ user, onDone }: { user: any; onDone: () => void }) {
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<'create' | 'attach'>('create');
+  const [dealerName, setDealerName] = useState('');
+  const [dealerId, setDealerId] = useState('');
+  const [role, setRole] = useState<'seller' | 'manager'>('seller');
+  const { data: dealersData } = useAdminGetDealers({ status: 'approved', page: 1, limit: 100 } as any, { query: { enabled: open && mode === 'attach' } } as any);
+  const grant = useAdminGrantProAccess();
+  const revoke = useAdminRevokeProAccess();
+  const pro = (user as any).proAccess as { dealerId: number; dealerName: string; role: string } | null;
+
+  if (pro) {
+    return (
+      <Button size="sm" variant="outline" className="gap-1.5 text-orange-600 border-orange-200 hover:bg-orange-50"
+        disabled={revoke.isPending}
+        onClick={() => {
+          if (!window.confirm(`Révoquer l'accès professionnel de ${user.name ?? user.phone} (${pro.dealerName}) ?`)) return;
+          revoke.mutate({ userId: user.id }, {
+            onSuccess: () => { toast({ title: 'Accès pro révoqué' }); onDone(); },
+            onError: (e: any) => toast({ title: 'Impossible de révoquer', description: e?.message ?? String(e), variant: 'destructive' }),
+          });
+        }}>
+        <Building2 className="w-3.5 h-3.5" /> Révoquer l'accès pro
+      </Button>
+    );
+  }
+
+  return (
+    <>
+      <Button size="sm" variant="outline" className="gap-1.5 text-emerald-600 border-emerald-200 hover:bg-emerald-50" onClick={() => setOpen(true)}>
+        <Building2 className="w-3.5 h-3.5" /> Accorder l'accès pro
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Accès professionnel — {user.name ?? user.phone}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="flex gap-2">
+              <button onClick={() => setMode('create')} className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium border ${mode === 'create' ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-muted-foreground'}`}>Créer une concession</button>
+              <button onClick={() => setMode('attach')} className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium border ${mode === 'attach' ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-muted-foreground'}`}>Rattacher à une existante</button>
+            </div>
+            {mode === 'create' ? (
+              <div>
+                <label className="text-xs font-medium text-muted-foreground">Nom de la concession</label>
+                <input value={dealerName} onChange={e => setDealerName(e.target.value)} placeholder="Ex. Auto Prestige Abidjan"
+                  className="mt-1 w-full h-9 px-3 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+              </div>
+            ) : (
+              <>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground">Concession</label>
+                  <select value={dealerId} onChange={e => setDealerId(e.target.value)}
+                    className="mt-1 w-full h-9 px-2 rounded-lg border border-border bg-background text-sm">
+                    <option value="">Choisir une concession…</option>
+                    {(((dealersData as any)?.items ?? []) as any[]).map((d: any) => (
+                      <option key={d.id} value={d.id}>{d.name}{d.city ? ` — ${d.city}` : ''}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground">Rôle</label>
+                  <select value={role} onChange={e => setRole(e.target.value as any)}
+                    className="mt-1 w-full h-9 px-2 rounded-lg border border-border bg-background text-sm">
+                    <option value="seller">Vendeur</option>
+                    <option value="manager">Manager</option>
+                  </select>
+                </div>
+              </>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>Annuler</Button>
+            <Button
+              disabled={grant.isPending || (mode === 'create' ? !dealerName.trim() : !dealerId)}
+              onClick={() => grant.mutate(
+                { userId: user.id, data: mode === 'create' ? { mode: 'create', dealerName: dealerName.trim() } : { mode: 'attach', dealerId: Number(dealerId), role } },
+                {
+                  onSuccess: () => { toast({ title: 'Accès pro accordé ✓' }); setOpen(false); setDealerName(''); setDealerId(''); onDone(); },
+                  onError: (e: any) => toast({ title: 'Erreur', description: e?.message ?? String(e), variant: 'destructive' }),
+                },
+              )}>
+              {grant.isPending ? 'En cours…' : 'Accorder'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 function UsersPanel() {
   const { toast } = useToast();
   const [search, setSearch] = useState('');
@@ -1450,6 +1545,11 @@ function UsersPanel() {
                     {(u as any).sellerTier === 'basic' && (
                       <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200">Basic</span>
                     )}
+                    {(u as any).proAccess && (
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center gap-1">
+                        <Building2 className="w-3 h-3" />{(u as any).proAccess.dealerName}{(u as any).proAccess.role === 'owner' ? ' · Propriétaire' : (u as any).proAccess.role === 'manager' ? ' · Manager' : ' · Vendeur'}
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-muted-foreground font-mono">{u.phone}</p>
                   {mismatch && u.phoneRegisteredName && (
@@ -1511,6 +1611,7 @@ function UsersPanel() {
                       <ExternalLink className="w-3.5 h-3.5" /> Voir ses annonces
                     </Button>
                   )}
+                  {u.role !== 'admin' && <ProAccessControl user={u} onDone={() => refetch()} />}
                   {!u.isBanned ? (
                     <Button size="sm" variant="destructive" className="gap-1.5" onClick={() => handleBan(u.id, true)}>
                       <Ban className="w-3.5 h-3.5" /> Suspendre

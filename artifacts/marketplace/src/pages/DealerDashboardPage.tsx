@@ -9732,9 +9732,16 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis';
+type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis' | 'membres' | 'forfait';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean; leadsBadge?: boolean }[] = [
+  // Activité — operational sections
+  { id: 'annonces',    label: 'Annonces',         icon: Car },
+  { id: 'stats',       label: 'Statistiques',     icon: BarChart2 },
+  { id: 'rendez-vous', label: 'Rendez-vous',      icon: CalendarCheck, badge: true },
+  { id: 'leads',       label: 'Leads',            icon: MessageCircle, leadsBadge: true },
+  { id: 'avis',        label: 'Avis clients',     icon: Star },
+  // Vitrine — storefront configuration
   { id: 'profil',      label: 'Profil',           icon: User },
   { id: 'vitrine',     label: 'Vitrine hero',     icon: Image },
   { id: 'logo',        label: 'Logo et thème',    icon: Palette },
@@ -9742,11 +9749,19 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
   { id: 'content',     label: 'Contenu',          icon: Newspaper },
   { id: 'domaine',     label: 'Domaine',          icon: Globe },
   { id: 'seo',         label: 'SEO',              icon: Search },
+  // Équipe / Abonnement
+  { id: 'membres',     label: 'Membres',          icon: Users },
+  { id: 'forfait',     label: 'Forfait',          icon: CreditCard },
   { id: 'admin',       label: 'Administration',   icon: ShieldCheck, adminOnly: true },
 ];
 
-// Sections that belong under the "Paramètres" collapsible group
+// Sections that belong under the "Vitrine" collapsible group
 const SETTINGS_SECTIONS: Section[] = ['profil', 'vitrine', 'logo', 'pages', 'content', 'domaine', 'seo'];
+// Operational sections shown under the "Activité" category
+const ACTIVITY_SECTIONS: Section[] = ['annonces', 'stats', 'rendez-vous', 'leads', 'avis'];
+// Team / subscription categories
+const TEAM_SECTIONS: Section[] = ['membres'];
+const SUBSCRIPTION_SECTIONS: Section[] = ['forfait'];
 
 // ── Content Management section ────────────────────────────────────────────────
 // Time-based: keep content published within the last N days; older posts are deleted.
@@ -12472,13 +12487,13 @@ export default function DealerDashboardPage() {
   const initialPage    = urlParams.get('page') ?? undefined;
 
   const [section, setSection] = useState<Section>(() =>
-    (['vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','admin'] as Section[]).includes(initialSection as Section)
+    (['vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin'] as Section[]).includes(initialSection as Section)
       ? initialSection as Section
       : 'vitrine'
   );
   const [settingsOpen, setSettingsOpen] = useState<boolean>(() =>
     SETTINGS_SECTIONS.includes(
-      (['vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','admin'] as Section[]).includes(initialSection as Section)
+      (['vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin'] as Section[]).includes(initialSection as Section)
         ? initialSection as Section
         : 'vitrine'
     )
@@ -12575,17 +12590,23 @@ export default function DealerDashboardPage() {
   const d = dealer as any;
   // Staff access: owner sees everything; staff sees only their permitted sections
   const isOwner: boolean = (d?.isOwner !== false); // true if isOwner field absent (old API) or explicitly true
+  const staffRole: string | undefined = d?.staffRole;
+  const canManageMembers = isOwner || staffRole === 'manager';
   const staffPermissions: string[] | null = d?.staffPermissions ?? null; // null = all sections
   const visibleNav = NAV_ITEMS.filter(n => {
     if (n.adminOnly) return isAdmin;
+    if (n.id === 'membres') return canManageMembers; // team management: owner/manager only
+    if (n.id === 'forfait') return isOwner;          // subscription: owner only
     if (isOwner) return true; // owner always has full access
     if (staffPermissions === null) return true; // null = all sections granted
     return staffPermissions.includes(n.id);
   });
 
-  // Pre-computed nav groups for the sidebar
+  // Pre-computed nav groups for the sidebar (Activité / Vitrine / Équipe / Abonnement)
   const sidebarSettingsNav    = visibleNav.filter(n => SETTINGS_SECTIONS.includes(n.id));
-  const sidebarOperationalNav = visibleNav.filter(n => !SETTINGS_SECTIONS.includes(n.id) && !n.adminOnly);
+  const sidebarOperationalNav = visibleNav.filter(n => ACTIVITY_SECTIONS.includes(n.id));
+  const sidebarTeamNav        = visibleNav.filter(n => TEAM_SECTIONS.includes(n.id));
+  const sidebarSubNav         = visibleNav.filter(n => SUBSCRIPTION_SECTIONS.includes(n.id));
   const sidebarAdminNav       = visibleNav.filter(n => n.adminOnly);
   const isSettingsActive      = SETTINGS_SECTIONS.includes(section);
 
@@ -12632,9 +12653,40 @@ export default function DealerDashboardPage() {
         {/* ── Sidebar ── */}
         <aside className="hidden md:flex flex-col w-56 flex-shrink-0 bg-[#040e24] min-h-full">
           <nav className="flex flex-col gap-0.5 p-3 pt-6">
-            {/* ── Paramètres group ── */}
+            {/* ── Activité category ── */}
+            {sidebarOperationalNav.length > 0 && (
+              <>
+                <p className="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-white/35">Activité</p>
+                {sidebarOperationalNav.map(({ id, label, icon: Icon, badge, leadsBadge }) => (
+                  <button
+                    key={id}
+                    onClick={() => setSection(id)}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
+                      section === id ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 flex-shrink-0" />
+                    <span className="flex-1">{label}</span>
+                    {badge && pendingBookingsCount > 0 && (
+                      <span className="ml-auto bg-amber-500 text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center flex-shrink-0 font-bold">
+                        {pendingBookingsCount > 9 ? '9+' : pendingBookingsCount}
+                      </span>
+                    )}
+                    {leadsBadge && unreadLeadsCount > 0 && (
+                      <span className="ml-auto bg-red-500 text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center flex-shrink-0 font-bold">
+                        {unreadLeadsCount > 9 ? '9+' : unreadLeadsCount}
+                      </span>
+                    )}
+                  </button>
+                ))}
+                <div className="h-px bg-white/10 my-2 mx-1" />
+              </>
+            )}
+
+            {/* ── Vitrine category (collapsible) ── */}
             {sidebarSettingsNav.length > 0 && (
               <>
+                <p className="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-white/35">Vitrine</p>
                 <button
                   onClick={() => setSettingsOpen(o => !o)}
                   className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
@@ -12662,34 +12714,45 @@ export default function DealerDashboardPage() {
               </>
             )}
 
-            {/* ── Separator ── */}
-            {sidebarSettingsNav.length > 0 && sidebarOperationalNav.length > 0 && (
-              <div className="h-px bg-white/10 my-2 mx-1" />
+            {/* ── Équipe category ── */}
+            {sidebarTeamNav.length > 0 && (
+              <>
+                <div className="h-px bg-white/10 my-2 mx-1" />
+                <p className="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-white/35">Équipe</p>
+                {sidebarTeamNav.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    onClick={() => setSection(id)}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
+                      section === id ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 flex-shrink-0" />
+                    <span className="flex-1">{label}</span>
+                  </button>
+                ))}
+              </>
             )}
 
-            {/* ── Operational items ── */}
-            {sidebarOperationalNav.map(({ id, label, icon: Icon, badge, leadsBadge }) => (
-              <button
-                key={id}
-                onClick={() => setSection(id)}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
-                  section === id ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
-                }`}
-              >
-                <Icon className="w-4 h-4 flex-shrink-0" />
-                <span className="flex-1">{label}</span>
-                {badge && pendingBookingsCount > 0 && (
-                  <span className="ml-auto bg-amber-500 text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center flex-shrink-0 font-bold">
-                    {pendingBookingsCount > 9 ? '9+' : pendingBookingsCount}
-                  </span>
-                )}
-                {leadsBadge && unreadLeadsCount > 0 && (
-                  <span className="ml-auto bg-red-500 text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center flex-shrink-0 font-bold">
-                    {unreadLeadsCount > 9 ? '9+' : unreadLeadsCount}
-                  </span>
-                )}
-              </button>
-            ))}
+            {/* ── Abonnement category ── */}
+            {sidebarSubNav.length > 0 && (
+              <>
+                <div className="h-px bg-white/10 my-2 mx-1" />
+                <p className="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-white/35">Abonnement</p>
+                {sidebarSubNav.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    onClick={() => setSection(id)}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
+                      section === id ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 flex-shrink-0" />
+                    <span className="flex-1">{label}</span>
+                  </button>
+                ))}
+              </>
+            )}
 
             {/* ── Admin ── */}
             {sidebarAdminNav.length > 0 && (
@@ -14780,7 +14843,100 @@ export default function DealerDashboardPage() {
 
 
 
+          {/* ── ANNONCES ── */}
+          {section === 'annonces' && hasDealer && (
+            <DealerListingsManager
+              dealerId={dealerId!}
+              onSell={() => setLocation('/sell/formulaire')}
+              onMarketplace={() => setLocation('/dealer/marketplace')}
+              storefrontUrl={`/dealers/${(d as any)?.slug ?? dealerId}/storefront`}
+            />
+          )}
+
+          {/* ── STATISTIQUES ── */}
+          {section === 'stats' && hasDealer && (
+            <DealerStatsSection dealerId={dealerId!} stats={stats} allListingsForStats={allListingsForStats} />
+          )}
+
+          {/* ── RENDEZ-VOUS ── */}
+          {section === 'rendez-vous' && hasDealer && (
+            <DealerRendezVous dealerId={dealerId!} sellerId={(d as any)?.userId} />
+          )}
+
+          {/* ── LEADS ── */}
+          {section === 'leads' && hasDealer && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <MessageCircle className="w-4 h-4 text-muted-foreground" />Demandes de rappel &amp; Leads
+                </h2>
+                <p className="text-sm text-muted-foreground">Toutes les demandes de contact et rappels reçus via votre vitrine.</p>
+              </div>
+              <DealerCallbackLeads dealerId={dealerId!} />
+              <DealerLeads dealerId={dealerId!} />
+            </div>
+          )}
+
           {/* ── AVIS CLIENTS ── */}
+          {section === 'avis' && hasDealer && (
+            <DealerAvisSection dealerId={dealerId!} />
+          )}
+
+          {/* ── MEMBRES ── */}
+          {section === 'membres' && hasDealer && canManageMembers && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <Users className="w-4 h-4 text-muted-foreground" />Membres de la concession
+                </h2>
+                <p className="text-sm text-muted-foreground">Invitez des collaborateurs et définissez les sections auxquelles ils ont accès.</p>
+              </div>
+              <StaffManager dealerId={dealerId!} />
+            </div>
+          )}
+
+          {/* ── FORFAIT / ABONNEMENT ── */}
+          {section === 'forfait' && hasDealer && isOwner && (() => {
+            const plan: string = (d as any)?.plan ?? 'basic';
+            const DEALER_PLAN_CONFIG: Record<string, { label: string; color: string; bg: string; listings: string; boosts: string }> = {
+              basic:      { label: 'Standard',      color: 'text-slate-700',   bg: 'bg-slate-100',   listings: '10 annonces',  boosts: '2 boosts / mois' },
+              premium:    { label: 'Professionnel', color: 'text-blue-700',    bg: 'bg-blue-100',    listings: '50 annonces',  boosts: '10 boosts / mois' },
+              enterprise: { label: 'Entreprise',    color: 'text-emerald-700', bg: 'bg-emerald-100', listings: 'Illimité',     boosts: 'Boosts illimités' },
+            };
+            const cfg = DEALER_PLAN_CONFIG[plan] ?? DEALER_PLAN_CONFIG['basic'];
+            return (
+              <div className="space-y-6">
+                <div>
+                  <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                    <CreditCard className="w-4 h-4 text-muted-foreground" />Votre forfait concessionnaire
+                  </h2>
+                  <p className="text-sm text-muted-foreground">Le forfait détermine le nombre d'annonces actives et de mises en avant incluses.</p>
+                </div>
+                <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Star className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                    <span className="text-sm font-semibold text-foreground">Forfait actuel</span>
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${cfg.bg} ${cfg.color}`}>
+                      {cfg.label}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <div className="bg-background border border-border rounded-lg px-3 py-1.5 flex items-center gap-2">
+                      <p className="text-[10px] text-muted-foreground">Annonces actives</p>
+                      <p className="text-sm font-bold text-foreground">{cfg.listings}</p>
+                    </div>
+                    <div className="bg-background border border-border rounded-lg px-3 py-1.5 flex items-center gap-2">
+                      <p className="text-[10px] text-muted-foreground">Mises en avant</p>
+                      <p className="text-sm font-bold text-foreground">{cfg.boosts}</p>
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Pour changer de forfait, contactez l'équipe AutoMoto.</p>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* ── ADMINISTRATION ── */}
           {section === 'admin' && isAdmin && (
             <div className="space-y-6">
               <div>

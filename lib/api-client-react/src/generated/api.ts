@@ -28,6 +28,7 @@ import type {
   AdminGetReports200,
   AdminGetReportsParams,
   AdminGetUsersParams,
+  AdminGrantProAccessBody,
   AdminSaveSettingBody,
   AdminSetRenewalDiscount200,
   AdminStats,
@@ -77,6 +78,7 @@ import type {
   OtpVerify,
   Payment,
   PremiumFeatureInput,
+  ProAccessResult,
   PushSubscribeBody,
   RenewListingBody,
   RenewalDiscountBody,
@@ -4490,6 +4492,149 @@ export const useAdminUpdateUser = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAdminUpdateUserMutationOptions(options));
+    }
+
+export const getAdminGrantProAccessUrl = (userId: number,) => {
+
+
+
+
+  return `/api/admin/users/${userId}/pro-access`
+}
+
+/**
+ * @summary Admin — grant Pro access to a user (create a dealership or attach to an existing one)
+ */
+export const adminGrantProAccess = async (userId: number,
+    adminGrantProAccessBody: AdminGrantProAccessBody, options?: Parameters<typeof customFetch>[1]): Promise<ProAccessResult> => {
+
+  return customFetch<ProAccessResult>(getAdminGrantProAccessUrl(userId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(adminGrantProAccessBody)
+  }
+);}
+
+
+
+
+
+export const getAdminGrantProAccessMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminGrantProAccess>>, TError,{userId: number;data: BodyType<AdminGrantProAccessBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminGrantProAccess>>, TError,{userId: number;data: BodyType<AdminGrantProAccessBody>}, TContext> => {
+
+const mutationKey = ['adminGrantProAccess'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminGrantProAccess>>, {userId: number;data: BodyType<AdminGrantProAccessBody>}> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  adminGrantProAccess(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminGrantProAccessMutationResult = NonNullable<Awaited<ReturnType<typeof adminGrantProAccess>>>
+    export type AdminGrantProAccessMutationBody = BodyType<AdminGrantProAccessBody>
+    export type AdminGrantProAccessMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Admin — grant Pro access to a user (create a dealership or attach to an existing one)
+ */
+export const useAdminGrantProAccess = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminGrantProAccess>>, TError,{userId: number;data: BodyType<AdminGrantProAccessBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminGrantProAccess>>,
+        TError,
+        {userId: number;data: BodyType<AdminGrantProAccessBody>},
+        TContext
+      > => {
+      return useMutation(getAdminGrantProAccessMutationOptions(options));
+    }
+
+export const getAdminRevokeProAccessUrl = (userId: number,) => {
+
+
+
+
+  return `/api/admin/users/${userId}/pro-access`
+}
+
+/**
+ * @summary Admin — revoke a user's Pro access (detach from their dealership)
+ */
+export const adminRevokeProAccess = async (userId: number, options?: Parameters<typeof customFetch>[1]): Promise<ProAccessResult> => {
+
+  return customFetch<ProAccessResult>(getAdminRevokeProAccessUrl(userId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminRevokeProAccessMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminRevokeProAccess>>, TError,{userId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminRevokeProAccess>>, TError,{userId: number}, TContext> => {
+
+const mutationKey = ['adminRevokeProAccess'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminRevokeProAccess>>, {userId: number}> = (props) => {
+          const {userId} = props ?? {};
+
+          return  adminRevokeProAccess(userId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminRevokeProAccessMutationResult = NonNullable<Awaited<ReturnType<typeof adminRevokeProAccess>>>
+
+    export type AdminRevokeProAccessMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Admin — revoke a user's Pro access (detach from their dealership)
+ */
+export const useAdminRevokeProAccess = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminRevokeProAccess>>, TError,{userId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adminRevokeProAccess>>,
+        TError,
+        {userId: number},
+        TContext
+      > => {
+      return useMutation(getAdminRevokeProAccessMutationOptions(options));
     }
 
 export const getAdminGetReportsUrl = (params?: AdminGetReportsParams,) => {

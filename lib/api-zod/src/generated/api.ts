@@ -1931,6 +1931,41 @@ export const AdminUpdateUserResponse = zod.object({
 
 
 /**
+ * @summary Admin — grant Pro access to a user (create a dealership or attach to an existing one)
+ */
+export const AdminGrantProAccessParams = zod.object({
+  "userId": zod.coerce.number()
+})
+
+export const AdminGrantProAccessBody = zod.object({
+  "mode": zod.enum(['create', 'attach']),
+  "dealerName": zod.string().optional(),
+  "dealerId": zod.number().optional(),
+  "role": zod.enum(['seller', 'manager']).optional()
+})
+
+export const AdminGrantProAccessResponse = zod.object({
+  "success": zod.boolean(),
+  "dealerId": zod.number().optional(),
+  "message": zod.string().optional()
+})
+
+
+/**
+ * @summary Admin — revoke a user's Pro access (detach from their dealership)
+ */
+export const AdminRevokeProAccessParams = zod.object({
+  "userId": zod.coerce.number()
+})
+
+export const AdminRevokeProAccessResponse = zod.object({
+  "success": zod.boolean(),
+  "dealerId": zod.number().optional(),
+  "message": zod.string().optional()
+})
+
+
+/**
  * @summary Admin — list user reports
  */
 export const adminGetReportsQueryStatusDefault = `pending`;

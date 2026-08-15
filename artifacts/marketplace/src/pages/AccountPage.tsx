@@ -6,9 +6,8 @@ import { enginesForModel } from '@/data/vehicleEngines';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import React, { useState, useRef, useCallback, useEffect, useImperativeHandle } from 'react';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
-import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, useGetConversations, useGetMyDealer, useGetMyPayments, useUnblockUser, RenewListingBodyDurationDays, customFetch, useGetDealerStats, useGetDealerListings } from '@workspace/api-client-react';
+import { useGetMyListings, useDeleteListing, useMarkListingAsSold, useUpdateMe, useRenewListing, useGetListingFees, useSetListingOffer, useRespondDealerOffer, useGetDealerOffers, useGetMyDealerOffers, useGetConversations, useGetMyDealer, useGetMyPayments, useUnblockUser, RenewListingBodyDurationDays, customFetch } from '@workspace/api-client-react';
 import { useGetSavedListings, useUnsaveListing, useUpdateSaveFolder } from '@/hooks/useSavedListings';
-import { DealerListingsManager, DealerStatsSection, DealerCallbackLeads, DealerLeads, DealerRendezVous, DealerAvisSection, StaffManager } from './DealerDashboardPage';
 import { useToast } from '@/hooks/use-toast';
 import ListingCard from '@/components/ListingCard';
 import PriceDisplay from '@/components/PriceDisplay';
@@ -28,10 +27,10 @@ import {
   Zap, Star, TrendingUp, Tag, Pencil, Info, Loader2, ImagePlus, X, AlertCircle, GripVertical, Camera,
   ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare, FileText, Shield, ShieldCheck, ScanFace, CreditCard, Upload,
   Newspaper, BookOpen, LayoutDashboard, Bell, MessageCircle, Share2, PhoneCall, FolderPlus, Folder, FolderOpen, ArrowUp,
-  Gift, Copy, Users, Pause, CheckSquare, Square, Check, Car, BarChart2,
+  Gift, Copy, Users, Pause, CheckSquare, Square, Check,
 } from 'lucide-react';
 
-type Tab = 'tableau-de-bord' | 'annonces' | 'encheres' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages' | 'dealer-annonces' | 'dealer-stats' | 'dealer-leads' | 'dealer-rdv' | 'dealer-avis' | 'dealer-membres';
+type Tab = 'tableau-de-bord' | 'annonces' | 'encheres' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages';
 
 // ── MesPaiements ─────────────────────────────────────────────────────────────
 function MesPaiements() {
@@ -3222,216 +3221,6 @@ function NotifPrefsPanel() {
 }
 
 // ── Inline blog/guide post manager (used inside Paramètres) ──────────────────
-function InlinePostManager({ type, dealer, dealerId }: {
-  type: 'blog' | 'guide';
-  dealer: any;
-  dealerId: number;
-}) {
-  const { toast } = useToast();
-  const qc = useQueryClient();
-  const postsKey = type === 'blog' ? 'blogPosts' : 'guidePosts';
-
-  const posts: any[] = React.useMemo(() => {
-    try {
-      const opts = JSON.parse(dealer?.displayOptions ?? '{}');
-      return Array.isArray(opts[postsKey]) ? opts[postsKey] : [];
-    } catch { return []; }
-  }, [dealer?.displayOptions, postsKey]);
-
-  const [adding,       setAdding]       = useState(false);
-  const [editId,       setEditId]       = useState<string | null>(null);
-  const [newTitle,     setNewTitle]     = useState('');
-  const [newIntro,     setNewIntro]     = useState('');
-  const [newBody,      setNewBody]      = useState('');
-  const [newImage,     setNewImage]     = useState('');
-  const [newSlug,      setNewSlug]      = useState('');
-  const [newMetaTitle, setNewMetaTitle] = useState('');
-  const [newMetaDesc,  setNewMetaDesc]  = useState('');
-  const [uploading, setUploading] = useState(false);
-  const [saving,    setSaving]    = useState(false);
-
-  const saveList = async (list: any[]) => {
-    setSaving(true);
-    try {
-      const cur = (() => { try { return JSON.parse(dealer?.displayOptions ?? '{}'); } catch { return {}; } })();
-      await customFetch(`/api/dealers/${dealerId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ displayOptions: JSON.stringify({ ...cur, [postsKey]: list }) }),
-      });
-      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      toast({ title: 'Sauvegardé ✓' });
-    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
-    setSaving(false);
-  };
-
-  const resetForm = () => {
-    setAdding(false); setEditId(null);
-    setNewTitle(''); setNewIntro(''); setNewBody(''); setNewImage('');
-    setNewSlug(''); setNewMetaTitle(''); setNewMetaDesc('');
-  };
-
-  const startEdit = (post: any) => {
-    setEditId(post.id); setNewTitle(post.title ?? ''); setNewIntro(post.intro ?? '');
-    setNewBody(post.body ?? ''); setNewImage(post.coverImage ?? '');
-    setNewSlug(post.slug ?? ''); setNewMetaTitle(post.metaTitle ?? ''); setNewMetaDesc(post.metaDescription ?? '');
-    setAdding(true);
-  };
-
-  // auto-generate a slug from the title
-  const toSlug = (s: string) => s.toLowerCase().trim()
-    .replace(/[àâä]/g, 'a').replace(/[éèêë]/g, 'e').replace(/[îï]/g, 'i')
-    .replace(/[ôö]/g, 'o').replace(/[ùûü]/g, 'u').replace(/ç/g, 'c')
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-
-  const submitPost = async () => {
-    if (!newTitle.trim()) return;
-    const slug = newSlug.trim() || toSlug(newTitle.trim());
-    const post = {
-      id:              editId ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      title:           newTitle.trim(),
-      intro:           newIntro.trim(),
-      body:            newBody.trim(),
-      coverImage:      newImage,
-      slug,
-      metaTitle:       newMetaTitle.trim() || newTitle.trim(),
-      metaDescription: newMetaDesc.trim() || newIntro.trim(),
-      sections:        [],
-      createdAt:  editId
-        ? (posts.find((p: any) => p.id === editId)?.createdAt ?? new Date().toISOString())
-        : new Date().toISOString(),
-    };
-    const updated = editId
-      ? posts.map((p: any) => p.id === editId ? post : p)
-      : [post, ...posts];
-    await saveList(updated);
-    resetForm();
-  };
-
-  const deletePost = async (id: string, title: string) => {
-    if (!confirm(`Supprimer "${title}" ?`)) return;
-    await saveList(posts.filter((p: any) => p.id !== id));
-  };
-
-  const handleImageUpload = async (file: File) => {
-    setUploading(true);
-    try {
-      const token = localStorage.getItem('automoto_token') ?? '';
-      const { uploadURL, objectPath } = await requestPresignedUrl(file, token);
-      await uploadToPresignedUrl(file, uploadURL);
-      setNewImage(`/api/storage/objects/${objectPath}`);
-    } catch { toast({ title: 'Erreur upload', variant: 'destructive' }); }
-    setUploading(false);
-  };
-
-  const fmt = (d: string) => { try { return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
-
-  return (
-    <div className="mt-2 space-y-2">
-      {posts.length === 0 && !adding && (
-        <p className="text-xs text-muted-foreground py-2 pl-1">Aucun article pour le moment.</p>
-      )}
-
-      {posts.map((post: any) => (
-        <div key={post.id} className="flex items-start gap-3 p-3 rounded-xl border border-border bg-background">
-          {post.coverImage && (
-            <img src={post.coverImage} alt="" className="w-14 h-10 object-cover rounded-lg flex-shrink-0" />
-          )}
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-foreground truncate">{post.title}</p>
-            <p className="text-[10px] text-muted-foreground">{fmt(post.createdAt)}</p>
-            {post.intro && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{post.intro}</p>}
-          </div>
-          <div className="flex items-center gap-1 flex-shrink-0">
-            <button onClick={() => startEdit(post)}
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted transition-colors">
-              <Pencil className="w-3.5 h-3.5" />
-            </button>
-            <button onClick={() => deletePost(post.id, post.title)}
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors">
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      ))}
-
-      {adding ? (
-        <div className="space-y-2.5 p-3 rounded-xl border border-accent/30 bg-accent/5">
-          <p className="text-xs font-semibold text-foreground mb-1">
-            {editId ? "Modifier l'article" : type === 'blog' ? 'Nouvel article de blog' : 'Nouveau guide'}
-          </p>
-
-          {/* Cover image */}
-          {newImage ? (
-            <div className="relative rounded-lg overflow-hidden h-28 mb-1">
-              <img src={newImage} alt="" className="w-full h-full object-cover" />
-              <button onClick={() => setNewImage('')}
-                className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/60 text-white text-xs flex items-center justify-center hover:bg-red-600 transition-colors">
-                ×
-              </button>
-            </div>
-          ) : (
-            <label className="flex items-center gap-2 h-10 px-3 rounded-lg border border-dashed border-border hover:border-accent cursor-pointer transition-colors text-muted-foreground hover:text-accent text-xs">
-              {uploading
-                ? <><Loader2 className="w-3 h-3 animate-spin" />Téléchargement…</>
-                : <><ImagePlus className="w-3 h-3" />Ajouter une image de couverture</>
-              }
-              <input type="file" accept="image/*" className="hidden" disabled={uploading}
-                onChange={e => { const f = e.target.files?.[0]; if (f) handleImageUpload(f); e.target.value = ''; }} />
-            </label>
-          )}
-
-          <input value={newTitle} onChange={e => setNewTitle(e.target.value)}
-            placeholder="Titre *" autoFocus
-            className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent" />
-          <textarea value={newIntro} onChange={e => setNewIntro(e.target.value)}
-            placeholder="Introduction courte" rows={2}
-            className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent resize-none" />
-          <textarea value={newBody} onChange={e => setNewBody(e.target.value)}
-            placeholder="Corps de l'article" rows={6}
-            className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent resize-none" />
-
-          {/* SEO */}
-          <div className="border-t border-border/60 pt-2.5 space-y-2">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">SEO</p>
-            <input value={newSlug} onChange={e => setNewSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
-              placeholder={`URL — ex. : ${toSlug(newTitle || (type === 'blog' ? 'mon-article' : 'mon-guide'))}`}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent font-mono" />
-            <input value={newMetaTitle} onChange={e => setNewMetaTitle(e.target.value)}
-              placeholder={`Titre SEO (défaut : titre de l'article)`}
-              maxLength={70}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent" />
-            <div>
-              <textarea value={newMetaDesc} onChange={e => setNewMetaDesc(e.target.value)}
-                placeholder="Méta description (défaut : introduction)"
-                rows={2} maxLength={160}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent resize-none" />
-              <p className="text-[10px] text-muted-foreground text-right -mt-0.5">{newMetaDesc.length}/160</p>
-            </div>
-          </div>
-
-          <div className="flex gap-2 pt-1">
-            <button onClick={submitPost} disabled={saving || !newTitle.trim()}
-              className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-xs font-medium hover:bg-accent/90 disabled:opacity-50 transition-colors">
-              {saving ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3" />}
-              {editId ? 'Mettre à jour' : 'Publier'}
-            </button>
-            <button onClick={resetForm}
-              className="px-4 py-2 rounded-lg text-xs text-muted-foreground hover:bg-muted transition-colors">
-              Annuler
-            </button>
-          </div>
-        </div>
-      ) : (
-        <button onClick={() => setAdding(true)}
-          className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl border border-dashed border-border hover:border-accent text-muted-foreground hover:text-accent transition-colors text-xs font-medium">
-          <Plus className="w-3.5 h-3.5" />
-          {type === 'blog' ? 'Ajouter un article' : 'Ajouter un guide'}
-        </button>
-      )}
-    </div>
-  );
-}
-
 // ── Tab: Paramètres ───────────────────────────────────────────────────────────
 // ── BlockedUsersSection ───────────────────────────────────────────────────────
 function BlockedUsersSection() {
@@ -3668,7 +3457,6 @@ function Parametres() {
   const [vacationMessage, setVacationMessage] = useState<string>((user as any)?.vacationMessage ?? '');
   const [autoReplyEnabled, setAutoReplyEnabled] = useState<boolean>((user as any)?.autoReplyEnabled ?? false);
   const [autoReplyMessage, setAutoReplyMessage] = useState<string>((user as any)?.autoReplyMessage ?? '');
-  const [expandedPost, setExpandedPost] = useState<'blog' | 'guide' | null>(null);
 
   // ── Phone-change OTP flow ─────────────────────────────────────────────────
   type PhonePhase = 'locked' | 'entering' | 'requesting' | 'otp-sent' | 'verifying';
@@ -4023,42 +3811,6 @@ function Parametres() {
               </div>
               <ChevronRight className="w-4 h-4 text-muted-foreground" />
             </button>
-
-            {/* Blog + Guide — expandable inline editors */}
-            {(['blog', 'guide'] as const).map(type => {
-              const isOpen = expandedPost === type;
-              const dealerId = (myDealer as any)?.id as number;
-              return (
-                <div key={type} className={`rounded-xl border transition-colors ${isOpen ? 'border-accent/30 bg-accent/5' : 'border-border bg-muted/50'}`}>
-                  <button
-                    onClick={() => setExpandedPost(isOpen ? null : type)}
-                    className="w-full flex items-center justify-between gap-3 p-4 text-left"
-                  >
-                    <div className="flex items-center gap-3">
-                      {type === 'blog'
-                        ? <Newspaper className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-                        : <BookOpen  className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-                      }
-                      <div>
-                        <p className="text-sm font-medium text-foreground">{type === 'blog' ? 'Blog' : 'Guides'}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {type === 'blog' ? 'Articles publiés sur votre vitrine' : 'Conseils pour vos acheteurs'}
-                        </p>
-                      </div>
-                    </div>
-                    {isOpen
-                      ? <ChevronUp   className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-                      : <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-                    }
-                  </button>
-                  {isOpen && dealerId && (
-                    <div className="px-4 pb-4">
-                      <InlinePostManager type={type} dealer={myDealer} dealerId={dealerId} />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
           </div>
         ) : (
           /* ── Non-dealer: register prompt ── */
@@ -4804,38 +4556,6 @@ function SellerOverview({ onTabChange }: { onTabChange: (tab: Tab) => void }) {
         )}
       </div>
 
-      {/* Dealer plan card — only shown when the user has a dealership */}
-      {myDealer && (() => {
-        const plan: string = (myDealer as any)?.plan ?? 'basic';
-        const DEALER_PLAN_CONFIG: Record<string, { label: string; color: string; bg: string; listings: string; boosts: string }> = {
-          basic:      { label: 'Standard',      color: 'text-slate-700',   bg: 'bg-slate-100',   listings: '10 annonces',  boosts: '2 boosts / mois' },
-          premium:    { label: 'Professionnel', color: 'text-blue-700',    bg: 'bg-blue-100',    listings: '50 annonces',  boosts: '10 boosts / mois' },
-          enterprise: { label: 'Entreprise',    color: 'text-emerald-700', bg: 'bg-emerald-100', listings: 'Illimité',     boosts: 'Boosts illimités' },
-        };
-        const cfg = DEALER_PLAN_CONFIG[plan] ?? DEALER_PLAN_CONFIG['basic'];
-        return (
-          <div className="bg-muted/40 border border-border rounded-xl p-4 flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2 flex-1 min-w-0">
-              <Star className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-              <span className="text-sm font-semibold text-foreground">Votre forfait concessionnaire</span>
-              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${cfg.bg} ${cfg.color}`}>
-                {cfg.label}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="bg-background border border-border rounded-lg px-3 py-1.5 flex items-center gap-2">
-                <p className="text-[10px] text-muted-foreground">Annonces actives</p>
-                <p className="text-sm font-bold text-foreground">{cfg.listings}</p>
-              </div>
-              <div className="bg-background border border-border rounded-lg px-3 py-1.5 flex items-center gap-2">
-                <p className="text-[10px] text-muted-foreground">Mises en avant</p>
-                <p className="text-sm font-bold text-foreground">{cfg.boosts}</p>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
-
       <div className="flex flex-wrap gap-3 pt-2">
         <Button
           onClick={() => setLocation('/sell/formulaire')}
@@ -4856,7 +4576,7 @@ function SellerOverview({ onTabChange }: { onTabChange: (tab: Tab) => void }) {
   );
 }
 
-const VALID_TABS = ['tableau-de-bord','annonces','encheres','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages','dealer-annonces','dealer-stats','dealer-leads','dealer-rdv','dealer-avis','dealer-membres'];
+const VALID_TABS = ['tableau-de-bord','annonces','encheres','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages'];
 
 
 // ── Main AccountPage component ───────────────────────────────────────────────
@@ -4913,11 +4633,6 @@ export default function AccountPage() {
   // staffRole === 'owner' is set by the API for the dealer owner (unified with staff model)
   // Fall back to userId comparison for dealers that haven't been lazy-migrated yet
   const staffRole: string | undefined = (myDealer as any)?.staffRole;
-  const isOwner = !!(myDealer && (staffRole === 'owner' || (myDealer as any).userId === user?.id));
-  const isManager = staffRole === 'manager';
-  const canManageMembers = isOwner || isManager;
-  const { data: dealerStats } = useGetDealerStats(dealerId!, { query: { enabled: !!dealerId } } as any);
-  const { data: dealerAllListings } = useGetDealerListings(dealerId!, { limit: 500, page: 1 }, { query: { enabled: !!dealerId } } as any);
 
   const { data: convData } = useGetConversations({} as any);
   const allConversations: any[] = (convData as any) ?? [];
@@ -4936,14 +4651,6 @@ export default function AccountPage() {
     { key: 'conciergerie',  label: 'Conciergerie',            icon: Shield },
     { key: 'alertes',       label: 'Mes alertes',             icon: Bell },
     { key: 'notifications', label: 'Notifications',            icon: Bell },
-    ...(myDealer ? [
-      { key: 'dealer-annonces' as Tab, label: 'Annonces pro',     icon: Car },
-      { key: 'dealer-stats'    as Tab, label: 'Statistiques pro', icon: BarChart2 },
-      { key: 'dealer-leads'    as Tab, label: 'Leads',            icon: MessageCircle },
-      { key: 'dealer-rdv'      as Tab, label: 'Rendez-vous',      icon: CalendarCheck },
-      { key: 'dealer-avis'     as Tab, label: 'Avis clients',     icon: Star },
-      ...(canManageMembers ? [{ key: 'dealer-membres' as Tab, label: 'Membres', icon: Users }] : []),
-    ] : []),
   ];
 
   return (
@@ -5064,46 +4771,6 @@ export default function AccountPage() {
           {activeTab === 'conciergerie'  && <MesConciergerie />}
           {activeTab === 'alertes'       && <MesAlertes />}
           {activeTab === 'notifications' && <MesNotifications />}
-          {activeTab === 'dealer-annonces' && dealerId && (
-            <DealerListingsManager
-              dealerId={dealerId}
-              onSell={() => setLocation('/sell/formulaire')}
-              onMarketplace={() => setLocation('/dealer/marketplace')}
-              storefrontUrl={`/dealers/${dealerId}/storefront`}
-            />
-          )}
-          {activeTab === 'dealer-stats' && dealerId && (
-            <DealerStatsSection dealerId={dealerId} stats={dealerStats} allListingsForStats={dealerAllListings} />
-          )}
-          {activeTab === 'dealer-leads' && dealerId && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <MessageCircle className="w-4 h-4 text-muted-foreground" />Demandes de rappel &amp; Leads
-                </h2>
-                <p className="text-sm text-muted-foreground">Toutes les demandes de contact et rappels reçus via votre vitrine.</p>
-              </div>
-              <DealerCallbackLeads dealerId={dealerId} />
-              <DealerLeads dealerId={dealerId} />
-            </div>
-          )}
-          {activeTab === 'dealer-rdv'  && dealerId && (
-            <DealerRendezVous dealerId={dealerId} sellerId={(myDealer as any)?.userId} />
-          )}
-          {activeTab === 'dealer-avis' && dealerId && (
-            <DealerAvisSection dealerId={dealerId} />
-          )}
-          {activeTab === 'dealer-membres' && dealerId && canManageMembers && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-                  <Users className="w-4 h-4 text-muted-foreground" />Membres de la concession
-                </h2>
-                <p className="text-sm text-muted-foreground">Invitez des collaborateurs et définissez les sections auxquelles ils ont accès.</p>
-              </div>
-              <StaffManager dealerId={dealerId} />
-            </div>
-          )}
         </div>
       </div>
     </div>

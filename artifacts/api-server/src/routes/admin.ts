@@ -1,12 +1,14 @@
 import { Router, type IRouter } from "express";
 import { eq, and, ilike, like, desc, count, sum, gte, lte, or, isNull, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { db, listingsTable, usersTable, dealersTable, paymentsTable, listingFeesTable, reportsTable, siteSettingsTable, inspectionBookingsTable, dealerReviewsTable, searchAlertsTable, listingReportsTable, siteAnnouncementsTable, listingInspectionRequestsTable, disputesTable, vehicleMakesTable, vehicleModelsTable, discountCampaignsTable } from "@workspace/db";
+import { db, listingsTable, usersTable, dealersTable, dealerStaffTable, paymentsTable, listingFeesTable, reportsTable, siteSettingsTable, inspectionBookingsTable, dealerReviewsTable, searchAlertsTable, listingReportsTable, siteAnnouncementsTable, listingInspectionRequestsTable, disputesTable, vehicleMakesTable, vehicleModelsTable, discountCampaignsTable } from "@workspace/db";
 import {
   AdminUpdateListingStatusBody,
   AdminUpdateUserBody,
   AdminUpdateDealerStatusBody,
+  AdminGrantProAccessBody,
 } from "@workspace/api-zod";
+import { generateUniqueSlug } from "./dealers";
 import { requireAdmin, requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { sendPushToUser } from "../lib/pushNotifications";
@@ -326,8 +328,24 @@ router.get("/admin/users", requireAdmin, async (req, res): Promise<void> => {
     if (row.userId != null) countByUser[row.userId] = Number(row.cnt);
   }
 
+  // Pro access info for the page's users (owned dealership or staff membership)
+  const pageUserIds = users.map(u => u.id);
+  const proByUser: Record<number, { dealerId: number; dealerName: string; role: string }> = {};
+  if (pageUserIds.length > 0) {
+    const [ownedDealers, staffRows] = await Promise.all([
+      db.select({ userId: dealersTable.userId, dealerId: dealersTable.id, dealerName: dealersTable.name })
+        .from(dealersTable).where(inArray(dealersTable.userId, pageUserIds)),
+      db.select({ userId: dealerStaffTable.userId, dealerId: dealerStaffTable.dealerId, role: dealerStaffTable.role, dealerName: dealersTable.name })
+        .from(dealerStaffTable)
+        .leftJoin(dealersTable, eq(dealerStaffTable.dealerId, dealersTable.id))
+        .where(inArray(dealerStaffTable.userId, pageUserIds)),
+    ]);
+    for (const r of staffRows) proByUser[r.userId] = { dealerId: r.dealerId, dealerName: r.dealerName ?? "", role: String(r.role) };
+    for (const r of ownedDealers) proByUser[r.userId] = { dealerId: r.dealerId, dealerName: r.dealerName, role: "owner" };
+  }
+
   res.json({
-    items: users.map(u => ({ ...u, listingCount: countByUser[u.id] ?? 0 })),
+    items: users.map(u => ({ ...u, listingCount: countByUser[u.id] ?? 0, proAccess: proByUser[u.id] ?? null })),
     total: Number(cnt),
     page,
     limit,
@@ -504,6 +522,82 @@ router.patch("/admin/dealers/:dealerId/certification", requireAdmin, async (req,
   const [updated] = await db.update(dealersTable).set({ certificationLevel } as any).where(eq(dealersTable.id, dealerId)).returning();
   if (!updated) { res.status(404).json({ error: "Dealer not found" }); return; }
   res.json({ id: (updated as any).id, certificationLevel: (updated as any).certificationLevel });
+});
+
+// POST /admin/users/:userId/pro-access — grant Pro access (create dealership or attach to existing)
+router.post("/admin/users/:userId/pro-access", requireAdmin, async (req, res): Promise<void> => {
+  const userId = parseInt(String(req.params.userId), 10);
+  if (isNaN(userId)) { res.status(400).json({ error: "Invalid userId" }); return; }
+  const parsed = AdminGrantProAccessBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const [target] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (!target) { res.status(404).json({ error: "User not found" }); return; }
+
+  // Already pro? (owns a dealership or is a staff member)
+  const [ownedDealer] = await db.select({ id: dealersTable.id }).from(dealersTable).where(eq(dealersTable.userId, userId)).limit(1);
+  const [staffRow] = await db.select({ id: dealerStaffTable.id }).from(dealerStaffTable).where(eq(dealerStaffTable.userId, userId)).limit(1);
+  if (ownedDealer || staffRow) {
+    res.status(409).json({ error: "Cet utilisateur a déjà un accès professionnel" }); return;
+  }
+
+  if (parsed.data.mode === "create") {
+    const dealerName = parsed.data.dealerName?.trim();
+    if (!dealerName) { res.status(400).json({ error: "dealerName is required when mode is create" }); return; }
+    const slug = await generateUniqueSlug(dealerName);
+    const [dealer] = await db.insert(dealersTable).values({ userId, name: dealerName, slug, status: "approved" } as any).returning();
+    await db.insert(dealerStaffTable).values({ dealerId: dealer.id, userId, role: "owner" as any }).catch(() => {});
+    try {
+      await createNotification({ userId, type: "system", title: "Accès professionnel activé", body: `Votre espace concessionnaire "${dealer.name}" a été créé par un administrateur.` });
+    } catch { /* non-critical */ }
+    res.json({ success: true, dealerId: dealer.id, message: "Espace concessionnaire créé" });
+    return;
+  }
+
+  // mode === "attach"
+  const dealerId = parsed.data.dealerId;
+  if (!dealerId) { res.status(400).json({ error: "dealerId is required when mode is attach" }); return; }
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+  const role = parsed.data.role ?? "seller";
+  await db.insert(dealerStaffTable).values({ dealerId, userId, role: role as any });
+  try {
+    await createNotification({ userId, type: "system", title: "Accès professionnel activé", body: `Vous avez été ajouté à l'équipe de "${dealer.name}" (${role === "manager" ? "manager" : "vendeur"}).` });
+  } catch { /* non-critical */ }
+  res.json({ success: true, dealerId, message: "Utilisateur rattaché à la concession" });
+});
+
+// DELETE /admin/users/:userId/pro-access — revoke Pro access (detach from dealership)
+router.delete("/admin/users/:userId/pro-access", requireAdmin, async (req, res): Promise<void> => {
+  const userId = parseInt(String(req.params.userId), 10);
+  if (isNaN(userId)) { res.status(400).json({ error: "Invalid userId" }); return; }
+
+  const [ownedDealer] = await db.select({ id: dealersTable.id }).from(dealersTable).where(eq(dealersTable.userId, userId)).limit(1);
+  if (ownedDealer) {
+    res.status(400).json({ error: "Cet utilisateur est le propriétaire principal de sa concession. Transférez la propriété ou supprimez la concession avant de révoquer son accès." });
+    return;
+  }
+
+  const staffRows = await db.select().from(dealerStaffTable).where(eq(dealerStaffTable.userId, userId));
+  if (staffRows.length === 0) { res.status(404).json({ error: "Cet utilisateur n'a pas d'accès professionnel" }); return; }
+
+  // Last-owner guard: don't orphan a dealership
+  for (const row of staffRows) {
+    if ((row as any).role === "owner") {
+      const owners = await db.select({ id: dealerStaffTable.id }).from(dealerStaffTable)
+        .where(and(eq(dealerStaffTable.dealerId, row.dealerId), eq(dealerStaffTable.role, "owner" as any)));
+      if (owners.length <= 1) {
+        res.status(400).json({ error: "Cet utilisateur est le dernier propriétaire de sa concession. Désignez un autre propriétaire avant de révoquer son accès." });
+        return;
+      }
+    }
+  }
+
+  await db.delete(dealerStaffTable).where(eq(dealerStaffTable.userId, userId));
+  try {
+    await createNotification({ userId, type: "system", title: "Accès professionnel révoqué", body: "Votre accès à l'espace professionnel a été retiré par un administrateur." });
+  } catch { /* non-critical */ }
+  res.json({ success: true, message: "Accès professionnel révoqué" });
 });
 
 // GET /admin/stats
