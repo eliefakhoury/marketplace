@@ -3091,7 +3091,9 @@ function NotifPrefsPanel() {
   React.useEffect(() => {
     setLoading(true);
     setLoadError(false);
-    fetch('/api/notifications/prefs')
+    fetch('/api/notifications/prefs', {
+      headers: { Authorization: `Bearer ${localStorage.getItem('automoto_token') ?? ''}` },
+    })
       .then(r => r.ok ? r.json() : Promise.reject(r.status))
       .then(data => { setPrefs(data); setLoading(false); })
       .catch(() => { setLoadError(true); setLoading(false); });
@@ -3104,7 +3106,7 @@ function NotifPrefsPanel() {
     try {
       const r = await fetch('/api/notifications/prefs', {
         method:  'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('automoto_token') ?? ''}` },
         body:    JSON.stringify({ [key]: val }),
       });
       if (!r.ok) throw new Error();
@@ -3123,7 +3125,7 @@ function NotifPrefsPanel() {
     try {
       const r = await fetch('/api/notifications/prefs', {
         method:  'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('automoto_token') ?? ''}` },
         body:    JSON.stringify(patch),
       });
       if (!r.ok) throw new Error();

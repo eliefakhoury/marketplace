@@ -149,8 +149,8 @@ export default function Navbar() {
           </Link>
         </div>
 
-        {/* Nav links — center (hidden for dealers and on account page) */}
-        {!isDealer && !isAccountPage && (
+        {/* Nav links — center (hidden on account page) */}
+        {!isAccountPage && (
           <div className="hidden md:flex items-center gap-4 text-sm font-medium text-muted-foreground">
             <Link href="/listings" className="hover:text-foreground transition-colors">
               Annonces
@@ -172,7 +172,7 @@ export default function Navbar() {
 
         {/* Desktop right side */}
         <div className="flex-1 hidden md:flex items-center gap-3 justify-end">
-          {!isDealer && !isAccountPage && (
+          {!isAccountPage && (
             <Button variant="default" className="bg-accent text-accent-foreground hover:bg-accent/90 border-transparent" onClick={() => setLocation('/sell')}>
               Déposer une annonce
             </Button>
@@ -299,23 +299,10 @@ export default function Navbar() {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-80">
-                {isDealer ? (
-                  <>
-                    <DropdownMenuItem onClick={() => setLocation('/account')} className="focus:bg-gray-100">
-                      <Building2 className="mr-2 h-4 w-4" />
-                      Ma concession
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setLocation('/account?tab=parametres')} className="focus:bg-gray-100">
-                      <User className="mr-2 h-4 w-4" />
-                      Mon profil
-                    </DropdownMenuItem>
-                  </>
-                ) : (
-                  <DropdownMenuItem onClick={() => setLocation('/account')} className="focus:bg-gray-100">
-                    <User className="mr-2 h-4 w-4" />
-                    Mon compte
-                  </DropdownMenuItem>
-                )}
+                <DropdownMenuItem onClick={() => setLocation('/account')} className="focus:bg-gray-100">
+                  <User className="mr-2 h-4 w-4" />
+                  Mon compte
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setLocation('/messages')} className="focus:bg-gray-100">
                   <MessageCircle className="mr-2 h-4 w-4" />
                   <span className="flex-1">Messages</span>
@@ -325,12 +312,10 @@ export default function Navbar() {
                     </span>
                   )}
                 </DropdownMenuItem>
-                {!isDealer && (
-                  <DropdownMenuItem onClick={() => setLocation('/account?tab=parametres')} className="focus:bg-gray-100">
-                    <Settings className="mr-2 h-4 w-4" />
-                    Paramètres
-                  </DropdownMenuItem>
-                )}
+                <DropdownMenuItem onClick={() => setLocation('/account?tab=parametres')} className="focus:bg-gray-100">
+                  <Settings className="mr-2 h-4 w-4" />
+                  Paramètres
+                </DropdownMenuItem>
                 {(isDealer || user?.role === 'admin') && (
                   <DropdownMenuItem onClick={() => setLocation('/dealer/dashboard')} className="focus:bg-gray-100">
                     <LayoutDashboard className="mr-2 h-4 w-4" />
@@ -378,8 +363,7 @@ export default function Navbar() {
       {/* Mobile menu */}
       {mobileOpen && (
         <div className="md:hidden border-t bg-background p-4 flex flex-col gap-3">
-          {!isDealer && (
-            <>
+          <>
               <Link href="/listings" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
                 Annonces
               </Link>
@@ -395,27 +379,15 @@ export default function Navbar() {
               <Link href="/cherche" className="text-foreground font-medium py-2.5 min-h-[44px] flex items-center" onClick={close}>
                 Je cherche un véhicule
               </Link>
-            </>
-          )}
+          </>
 
           <div className="h-px bg-border my-1" />
 
           {isAuthenticated ? (
             <>
-              {isDealer ? (
-                <>
-                  <Link href="/account" className="text-foreground py-1 font-medium flex items-center gap-2" onClick={close}>
-                    <Building2 className="w-4 h-4 text-muted-foreground" />Ma concession
-                  </Link>
-                  <Link href="/account?tab=parametres" className="text-foreground py-1 flex items-center gap-2" onClick={close}>
-                    <User className="w-4 h-4 text-muted-foreground" />Mon profil
-                  </Link>
-                </>
-              ) : (
-                <Link href="/account" className="text-foreground py-1" onClick={close}>
-                  Mon compte
-                </Link>
-              )}
+              <Link href="/account" className="text-foreground py-1" onClick={close}>
+                Mon compte
+              </Link>
               <Link href="/messages" className="text-foreground py-1 flex items-center justify-between" onClick={close}>
                 <span>Messages</span>
                 {unreadCount > 0 && (
@@ -424,11 +396,9 @@ export default function Navbar() {
                   </span>
                 )}
               </Link>
-              {!isDealer && (
-                <Link href="/account?tab=parametres" className="text-foreground py-1" onClick={close}>
-                  Paramètres
-                </Link>
-              )}
+              <Link href="/account?tab=parametres" className="text-foreground py-1" onClick={close}>
+                Paramètres
+              </Link>
               {(isDealer || user?.role === 'admin') && (
                 <Link href="/dealer/dashboard" className="text-foreground py-1" onClick={close}>
                   Espace pro
