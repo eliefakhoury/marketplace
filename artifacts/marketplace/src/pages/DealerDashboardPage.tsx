@@ -30,6 +30,7 @@ import {
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, horizontalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { proseProps, nameProps, plainProps, capSentences } from '@/lib/textAssist';
 
 // Icon picker options for "Pourquoi nous choisir ?"
 const WHY_ICON_OPTIONS = [
@@ -1367,9 +1368,10 @@ function AdminReviewsManager({ dealerId }: { dealerId: number }) {
                   ))}
                   <span className="ml-2 text-sm text-muted-foreground">{editing!.rating}/5</span>
                 </div>
-                <textarea
+                <textarea {...proseProps}
                   value={editing!.comment}
                   onChange={e => setEditing(ev => ev ? { ...ev, comment: e.target.value } : ev)}
+                  onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setEditing(ev => ev ? { ...ev, comment: v } : ev); }}
                   rows={3}
                   className="w-full text-sm border border-border rounded-xl px-3 py-2 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent"
                 />
@@ -1554,7 +1556,7 @@ function CtaEditor({
           <div className="space-y-3">
             <div>
               <p className="text-xs text-muted-foreground font-medium mb-1.5">Texte du bouton</p>
-              <Input
+              <Input {...proseProps}
                 value={text}
                 onChange={e => setText(e.target.value)}
                 placeholder="Ex : Voir nos offres en cours"
@@ -1604,7 +1606,7 @@ function CtaEditor({
                 </select>
               ) : (
                 <div className="max-w-sm">
-                  <Input
+                  <Input {...plainProps}
                     value={url}
                     onChange={e => setUrl(e.target.value)}
                     placeholder="https://example.com ou /listings?make=Toyota"
@@ -1904,7 +1906,7 @@ function HeroTextEditor({
       <div className="space-y-2">
         <div>
           <p className="text-xs text-muted-foreground font-medium mb-1">Ligne 1 <span className="font-normal opacity-60">(titre principal)</span></p>
-          <textarea
+          <textarea {...proseProps}
             value={cfg.text}
             onChange={e => set('text', e.target.value)}
             onFocus={() => setActiveLine(1)}
@@ -1915,7 +1917,7 @@ function HeroTextEditor({
         </div>
         <div>
           <p className="text-xs text-muted-foreground font-medium mb-1">Ligne 2 <span className="font-normal opacity-60">(sous-titre)</span></p>
-          <textarea
+          <textarea {...proseProps}
             value={cfg.text2}
             onChange={e => set('text2', e.target.value)}
             onFocus={() => setActiveLine(2)}
@@ -2211,7 +2213,7 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
               onChange={e => setCustomBg(e.target.value)}
               onBlur={e => save({ iconBgColor: e.target.value, iconFgColor: customFg, iconSizeH2, iconSizeH3 })}
               className="w-8 h-8 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
-            <input type="text" value={customBg}
+            <input {...plainProps} type="text" value={customBg}
               onChange={e => setCustomBg(e.target.value)}
               onBlur={e => { if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) save({ iconBgColor: e.target.value, iconFgColor: customFg, iconSizeH2, iconSizeH3 }); }}
               className="w-20 text-xs rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
@@ -2222,7 +2224,7 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
               onChange={e => setCustomFg(e.target.value)}
               onBlur={e => save({ iconBgColor: customBg, iconFgColor: e.target.value, iconSizeH2, iconSizeH3 })}
               className="w-8 h-8 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
-            <input type="text" value={customFg}
+            <input {...plainProps} type="text" value={customFg}
               onChange={e => setCustomFg(e.target.value)}
               onBlur={e => { if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) save({ iconBgColor: customBg, iconFgColor: e.target.value, iconSizeH2, iconSizeH3 }); }}
               className="w-20 text-xs rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
@@ -2367,7 +2369,7 @@ function BannerColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
         <div className="flex items-center gap-2 mt-3">
           <input type="color" value={color} onChange={e => setColor(e.target.value)}
             className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
-          <input type="text" value={color} onChange={e => setColor(e.target.value)}
+          <input {...plainProps} type="text" value={color} onChange={e => setColor(e.target.value)}
             className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
         </div>
       </div>
@@ -2501,7 +2503,7 @@ function FooterColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
         <div className="flex items-center gap-2">
           <input type="color" value={color} onChange={e => setColor(e.target.value)}
             className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
-          <input type="text" value={color} onChange={e => setColor(e.target.value)}
+          <input {...plainProps} type="text" value={color} onChange={e => setColor(e.target.value)}
             className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
         </div>
       </div>
@@ -2510,7 +2512,7 @@ function FooterColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
       <div>
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Texte du footer</p>
         <p className="text-xs text-muted-foreground mb-2">Courte accroche ou slogan affiché sous le nom de votre concession.</p>
-        <textarea
+        <textarea {...proseProps}
           value={tagline}
           onChange={e => setTagline(e.target.value)}
           rows={2}
@@ -2658,7 +2660,7 @@ function AccentColorPicker({ dealerId, primaryColor }: { dealerId: number; prima
         <div className="flex items-center gap-2">
           <input type="color" value={color} onChange={e => setColor(e.target.value)}
             className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
-          <input type="text" value={color} onChange={e => setColor(e.target.value)}
+          <input {...plainProps} type="text" value={color} onChange={e => setColor(e.target.value)}
             className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
         </div>
       </div>
@@ -2745,7 +2747,7 @@ function CustomDomainBgSection({ dealerId, displayOptions }: { dealerId: number;
           onChange={e => setColor(e.target.value)}
           className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0"
         />
-        <input
+        <input {...plainProps}
           type="text"
           value={color}
           onChange={e => setColor(e.target.value)}
@@ -2753,7 +2755,7 @@ function CustomDomainBgSection({ dealerId, displayOptions }: { dealerId: number;
           className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent"
         />
         <span className="text-xs text-muted-foreground">·</span>
-        <input
+        <input {...plainProps}
           type="text"
           value={domain}
           onChange={e => setDomain(e.target.value)}
@@ -2864,7 +2866,7 @@ function SeoSection({ dealerId, displayOptions, dealerName, dealerCity }: { deal
             {charBadge(title.length, 60)}
           </div>
           <p className="text-xs text-muted-foreground mb-2">Apparaît dans l'onglet du navigateur et les résultats Google. Idéalement 50–60 caractères.</p>
-          <input
+          <input {...proseProps}
             type="text"
             value={title}
             onChange={e => setTitle(e.target.value)}
@@ -2881,7 +2883,7 @@ function SeoSection({ dealerId, displayOptions, dealerName, dealerCity }: { deal
             {charBadge(desc.length, 160)}
           </div>
           <p className="text-xs text-muted-foreground mb-2">Résumé affiché sous le titre dans Google. Idéalement 120–160 caractères.</p>
-          <textarea
+          <textarea {...proseProps}
             value={desc}
             onChange={e => setDesc(e.target.value)}
             maxLength={160}
@@ -2898,7 +2900,7 @@ function SeoSection({ dealerId, displayOptions, dealerName, dealerCity }: { deal
             {charBadge(h1.length, 70)}
           </div>
           <p className="text-xs text-muted-foreground mb-2">Titre invisible à l'écran mais lu par Google comme le sujet principal de la page. Si vide, le nom du concessionnaire est utilisé.</p>
-          <input
+          <input {...proseProps}
             type="text"
             value={h1}
             onChange={e => setH1(e.target.value)}
@@ -2915,7 +2917,7 @@ function SeoSection({ dealerId, displayOptions, dealerName, dealerCity }: { deal
             <span className="text-[10px] text-muted-foreground">séparés par des virgules</span>
           </div>
           <p className="text-xs text-muted-foreground mb-2">Peu d'impact direct sur Google, mais utiles pour d'autres moteurs de recherche.</p>
-          <input
+          <input {...plainProps}
             type="text"
             value={keywords}
             onChange={e => setKeywords(e.target.value)}
@@ -2977,7 +2979,7 @@ function SeoSection({ dealerId, displayOptions, dealerName, dealerCity }: { deal
 }
 
 // ── Textarea with inline hyperlink toolbar ──
-function LinkedTextarea({ value, onChange, placeholder, rows, className, textareaClassName, autoCapitalize }: {
+function LinkedTextarea({ value, onChange, placeholder, rows, className, textareaClassName, autoCapitalize, capitalizeOnBlur }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
@@ -2985,6 +2987,7 @@ function LinkedTextarea({ value, onChange, placeholder, rows, className, textare
   className?: string;
   textareaClassName?: string;
   autoCapitalize?: string;
+  capitalizeOnBlur?: boolean;
 }) {
   const taRef = React.useRef<HTMLTextAreaElement>(null);
   const urlRef = React.useRef<HTMLInputElement>(null);
@@ -3043,7 +3046,9 @@ function LinkedTextarea({ value, onChange, placeholder, rows, className, textare
       <textarea
         ref={taRef} value={value} onChange={e => onChange(e.target.value)}
         placeholder={placeholder} rows={rows}
+        spellCheck autoCorrect="on"
         autoCapitalize={autoCapitalize}
+        onBlur={capitalizeOnBlur ? (e => { const v = capSentences(e.target.value); if (v !== e.target.value) onChange(v); }) : undefined}
         onSelect={saveSelection} onMouseUp={saveSelection} onKeyUp={saveSelection}
         className={`${BASE_TA} ${textareaClassName ?? 'resize-none'}`}
       />
@@ -3054,7 +3059,7 @@ function LinkedTextarea({ value, onChange, placeholder, rows, className, textare
             <Link2 className="w-3.5 h-3.5 text-accent flex-shrink-0" />
             <p className="text-xs font-semibold truncate">&ldquo;{saved.current.text}&rdquo;</p>
           </div>
-          <input ref={urlRef} type="text" value={url} onChange={e => setUrl(e.target.value)}
+          <input {...plainProps} ref={urlRef} type="text" value={url} onChange={e => setUrl(e.target.value)}
             placeholder="https://exemple.com ou #vehicles"
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); apply(); } if (e.key === 'Escape') setPopup(false); }}
             className="w-full text-xs rounded-lg border border-border bg-background px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent" />
@@ -3153,19 +3158,19 @@ function PageSeoEditor({ dealerId, tab, displayOptions, pageLabel, dealerName, d
         <div className="mt-3 space-y-3">
           <div>
             <div className="flex items-center justify-between mb-1"><label className="text-xs font-semibold">Titre</label>{cb(title.length, 60)}</div>
-            <input type="text" value={title} onChange={e => setTitle(e.target.value)} maxLength={60} placeholder={fallbackTitle}
+            <input {...proseProps} type="text" value={title} onChange={e => setTitle(e.target.value)} maxLength={60} placeholder={fallbackTitle}
               className="w-full text-xs rounded-xl border border-border bg-background px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent" />
           </div>
           <div>
             <div className="flex items-center justify-between mb-1"><label className="text-xs font-semibold">Méta-description</label>{cb(desc.length, 160)}</div>
-            <textarea value={desc} onChange={e => setDesc(e.target.value)} maxLength={160} rows={2} placeholder="Décrivez cette page en 120–160 caractères."
+            <textarea {...proseProps} value={desc} onChange={e => setDesc(e.target.value)} maxLength={160} rows={2} placeholder="Décrivez cette page en 120–160 caractères."
               className="w-full text-xs rounded-xl border border-border bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-accent" />
           </div>
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="text-xs font-semibold">H1 <span className="font-normal text-muted-foreground">(invisible, lu par Google)</span></label>{cb(h1.length, 70)}
             </div>
-            <input type="text" value={h1} onChange={e => setH1(e.target.value)} maxLength={70} placeholder={fallbackTitle}
+            <input {...proseProps} type="text" value={h1} onChange={e => setH1(e.target.value)} maxLength={70} placeholder={fallbackTitle}
               className="w-full text-xs rounded-xl border border-border bg-background px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent" />
           </div>
           <div className="rounded-xl border border-border bg-background p-3">
@@ -3554,7 +3559,7 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
     <div className="flex items-center gap-2">
       <input type="color" value={color || defaultHex} onChange={e => setColor(e.target.value)}
         className={`w-8 h-8 rounded-lg border cursor-pointer p-0.5 bg-transparent flex-shrink-0 ${color ? 'border-border' : 'border-dashed border-muted-foreground/40 opacity-50'}`} />
-      <input type="text" value={color} onChange={e => setColor(e.target.value)} placeholder="Défaut" maxLength={9}
+      <input {...plainProps} type="text" value={color} onChange={e => setColor(e.target.value)} placeholder="Défaut" maxLength={9}
         className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
       {color && <button type="button" onClick={() => setColor('')} className="text-xs text-muted-foreground hover:text-foreground transition-colors focus:outline-none">Défaut</button>}
     </div>
@@ -3806,7 +3811,7 @@ function SocialLinksEditor({ dealerId, displayOptions }: { dealerId: number; dis
               </svg>
             </div>
             <div className="flex-1 min-w-0">
-              <input
+              <input {...plainProps}
                 type="url"
                 value={links[p.id] ?? ''}
                 onChange={e => setLinks(l => ({ ...l, [p.id]: e.target.value }))}
@@ -3904,7 +3909,7 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
           <div className="flex items-center gap-2">
             <input type="color" value={btnColor} onChange={e => setBtnColor(e.target.value)}
               className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
-            <input type="text" value={btnColor} onChange={e => setBtnColor(e.target.value)}
+            <input {...plainProps} type="text" value={btnColor} onChange={e => setBtnColor(e.target.value)}
               className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
           </div>
         </div>
@@ -3913,7 +3918,7 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
           <div className="flex items-center gap-2">
             <input type="color" value={btnText} onChange={e => setBtnText(e.target.value)}
               className="w-10 h-10 rounded-xl border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
-            <input type="text" value={btnText} onChange={e => setBtnText(e.target.value)}
+            <input {...proseProps} type="text" value={btnText} onChange={e => setBtnText(e.target.value)}
               className="w-24 text-sm rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
           </div>
         </div>
@@ -4601,7 +4606,7 @@ function InfoPageBlockEditor({
                   <div className="flex items-start gap-1.5 pt-0.5">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mt-2 shrink-0">CTA</span>
                     <div className="flex-1 space-y-1 min-w-0">
-                      <Input value={card.cta ?? ''} onChange={e => updateCard(card._id, 'cta', e.target.value)}
+                      <Input {...proseProps} value={card.cta ?? ''} onChange={e => updateCard(card._id, 'cta', e.target.value)}
                         placeholder="Texte du bouton (optionnel)" className="text-sm h-8" maxLength={50} />
                       {!!(card.cta ?? '') && (
                         <div className="space-y-1">
@@ -4638,7 +4643,7 @@ function InfoPageBlockEditor({
                                   )}
                                 </select>
                               ) : (
-                                <Input value={card.ctaUrl ?? ''} onChange={e => updateCard(card._id, 'ctaUrl', e.target.value)}
+                                <Input {...plainProps} value={card.ctaUrl ?? ''} onChange={e => updateCard(card._id, 'ctaUrl', e.target.value)}
                                   placeholder="https://... ou /listings?..." className="flex-1 text-xs h-7 min-w-0" />
                               );
                             })()}
@@ -6453,7 +6458,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                         </div>
                         {promoEnabled && (
                           <>
-                            <input
+                            <input {...proseProps}
                               type="text"
                               defaultValue={(getLatestDispOpts() as any).promoText ?? ''}
                               key={(getLatestDispOpts() as any).promoText ?? 'promo'}
@@ -6792,7 +6797,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                 autoCapitalize="sentences"
                                 className="text-xs h-7 flex-1"
                               />
-                              <Input
+                              <Input {...plainProps}
                                 value={item.ctaUrl ?? ''}
                                 onChange={e => updateWhyItem(item._id, 'ctaUrl', e.target.value)}
                                 placeholder="URL du lien"
@@ -7130,6 +7135,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                     autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Décrivez votre concession (spécialités, années d'expérience, services…)"
                     value={aboutText}
                     onChange={e => setAboutText(e.target.value)}
+                    onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setAboutText(v); }}
                   />
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -7228,7 +7234,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                     <p className="text-xs text-muted-foreground">Vidéo promo, présentation de votre équipe ou de votre showroom. Collez un lien YouTube ou téléversez un fichier.</p>
                     {/* YouTube URL input */}
                     <div className="flex gap-2">
-                      <input
+                      <input {...plainProps}
                         type="url"
                         value={ytInput}
                         onChange={e => setYtInput(e.target.value)}
@@ -7664,7 +7670,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                               <div className="flex items-start gap-1.5 pt-0.5">
                                 <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mt-2 shrink-0">CTA</span>
                                 <div className="flex-1 space-y-1 min-w-0">
-                                  <Input value={card.cta ?? ''} onChange={e => updateInfoCard(card._id, 'cta', e.target.value)}
+                                  <Input {...proseProps} value={card.cta ?? ''} onChange={e => updateInfoCard(card._id, 'cta', e.target.value)}
                                     placeholder="Texte du bouton (optionnel)" className="text-sm h-8" maxLength={50} />
                                   <div className="flex items-center gap-1 flex-wrap">
                                     <div className="inline-flex rounded-md border border-border bg-muted p-0.5 gap-0.5">
@@ -7692,7 +7698,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                           <option value={`/dealers/${dealerId}?tab=avis`}>Avis</option>
                                         </select>
                                       ) : (
-                                        <Input value={card.ctaUrl ?? ''} onChange={e => updateInfoCard(card._id, 'ctaUrl', e.target.value)}
+                                        <Input {...plainProps} value={card.ctaUrl ?? ''} onChange={e => updateInfoCard(card._id, 'ctaUrl', e.target.value)}
                                           placeholder="https://... ou /listings?..." className="flex-1 text-xs h-7 min-w-0" />
                                       );
                                     })()}
@@ -7893,19 +7899,19 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="text-xs text-muted-foreground mb-1 block">Ville</label>
-                      <input type="text" className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" value={contactCity} onChange={e => setContactCity(e.target.value)} placeholder="Ex : Abidjan" />
+                      <input {...nameProps} type="text" className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" value={contactCity} onChange={e => setContactCity(e.target.value)} placeholder="Ex : Abidjan" />
                     </div>
                     <div>
                       <label className="text-xs text-muted-foreground mb-1 block">Adresse</label>
-                      <input type="text" className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" value={contactAddress} onChange={e => setContactAddress(e.target.value)} placeholder="Ex : Rue des Jardins, Zone 4" />
+                      <input {...nameProps} type="text" className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" value={contactAddress} onChange={e => setContactAddress(e.target.value)} placeholder="Ex : Rue des Jardins, Zone 4" />
                     </div>
                     <div>
                       <label className="text-xs text-muted-foreground mb-1 block">Téléphone</label>
-                      <input type="tel" className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" value={contactPhone} onChange={e => setContactPhone(e.target.value)} placeholder="+225 07 00 00 00 00" />
+                      <input {...plainProps} type="tel" className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" value={contactPhone} onChange={e => setContactPhone(e.target.value)} placeholder="+225 07 00 00 00 00" />
                     </div>
                     <div>
                       <label className="text-xs text-muted-foreground mb-1 block">Email</label>
-                      <input type="email" className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" value={contactEmail} onChange={e => setContactEmail(e.target.value)} placeholder="Ex : contact@maconcession.ci" />
+                      <input {...plainProps} type="email" className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" value={contactEmail} onChange={e => setContactEmail(e.target.value)} placeholder="Ex : contact@maconcession.ci" />
                     </div>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
@@ -8088,7 +8094,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                             </div>
                           )}
                         </div>
-                        <input type="text" value={blogTitle} onChange={e => setBlogTitle(e.target.value)} placeholder="Tout sur le monde du moteur" className="flex-1 text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
+                        <input {...proseProps} type="text" value={blogTitle} onChange={e => setBlogTitle(e.target.value)} onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setBlogTitle(v); }} placeholder="Tout sur le monde du moteur" className="flex-1 text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
                       </div>
                       <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={blogTitleIconUploadRef} className="hidden" onChange={handleBlogTitleIconUpload} />
                       <div className="flex items-center gap-1.5 flex-wrap">
@@ -8153,7 +8159,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                             </div>
                           )}
                         </div>
-                        <input type="text" value={blogSubtitle} onChange={e => setBlogSubtitle(e.target.value)} placeholder="Articles, actualités et conseils de nos experts." className="flex-1 text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
+                        <input {...proseProps} type="text" value={blogSubtitle} onChange={e => setBlogSubtitle(e.target.value)} onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setBlogSubtitle(v); }} placeholder="Articles, actualités et conseils de nos experts." className="flex-1 text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
                       </div>
                       <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={blogSubtitleIconUploadRef} className="hidden" onChange={handleBlogSubtitleIconUpload} />
                       <div className="flex items-center gap-1.5 flex-wrap">
@@ -8287,7 +8293,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                           <span className="ml-auto text-[10px] text-muted-foreground/60">Optionnel</span>
                         </div>
                         <div className="p-4">
-                          <LinkedTextarea value={newPostIntro} onChange={setNewPostIntro} placeholder="Une phrase d'accroche pour introduire l'article…" rows={2} textareaClassName="resize-none" autoCapitalize="sentences" />
+                          <LinkedTextarea value={newPostIntro} onChange={setNewPostIntro} placeholder="Une phrase d'accroche pour introduire l'article…" rows={2} textareaClassName="resize-none" autoCapitalize="sentences" capitalizeOnBlur />
                         </div>
                       </div>
 
@@ -8299,7 +8305,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                           <span className="ml-auto text-[10px] text-muted-foreground/60">Optionnel</span>
                         </div>
                         <div className="p-4">
-                          <LinkedTextarea value={newPostBody} onChange={setNewPostBody} placeholder="Rédigez le corps de l'article ici…" rows={5} autoCapitalize="sentences" />
+                          <LinkedTextarea value={newPostBody} onChange={setNewPostBody} placeholder="Rédigez le corps de l'article ici…" rows={5} autoCapitalize="sentences" capitalizeOnBlur />
                         </div>
                       </div>
 
@@ -8312,10 +8318,10 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                            <span className="ml-auto text-[10px] text-muted-foreground/60">Optionnel</span>
                          </div>
                          <div className="p-4 space-y-2">
-                           <input type="text" value={newPostSeoTitle} onChange={e => setNewPostSeoTitle(e.target.value)} maxLength={60}
+                           <input {...proseProps} type="text" value={newPostSeoTitle} onChange={e => setNewPostSeoTitle(e.target.value)} maxLength={60}
                              placeholder="Titre SEO (60 car. max) — Ex : Les meilleurs SUV 2025 | AutoMoto"
                              className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
-                           <textarea value={newPostSeoDescription} onChange={e => setNewPostSeoDescription(e.target.value)} maxLength={160} rows={2}
+                           <textarea {...proseProps} value={newPostSeoDescription} onChange={e => setNewPostSeoDescription(e.target.value)} maxLength={160} rows={2}
                              placeholder="Méta-description (160 car. max) — résumé affiché par Google sous le titre."
                              className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-accent" />
                          </div>
@@ -8361,7 +8367,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                 </button>
                               )}
                             </div>
-                            <LinkedTextarea value={sec.text} onChange={v => setNewPostSections(prev => prev.map(s => s.id === sec.id ? {...s, text: v} : s))} placeholder="Légende ou texte de la section…" rows={4} className="flex-1" textareaClassName="resize-none" autoCapitalize="sentences" />
+                            <LinkedTextarea value={sec.text} onChange={v => setNewPostSections(prev => prev.map(s => s.id === sec.id ? {...s, text: v} : s))} placeholder="Légende ou texte de la section…" rows={4} className="flex-1" textareaClassName="resize-none" autoCapitalize="sentences" capitalizeOnBlur />
                           </div>
                         </div>
                       ))}
@@ -8531,8 +8537,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                       <Input value={card.subtitle} onChange={e => updateBlogInfoCard(card._id, 'subtitle', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
                                       <textarea value={card.text} onChange={e => updateBlogInfoCard(card._id, 'text', e.target.value)} autoCapitalize="sentences" spellCheck autoCorrect="on" placeholder="Description" rows={2} className="w-full text-sm rounded-md border border-input bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
                                       <div className="flex items-center gap-2 flex-wrap">
-                                        <input type="text" value={card.cta} onChange={e => updateBlogInfoCard(card._id, 'cta', e.target.value)} placeholder="Bouton (opt.)" className="h-7 px-2 rounded border border-border bg-background text-xs focus:outline-none focus:ring-1 focus:ring-ring flex-1 min-w-0" />
-                                        <input type="text" value={card.ctaUrl} onChange={e => updateBlogInfoCard(card._id, 'ctaUrl', e.target.value)} placeholder="URL" className="h-7 px-2 rounded border border-border bg-background text-xs focus:outline-none focus:ring-1 focus:ring-ring flex-1 min-w-0" />
+                                        <input {...proseProps} type="text" value={card.cta} onChange={e => updateBlogInfoCard(card._id, 'cta', e.target.value)} placeholder="Bouton (opt.)" className="h-7 px-2 rounded border border-border bg-background text-xs focus:outline-none focus:ring-1 focus:ring-ring flex-1 min-w-0" />
+                                        <input {...plainProps} type="text" value={card.ctaUrl} onChange={e => updateBlogInfoCard(card._id, 'ctaUrl', e.target.value)} placeholder="URL" className="h-7 px-2 rounded border border-border bg-background text-xs focus:outline-none focus:ring-1 focus:ring-ring flex-1 min-w-0" />
                                       </div>
                                     </div>
                                   )}
@@ -8626,7 +8632,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                             </div>
                           )}
                         </div>
-                        <input type="text" value={guideTitle} onChange={e => setGuideTitle(e.target.value)} placeholder="Nos guides automobiles" className="flex-1 text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
+                        <input {...proseProps} type="text" value={guideTitle} onChange={e => setGuideTitle(e.target.value)} onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setGuideTitle(v); }} placeholder="Nos guides automobiles" className="flex-1 text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
                       </div>
                       <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={guideTitleIconUploadRef} className="hidden" onChange={handleGuideTitleIconUpload} />
                       <div className="flex items-center gap-1.5 flex-wrap">
@@ -8691,7 +8697,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                             </div>
                           )}
                         </div>
-                        <input type="text" value={guideSubtitle} onChange={e => setGuideSubtitle(e.target.value)} placeholder="Conseils, comparatifs et guides d'achat de nos experts." className="flex-1 text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
+                        <input {...proseProps} type="text" value={guideSubtitle} onChange={e => setGuideSubtitle(e.target.value)} onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setGuideSubtitle(v); }} placeholder="Conseils, comparatifs et guides d'achat de nos experts." className="flex-1 text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
                       </div>
                       <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={guideSubtitleIconUploadRef} className="hidden" onChange={handleGuideSubtitleIconUpload} />
                       <div className="flex items-center gap-1.5 flex-wrap">
@@ -8823,7 +8829,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                           <span className="ml-auto text-[10px] text-muted-foreground/60">Optionnel</span>
                         </div>
                         <div className="p-4">
-                          <LinkedTextarea value={newPostIntro} onChange={setNewPostIntro} placeholder="Résumé du guide en une phrase…" rows={2} textareaClassName="resize-none" autoCapitalize="sentences" />
+                          <LinkedTextarea value={newPostIntro} onChange={setNewPostIntro} placeholder="Résumé du guide en une phrase…" rows={2} textareaClassName="resize-none" autoCapitalize="sentences" capitalizeOnBlur />
                         </div>
                       </div>
 
@@ -8835,7 +8841,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                           <span className="ml-auto text-[10px] text-muted-foreground/60">Optionnel</span>
                         </div>
                         <div className="p-4">
-                          <LinkedTextarea value={newPostBody} onChange={setNewPostBody} placeholder="Rédigez le contenu du guide ici…" rows={5} autoCapitalize="sentences" />
+                          <LinkedTextarea value={newPostBody} onChange={setNewPostBody} placeholder="Rédigez le contenu du guide ici…" rows={5} autoCapitalize="sentences" capitalizeOnBlur />
                         </div>
                       </div>
 
@@ -8848,10 +8854,10 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                            <span className="ml-auto text-[10px] text-muted-foreground/60">Optionnel</span>
                          </div>
                          <div className="p-4 space-y-2">
-                           <input type="text" value={newPostSeoTitle} onChange={e => setNewPostSeoTitle(e.target.value)} maxLength={60}
+                           <input {...proseProps} type="text" value={newPostSeoTitle} onChange={e => setNewPostSeoTitle(e.target.value)} maxLength={60}
                              placeholder="Titre SEO (60 car. max) — Ex : Guide entretien voiture | AutoMoto"
                              className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent" />
-                           <textarea value={newPostSeoDescription} onChange={e => setNewPostSeoDescription(e.target.value)} maxLength={160} rows={2}
+                           <textarea {...proseProps} value={newPostSeoDescription} onChange={e => setNewPostSeoDescription(e.target.value)} maxLength={160} rows={2}
                              placeholder="Méta-description (160 car. max) — résumé affiché par Google sous le titre."
                              className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-accent" />
                          </div>
@@ -8897,7 +8903,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                 </button>
                               )}
                             </div>
-                            <LinkedTextarea value={sec.text} onChange={v => setNewPostSections(prev => prev.map(s => s.id === sec.id ? {...s, text: v} : s))} placeholder="Légende ou texte de la section…" rows={4} className="flex-1" textareaClassName="resize-none" autoCapitalize="sentences" />
+                            <LinkedTextarea value={sec.text} onChange={v => setNewPostSections(prev => prev.map(s => s.id === sec.id ? {...s, text: v} : s))} placeholder="Légende ou texte de la section…" rows={4} className="flex-1" textareaClassName="resize-none" autoCapitalize="sentences" capitalizeOnBlur />
                           </div>
                         </div>
                       ))}
@@ -9067,8 +9073,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                       <Input value={card.subtitle} onChange={e => updateGuideInfoCard(card._id, 'subtitle', e.target.value)} autoCapitalize="sentences" spellCheck={true} autoCorrect="on" placeholder="Sous-titre (optionnel)" className="text-sm h-8" />
                                       <textarea value={card.text} onChange={e => updateGuideInfoCard(card._id, 'text', e.target.value)} autoCapitalize="sentences" spellCheck autoCorrect="on" placeholder="Description" rows={2} className="w-full text-sm rounded-md border border-input bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
                                       <div className="flex items-center gap-2 flex-wrap">
-                                        <input type="text" value={card.cta} onChange={e => updateGuideInfoCard(card._id, 'cta', e.target.value)} placeholder="Bouton (opt.)" className="h-7 px-2 rounded border border-border bg-background text-xs focus:outline-none focus:ring-1 focus:ring-ring flex-1 min-w-0" />
-                                        <input type="text" value={card.ctaUrl} onChange={e => updateGuideInfoCard(card._id, 'ctaUrl', e.target.value)} placeholder="URL" className="h-7 px-2 rounded border border-border bg-background text-xs focus:outline-none focus:ring-1 focus:ring-ring flex-1 min-w-0" />
+                                        <input {...proseProps} type="text" value={card.cta} onChange={e => updateGuideInfoCard(card._id, 'cta', e.target.value)} placeholder="Bouton (opt.)" className="h-7 px-2 rounded border border-border bg-background text-xs focus:outline-none focus:ring-1 focus:ring-ring flex-1 min-w-0" />
+                                        <input {...plainProps} type="text" value={card.ctaUrl} onChange={e => updateGuideInfoCard(card._id, 'ctaUrl', e.target.value)} placeholder="URL" className="h-7 px-2 rounded border border-border bg-background text-xs focus:outline-none focus:ring-1 focus:ring-ring flex-1 min-w-0" />
                                       </div>
                                     </div>
                                   )}
@@ -9304,7 +9310,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
             <div key={section.id} className="bg-card border border-border rounded-2xl p-4 space-y-3">
               {/* Section title + delete */}
               <div className="flex items-center gap-2">
-                <input
+                <input {...proseProps}
                   value={section.title}
                   onChange={e => setFooterSections(prev => prev.map((s, i) => i === sIdx ? { ...s, title: e.target.value } : s))}
                   placeholder="Titre de la colonne (ex : Nos services)"
@@ -9323,7 +9329,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
               <div className="space-y-2 pl-1">
                 {section.links.map((link, lIdx) => (
                   <div key={link.id} className="flex items-center gap-2">
-                    <input
+                    <input {...proseProps}
                       value={link.label}
                       onChange={e => setFooterSections(prev => prev.map((s, si) => si !== sIdx ? s : {
                         ...s, links: s.links.map((l, li) => li === lIdx ? { ...l, label: e.target.value } : l)
@@ -9331,7 +9337,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                       placeholder="Label"
                       className="w-32 flex-shrink-0 px-3 py-1.5 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent"
                     />
-                    <input
+                    <input {...plainProps}
                       value={link.url}
                       onChange={e => setFooterSections(prev => prev.map((s, si) => si !== sIdx ? s : {
                         ...s, links: s.links.map((l, li) => li === lIdx ? { ...l, url: e.target.value } : l)
@@ -9851,9 +9857,10 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
           <div className="space-y-2 pt-1">
             {confirmNoteId === b.id ? (
               <div className="space-y-2">
-                <textarea
+                <textarea {...proseProps}
                   value={confirmNote}
                   onChange={e => setConfirmNote(e.target.value)}
+                  onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setConfirmNote(v); }}
                   placeholder="Note de confirmation (optionnel, visible par l'acheteur)…"
                   rows={2}
                   className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent"
@@ -10446,7 +10453,7 @@ function BranchLocator({ branch, onLocated }: {
       <div className="grid grid-cols-2 gap-3">
         <div>
           <p className="text-xs text-muted-foreground mb-1">Latitude</p>
-          <input
+          <input {...plainProps}
             value={branch.lat ?? ''}
             onChange={e => onLocated(e.target.value, branch.lng ?? '')}
             placeholder="Ex : 5.3364"
@@ -10455,7 +10462,7 @@ function BranchLocator({ branch, onLocated }: {
         </div>
         <div>
           <p className="text-xs text-muted-foreground mb-1">Longitude</p>
-          <input
+          <input {...plainProps}
             value={branch.lng ?? ''}
             onChange={e => onLocated(branch.lat ?? '', e.target.value)}
             placeholder="Ex : -4.0267"
@@ -10811,7 +10818,7 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
       <div className="pt-3 border-t border-border space-y-2.5">
         <p className="text-xs font-semibold text-muted-foreground">Ajouter un collaborateur</p>
         <div className="flex gap-2">
-          <input
+          <input {...plainProps}
             type="tel"
             value={phone}
             onChange={e => setPhone(e.target.value)}
@@ -11124,7 +11131,7 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
 
       {/* Search */}
       <div className="relative">
-        <input
+        <input {...plainProps}
           type="text"
           value={listSearch}
           onChange={e => setListSearch(e.target.value)}
@@ -11576,25 +11583,25 @@ function BranchesEditor({ raw, onSave }: { raw?: string | null; onSave: (v: stri
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <p className="text-xs text-muted-foreground mb-1">Nom de la succursale *</p>
-              <input value={b.name} onChange={e => updateField(b.id, 'name', e.target.value)}
+              <input {...nameProps} value={b.name} onChange={e => updateField(b.id, 'name', e.target.value)}
                 placeholder="Ex : Succursale Zone 4"
                 className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent" />
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1">Ville *</p>
-              <input value={b.city} onChange={e => updateField(b.id, 'city', e.target.value)}
+              <input {...nameProps} value={b.city} onChange={e => updateField(b.id, 'city', e.target.value)}
                 placeholder="Ex : Abidjan"
                 className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent" />
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1">Adresse</p>
-              <input value={b.address} onChange={e => updateField(b.id, 'address', e.target.value)}
+              <input {...nameProps} value={b.address} onChange={e => updateField(b.id, 'address', e.target.value)}
                 placeholder="Ex : Rue des Jardins, Zone 4"
                 className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent" />
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1">Téléphone</p>
-              <input value={b.phone} onChange={e => updateField(b.id, 'phone', e.target.value)}
+              <input {...plainProps} value={b.phone} onChange={e => updateField(b.id, 'phone', e.target.value)}
                 placeholder="Ex : +225 07 00 00 00 00"
                 className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent" />
             </div>
@@ -12053,7 +12060,8 @@ export function DealerAvisSection({ dealerId }: { dealerId: number }) {
           )}
           {replyActive === r.id ? (
             <div className="ml-12 space-y-2">
-              <textarea value={replyTexts[r.id] ?? ''} onChange={e => setReplyTexts(t => ({ ...t, [r.id]: e.target.value }))}
+              <textarea {...proseProps} value={replyTexts[r.id] ?? ''} onChange={e => setReplyTexts(t => ({ ...t, [r.id]: e.target.value }))}
+                onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setReplyTexts(t => ({ ...t, [r.id]: v })); }}
                 placeholder="Rédigez votre réponse publique…" rows={3}
                 className="w-full text-sm border border-border rounded-xl px-3 py-2 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent" />
               <div className="flex gap-2">
@@ -12694,7 +12702,7 @@ export default function DealerDashboardPage() {
                             <input type="color" value={ts.color || '#374151'}
                               onChange={e => saveTs({ color: e.target.value })}
                               className="w-8 h-8 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
-                            <input type="text" value={ts.color || ''}
+                            <input {...plainProps} type="text" value={ts.color || ''}
                               placeholder="#374151"
                               onChange={e => saveTs({ color: e.target.value })}
                               className="w-20 text-xs rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
@@ -12811,7 +12819,7 @@ export default function DealerDashboardPage() {
                     <p className="text-sm text-muted-foreground mb-3">URL d'une vidéo YouTube qui se lit en arrière-plan du hero lorsqu'aucune photo de couverture n'est définie.</p>
                     <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
                       <div className="flex gap-3">
-                        <input type="url"
+                        <input {...plainProps} type="url"
                           defaultValue={heroVidUrl}
                           key={heroVidUrl}
                           placeholder="https://www.youtube.com/watch?v=…"
@@ -13672,7 +13680,7 @@ export default function DealerDashboardPage() {
                 {/* Certifications / Accréditations */}
                 <div className="sm:col-span-2">
                   <p className="text-xs text-muted-foreground font-medium mb-2 flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5" />Certifications & accréditations</p>
-                  <input
+                  <input {...proseProps}
                     type="text"
                     defaultValue={(getLatestDispOpts() as any).certifications || ''}
                     placeholder="Ex : Agrément DGSN, ISO 9001, Membre OICA…"
@@ -13776,7 +13784,7 @@ export default function DealerDashboardPage() {
                       ))}
                     </div>
                     <div className="flex items-center gap-2">
-                      <input
+                      <input {...nameProps}
                         id="brand-input-field"
                         type="text"
                         placeholder="Ex : Toyota, BMW, Mercedes…"

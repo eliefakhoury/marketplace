@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { MessageCircle, ChevronLeft, Send, Loader2, Ban, Flag, AlertTriangle, Search, CheckCheck, Trash2, ImagePlus, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { proseProps, plainProps, capSentences } from '@/lib/textAssist';
 
 export default function MessagesPage() {
   const { id } = useParams<{ id?: string }>();
@@ -321,6 +322,7 @@ export default function MessagesPage() {
             </div>
             <div className="relative">
               <input
+                {...plainProps}
                 type="text"
                 value={convSearch}
                 onChange={e => setConvSearch(e.target.value)}
@@ -702,12 +704,13 @@ export default function MessagesPage() {
                 )}
                 <div className="p-3 flex gap-2 items-end">
                 <textarea
+                  {...proseProps}
                   ref={inputRef}
                   value={draft}
                   onChange={e => { if (e.target.value.length <= 2000) setDraft(e.target.value); }}
                   onKeyDown={handleKey}
                   onFocus={() => setInputFocused(true)}
-                  onBlur={() => setInputFocused(false)}
+                  onBlur={e => { setInputFocused(false); const v = capSentences(e.target.value); if (v !== e.target.value && v.length <= 2000) setDraft(v); }}
                   placeholder="Votre message…"
                   rows={1}
                   className="flex-1 resize-none rounded-xl border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary min-h-[40px] max-h-32"
@@ -814,6 +817,7 @@ export default function MessagesPage() {
                 ))}
               </div>
               <textarea
+                {...proseProps}
                 value={reportReason}
                 onChange={e => setReportReason(e.target.value)}
                 placeholder="Ou décrivez librement le problème…"
@@ -836,6 +840,7 @@ export default function MessagesPage() {
                 ))}
               </div>
               <textarea
+                {...proseProps}
                 value={reportReason}
                 onChange={e => setReportReason(e.target.value)}
                 placeholder="Raison du litige (obligatoire)…"
@@ -843,8 +848,10 @@ export default function MessagesPage() {
                 className="w-full resize-none rounded-xl border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
               />
               <textarea
+                {...proseProps}
                 value={disputeDetails}
                 onChange={e => setDisputeDetails(e.target.value)}
+                onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setDisputeDetails(v); }}
                 placeholder="Détails supplémentaires (optionnel)…"
                 rows={3}
                 className="w-full resize-none rounded-xl border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"

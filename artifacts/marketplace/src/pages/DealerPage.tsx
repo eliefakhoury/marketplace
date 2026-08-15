@@ -21,6 +21,7 @@ import {
   PhoneCall, ChevronDown,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { proseProps, nameProps, plainProps, capSentences } from '@/lib/textAssist';
 
 // ── Social platform definitions (shared with storefront footer) ───────────────
 const SOCIAL_PLATFORMS_FT = [
@@ -1067,10 +1068,12 @@ function ReviewsList({ reviewsData: initial, dealerId, isOwnDealer, cardRadius, 
           {isOwnDealer && replyingId === r.id ? (
             <div className="ml-10 mt-2 space-y-2">
               <textarea
+                {...proseProps}
                 autoFocus
                 rows={3}
                 value={replyText}
                 onChange={e => setReplyText(e.target.value)}
+                onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setReplyText(v); }}
                 placeholder="Rédigez votre réponse…"
                 className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none"
               />
@@ -1370,9 +1373,11 @@ function FloatingChatWidget({ dealer, listings, brandColor, t = (s) => s }: Floa
                 {/* Input */}
                 <div className="flex items-end gap-2 px-3 py-2 border-t border-border shrink-0">
                   <textarea
+                    {...proseProps}
                     value={msgText}
                     onChange={e => setMsgText(e.target.value)}
                     onKeyDown={handleKeyDown}
+                    onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setMsgText(v); }}
                     placeholder={t('Votre message…')}
                     rows={2}
                     className="flex-1 resize-none text-sm px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:ring-1 focus:ring-accent/50 placeholder:text-muted-foreground"
@@ -3319,7 +3324,7 @@ export default function DealerPage() {
                         {showAnnoncesSearch && (
                           <div className="flex items-center gap-3 mb-4 flex-wrap">
                             <div className="relative flex-1 min-w-[180px] max-w-sm">
-                              <input type="text" value={annoncesSearch} onChange={e => { setAnnoncesSearch(e.target.value); setAnnoncesPage(0); }}
+                              <input {...plainProps} type="text" value={annoncesSearch} onChange={e => { setAnnoncesSearch(e.target.value); setAnnoncesPage(0); }}
                                 placeholder={t('Rechercher une annonce…')}
                                 className="w-full pl-9 pr-3 py-2 text-sm border border-border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-accent/50" />
                               <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
@@ -3893,7 +3898,8 @@ export default function DealerPage() {
                   </div>
                   <div>
                     <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">{t('Message (optionnel)')}</label>
-                    <textarea value={inlineBookingNote} onChange={e => setInlineBookingNote(e.target.value)}
+                    <textarea {...proseProps} value={inlineBookingNote} onChange={e => setInlineBookingNote(e.target.value)}
+                      onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setInlineBookingNote(v); }}
                       placeholder={t('Ex : Je souhaite venir avec un mécanicien…')}
                       rows={3} maxLength={400}
                       className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40" />
@@ -4044,8 +4050,10 @@ export default function DealerPage() {
                   {myRating > 0 && <span className="ml-2 text-sm text-muted-foreground">{t(['','Mauvais','Moyen','Bien','Très bien','Excellent'][myRating])}</span>}
                 </div>
                 <textarea
+                  {...proseProps}
                   value={myComment}
                   onChange={e => setMyComment(e.target.value)}
+                  onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setMyComment(v); }}
                   placeholder={t('Décrivez votre expérience avec ce concessionnaire (optionnel)…')}
                   rows={3}
                   maxLength={500}
@@ -5155,6 +5163,7 @@ export default function DealerPage() {
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t('Nom *')}</label>
                   <input
+                    {...nameProps}
                     required
                     type="text"
                     placeholder={t('Votre nom')}
@@ -5166,6 +5175,7 @@ export default function DealerPage() {
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t('Téléphone *')}</label>
                   <input
+                    {...plainProps}
                     required
                     type="tel"
                     placeholder="+224 620 000 000"
@@ -5190,6 +5200,7 @@ export default function DealerPage() {
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t('Quel type de véhicule cherchez-vous ?')}</label>
                 <input
+                  {...proseProps}
                   type="text"
                   placeholder={t('Ex: SUV essence, berline, 4x4…')}
                   value={callbackForm.vehicleInterest}
@@ -5215,10 +5226,12 @@ export default function DealerPage() {
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t('Message (optionnel)')}</label>
                 <textarea
+                  {...proseProps}
                   placeholder={t('Décrivez votre besoin…')}
                   rows={3}
                   value={callbackForm.message}
                   onChange={e => setCallbackForm(f => ({ ...f, message: e.target.value }))}
+                  onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setCallbackForm(f => ({ ...f, message: v })); }}
                   className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background resize-none focus:outline-none focus:ring-2 focus:ring-accent/50"
                 />
               </div>

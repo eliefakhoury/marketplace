@@ -1,6 +1,7 @@
 import React from 'react';
 import { SlidersHorizontal, X, LayoutGrid, List, ChevronLeft, ChevronRight, Car, ExternalLink } from 'lucide-react';
 import ListingCard from '@/components/ListingCard';
+import { plainProps } from '@/lib/textAssist';
 
 interface DealerVehiclesTabProps {
   d: any;
@@ -233,7 +234,7 @@ export default function DealerVehiclesTab({
             </button>
           )}
           <div className="relative">
-            <input type="text" value={vehSearch} onChange={e => setVehSearch(e.target.value)}
+            <input {...plainProps} type="text" value={vehSearch} onChange={e => setVehSearch(e.target.value)}
               placeholder={t('Titre, marque…')}
               className="h-8 pl-7 pr-3 text-xs border border-border rounded-lg bg-background focus:outline-none focus:ring-1 focus:ring-accent/40 w-36" />
             <svg className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>

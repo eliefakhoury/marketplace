@@ -1,5 +1,6 @@
 import React from 'react';
 import { FileText, Eye, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { plainProps } from '@/lib/textAssist';
 
 type FtSection = { id: string; image: string; text: string };
 type FtPost    = { id: string; title: string; coverImage: string; intro?: string; body: string; sections?: FtSection[]; createdAt: string };
@@ -141,6 +142,7 @@ export function DealerBlogTab({
       {posts.length > 3 && (
         <div className="relative max-w-sm">
           <input
+            {...plainProps}
             type="text" value={blogSearch}
             onChange={e => { setBlogSearch(e.target.value); setBlogPage(0); }}
             placeholder={t('Rechercher un article…')}
