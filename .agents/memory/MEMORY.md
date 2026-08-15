@@ -30,4 +30,5 @@
 - [DealerPage IIFE split approach](dealer-page-iife-split.md) — Python line-range splice to extract IIFEs; IIFE end detection must search for outer })()}  not nested ones; blog/guide tabs extracted to dealer/DealerBlogTab.tsx and dealer/DealerGuideTab.tsx
 - [Storefront heading icon system](heading-icon-system.md) — icons live in top-level displayOptions keys or per-card fields, render via renderWhyIcon + icoH2*/icoH3* so global icon colors/sizes apply; FAQ grouping must carry sectionTitleIcon
 - [Storefront section grouping rule](section-grouping-rule.md) — ALL card kinds group by sectionTitle (filled = new band+H2, blank = join previous); InfoPageBlocks needs sectionH2Style prop; à propos cards keyed by `size` not `type`
+- [Storefront i18n system](storefront-i18n.md) — French-keyed dictionary, t() prop into tab components; translate chrome only, never filter values or dealer content; never shadow `t`
 - [Tab component H2 style base pattern](tab-h2-style-base.md) — extracted tab components must spread h2InlineStyle as base then layer per-section overrides; local re-computation loses new keys and stale overrides shadow global settings

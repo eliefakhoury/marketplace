@@ -39,6 +39,7 @@ interface DealerBlogTabProps {
   _h2a:             string;
   _h3a:             string;
   setTab:           (tab: string) => void;
+  t?:               (s: string) => string;
 }
 
 export function DealerBlogTab({
@@ -50,6 +51,7 @@ export function DealerBlogTab({
   icoH2BoxStyle, icoH3BoxStyle, icoH2InlBoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls,
   renderWhyIcon,
   _h2a, _h3a, setTab,
+  t = (s) => s,
 }: DealerBlogTabProps) {
   const posts  = rawPosts as FtPost[];
   const _szM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
@@ -110,8 +112,8 @@ export function DealerBlogTab({
       <Header />
       <div className="py-20 text-center text-muted-foreground">
         <FileText className="w-10 h-10 mx-auto mb-3 opacity-20" />
-        <p className="text-sm font-medium">Aucun article pour le moment.</p>
-        <p className="text-xs mt-1 opacity-60">Les articles de blog apparaîtront ici dès leur publication.</p>
+        <p className="text-sm font-medium">{t('Aucun article pour le moment.')}</p>
+        <p className="text-xs mt-1 opacity-60">{t('Les articles de blog apparaîtront ici dès leur publication.')}</p>
       </div>
     </div>
   );
@@ -131,7 +133,7 @@ export function DealerBlogTab({
         <Header />
         {posts.length > 0 && (
           <p className={`text-xs text-muted-foreground mt-1 ${h2AlignCls}`}>
-            {blogSearch.trim() ? `${filteredPosts.length} sur ${posts.length}` : posts.length} article{posts.length > 1 ? 's' : ''}
+            {blogSearch.trim() ? `${filteredPosts.length} ${t('sur')} ${posts.length}` : posts.length} {posts.length > 1 ? t('articles') : t('article')}
           </p>
         )}
       </div>
@@ -141,7 +143,7 @@ export function DealerBlogTab({
           <input
             type="text" value={blogSearch}
             onChange={e => { setBlogSearch(e.target.value); setBlogPage(0); }}
-            placeholder="Rechercher un article…"
+            placeholder={t('Rechercher un article…')}
             className="w-full pl-9 pr-3 py-2 text-sm border border-border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
           />
           <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -153,8 +155,8 @@ export function DealerBlogTab({
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
         {filteredPosts.length === 0 && (
           <div className="col-span-full py-16 text-center text-muted-foreground">
-            <p className="text-sm font-medium">Aucun article pour « {blogSearch} ».</p>
-            <button type="button" onClick={() => setBlogSearch('')} className="mt-3 text-xs underline hover:text-foreground transition-colors">Effacer la recherche</button>
+            <p className="text-sm font-medium">{t('Aucun article pour')} « {blogSearch} ».</p>
+            <button type="button" onClick={() => setBlogSearch('')} className="mt-3 text-xs underline hover:text-foreground transition-colors">{t('Effacer la recherche')}</button>
           </div>
         )}
         {pagePosts.map(post => {
@@ -224,7 +226,7 @@ export function DealerBlogTab({
                           <img key={s.id} src={s.image} alt="" className="w-10 h-8 object-cover rounded" loading="lazy" />
                         ))}
                         {(post.sections ?? []).length > 3 && (
-                          <span className="text-xs text-muted-foreground self-center">+{(post.sections ?? []).length - 3} photo{(post.sections ?? []).length - 3 > 1 ? 's' : ''}</span>
+                          <span className="text-xs text-muted-foreground self-center">+{(post.sections ?? []).length - 3} {(post.sections ?? []).length - 3 > 1 ? t('photos') : t('photo')}</span>
                         )}
                       </div>
                     )}
@@ -235,7 +237,7 @@ export function DealerBlogTab({
                       </div>
                       <button type="button" onClick={e => { e.stopPropagation(); setSelectedPostId(post.id); }} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-lg hover:bg-muted">
                         <Eye className="w-3.5 h-3.5" />
-                        Lire
+                        {t('Lire')}
                       </button>
                     </div>
                   </div>

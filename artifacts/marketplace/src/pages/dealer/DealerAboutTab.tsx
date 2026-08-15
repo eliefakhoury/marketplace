@@ -44,6 +44,7 @@ interface DealerAboutTabProps {
   startConversation: any;  // mutation object from react-query
   setLocation: (path: string) => void;
   toast: (...args: any[]) => void;
+  t?: (s: string) => string;
 }
 
 export function DealerAboutTab({
@@ -57,6 +58,7 @@ export function DealerAboutTab({
   _icoColorSt, _cardRadStyle,
   _pageBackground, brandPrimary,
   renderWhyIcon, startConversation, setLocation, toast,
+  t = (s) => s,
 }: DealerAboutTabProps) {
   const hasDesc  = !!(disp.showDescription && d.description);
   const hasVideo = !!(disp.promoVideoUrl && disp.showPromoVideo !== false);
@@ -352,7 +354,7 @@ export function DealerAboutTab({
               const videoEl  = hasVideo ? (
                 ytEmbed
                   ? <div className="relative w-full rounded-xl overflow-hidden" style={{ paddingBottom: '56.25%' }}>
-                      <iframe src={ytEmbed} title="Vidéo de présentation"
+                      <iframe src={ytEmbed} title={t('Vidéo de présentation')}
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowFullScreen className="absolute inset-0 w-full h-full border-0" />
                     </div>
@@ -372,7 +374,7 @@ export function DealerAboutTab({
                         fontSize: _sz ? (_szM[_sz] ?? undefined) : undefined,
                       } as React.CSSProperties;
                     })()}>
-                    {disp.descriptionTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(disp.descriptionTitleIcon as string, icoH2IcnCls)}</span> : null}{disp.descriptionTitle ?? 'À propos'}
+                    {disp.descriptionTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(disp.descriptionTitleIcon as string, icoH2IcnCls)}</span> : null}{disp.descriptionTitle ?? t('À propos')}
                   </h2>
                   {disp.descriptionSubtitle && (
                     <h3 className={`${(disp as any).descriptionSubtitleSize ? `text-${(disp as any).descriptionSubtitleSize}` : 'text-lg'} mb-4 tracking-wide ${(disp as any).descriptionSubtitleAlign === 'center' ? 'text-center justify-center' : (disp as any).descriptionSubtitleAlign === 'right' ? 'text-right justify-end' : (disp as any).descriptionSubtitleAlign === 'left' ? 'text-left justify-start' : `${h3AlignCls} ${h3JustifyCls}`} flex items-center gap-1.5 ${disp.descriptionSubtitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionSubtitleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (disp as any).descriptionSubtitleFont || undefined, fontStyle: (disp as any).descriptionSubtitleItalic ? 'italic' : undefined, color: (disp as any).descriptionSubtitleColor || undefined }}>{disp.descriptionSubtitleIcon && <span className={`${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(disp.descriptionSubtitleIcon as string, icoH3IcnCls)}</span>}{disp.descriptionSubtitle as string}</h3>
@@ -403,12 +405,12 @@ export function DealerAboutTab({
               return (
                 <div>
                   <h2 className={`text-xl ${h2BoldCls} mb-6 ${h2CapsCls} tracking-wide flex items-center ${h2JustifyCls} gap-2`} style={h2InlineStyle}>
-                    <Play className="w-5 h-5" />Vidéo de présentation
+                    <Play className="w-5 h-5" />{t('Vidéo de présentation')}
                   </h2>
                   <div className="bg-card border border-border overflow-hidden sm:w-1/2" style={_cardRadStyle}>
                     {ytEmbed
                       ? <div className="relative w-full" style={{ paddingBottom: '56.25%' }}>
-                          <iframe src={ytEmbed} title="Vidéo de présentation"
+                          <iframe src={ytEmbed} title={t('Vidéo de présentation')}
                             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                             allowFullScreen className="absolute inset-0 w-full h-full border-0" />
                         </div>
@@ -462,7 +464,7 @@ export function DealerAboutTab({
       {(d.acceptedPayments as any as string[] | undefined)?.length ? (
         <div>
           <h2 className={`text-xl ${h2BoldCls} mb-4 ${h2CapsCls} tracking-wide flex items-center ${h2JustifyCls} gap-2`} style={h2InlineStyle}>
-            <CreditCard className="w-5 h-5" />Paiements acceptés
+            <CreditCard className="w-5 h-5" />{t('Paiements acceptés')}
           </h2>
           <div className="flex flex-wrap gap-2">
             {(d.acceptedPayments as any as string[]).map((method: string) => (
@@ -481,7 +483,7 @@ export function DealerAboutTab({
             {staffData.map((s: any) => {
               const name: string = s.user?.name ?? `Membre #${s.id}`;
               const initials = name.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase();
-              const roleLabel = s.role === 'manager' ? 'Manager' : 'Vendeur';
+              const roleLabel = s.role === 'manager' ? t('Manager') : t('Vendeur');
               return (
                 <div key={s.id} className="flex flex-col items-center gap-2.5 p-5 border border-border bg-card text-center min-h-[190px] justify-start" style={_cardRadStyle}>
                   <div className={`w-20 h-20 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center text-xl font-bold text-white ${icoH2Cls}`} style={(s.photoUrl || s.user?.avatarUrl) ? undefined : _icoColorSt}>
@@ -502,7 +504,7 @@ export function DealerAboutTab({
                             const conv = await startConversation.mutateAsync({ data: { dealerId: d.id } });
                             setLocation(`/messages/${conv.id}`);
                           } catch {
-                            toast({ title: 'Erreur', description: "Impossible d'ouvrir la conversation.", variant: 'destructive' });
+                            toast({ title: t('Erreur'), description: t("Impossible d'ouvrir la conversation."), variant: 'destructive' });
                           }
                         }}
                         disabled={startConversation.isPending}
@@ -511,7 +513,7 @@ export function DealerAboutTab({
                         {startConversation.isPending
                           ? <Loader2 className="w-3 h-3 animate-spin" />
                           : <MessageCircle className="w-3 h-3" />}
-                        Envoyer un message
+                        {t('Envoyer un message')}
                       </button>
                       {d.phone && (
                         <a
@@ -519,7 +521,7 @@ export function DealerAboutTab({
                           className="flex items-center justify-center gap-1.5 w-full px-3 py-1.5 rounded-lg text-xs font-semibold border border-border bg-muted/50 hover:bg-muted transition-colors"
                         >
                           <Phone className="w-3 h-3" />
-                          Appeler
+                          {t('Appeler')}
                         </a>
                       )}
                     </div>
@@ -538,7 +540,7 @@ export function DealerAboutTab({
         return (
           <div>
             <h2 className={`text-xl ${h2BoldCls} mb-4 ${h2CapsCls} tracking-wide flex items-center ${h2JustifyCls} gap-2`} style={h2InlineStyle}>
-              <Car className="w-5 h-5" />Marques représentées
+              <Car className="w-5 h-5" />{t('Marques représentées')}
             </h2>
             <div className="flex flex-wrap gap-2">
               {brands.map((b: string, i: number) => (
@@ -553,28 +555,28 @@ export function DealerAboutTab({
       {stats && (
         <div>
           <h2 className={`text-xl ${h2BoldCls} mb-6 ${h2CapsCls} tracking-wide flex items-center ${h2JustifyCls} gap-2`} style={h2InlineStyle}>
-            <BarChart2 className="w-5 h-5" />Statistiques
+            <BarChart2 className="w-5 h-5" />{t('Statistiques')}
           </h2>
           <div className={`bg-card border border-border p-6${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
               <div>
                 <p className="text-2xl font-bold text-green-600">{liveCount}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Annonces actives</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{t('Annonces actives')}</p>
               </div>
               <div>
                 <p className="text-2xl font-bold text-purple-600">{totalViews.toLocaleString('fr-FR')}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Vues totales</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{t('Vues totales')}</p>
               </div>
               {(stats as any).totalListings > 0 && (
                 <div>
                   <p className="text-2xl font-bold text-blue-600">{(stats as any).totalListings}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Total annonces</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{t('Total annonces')}</p>
                 </div>
               )}
               {(d as any).foundingYear && (
                 <div>
                   <p className="text-2xl font-bold text-orange-600">{new Date().getFullYear() - (d as any).foundingYear}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Ans d'expérience</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{t("Ans d'expérience")}</p>
                 </div>
               )}
             </div>
@@ -601,23 +603,23 @@ export function DealerAboutTab({
         return (
           <div>
             <h2 className={`text-xl ${h2BoldCls} mb-6 ${h2CapsCls} tracking-wide flex items-center ${h2JustifyCls} gap-2`} style={h2InlineStyle}>
-              <Clock className="w-5 h-5" />Horaires d'ouverture
+              <Clock className="w-5 h-5" />{t("Horaires d'ouverture")}
             </h2>
             <div className={`bg-card border border-border p-6${(disp as any).descriptionCardShadow ? ' shadow-md' : ''}`}>
               <div className="flex items-center gap-3 mb-4">
                 {todayRowAP && (
                   <span className={`text-sm px-3 py-1.5 rounded-full font-semibold ${isOpenNowAP ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
-                    {isOpenNowAP ? '✓ Ouvert maintenant' : '✕ Fermé aujourd\u2019hui'}
+                    {isOpenNowAP ? `✓ ${t('Ouvert maintenant')}` : `✕ ${t('Fermé aujourd\u2019hui')}`}
                   </span>
                 )}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2 gap-x-6">
                 {rows.map(r => (
                   <div key={r.day} className={`flex items-center justify-between gap-2 text-sm ${r.day === todayAbbrAP ? 'font-semibold' : ''}`}>
-                    <span className="font-medium text-foreground w-8">{r.day}</span>
+                    <span className="font-medium text-foreground w-8">{t(r.day)}</span>
                     {r.open
                       ? <span className="text-muted-foreground">{r.from} – {r.to}</span>
-                      : <span className="text-muted-foreground italic">Fermé</span>
+                      : <span className="text-muted-foreground italic">{t('Fermé')}</span>
                     }
                   </div>
                 ))}
@@ -634,7 +636,7 @@ export function DealerAboutTab({
           return (
             <div>
               <h2 className={`text-xl ${h2BoldCls} mb-4 ${h2CapsCls} tracking-wide flex items-center ${h2JustifyCls} gap-2`} style={h2InlineStyle}>
-                <Globe className="w-5 h-5" />Langues parlées
+                <Globe className="w-5 h-5" />{t('Langues parlées')}
               </h2>
               <div className="flex flex-wrap gap-2">
                 {langs.map((l: string, i: number) => (
@@ -649,7 +651,7 @@ export function DealerAboutTab({
         {(disp as any).certifications && (
           <div>
             <h2 className={`text-xl ${h2BoldCls} mb-4 ${h2CapsCls} tracking-wide flex items-center ${h2JustifyCls} gap-2`} style={h2InlineStyle}>
-              <ShieldCheck className="w-5 h-5" />Certifications
+              <ShieldCheck className="w-5 h-5" />{t('Certifications')}
             </h2>
             <div className={`bg-card border border-border p-5${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
               <p className="text-sm text-muted-foreground leading-relaxed">{(disp as any).certifications}</p>

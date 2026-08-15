@@ -39,6 +39,7 @@ interface DealerGuideTabProps {
   _h2a:             string;
   _h3a:             string;
   setTab:           (tab: string) => void;
+  t?:               (s: string) => string;
 }
 
 export function DealerGuideTab({
@@ -50,6 +51,7 @@ export function DealerGuideTab({
   icoH2BoxStyle, icoH3BoxStyle, icoH2InlBoxStyle, icoH2IcnCls, icoH3IcnCls, icoH2Cls, icoH3Cls,
   renderWhyIcon,
   _h2a, _h3a, setTab,
+  t = (s) => s,
 }: DealerGuideTabProps) {
   const posts  = rawPosts as FtPost[];
   const _szM: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
@@ -110,8 +112,8 @@ export function DealerGuideTab({
       <Header />
       <div className="py-20 text-center text-muted-foreground">
         <BookOpen className="w-10 h-10 mx-auto mb-3 opacity-20" />
-        <p className="text-sm font-medium">Aucun guide pour le moment.</p>
-        <p className="text-xs mt-1 opacity-60">Les guides et conseils apparaîtront ici dès leur publication.</p>
+        <p className="text-sm font-medium">{t('Aucun guide pour le moment.')}</p>
+        <p className="text-xs mt-1 opacity-60">{t('Les guides et conseils apparaîtront ici dès leur publication.')}</p>
       </div>
     </div>
   );
@@ -131,7 +133,7 @@ export function DealerGuideTab({
         <Header />
         {posts.length > 0 && (
           <p className={`text-xs text-muted-foreground mt-1 ${h2AlignCls}`}>
-            {guideSearch.trim() ? `${filteredPosts.length} sur ${posts.length}` : posts.length} guide{posts.length > 1 ? 's' : ''}
+            {guideSearch.trim() ? `${filteredPosts.length} ${t('sur')} ${posts.length}` : posts.length} {posts.length > 1 ? t('guides') : t('guide')}
           </p>
         )}
       </div>
@@ -141,7 +143,7 @@ export function DealerGuideTab({
           <input
             type="text" value={guideSearch}
             onChange={e => { setGuideSearch(e.target.value); setGuidePage(0); }}
-            placeholder="Rechercher un guide…"
+            placeholder={t('Rechercher un guide…')}
             className="w-full pl-9 pr-3 py-2 text-sm border border-border rounded-xl bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
           />
           <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -153,8 +155,8 @@ export function DealerGuideTab({
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
         {filteredPosts.length === 0 && (
           <div className="col-span-full py-16 text-center text-muted-foreground">
-            <p className="text-sm font-medium">Aucun guide pour « {guideSearch} ».</p>
-            <button type="button" onClick={() => setGuideSearch('')} className="mt-3 text-xs underline hover:text-foreground transition-colors">Effacer la recherche</button>
+            <p className="text-sm font-medium">{t('Aucun guide pour')} « {guideSearch} ».</p>
+            <button type="button" onClick={() => setGuideSearch('')} className="mt-3 text-xs underline hover:text-foreground transition-colors">{t('Effacer la recherche')}</button>
           </div>
         )}
         {pagePosts.map(post => {
@@ -182,7 +184,7 @@ export function DealerGuideTab({
                   <div className="p-6 sm:p-8">
                     <div className="flex items-start justify-between gap-4 mb-1">
                       <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-muted text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                        <BookOpen className="w-3 h-3" />Guide
+                        <BookOpen className="w-3 h-3" />{t('Guide')}
                       </span>
                       {!post.coverImage && (
                         <button type="button" onClick={() => setSelectedPostId(null)} className="shrink-0 w-8 h-8 rounded-full bg-muted flex items-center justify-center hover:bg-border transition-colors">
@@ -221,7 +223,7 @@ export function DealerGuideTab({
                   )}
                   <div className="p-5 flex flex-col flex-1">
                     <span className="inline-flex items-center self-start gap-1 px-2 py-0.5 mb-2 rounded-full bg-muted text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      <BookOpen className="w-2.5 h-2.5" />Guide
+                      <BookOpen className="w-2.5 h-2.5" />{t('Guide')}
                     </span>
                     <h3 className="post-card-title font-semibold leading-snug mb-2" style={_postH3Style}>{post.title}</h3>
                     {post.intro && <p className="text-sm font-medium text-foreground/70 leading-relaxed mb-2 line-clamp-2">{stripLinks(post.intro)}</p>}
@@ -232,7 +234,7 @@ export function DealerGuideTab({
                           <img key={s.id} src={s.image} alt="" className="w-10 h-8 object-cover rounded" loading="lazy" />
                         ))}
                         {(post.sections ?? []).length > 3 && (
-                          <span className="text-xs text-muted-foreground self-center">+{(post.sections ?? []).length - 3} photo{(post.sections ?? []).length - 3 > 1 ? 's' : ''}</span>
+                          <span className="text-xs text-muted-foreground self-center">+{(post.sections ?? []).length - 3} {(post.sections ?? []).length - 3 > 1 ? t('photos') : t('photo')}</span>
                         )}
                       </div>
                     )}
@@ -242,7 +244,7 @@ export function DealerGuideTab({
                       </p>
                       <button type="button" onClick={e => { e.stopPropagation(); setSelectedPostId(post.id); }} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-lg hover:bg-muted">
                         <Eye className="w-3.5 h-3.5" />
-                        Lire
+                        {t('Lire')}
                       </button>
                     </div>
                   </div>

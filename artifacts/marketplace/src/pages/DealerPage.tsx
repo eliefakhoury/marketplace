@@ -3468,6 +3468,7 @@ export default function DealerPage() {
             setVehMaxKm={setVehMaxKm} setVehFirstOwner={setVehFirstOwner} setVehWarranty={setVehWarranty}
             setVehSort={setVehSort} setVehView={setVehView} setVehPage={setVehPage}
             setTab={setTab} setLocation={setLocation}
+            t={t}
           />
         )}
 
@@ -3512,6 +3513,7 @@ export default function DealerPage() {
             startConversation={startConversation}
             setLocation={setLocation}
             toast={toast}
+            t={t}
           />
         )}
 
@@ -4165,6 +4167,7 @@ export default function DealerPage() {
             _h2a={_h2a}
             _h3a={_h3a}
             setTab={setTab}
+            t={t}
           />
         )}
 
@@ -4206,6 +4209,7 @@ export default function DealerPage() {
             _h2a={_h2a}
             _h3a={_h3a}
             setTab={setTab}
+            t={t}
           />
         )}
 
