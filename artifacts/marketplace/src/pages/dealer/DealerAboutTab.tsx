@@ -378,6 +378,12 @@ export function DealerAboutTab({
                     <h3 className={`${(disp as any).descriptionSubtitleSize ? `text-${(disp as any).descriptionSubtitleSize}` : 'text-lg'} mb-4 tracking-wide ${(disp as any).descriptionSubtitleAlign === 'center' ? 'text-center justify-center' : (disp as any).descriptionSubtitleAlign === 'right' ? 'text-right justify-end' : (disp as any).descriptionSubtitleAlign === 'left' ? 'text-left justify-start' : `${h3AlignCls} ${h3JustifyCls}`} flex items-center gap-1.5 ${disp.descriptionSubtitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionSubtitleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (disp as any).descriptionSubtitleFont || undefined, fontStyle: (disp as any).descriptionSubtitleItalic ? 'italic' : undefined, color: (disp as any).descriptionSubtitleColor || undefined }}>{disp.descriptionSubtitleIcon && <span className={`${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(disp.descriptionSubtitleIcon as string, icoH3IcnCls)}</span>}{disp.descriptionSubtitle as string}</h3>
                   )}
                   <div className={`bg-card border border-border p-6${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
+                    {typeof (disp as any).dealerType === 'string' && (disp as any).dealerType.trim() !== '' && (
+                      <span className="inline-flex items-center gap-1.5 bg-muted text-muted-foreground text-xs font-semibold px-2.5 py-1 rounded-full border border-border mb-4">
+                        <Car className="w-3.5 h-3.5" />
+                        {((disp as any).dealerType as string).trim()}
+                      </span>
+                    )}
                     {hasVideo
                       ? <div className="flex flex-col sm:flex-row gap-6 items-center">
                           <p className={`flex-1 ${disp.descriptionSize ? `text-${disp.descriptionSize}` : ''} text-gray-700 leading-relaxed whitespace-pre-line`} style={{ fontFamily: (disp.descriptionFont as string) || undefined }}>{d.description}</p>

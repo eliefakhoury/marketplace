@@ -36,6 +36,16 @@ export default function DealerCard({ dealer }: DealerCardProps) {
   })();
   const [showBranches, setShowBranches] = useState(false);
 
+  // Concession type — stored in displayOptions JSON (e.g. "Indépendant", "Importateur")
+  const dealerType: string = (() => {
+    try {
+      const raw = (dealer as any).displayOptions;
+      if (!raw) return '';
+      const t = JSON.parse(raw)?.dealerType;
+      return typeof t === 'string' ? t.trim() : '';
+    } catch { return ''; }
+  })();
+
   return (
     <div className="group bg-card rounded-2xl border border-border overflow-hidden hover:shadow-xl transition-all duration-300 hover:-translate-y-0.5 cursor-pointer h-full flex flex-col">
 
@@ -107,6 +117,16 @@ export default function DealerCard({ dealer }: DealerCardProps) {
               )}
             </div>
           </div>
+
+          {/* Concession type badge */}
+          {dealerType && (
+            <div>
+              <span className="inline-flex items-center gap-1 bg-muted text-muted-foreground text-[10px] font-semibold px-2 py-0.5 rounded-full border border-border">
+                <Car className="w-3 h-3" />
+                {dealerType}
+              </span>
+            </div>
+          )}
 
           {/* Description — 2-line clamp */}
           {dealer.description && (
