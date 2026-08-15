@@ -44,3 +44,11 @@ All under `/api/auctions` in `artifacts/api-server/src/routes/auctions.ts`:
 
 ## Why
 Reserve price bid identity is never exposed — bid history masks all bidders as "Enchérisseur #N" except isYours flag for the current user.
+
+
+## Race-safe finalization (added 2026-08-15)
+- **Rule:** auction close and bid acceptance must be mutually exclusive via conditional UPDATEs, never read-then-write.
+- Close: `UPDATE ... SET status='ended', winner_id=CASE(reserve check) WHERE id AND status='live' AND ends_at<=now() RETURNING` — no row = another instance claimed it or a late bid extended endsAt; skip all side effects (notifications, conversation, messages).
+- Bid: conditional UPDATE guarded by `status='live' AND ends_at>now() AND current_bid = <value read>` (isNull when no bid yet); no row → 409 "actualisez et réessayez". Insert the auction_bids row only AFTER the claim succeeds.
+- Winner conversation: participant/sender must be the LISTING owner (listings.user_id), not auctions.seller_id — a staff member may have created the auction and wouldn't be a participant of an existing (listing, buyer) conversation.
+- **Why:** duplicate scheduler instances double-send notifications; last-second bids can desync winner_id from current_bid.

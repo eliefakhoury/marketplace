@@ -11674,22 +11674,16 @@ function DealerAuctionCountdown({ endsAt }: { endsAt: string }) {
   );
 }
 
-function DealerAuctionsOverview({ dealerId, onMarkSold }: { dealerId: number; onMarkSold: (listingId: number) => void }) {
+function DealerAuctionsOverview({ rows, onMarkSold }: { rows: any[]; onMarkSold: (listingId: number) => void }) {
   const [, setLocation] = useLocation();
-  const [rows, setRows] = useState<any[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    const load = () => customFetch(`/api/dealers/${dealerId}/auctions`)
-      .then((d: any) => { if (alive) { setRows(Array.isArray(d) ? d : []); setLoaded(true); } })
-      .catch(() => { if (alive) setLoaded(true); });
-    load();
-    const id = setInterval(load, 15_000); // refresh bids/prices every 15s
-    return () => { alive = false; clearInterval(id); };
-  }, [dealerId]);
-
-  const relevant = rows.filter(a => a.status === 'live' || (a.status === 'ended' && a.winnerId != null && a.listingStatus !== 'sold'));
-  if (!loaded || relevant.length === 0) return null;
+  const relevant = rows;
+  if (relevant.length === 0) {
+    return (
+      <div className="bg-card border border-border rounded-2xl p-6 text-center text-sm text-muted-foreground">
+        Aucune enchère en cours ou remportée pour le moment. Choisissez « Enchère » comme mode de vente en déposant une annonce.
+      </div>
+    );
+  }
   const fcfa = (n: number) => (n ?? 0).toLocaleString('fr-FR') + ' FCFA';
 
   return (
@@ -11764,6 +11758,19 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
   const [depositOpen, setDepositOpen] = useState(false);
   const [editListing, setEditListing] = useState<any | null>(null);
   const [auctionListing, setAuctionListing] = useState<any | null>(null);
+  // Auctions data + toggle: shown at the bottom when the « Enchères » filter link is active
+  const [auctionsView, setAuctionsView] = useState(false);
+  const [auctionRows, setAuctionRows] = useState<any[]>([]);
+  useEffect(() => {
+    let alive = true;
+    const load = () => customFetch(`/api/dealers/${dealerId}/auctions`)
+      .then((d: any) => { if (alive) setAuctionRows(Array.isArray(d) ? d : []); })
+      .catch(() => {});
+    load();
+    const iv = setInterval(load, 15_000);
+    return () => { alive = false; clearInterval(iv); };
+  }, [dealerId]);
+  const relevantAuctions = auctionRows.filter(a => a.status === 'live' || (a.status === 'ended' && a.winnerId != null && a.listingStatus !== 'sold'));
 
   // CSV import dialog state
   const [csvDialogOpen, setCsvDialogOpen] = useState(false);
@@ -11942,16 +11949,6 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
         <DealerDepositPanel dealerId={dealerId} onClose={() => setDepositOpen(false)} onCreated={() => refetch()} />
       )}
 
-      {/* Auctions overview — live + won auctions on the dealership's vehicles */}
-      <DealerAuctionsOverview dealerId={dealerId} onMarkSold={async (listingId) => {
-        if (!confirm('Marquer ce véhicule comme vendu ?')) return;
-        try {
-          await markSold.mutateAsync({ listingId });
-          toast({ title: 'Annonce marquée comme vendue ✓' });
-          refetch();
-        } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
-      }} />
-
       {/* Internal auction form — inline within the page */}
       {auctionListing && (
         <DealerAuctionPanel key={auctionListing.id} listing={auctionListing}
@@ -12083,6 +12080,10 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
             {s !== 'all' && data && ` (${listings.length})`}
           </button>
         ))}
+        <button onClick={() => setAuctionsView(v => !v)}
+          className={`text-xs px-3 py-1.5 rounded-lg border font-medium transition-colors ${auctionsView ? 'bg-amber-500 text-white border-amber-500' : 'border-amber-400 text-amber-700 hover:bg-amber-50'}`}>
+          🔨 Enchères{relevantAuctions.length > 0 ? ` (${relevantAuctions.length})` : ''}
+        </button>
         {(listStatus !== 'all' || listSearch || listVehType) && (
           <button onClick={() => { setListStatus('all'); setListSearch(''); setListVehType(''); setListPage(1); }}
             className="ml-auto flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground border border-border rounded-lg px-2.5 py-1.5 hover:bg-muted transition-colors focus:outline-none">
@@ -12430,6 +12431,18 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
             Suivant →
           </button>
         </div>
+      )}
+
+      {/* Auctions overview — displayed at the bottom when the Enchères link is active */}
+      {auctionsView && (
+        <DealerAuctionsOverview rows={relevantAuctions} onMarkSold={async (listingId) => {
+          if (!confirm('Marquer ce véhicule comme vendu ?')) return;
+          try {
+            await markSold.mutateAsync({ listingId });
+            toast({ title: 'Annonce marquée comme vendue ✓' });
+            refetch();
+          } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+        }} />
       )}
     </div>
   );

@@ -198,9 +198,10 @@ router.get("/conversations", requireAuth, async (req, res): Promise<void> => {
   // Build O(1) lookup maps
   const listingMap  = new Map(listingRows.map(l => [l.id, l]));
   const userMap     = new Map(userRows.map(u => [u.id, u]));
+  // db.execute() returns a result object with a `rows` property (not a bare array)
+  const lastMsgRowsArr = (Array.isArray(lastMessageRows) ? lastMessageRows : (lastMessageRows as any).rows ?? []) as Array<{ conversation_id: number; body: string; created_at: Date }>;
   const lastMsgMap  = new Map(
-    (lastMessageRows as unknown as Array<{ conversation_id: number; body: string; created_at: Date }>)
-      .map(r => [r.conversation_id, { body: r.body, createdAt: r.created_at }]),
+    lastMsgRowsArr.map(r => [r.conversation_id, { body: r.body, createdAt: r.created_at }]),
   );
   const unreadMap        = new Map(unreadRows.map(r => [r.conversationId, r.unread]));
   const blockedByMeSet   = new Set(blocksByMe.map(b => b.blockedId));

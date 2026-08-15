@@ -16,7 +16,7 @@
  *   POST   /auctions/:id/watch    — toggle watch (auth)
  */
 import { Router, type Request, type Response } from "express";
-import { eq, and, sql, desc, count, inArray } from "drizzle-orm";
+import { eq, and, sql, desc, count, inArray, isNull } from "drizzle-orm";
 import {
   db,
   auctionsTable,
@@ -685,16 +685,6 @@ router.post("/auctions/:id/bid", requireAuth, async (req: Request, res: Response
 
   const prevBidderId = auction.currentBidderId;
 
-  await db
-    .insert(auctionBidsTable)
-    .values({
-      auctionId: id,
-      userId: user.id,
-      amount: amountNum,
-      isAutoBid: false,
-      maxAutoBid: maxAutoBid != null ? Number(maxAutoBid) : null,
-    });
-
   const now = new Date();
   let newEndsAt = auction.endsAt;
   let newExtensionCount = auction.extensionCount;
@@ -705,7 +695,11 @@ router.post("/auctions/:id/bid", requireAuth, async (req: Request, res: Response
     newExtensionCount += 1;
   }
 
-  await db
+  // Conditional claim: only accept the bid if the auction is still live, not
+  // past its deadline, and the price hasn't moved since we validated it. This
+  // makes bidding mutually exclusive with scheduler closure and with
+  // concurrent bids (stale minimum → 409, retry with fresh price).
+  const [claimed] = await db
     .update(auctionsTable)
     .set({
       currentBid: amountNum,
@@ -714,7 +708,30 @@ router.post("/auctions/:id/bid", requireAuth, async (req: Request, res: Response
       extensionCount: newExtensionCount,
       updatedAt: now,
     })
-    .where(eq(auctionsTable.id, id));
+    .where(and(
+      eq(auctionsTable.id, id),
+      eq(auctionsTable.status, "live"),
+      sql`${auctionsTable.endsAt} > now()`,
+      auction.currentBid !== null
+        ? eq(auctionsTable.currentBid, auction.currentBid)
+        : isNull(auctionsTable.currentBid),
+    ))
+    .returning({ id: auctionsTable.id });
+
+  if (!claimed) {
+    res.status(409).json({ error: "L'enchère vient d'évoluer ou est terminée — actualisez et réessayez" });
+    return;
+  }
+
+  await db
+    .insert(auctionBidsTable)
+    .values({
+      auctionId: id,
+      userId: user.id,
+      amount: amountNum,
+      isAutoBid: false,
+      maxAutoBid: maxAutoBid != null ? Number(maxAutoBid) : null,
+    });
 
   // Auto-bid counter
   if (prevBidderId && prevBidderId !== user.id) {
@@ -750,7 +767,7 @@ router.post("/auctions/:id/bid", requireAuth, async (req: Request, res: Response
             currentBidderId: prevBidderId,
             updatedAt: new Date(),
           })
-          .where(eq(auctionsTable.id, id));
+          .where(and(eq(auctionsTable.id, id), eq(auctionsTable.status, "live")));
       }
     }
   }

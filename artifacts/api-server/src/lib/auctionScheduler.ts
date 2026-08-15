@@ -79,43 +79,64 @@ async function closeAuction(auction: {
   currentBidderId: number | null;
   reservePrice: number | null;
 }): Promise<void> {
-  const reserveMet =
-    auction.reservePrice === null ||
-    (auction.currentBid !== null && auction.currentBid >= auction.reservePrice);
-
-  const winnerId =
-    auction.currentBidderId !== null && reserveMet
-      ? auction.currentBidderId
-      : null;
-
   const now = new Date();
 
-  await db
+  // Atomically claim the closure: only the caller that flips live → ended
+  // performs side effects (notifications, conversation). Winner is derived
+  // from the committed final state, in SQL, so a concurrent last-second bid
+  // cannot desync winnerId from currentBid/currentBidderId.
+  const [closed] = await db
     .update(auctionsTable)
     .set({
       status: "ended",
-      winnerId: winnerId ?? undefined,
-      winnerNotifiedAt: winnerId ? now : undefined,
+      winnerId: sql`CASE WHEN ${auctionsTable.currentBidderId} IS NOT NULL AND (${auctionsTable.reservePrice} IS NULL OR ${auctionsTable.currentBid} >= ${auctionsTable.reservePrice}) THEN ${auctionsTable.currentBidderId} END`,
       updatedAt: now,
     })
-    .where(eq(auctionsTable.id, auction.id));
+    .where(and(
+      eq(auctionsTable.id, auction.id),
+      eq(auctionsTable.status, "live"),
+      lte(auctionsTable.endsAt, now),
+    ))
+    .returning({
+      winnerId: auctionsTable.winnerId,
+      currentBid: auctionsTable.currentBid,
+      sellerId: auctionsTable.sellerId,
+    });
 
-  logger.info(
-    { auctionId: auction.id, winnerId, reserveMet },
-    "Auction closed",
-  );
+  if (!closed) {
+    // Another scheduler instance claimed it, or a late bid extended endsAt.
+    logger.info({ auctionId: auction.id }, "Auction closure skipped (already claimed or extended)");
+    return;
+  }
 
-  // Fetch listing title for notification messages
+  const winnerId = closed.winnerId;
+  auction.currentBid = closed.currentBid;
+  if (winnerId) {
+    await db.update(auctionsTable)
+      .set({ winnerNotifiedAt: now })
+      .where(eq(auctionsTable.id, auction.id));
+  }
+
+  logger.info({ auctionId: auction.id, winnerId }, "Auction closed");
+
+  // Fetch listing title + owner for notifications and the conversation
   let listingTitle = "votre véhicule";
+  // Canonical conversation seller: the listing owner (dealer principal) — the
+  // auction may have been created by a staff member who is not a participant
+  // of an existing (listing, buyer) conversation.
+  let conversationSellerId = auction.sellerId;
   try {
     const [listing] = await db
-      .select({ title: listingsTable.title })
+      .select({ title: listingsTable.title, userId: listingsTable.userId })
       .from(listingsTable)
       .where(eq(listingsTable.id, auction.listingId))
       .limit(1);
-    if (listing) listingTitle = listing.title;
+    if (listing) {
+      listingTitle = listing.title;
+      if (listing.userId != null) conversationSellerId = listing.userId;
+    }
   } catch (err) {
-    logger.warn({ err, auctionId: auction.id }, "Could not fetch listing title for notification");
+    logger.warn({ err, auctionId: auction.id }, "Could not fetch listing for notification");
   }
 
   const bidStr = auction.currentBid?.toLocaleString("fr-CI") ?? "—";
@@ -127,7 +148,7 @@ async function closeAuction(auction: {
     try {
       const [conv] = await db
         .insert(conversationsTable)
-        .values({ listingId: auction.listingId, buyerId: winnerId, sellerId: auction.sellerId })
+        .values({ listingId: auction.listingId, buyerId: winnerId, sellerId: conversationSellerId })
         .onConflictDoUpdate({
           target: [conversationsTable.listingId, conversationsTable.buyerId],
           set: { lastMessageAt: new Date() },
@@ -136,7 +157,7 @@ async function closeAuction(auction: {
       if (conv) {
         await db.insert(messagesTable).values({
           conversationId: conv.id,
-          senderId: auction.sellerId,
+          senderId: conversationSellerId,
           body: `🏆 Enchère terminée — « ${listingTitle} » vous est adjugé pour ${bidStr} FCFA. Écrivez-nous ici pour convenir du paiement et de la remise du véhicule.`,
         });
       }
