@@ -11205,7 +11205,7 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
 
 
 // ── Internal deposit dialog — create a dealership listing without leaving the pro space ──
-function DealerDepositDialog({ dealerId, onClose, onCreated }: { dealerId: number; onClose: () => void; onCreated: () => void }) {
+function DealerDepositPanel({ dealerId, onClose, onCreated }: { dealerId: number; onClose: () => void; onCreated: () => void }) {
   const { toast } = useToast();
   const [form, setForm] = useState({
     title: '', make: '', model: '', year: '', price: '', mileage: '',
@@ -11279,8 +11279,8 @@ function DealerDepositDialog({ dealerId, onClose, onCreated }: { dealerId: numbe
 
   const inputCls = 'w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-accent/40';
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-background rounded-2xl shadow-xl w-full max-w-2xl flex flex-col max-h-[90vh]">
+    <div className="bg-card border border-border rounded-2xl">
+      <div className="flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
           <div>
             <h3 className="font-semibold text-base">Déposer une annonce</h3>
@@ -11288,7 +11288,7 @@ function DealerDepositDialog({ dealerId, onClose, onCreated }: { dealerId: numbe
           </div>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors"><X className="w-5 h-5" /></button>
         </div>
-        <div className="p-5 space-y-4 overflow-y-auto">
+        <div className="p-5 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2">
               <label className="text-xs font-medium text-muted-foreground">Titre *</label>
@@ -11550,9 +11550,9 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
         </div>
       </div>
 
-      {/* Internal deposit dialog */}
+      {/* Internal deposit form — inline within the page */}
       {depositOpen && (
-        <DealerDepositDialog dealerId={dealerId} onClose={() => setDepositOpen(false)} onCreated={() => refetch()} />
+        <DealerDepositPanel dealerId={dealerId} onClose={() => setDepositOpen(false)} onCreated={() => refetch()} />
       )}
 
       {/* CSV Import Dialog */}
