@@ -71,3 +71,6 @@ All storefront card titles (vehicle ListingCard, blog/guide list cards) are `<h3
 
 ## Stale displayOptions keys can hijack new fallback features
 When adding new displayOptions keys with "absent = fallback" semantics (e.g. cardTitle*), first check dealer rows for pre-existing keys with the same names — dealer 2 had inert cardTitleColor/#444444 + cardTitleItalic from an old experiment that instantly activated and looked like "global settings not followed". Query: `SELECT id FROM dealers WHERE display_options::jsonb ?| array['newKey1','newKey2']` and clear inert leftovers before shipping.
+
+## Inline-style rule for per-element overrides
+The global `[data-dealer-content] h3` (and h1/h2/h4/p) CSS rules have specificity 0,1,1 and BEAT Tailwind utility classes (0,1,0). Any per-element typography override (per-branch name bold/caps, per-card styles) must be applied as INLINE styles, never as `font-bold`/`uppercase` classes, or the global settings silently win.

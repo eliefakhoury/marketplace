@@ -2088,8 +2088,12 @@ export default function DealerPage() {
   const h2CapsCls = _gh2Caps === false ? ''            : 'uppercase';
   const h3JustifyCls = _h3a === 'center' ? 'justify-center' : _h3a === 'right' ? 'justify-end' : 'justify-start';
   const _branchNameProps = (b: BranchDef): { cls: string; style: React.CSSProperties } => ({
-    cls: `leading-tight ${b.nameBold != null ? (b.nameBold ? 'font-bold' : 'font-normal') : (_gh3Bold === false ? 'font-normal' : 'font-semibold')} ${b.nameCaps != null ? (b.nameCaps ? 'uppercase tracking-wide' : '') : (_gh3Caps ? 'uppercase tracking-wide' : '')}`,
+    // Per-branch overrides must be INLINE styles: the global [data-dealer-content] h3
+    // CSS rule (specificity 0,1,1) beats Tailwind utility classes (0,1,0).
+    cls: `leading-tight ${b.nameBold == null && _gh3Bold !== false ? 'font-semibold' : ''} ${b.nameCaps == null && _gh3Caps ? 'uppercase tracking-wide' : ''}`,
     style: {
+      ...(b.nameBold != null ? { fontWeight: b.nameBold ? 700 : 400 } : _gh3Bold === false ? { fontWeight: 400 } : {}),
+      ...(b.nameCaps != null ? { textTransform: b.nameCaps ? ('uppercase' as const) : ('none' as const), ...(b.nameCaps ? { letterSpacing: '0.025em' } : {}) } : {}),
       ...(_gh3Color ? { color: _gh3Color } : {}),
       ...(_gh3Italic ? { fontStyle: 'italic' as const } : {}),
       ...((b.nameSize && _gh2SzM[b.nameSize]) ? { fontSize: _gh2SzM[b.nameSize] } : (_gh3Size && _gh2SzM[_gh3Size]) ? { fontSize: _gh2SzM[_gh3Size] } : {}),
