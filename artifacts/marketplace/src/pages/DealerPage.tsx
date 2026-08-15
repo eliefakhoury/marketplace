@@ -3227,6 +3227,27 @@ export default function DealerPage() {
 
       <div key={tab} className={`w-full max-w-[1320px] mx-auto px-4 sm:px-6 animate-tab-in ${tab === 'contact' ? 'hidden' : 'pt-8 pb-12'}`}>
 
+        {/* Breadcrumb — shown on all internal tabs, just above the first card */}
+        {tab !== 'annonces' && tab !== 'contact' && (
+          <nav aria-label={t("Fil d'Ariane")} className="mb-5">
+            <ol className="flex items-center gap-1 text-[11px] text-muted-foreground leading-none">
+              <li><a href="/" className="hover:text-foreground transition-colors">{t('Accueil')}</a></li>
+              <li className="opacity-40 select-none mx-0.5">/</li>
+              <li><a href="/dealers" className="hover:text-foreground transition-colors">{t('Concessionnaires')}</a></li>
+              <li className="opacity-40 select-none mx-0.5">/</li>
+              <li><a href={`/dealers/${(d as any).slug ?? d.id}/storefront`} className="hover:text-foreground transition-colors">{d.name}</a></li>
+              {tab !== 'apropos' && (
+                <>
+                  <li className="opacity-40 select-none mx-0.5">/</li>
+                  <li className="font-medium text-foreground truncate max-w-[200px]">
+                    {TABS.find((t: any) => t.id === tab)?.label ?? tab}
+                  </li>
+                </>
+              )}
+            </ol>
+          </nav>
+        )}
+
         {/* Annonces */}
         {tab === 'annonces' && (
           <>
@@ -3724,18 +3745,6 @@ export default function DealerPage() {
         {/* ── Custom pages ── */}
         {(customPages as any[]).map(p => tab === p.slug && (
           <div key={p.id} className="max-w-none text-foreground">
-            {/* Breadcrumb — just above the first card on internal pages */}
-            <nav aria-label={t("Fil d'Ariane")} className="mb-5">
-              <ol className="flex items-center gap-1 text-[11px] text-muted-foreground leading-none">
-                <li><a href="/" className="hover:text-foreground transition-colors">{t('Accueil')}</a></li>
-                <li className="opacity-40 select-none mx-0.5">/</li>
-                <li><a href="/dealers" className="hover:text-foreground transition-colors">{t('Concessionnaires')}</a></li>
-                <li className="opacity-40 select-none mx-0.5">/</li>
-                <li><a href={`/dealers/${d.slug ?? d.id}/storefront`} className="hover:text-foreground transition-colors">{d.name}</a></li>
-                <li className="opacity-40 select-none mx-0.5">/</li>
-                <li className="font-medium text-foreground truncate max-w-[200px]">{p.title}</li>
-              </ol>
-            </nav>
             {(() => {
               let tb: boolean | undefined, tc: boolean | undefined, isInfo = false;
               try { const c = JSON.parse(p.content || '{}'); tb = c.titleBold !== undefined ? !!c.titleBold : undefined; tc = c.titleCaps !== undefined ? !!c.titleCaps : undefined; isInfo = c.__infoPage === true; } catch {}
