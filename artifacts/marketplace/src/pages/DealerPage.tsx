@@ -1532,6 +1532,12 @@ export default function DealerPage() {
 
   // ── Storefront language (UI chrome translation) — default French ──
   const [sfLang, setSfLang] = useState<string>(() => { try { return localStorage.getItem('sf-lang') || 'fr'; } catch { return 'fr'; } });
+  // Re-evaluate time-based UI (live-chat availability) every minute.
+  const [, setLcTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setLcTick(n => n + 1), 60_000);
+    return () => clearInterval(id);
+  }, []);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
 
   // ── Follow dealer state ──
@@ -1822,6 +1828,40 @@ export default function DealerPage() {
     try { return rawOpts ? { ...def, ...JSON.parse(rawOpts) } : def; } catch { return def; }
   })();
   // ── Storefront languages: options come from "Langues parlées" (info settings); French always available/default ──
+
+  // ── Live chat availability (Affichage → Chat en direct) ──────────────────
+  const _liveChatVisible = (() => {
+    const dd = disp as any;
+    if (dd.showLiveChat === false) return false;
+    const mode = dd.liveChatMode;
+    if (mode !== 'opening' && mode !== 'custom') return true; // 'always', missing, or unknown — visible
+    // Evaluate in the dealer's timezone (Côte d'Ivoire), not the visitor's.
+    const TZ = 'Africa/Abidjan';
+    let hm: string; let dayIdx: number;
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', weekday: 'short', hour12: false }).formatToParts(new Date());
+      const get = (t: string) => parts.find(p => p.type === t)?.value ?? '';
+      hm = `${get('hour')}:${get('minute')}`;
+      dayIdx = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'));
+      if (!/^\d{2}:\d{2}$/.test(hm) || dayIdx < 0) return true; // can't resolve time — fail open
+    } catch { return true; }
+    const validHM = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+    const inRange = (from: unknown, to: unknown) => {
+      if (!validHM(from) || !validHM(to)) return true; // malformed config — fail open
+      return from <= to ? (hm >= from && hm <= to) : (hm >= from || hm <= to); // overnight wrap
+    };
+    if (mode === 'custom') return inRange(dd.liveChatFrom, dd.liveChatTo);
+    // mode === 'opening' — follow the dealer's opening-hours grid
+    try {
+      const rows: { day: string; open: boolean; from: string; to: string }[] = JSON.parse(d.openingHours || '[]');
+      if (!Array.isArray(rows) || rows.length === 0) return true; // no grid set — fail open
+      const todayAbbr = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'][dayIdx];
+      const row = rows.find(r => r.day === todayAbbr);
+      if (!row) return true;
+      return !!row.open && inRange(row.from, row.to);
+    } catch { return true; }
+  })();
+
   const _sfLangs = storefrontLangs(disp);
   const _sfLang = _sfLangs.some(l => l.code === sfLang) ? sfLang : 'fr';
   const t = makeSfT(_sfLang);
@@ -5292,7 +5332,7 @@ export default function DealerPage() {
       )}
 
       {/* Floating live-chat widget — shown only for non-owner visitors */}
-      {!isOwnDealer && (
+      {!isOwnDealer && _liveChatVisible && (
         <FloatingChatWidget
           dealer={d}
           listings={(listings as any)?.items ?? []}

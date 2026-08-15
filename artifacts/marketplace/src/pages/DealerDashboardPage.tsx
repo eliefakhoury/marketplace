@@ -1214,7 +1214,13 @@ type DisplayOptions = {
   showOpeningHours: boolean;
   showLicense: boolean;
   showCallback: boolean;
+  showLiveChat: boolean;
+  liveChatMode: 'always' | 'opening' | 'custom';
+  liveChatFrom: string;
+  liveChatTo: string;
 };
+
+type DisplayToggleKey = { [K in keyof DisplayOptions]: DisplayOptions[K] extends boolean ? K : never }[keyof DisplayOptions];
 
 const DISPLAY_DEFAULTS: DisplayOptions = {
   showDescription: true,
@@ -1225,9 +1231,13 @@ const DISPLAY_DEFAULTS: DisplayOptions = {
   showOpeningHours: true,
   showLicense: false,
   showCallback: true,
+  showLiveChat: true,
+  liveChatMode: 'always',
+  liveChatFrom: '08:00',
+  liveChatTo: '18:00',
 };
 
-const DISPLAY_LABELS: { key: keyof DisplayOptions; label: string; desc: string }[] = [
+const DISPLAY_LABELS: { key: DisplayToggleKey; label: string; desc: string }[] = [
   { key: 'showDescription',  label: 'À propos',                  desc: 'Description de la concession' },
   { key: 'showDescOnHome',   label: 'Description sur l\'accueil', desc: 'Aperçu de la description dans l\'onglet Annonces' },
   { key: 'showPhone',        label: 'Téléphone',                  desc: 'Numéro de téléphone cliquable' },
@@ -1236,6 +1246,7 @@ const DISPLAY_LABELS: { key: keyof DisplayOptions; label: string; desc: string }
   { key: 'showOpeningHours', label: "Horaires d'ouverture",       desc: 'Grille des jours et heures' },
   { key: 'showLicense',      label: 'Numéro de licence',          desc: 'Numéro de licence professionnelle' },
   { key: 'showCallback',     label: 'Être rappelé',               desc: 'Bouton de demande de rappel sur la vitrine' },
+  { key: 'showLiveChat',     label: 'Chat en direct',             desc: 'Widget de discussion flottant sur la vitrine' },
 ];
 
 function parseDisplayOptions(raw: string | null | undefined): DisplayOptions {
@@ -1248,7 +1259,7 @@ function DisplayOptionsEditor({ value, onSave }: { value?: string | null; onSave
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
 
-  const toggle = (key: keyof DisplayOptions) =>
+  const toggle = (key: DisplayToggleKey) =>
     setOpts(o => ({ ...o, [key]: !o[key] }));
 
   const handleSave = async () => {
@@ -1262,17 +1273,61 @@ function DisplayOptionsEditor({ value, onSave }: { value?: string | null; onSave
     <div className="space-y-3">
       <div className="bg-card border border-border rounded-xl divide-y divide-border overflow-hidden">
         {DISPLAY_LABELS.map(({ key, label, desc }) => (
-          <div key={key} className="flex items-center justify-between gap-4 px-4 py-3">
-            <div>
-              <p className="text-sm font-medium text-foreground">{label}</p>
-              <p className="text-xs text-muted-foreground">{desc}</p>
+          <div key={key}>
+            <div className="flex items-center justify-between gap-4 px-4 py-3">
+              <div>
+                <p className="text-sm font-medium text-foreground">{label}</p>
+                <p className="text-xs text-muted-foreground">{desc}</p>
+              </div>
+              <button
+                onClick={() => toggle(key)}
+                className={`flex-shrink-0 w-11 h-6 rounded-full transition-colors focus:outline-none relative ${opts[key] ? 'bg-accent' : 'bg-muted-foreground/30'}`}
+              >
+                <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${opts[key] ? 'left-5' : 'left-0.5'}`} />
+              </button>
             </div>
-            <button
-              onClick={() => toggle(key)}
-              className={`flex-shrink-0 w-11 h-6 rounded-full transition-colors focus:outline-none relative ${opts[key] ? 'bg-accent' : 'bg-muted-foreground/30'}`}
-            >
-              <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all ${opts[key] ? 'left-5' : 'left-0.5'}`} />
-            </button>
+            {key === 'showLiveChat' && opts.showLiveChat && (
+              <div className="px-4 pb-4 pt-1 space-y-2 bg-muted/30">
+                <p className="text-xs font-medium text-muted-foreground">Disponibilité du chat</p>
+                {([
+                  { v: 'always',  lbl: 'Toujours disponible' },
+                  { v: 'opening', lbl: "Selon mes horaires d'ouverture" },
+                  { v: 'custom',  lbl: 'Horaires personnalisés' },
+                ] as const).map(({ v, lbl }) => (
+                  <label key={v} className="flex items-center gap-2 text-sm cursor-pointer">
+                    <input
+                      type="radio"
+                      name="liveChatMode"
+                      checked={(opts.liveChatMode || 'always') === v}
+                      onChange={() => setOpts(o => ({ ...o, liveChatMode: v }))}
+                      className="accent-[var(--accent)] w-3.5 h-3.5"
+                    />
+                    {lbl}
+                  </label>
+                ))}
+                {opts.liveChatMode === 'custom' && (
+                  <div className="flex items-center gap-2 pl-6 pt-1">
+                    <span className="text-xs text-muted-foreground">De</span>
+                    <input
+                      type="time"
+                      value={opts.liveChatFrom || '08:00'}
+                      onChange={e => setOpts(o => ({ ...o, liveChatFrom: e.target.value }))}
+                      className="border border-border rounded-lg px-2 py-1 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
+                    />
+                    <span className="text-xs text-muted-foreground">à</span>
+                    <input
+                      type="time"
+                      value={opts.liveChatTo || '18:00'}
+                      onChange={e => setOpts(o => ({ ...o, liveChatTo: e.target.value }))}
+                      className="border border-border rounded-lg px-2 py-1 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
+                    />
+                  </div>
+                )}
+                {opts.liveChatMode === 'opening' && (
+                  <p className="text-[11px] text-muted-foreground pl-6">Le chat suivra la grille des jours et heures définie dans vos informations.</p>
+                )}
+              </div>
+            )}
           </div>
         ))}
       </div>
