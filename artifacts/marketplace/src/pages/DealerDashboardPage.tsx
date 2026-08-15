@@ -5136,6 +5136,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const guideTitleIconUploadRef       = useRef<HTMLInputElement>(null);
   const guideSubtitleIconUploadRef    = useRef<HTMLInputElement>(null);
   const contactTitleIconUploadRef     = useRef<HTMLInputElement>(null);
+  const contactBookingIconUploadRef   = useRef<HTMLInputElement>(null);
   const reviewsTitleIconUploadRef     = useRef<HTMLInputElement>(null);
   const reviewsFormTitleIconUploadRef = useRef<HTMLInputElement>(null);
   const whySectionIconUploadRef       = useRef<HTMLInputElement>(null);
@@ -5344,11 +5345,16 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const [contactBookingTitle,     setContactBookingTitle]     = useState<string>(currentDispOpts.contactBookingTitle      ?? '');
   const [contactBookingTitleBold, setContactBookingTitleBold] = useState<boolean>(currentDispOpts.contactBookingTitleBold ?? true);
   const [contactBookingTitleCaps, setContactBookingTitleCaps] = useState<boolean>(currentDispOpts.contactBookingTitleCaps ?? false);
+  const [contactBookingTitleSize, setContactBookingTitleSize] = useState<string>(currentDispOpts.contactBookingTitleSize ?? '');
+  const [contactBookingTitleFont, setContactBookingTitleFont] = useState<string>(currentDispOpts.contactBookingTitleFont ?? '');
+  const [contactBookingTitleIcon, setContactBookingTitleIcon] = useState<string>(currentDispOpts.contactBookingTitleIcon ?? '');
+  const [openContactBookingIconPicker, setOpenContactBookingIconPicker] = useState(false);
+  const handleContactBookingIconUpload = makeHeadingIconUpload(setContactBookingTitleIcon);
   const [savingContactTypo, setSavingContactTypo] = useState(false);
   const saveContactTypography = async () => {
     setSavingContactTypo(true);
     try {
-      const newOpts = JSON.stringify({ ...getLatestDispOpts(), contactPageTitle: contactPageTitle.trim(), contactTitleBold, contactTitleCaps, contactTitleSize, contactTitleFont, contactTitleIcon: contactTitleIcon.trim(), contactBookingTitle: contactBookingTitle.trim(), contactBookingTitleBold, contactBookingTitleCaps });
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), contactPageTitle: contactPageTitle.trim(), contactTitleBold, contactTitleCaps, contactTitleSize, contactTitleFont, contactTitleIcon: contactTitleIcon.trim(), contactBookingTitle: contactBookingTitle.trim(), contactBookingTitleBold, contactBookingTitleCaps, contactBookingTitleSize, contactBookingTitleFont, contactBookingTitleIcon: contactBookingTitleIcon.trim() });
       try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
       await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) });
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
@@ -7931,18 +7937,68 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                     </div>
                   </div>
                   <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={contactTitleIconUploadRef} className="hidden" onChange={handleContactTitleIconUpload} />
-                  {/* H3 — booking section title */}
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
-                    <button type="button" title="Gras" onClick={() => setContactBookingTitleBold(v => !v)}
-                      className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${contactBookingTitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
-                    <button type="button" title="Majuscules" onClick={() => setContactBookingTitleCaps(v => !v)}
-                      className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${contactBookingTitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
-                    <input type="text" value={contactBookingTitle} onChange={e => setContactBookingTitle(e.target.value)}
-                      autoCapitalize="sentences" spellCheck={true} autoCorrect="on"
-                      placeholder="Titre formulaire (ex : Prendre un rendez-vous)"
-                      className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" />
+                  {/* H3 — booking section title (Prendre un rendez-vous) */}
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <div className="relative shrink-0">
+                        <button type="button"
+                          onClick={() => setOpenContactBookingIconPicker(v => !v)}
+                          className="w-7 h-7 flex items-center justify-center border border-border rounded-lg bg-background hover:border-accent/60 focus:outline-none text-accent">
+                          {contactBookingTitleIcon ? <WhyIcon name={contactBookingTitleIcon} className="w-3.5 h-3.5" /> : <Search className="w-3 h-3 text-muted-foreground/40" />}
+                        </button>
+                        {openContactBookingIconPicker && (
+                          <div className="absolute z-20 top-full left-0 mt-1 bg-card border border-border rounded-xl p-2 shadow-lg w-[164px]">
+                            <div className="grid grid-cols-5 gap-1">
+                              {WHY_ICON_OPTIONS.map(opt => (
+                                <button key={opt.name} type="button"
+                                  onClick={() => { setContactBookingTitleIcon(opt.name); setOpenContactBookingIconPicker(false); }}
+                                  className={`w-7 h-7 flex items-center justify-center rounded-lg transition-colors focus:outline-none ${contactBookingTitleIcon === opt.name ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                                  <opt.Comp className="w-4 h-4" />
+                                </button>
+                              ))}
+                            </div>
+                            <button type="button"
+                              onClick={() => { setContactBookingTitleIcon(''); setOpenContactBookingIconPicker(false); }}
+                              className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border text-[11px] text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                              Aucune
+                            </button>
+                            <button type="button"
+                              onClick={() => { setOpenContactBookingIconPicker(false); contactBookingIconUploadRef.current?.click(); }}
+                              className="mt-1 w-full flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-dashed border-border text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus:outline-none">
+                              <Upload className="w-3 h-3" />Importer
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H3</span>
+                      <button type="button" title="Gras" onClick={() => setContactBookingTitleBold(v => !v)}
+                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${contactBookingTitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
+                      <button type="button" title="Majuscules" onClick={() => setContactBookingTitleCaps(v => !v)}
+                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${contactBookingTitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
+                      <input type="text" value={contactBookingTitle} onChange={e => setContactBookingTitle(e.target.value)}
+                        autoCapitalize="sentences" spellCheck={true} autoCorrect="on"
+                        placeholder="Titre formulaire (ex : Prendre un rendez-vous)"
+                        className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40" />
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap pl-9">
+                      <span className="text-xs text-muted-foreground w-10 shrink-0">Taille</span>
+                      {DESCRIPTION_SIZES.map(opt => (
+                        <button key={opt.value} type="button" onClick={() => setContactBookingTitleSize(opt.value)}
+                          className={`${opt.value === '' ? 'px-2' : 'w-7'} h-6 rounded text-[10px] font-medium border transition-colors focus:outline-none ${contactBookingTitleSize === opt.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+                          {opt.label}
+                        </button>
+                      ))}
+                      <span className="w-px h-4 bg-border mx-0.5 shrink-0" />
+                      <select value={contactBookingTitleFont} onChange={e => setContactBookingTitleFont(e.target.value)}
+                        className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+                        <option value="">Défaut</option>
+                        <option value="serif">Serif</option>
+                        <option value="monospace">Mono</option>
+                        <option value="cursive">Déco</option>
+                      </select>
+                    </div>
                   </div>
+                  <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" ref={contactBookingIconUploadRef} className="hidden" onChange={handleContactBookingIconUpload} />
                   <div className="flex items-center gap-2 pb-3 border-b border-border/40">
                     <button type="button" disabled={savingContactTypo} onClick={saveContactTypography}
                       className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">

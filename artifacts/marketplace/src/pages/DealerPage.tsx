@@ -3768,15 +3768,20 @@ export default function DealerPage() {
 
             {/* ── Inline booking form — own section with divider heading ── */}
             <div className="flex items-center gap-2 pt-4 pb-2 border-b border-border">
-              <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
-                <CalendarDays className="w-3.5 h-3.5" />
-              </div>
+              {(disp as any).contactBookingTitleIcon ? (
+                <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon((disp as any).contactBookingTitleIcon as string, icoH2IcnCls)}</span>
+              ) : null}
               <h2
-                className={`text-base ${(disp as any).contactBookingTitleBold !== false ? 'font-bold' : 'font-normal'} ${(disp as any).contactBookingTitleCaps ? 'uppercase tracking-wide' : ''}`}
-                style={{
-                  fontFamily: (disp as any).contactBookingTitleFont || (disp as any).contactTitleFont || (disp as any).globalFontFamily || undefined,
-                  color: ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined,
-                }}
+                className={`${(disp as any).contactBookingTitleBold !== false ? 'font-bold' : 'font-normal'} ${(disp as any).contactBookingTitleCaps ? 'uppercase tracking-wide' : ''}`}
+                style={(() => {
+                  const _m: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
+                  const _s = (disp as any).contactBookingTitleSize;
+                  return {
+                    fontSize: _s ? (_m[_s] ?? undefined) : '1rem',
+                    fontFamily: (disp as any).contactBookingTitleFont || (disp as any).contactTitleFont || (disp as any).globalFontFamily || undefined,
+                    color: ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined,
+                  };
+                })()}
               >
                 {(disp as any).contactBookingTitle || t('Prendre un rendez-vous')}
               </h2>
