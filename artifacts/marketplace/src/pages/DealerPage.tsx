@@ -2343,19 +2343,21 @@ export default function DealerPage() {
               </a>
             );
           })()}
-          <button data-dealer-cta onClick={() => user ? setShowBooking(true) : setLocation('/login')}
-            className="mt-2 flex items-center gap-2 px-6 py-3 rounded-2xl font-semibold text-sm text-white shadow transition-opacity hover:opacity-90 focus:outline-none"
-            style={{ backgroundColor: brandCta ?? 'var(--accent)' }}>
-            <CalendarDays className="w-4 h-4 flex-shrink-0" />
-            Prendre un rendez-vous
-            <ChevronRight className="w-4 h-4 flex-shrink-0" />
-          </button>
-          <button type="button"
-            onClick={() => { setCallbackDone(false); setCallbackForm({ name: '', phone: '', email: '', vehicleInterest: '', preferredTime: '', message: '' }); setShowCallbackForm(true); }}
-            className="flex items-center gap-2 px-6 py-3 rounded-2xl font-semibold text-sm border border-border bg-background hover:bg-muted transition-colors focus:outline-none">
-            <PhoneCall className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
-            Être rappelé
-          </button>
+          <div className="flex flex-wrap gap-3 mt-2">
+            <button data-dealer-cta onClick={() => user ? setShowBooking(true) : setLocation('/login')}
+              className="flex-1 min-w-0 flex items-center justify-center gap-2 px-5 py-2.5 font-semibold text-sm shadow transition-opacity hover:opacity-90 focus:outline-none"
+              style={{ backgroundColor: brandCta ?? 'var(--accent)', color: brandCtaTextColor, borderRadius: brandCtaRadius }}>
+              <CalendarDays className="w-4 h-4 flex-shrink-0" />
+              Rendez-vous
+            </button>
+            <button type="button"
+              onClick={() => { setCallbackDone(false); setCallbackForm({ name: '', phone: '', email: '', vehicleInterest: '', preferredTime: '', message: '' }); setShowCallbackForm(true); }}
+              className="flex-1 min-w-0 flex items-center justify-center gap-2 px-5 py-2.5 font-semibold text-sm border bg-transparent transition-opacity hover:opacity-70 focus:outline-none"
+              style={{ borderColor: brandCta ?? 'var(--accent)', color: brandCta ?? 'var(--accent)', borderRadius: brandCtaRadius }}>
+              <PhoneCall className="w-4 h-4 flex-shrink-0" />
+              Être rappelé
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -4642,27 +4644,27 @@ export default function DealerPage() {
                   );
                 })()}
 
-                {/* Book a meeting */}
-                <button
-                  data-dealer-cta
-                  onClick={() => user ? setShowBooking(true) : setLocation('/login')}
-                  className="mt-2 flex items-center gap-2 px-6 py-3 rounded-2xl font-semibold text-sm text-white shadow transition-opacity hover:opacity-90 focus:outline-none"
-                  style={{ backgroundColor: brandCta ?? 'var(--accent)' }}
-                >
-                  <CalendarDays className="w-4 h-4 flex-shrink-0" />
-                  Prendre un rendez-vous
-                  <ChevronRight className="w-4 h-4 flex-shrink-0" />
-                </button>
-
-                {/* Callback request */}
-                <button
-                  type="button"
-                  onClick={() => { setCallbackDone(false); setCallbackForm({ name: '', phone: '', email: '', vehicleInterest: '', preferredTime: '', message: '' }); setShowCallbackForm(true); }}
-                  className="flex items-center gap-2 px-6 py-3 rounded-2xl font-semibold text-sm border border-border bg-background hover:bg-muted transition-colors focus:outline-none"
-                >
-                  <PhoneCall className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
-                  Être rappelé
-                </button>
+                {/* Book a meeting + Callback — side by side, global button theme */}
+                <div className="flex flex-wrap gap-3 mt-2">
+                  <button
+                    data-dealer-cta
+                    onClick={() => user ? setShowBooking(true) : setLocation('/login')}
+                    className="flex-1 min-w-0 flex items-center justify-center gap-2 px-5 py-2.5 font-semibold text-sm shadow transition-opacity hover:opacity-90 focus:outline-none"
+                    style={{ backgroundColor: brandCta ?? 'var(--accent)', color: brandCtaTextColor, borderRadius: brandCtaRadius }}
+                  >
+                    <CalendarDays className="w-4 h-4 flex-shrink-0" />
+                    Rendez-vous
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setCallbackDone(false); setCallbackForm({ name: '', phone: '', email: '', vehicleInterest: '', preferredTime: '', message: '' }); setShowCallbackForm(true); }}
+                    className="flex-1 min-w-0 flex items-center justify-center gap-2 px-5 py-2.5 font-semibold text-sm border bg-transparent transition-opacity hover:opacity-70 focus:outline-none"
+                    style={{ borderColor: brandCta ?? 'var(--accent)', color: brandCta ?? 'var(--accent)', borderRadius: brandCtaRadius }}
+                  >
+                    <PhoneCall className="w-4 h-4 flex-shrink-0" />
+                    Être rappelé
+                  </button>
+                </div>
 
               </div>
             </div>
