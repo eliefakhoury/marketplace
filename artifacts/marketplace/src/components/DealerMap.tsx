@@ -71,7 +71,9 @@ export default function DealerMap({ lat, lng, label }: DealerMapProps) {
     };
   }, [lat, lng]);
 
-  return <div ref={containerRef} className="absolute inset-0 w-full h-full" />;
+  // z-0 + isolation:isolate creates a stacking context so Leaflet's internal
+  // panes (z-index 200–700) can never paint above the sticky site menu.
+  return <div ref={containerRef} className="absolute inset-0 w-full h-full z-0" style={{ isolation: 'isolate' }} />;
 }
 
 /** Geocodes an address string via OpenCage then renders DealerMap. */
