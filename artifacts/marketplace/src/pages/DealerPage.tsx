@@ -533,7 +533,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                   <div className="text-amber-400 text-lg tracking-widest">{ratingLabel}</div>
                   {quote && <p className={`text-sm italic leading-relaxed text-muted-foreground`} style={{ fontFamily: card.textFont || undefined }}>"{quote}"</p>}
                   <div className={`flex items-center gap-2 ${card.ctaAlign === 'center' ? 'justify-center' : card.ctaAlign === 'right' ? 'justify-end' : ''}`}>
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0 ${_H2C}`} style={_H2S}>{initials}</div>
+                    <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300">{initials}</div>
                     <span className="text-sm font-semibold" style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined }}>{authorName}</span>
                     {card.subtitle && <span className="text-xs text-muted-foreground">— {card.subtitle}</span>}
                   </div>
