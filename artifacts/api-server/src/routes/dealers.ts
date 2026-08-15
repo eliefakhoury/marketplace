@@ -1274,12 +1274,20 @@ router.post('/dealers/:dealerId/listings', requireAuth, async (req, res): Promis
 
   const VALID_FUEL = ['essence', 'diesel', 'hybride', 'electrique', 'gpl', 'autre'];
   const VALID_VEHICLE = ['car', 'van', 'motorbike', 'ev'];
+  const VALID_LISTING_TYPE = ['sale', 'rental', 'both'];
   const fuelRaw = str(b.fuelType).toLowerCase();
   const vehicleRaw = str(b.vehicleType).toLowerCase();
+  const listingTypeRaw = str(b.listingType).toLowerCase();
   const mileageParsed = num(b.mileage);
-  const images = Array.isArray(b.images)
-    ? (b.images as unknown[]).filter((i): i is string => typeof i === 'string').slice(0, 20)
-    : [];
+  const doorsParsed = num(b.doors);
+  const originalPriceParsed = num(b.originalPrice);
+  const dailyRateParsed = num(b.dailyRate);
+  const strArray = (v: unknown, max: number): string[] =>
+    Array.isArray(v) ? (v as unknown[]).filter((i): i is string => typeof i === 'string').slice(0, max) : [];
+  const images = strArray(b.images, 20);
+  const features = strArray(b.features, 50);
+  const paymentMethods = strArray(b.paymentMethods, 10);
+  const sellerTags = strArray(b.sellerTags, 5);
 
   const [listing] = await db.insert(listingsTable).values({
     userId: user.id,
@@ -1297,6 +1305,24 @@ router.post('/dealers/:dealerId/listings', requireAuth, async (req, res): Promis
     vehicleType: (VALID_VEHICLE.includes(vehicleRaw) ? vehicleRaw : 'car') as any,
     condition: (str(b.condition) === 'new' ? 'new' : 'used') as any,
     images,
+    features,
+    paymentMethods,
+    sellerTags,
+    engineSize: str(b.engineSize) || undefined,
+    engineVariant: str(b.engineVariant) || undefined,
+    color: str(b.color) || undefined,
+    doors: !isNaN(doorsParsed) && doorsParsed >= 2 && doorsParsed <= 5 ? doorsParsed : undefined,
+    bodyType: str(b.bodyType) || undefined,
+    originalPrice: !isNaN(originalPriceParsed) && originalPriceParsed > 0 ? originalPriceParsed : undefined,
+    videoUrl: str(b.videoUrl).startsWith('http') ? str(b.videoUrl) : undefined,
+    vin: str(b.vin) ? str(b.vin).toUpperCase().slice(0, 17) : undefined,
+    storefrontTag: str(b.storefrontTag) || undefined,
+    hasWarranty: b.hasWarranty === true,
+    firstOwner: b.firstOwner === true,
+    isNegotiable: b.isNegotiable === true,
+    isUrgent: b.isUrgent === true,
+    listingType: VALID_LISTING_TYPE.includes(listingTypeRaw) ? listingTypeRaw : 'sale',
+    dailyRate: (listingTypeRaw === 'rental' || listingTypeRaw === 'both') && !isNaN(dailyRateParsed) && dailyRateParsed > 0 ? dailyRateParsed : undefined,
     status: 'pending',
   }).returning();
 

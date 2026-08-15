@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { DealerMarketplaceContent } from '@/pages/DealerMarketplacePage';
+import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
+import { BUYER_PAYMENT_METHODS } from '@/data/paymentMethods';
 import {
   useGetMyDealer,
   useUpdateDealer,
@@ -11211,8 +11213,17 @@ function DealerDepositPanel({ dealerId, onClose, onCreated }: { dealerId: number
     title: '', make: '', model: '', year: '', price: '', mileage: '',
     fuelType: '', transmission: '', location: '', description: '',
     vehicleType: 'car', condition: 'used',
+    engineSize: '', engineVariant: '', color: '', doors: '', bodyType: '',
+    originalPrice: '', videoUrl: '', vin: '', listingType: 'sale', dailyRate: '',
   });
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
+  const [features, setFeatures] = useState<string[]>([]);
+  const [paymentMethods, setPaymentMethods] = useState<string[]>(['cash']);
+  const [storefrontTag, setStorefrontTag] = useState('');
+  const [flags, setFlags] = useState({ hasWarranty: false, firstOwner: false, isNegotiable: false, isUrgent: false });
+  const toggleFeature = (k: string) => setFeatures(f => f.includes(k) ? f.filter(x => x !== k) : [...f, k]);
+  const togglePM = (k: string) => setPaymentMethods(f => f.includes(k) ? f.filter(x => x !== k) : [...f, k]);
+  const isCarOrVan = form.vehicleType === 'car' || form.vehicleType === 'van';
   const [photos, setPhotos] = useState<{ file: File; previewUrl: string; objectPath: string | null; status: 'uploading' | 'done' | 'error' }[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -11264,6 +11275,20 @@ function DealerDepositPanel({ dealerId, onClose, onCreated }: { dealerId: number
           ...(form.location.trim() ? { location: form.location.trim() } : {}),
           ...(form.description.trim() ? { description: form.description.trim() } : {}),
           vehicleType: form.vehicleType, condition: form.condition,
+          ...(form.engineSize ? { engineSize: form.engineSize } : {}),
+          ...(form.engineVariant ? { engineVariant: form.engineVariant } : {}),
+          ...(form.color ? { color: form.color } : {}),
+          ...(isCarOrVan && form.doors ? { doors: parseInt(form.doors, 10) } : {}),
+          ...(isCarOrVan && form.bodyType ? { bodyType: form.bodyType } : {}),
+          ...(form.originalPrice ? { originalPrice: parseInt(form.originalPrice, 10) } : {}),
+          ...(form.videoUrl.trim().startsWith('http') ? { videoUrl: form.videoUrl.trim() } : {}),
+          ...(form.vin.trim() ? { vin: form.vin.trim() } : {}),
+          listingType: form.listingType,
+          ...((form.listingType === 'rental' || form.listingType === 'both') && form.dailyRate ? { dailyRate: parseInt(form.dailyRate, 10) } : {}),
+          ...(features.length > 0 ? { features } : {}),
+          ...(paymentMethods.length > 0 ? { paymentMethods } : {}),
+          ...(storefrontTag ? { storefrontTag } : {}),
+          ...flags,
           images: photos.filter(p => p.status === 'done' && p.objectPath).map(p => `/api/storage/objects${p.objectPath!.replace(/^\/objects/, '')}`),
         }),
       });
@@ -11325,9 +11350,120 @@ function DealerDepositPanel({ dealerId, onClose, onCreated }: { dealerId: number
               <select className={inputCls} value={form.transmission} onChange={e => set('transmission', e.target.value)}>
                 <option value="">—</option><option value="manuelle">Manuelle</option><option value="automatique">Automatique</option>
               </select></div>
+            <div><label className="text-xs font-medium text-muted-foreground">Cylindrée</label>
+              <input className={inputCls} value={form.engineSize} onChange={e => set('engineSize', e.target.value)} placeholder="1.6L" /></div>
+            <div><label className="text-xs font-medium text-muted-foreground">Motorisation / finition</label>
+              <input className={inputCls} value={form.engineVariant} onChange={e => set('engineVariant', e.target.value)} placeholder="TDI 115ch, GTI…" /></div>
+            <div><label className="text-xs font-medium text-muted-foreground">Couleur</label>
+              <select className={inputCls} value={form.color} onChange={e => set('color', e.target.value)}>
+                <option value="">—</option><option value="blanc">Blanc</option><option value="noir">Noir</option>
+                <option value="gris">Gris / Argent</option><option value="rouge">Rouge</option><option value="bleu">Bleu</option>
+                <option value="vert">Vert</option><option value="beige">Beige / Champagne</option><option value="marron">Marron / Bordeaux</option>
+                <option value="orange">Orange</option><option value="jaune">Jaune</option><option value="autre">Autre</option>
+              </select></div>
+            {isCarOrVan && (
+              <div><label className="text-xs font-medium text-muted-foreground">Portes</label>
+                <select className={inputCls} value={form.doors} onChange={e => set('doors', e.target.value)}>
+                  <option value="">—</option><option value="2">2 portes</option><option value="3">3 portes</option>
+                  <option value="4">4 portes</option><option value="5">5 portes</option>
+                </select></div>
+            )}
+            {isCarOrVan && (
+              <div><label className="text-xs font-medium text-muted-foreground">Carrosserie</label>
+                <select className={inputCls} value={form.bodyType} onChange={e => set('bodyType', e.target.value)}>
+                  <option value="">—</option><option value="berline">Berline</option><option value="suv">SUV/4x4</option>
+                  <option value="hatchback">Citadine</option><option value="break">Break</option><option value="cabriolet">Cabriolet</option>
+                  <option value="coupe">Coupé</option><option value="monospace">Monospace</option>
+                  <option value="pick-up">Pick-up</option><option value="utilitaire">Utilitaire</option>
+                </select></div>
+            )}
+            <div><label className="text-xs font-medium text-muted-foreground">Prix barré (ancien prix)</label>
+              <input className={inputCls} type="number" value={form.originalPrice} onChange={e => set('originalPrice', e.target.value)} placeholder="9500000" /></div>
+            <div><label className="text-xs font-medium text-muted-foreground">Type d'annonce</label>
+              <select className={inputCls} value={form.listingType} onChange={e => set('listingType', e.target.value)}>
+                <option value="sale">Vente</option><option value="rental">Location</option><option value="both">Vente ou location</option>
+              </select></div>
+            {(form.listingType === 'rental' || form.listingType === 'both') && (
+              <div><label className="text-xs font-medium text-muted-foreground">Tarif journalier (FCFA)</label>
+                <input className={inputCls} type="number" value={form.dailyRate} onChange={e => set('dailyRate', e.target.value)} placeholder="50000" /></div>
+            )}
+            <div><label className="text-xs font-medium text-muted-foreground">VIN (châssis)</label>
+              <input className={inputCls} value={form.vin} onChange={e => set('vin', e.target.value)} placeholder="17 caractères" maxLength={17} /></div>
+            <div><label className="text-xs font-medium text-muted-foreground">Lien vidéo</label>
+              <input className={inputCls} value={form.videoUrl} onChange={e => set('videoUrl', e.target.value)} placeholder="https://…" /></div>
             <div className="sm:col-span-2">
               <label className="text-xs font-medium text-muted-foreground">Description</label>
               <textarea className={`${inputCls} min-h-[80px]`} value={form.description} onChange={e => set('description', e.target.value)} placeholder="Détails du véhicule, entretien, options…" />
+            </div>
+          </div>
+
+          {/* Points forts */}
+          <div>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Points forts</p>
+            <div className="flex flex-wrap gap-2">
+              {([
+                ['hasWarranty', 'Sous garantie'], ['firstOwner', '1er propriétaire'],
+                ['isNegotiable', 'Prix négociable'], ['isUrgent', 'Vente urgente'],
+              ] as const).map(([k, label]) => (
+                <button key={k} type="button" onClick={() => setFlags(f => ({ ...f, [k]: !f[k] }))}
+                  className={`px-3 py-1.5 rounded-xl border-2 text-sm font-medium transition-all focus:outline-none ${
+                    flags[k] ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/40'
+                  }`}>{label}</button>
+              ))}
+            </div>
+          </div>
+
+          {/* Options & équipements */}
+          <div>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Options &amp; équipements</p>
+            <div className="space-y-3">
+              {VEHICLE_OPTIONS.map(group => (
+                <div key={group.group}>
+                  <p className="text-[11px] font-semibold text-muted-foreground mb-1.5">{group.group}</p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-1">
+                    {group.options.map(opt => (
+                      <label key={opt.key} className="flex items-center gap-2 text-sm cursor-pointer py-0.5">
+                        <input type="checkbox" checked={features.includes(opt.key)} onChange={() => toggleFeature(opt.key)}
+                          className="rounded border-border text-accent focus:ring-accent/40" />
+                        <span className={features.includes(opt.key) ? 'text-foreground' : 'text-muted-foreground'}>{opt.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Moyens de paiement acceptés */}
+          <div>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Moyens de paiement acceptés</p>
+            <div className="flex flex-wrap gap-2">
+              {BUYER_PAYMENT_METHODS.filter(m => m.available).map(m => (
+                <button key={m.key} type="button" onClick={() => togglePM(m.key)}
+                  className={`px-3 py-1.5 rounded-xl border-2 text-sm font-medium transition-all focus:outline-none ${
+                    paymentMethods.includes(m.key) ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/40'
+                  }`}>{m.label}</button>
+              ))}
+            </div>
+          </div>
+
+          {/* Étiquette vitrine */}
+          <div>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Étiquette vitrine</p>
+            <div className="flex flex-wrap gap-2">
+              {([
+                { value: '',                label: 'Aucune' },
+                { value: 'new-arrival',     label: '🆕 Nouvelle arrivée' },
+                { value: 'limited-edition', label: '💎 Édition limitée' },
+                { value: 'offer',           label: '🏷️ Offre spéciale' },
+                { value: 'certified',       label: '✅ Certifié' },
+                { value: 'exclusive',       label: '⭐ Exclusivité' },
+              ]).map(tag => (
+                <button key={tag.value} type="button" onClick={() => setStorefrontTag(tag.value)}
+                  className={`px-3 py-1.5 rounded-xl border-2 text-sm font-medium transition-all focus:outline-none ${
+                    storefrontTag === tag.value ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/40'
+                  }`}>{tag.label}</button>
+              ))}
             </div>
           </div>
 
