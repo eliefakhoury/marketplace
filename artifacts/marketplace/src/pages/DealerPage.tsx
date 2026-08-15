@@ -2074,6 +2074,14 @@ export default function DealerPage() {
     const raw = (disp.pageBackground as string | undefined) || undefined;
     return raw === 'auto' ? _autoPageBg : raw;
   })();
+  // Second alternating band colour ("Couleur 2" of Fond des pages) — replaces the
+  // historical fixed white bands when set. 'auto' follows the scheme like Couleur 1.
+  const _pageBackground2: string | undefined = (() => {
+    const raw = ((disp as any).pageBackground2 as string | undefined) || undefined;
+    return raw === 'auto' ? _autoPageBg : raw;
+  })();
+  const _whiteBandProps = (base: string): { cls: string; style?: React.CSSProperties } =>
+    _pageBackground2 ? { cls: base, style: { backgroundColor: _pageBackground2 } } : { cls: `${base} bg-white` };
   const _activeBottom = (tab === 'annonces'
     ? (((disp as any).homeSectionOrder ?? ['whyus', 'infocards']) as string[])
         .filter((k: string) => (['horaires', 'avis', 'contenus'] as string[]).includes(k) && tabBottomSecs.includes(k as 'horaires' | 'avis' | 'contenus'))
@@ -2110,7 +2118,7 @@ export default function DealerPage() {
     const idx = _activeBottom.indexOf(key);
     const base = 'w-full border-t border-border/40 py-12';
     const isWhite = idx < 0 || (_bottomStartsWhite ? idx % 2 === 0 : idx % 2 === 1);
-    if (isWhite) return { cls: `${base} bg-white` };
+    if (isWhite) return _whiteBandProps(base);
     if (_pageBackground) return { cls: base, style: { backgroundColor: _pageBackground } };
     return { cls: `${base} bg-muted/30` };
   };
@@ -3849,7 +3857,7 @@ export default function DealerPage() {
           // under the hero is identical to the other tabs.
           const base = `w-full border-t border-border/40 ${i === 0 ? 'pt-8' : 'pt-12'} pb-12`;
           const isWhite = _ctN === 1 ? true : ((_ctN - 1 - i) % 2 === 1);
-          if (isWhite) return { cls: `${base} bg-white` };
+          if (isWhite) return _whiteBandProps(base);
           if (_pageBackground) return { cls: base, style: { backgroundColor: _pageBackground } };
           return { cls: `${base} bg-muted/30` };
         };
@@ -4417,7 +4425,7 @@ export default function DealerPage() {
       {tab === 'annonces' && (() => {
         const _sectionOrder: string[] = (disp as any).homeSectionOrder ?? ['whyus', 'infocards'];
         const _whyus = (
-          <div key="whyus" className="w-full bg-white dark:bg-card border-t border-border/40 py-12">
+          <div key="whyus" className={`w-full ${_pageBackground2 ? '' : 'bg-white'} dark:bg-card border-t border-border/40 py-12`} style={_pageBackground2 ? { backgroundColor: _pageBackground2 } : undefined}>
             <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
               <h2 className={`text-xl mb-6 flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls} tracking-wide`} style={(() => {
                 const _wm: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
@@ -4553,7 +4561,9 @@ export default function DealerPage() {
         const _accentBg = _pageBackground
           ? { cls: '', style: { backgroundColor: _pageBackground } as React.CSSProperties }
           : { cls: 'bg-muted/30', style: undefined as React.CSSProperties | undefined };
-        const _whiteBg  = { cls: 'bg-white', style: undefined as React.CSSProperties | undefined };
+        const _whiteBg  = _pageBackground2
+          ? { cls: '', style: { backgroundColor: _pageBackground2 } as React.CSSProperties | undefined }
+          : { cls: 'bg-white', style: undefined as React.CSSProperties | undefined };
         const _sectionBg = (gIdx: number) => gIdx % 2 === 0 ? _whiteBg : _accentBg;
 
         // Assign colour indices — dividers consume no slot
@@ -4677,7 +4687,7 @@ export default function DealerPage() {
         // position in _sectionOrder (see _slotsBefore above).
         const _bsp = (key: 'horaires' | 'avis' | 'contenus'): { cls: string; style?: React.CSSProperties } => {
           const base = 'w-full border-t border-border/40 py-12';
-          if (_slotsFor(key) === 0) return { cls: `${base} bg-white` };
+          if (_slotsFor(key) === 0) return _whiteBandProps(base);
           const bg = _sectionBg(_slotsBefore(key));
           return bg.style ? { cls: base, style: bg.style } : { cls: `${base} ${bg.cls}` };
         };

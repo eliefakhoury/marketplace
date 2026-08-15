@@ -12541,11 +12541,11 @@ export default function DealerDashboardPage() {
     toast({ title: 'Profil mis à jour ✓' });
   };
 
-  const savePageBackground = async (color: string) => {
+  const savePageBackground = async (color: string, key: 'pageBackground' | 'pageBackground2' = 'pageBackground') => {
     if (!dealerId) return;
     try {
       const current = latestDispOptsRaw(d?.displayOptions);
-      const newOpts = JSON.stringify({ ...current, pageBackground: color || undefined });
+      const newOpts = JSON.stringify({ ...current, [key]: color || undefined });
       await update.mutateAsync({ dealerId, data: { displayOptions: newOpts } as any });
       postDisplayOptions(dealerId, newOpts);
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
@@ -13943,10 +13943,11 @@ export default function DealerDashboardPage() {
               {/* ── Page background selector ── */}
               <div>
                 <h2 className="text-lg font-bold mb-1">Fond des pages</h2>
-                <p className="text-sm text-muted-foreground mb-3">Couleur de fond affichée sur toutes les pages de votre vitrine.</p>
+                <p className="text-sm text-muted-foreground mb-3">Les sections de votre vitrine alternent entre deux couleurs de fond. Choisissez les deux : Couleur 1 (bandes colorées) et Couleur 2 (bandes claires, blanc par défaut).</p>
                 <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
                 {(() => {
                   const currentPageBg: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).pageBackground ?? '' : ''; } catch { return ''; } })();
+                  const currentPageBg2: string = (() => { try { return d?.displayOptions ? JSON.parse(d.displayOptions).pageBackground2 ?? '' : ''; } catch { return ''; } })();
                   // 'auto' = Couleur B (secondaire) si définie, sinon tint dérivé de la couleur principale
                   const autoTint = (() => {
                     const sec = (d as any)?.secondaryColor as string | undefined;
@@ -13966,34 +13967,56 @@ export default function DealerDashboardPage() {
                     { value: '#e0e0e0', label: 'Gris 3', color: '#e0e0e0' },
                     { value: '#d4d4d4', label: 'Gris 4', color: '#d4d4d4' },
                   ];
-                  return (
-                    <div className="flex gap-2 flex-wrap items-center">
-                      {BG_OPTIONS.map(opt => (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() => savePageBackground(opt.value)}
-                          title={opt.label}
-                          className={`relative w-10 h-10 rounded-xl border-2 transition-all focus:outline-none flex-shrink-0 ${currentPageBg === opt.value ? 'border-accent ring-2 ring-accent/25 scale-105' : 'border-border hover:border-accent/50'}`}
-                          style={{ backgroundColor: opt.color }}
-                        >
-                          {currentPageBg === opt.value && (
-                            <span className="absolute inset-0 flex items-center justify-center">
-                              <Check className="w-3.5 h-3.5 text-accent drop-shadow-sm" />
-                            </span>
-                          )}
-                        </button>
-                      ))}
-                      <span className="text-xs text-muted-foreground ml-1">
-                        {BG_OPTIONS.find(o => o.value === currentPageBg)?.label ?? (currentPageBg && !BG_OPTIONS.find(o => o.value === currentPageBg) ? 'Personnalisée' : 'Défaut')}
-                      </span>
-                      <div className="flex items-center gap-1.5 ml-auto">
-                        <input type="color" value={currentPageBg || '#f7f6f4'}
-                          onChange={e => savePageBackground(e.target.value)}
-                          className="w-7 h-7 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent"
-                          title="Couleur personnalisée" />
-                        <span className="text-xs text-muted-foreground">Perso</span>
+                  const BG2_OPTIONS: { value: string; label: string; color: string }[] = [
+                    { value: '',        label: 'Blanc (défaut)', color: '#ffffff' },
+                    { value: 'auto',    label: 'Auto — suit la couleur principale', color: autoTint },
+                    { value: '#fafafa', label: 'Gris très clair', color: '#fafafa' },
+                    { value: '#f5f5f5', label: 'Gris 1', color: '#f5f5f5' },
+                    { value: '#f7f6f4', label: 'Crème',  color: '#f7f6f4' },
+                    { value: '#f0f4f8', label: 'Bleuté', color: '#f0f4f8' },
+                  ];
+                  const renderRow = (
+                    title: string, hint: string,
+                    opts: { value: string; label: string; color: string }[],
+                    cur: string, key: 'pageBackground' | 'pageBackground2', fallback: string,
+                  ) => (
+                    <div>
+                      <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide mb-0.5">{title}</p>
+                      <p className="text-[11px] text-muted-foreground mb-2">{hint}</p>
+                      <div className="flex gap-2 flex-wrap items-center">
+                        {opts.map(opt => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => savePageBackground(opt.value, key)}
+                            title={opt.label}
+                            className={`relative w-10 h-10 rounded-xl border-2 transition-all focus:outline-none flex-shrink-0 ${cur === opt.value ? 'border-accent ring-2 ring-accent/25 scale-105' : 'border-border hover:border-accent/50'}`}
+                            style={{ backgroundColor: opt.color }}
+                          >
+                            {cur === opt.value && (
+                              <span className="absolute inset-0 flex items-center justify-center">
+                                <Check className="w-3.5 h-3.5 text-accent drop-shadow-sm" />
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                        <span className="text-xs text-muted-foreground ml-1">
+                          {opts.find(o => o.value === cur)?.label ?? (cur && !opts.find(o => o.value === cur) ? 'Personnalisée' : opts[0].label)}
+                        </span>
+                        <div className="flex items-center gap-1.5 ml-auto">
+                          <input type="color" value={(cur && cur !== 'auto' ? cur : fallback)}
+                            onChange={e => savePageBackground(e.target.value, key)}
+                            className="w-7 h-7 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent"
+                            title="Couleur personnalisée" />
+                          <span className="text-xs text-muted-foreground">Perso</span>
+                        </div>
                       </div>
+                    </div>
+                  );
+                  return (
+                    <div className="space-y-4">
+                      {renderRow('Couleur 1 — bandes colorées', 'Appliquée aux sections colorées qui alternent sur vos pages.', BG_OPTIONS, currentPageBg, 'pageBackground', '#f7f6f4')}
+                      {renderRow('Couleur 2 — bandes claires', 'Appliquée aux sections claires (blanches par défaut) qui alternent avec la Couleur 1.', BG2_OPTIONS, currentPageBg2, 'pageBackground2', '#ffffff')}
                     </div>
                   );
                 })()}
