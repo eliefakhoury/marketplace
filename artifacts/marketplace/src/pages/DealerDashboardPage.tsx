@@ -13789,6 +13789,112 @@ export default function DealerDashboardPage() {
                 {dealerId && <ButtonThemePicker dealerId={dealerId} displayOptions={d?.displayOptions} />}
               </div>
 
+              {/* ── Style des prix (global) ── */}
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <Palette className="w-4 h-4 text-muted-foreground" />Style des prix
+                </h2>
+                <p className="text-sm text-muted-foreground mb-3">Couleur, police et taille appliquées à tous les prix affichés sur votre vitrine.</p>
+                {(() => {
+                  const ps = (() => { try { return d?.displayOptions ? (JSON.parse(d.displayOptions).priceStyle ?? {}) : {}; } catch { return {}; } })();
+                  const savePs = async (patch: Record<string, unknown>) => {
+                    const prev = latestDispOptsRaw(d?.displayOptions);
+                    // Merge from the latest queued options, not the render-time snapshot,
+                    // so rapid successive edits don't overwrite each other.
+                    const curPs = (prev as any).priceStyle && typeof (prev as any).priceStyle === 'object' ? (prev as any).priceStyle : {};
+                    const next = { ...curPs, ...patch };
+                    Object.keys(next).forEach(k => { if ((next as any)[k] === undefined) delete (next as any)[k]; });
+                    await save('displayOptions', JSON.stringify({ ...prev, priceStyle: next }));
+                  };
+                  const preview: React.CSSProperties = {
+                    color:      ps.color || undefined,
+                    fontWeight: ps.bold === false ? 500 : 700,
+                    fontStyle:  ps.italic ? 'italic' : 'normal',
+                    fontFamily: ps.font ? `'${ps.font}', system-ui` : undefined,
+                    fontSize:   ps.size ? `${ps.size}px` : undefined,
+                  };
+                  return (
+                    <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
+                      {/* Live preview — split light/dark so any colour is visible */}
+                      <div className="rounded-lg overflow-hidden border border-border flex">
+                        <div className="flex-1 bg-white px-3 py-2.5">
+                          <span style={preview} className="text-lg">12 500 000 FCFA</span>
+                        </div>
+                        <div className="flex-1 bg-slate-900 px-3 py-2.5">
+                          <span style={preview} className="text-lg">12 500 000 FCFA</span>
+                        </div>
+                      </div>
+                      {/* Toggles + colour */}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <button type="button" onClick={() => savePs({ bold: ps.bold === false ? true : false })}
+                          className={`px-3 py-1.5 rounded-lg border text-sm font-bold transition-colors focus:outline-none ${ps.bold !== false ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+                          B
+                        </button>
+                        <button type="button" onClick={() => savePs({ italic: !ps.italic })}
+                          className={`px-3 py-1.5 rounded-lg border text-sm italic transition-colors focus:outline-none ${ps.italic ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:border-accent/50'}`}>
+                          I
+                        </button>
+                        <div className="flex items-center gap-1.5 ml-auto">
+                          <input type="color" value={ps.color || '#111827'}
+                            onChange={e => savePs({ color: e.target.value })}
+                            className="w-8 h-8 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent flex-shrink-0" />
+                          <input {...plainProps} type="text" value={ps.color || ''}
+                            placeholder="#111827"
+                            onChange={e => savePs({ color: e.target.value || undefined })}
+                            className="w-20 text-xs rounded-lg border border-border bg-background px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-accent" />
+                        </div>
+                      </div>
+                      {/* Low-contrast warning */}
+                      {(() => {
+                        if (!ps.color) return null;
+                        const h = (ps.color as string).replace('#', '');
+                        if (h.length < 6) return null;
+                        const r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
+                        const lum = (r*299 + g*587 + b*114) / 1000;
+                        if (lum <= 210) return null;
+                        return (
+                          <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
+                            ⚠️ Cette couleur est très claire : les prix risquent d'être peu lisibles sur fond blanc.
+                          </p>
+                        );
+                      })()}
+                      {/* Font + size row */}
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1">
+                          <p className="text-[10px] text-muted-foreground mb-1">Police</p>
+                          <select value={ps.font || ''}
+                            onChange={e => { const v = e.target.value; if (v) loadGoogleFont(v); savePs({ font: v || undefined }); }}
+                            style={{ fontFamily: ps.font ? `'${ps.font}', system-ui` : undefined }}
+                            className="w-full text-xs rounded-lg border border-border bg-background px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent">
+                            <option value="">Défaut</option>
+                            {HERO_FONTS.map(f => (
+                              <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>{f.label}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="w-20 flex-shrink-0">
+                          <p className="text-[10px] text-muted-foreground mb-1">Taille (px)</p>
+                          <input type="number" value={ps.size || ''}
+                            placeholder="20"
+                            min={12} max={40}
+                            onChange={e => savePs({ size: e.target.value ? Number(e.target.value) : undefined })}
+                            className="w-full text-xs rounded-lg border border-border bg-background px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent" />
+                        </div>
+                        {(ps.color || ps.font || ps.size || ps.italic || ps.bold === false) && (
+                          <div className="flex-shrink-0 self-end">
+                            <button type="button"
+                              onClick={() => { const prev = latestDispOptsRaw(d?.displayOptions); const { priceStyle: _ignored, ...rest } = prev as any; save('displayOptions', JSON.stringify(rest)); }}
+                              className="text-xs px-3 py-1.5 rounded-lg border border-border text-muted-foreground hover:bg-muted transition-colors focus:outline-none">
+                              Réinitialiser
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+
               {/* ── Page background selector ── */}
               <div>
                 <h2 className="text-lg font-bold mb-1">Fond des pages</h2>

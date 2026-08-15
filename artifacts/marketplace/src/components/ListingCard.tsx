@@ -80,6 +80,8 @@ interface ListingCardProps {
   accentHover?: string | null;
   /** Card border-radius in px from the dealer's global card-radius setting */
   cardRadius?: number | null;
+  /** Global price style (color, font, size…) from the dealer's storefront theme */
+  priceStyle?: React.CSSProperties | null;
   /** When set the card was rendered inside a dealer storefront; clicking navigates with ?from=dealer so the detail page can offer a back link */
   fromDealerId?: number;
   /** Human-readable slug for the dealer — used instead of numeric id in the URL when available */
@@ -126,7 +128,7 @@ function ModernCtaButton({ label, accentColor, accentHover, onClick, disabled }:
   );
 }
 
-export default function ListingCard({ listing, hideSave = false, accentColor, accentRadius, accentTextColor, accentKind, accentHover, cardRadius, fromDealerId, fromDealerSlug, onQuickView, t = (s) => s }: ListingCardProps) {
+export default function ListingCard({ listing, hideSave = false, accentColor, accentRadius, accentTextColor, accentKind, accentHover, cardRadius, priceStyle, fromDealerId, fromDealerSlug, onQuickView, t = (s) => s }: ListingCardProps) {
   const [, setLocation] = useLocation();
   const { isAuthenticated, user } = useAuth();
   const { toast } = useToast();
@@ -342,10 +344,10 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
           ? (
             <div className="flex items-center gap-2 mb-4 flex-wrap">
               {(listing as any).listingType !== 'rental' && (
-                <PriceDisplay price={listing.price} originalPrice={listing.originalPrice} className="text-xl" />
+                <PriceDisplay price={listing.price} originalPrice={listing.originalPrice} className="text-xl" style={priceStyle ?? undefined} />
               )}
               {((listing as any).listingType === 'rental' || (listing as any).listingType === 'both') && (listing as any).dailyRate && (
-                <span className="text-xl font-bold text-indigo-600">
+                <span className="text-xl font-bold text-indigo-600" style={priceStyle ?? undefined}>
                   {Number((listing as any).dailyRate).toLocaleString('fr-FR')} FCFA<span className="text-sm font-normal text-muted-foreground"> / {t('jour')}</span>
                 </span>
               )}

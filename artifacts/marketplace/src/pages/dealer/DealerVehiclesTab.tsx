@@ -33,6 +33,7 @@ interface DealerVehiclesTabProps {
   brandCtaTextColor: string | undefined;
   brandCtaKind: 'solid' | 'ghost' | 'modern' | undefined;
   brandCtaHover: string | undefined;
+  priceStyle?: React.CSSProperties | null;
   _cardRad: number;
   setVehSearch: React.Dispatch<React.SetStateAction<string>>;
   setVehMake: React.Dispatch<React.SetStateAction<string>>;
@@ -60,7 +61,7 @@ export default function DealerVehiclesTab({
   vehSearch, vehMake, vehType, vehEngine, vehGearbox, vehCondition,
   vehYear, vehMinPrice, vehMaxPrice, vehMaxKm, vehFirstOwner, vehWarranty, vehSort, vehView, vehPage,
   vehiculesLimit, vehiculesGridClass,
-  brandCta, brandCtaRadius, brandCtaTextColor, brandCtaKind, brandCtaHover, _cardRad,
+  brandCta, brandCtaRadius, brandCtaTextColor, brandCtaKind, brandCtaHover, priceStyle, _cardRad,
   setVehSearch, setVehMake, setVehType, setVehEngine, setVehGearbox, setVehCondition,
   setVehYear, setVehMinPrice, setVehMaxPrice, setVehMaxKm, setVehFirstOwner, setVehWarranty,
   setVehSort, setVehView, setVehPage, setTab, setLocation,
@@ -366,7 +367,7 @@ export default function DealerVehiclesTab({
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-sm leading-snug line-clamp-1">{listing.title || `${listing.make} ${listing.model}`}</p>
                         <p className="text-xs text-muted-foreground mt-0.5">{listing.year} · {listing.mileage ? listing.mileage.toLocaleString('fr-FR') + ' km' : t('Km N/A')} · {listing.location}</p>
-                        <p className="text-sm font-bold mt-1" style={{ color: brandCta ?? undefined }}>{listing.price?.toLocaleString('fr-FR')} FCFA</p>
+                        <p className="text-sm font-bold mt-1" style={{ color: brandCta ?? undefined, ...(priceStyle ?? {}) }}>{listing.price?.toLocaleString('fr-FR')} FCFA</p>
                       </div>
                     </div>
                   ))}
@@ -374,7 +375,7 @@ export default function DealerVehiclesTab({
               ) : (
               <div className={vehiculesGridClass}>
                 {pageItems.map((listing: any) => (
-                  <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} fromDealerId={dealerId} fromDealerSlug={d.slug} t={t} />
+                  <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceStyle} fromDealerId={dealerId} fromDealerSlug={d.slug} t={t} />
                 ))}
               </div>
               )}
