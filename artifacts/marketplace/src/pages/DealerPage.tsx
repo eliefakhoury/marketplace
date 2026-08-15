@@ -513,7 +513,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
             return (
               <div key={gi} className="rounded-2xl overflow-hidden py-10 px-6 text-center flex flex-col items-center gap-4" style={{ background: bgCol ?? 'var(--accent)', color: '#fff', ..._cardRadStyle }}>
                 {card.icon && <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0 mx-auto">{renderWhyIcon(card.icon, 'w-5 h-5')}</div>}
-                {card.title && <h2 className={`text-xl ${card.titleCaps ? 'uppercase tracking-wide' : ''} drop-shadow-sm`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}), ...(card.titleSize ? { fontSize: _sM[card.titleSize] ?? undefined } : {}) }}>{card.title}</h2>}
+                {card.title && <h2 className={`text-xl ${card.titleCaps ? 'uppercase tracking-wide' : ''} drop-shadow-sm`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}), ...((card.titleSize || (_applyGlobals && _gH2?.size)) ? { fontSize: _sM[(card.titleSize || _gH2?.size) as string] ?? undefined } : {}) }}>{card.title}</h2>}
                 {card.text && <p className="text-white/85 max-w-lg leading-relaxed" style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                 {card.cta && card.ctaUrl && (
                   <a href={safeHref(card.ctaUrl)} {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
@@ -4672,6 +4672,7 @@ export default function DealerPage() {
                           altSectionColor={brandPrimary} cardRadius={_cardRad}
                           sectionSpacing={(disp as any).sectionSpacing ?? 40}
                           sectionH2Style={_dispSectionH2}
+                          sectionH3Style={_dispSectionH3}
                           t={t}
                         />
                       </div>
