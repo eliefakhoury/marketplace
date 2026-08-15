@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
 import { eq, and, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, lt } from "drizzle-orm";
-import { db, dealersTable, listingsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable } from "@workspace/db";
+import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 import { createNotification } from "../lib/notifications";
@@ -1284,6 +1284,23 @@ router.post('/dealers/:dealerId/listings', requireAuth, async (req, res): Promis
   const paymentMethods = strArray(b.paymentMethods, 10);
   const sellerTags = strArray(b.sellerTags, 5);
 
+  // Optional auction block — the seller chooses at deposit time whether the
+  // vehicle goes to the eBay-style auction section instead of a classic sale.
+  let auctionParams: { startingBid: number; reservePrice: number | null; durationDays: number } | null = null;
+  if (b.auction && typeof b.auction === 'object') {
+    const a = b.auction as Record<string, unknown>;
+    const startingBid = num(a.startingBid);
+    const durationDays = num(a.durationDays);
+    if (isNaN(startingBid) || startingBid < 100000) {
+      res.status(400).json({ error: 'La mise de départ doit être >= 100 000 FCFA' }); return;
+    }
+    if (isNaN(durationDays) || durationDays < 1 || durationDays > 7) {
+      res.status(400).json({ error: "La durée de l'enchère doit être entre 1 et 7 jours" }); return;
+    }
+    const reserve = num(a.reservePrice);
+    auctionParams = { startingBid, reservePrice: !isNaN(reserve) && reserve > 0 ? reserve : null, durationDays };
+  }
+
   const [listing] = await db.insert(listingsTable).values({
     userId: user.id,
     dealerId,
@@ -1321,7 +1338,22 @@ router.post('/dealers/:dealerId/listings', requireAuth, async (req, res): Promis
     status: 'pending',
   }).returning();
 
-  res.status(201).json(listing);
+  let auction: typeof auctionsTable.$inferSelect | null = null;
+  if (auctionParams) {
+    const now = new Date();
+    [auction] = await db.insert(auctionsTable).values({
+      listingId: listing.id,
+      sellerId: user.id,
+      startingBid: auctionParams.startingBid,
+      reservePrice: auctionParams.reservePrice,
+      incrementMin: 50000,
+      startsAt: now,
+      endsAt: new Date(now.getTime() + auctionParams.durationDays * 24 * 60 * 60 * 1000),
+      status: 'live',
+    }).returning();
+  }
+
+  res.status(201).json({ ...listing, auction });
 });
 
 // PATCH /dealers/:dealerId/listings/:listingId — internal edit from the pro dashboard.

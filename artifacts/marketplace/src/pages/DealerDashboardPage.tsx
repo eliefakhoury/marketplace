@@ -11227,6 +11227,9 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
   const [features, setFeatures] = useState<string[]>(listing?.features ?? []);
   const [paymentMethods, setPaymentMethods] = useState<string[]>(listing ? (listing.paymentMethods ?? []) : ['cash']);
   const [storefrontTag, setStorefrontTag] = useState(listing?.storefrontTag ?? '');
+  // Sale mode chosen at deposit time: classic sale or eBay-style auction (create mode only)
+  const [saleMode, setSaleMode] = useState<'classic' | 'auction'>('classic');
+  const [auctionForm, setAuctionForm] = useState({ startingBid: '', durationDays: '3', reservePrice: '' });
   const [flags, setFlags] = useState({
     hasWarranty: listing?.hasWarranty === true, firstOwner: listing?.firstOwner === true,
     isNegotiable: listing?.isNegotiable === true, isUrgent: listing?.isUrgent === true,
@@ -11273,6 +11276,13 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
       toast({ title: 'Photos en cours d\'upload', description: 'Patientez quelques secondes.', variant: 'destructive' });
       return;
     }
+    if (!isEdit && saleMode === 'auction') {
+      const sb = parseInt(auctionForm.startingBid || form.price, 10);
+      if (isNaN(sb) || sb < 100000) {
+        toast({ title: 'Mise de départ invalide', description: 'Minimum 100 000 FCFA.', variant: 'destructive' });
+        return;
+      }
+    }
     setSubmitting(true);
     try {
       await customFetch(isEdit ? `/api/dealers/${dealerId}/listings/${listing.id}` : `/api/dealers/${dealerId}/listings`, {
@@ -11291,11 +11301,20 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
           features, paymentMethods, storefrontTag,
           ...flags,
           images: photos.filter(p => p.status === 'done').map(p => p.url ?? `/api/storage/objects${p.objectPath!.replace(/^\/objects/, '')}`),
+          ...(!isEdit && saleMode === 'auction' ? {
+            auction: {
+              startingBid: parseInt(auctionForm.startingBid || form.price, 10),
+              durationDays: parseInt(auctionForm.durationDays, 10),
+              ...(auctionForm.reservePrice ? { reservePrice: parseInt(auctionForm.reservePrice, 10) } : {}),
+            },
+          } : {}),
         }),
       });
       toast(isEdit
         ? { title: 'Annonce mise à jour ✓' }
-        : { title: 'Annonce créée ✓', description: 'Elle sera visible après validation.' });
+        : saleMode === 'auction'
+          ? { title: 'Annonce créée aux enchères ✓', description: "Le véhicule apparaît dans la section Enchères ; l'annonce sera visible après validation." }
+          : { title: 'Annonce créée ✓', description: 'Elle sera visible après validation.' });
       onCreated();
       onClose();
     } catch (err: any) {
@@ -11399,6 +11418,49 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
               <textarea className={`${inputCls} min-h-[80px]`} value={form.description} onChange={e => set('description', e.target.value)} placeholder="Détails du véhicule, entretien, options…" />
             </div>
           </div>
+
+          {/* Mode de vente — choisi dès le dépôt */}
+          {!isEdit && (
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Mode de vente</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button type="button" onClick={() => setSaleMode('classic')}
+                  className={`text-left p-3 rounded-xl border transition-colors ${saleMode === 'classic' ? 'border-accent bg-accent/5 ring-1 ring-accent' : 'border-border hover:bg-muted'}`}>
+                  <span className="text-sm font-medium">Vente classique</span>
+                  <span className="block text-xs text-muted-foreground mt-0.5">Prix fixe, contact direct des acheteurs.</span>
+                </button>
+                <button type="button" onClick={() => setSaleMode('auction')}
+                  className={`text-left p-3 rounded-xl border transition-colors ${saleMode === 'auction' ? 'border-amber-400 bg-amber-50 ring-1 ring-amber-400' : 'border-border hover:bg-muted'}`}>
+                  <span className="text-sm font-medium">Enchère</span>
+                  <span className="block text-xs text-muted-foreground mt-0.5">Les acheteurs enchérissent pendant la durée choisie.</span>
+                </button>
+              </div>
+              {saleMode === 'auction' && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3 p-3 rounded-xl border border-amber-200 bg-amber-50/50">
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground">Mise de départ (FCFA)</label>
+                    <input className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-accent/40"
+                      type="number" value={auctionForm.startingBid} onChange={e => setAuctionForm(a => ({ ...a, startingBid: e.target.value }))}
+                      placeholder={form.price || '100 000 min'} />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground">Durée</label>
+                    <select className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-accent/40"
+                      value={auctionForm.durationDays} onChange={e => setAuctionForm(a => ({ ...a, durationDays: e.target.value }))}>
+                      <option value="1">1 jour</option><option value="3">3 jours</option>
+                      <option value="5">5 jours</option><option value="7">7 jours</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-muted-foreground">Prix de réserve (optionnel)</label>
+                    <input className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-accent/40"
+                      type="number" value={auctionForm.reservePrice} onChange={e => setAuctionForm(a => ({ ...a, reservePrice: e.target.value }))}
+                      placeholder="Prix minimum secret" />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Points forts */}
           <div>
@@ -12146,12 +12208,6 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
                     <button onClick={() => setLocation(`/sell/boost/${l.id}`)}
                       className="text-xs px-2.5 py-1.5 rounded-lg border border-accent text-accent hover:bg-accent/10 transition-colors">
                       Booster
-                    </button>
-                  )}
-                  {l.status === 'live' && (
-                    <button onClick={() => { setDepositOpen(false); setEditListing(null); setAuctionListing(l); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                      className="text-xs px-2.5 py-1.5 rounded-lg border border-amber-400 text-amber-600 hover:bg-amber-50 transition-colors">
-                      Enchère
                     </button>
                   )}
                   {l.status === 'live' && (
