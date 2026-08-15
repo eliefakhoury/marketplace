@@ -1384,6 +1384,9 @@ router.get('/dealers/:dealerId/auctions', requireAuth, async (req, res): Promise
       winnerId: auctionsTable.winnerId,
       winnerName: usersTable.name,
       winnerPhone: usersTable.phone,
+      bidCount: sql<number>`(SELECT count(*)::int FROM auction_bids ab WHERE ab.auction_id = ${auctionsTable.id})`,
+      watcherCount: sql<number>`(SELECT count(*)::int FROM auction_watchers aw WHERE aw.auction_id = ${auctionsTable.id})`,
+      lastBidAt: sql<string | null>`(SELECT max(ab.created_at) FROM auction_bids ab WHERE ab.auction_id = ${auctionsTable.id})`,
     })
     .from(auctionsTable)
     .innerJoin(listingsTable, eq(auctionsTable.listingId, listingsTable.id))

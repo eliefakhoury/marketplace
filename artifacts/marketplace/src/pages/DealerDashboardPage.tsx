@@ -11650,46 +11650,98 @@ function DealerAuctionPanel({ listing, onClose, onCreated }: { listing: any; onC
 
 
 // ── Pro-space auctions overview: live + won auctions on the dealership's vehicles ──
+function DealerAuctionCountdown({ endsAt }: { endsAt: string }) {
+  const compute = () => {
+    const diff = new Date(endsAt).getTime() - Date.now();
+    if (diff <= 0) return null;
+    const d = Math.floor(diff / 86_400_000);
+    const h = Math.floor((diff % 86_400_000) / 3_600_000);
+    const m = Math.floor((diff % 3_600_000) / 60_000);
+    const sec = Math.floor((diff % 60_000) / 1_000);
+    return { d, h, m, sec };
+  };
+  const [t, setT] = useState(compute);
+  useEffect(() => {
+    const id = setInterval(() => setT(compute()), 1_000);
+    return () => clearInterval(id);
+  }, [endsAt]);
+  if (!t) return <span className="text-red-600 font-semibold">Terminée</span>;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return (
+    <span className="font-mono font-semibold text-amber-700 tabular-nums">
+      {t.d > 0 ? `${t.d}j ` : ''}{pad(t.h)}:{pad(t.m)}:{pad(t.sec)}
+    </span>
+  );
+}
+
 function DealerAuctionsOverview({ dealerId, onMarkSold }: { dealerId: number; onMarkSold: (listingId: number) => void }) {
   const [, setLocation] = useLocation();
   const [rows, setRows] = useState<any[]>([]);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     let alive = true;
-    customFetch(`/api/dealers/${dealerId}/auctions`)
+    const load = () => customFetch(`/api/dealers/${dealerId}/auctions`)
       .then((d: any) => { if (alive) { setRows(Array.isArray(d) ? d : []); setLoaded(true); } })
       .catch(() => { if (alive) setLoaded(true); });
-    return () => { alive = false; };
+    load();
+    const id = setInterval(load, 15_000); // refresh bids/prices every 15s
+    return () => { alive = false; clearInterval(id); };
   }, [dealerId]);
 
   const relevant = rows.filter(a => a.status === 'live' || (a.status === 'ended' && a.winnerId != null && a.listingStatus !== 'sold'));
   if (!loaded || relevant.length === 0) return null;
+  const fcfa = (n: number) => (n ?? 0).toLocaleString('fr-FR') + ' FCFA';
 
   return (
     <div className="bg-card border border-border rounded-2xl p-4 space-y-2">
       <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Enchères en cours et remportées</p>
       {relevant.map(a => (
-        <div key={a.id} className="flex flex-wrap items-center gap-2 justify-between border border-border rounded-xl px-3 py-2">
-          <div className="min-w-0">
-            <p className="text-sm font-medium truncate">{a.listingTitle}</p>
-            <p className="text-xs text-muted-foreground">
-              {a.status === 'live'
-                ? <>En direct — offre actuelle : <span className="font-medium text-foreground">{(a.currentBid ?? a.startingBid).toLocaleString('fr-FR')} FCFA</span> · fin {new Date(a.endsAt).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}</>
-                : <>🏆 Adjugé à <span className="font-medium text-foreground">{a.winnerName ?? 'un acheteur'}</span> pour <span className="font-medium text-foreground">{(a.currentBid ?? a.startingBid).toLocaleString('fr-FR')} FCFA</span>{a.winnerPhone ? ` · ${a.winnerPhone}` : ''}</>}
-            </p>
-          </div>
-          <div className="flex gap-1.5 shrink-0">
-            <button onClick={() => setLocation(`/encheres/${a.id}`)}
-              className="text-xs px-2.5 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors">
-              Voir l'enchère
-            </button>
-            {a.status === 'ended' && a.winnerId != null && (
-              <button onClick={() => onMarkSold(a.listingId)}
-                className="text-xs px-2.5 py-1.5 rounded-lg border border-green-300 text-green-700 hover:bg-green-50 transition-colors">
-                Marquer vendu
+        <div key={a.id} className="border border-border rounded-xl px-3 py-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2 justify-between">
+            <div className="flex items-center gap-2 min-w-0">
+              {a.status === 'live' && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-red-600 bg-red-50 border border-red-200 rounded-full px-2 py-0.5 shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />En direct
+                </span>
+              )}
+              {a.status === 'ended' && <span className="text-[10px] font-bold uppercase text-green-700 bg-green-50 border border-green-200 rounded-full px-2 py-0.5 shrink-0">🏆 Remportée</span>}
+              <p className="text-sm font-medium truncate">{a.listingTitle}</p>
+            </div>
+            <div className="flex gap-1.5 shrink-0">
+              <button onClick={() => setLocation(`/encheres/${a.id}`)}
+                className="text-xs px-2.5 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors">
+                Voir l'enchère
               </button>
-            )}
+              {a.status === 'ended' && a.winnerId != null && (
+                <button onClick={() => onMarkSold(a.listingId)}
+                  className="text-xs px-2.5 py-1.5 rounded-lg border border-green-300 text-green-700 hover:bg-green-50 transition-colors">
+                  Marquer vendu
+                </button>
+              )}
+            </div>
           </div>
+          {a.status === 'live' ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <span>⏳ <DealerAuctionCountdown endsAt={a.endsAt} /></span>
+              <span>Offre actuelle : <span className="font-semibold text-foreground">{fcfa(a.currentBid ?? a.startingBid)}</span></span>
+              <span>{a.bidCount ?? 0} offre{(a.bidCount ?? 0) > 1 ? 's' : ''}</span>
+              <span>{a.watcherCount ?? 0} abonné{(a.watcherCount ?? 0) > 1 ? 's' : ''}</span>
+              <span>Départ : {fcfa(a.startingBid)}</span>
+              {a.reservePrice != null && (
+                <span className={(a.currentBid ?? 0) >= a.reservePrice ? 'text-green-700 font-medium' : 'text-amber-700 font-medium'}>
+                  Réserve {fcfa(a.reservePrice)} {(a.currentBid ?? 0) >= a.reservePrice ? '✓ atteinte' : 'non atteinte'}
+                </span>
+              )}
+              {a.lastBidAt && <span>Dernière offre : {new Date(a.lastBidAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span>}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <span>Adjugé à <span className="font-semibold text-foreground">{a.winnerName ?? 'un acheteur'}</span> pour <span className="font-semibold text-foreground">{fcfa(a.currentBid ?? a.startingBid)}</span></span>
+              {a.winnerPhone && <span>📞 {a.winnerPhone}</span>}
+              <span>{a.bidCount ?? 0} offre{(a.bidCount ?? 0) > 1 ? 's' : ''}</span>
+              <span>Fin : {new Date(a.endsAt).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+            </div>
+          )}
         </div>
       ))}
     </div>
