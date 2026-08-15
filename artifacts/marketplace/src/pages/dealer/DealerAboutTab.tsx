@@ -266,11 +266,11 @@ export function DealerAboutTab({
               <details key={i} className="group">
                 <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none hover:opacity-90 transition-opacity"
                   style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
-                  <span className={`text-sm leading-snug ${_h3CapsOn((c as any).titleCaps) ? 'uppercase tracking-wide' : ''}`} style={{ ..._h3St(c, 'title'), color: (c as any).titleColor || c.faqTextColor || _gh3Color || undefined }}>{c.title || 'Question'}</span>
+                  <span className={`text-sm leading-snug ${_h3CapsOn((c as any).titleCaps) ? 'uppercase tracking-wide' : ''}`} style={{ ..._h3St(c, 'title'), color: (c as any).faqTitleColor || (c as any).titleColor || c.faqTextColor || _gh3Color || undefined }}>{c.title || 'Question'}</span>
                   <ChevronDown className="w-4 h-4 flex-shrink-0 transition-transform group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
                 </summary>
                 {c.text && <div className="px-5 pb-4 pt-2 text-sm leading-relaxed bg-white border-t border-gray-300 text-foreground/80"
-                  style={{ fontFamily: c.textFont || undefined }}>{c.text}</div>}
+                  style={{ fontFamily: c.textFont || undefined, color: (c as any).faqBodyColor || undefined }}>{c.text}</div>}
               </details>
             ))}
           </div>

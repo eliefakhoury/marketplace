@@ -433,11 +433,11 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                   <details key={i} className="group">
                     <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none hover:opacity-90 transition-opacity"
                       style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
-                      <span className={`text-sm font-semibold leading-snug ${c.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: c.titleFont || undefined, fontStyle: (c as any).titleItalic ? 'italic' : undefined }}>{c.title || 'Question'}</span>
+                      <span className={`text-sm font-semibold leading-snug ${c.titleCaps ? 'uppercase tracking-wide' : ''}`} style={{ fontFamily: c.titleFont || undefined, fontStyle: (c as any).titleItalic ? 'italic' : undefined, color: (c as any).faqTitleColor || undefined }}>{c.title || 'Question'}</span>
                       <ChevronDown className="w-4 h-4 flex-shrink-0 transition-transform group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
                     </summary>
                     {c.text && <div className="px-5 pb-4 pt-2 text-sm leading-relaxed bg-white border-t border-gray-300 text-foreground/80"
-                      style={{ fontFamily: c.textFont || undefined }}>{c.text}</div>}
+                      style={{ fontFamily: c.textFont || undefined, color: (c as any).faqBodyColor || undefined }}>{c.text}</div>}
                   </details>
                 ))}
               </div>
@@ -4401,14 +4401,14 @@ export default function DealerPage() {
                               <details key={fi} className="group border border-gray-300 overflow-hidden" style={{ borderRadius: _cardRad + 'px' }}>
                                 <summary className="flex items-center justify-between gap-3 cursor-pointer list-none py-4 px-5 font-semibold select-none"
                                   style={{ backgroundColor: c.bgColor || undefined, color: c.faqTextColor || undefined }}>
-                                  <span style={{ fontFamily: c.titleFont || undefined, fontSize: c.titleSize ? (_szMap[c.titleSize] ?? undefined) : undefined }}>
+                                  <span style={{ fontFamily: c.titleFont || undefined, fontSize: c.titleSize ? (_szMap[c.titleSize] ?? undefined) : undefined, color: c.faqTitleColor || undefined }}>
                                     {c.title || 'Question fréquente ?'}
                                   </span>
                                   <ChevronDown className="w-5 h-5 flex-shrink-0 transition-transform duration-200 group-open:rotate-180" style={{ color: c.faqTextColor || undefined }} />
                                 </summary>
                                 {c.text && (
                                   <div className="px-5 pt-3 pb-4 text-sm leading-relaxed bg-white border-t border-gray-300 text-foreground/80"
-                                    style={{ fontFamily: c.textFont || undefined }}>
+                                    style={{ fontFamily: c.textFont || undefined, color: c.faqBodyColor || undefined }}>
                                     {c.text}
                                   </div>
                                 )}

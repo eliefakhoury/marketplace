@@ -4134,7 +4134,7 @@ function InfoPageBlockEditor({
   const [descFont, setDescFont] = useState<string>(parsed.descFont ?? '');
 
   // Info cards
-  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaBtnSize: string; ctaBg: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'faq' | string; bgColor?: string; faqTextColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean; sectionTitleIcon?: string };
+  type PageInfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaBtnSize: string; ctaBg: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'faq' | string; bgColor?: string; faqTextColor?: string; faqTitleColor?: string; faqBodyColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold: boolean; titleCaps: boolean; subtitleBold: boolean; subtitleCaps: boolean; image: string; shadow: boolean; sectionTitleIcon?: string };
   const [cards, setCards] = useState<PageInfoCard[]>(() =>
     (parsed.infoCards ?? []).map((x: any, i: number) => ({ ...x, _id: i }))
   );
@@ -4176,7 +4176,7 @@ function InfoPageBlockEditor({
   const addCard    = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: 'Star', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'lg',      titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
   const addDivider = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '',     subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'divider', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: true, subtitleBold: true, subtitleCaps: false, image: '', shadow: false }]);
   const addTestimonial = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '5', subtitleIcon: '', title: 'Client satisfait', subtitle: 'Achat vérifié', text: 'Service impeccable, je recommande vivement cette concession.', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'testimonial', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
-  const addFaq        = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'faq', bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
+  const addFaq        = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'faq', bgColor: '', faqTextColor: '', faqTitleColor: '', faqBodyColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
   const updateCard = (id: number, field: string, value: string | boolean) => setCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
   const removeCard = (id: number) => setCards(prev => prev.filter(c => c._id !== id));
   const handleCardDragEnd = (event: any) => {
@@ -4380,11 +4380,29 @@ function InfoPageBlockEditor({
                         </div>
                       </label>
                       <label className="flex items-center gap-1.5 cursor-pointer">
-                        <span className="text-[10px] text-muted-foreground shrink-0">Texte :</span>
+                        <span className="text-[10px] text-muted-foreground shrink-0">Flèche :</span>
                         <div className="relative w-6 h-6 rounded-md border border-border overflow-hidden">
                           <div className="absolute inset-0" style={{ backgroundColor: card.faqTextColor || '#374151' }} />
                           <input type="color" value={card.faqTextColor || '#374151'}
                             onChange={e => updateCard(card._id, 'faqTextColor', e.target.value)}
+                            className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                        </div>
+                      </label>
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <span className="text-[10px] text-muted-foreground shrink-0">Question :</span>
+                        <div className="relative w-6 h-6 rounded-md border border-border overflow-hidden">
+                          <div className="absolute inset-0" style={{ backgroundColor: card.faqTitleColor || '#111827' }} />
+                          <input type="color" value={card.faqTitleColor || '#111827'}
+                            onChange={e => updateCard(card._id, 'faqTitleColor', e.target.value)}
+                            className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                        </div>
+                      </label>
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <span className="text-[10px] text-muted-foreground shrink-0">Réponse :</span>
+                        <div className="relative w-6 h-6 rounded-md border border-border overflow-hidden">
+                          <div className="absolute inset-0" style={{ backgroundColor: card.faqBodyColor || '#374151' }} />
+                          <input type="color" value={card.faqBodyColor || '#374151'}
+                            onChange={e => updateCard(card._id, 'faqBodyColor', e.target.value)}
                             className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
                         </div>
                       </label>
@@ -5440,7 +5458,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
 
   // ── Info cards ──
-  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial' | 'team-member' | 'faq'; bgColor?: string; faqTextColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold?: boolean; titleItalic?: boolean; titleCaps?: boolean; subtitleBold?: boolean; subtitleItalic?: boolean; subtitleCaps?: boolean; subtitleFont?: string; image: string; shadow: boolean; sectionTitle?: string; sectionSubtitle?: string; sectionTitleFont?: string; sectionTitleSize?: string; sectionTitleBold?: boolean; sectionTitleItalic?: boolean; sectionTitleCaps?: boolean; sectionTitleColor?: string; sectionTitleIcon?: string; };
+  type InfoCard = { _id: number; icon: string; subtitleIcon: string; title: string; subtitle: string; text: string; cta: string; ctaUrl: string; ctaAlign: string; size: 'sm' | 'lg' | 'banner-md' | 'banner' | 'vertical-lg' | 'vertical-md' | 'divider' | 'cta-strip' | 'testimonial' | 'team-member' | 'faq'; bgColor?: string; faqTextColor?: string; faqTitleColor?: string; faqBodyColor?: string; titleSize: string; textSize: string; titleFont: string; textFont: string; titleBold?: boolean; titleItalic?: boolean; titleCaps?: boolean; subtitleBold?: boolean; subtitleItalic?: boolean; subtitleCaps?: boolean; subtitleFont?: string; image: string; shadow: boolean; sectionTitle?: string; sectionSubtitle?: string; sectionTitleFont?: string; sectionTitleSize?: string; sectionTitleBold?: boolean; sectionTitleItalic?: boolean; sectionTitleCaps?: boolean; sectionTitleColor?: string; sectionTitleIcon?: string; };
   type PageTitleStyle = { font?: string; size?: string; bold?: boolean; italic?: boolean; caps?: boolean; color?: string; align?: 'left'|'center'|'right' };
   const INFO_FONT_SIZES = [
     { label: 'Défaut', value: '' }, { label: 'XS', value: 'xs' }, { label: 'S', value: 'sm' }, { label: 'M', value: 'base' },
@@ -5561,7 +5579,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
   const addHomeFaq = () => {
     const id = nextHomeInfoId.current++;
-    const newFaq = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false, sectionTitle: '', sectionSubtitle: '', sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: undefined, sectionTitleItalic: undefined, sectionTitleCaps: undefined, sectionTitleColor: '', sectionTitleIcon: '' };
+    const newFaq = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', faqTitleColor: '', faqBodyColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false, sectionTitle: '', sectionSubtitle: '', sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: undefined, sectionTitleItalic: undefined, sectionTitleCaps: undefined, sectionTitleColor: '', sectionTitleIcon: '' };
     setHomeInfoCards(prev => {
       // Always insert right after the last existing FAQ card so Q&As stay grouped
       let lastFaqIdx = -1;
@@ -5639,7 +5657,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
   const addBlogFaq = () => {
     const id = nextBlogInfoId.current++;
-    const newFaq: InfoCard = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false, sectionTitle: '', sectionSubtitle: '', sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: undefined, sectionTitleItalic: undefined, sectionTitleCaps: undefined, sectionTitleColor: '', sectionTitleIcon: '' };
+    const newFaq: InfoCard = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', faqTitleColor: '', faqBodyColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false, sectionTitle: '', sectionSubtitle: '', sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: undefined, sectionTitleItalic: undefined, sectionTitleCaps: undefined, sectionTitleColor: '', sectionTitleIcon: '' };
     setBlogInfoCards(prev => { let lastFaqIdx = -1; prev.forEach((c, i) => { if (c.size === 'faq') lastFaqIdx = i; }); if (lastFaqIdx >= 0) { const next = [...prev]; next.splice(lastFaqIdx + 1, 0, newFaq); return next; } return [...prev, newFaq]; });
   };
   const addBlogDivider = () => {
@@ -5707,7 +5725,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
   const addGuideFaq = () => {
     const id = nextGuideInfoId.current++;
-    const newFaq: InfoCard = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false, sectionTitle: '', sectionSubtitle: '', sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: undefined, sectionTitleItalic: undefined, sectionTitleCaps: undefined, sectionTitleColor: '', sectionTitleIcon: '' };
+    const newFaq: InfoCard = { _id: id, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as InfoCard['size'], bgColor: '', faqTextColor: '', faqTitleColor: '', faqBodyColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false, sectionTitle: '', sectionSubtitle: '', sectionTitleFont: '', sectionTitleSize: '', sectionTitleBold: undefined, sectionTitleItalic: undefined, sectionTitleCaps: undefined, sectionTitleColor: '', sectionTitleIcon: '' };
     setGuideInfoCards(prev => { let lastFaqIdx = -1; prev.forEach((c, i) => { if (c.size === 'faq') lastFaqIdx = i; }); if (lastFaqIdx >= 0) { const next = [...prev]; next.splice(lastFaqIdx + 1, 0, newFaq); return next; } return [...prev, newFaq]; });
   };
   const addGuideDivider = () => {
@@ -5833,7 +5851,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   };
   const addFaq = () => {
     const id = nextInfoId.current++;
-    setInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as const, bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: false, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
+    setInfoCards(prev => [...prev, { _id: id, icon: '', subtitleIcon: '', title: '', subtitle: '', text: '', cta: '', ctaUrl: '', ctaAlign: 'left', size: 'faq' as const, bgColor: '', faqTextColor: '', faqTitleColor: '', faqBodyColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: false, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
     setLastAddedInfoId(id);
   };
   const updateInfoCard = (id: number, field: keyof Omit<InfoCard, '_id'>, value: string | boolean) =>
@@ -6864,11 +6882,29 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                           </div>
                                         </label>
                                         <label className="flex items-center gap-1.5 cursor-pointer">
-                                          <span className="text-[10px] text-muted-foreground shrink-0">Texte :</span>
+                                          <span className="text-[10px] text-muted-foreground shrink-0">Flèche :</span>
                                           <div className="relative w-6 h-6 rounded-md border border-border overflow-hidden">
                                             <div className="absolute inset-0" style={{ backgroundColor: card.faqTextColor || '#374151' }} />
                                             <input type="color" value={card.faqTextColor || '#374151'}
                                               onChange={e => updateHomeInfoCard(card._id, 'faqTextColor', e.target.value)}
+                                              className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                                          </div>
+                                        </label>
+                                        <label className="flex items-center gap-1.5 cursor-pointer">
+                                          <span className="text-[10px] text-muted-foreground shrink-0">Question :</span>
+                                          <div className="relative w-6 h-6 rounded-md border border-border overflow-hidden">
+                                            <div className="absolute inset-0" style={{ backgroundColor: card.faqTitleColor || '#111827' }} />
+                                            <input type="color" value={card.faqTitleColor || '#111827'}
+                                              onChange={e => updateHomeInfoCard(card._id, 'faqTitleColor', e.target.value)}
+                                              className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                                          </div>
+                                        </label>
+                                        <label className="flex items-center gap-1.5 cursor-pointer">
+                                          <span className="text-[10px] text-muted-foreground shrink-0">Réponse :</span>
+                                          <div className="relative w-6 h-6 rounded-md border border-border overflow-hidden">
+                                            <div className="absolute inset-0" style={{ backgroundColor: card.faqBodyColor || '#374151' }} />
+                                            <input type="color" value={card.faqBodyColor || '#374151'}
+                                              onChange={e => updateHomeInfoCard(card._id, 'faqBodyColor', e.target.value)}
                                               className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
                                           </div>
                                         </label>
@@ -7391,11 +7427,29 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                     </div>
                                   </label>
                                   <label className="flex items-center gap-1.5 cursor-pointer">
-                                    <span className="text-[10px] text-muted-foreground shrink-0">Texte :</span>
+                                    <span className="text-[10px] text-muted-foreground shrink-0">Flèche :</span>
                                     <div className="relative w-6 h-6 rounded-md border border-border overflow-hidden">
                                       <div className="absolute inset-0" style={{ backgroundColor: (card as any).faqTextColor || '#374151' }} />
                                       <input type="color" value={(card as any).faqTextColor || '#374151'}
                                         onChange={e => updateInfoCard(card._id, 'faqTextColor', e.target.value)}
+                                        className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                                    </div>
+                                  </label>
+                                  <label className="flex items-center gap-1.5 cursor-pointer">
+                                    <span className="text-[10px] text-muted-foreground shrink-0">Question :</span>
+                                    <div className="relative w-6 h-6 rounded-md border border-border overflow-hidden">
+                                      <div className="absolute inset-0" style={{ backgroundColor: (card as any).faqTitleColor || '#111827' }} />
+                                      <input type="color" value={(card as any).faqTitleColor || '#111827'}
+                                        onChange={e => updateInfoCard(card._id, 'faqTitleColor', e.target.value)}
+                                        className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
+                                    </div>
+                                  </label>
+                                  <label className="flex items-center gap-1.5 cursor-pointer">
+                                    <span className="text-[10px] text-muted-foreground shrink-0">Réponse :</span>
+                                    <div className="relative w-6 h-6 rounded-md border border-border overflow-hidden">
+                                      <div className="absolute inset-0" style={{ backgroundColor: (card as any).faqBodyColor || '#374151' }} />
+                                      <input type="color" value={(card as any).faqBodyColor || '#374151'}
+                                        onChange={e => updateInfoCard(card._id, 'faqBodyColor', e.target.value)}
                                         className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" />
                                     </div>
                                   </label>
@@ -8462,7 +8516,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                       <textarea value={card.text} onChange={e => updateBlogInfoCard(card._id, 'text', e.target.value)} autoCapitalize="sentences" spellCheck autoCorrect="on" placeholder="Réponse" rows={3} className="w-full text-sm rounded-md border border-input bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
                                       <div className="flex items-center gap-3 flex-wrap pt-0.5">
                                         <label className="flex items-center gap-1.5 cursor-pointer"><span className="text-[10px] text-muted-foreground shrink-0">Fond :</span><div className="relative w-6 h-6 rounded-md border border-border overflow-hidden"><div className="absolute inset-0" style={{ backgroundColor: card.bgColor || '#ffffff' }} /><input type="color" value={card.bgColor || '#ffffff'} onChange={e => updateBlogInfoCard(card._id, 'bgColor', e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></div></label>
-                                        <label className="flex items-center gap-1.5 cursor-pointer"><span className="text-[10px] text-muted-foreground shrink-0">Texte :</span><div className="relative w-6 h-6 rounded-md border border-border overflow-hidden"><div className="absolute inset-0" style={{ backgroundColor: card.faqTextColor || '#374151' }} /><input type="color" value={card.faqTextColor || '#374151'} onChange={e => updateBlogInfoCard(card._id, 'faqTextColor', e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></div></label>
+                                        <label className="flex items-center gap-1.5 cursor-pointer"><span className="text-[10px] text-muted-foreground shrink-0">Flèche :</span><div className="relative w-6 h-6 rounded-md border border-border overflow-hidden"><div className="absolute inset-0" style={{ backgroundColor: card.faqTextColor || '#374151' }} /><input type="color" value={card.faqTextColor || '#374151'} onChange={e => updateBlogInfoCard(card._id, 'faqTextColor', e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></div></label>
+                                        <label className="flex items-center gap-1.5 cursor-pointer"><span className="text-[10px] text-muted-foreground shrink-0">Question :</span><div className="relative w-6 h-6 rounded-md border border-border overflow-hidden"><div className="absolute inset-0" style={{ backgroundColor: card.faqTitleColor || '#111827' }} /><input type="color" value={card.faqTitleColor || '#111827'} onChange={e => updateBlogInfoCard(card._id, 'faqTitleColor', e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></div></label>
+                                        <label className="flex items-center gap-1.5 cursor-pointer"><span className="text-[10px] text-muted-foreground shrink-0">Réponse :</span><div className="relative w-6 h-6 rounded-md border border-border overflow-hidden"><div className="absolute inset-0" style={{ backgroundColor: card.faqBodyColor || '#374151' }} /><input type="color" value={card.faqBodyColor || '#374151'} onChange={e => updateBlogInfoCard(card._id, 'faqBodyColor', e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></div></label>
                                         <label className="flex items-center gap-1.5"><span className="text-[10px] text-muted-foreground shrink-0">Police :</span><select value={card.textFont || ''} onChange={e => { updateBlogInfoCard(card._id, 'textFont', e.target.value); updateBlogInfoCard(card._id, 'titleFont', e.target.value); }} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Défaut</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Déco</option></select></label>
                                       </div>
                                     </div>
@@ -8996,7 +9052,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                       <textarea value={card.text} onChange={e => updateGuideInfoCard(card._id, 'text', e.target.value)} autoCapitalize="sentences" spellCheck autoCorrect="on" placeholder="Réponse" rows={3} className="w-full text-sm rounded-md border border-input bg-background px-3 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-ring" />
                                       <div className="flex items-center gap-3 flex-wrap pt-0.5">
                                         <label className="flex items-center gap-1.5 cursor-pointer"><span className="text-[10px] text-muted-foreground shrink-0">Fond :</span><div className="relative w-6 h-6 rounded-md border border-border overflow-hidden"><div className="absolute inset-0" style={{ backgroundColor: card.bgColor || '#ffffff' }} /><input type="color" value={card.bgColor || '#ffffff'} onChange={e => updateGuideInfoCard(card._id, 'bgColor', e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></div></label>
-                                        <label className="flex items-center gap-1.5 cursor-pointer"><span className="text-[10px] text-muted-foreground shrink-0">Texte :</span><div className="relative w-6 h-6 rounded-md border border-border overflow-hidden"><div className="absolute inset-0" style={{ backgroundColor: card.faqTextColor || '#374151' }} /><input type="color" value={card.faqTextColor || '#374151'} onChange={e => updateGuideInfoCard(card._id, 'faqTextColor', e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></div></label>
+                                        <label className="flex items-center gap-1.5 cursor-pointer"><span className="text-[10px] text-muted-foreground shrink-0">Flèche :</span><div className="relative w-6 h-6 rounded-md border border-border overflow-hidden"><div className="absolute inset-0" style={{ backgroundColor: card.faqTextColor || '#374151' }} /><input type="color" value={card.faqTextColor || '#374151'} onChange={e => updateGuideInfoCard(card._id, 'faqTextColor', e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></div></label>
+                                        <label className="flex items-center gap-1.5 cursor-pointer"><span className="text-[10px] text-muted-foreground shrink-0">Question :</span><div className="relative w-6 h-6 rounded-md border border-border overflow-hidden"><div className="absolute inset-0" style={{ backgroundColor: card.faqTitleColor || '#111827' }} /><input type="color" value={card.faqTitleColor || '#111827'} onChange={e => updateGuideInfoCard(card._id, 'faqTitleColor', e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></div></label>
+                                        <label className="flex items-center gap-1.5 cursor-pointer"><span className="text-[10px] text-muted-foreground shrink-0">Réponse :</span><div className="relative w-6 h-6 rounded-md border border-border overflow-hidden"><div className="absolute inset-0" style={{ backgroundColor: card.faqBodyColor || '#374151' }} /><input type="color" value={card.faqBodyColor || '#374151'} onChange={e => updateGuideInfoCard(card._id, 'faqBodyColor', e.target.value)} className="absolute inset-0 opacity-0 w-full h-full cursor-pointer" /></div></label>
                                         <label className="flex items-center gap-1.5"><span className="text-[10px] text-muted-foreground shrink-0">Police :</span><select value={card.textFont || ''} onChange={e => { updateGuideInfoCard(card._id, 'textFont', e.target.value); updateGuideInfoCard(card._id, 'titleFont', e.target.value); }} className="h-6 px-1 rounded border border-border bg-background text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-ring"><option value="">Défaut</option><option value="serif">Serif</option><option value="monospace">Mono</option><option value="cursive">Déco</option></select></label>
                                       </div>
                                     </div>
