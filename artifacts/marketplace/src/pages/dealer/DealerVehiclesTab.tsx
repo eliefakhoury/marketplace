@@ -92,6 +92,44 @@ export default function DealerVehiclesTab({
   ];
   const gearboxOptions: string[] = [...new Set(allItems.map((l:any) => l.gearbox).filter(Boolean))].sort() as string[];
 
+  // ── Body-style detection: uses the bodyType field when set, otherwise infers from
+  // keywords in title/model, so styles like 4x4/berline/hatchback surface even when
+  // the seller never filled in the body-type field. Only styles matching at least one
+  // vehicle in stock are offered — no dead options.
+  const BODY_STYLES: { key: string; label: string; aliases: string[]; keywords: string[] }[] = [
+    { key: 'berline',   label: 'Berline',    aliases: ['berline','sedan','saloon'],            keywords: ['berline','sedan'] },
+    { key: 'hatchback', label: 'Hatchback',  aliases: ['hatchback','compacte','citadine'],     keywords: ['hatchback','citadine'] },
+    { key: 'suv',       label: 'SUV',        aliases: ['suv','crossover'],                     keywords: ['suv','crossover','cr-v','rav4','x-trail','tucson','sportage'] },
+    { key: '4x4',       label: '4x4',        aliases: ['4x4','4wd','awd','tout-terrain'],      keywords: ['4x4','4wd','awd','tout-terrain','tout terrain'] },
+    { key: 'break',     label: 'Break',      aliases: ['break','estate','wagon','sw'],         keywords: ['break','estate','wagon'] },
+    { key: 'coupe',     label: 'Coupé',      aliases: ['coupe','coupé'],                       keywords: ['coupé','coupe'] },
+    { key: 'cabriolet', label: 'Cabriolet',  aliases: ['cabriolet','convertible','roadster'],  keywords: ['cabriolet','convertible','roadster'] },
+    { key: 'pickup',    label: 'Pickup',     aliases: ['pickup','pick-up'],                    keywords: ['pickup','pick-up','hilux','ranger','navara','double cabine','simple cabine'] },
+    { key: 'minivan',   label: 'Monospace',  aliases: ['minivan','monospace','mpv'],           keywords: ['monospace','minivan'] },
+    { key: 'utilitaire',label: 'Utilitaire', aliases: ['utilitaire','fourgon','van'],          keywords: ['utilitaire','fourgon'] },
+  ];
+  const matchesBody = (l: any, key: string): boolean => {
+    const style = BODY_STYLES.find(b => b.key === key);
+    if (!style) return false;
+    const bt = String(l.bodyType ?? '').toLowerCase().trim();
+    if (bt) return style.aliases.includes(bt);
+    const text = `${l.title ?? ''} ${l.model ?? ''}`.toLowerCase();
+    return style.keywords.some(k => text.includes(k));
+  };
+  const bodyStyleOptions = BODY_STYLES.filter(b => allItems.some((l: any) => matchesBody(l, b.key)));
+  // Full value set accepted by the type dropdown: categories + 'ev' + 'body:<style>'
+  const matchesType = (l: any, v: string): boolean => {
+    if (v === 'ev') return isElectric(l);
+    if (v.startsWith('body:')) return matchesBody(l, v.slice(5));
+    return l.vehicleType === v;
+  };
+  const typeCategoryOpts = stockTypes.filter(vt => vt !== 'ev');
+  const allTypeValues: string[] = [
+    ...typeCategoryOpts,
+    ...(allItems.some(isElectric) ? ['ev'] : []),
+    ...bodyStyleOptions.map(b => `body:${b.key}`),
+  ];
+
   // Reconcile active filter values against the current option sets: if the catalogue
   // changes (tag switch, refetch) and a selected value is no longer offered, clear it —
   // otherwise a hidden predicate silently filters the list to zero.
@@ -100,13 +138,13 @@ export default function DealerVehiclesTab({
   React.useEffect(() => {
     if (allItems.length === 0) return; // don't wipe filters during loading/empty refetch
     if (vehMake    && !makes.includes(vehMake))                setVehMake('');
-    if (vehType    && !stockTypes.includes(vehType))           setVehType('');
+    if (vehType    && !allTypeValues.includes(vehType))        setVehType('');
     if (vehEngine  && !engineOptions.includes(vehEngine))      setVehEngine('');
     if (vehGearbox && !gearboxOptions.includes(vehGearbox))    setVehGearbox('');
     if (vehCondition === 'new'  && !hasNewStock)               setVehCondition('');
     if (vehCondition === 'used' && !hasUsedStock)              setVehCondition('');
   }, [vehMake, vehType, vehEngine, vehGearbox, vehCondition,
-      makes.join('|'), stockTypes.join('|'), engineOptions.join('|'), gearboxOptions.join('|'),
+      makes.join('|'), allTypeValues.join('|'), engineOptions.join('|'), gearboxOptions.join('|'),
       hasNewStock, hasUsedStock, allItems.length]);
 
   const maxStock = allItems.reduce((m:number, l:any) => Math.max(m, l.price ?? 0), 0);
@@ -126,7 +164,7 @@ export default function DealerVehiclesTab({
       if (!((l.title ?? '').toLowerCase().includes(q) || (l.make ?? '').toLowerCase().includes(q) || (l.model ?? '').toLowerCase().includes(q))) return false;
     }
     if (vehMake && l.make !== vehMake) return false;
-    if (vehType && l.vehicleType !== vehType) return false;
+    if (vehType && !matchesType(l, vehType)) return false;
     if (vehEngine) {
       if (vehEngine === 'ev') { if (!isElectric(l)) return false; }
       else                    { if (normFuel(l.fuelType) !== vehEngine) return false; }
@@ -174,17 +212,23 @@ export default function DealerVehiclesTab({
             </select>
           )}
 
-          {(() => {
-            const typeOpts = stockTypes.filter(vt => vt !== 'ev');
-            if (typeOpts.length <= 1) return null;
-            return (
-              <select value={vehType} onChange={e => setVehType(e.target.value)}
-                className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
-                <option value="">{t('Tous types')}</option>
-                {typeOpts.map(vt => <option key={vt} value={vt}>{VEH_LABELS[vt] ? t(VEH_LABELS[vt]) : vt}</option>)}
-              </select>
-            );
-          })()}
+          {allTypeValues.length > 1 && (
+            <select value={vehType} onChange={e => setVehType(e.target.value)}
+              className="h-8 px-2.5 rounded-lg border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring">
+              <option value="">{t('Tous types')}</option>
+              {(typeCategoryOpts.length > 1 || allItems.some(isElectric)) && (
+                <optgroup label={t('Catégorie')}>
+                  {typeCategoryOpts.map(vt => <option key={vt} value={vt}>{VEH_LABELS[vt] ? t(VEH_LABELS[vt]) : vt}</option>)}
+                  {allItems.some(isElectric) && <option value="ev">{t('Électrique')}</option>}
+                </optgroup>
+              )}
+              {bodyStyleOptions.length > 0 && (
+                <optgroup label={t('Carrosserie')}>
+                  {bodyStyleOptions.map(b => <option key={b.key} value={`body:${b.key}`}>{t(b.label)}</option>)}
+                </optgroup>
+              )}
+            </select>
+          )}
 
           {engineOptions.length > 1 && (
             <select value={vehEngine} onChange={e => setVehEngine(e.target.value)}
