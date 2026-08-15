@@ -4179,10 +4179,6 @@ function InfoPageBlockEditor({
   const addFaq        = () => setCards(prev => [...prev, { _id: nextCardId.current++, icon: '', subtitleIcon: '', title: 'Question fréquente ?', subtitle: '', text: 'Réponse détaillée ici.', cta: '', ctaUrl: '', ctaBtnSize: 'md', ctaBg: '', ctaAlign: 'left', size: 'faq', bgColor: '', faqTextColor: '', titleSize: '', textSize: '', titleFont: '', textFont: '', titleBold: true, titleCaps: false, subtitleBold: false, subtitleCaps: false, image: '', shadow: false }]);
   const updateCard = (id: number, field: string, value: string | boolean) => setCards(prev => prev.map(c => c._id === id ? { ...c, [field]: value } : c));
   const removeCard = (id: number) => setCards(prev => prev.filter(c => c._id !== id));
-  const cardSensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor,   { activationConstraint: { delay: 200, tolerance: 8 } })
-  );
   const handleCardDragEnd = (event: any) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
@@ -4316,13 +4312,14 @@ function InfoPageBlockEditor({
             </button>
           </div>
         </div>
-        <DndContext sensors={cardSensors} collisionDetection={closestCenter} onDragEnd={handleCardDragEnd}>
-          <SortableContext items={cards.map(c => c._id)} strategy={verticalListSortingStrategy}>
+        <CardOrderPanel cards={cards} onDragEnd={handleCardDragEnd} />
+        <div>
+          <div>
             <div className="space-y-2">
               {cards.map((card) => {
                 if (card.size === 'divider') {
                   return (
-                    <SortablePageWrapper key={card._id} id={card._id}>
+                    <div key={card._id}>
                       <div className="flex items-center gap-2 py-1">
                         <div className="flex-1 flex items-center gap-2">
                           <div className="flex-1 h-0.5 bg-red-500 rounded-full" />
@@ -4334,11 +4331,11 @@ function InfoPageBlockEditor({
                           <X className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                    </SortablePageWrapper>
+                    </div>
                   );
                 }
                 return (
-                <SortablePageWrapper key={card._id} id={card._id}>
+                <div key={card._id}>
                 <div className={`flex gap-2 items-start bg-card border border-border rounded-xl p-3 ${card.size === 'banner' || card.size === 'banner-md' || card.size === 'vertical-lg' || card.size === 'vertical-md' ? 'flex-col' : ''}`}>
               {(card.size === 'banner' || card.size === 'banner-md' || card.size === 'vertical-lg' || card.size === 'vertical-md') && (
                 <div className="w-full">
@@ -4696,12 +4693,12 @@ function InfoPageBlockEditor({
                 <Trash2 className="w-4 h-4" />
               </button>
             </div>
-            </SortablePageWrapper>
+            </div>
             );
               })}
             </div>
-          </SortableContext>
-        </DndContext>
+          </div>
+        </div>
       </div>
 
       <div className="flex gap-2 pt-1 border-t border-border/60">
@@ -4731,6 +4728,86 @@ function SortablePageWrapper({ id, children }: { id: string | number; children: 
         </button>
         <div className="flex-1 min-w-0">{children}</div>
       </div>
+    </div>
+  );
+}
+
+// ── Reusable compact card-reorder panel ──────────────────────────────────────
+// Renders the same design/layout as the "Ordre des sections" block, used to
+// reorder a page's info cards. Works with cards keyed by `_id` (all current
+// editors) or `id` (fallback).
+function CardOrderPanel({
+  cards, onDragEnd, title = 'Ordre des cartes',
+  hint = "Glissez pour réorganiser l'ordre d'affichage sur la vitrine.",
+}: {
+  cards: any[];
+  onDragEnd: (event: any) => void;
+  title?: string;
+  hint?: string;
+}) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor,   { activationConstraint: { delay: 200, tolerance: 8 } })
+  );
+  const cardId = (c: any) => (c?._id ?? c?.id);
+  if (!cards || cards.length === 0) return null;
+
+  const _typeLabel = (c: any): string => {
+    const s = String(c?.size ?? '');
+    if (s === 'faq') return 'Q&A';
+    if (s === 'divider') return 'Séparateur';
+    if (s === 'testimonial') return 'Témoignage';
+    if (s === 'team-member') return 'Équipe';
+    if (s === 'banner' || s === 'banner-md') return 'Bannière';
+    if (s === 'vertical-lg' || s === 'vertical-md') return 'Verticale';
+    if (s === 'cta-strip') return 'Bandeau CTA';
+    if (s === 'sm') return 'Fiche';
+    return 'Fiche';
+  };
+
+  const _rowIcon = (c: any): React.ReactNode => {
+    const s = String(c?.size ?? '');
+    if (s === 'faq') return <HelpCircle className="w-3.5 h-3.5 text-orange-500" />;
+    if (s === 'divider') return <Minus className="w-3.5 h-3.5 text-muted-foreground" />;
+    if (s === 'testimonial') return <Star className="w-3.5 h-3.5 text-amber-400" />;
+    if (s === 'team-member') return <Users className="w-3.5 h-3.5 text-blue-500" />;
+    if (s === 'banner' || s === 'banner-md') return <Image className="w-3.5 h-3.5 text-purple-500" />;
+    if (s === 'vertical-lg' || s === 'vertical-md') return <LayoutDashboard className="w-3.5 h-3.5 text-teal-500" />;
+    if (s === 'cta-strip') return <Zap className="w-3.5 h-3.5 text-green-500" />;
+    return <FileText className="w-3.5 h-3.5 text-muted-foreground" />;
+  };
+
+  const _rowLabel = (c: any): string => {
+    if (c?.sectionTitle) return String(c.sectionTitle);
+    if (c?.title) return String(c.title);
+    if (c?.text) return String(c.text).slice(0, 40);
+    return _typeLabel(c);
+  };
+
+  return (
+    <div className="border-t border-border/60 pt-4 space-y-2">
+      <p className="text-sm font-medium flex items-center gap-2">
+        <GripVertical className="w-4 h-4 text-muted-foreground" />{title}
+      </p>
+      <p className="text-xs text-muted-foreground">{hint}</p>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <SortableContext items={cards.map(cardId)} strategy={verticalListSortingStrategy}>
+          <div className="space-y-1.5">
+            {cards.map((c) => (
+              <SortablePageWrapper key={cardId(c)} id={cardId(c)}>
+                <div className="flex items-center gap-3 px-3 py-2.5 bg-card border border-border rounded-xl">
+                  <GripVertical className="w-4 h-4 text-muted-foreground/50 shrink-0" />
+                  {_rowIcon(c)}
+                  <span className="text-sm flex-1 truncate">{_rowLabel(c)}</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground shrink-0">
+                    {c?.sectionTitle ? 'Section' : _typeLabel(c)}
+                  </span>
+                </div>
+              </SortablePageWrapper>
+            ))}
+          </div>
+        </SortableContext>
+      </DndContext>
     </div>
   );
 }
@@ -6745,11 +6822,12 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                     {homeInfoCards.length === 0 && (
                       <p className="text-xs text-muted-foreground italic">Aucune fiche. Elles s'afficheront sous les annonces sur votre page d'accueil.</p>
                     )}
-                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleHomeInfoCardDragEnd}>
-                      <SortableContext items={homeInfoCards.map(c => c._id)} strategy={verticalListSortingStrategy}>
+                    <CardOrderPanel cards={homeInfoCards} onDragEnd={handleHomeInfoCardDragEnd} />
+                    <div>
+                      <div>
                         <div className="space-y-2">
                           {homeInfoCards.map((card) => (
-                            <SortablePageWrapper key={card._id} id={card._id}>
+                            <div key={card._id}>
                               {card.size === 'divider' ? (
                                 <div className="flex items-center gap-2 py-1.5 px-1">
                                   <div className="flex-1 h-px bg-border" />
@@ -6845,11 +6923,11 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                 </button>
                               </div>
                               )}
-                            </SortablePageWrapper>
+                            </div>
                           ))}
                         </div>
-                      </SortableContext>
-                    </DndContext>
+                      </div>
+                    </div>
                     {homeInfoCards.length > 0 && (
                       <button type="button" onClick={() => saveHomeInfoCards(homeInfoCards)} disabled={savingHomeCards}
                         className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
@@ -7223,12 +7301,13 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                     {infoCards.length === 0 && (
                       <p className="text-xs text-muted-foreground italic">Aucune fiche. Cliquez sur « Ajouter une fiche » pour en créer une.</p>
                     )}
-                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleInfoCardDragEnd}>
-                      <SortableContext items={infoCards.map(c => c._id)} strategy={verticalListSortingStrategy}>
+                    <CardOrderPanel cards={infoCards} onDragEnd={handleInfoCardDragEnd} />
+                    <div>
+                      <div>
                         <div className="space-y-2">
                           {infoCards.map((card) => {
                             if (card.size === 'divider') return (
-                              <SortablePageWrapper key={card._id} id={card._id}>
+                              <div key={card._id}>
                                 <div data-info-card-id={card._id} className="flex items-center gap-2 py-1">
                                   <div className="flex-1 flex items-center gap-2">
                                     <div className="flex-1 h-0.5 bg-red-500 rounded-full" />
@@ -7240,10 +7319,10 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                     <Trash2 className="w-4 h-4" />
                                   </button>
                                 </div>
-                              </SortablePageWrapper>
+                              </div>
                             );
                             return (
-                            <SortablePageWrapper key={card._id} id={card._id}>
+                            <div key={card._id}>
                             <div data-info-card-id={card._id} className={`flex gap-2 items-start bg-card border border-border rounded-xl p-3 ${card.size === 'banner' || card.size === 'banner-md' || card.size === 'vertical-lg' || card.size === 'vertical-md' ? 'flex-col' : ''}`}>
                           {(card.size === 'banner' || card.size === 'banner-md' || card.size === 'vertical-lg' || card.size === 'vertical-md') && (
                             <div className="w-full">
@@ -7649,11 +7728,11 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
-                        </SortablePageWrapper>
+                        </div>
                       ); })}
                         </div>
-                      </SortableContext>
-                    </DndContext>
+                      </div>
+                    </div>
                     {infoCards.length > 0 && (
                       <button onClick={saveInfoCards} disabled={savingInfoCards}
                         className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
@@ -8354,11 +8433,12 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                     {blogInfoCards.length === 0 && (
                       <p className="text-xs text-muted-foreground italic">Aucun bloc. Ils s'afficheront sous les articles publiés.</p>
                     )}
-                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleBlogInfoCardDragEnd}>
-                      <SortableContext items={blogInfoCards.map(c => c._id)} strategy={verticalListSortingStrategy}>
+                    <CardOrderPanel cards={blogInfoCards} onDragEnd={handleBlogInfoCardDragEnd} />
+                    <div>
+                      <div>
                         <div className="space-y-2">
                           {blogInfoCards.map((card) => (
-                            <SortablePageWrapper key={card._id} id={card._id}>
+                            <div key={card._id}>
                               {card.size === 'divider' ? (
                                 <div className="flex items-center gap-2 py-1.5 px-1">
                                   <div className="flex-1 h-px bg-border" />
@@ -8428,11 +8508,11 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                 </button>
                               </div>
                               )}
-                            </SortablePageWrapper>
+                            </div>
                           ))}
                         </div>
-                      </SortableContext>
-                    </DndContext>
+                      </div>
+                    </div>
                     {blogInfoCards.length > 0 && (
                       <button type="button" onClick={() => saveBlogInfoCards(blogInfoCards)} disabled={savingBlogCards}
                         className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
@@ -8887,11 +8967,12 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                     {guideInfoCards.length === 0 && (
                       <p className="text-xs text-muted-foreground italic">Aucun bloc. Ils s'afficheront sous les guides publiés.</p>
                     )}
-                    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleGuideInfoCardDragEnd}>
-                      <SortableContext items={guideInfoCards.map(c => c._id)} strategy={verticalListSortingStrategy}>
+                    <CardOrderPanel cards={guideInfoCards} onDragEnd={handleGuideInfoCardDragEnd} />
+                    <div>
+                      <div>
                         <div className="space-y-2">
                           {guideInfoCards.map((card) => (
-                            <SortablePageWrapper key={card._id} id={card._id}>
+                            <div key={card._id}>
                               {card.size === 'divider' ? (
                                 <div className="flex items-center gap-2 py-1.5 px-1">
                                   <div className="flex-1 h-px bg-border" />
@@ -8961,11 +9042,11 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                 </button>
                               </div>
                               )}
-                            </SortablePageWrapper>
+                            </div>
                           ))}
                         </div>
-                      </SortableContext>
-                    </DndContext>
+                      </div>
+                    </div>
                     {guideInfoCards.length > 0 && (
                       <button type="button" onClick={() => saveGuideInfoCards(guideInfoCards)} disabled={savingGuideCards}
                         className="flex items-center gap-1.5 px-4 py-2 bg-accent text-accent-foreground rounded-lg text-sm font-medium hover:bg-accent/90 disabled:opacity-50 focus:outline-none">
