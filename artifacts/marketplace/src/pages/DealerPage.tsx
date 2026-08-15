@@ -2762,7 +2762,7 @@ export default function DealerPage() {
                   </button>
 
                   {/* Call us */}
-                  {d.phone && (
+                  {disp.showPhone && d.phone && (
                     <a
                       href={`tel:${d.phone}`}
                       aria-label={`Appeler ${d.name}`}
@@ -2773,7 +2773,7 @@ export default function DealerPage() {
                   )}
 
                   {/* Find us */}
-                  {(d.address || d.city) && (
+                  {disp.showAddress && (d.address || d.city) && (
                     <a
                       href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([d.address, d.city].filter(Boolean).join(', '))}`}
                       target="_blank"
@@ -3885,7 +3885,7 @@ export default function DealerPage() {
                           </div>
                         </div>
                         {/* Address */}
-                        {b.address && (
+                        {disp.showAddress && b.address && (
                           <div className="flex items-start gap-3 px-5 py-3">
                             <div className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 ${icoH2Cls}`} style={_icoColorSt}>
                               <MapPin className="w-3.5 h-3.5" />
@@ -3894,7 +3894,7 @@ export default function DealerPage() {
                           </div>
                         )}
                         {/* Phone */}
-                        {b.phone && (
+                        {disp.showPhone && b.phone && (
                           <div className="flex items-center gap-3 px-5 py-3">
                             <div className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
                               <Phone className="w-3.5 h-3.5" />
@@ -3906,7 +3906,7 @@ export default function DealerPage() {
                           </div>
                         )}
                         {/* Opening hours */}
-                        {hoursRows.length > 0 && (
+                        {disp.showOpeningHours && hoursRows.length > 0 && (
                           <div className="px-5 py-3">
                             <div className="flex items-center gap-2 mb-2">
                               <div className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
@@ -3927,7 +3927,7 @@ export default function DealerPage() {
                           </div>
                         )}
                         {/* Google Maps link */}
-                        {(b.lat && b.lng) && (
+                        {disp.showAddress && (b.lat && b.lng) && (
                           <div className="px-5 py-3">
                             <a
                               href={`https://www.google.com/maps?q=${b.lat},${b.lng}`}
@@ -4915,13 +4915,13 @@ export default function DealerPage() {
                 <div className="space-y-3">
                   <p className="text-xs font-semibold uppercase tracking-widest" style={{ ...ftStyle, opacity: 0.5 }}>Contact</p>
                   <ul className="space-y-2">
-                    {d.address && (
+                    {disp.showAddress && d.address && (
                       <li className="flex items-start gap-2" style={{ ...ftStyle, opacity: 0.8 }}>
                         <MapPin className="w-4 h-4 mt-0.5 flex-shrink-0 opacity-60" />
                         <span>{d.address}{d.city ? `, ${d.city}` : ''}</span>
                       </li>
                     )}
-                    {d.phone && (
+                    {disp.showPhone && d.phone && (
                       <li>
                         <a href={`tel:${d.phone}`} className="flex items-center gap-2 hover:opacity-100 transition-opacity opacity-80" style={ftStyle}>
                           <Phone className="w-4 h-4 flex-shrink-0 opacity-60" />
@@ -4941,7 +4941,7 @@ export default function DealerPage() {
                         Envoyer un message
                       </button>
                     </li>
-                    {d.email && (
+                    {disp.showEmail && d.email && (
                       <li>
                         <a href={`mailto:${d.email}`} className="flex items-center gap-2 hover:opacity-100 transition-opacity opacity-80" style={ftStyle}>
                           <Mail className="w-4 h-4 flex-shrink-0 opacity-60" />
