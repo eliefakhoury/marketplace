@@ -3786,6 +3786,26 @@ export default function DealerPage() {
                 {(disp as any).contactBookingTitle || t('Prendre un rendez-vous')}
               </h2>
             </div>
+            {(disp as any).contactBookingSubtitle && (
+              <div className="flex items-center gap-2 pb-1">
+                {(disp as any).contactBookingSubtitleIcon ? (
+                  <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon((disp as any).contactBookingSubtitleIcon as string, icoH2IcnCls)}</span>
+                ) : null}
+                <h3
+                  className={`${(disp as any).contactBookingSubtitleBold ? 'font-bold' : 'font-normal'} ${(disp as any).contactBookingSubtitleCaps ? 'uppercase tracking-wide' : ''} text-muted-foreground`}
+                  style={(() => {
+                    const _m: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
+                    const _s = (disp as any).contactBookingSubtitleSize;
+                    return {
+                      fontSize: _s ? (_m[_s] ?? undefined) : '0.875rem',
+                      fontFamily: (disp as any).contactBookingSubtitleFont || (disp as any).contactTitleFont || (disp as any).globalFontFamily || undefined,
+                    };
+                  })()}
+                >
+                  {(disp as any).contactBookingSubtitle}
+                </h3>
+              </div>
+            )}
             <div className={`bg-card border border-border p-5 space-y-4${disp.contactCardShadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
 
               {inlineBookingDone ? (
