@@ -30,7 +30,7 @@ import {
   Gift, Copy, Users, Pause, CheckSquare, Square, Check,
 } from 'lucide-react';
 
-type Tab = 'tableau-de-bord' | 'annonces' | 'encheres' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages';
+type Tab = 'annonces' | 'encheres' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages';
 
 // ── MesPaiements ─────────────────────────────────────────────────────────────
 function MesPaiements() {
@@ -4442,141 +4442,7 @@ const SELLER_TIERS_FRONTEND = {
 } as const;
 type SellerTierKey = keyof typeof SELLER_TIERS_FRONTEND;
 
-// ── SellerOverview (tableau de bord) ─────────────────────────────────────────
-function SellerOverview({ onTabChange }: { onTabChange: (tab: Tab) => void }) {
-  const { data: myDealer } = useGetMyDealer();
-  const { user } = useAuth();
-  const [, setLocation] = useLocation();
-  const { data: listingsData } = useGetMyListings({ status: 'all' as any, limit: 100 });
-  const { data: convData } = useGetConversations({} as any);
-  const allConversations: any[] = (convData as any) ?? [];
-  const items: any[] = (listingsData as any)?.items ?? [];
-  const activeCount = items.filter((l: any) => l.status === 'live' || l.status === 'pending').length;
-  const totalViews = items.reduce((sum: number, l: any) => sum + (l.views ?? 0), 0);
-  const totalSaved = items.reduce((sum: number, l: any) => sum + (l.savedCount ?? 0), 0);
-  const totalMessages = allConversations.length;
-  const avgResponseHours = (user as any)?.avgResponseHours;
-
-  const sellerTier = ((user as any)?.sellerTier ?? 'free') as SellerTierKey;
-  const tierConfig = SELLER_TIERS_FRONTEND[sellerTier] ?? SELLER_TIERS_FRONTEND.free;
-
-  const { data: stats } = useQuery<{ responseRate: number | null; avgResponseHours: number | null; totalSold: number }>({
-    queryKey: ['users-me-stats'],
-    queryFn: () => customFetch('/api/users/me/stats'),
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const responseRate = stats?.responseRate ?? null;
-  const totalSold = stats?.totalSold ?? 0;
-
-  const responseRateColor =
-    responseRate == null ? 'text-muted-foreground'
-    : responseRate >= 80 ? 'text-green-600'
-    : responseRate >= 50 ? 'text-amber-500'
-    : 'text-red-500';
-
-  return (
-    <div className="space-y-6">
-      <h2 className="text-lg font-bold">Tableau de bord</h2>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-        <div className="bg-muted/40 border border-border rounded-xl p-4 space-y-1">
-          <p className="text-xs text-muted-foreground font-medium">Annonces actives</p>
-          <p className="text-2xl font-bold">{activeCount}</p>
-        </div>
-        <div className="bg-muted/40 border border-border rounded-xl p-4 space-y-1">
-          <p className="text-xs text-muted-foreground font-medium">Vues totales</p>
-          <p className="text-2xl font-bold">{totalViews.toLocaleString('fr-FR')}</p>
-        </div>
-        <div className="bg-muted/40 border border-border rounded-xl p-4 space-y-1">
-          <p className="text-xs text-muted-foreground font-medium">Favoris reçus</p>
-          <p className="text-2xl font-bold">{totalSaved.toLocaleString('fr-FR')}</p>
-        </div>
-        <div className="bg-muted/40 border border-border rounded-xl p-4 space-y-1">
-          <p className="text-xs text-muted-foreground font-medium">Conversations</p>
-          <p className="text-2xl font-bold">{totalMessages}</p>
-        </div>
-        <div className="bg-muted/40 border border-border rounded-xl p-4 space-y-1">
-          <p className="text-xs text-muted-foreground font-medium">Temps de réponse moy.</p>
-          <p className="text-2xl font-bold">
-            {avgResponseHours != null ? `${avgResponseHours}h` : '—'}
-          </p>
-        </div>
-        <div className="bg-muted/40 border border-border rounded-xl p-4 space-y-1">
-          <p className="text-xs text-muted-foreground font-medium">Taux de réponse</p>
-          <p className={`text-2xl font-bold ${responseRateColor}`}>
-            {responseRate != null ? `${responseRate}%` : '—'}
-          </p>
-          {responseRate != null && (
-            <div className="w-full bg-border rounded-full h-1.5 mt-1">
-              <div
-                className={`h-1.5 rounded-full ${responseRate >= 80 ? 'bg-green-500' : responseRate >= 50 ? 'bg-amber-400' : 'bg-red-500'}`}
-                style={{ width: `${responseRate}%` }}
-              />
-            </div>
-          )}
-        </div>
-        <div className="bg-muted/40 border border-border rounded-xl p-4 space-y-1">
-          <p className="text-xs text-muted-foreground font-medium">Véhicules vendus</p>
-          <p className="text-2xl font-bold">{totalSold}</p>
-        </div>
-      </div>
-
-      {/* Tier / plan card */}
-      <div className="bg-muted/40 border border-border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-        <div className="flex-1 space-y-1">
-          <div className="flex items-center gap-2">
-            <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${tierConfig.badgeClass}`}>
-              {tierConfig.label}
-            </span>
-            <span className="text-sm font-medium text-foreground">Votre plan : {tierConfig.label}</span>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {activeCount}/{tierConfig.maxActiveListings} annonces actives utilisées
-          </p>
-          <div className="w-full bg-border rounded-full h-1.5 mt-1 max-w-xs">
-            <div
-              className={`h-1.5 rounded-full transition-all ${
-                activeCount >= tierConfig.maxActiveListings ? 'bg-red-500' :
-                activeCount / tierConfig.maxActiveListings >= 0.7 ? 'bg-amber-400' : 'bg-green-500'
-              }`}
-              style={{ width: `${Math.min(100, (activeCount / tierConfig.maxActiveListings) * 100)}%` }}
-            />
-          </div>
-        </div>
-        {sellerTier !== 'pro' && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="shrink-0 gap-1.5 text-amber-700 border-amber-300 hover:bg-amber-50"
-            onClick={() => setLocation('/pricing')}
-          >
-            <Zap className="w-3.5 h-3.5" />
-            {sellerTier === 'free' ? 'Passer au plan Basic →' : 'Passer au plan Pro →'}
-          </Button>
-        )}
-      </div>
-
-      <div className="flex flex-wrap gap-3 pt-2">
-        <Button
-          onClick={() => setLocation('/sell/formulaire')}
-          className="bg-accent text-accent-foreground hover:bg-accent/90"
-        >
-          <Plus className="w-4 h-4 mr-1.5" />
-          Publier une annonce
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() => onTabChange('annonces')}
-        >
-          <Edit3 className="w-4 h-4 mr-1.5" />
-          Mes annonces
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-const VALID_TABS = ['tableau-de-bord','annonces','encheres','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages'];
+const VALID_TABS = ['annonces','encheres','offres','favoris','parametres','documentation','rendez-vous','paiements','conciergerie','alertes','notifications','messages'];
 
 
 // ── Main AccountPage component ───────────────────────────────────────────────
@@ -4587,7 +4453,7 @@ export default function AccountPage() {
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     const p = new URLSearchParams(window.location.search);
     const t = p.get('tab');
-    return (VALID_TABS.includes(t ?? '') ? t : 'tableau-de-bord') as Tab;
+    return (VALID_TABS.includes(t ?? '') ? t : 'parametres') as Tab;
   });
 
   // Sync tab when query string changes (e.g. already on /account and user clicks
@@ -4598,7 +4464,7 @@ export default function AccountPage() {
     if (t && (VALID_TABS as string[]).includes(t)) {
       setActiveTab(t as Tab);
     } else {
-      setActiveTab('tableau-de-bord' as Tab);
+      setActiveTab('parametres' as Tab);
     }
   }, [search]);
   const { toast } = useToast();
@@ -4639,7 +4505,6 @@ export default function AccountPage() {
   const totalUnread = allConversations.filter((c: any) => c.unreadCount > 0).length;
 
   const tabs: { key: Tab; label: string; icon: React.ElementType; count?: number }[] = [
-    { key: 'tableau-de-bord', label: 'Tableau de bord',         icon: LayoutDashboard },
     { key: 'annonces',      label: 'Mes annonces',            icon: Edit3,     count: myListings?.total },
     { key: 'encheres',      label: 'Mes enchères',            icon: Tag },
     { key: 'offres',        label: 'Offres concessionnaires', icon: Building2, count: pendingOfferCount || undefined },
@@ -4758,7 +4623,6 @@ export default function AccountPage() {
 
         {/* Tab content card */}
         <div className="bg-card border border-border rounded-2xl p-6">
-          {activeTab === 'tableau-de-bord' && <SellerOverview onTabChange={(t) => { setActiveTab(t); setLocation('/account?tab=' + t, { replace: true }); }} />}
           {activeTab === 'annonces'      && <MesAnnonces />}
           {activeTab === 'encheres'      && <MesEncheres />}
           {activeTab === 'offres'        && <OffresConcessionnaires />}
