@@ -1,5 +1,5 @@
 import React from 'react';
-import { FileText, CreditCard, BarChart2, Clock, Globe, Car, ShieldCheck, Play, MessageCircle, Phone, Loader2, ChevronDown, Users } from 'lucide-react';
+import { CreditCard, BarChart2, Clock, Globe, Car, ShieldCheck, Play, MessageCircle, Phone, Loader2, ChevronDown, Users } from 'lucide-react';
 
 interface DealerAboutTabProps {
   d: any;
@@ -333,7 +333,7 @@ export function DealerAboutTab({
                 <div>
                   <h2 className={`text-xl mb-4 tracking-wide flex items-center ${(disp as any).descriptionTitleAlign === 'center' ? 'justify-center text-center' : (disp as any).descriptionTitleAlign === 'right' ? 'justify-end text-right' : (disp as any).descriptionTitleAlign === 'left' ? 'justify-start text-left' : h2JustifyCls} gap-2 ${disp.descriptionTitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionTitleCaps !== false ? 'uppercase' : ''}`}
                     style={{ fontFamily: (disp.descriptionTitleFont as string) || undefined, fontStyle: (disp as any).descriptionTitleItalic ? 'italic' : undefined, color: (disp as any).descriptionTitleColor || undefined }}>
-                    {disp.descriptionTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(disp.descriptionTitleIcon as string, icoH2IcnCls)}</span> : <FileText className="w-5 h-5" />}{disp.descriptionTitle ?? 'À propos'}
+                    {disp.descriptionTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon(disp.descriptionTitleIcon as string, icoH2IcnCls)}</span> : null}{disp.descriptionTitle ?? 'À propos'}
                   </h2>
                   {disp.descriptionSubtitle && (
                     <h3 className={`${(disp as any).descriptionSubtitleSize ? `text-${(disp as any).descriptionSubtitleSize}` : 'text-lg'} mb-4 tracking-wide ${(disp as any).descriptionSubtitleAlign === 'center' ? 'text-center justify-center' : (disp as any).descriptionSubtitleAlign === 'right' ? 'text-right justify-end' : (disp as any).descriptionSubtitleAlign === 'left' ? 'text-left justify-start' : `${h3AlignCls} ${h3JustifyCls}`} flex items-center gap-1.5 ${disp.descriptionSubtitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionSubtitleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (disp as any).descriptionSubtitleFont || undefined, fontStyle: (disp as any).descriptionSubtitleItalic ? 'italic' : undefined, color: (disp as any).descriptionSubtitleColor || undefined }}>{disp.descriptionSubtitleIcon && <span className={`${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(disp.descriptionSubtitleIcon as string, icoH3IcnCls)}</span>}{disp.descriptionSubtitle as string}</h3>
