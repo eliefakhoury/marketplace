@@ -6,13 +6,15 @@
  * - Closes "live" auctions when endsAt <= now
  *   - Sets status = "ended"
  *   - Sets winnerId = currentBidderId if reserve is met (or no reserve)
- *   - Sends WhatsApp notifications to winner and seller
+ *   - Sends in-app notifications (+push) to winner and seller
  *   - Sets winnerNotifiedAt
  */
 import { eq, and, lte, sql } from "drizzle-orm";
 import { db, auctionsTable, usersTable, listingsTable } from "@workspace/db";
 import { logger } from "./logger";
-import { sendWhatsAppMessage } from "./twilio";
+import { createNotification } from "./notifications";
+import { sendPushToUser } from "./pushNotifications";
+import { parseNotifPrefs } from "./notificationPrefs";
 
 const CHECK_INTERVAL_MS = 30 * 1000; // every 30 seconds
 
@@ -116,24 +118,40 @@ async function closeAuction(auction: {
     logger.warn({ err, auctionId: auction.id }, "Could not fetch listing title for notification");
   }
 
-  // Send notifications
+  const bidStr = auction.currentBid?.toLocaleString("fr-CI") ?? "—";
+
+  // Send notifications (in-app + push where the user opted in)
   if (winnerId) {
     // Notify winner
     try {
       const [winner] = await db
-        .select({ phone: usersTable.phone, name: usersTable.name })
+        .select({ name: usersTable.name, notificationPrefs: usersTable.notificationPrefs })
         .from(usersTable)
         .where(eq(usersTable.id, winnerId))
         .limit(1);
 
-      if (winner?.phone) {
-        const bidStr = auction.currentBid?.toLocaleString("fr-CI") ?? "—";
-        await sendWhatsAppMessage(
-          winner.phone,
-          `🏆 Félicitations ${winner.name ?? ""} ! Vous avez remporté l'enchère AutoMoto pour « ${listingTitle} » avec une offre de ${bidStr} FCFA. Contactez le vendeur pour finaliser la transaction.`,
+      const winnerTitle = "🏆 Vous avez remporté l'enchère !";
+      const winnerBody = `Félicitations ! Vous avez remporté l'enchère pour « ${listingTitle} » avec une offre de ${bidStr} FCFA. Contactez le vendeur pour finaliser la transaction.`;
+
+      await createNotification({
+        userId: winnerId,
+        type: "listing_approved",
+        title: winnerTitle,
+        body: winnerBody,
+        url: `/auctions/${auction.id}`,
+      });
+
+      if (parseNotifPrefs(winner?.notificationPrefs).offers) {
+        await sendPushToUser(winnerId, {
+          title: winnerTitle,
+          body: winnerBody,
+          url: `/auctions/${auction.id}`,
+          data: { screen: "Auction", auctionId: auction.id },
+        }).catch((err) =>
+          logger.warn({ err, auctionId: auction.id, winnerId }, "Failed to send winner push"),
         );
-        logger.info({ auctionId: auction.id, winnerId }, "Winner notified via WhatsApp");
       }
+      logger.info({ auctionId: auction.id, winnerId }, "Winner notified (in-app + push)");
     } catch (err) {
       logger.error({ err, auctionId: auction.id, winnerId }, "Failed to notify winner");
     }
@@ -141,19 +159,33 @@ async function closeAuction(auction: {
     // Notify seller
     try {
       const [seller] = await db
-        .select({ phone: usersTable.phone, name: usersTable.name })
+        .select({ notificationPrefs: usersTable.notificationPrefs })
         .from(usersTable)
         .where(eq(usersTable.id, auction.sellerId))
         .limit(1);
 
-      if (seller?.phone) {
-        const bidStr = auction.currentBid?.toLocaleString("fr-CI") ?? "—";
-        await sendWhatsAppMessage(
-          seller.phone,
-          `🎉 Votre enchère AutoMoto pour « ${listingTitle} » est terminée ! Prix de vente : ${bidStr} FCFA. Contactez l'acheteur pour finaliser la transaction.`,
+      const sellerTitle = "🎉 Votre enchère est terminée !";
+      const sellerBody = `Votre enchère pour « ${listingTitle} » est terminée ! Prix de vente : ${bidStr} FCFA. Contactez l'acheteur pour finaliser la transaction.`;
+
+      await createNotification({
+        userId: auction.sellerId,
+        type: "listing_approved",
+        title: sellerTitle,
+        body: sellerBody,
+        url: `/auctions/${auction.id}`,
+      });
+
+      if (parseNotifPrefs(seller?.notificationPrefs).offers) {
+        await sendPushToUser(auction.sellerId, {
+          title: sellerTitle,
+          body: sellerBody,
+          url: `/auctions/${auction.id}`,
+          data: { screen: "Auction", auctionId: auction.id },
+        }).catch((err) =>
+          logger.warn({ err, auctionId: auction.id, sellerId: auction.sellerId }, "Failed to send seller push"),
         );
-        logger.info({ auctionId: auction.id, sellerId: auction.sellerId }, "Seller notified via WhatsApp");
       }
+      logger.info({ auctionId: auction.id, sellerId: auction.sellerId }, "Seller notified (in-app + push)");
     } catch (err) {
       logger.error({ err, auctionId: auction.id, sellerId: auction.sellerId }, "Failed to notify seller");
     }
@@ -161,22 +193,37 @@ async function closeAuction(auction: {
     // No winner — notify seller
     try {
       const [seller] = await db
-        .select({ phone: usersTable.phone, name: usersTable.name })
+        .select({ notificationPrefs: usersTable.notificationPrefs })
         .from(usersTable)
         .where(eq(usersTable.id, auction.sellerId))
         .limit(1);
 
-      if (seller?.phone) {
-        const reason =
-          auction.currentBidderId === null
-            ? "Aucune offre n'a été placée."
-            : "Le prix de réserve n'a pas été atteint.";
-        await sendWhatsAppMessage(
-          seller.phone,
-          `🔚 Votre enchère AutoMoto pour « ${listingTitle} » est terminée sans acquéreur. ${reason} Vous pouvez remettre votre annonce en vente.`,
+      const reason =
+        auction.currentBidderId === null
+          ? "Aucune offre n'a été placée."
+          : "Le prix de réserve n'a pas été atteint.";
+      const noWinnerTitle = "🔚 Enchère terminée sans acquéreur";
+      const noWinnerBody = `Votre enchère pour « ${listingTitle} » est terminée sans acquéreur. ${reason} Vous pouvez remettre votre annonce en vente.`;
+
+      await createNotification({
+        userId: auction.sellerId,
+        type: "listing_approved",
+        title: noWinnerTitle,
+        body: noWinnerBody,
+        url: `/auctions/${auction.id}`,
+      });
+
+      if (parseNotifPrefs(seller?.notificationPrefs).offers) {
+        await sendPushToUser(auction.sellerId, {
+          title: noWinnerTitle,
+          body: noWinnerBody,
+          url: `/auctions/${auction.id}`,
+          data: { screen: "Auction", auctionId: auction.id },
+        }).catch((err) =>
+          logger.warn({ err, auctionId: auction.id, sellerId: auction.sellerId }, "Failed to send seller (no winner) push"),
         );
-        logger.info({ auctionId: auction.id, sellerId: auction.sellerId }, "Seller notified (no winner) via WhatsApp");
       }
+      logger.info({ auctionId: auction.id, sellerId: auction.sellerId }, "Seller notified (no winner, in-app + push)");
     } catch (err) {
       logger.error({ err, auctionId: auction.id, sellerId: auction.sellerId }, "Failed to notify seller (no winner)");
     }

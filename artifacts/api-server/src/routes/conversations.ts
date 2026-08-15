@@ -10,7 +10,6 @@ import { sendPushToUser } from "../lib/pushNotifications";
 import { sendWebPushToUser } from "../lib/webPush";
 import { parseNotifPrefs } from "../lib/notificationPrefs";
 import { createCallSession } from "../lib/voipProxy";
-import { sendWhatsAppMessage } from "../lib/twilio";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { randomUUID } from "crypto";
 
@@ -382,23 +381,6 @@ router.post("/conversations/:id/messages", requireAuth, async (req, res): Promis
         sendPushToUser(otherUserId, pushPayload).catch(() => {}),
         sendWebPushToUser(otherUserId, pushPayload).catch(() => {}),
       ]);
-    } catch { /* non-critical */ }
-  })();
-
-  // Task #15 — WhatsApp fallback so seller is notified even when push is off or device offline
-  ;(async () => {
-    try {
-      const [other] = await db.select({ phone: usersTable.phone, notificationPrefs: usersTable.notificationPrefs })
-        .from(usersTable).where(eq(usersTable.id, otherUserId)).limit(1);
-      if (!other?.phone) return;
-      const prefs = parseNotifPrefs(other.notificationPrefs);
-      if (!prefs.messages) return;
-      const senderDisplay = user.name ?? 'Un utilisateur AutoMoto';
-      const preview = notifBody.length > 120 ? notifBody.slice(0, 117) + '…' : notifBody;
-      await sendWhatsAppMessage(
-        other.phone,
-        `💬 *Nouveau message AutoMoto*\n\n${senderDisplay} vous a envoyé un message :\n\n"${preview}"\n\nRépondez directement sur AutoMoto.`,
-      );
     } catch { /* non-critical */ }
   })();
 

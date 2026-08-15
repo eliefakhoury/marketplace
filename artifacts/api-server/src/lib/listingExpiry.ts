@@ -1,6 +1,6 @@
 /**
  * Background job: expires live listings whose expiresAt has passed,
- * then notifies the seller via WhatsApp + push notification.
+ * then notifies the seller via in-app notification + push notification.
  *
  * Also sends a 3-day advance warning (once) to give sellers time to renew.
  *
@@ -8,7 +8,6 @@
  */
 import { lt, and, isNotNull, eq, gte, lte, inArray, sql } from "drizzle-orm";
 import { db, listingsTable, usersTable, siteSettingsTable } from "@workspace/db";
-import { sendWhatsAppMessage } from "./twilio";
 import { sendPushToUser } from "./pushNotifications";
 import { createNotification } from "./notifications";
 import { logger } from "./logger";
@@ -63,14 +62,6 @@ async function runExpiryCheck(): Promise<void> {
           .set({ isFeatured: false, isTopCategory: false, featuredUntil: null })
           .where(eq(listingsTable.id, listing.id));
 
-        const msg =
-          `📢 Le boost de votre annonce AutoMoto *"${listing.title}"* est arrivé à expiration.\n\n` +
-          `Votre annonce reste visible mais n'est plus mise en avant. Vous pouvez la booster à nouveau depuis votre espace vendeur.`;
-
-        await sendWhatsAppMessage(listing.phone, msg).catch((err) =>
-          logger.warn({ err, listingId: listing.id }, "Failed to send boost-expiry WhatsApp"),
-        );
-
         // Always create in-app notification for boost expiry
         createNotification({
           userId: listing.userId,
@@ -121,14 +112,6 @@ async function runExpiryCheck(): Promise<void> {
           (listing.featuredUntil!.getTime() - now.getTime()) / (60 * 60 * 1000),
         );
 
-        const whatsappMsg =
-          `⏰ Le boost de votre annonce AutoMoto *"${listing.title}"* expire dans environ *${hoursLeft}h*.\n\n` +
-          `Renouvelez-le dès maintenant depuis votre espace vendeur pour rester en tête des résultats.`;
-
-        await sendWhatsAppMessage(listing.phone, whatsappMsg).catch((err) =>
-          logger.warn({ err, listingId: listing.id }, "Failed to send boost-warning WhatsApp"),
-        );
-
         // Always create in-app notification for boost warning
         createNotification({
           userId: listing.userId,
@@ -171,14 +154,6 @@ async function runExpiryCheck(): Promise<void> {
         await db.update(listingsTable)
           .set({ status: "expired" })
           .where(eq(listingsTable.id, listing.id));
-
-        const msg =
-          `⏰ Votre annonce AutoMoto *"${listing.title}"* a expiré et n'est plus visible.\n\n` +
-          `Souhaitez-vous la renouveler ? Connectez-vous sur AutoMoto et cliquez sur « Renouveler ».`;
-
-        await sendWhatsAppMessage(listing.phone, msg).catch((err) =>
-          logger.warn({ err, listingId: listing.id }, "Failed to send expiry WhatsApp"),
-        );
 
         // Always create in-app notification for expiry
         createNotification({
@@ -228,14 +203,6 @@ async function runExpiryCheck(): Promise<void> {
           (listing.expiresAt!.getTime() - now.getTime()) / (24 * 60 * 60 * 1000),
         );
         const dayWord = daysLeft <= 1 ? "demain" : `dans ${daysLeft} jours`;
-
-        const msg =
-          `⚠️ Votre annonce AutoMoto *"${listing.title}"* expire *${dayWord}*.\n\n` +
-          `Renouvelez-la dès maintenant pour rester visible.`;
-
-        await sendWhatsAppMessage(listing.phone, msg).catch((err) =>
-          logger.warn({ err, listingId: listing.id }, "Failed to send warning WhatsApp"),
-        );
 
         // Always create in-app notification for expiry warning
         createNotification({

@@ -19,6 +19,8 @@ const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 export interface PushPayload {
   title: string;
   body: string;
+  /** deep-link/URL surfaced by web push and stored alongside the notification */
+  url?: string;
   data?: Record<string, unknown>;
   /** badge count for iOS; omit to leave unchanged */
   badge?: number;

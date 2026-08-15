@@ -4237,7 +4237,7 @@ function DevToolsPanel() {
             <h3 className="font-semibold text-sm">Vérification de disponibilité</h3>
             <p className="text-xs text-muted-foreground mt-0.5">
               Lance immédiatement un cycle du vérificateur de disponibilité des annonces.
-              En production, ce job tourne toutes les heures et envoie un push + WhatsApp
+              En production, ce job tourne toutes les heures et envoie une notification in-app + push
               aux vendeurs dont l'annonce est en ligne depuis plus de 7 jours sans confirmation.
             </p>
           </div>

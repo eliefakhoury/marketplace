@@ -9776,10 +9776,6 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
               className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors">
               <Phone className="w-3 h-3" /> {buyerPhone}
             </a>
-            <a href={`https://wa.me/${buyerPhone.replace(/[^0-9]/g, '')}`} target="_blank" rel="noopener noreferrer"
-              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-emerald-500 text-white hover:bg-emerald-600 transition-colors">
-              WhatsApp
-            </a>
           </div>
         )}
         {b.note && (

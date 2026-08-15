@@ -15,6 +15,7 @@ import {
   db,
   listingsTable,
   listingFeesTable,
+  notificationsTable,
   paymentsTable,
   pushSubscriptionsTable,
   sessionsTable,
@@ -36,13 +37,8 @@ vi.mock("web-push", () => ({
   },
 }));
 
-// ─── Mock Twilio so no real SMS/WhatsApp calls are made in tests ─────────────
-const { mockSendWhatsAppMessage } = vi.hoisted(() => ({
-  mockSendWhatsAppMessage: vi.fn().mockResolvedValue(undefined),
-}));
-
+// ─── Mock Twilio so no real SMS/OTP calls are made in tests ──────────────────
 vi.mock("../lib/twilio.js", () => ({
-  sendWhatsAppMessage: mockSendWhatsAppMessage,
   sendWhatsAppOtp: vi.fn().mockResolvedValue(undefined),
   sendSms: vi.fn().mockResolvedValue(undefined),
   generateOtp: vi.fn().mockReturnValue("123456"),
@@ -131,7 +127,6 @@ beforeEach(() => {
   createdPaymentIds = [];
   createdSubscriptionIds = [];
   mockSendNotification.mockClear();
-  mockSendWhatsAppMessage.mockClear();
   mockDeleteObjectEntity.mockClear();
 });
 
@@ -467,7 +462,7 @@ async function backdateListing(
 // ─── Listing availability checker ────────────────────────────────────────────
 
 describe("Listing availability checker", () => {
-  it("sends WhatsApp + sets availabilityCheckSentAt for listings older than 7 days with no prior check", async () => {
+  it("creates an in-app notification + sets availabilityCheckSentAt for listings older than 7 days with no prior check", async () => {
     // Import the exported runner (vi.mock hoisting means the mocks are already active)
     const { runAvailabilityCheck } = await import(
       "../lib/listingAvailabilityChecker.js"
@@ -496,11 +491,12 @@ describe("Listing availability checker", () => {
     const age = Date.now() - new Date(row.availabilityCheckSentAt!).getTime();
     expect(age).toBeLessThan(10_000);
 
-    // WhatsApp notification must have been sent
-    expect(mockSendWhatsAppMessage).toHaveBeenCalledWith(
-      seller.phone,
-      expect.stringContaining(listing.title),
-    );
+    // In-app notification must have been created for the seller
+    const notifs = await db
+      .select({ id: notificationsTable.id, body: notificationsTable.body })
+      .from(notificationsTable)
+      .where(eq(notificationsTable.userId, seller.id));
+    expect(notifs.some((n) => n.body.includes(listing.title))).toBe(true);
   });
 
   it("does NOT re-send within the 7-day window (availabilityCheckSentAt < 7 days ago)", async () => {
@@ -522,11 +518,12 @@ describe("Listing availability checker", () => {
 
     await runAvailabilityCheck();
 
-    // No WhatsApp should be sent for this listing
-    const calls = mockSendWhatsAppMessage.mock.calls.filter(
-      ([phone]: [string]) => phone === seller.phone,
-    );
-    expect(calls).toHaveLength(0);
+    // No in-app notification should be created for this listing
+    const notifs = await db
+      .select({ id: notificationsTable.id })
+      .from(notificationsTable)
+      .where(eq(notificationsTable.userId, seller.id));
+    expect(notifs).toHaveLength(0);
   });
 
   it("re-sends after the 7-day re-check window has elapsed", async () => {
@@ -548,10 +545,11 @@ describe("Listing availability checker", () => {
 
     await runAvailabilityCheck();
 
-    expect(mockSendWhatsAppMessage).toHaveBeenCalledWith(
-      seller.phone,
-      expect.stringContaining(listing.title),
-    );
+    const notifs = await db
+      .select({ id: notificationsTable.id, body: notificationsTable.body })
+      .from(notificationsTable)
+      .where(eq(notificationsTable.userId, seller.id));
+    expect(notifs.some((n) => n.body.includes(listing.title))).toBe(true);
   });
 
   it("does not select pending or sold listings", async () => {
@@ -569,10 +567,11 @@ describe("Listing availability checker", () => {
 
     await runAvailabilityCheck();
 
-    const calls = mockSendWhatsAppMessage.mock.calls.filter(
-      ([phone]: [string]) => phone === seller.phone,
-    );
-    expect(calls).toHaveLength(0);
+    const notifs = await db
+      .select({ id: notificationsTable.id })
+      .from(notificationsTable)
+      .where(eq(notificationsTable.userId, seller.id));
+    expect(notifs).toHaveLength(0);
   });
 });
 
@@ -949,7 +948,7 @@ describe("Renewal payment flow", () => {
       expect([200, 201, 302, 503]).toContain(res.status);
       const paymentId = res.body?.paymentId ?? res.body?.id;
       if (paymentId) {
-        await db.delete(paymentsTable).where(eq(paymentsTable.id, String(paymentId)));
+        await db.delete(paymentsTable).where(eq(paymentsTable.id, Number(paymentId)));
       }
     } finally {
       // PK is durationDays, not id

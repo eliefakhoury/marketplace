@@ -1,14 +1,13 @@
 /**
  * Background job: after a listing has been live for ≥ 7 days without a
- * confirmation, send the seller a push + WhatsApp asking whether the vehicle
- * is still for sale.  Records the send time so we don't repeat daily.
+ * confirmation, send the seller an in-app notification + push asking whether
+ * the vehicle is still for sale.  Records the send time so we don't repeat daily.
  *
  * Re-sends every 7 days until the seller either confirms or removes the listing.
  */
 
 import { and, eq, isNull, lte, or } from "drizzle-orm";
 import { db, listingsTable, usersTable } from "@workspace/db";
-import { sendWhatsAppMessage } from "./twilio";
 import { sendPushToUser } from "./pushNotifications";
 import { sendWebPushToUser } from "./webPush";
 import { createNotification } from "./notifications";
@@ -80,11 +79,6 @@ async function runAvailabilityCheck(): Promise<void> {
         url:   "/account",
       };
 
-      const whatsappMsg =
-        `🔔 AutoMoto — Votre annonce *"${listing.title}"* est en ligne depuis plus d'une semaine.\n\n` +
-        `Le véhicule est-il toujours disponible ?\n\n` +
-        `➡️ Connectez-vous sur AutoMoto pour confirmer ou retirer l'annonce.`;
-
       const wantsPush = parseNotifPrefs(listing.notificationPrefs).availability;
       await Promise.all([
         // Always create in-app notification
@@ -103,8 +97,6 @@ async function runAvailabilityCheck(): Promise<void> {
           ? sendWebPushToUser(listing.userId, pushPayload)
               .catch(err => logger.warn({ err, listingId: listing.id }, "web push failed (availability check)"))
           : Promise.resolve(),
-        sendWhatsAppMessage(listing.phone, whatsappMsg)
-          .catch(err => logger.warn({ err, listingId: listing.id }, "whatsapp failed (availability check)")),
       ]);
     }
   } catch (err) {

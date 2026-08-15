@@ -2,8 +2,7 @@ import { Router, type IRouter } from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { createNotification } from "../lib/notifications";
 import { eq, and, inArray, lte, gte } from "drizzle-orm";
-import { db, paymentsTable, listingsTable, siteSettingsTable, listingFeesTable, usersTable, discountCampaignsTable } from "@workspace/db";
-import { sendWhatsAppMessage } from "../lib/twilio";
+import { db, paymentsTable, listingsTable, siteSettingsTable, listingFeesTable, discountCampaignsTable } from "@workspace/db";
 import { renewListing as renewListingService } from "../services/listing.service";
 import { PayListingFeeBody, PayPremiumFeatureBody } from "@workspace/api-zod";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
@@ -630,13 +629,6 @@ router.post("/payments/mobile-money/webhook", webhookRateLimiter, async (req, re
               body: `Votre annonce a été prolongée de ${renewDays} jours après validation du paiement.`,
               url: `/account?tab=annonces`,
             });
-            const [sellerR] = await db.select({ phone: usersTable.phone })
-              .from(usersTable).where(eq(usersTable.id, payment.userId)).limit(1);
-            if (sellerR?.phone) {
-              sendWhatsAppMessage(sellerR.phone,
-                `🔄 *AutoMoto — Annonce prolongée*\n\nVotre annonce a été prolongée de ${renewDays} jours suite à confirmation du paiement.\n\nConsultez votre espace : automoto.ci/account?tab=annonces`,
-              ).catch(() => {});
-            }
           } catch (renewErr) {
             req.log.warn({ renewErr, paymentId, listingId: payment.listingId }, "Renewal failed after payment completion");
           }
@@ -649,14 +641,6 @@ router.post("/payments/mobile-money/webhook", webhookRateLimiter, async (req, re
           body: `Votre paiement de publication a été reçu. Votre annonce est en cours d'examen.`,
           url: `/account`,
         });
-        // WhatsApp confirmation on listing fee — completes the notification chain
-        const [sellerF] = await db.select({ phone: usersTable.phone })
-          .from(usersTable).where(eq(usersTable.id, payment.userId)).limit(1);
-        if (sellerF?.phone) {
-          sendWhatsAppMessage(sellerF.phone,
-            `💳 *AutoMoto — Paiement reçu*\n\nVotre paiement de publication a bien été reçu. Votre annonce est en cours d'examen par notre équipe.\n\nSuivez son statut : automoto.ci/account?tab=annonces`,
-          ).catch(() => {});
-        }
       }
     }
 

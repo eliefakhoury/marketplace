@@ -27,7 +27,9 @@ import {
 } from "@workspace/db";
 import { requireAuth, requireAdmin, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
-import { sendWhatsAppMessage } from "../lib/twilio";
+import { createNotification } from "../lib/notifications";
+import { sendPushToUser } from "../lib/pushNotifications";
+import { parseNotifPrefs } from "../lib/notificationPrefs";
 
 const router = Router();
 
@@ -746,24 +748,35 @@ router.post("/auctions/:id/bid", requireAuth, async (req: Request, res: Response
     Promise.resolve().then(async () => {
       try {
         const [prevUser] = await db
-          .select({ phone: usersTable.phone })
+          .select({ notificationPrefs: usersTable.notificationPrefs })
           .from(usersTable)
           .where(eq(usersTable.id, prevBidderId))
           .limit(1);
-        if (prevUser?.phone) {
-          const [listing] = await db
-            .select({ title: listingsTable.title })
-            .from(listingsTable)
-            .where(eq(listingsTable.id, auction.listingId))
-            .limit(1);
-          const title = listing?.title ?? "votre annonce";
-          await sendWhatsAppMessage(
-            prevUser.phone,
-            `Vous avez ete surencheri sur « ${title} » ! Une offre de ${amountNum.toLocaleString("fr-CI")} FCFA depasse votre mise. Encherissez a nouveau avant la fin !`,
-          );
+        const [listing] = await db
+          .select({ title: listingsTable.title })
+          .from(listingsTable)
+          .where(eq(listingsTable.id, auction.listingId))
+          .limit(1);
+        const title = listing?.title ?? "votre annonce";
+        const notifTitle = "📉 Vous avez été surenchéri !";
+        const notifBody = `Une offre de ${amountNum.toLocaleString("fr-CI")} FCFA dépasse votre mise sur « ${title} ». Enchérissez à nouveau avant la fin !`;
+        await createNotification({
+          userId: prevBidderId,
+          type: "listing_approved",
+          title: notifTitle,
+          body: notifBody,
+          url: `/auctions/${id}`,
+        });
+        if (parseNotifPrefs(prevUser?.notificationPrefs).offers) {
+          await sendPushToUser(prevBidderId, {
+            title: notifTitle,
+            body: notifBody,
+            url: `/auctions/${id}`,
+            data: { screen: "Auction", auctionId: id },
+          }).catch(() => {});
         }
       } catch (err) {
-        logger.warn({ err }, "Failed to send outbid WhatsApp notification");
+        logger.warn({ err }, "Failed to send outbid notification");
       }
     }).catch(() => {});
   }

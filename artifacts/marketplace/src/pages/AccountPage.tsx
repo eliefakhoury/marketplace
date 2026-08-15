@@ -340,7 +340,7 @@ function RenewModal({ listing, onClose, onRenewed }: { listing: any; onClose: ()
         } else if (data.redirectUrl) {
           window.location.href = data.redirectUrl;
         } else {
-          toast({ title: 'Paiement initié', description: 'Vous recevrez une confirmation par WhatsApp dès validation.' });
+          toast({ title: 'Paiement initié', description: 'Vous recevrez une notification dans l\'application dès validation.' });
           onClose();
         }
       } catch (err: any) {

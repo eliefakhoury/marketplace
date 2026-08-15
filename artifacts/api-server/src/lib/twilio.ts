@@ -56,18 +56,6 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
   throw lastErr;
 }
 
-/** Send any WhatsApp message (used for expiry notifications etc.) */
-export async function sendWhatsAppMessage(phone: string, body: string): Promise<void> {
-  if (!accountSid || !authToken) {
-    logger.info({ phone, body }, "Twilio not configured — notification logged (dev only)");
-    return;
-  }
-
-  const to = phone.startsWith("whatsapp:") ? phone : `whatsapp:${phone}`;
-  await withRetry(() => getClient().messages.create({ from: fromNumber, to, body }));
-  logger.info({ phone }, "WhatsApp notification sent");
-}
-
 /**
  * Send a plain SMS to a phone number.
  * Uses TWILIO_SMS_FROM as the sender number.

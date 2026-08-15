@@ -11,7 +11,7 @@ import { requireAdmin, requireAuth, AuthenticatedRequest } from "../middlewares/
 import { ObjectStorageService } from "../lib/objectStorage";
 import { sendPushToUser } from "../lib/pushNotifications";
 import { sendWebPushToUser } from "../lib/webPush";
-import { sendSms, sendWhatsAppMessage } from "../lib/twilio";
+import { sendSms } from "../lib/twilio";
 import { createNotification } from "../lib/notifications";
 import { parseNotifPrefs } from "../lib/notificationPrefs";
 import { runAvailabilityCheck } from "../lib/listingAvailabilityChecker";
@@ -181,21 +181,6 @@ router.patch("/admin/listings/:listingId/status", requireAdmin, async (req, res)
         url: pushPayload.url,
       }),
     ]).catch(() => {});
-
-    // WhatsApp to seller on listing approval/rejection (seller-edit-and-notifications plan)
-    ;(async () => {
-      try {
-        const [seller] = await db.select({ phone: usersTable.phone })
-          .from(usersTable).where(eq(usersTable.id, updated.userId)).limit(1);
-        if (!seller?.phone) return;
-        const waMsg = isApproved
-          ? `✅ *AutoMoto — Annonce publiée !*\n\nVotre annonce "${updated.title}" est maintenant en ligne et visible par les acheteurs.`
-          : `❌ *AutoMoto — Annonce non publiée*\n\nVotre annonce "${updated.title}" n'a pas pu être publiée.${
-              parsed.data.rejectionReason ? `\n\nMotif : ${parsed.data.rejectionReason}` : ''
-            }\n\nModifiez-la et resoumettez depuis votre espace.`;
-        await sendWhatsAppMessage(seller.phone, waMsg);
-      } catch { /* non-critical — never fail the admin response */ }
-    })();
   }
 
   // Dispatch search-alert notifications to matching users when a listing goes live
@@ -939,18 +924,23 @@ router.post("/admin/boosts/:id/approve", requireAdmin, async (req, res): Promise
     ? await db.select().from(listingsTable).where(eq(listingsTable.id, payment.listingId)).limit(1)
     : [null];
 
+  const boostLabelApprove = updated.type === "sponsored_banner" ? "À la une" : "Top catégorie";
+  const listingTitleApprove = listing?.title ?? "(annonce supprimée)";
+
+  // In-app notification to seller on boost approval
+  createNotification({
+    userId: updated.userId,
+    type: "boost_activated",
+    title: "🚀 Votre boost est actif !",
+    body: `Votre boost [${boostLabelApprove}] pour « ${listingTitleApprove} » est actif pour ${durationDays} jours. Votre annonce est maintenant mise en avant.`,
+    url: payment.listingId ? `/listings/${payment.listingId}` : `/account`,
+  }).catch(() => {});
+
   // SMS notification — graceful degrade (logs to console when Twilio not configured)
   if (user?.phone) {
-    const boostLabel = updated.type === "sponsored_banner" ? "À la une" : "Top catégorie";
-    const listingTitle = listing?.title ?? "(annonce supprimée)";
-    const smsBody = `Votre boost [${boostLabel}] pour '${listingTitle}' est maintenant actif pour ${durationDays} jours.`;
+    const smsBody = `Votre boost [${boostLabelApprove}] pour '${listingTitleApprove}' est maintenant actif pour ${durationDays} jours.`;
     sendSms(user.phone, smsBody).catch((e) =>
       req.log.warn({ e, userId: user.id }, "boost approval SMS failed"),
-    );
-    // WhatsApp backup notification on boost approval
-    const waApproveMsg = `🚀 *AutoMoto — Boost activé !*\n\nVotre boost [${boostLabel}] pour "${listingTitle}" est actif pour ${durationDays} jours. Votre annonce est maintenant mise en avant sur AutoMoto.`;
-    sendWhatsAppMessage(user.phone, waApproveMsg).catch((e) =>
-      req.log.warn({ e, userId: user.id }, "boost approval WhatsApp failed"),
     );
   }
 
@@ -985,17 +975,22 @@ router.post("/admin/boosts/:id/reject", requireAdmin, async (req, res): Promise<
     ? await db.select().from(listingsTable).where(eq(listingsTable.id, payment.listingId)).limit(1)
     : [null];
 
+  const listingTitleReject = listing?.title ?? "(annonce supprimée)";
+
+  // In-app notification to seller on boost rejection
+  createNotification({
+    userId: updated.userId,
+    type: "boost_activated",
+    title: "❌ Demande de boost refusée",
+    body: `Votre demande de boost pour « ${listingTitleReject} » n'a pas pu être validée. Contactez notre équipe pour plus d'informations.`,
+    url: `/account`,
+  }).catch(() => {});
+
   // SMS notification — graceful degrade (logs to console when Twilio not configured)
   if (user?.phone) {
-    const listingTitle = listing?.title ?? "(annonce supprimée)";
-    const smsBody = `Votre demande de boost pour '${listingTitle}' n'a pas pu être validée. Contactez-nous pour plus d'infos.`;
+    const smsBody = `Votre demande de boost pour '${listingTitleReject}' n'a pas pu être validée. Contactez-nous pour plus d'infos.`;
     sendSms(user.phone, smsBody).catch((e) =>
       req.log.warn({ e, userId: user.id }, "boost rejection SMS failed"),
-    );
-    // WhatsApp backup notification on boost rejection
-    const waRejectMsg = `❌ *AutoMoto — Demande de boost refusée*\n\nVotre demande de boost pour "${listingTitle}" n'a pas pu être validée. Contactez notre équipe pour plus d'informations.`;
-    sendWhatsAppMessage(user.phone, waRejectMsg).catch((e) =>
-      req.log.warn({ e, userId: user.id }, "boost rejection WhatsApp failed"),
     );
   }
 
