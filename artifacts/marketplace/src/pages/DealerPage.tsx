@@ -2345,14 +2345,14 @@ export default function DealerPage() {
           })()}
           <div className="flex flex-wrap gap-3 mt-2">
             <button data-dealer-cta onClick={() => user ? setShowBooking(true) : setLocation('/login')}
-              className="flex-1 min-w-0 flex items-center justify-center gap-2 px-5 py-2.5 font-semibold text-sm shadow transition-opacity hover:opacity-90 focus:outline-none"
+              className={`flex-1 min-w-[130px] flex items-center justify-center gap-2 font-semibold shadow transition-opacity hover:opacity-90 focus:outline-none ${ctaSizeCls((disp as any).buttonSize)}`}
               style={{ backgroundColor: brandCta ?? 'var(--accent)', color: brandCtaTextColor, borderRadius: brandCtaRadius }}>
               <CalendarDays className="w-4 h-4 flex-shrink-0" />
               Rendez-vous
             </button>
             <button type="button"
               onClick={() => { setCallbackDone(false); setCallbackForm({ name: '', phone: '', email: '', vehicleInterest: '', preferredTime: '', message: '' }); setShowCallbackForm(true); }}
-              className="flex-1 min-w-0 flex items-center justify-center gap-2 px-5 py-2.5 font-semibold text-sm border bg-transparent transition-opacity hover:opacity-70 focus:outline-none"
+              className={`flex-1 min-w-[130px] flex items-center justify-center gap-2 font-semibold border bg-transparent transition-opacity hover:opacity-70 focus:outline-none ${ctaSizeCls((disp as any).buttonSize)}`}
               style={{ borderColor: brandCta ?? 'var(--accent)', color: brandCta ?? 'var(--accent)', borderRadius: brandCtaRadius }}>
               <PhoneCall className="w-4 h-4 flex-shrink-0" />
               Être rappelé
@@ -4649,7 +4649,7 @@ export default function DealerPage() {
                   <button
                     data-dealer-cta
                     onClick={() => user ? setShowBooking(true) : setLocation('/login')}
-                    className="flex-1 min-w-0 flex items-center justify-center gap-2 px-5 py-2.5 font-semibold text-sm shadow transition-opacity hover:opacity-90 focus:outline-none"
+                    className={`flex-1 min-w-[130px] flex items-center justify-center gap-2 font-semibold shadow transition-opacity hover:opacity-90 focus:outline-none ${ctaSizeCls((disp as any).buttonSize)}`}
                     style={{ backgroundColor: brandCta ?? 'var(--accent)', color: brandCtaTextColor, borderRadius: brandCtaRadius }}
                   >
                     <CalendarDays className="w-4 h-4 flex-shrink-0" />
@@ -4658,7 +4658,7 @@ export default function DealerPage() {
                   <button
                     type="button"
                     onClick={() => { setCallbackDone(false); setCallbackForm({ name: '', phone: '', email: '', vehicleInterest: '', preferredTime: '', message: '' }); setShowCallbackForm(true); }}
-                    className="flex-1 min-w-0 flex items-center justify-center gap-2 px-5 py-2.5 font-semibold text-sm border bg-transparent transition-opacity hover:opacity-70 focus:outline-none"
+                    className={`flex-1 min-w-[130px] flex items-center justify-center gap-2 font-semibold border bg-transparent transition-opacity hover:opacity-70 focus:outline-none ${ctaSizeCls((disp as any).buttonSize)}`}
                     style={{ borderColor: brandCta ?? 'var(--accent)', color: brandCta ?? 'var(--accent)', borderRadius: brandCtaRadius }}
                   >
                     <PhoneCall className="w-4 h-4 flex-shrink-0" />
