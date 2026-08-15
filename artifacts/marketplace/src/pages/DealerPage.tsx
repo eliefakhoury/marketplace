@@ -3526,6 +3526,8 @@ export default function DealerPage() {
                 {(disp as any).contactTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon((disp as any).contactTitleIcon as string, icoH2IcnCls)}</span> : null}{(disp as any).contactPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'contact')?.label}
               </h2>
             )}
+            {/* Combined card: QR + contact info + map */}
+            <div className={`bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border${disp.contactCardShadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
             {/* QR code & vCard */}
             {(() => {
               const storefrontUrl = `${window.location.origin}/dealers/${(d as any).slug ?? d.id}/storefront`;
@@ -3539,7 +3541,7 @@ export default function DealerPage() {
                 'END:VCARD',
               ].filter(Boolean).join('\n');
               return (
-                <div className={`bg-card border border-border rounded-2xl p-5 flex flex-col sm:flex-row items-center gap-5${disp.contactCardShadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
+                <div className="p-5 flex flex-col sm:flex-row items-center gap-5">
                   <div className="flex flex-col items-center gap-2 flex-shrink-0">
                     <img
                       src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&qzone=1&data=${encodeURIComponent(storefrontUrl)}`}
@@ -3576,7 +3578,7 @@ export default function DealerPage() {
             })()}
 
             {((disp.showPhone && d.phone) || (disp.showEmail && d.email) || (disp.showAddress && (d.address || d.city)) || (disp.showOpeningHours && d.openingHours) || (disp.showLicense && d.licenseNumber)) ? (
-              <div className={`bg-card border border-border rounded-2xl divide-y divide-border overflow-hidden${disp.contactCardShadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
+              <div className="divide-y divide-border">
                 {disp.showPhone && d.phone && (
                   <div className="flex items-center gap-2 px-6 py-4">
                     <a href={`tel:${d.phone}`} className="flex items-center gap-4 flex-1 hover:bg-muted/40 rounded-xl transition-colors -mx-2 px-2">
@@ -3746,7 +3748,7 @@ export default function DealerPage() {
                 })()}
               </div>
             ) : (
-              <div className="bg-muted/30 border border-dashed border-border p-8 text-center text-muted-foreground" style={_cardRadStyle}>
+              <div className="bg-muted/30 p-8 text-center text-muted-foreground">
                 <Phone className="w-8 h-8 mx-auto mb-2 opacity-30" />
                 <p className="text-sm">{t('Aucune information de contact renseignée.')}</p>
               </div>
@@ -3754,7 +3756,7 @@ export default function DealerPage() {
 
             {/* ── Map embed ── */}
             {(d.address || d.city) && (
-              <div className="overflow-hidden border border-border" style={_cardRadStyle}>
+              <div className="overflow-hidden">
                 <div style={{ height: 260 }} className="relative">
                   <DealerMapGeocoded
                     address={[d.address, d.city].filter(Boolean).join(', ')}
@@ -3762,15 +3764,24 @@ export default function DealerPage() {
                 </div>
               </div>
             )}
+            </div>
 
-            {/* ── Inline booking form ── */}
-            <div className={`bg-card border border-border p-5 space-y-4${disp.contactCardShadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
-              <div className="flex items-center gap-2 pb-1 border-b border-border">
-                <CalendarDays className="w-5 h-5 text-primary" />
-                <h3 className={`text-base ${(disp as any).contactBookingTitleBold !== false ? 'font-bold' : 'font-normal'} ${(disp as any).contactBookingTitleCaps ? 'uppercase tracking-wide' : ''}`}>
-                  {(disp as any).contactBookingTitle || t('Prendre un rendez-vous')}
-                </h3>
+            {/* ── Inline booking form — own section with divider heading ── */}
+            <div className="flex items-center gap-2 pt-4 pb-2 border-b border-border">
+              <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${icoH2Cls}`} style={_icoColorSt}>
+                <CalendarDays className="w-3.5 h-3.5" />
               </div>
+              <h2
+                className={`text-base ${(disp as any).contactBookingTitleBold !== false ? 'font-bold' : 'font-normal'} ${(disp as any).contactBookingTitleCaps ? 'uppercase tracking-wide' : ''}`}
+                style={{
+                  fontFamily: (disp as any).contactBookingTitleFont || (disp as any).contactTitleFont || (disp as any).globalFontFamily || undefined,
+                  color: ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined,
+                }}
+              >
+                {(disp as any).contactBookingTitle || t('Prendre un rendez-vous')}
+              </h2>
+            </div>
+            <div className={`bg-card border border-border p-5 space-y-4${disp.contactCardShadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
 
               {inlineBookingDone ? (
                 <div className="py-6 text-center space-y-2">
