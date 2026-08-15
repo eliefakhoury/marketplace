@@ -43,13 +43,54 @@ function latestDispOptsRaw(fallbackRaw?: string | null): Record<string, any> {
   } catch { return {}; }
 }
 
+// Shared broadcast channel for live-preview sync (one instance, never leaked per-save).
+let _dispOptsChannel: BroadcastChannel | null = null;
+function postDisplayOptions(dealerId: string | number | null | undefined, displayOptions: string) {
+  try {
+    if (!_dispOptsChannel) _dispOptsChannel = new BroadcastChannel('dealer-display-options');
+    _dispOptsChannel.postMessage({ dealerId, displayOptions });
+  } catch { /* BroadcastChannel unsupported — preview sync degrades gracefully */ }
+}
+
 // Serializes all displayOptions PATCHes per dealer so rapid saves cannot complete out of order on the server.
+// When a dealer's queue drains (success or failure), both dealer caches are invalidated once so the UI
+// reconciles with server truth — a failed save therefore rolls back instead of showing unsaved data as saved.
 const _dispOptsPatchQueue: Record<string, Promise<unknown>> = {};
+const _dispOptsPending: Record<string, number> = {};
+const _dispOptsGen: Record<string, number> = {};
 function queueDisplayOptionsPatch<T>(dealerKey: string | number | null | undefined, run: () => Promise<T>): Promise<T> {
-  const k = String(dealerKey ?? '');
+  if (dealerKey === null || dealerKey === undefined || dealerKey === '') {
+    return Promise.reject(new Error('queueDisplayOptionsPatch: missing dealer id'));
+  }
+  const k = String(dealerKey);
+  // New write generation: abort any in-flight reconciliation refetch so its (older)
+  // response can never overwrite the optimistic value just written by this save.
+  const gen = (_dispOptsGen[k] = (_dispOptsGen[k] ?? 0) + 1);
+  // revert:false aborts the in-flight refetch but KEEPS current cache data, so the
+  // caller's just-published optimistic value is preserved rather than rolled back.
+  _qcRef?.cancelQueries({ queryKey: ['/api/dealers/my'] }, { revert: false });
+  _qcRef?.cancelQueries({ queryKey: [`/api/dealers/${k}`] }, { revert: false });
+  _dispOptsPending[k] = (_dispOptsPending[k] ?? 0) + 1;
   const next = (_dispOptsPatchQueue[k] ?? Promise.resolve()).then(run, run);
-  _dispOptsPatchQueue[k] = next.catch(() => {});
-  return next;
+  const settle = () => {
+    _dispOptsPending[k] = (_dispOptsPending[k] ?? 1) - 1;
+    if (_dispOptsPending[k] <= 0) {
+      delete _dispOptsPending[k];
+      delete _dispOptsPatchQueue[k];
+      // Reconcile with server truth only once the queue is idle AND no newer write
+      // generation has started; a newer save also cancels this refetch on enqueue.
+      if (_dispOptsGen[k] === gen) {
+        _qcRef?.invalidateQueries({ queryKey: ['/api/dealers/my'] });
+        _qcRef?.invalidateQueries({ queryKey: [`/api/dealers/${k}`] });
+      }
+    }
+  };
+  const wrapped = next.then(
+    (v) => { settle(); return v; },
+    (e) => { settle(); throw e; },
+  );
+  _dispOptsPatchQueue[k] = wrapped.catch(() => {});
+  return wrapped;
 }
 
 const WHY_ICON_OPTIONS = [
@@ -259,10 +300,8 @@ function BrandLogoCarouselManager({
     const _updC = (old: any) => old ? { ...old, displayOptions: next } : old;
     qc.setQueryData(['/api/dealers/my'], _updC);
     qc.setQueryData([`/api/dealers/${dealerId}`], _updC);
-    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: next }); } catch {}
+    postDisplayOptions(dealerId, next);
     await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: next }) }));
-    await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-    await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
   };
 
   const handleFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1582,11 +1621,9 @@ function CtaEditor({
       // Save ctaSize + ctaHover + ctaTextColor into displayOptions (no DB column needed)
       const prevDisp = latestDispOptsRaw(displayOptions);
       const newCtaDisp = JSON.stringify({ ...prevDisp, ctaSize: size, ctaHover: hoverEffect, ctaTextColor: textColor });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newCtaDisp }); } catch {}
+      postDisplayOptions(dealerId, newCtaDisp);
       const _uq1 = (old: any) => old ? { ...old, displayOptions: newCtaDisp } : old; qc.setQueryData(['/api/dealers/my'], _uq1); qc.setQueryData([`/api/dealers/${dealerId}`], _uq1);
       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newCtaDisp }) }));
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Bouton mis à jour ✓' });
     } catch {
       toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' });
@@ -2235,13 +2272,11 @@ function IconStyleSection({ dealerId, displayOptions, primaryColor }: {
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      postDisplayOptions(dealerId, newOpts);
       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
         body: JSON.stringify({ displayOptions: newOpts }),
       }));
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       if (showToast) toast({ title: 'Icônes enregistrées ✓' });
     } catch (err) {
       console.error('[IconStyleSection] save failed:', err);
@@ -2415,7 +2450,7 @@ function BannerColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
     const cur = latestDispOptsRaw(displayOptions);
     const bannerOpts = JSON.stringify({ ...cur, bannerColor: color, bannerOpacity: opacity });
     const t = setTimeout(() => {
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: bannerOpts }); } catch {}
+      postDisplayOptions(dealerId, bannerOpts);
     }, 100);
     return () => clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2426,7 +2461,7 @@ function BannerColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
     try {
       const cur = latestDispOptsRaw(displayOptions);
       const bannerOpts = JSON.stringify({ ...cur, bannerColor: color, bannerOpacity: opacity });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: bannerOpts }); } catch {}
+      postDisplayOptions(dealerId, bannerOpts);
       const _uqm = (old: any) => old ? { ...old, displayOptions: bannerOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _uqm);
       qc.setQueryData([`/api/dealers/${dealerId}`], _uqm);
@@ -2434,8 +2469,6 @@ function BannerColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
         method: 'PATCH',
         body: JSON.stringify({ displayOptions: bannerOpts }),
       }));
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Bandeau enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     finally { setSaving(false); }
@@ -2540,7 +2573,7 @@ function FooterColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
       footerFont: ftFont, footerTextColor: ftColor,
     });
     const t = setTimeout(() => {
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: footerOpts }); } catch {}
+      postDisplayOptions(dealerId, footerOpts);
     }, 100);
     return () => clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2556,7 +2589,7 @@ function FooterColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
         footerFontSize: ftSize, footerBold: ftBold, footerItalic: ftItalic, footerCaps: ftCaps,
         footerFont: ftFont, footerTextColor: ftColor,
       });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: footerOpts }); } catch {}
+      postDisplayOptions(dealerId, footerOpts);
       const _uqm = (old: any) => old ? { ...old, displayOptions: footerOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _uqm);
       qc.setQueryData([`/api/dealers/${dealerId}`], _uqm);
@@ -2564,8 +2597,6 @@ function FooterColorPicker({ dealerId, displayOptions }: { dealerId: number; dis
         method: 'PATCH',
         body: JSON.stringify({ displayOptions: footerOpts }),
       }));
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Pied de page enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     finally { setSaving(false); }
@@ -2705,7 +2736,7 @@ function AccentColorPicker({ dealerId, primaryColor }: { dealerId: number; prima
   // Live preview — broadcast primaryColor change immediately so storefront tabs update without saving
   useEffect(() => {
     const t = setTimeout(() => {
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, primaryColor: color }); } catch {}
+      try { if (!_dispOptsChannel) _dispOptsChannel = new BroadcastChannel('dealer-display-options'); _dispOptsChannel.postMessage({ dealerId, primaryColor: color }); } catch {}
     }, 100);
     return () => clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2814,8 +2845,6 @@ function CustomDomainBgSection({ dealerId, displayOptions }: { dealerId: number;
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Fond personnalisé enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     finally { setSaving(false); }
@@ -2904,10 +2933,8 @@ function SeoSection({ dealerId, displayOptions, dealerName, dealerCity }: { deal
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      postDisplayOptions(dealerId, newOpts);
       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'SEO enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     finally { setSaving(false); }
@@ -3211,8 +3238,6 @@ function PageSeoEditor({ dealerId, tab, displayOptions, pageLabel, dealerName, d
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: `SEO « ${pageLabel} » enregistré ✓` });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     finally { setSaving(false); }
@@ -3590,15 +3615,13 @@ function TypographySection({ dealerId, displayOptions }: { dealerId: number; dis
         contactTitleSize: undefined, contactTitleBold: undefined, contactTitleItalic: undefined, contactTitleCaps: undefined, contactTitleFont: undefined,
       });
       // Instant preview — broadcast before network round-trip so the storefront tab updates immediately
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      postDisplayOptions(dealerId, newOpts);
       // Save dealer displayOptions
       const _uq4 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq4); qc.setQueryData([`/api/dealers/${dealerId}`], _uq4);
       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
 
       // Reset per-card typography on every custom page
       try {
@@ -3878,7 +3901,7 @@ function SocialLinksEditor({ dealerId, displayOptions }: { dealerId: number; dis
       const current = latestDispOptsRaw(displayOptions);
       const socialLinks = Object.fromEntries(Object.entries(links).filter(([, v]) => v.trim()));
       const newSocialDisp = JSON.stringify({ ...current, socialLinks });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newSocialDisp }); } catch {}
+      postDisplayOptions(dealerId, newSocialDisp);
       const _uqm = (old: any) => old ? { ...old, displayOptions: newSocialDisp } : old;
       qc.setQueryData(['/api/dealers/my'], _uqm);
       qc.setQueryData([`/api/dealers/${dealerId}`], _uqm);
@@ -3886,8 +3909,6 @@ function SocialLinksEditor({ dealerId, displayOptions }: { dealerId: number; dis
         method: 'PATCH',
         body: JSON.stringify({ displayOptions: newSocialDisp }),
       }));
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Réseaux sociaux enregistrés ✓' });
     } catch { toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' }); }
     finally { setSaving(false); }
@@ -3953,7 +3974,7 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
   const broadcastPreview = (patch: Record<string, string>) => {
     const current = latestDispOptsRaw(displayOptions);
     const preview = JSON.stringify({ ...current, buttonColor: btnColor, buttonTextColor: btnText, buttonShape: btnShape, buttonSize: btnSize, buttonHover: btnHover, ...patch });
-    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: preview }); } catch {}
+    postDisplayOptions(dealerId, preview);
   };
 
   const handleSave = async () => {
@@ -3962,13 +3983,11 @@ function ButtonThemePicker({ dealerId, displayOptions }: { dealerId: number; dis
       const current = latestDispOptsRaw(displayOptions);
       const newOpts = JSON.stringify({ ...current, buttonColor: btnColor, buttonTextColor: btnText, buttonShape: btnShape, buttonSize: btnSize, buttonHover: btnHover });
       // Broadcast BEFORE the network round-trip so the storefront tab updates immediately
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      postDisplayOptions(dealerId, newOpts);
       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, {
         method: 'PATCH',
         body: JSON.stringify({ displayOptions: newOpts }),
       }));
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Thème des boutons enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     finally { setSaving(false); }
@@ -4337,7 +4356,7 @@ function InfoPageBlockEditor({
             const migratedBanners = migratePageBanners(cur.pageBanners ?? {}, oldSlug, newSlug);
             if (migratedBanners !== (cur.pageBanners ?? {})) {
               const migOpts = JSON.stringify({ ...cur, pageBanners: migratedBanners });
-              try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: migOpts }); } catch {}
+              postDisplayOptions(dealerId, migOpts);
               const _uq5 = (old: any) => old ? { ...old, displayOptions: migOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq5); qc.setQueryData([`/api/dealers/${dealerId}`], _uq5);
               await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: migOpts }) }));
             }
@@ -4945,6 +4964,7 @@ function PageBannerUploader({ dealerId, slug, label, displayOptions }: {
   dealerId: number; slug: string; label: string; displayOptions?: string | null;
 }) {
   const qc = useQueryClient();
+  const { toast } = useToast();
   const [uploading, setUploading] = React.useState(false);
   const bannerUrl: string | null = (() => {
     try { const d = JSON.parse(displayOptions ?? '{}'); return (d.pageBanners as Record<string, string>)?.[slug] ?? null; } catch { return null; }
@@ -4954,11 +4974,10 @@ function PageBannerUploader({ dealerId, slug, label, displayOptions }: {
       const cur = latestDispOptsRaw(displayOptions);
       const pageBanners = { ...(cur.pageBanners ?? {}), [slug]: url };
       const bannerOpts = JSON.stringify({ ...cur, pageBanners });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: bannerOpts }); } catch {}
+      postDisplayOptions(dealerId, bannerOpts);
       const _uq6 = (old: any) => old ? { ...old, displayOptions: bannerOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq6); qc.setQueryData([`/api/dealers/${dealerId}`], _uq6);
       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: bannerOpts }) }));
-      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-    } catch { /* non-critical */ }
+    } catch { toast({ title: 'Erreur', description: "Impossible d'enregistrer la bannière.", variant: 'destructive' }); }
   };
   return (
     <div className="border-t border-border/40 pt-3 mt-1">
@@ -5031,8 +5050,6 @@ function PageBottomSectionsEditor({ dealerId, pageKey, displayOptions }: {
       const newOpts = JSON.stringify({ ...cur, pageBottomSections });
       const _uq7 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq7); qc.setQueryData([`/api/dealers/${dealerId}`], _uq7);
       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
-      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Section mise à jour ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     finally { setSaving(false); }
@@ -5112,8 +5129,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Mise en page enregistrée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingVehLayout(false);
@@ -5218,10 +5233,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      postDisplayOptions(dealerId, newOpts);
       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Avis enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingAvis(false);
@@ -5252,9 +5265,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+      postDisplayOptions(dealerId, newOpts);
       toast({ title: 'À propos enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingAbout(false);
@@ -5287,8 +5298,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       setYtInput('');
       toast({ title: 'Lien YouTube enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
@@ -5304,8 +5313,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); setShowPromoVideo(!next); }
   };
 
@@ -5324,8 +5331,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Vidéo enregistrée ✓' });
     } catch { toast({ title: 'Erreur lors du téléchargement', variant: 'destructive' }); }
     setUploadingVideo(false);
@@ -5340,8 +5345,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Vidéo supprimée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
@@ -5361,8 +5364,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Miniature enregistrée ✓' });
     } catch { toast({ title: 'Erreur lors du téléchargement', variant: 'destructive' }); }
     setUploadingThumbnail(false);
@@ -5377,8 +5378,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
 
@@ -5438,10 +5437,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      postDisplayOptions(dealerId, newOpts);
       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Contact enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingContactTypo(false);
@@ -5450,14 +5447,12 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     setSavingContact(true);
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), contactCardShadow });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      postDisplayOptions(dealerId, newOpts);
       const _uq17 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq17); qc.setQueryData([`/api/dealers/${dealerId}`], _uq17);
       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ city: contactCity.trim() || null, address: contactAddress.trim() || null, phone: contactPhone.trim() || null, email: contactEmail.trim() || null, displayOptions: newOpts }) }));
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Contact enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingContact(false);
@@ -5489,10 +5484,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      postDisplayOptions(dealerId, newOpts);
       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
-      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
       toast({ title: 'Footer mis à jour ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingFooter(false);
@@ -5576,7 +5569,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      postDisplayOptions(dealerId, newOpts);
       toast({ title: 'Enregistré ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingPageMeta(null);
@@ -5593,9 +5586,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+      postDisplayOptions(dealerId, newOpts);
       toast({ title: 'Mise en page enregistrée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingLayout(false);
@@ -5608,7 +5599,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      postDisplayOptions(dealerId, newOpts);
       toast({ title: 'Mise en page enregistrée ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
@@ -5671,12 +5662,10 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const _persistHomeInfoCards = (cards: InfoCard[]) => {
     const clean = cards.map(({ _id, ...rest }) => rest);
     const newOpts = JSON.stringify({ ...getLatestDispOpts(), homeInfoCards: clean });
-    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+    postDisplayOptions(dealerId, newOpts);
     const _uq21 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq21); qc.setQueryData([`/api/dealers/${dealerId}`], _uq21);
     queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }))
       .then(() => {
-        qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
-        qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       })
       .catch(() => toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' }));
   };
@@ -5722,11 +5711,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     try {
       const clean = cards.map(({ _id, ...rest }) => rest);
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), homeInfoCards: clean });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      postDisplayOptions(dealerId, newOpts);
       const _uq22 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq22); qc.setQueryData([`/api/dealers/${dealerId}`], _uq22);
       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
-      qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
-      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: 'Fiches enregistrées ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingHomeCards(false);
@@ -5781,10 +5768,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const _persistBlogInfoCards = (cards: InfoCard[]) => {
     const clean = cards.map(({ _id, ...rest }) => rest);
     const newOpts = JSON.stringify({ ...getLatestDispOpts(), blogInfoCards: clean });
-    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+    postDisplayOptions(dealerId, newOpts);
     const _uq23 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq23); qc.setQueryData([`/api/dealers/${dealerId}`], _uq23);
     queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }))
-      .then(() => { qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] }); qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }); })
       .catch(() => toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' }));
   };
   const handleBlogInfoCardDragEnd = (event: any) => {
@@ -5802,11 +5788,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     try {
       const clean = cards.map(({ _id, ...rest }) => rest);
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), blogInfoCards: clean });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      postDisplayOptions(dealerId, newOpts);
       const _uq24 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq24); qc.setQueryData([`/api/dealers/${dealerId}`], _uq24);
       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
-      qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
-      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: 'Blocs enregistrés ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingBlogCards(false);
@@ -5851,10 +5835,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   const _persistGuideInfoCards = (cards: InfoCard[]) => {
     const clean = cards.map(({ _id, ...rest }) => rest);
     const newOpts = JSON.stringify({ ...getLatestDispOpts(), guideInfoCards: clean });
-    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+    postDisplayOptions(dealerId, newOpts);
     const _uq25 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq25); qc.setQueryData([`/api/dealers/${dealerId}`], _uq25);
     queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }))
-      .then(() => { qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] }); qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }); })
       .catch(() => toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' }));
   };
   const handleGuideInfoCardDragEnd = (event: any) => {
@@ -5872,11 +5855,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     try {
       const clean = cards.map(({ _id, ...rest }) => rest);
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), guideInfoCards: clean });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      postDisplayOptions(dealerId, newOpts);
       const _uq26 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq26); qc.setQueryData([`/api/dealers/${dealerId}`], _uq26);
       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
-      qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
-      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: 'Blocs enregistrés ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingGuideCards(false);
@@ -5927,8 +5908,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     const newOpts = JSON.stringify({ ...getLatestDispOpts(), homeSectionOrder: next });
     const _uq27 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq27); qc.setQueryData([`/api/dealers/${dealerId}`], _uq27);
     queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }))
-      .then(() => qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }))
-      .catch(() => {});
+      .catch(() => toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' }));
   };
 
   // Scroll newly-added card into view
@@ -5949,7 +5929,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), infoCards: clean });
       const _uq28 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq28); qc.setQueryData([`/api/dealers/${dealerId}`], _uq28);
       queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }))
-        .then(() => qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }))
         .catch(() => toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' }));
       return next;
     });
@@ -6028,7 +6007,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), infoCards: clean, infoCardsTitle: infoCardsTitle.trim() });
       const _uq29 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq29); qc.setQueryData([`/api/dealers/${dealerId}`], _uq29);
       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
-      await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: 'Fiches enregistrées ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingInfoCards(false);
@@ -6109,8 +6087,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
       });
       const _uq30 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq30); qc.setQueryData([`/api/dealers/${dealerId}`], _uq30);
       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
-      await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+      postDisplayOptions(dealerId, newOpts);
       toast({ title: 'Section mise à jour ✓' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingWhy(false);
@@ -6192,7 +6169,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
             const _nq31 = JSON.stringify({ ...cur, pageBanners: next }); const _uq31 = (old: any) => old ? { ...old, displayOptions: _nq31 } : old; qc.setQueryData(['/api/dealers/my'], _uq31); qc.setQueryData([`/api/dealers/${dealerId}`], _uq31);
             await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: _nq31 }) }));
           }
-        } catch { /* non-critical — banner migration is best-effort */ }
+        } catch { toast({ title: 'Page enregistrée, mais la bannière n\u2019a pas pu être migrée', variant: 'destructive' }); }
       }
 
       await Promise.all([
@@ -6221,7 +6198,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
             const _nq32 = JSON.stringify({ ...cur, pageBanners: rest }); const _uq32 = (old: any) => old ? { ...old, displayOptions: _nq32 } : old; qc.setQueryData(['/api/dealers/my'], _uq32); qc.setQueryData([`/api/dealers/${dealerId}`], _uq32);
             await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: _nq32 }) }));
           }
-        } catch { /* non-critical — banner entry cleanup is best-effort */ }
+        } catch { toast({ title: 'Page supprimée, mais sa bannière n\u2019a pas pu être nettoyée', variant: 'destructive' }); }
       }
 
       await Promise.all([
@@ -6611,7 +6588,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                               const newOpts = JSON.stringify({ ...cur, promoEnabled: !promoEnabled });
                               const _uq34 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq34); qc.setQueryData([`/api/dealers/${dealerId}`], _uq34);
                               await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
-                              qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                             }}
                             className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${promoEnabled ? 'bg-accent' : 'bg-muted'}`}
                           >
@@ -6632,7 +6608,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                 const newOpts = JSON.stringify({ ...cur, promoText: val || undefined });
                                 const _uq35 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq35); qc.setQueryData([`/api/dealers/${dealerId}`], _uq35);
                                 await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
-                                qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                               }}
                             />
                             {/* Colours */}
@@ -6651,7 +6626,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                       const newOpts = JSON.stringify({ ...cur, promoBgColor: e.target.value });
                                       const _uq36 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq36); qc.setQueryData([`/api/dealers/${dealerId}`], _uq36);
                                       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
-                                      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                                     }}
                                   />
                                 </div>
@@ -6670,7 +6644,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                       const newOpts = JSON.stringify({ ...cur, promoTextColor: e.target.value });
                                       const _uq37 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq37); qc.setQueryData([`/api/dealers/${dealerId}`], _uq37);
                                       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
-                                      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                                     }}
                                   />
                                 </div>
@@ -6689,7 +6662,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                       const newOpts = JSON.stringify({ ...cur, promoHeight: val });
                                       const _uq38 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq38); qc.setQueryData([`/api/dealers/${dealerId}`], _uq38);
                                       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
-                                      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                                     }}
                                     className={`px-2.5 py-1.5 transition-colors focus:outline-none ${i > 0 ? 'border-l border-border' : ''} ${
                                       ((getLatestDispOpts() as any).promoHeight ?? 'normal') === val
@@ -7909,8 +7881,6 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
                                     const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
                                     qc.setQueryData(['/api/dealers/my'], _upd);
                                     qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
-                                    await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-                                    await qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
                                   } catch {}
                                 }}
                                   className={`px-2 py-0.5 rounded text-[11px] font-medium border transition-colors focus:outline-none ${card.shadow ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
@@ -9929,7 +9899,6 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
       method: 'PATCH',
       body: JSON.stringify({ displayOptions: _nAC }),
     })).then(() => {
-      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: `${removed} contenu${removed > 1 ? 's' : ''} supprimé${removed > 1 ? 's' : ''} automatiquement` });
     }).catch(() => { autoCleanedRef.current = false; });
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -9950,7 +9919,6 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
         method: 'PATCH',
         body: JSON.stringify({ displayOptions: _nDP }),
       }));
-      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: type === 'blog' ? 'Article supprimé ✓' : 'Guide supprimé ✓' });
     } catch {
       toast({ title: 'Erreur', description: 'Impossible de supprimer ce contenu.', variant: 'destructive' });
@@ -9972,7 +9940,6 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
         method: 'PATCH',
         body: JSON.stringify({ displayOptions: _nPO }),
       }));
-      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
       toast({ title: 'Paramètre enregistré ✓' });
     } catch {
       toast({ title: 'Erreur', description: 'Impossible de sauvegarder le paramètre.', variant: 'destructive' });
@@ -12535,7 +12502,8 @@ export function DealerAvisSection({ dealerId }: { dealerId: number }) {
 }
 
 export default function DealerDashboardPage() {
-  _qcRef = useQueryClient();
+  const _qcTop = useQueryClient();
+  React.useEffect(() => { _qcRef = _qcTop; return () => { if (_qcRef === _qcTop) _qcRef = null; }; }, [_qcTop]);
   const { user } = useAuth();
   const [, setLocation] = useLocation();
   const search = useSearch();
@@ -12604,8 +12572,7 @@ export default function DealerDashboardPage() {
         const newOpts = JSON.stringify({ ...cur, pageBanners: cleaned });
         const _uq40 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq40); qc.setQueryData([`/api/dealers/${dealerId}`], _uq40);
         queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }))
-          .then(() => qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }))
-          .catch(() => { /* non-fatal */ });
+          .catch(() => toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' }));
       }
     } catch { /* non-fatal */ }
   }, [dealerId, (dealer as any)?.displayOptions, customPages]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -12616,7 +12583,7 @@ export default function DealerDashboardPage() {
     const updated = await (field === 'displayOptions' ? queueDisplayOptionsPatch(dealerId, _run) : _run());
     qc.setQueryData(['/api/dealers/my'], updated);
     qc.setQueryData([`/api/dealers/${dealerId}`], updated);
-    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: (updated as any)?.displayOptions ?? null }); } catch {}
+    postDisplayOptions(dealerId, (updated as any)?.displayOptions ?? null);
     toast({ title: 'Profil mis à jour ✓' });
   };
 
@@ -12626,7 +12593,7 @@ export default function DealerDashboardPage() {
       const current = latestDispOptsRaw(d?.displayOptions);
       const newOpts = JSON.stringify({ ...current, pageBackground: color || undefined });
       await update.mutateAsync({ dealerId, data: { displayOptions: newOpts } as any });
-      try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
+      postDisplayOptions(dealerId, newOpts);
       await qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
@@ -12889,10 +12856,8 @@ export default function DealerDashboardPage() {
                     const _updC = (old: any) => old ? { ...old, displayOptions: modeOpts } : old;
                     qc.setQueryData(['/api/dealers/my'], _updC);
                     qc.setQueryData([`/api/dealers/${dealerId}`], _updC);
-                    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: modeOpts }); } catch {}
+                    postDisplayOptions(dealerId, modeOpts);
                     await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: modeOpts }) }));
-                    qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-                    qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
                   }}
                   onSaveDarken={async (v) => {
                     const cur = getLatestDispOpts();
@@ -12900,10 +12865,8 @@ export default function DealerDashboardPage() {
                     const _updC = (old: any) => old ? { ...old, displayOptions: darkenOpts } : old;
                     qc.setQueryData(['/api/dealers/my'], _updC);
                     qc.setQueryData([`/api/dealers/${dealerId}`], _updC);
-                    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: darkenOpts }); } catch {}
+                    postDisplayOptions(dealerId, darkenOpts);
                     await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: darkenOpts }) }));
-                    qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-                    qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
                   }}
                   onSaveHeroSize={async (v) => {
                     const cur = getLatestDispOpts();
@@ -12912,9 +12875,7 @@ export default function DealerDashboardPage() {
                     qc.setQueryData(['/api/dealers/my'], _updC);
                     qc.setQueryData([`/api/dealers/${dealerId}`], _updC);
                     await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
-                    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: newOpts }); } catch {}
-                    qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-                    qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
+                    postDisplayOptions(dealerId, newOpts);
                   }}
                 />
                  {/* ── CTA button — lives on the hero ── */}
@@ -12961,10 +12922,8 @@ export default function DealerDashboardPage() {
                     const _updC = (old: any) => old ? { ...old, displayOptions: pbOpts } : old;
                     qc.setQueryData(['/api/dealers/my'], _updC);
                     qc.setQueryData([`/api/dealers/${dealerId}`], _updC);
-                    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: pbOpts }); } catch {}
+                    postDisplayOptions(dealerId, pbOpts);
                     await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: pbOpts }) }));
-                    qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-                    qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
                   };
                   const PAGE_SLOTS = [
                     { key: 'vehicules', label: 'Nos véhicules' },
@@ -13247,10 +13206,9 @@ export default function DealerDashboardPage() {
                             onClick={async () => {
                               const c = getLatestDispOpts();
                               const menuOpts = JSON.stringify({ ...c, menuBgColor: p.value });
-                              try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: menuOpts }); } catch {}
+                              postDisplayOptions(dealerId, menuOpts);
                               const _uq41 = (old: any) => old ? { ...old, displayOptions: menuOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq41); qc.setQueryData([`/api/dealers/${dealerId}`], _uq41);
                               await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: menuOpts }) }));
-                              qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                             }}
                             className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${menuBg === p.value ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                             {p.value && p.value !== 'accent' && <span className="w-3.5 h-3.5 rounded-full border border-border/50 flex-shrink-0" style={{ background: p.value }} />}
@@ -13264,13 +13222,12 @@ export default function DealerDashboardPage() {
                           onBlur={async (e) => {
                             const c = getLatestDispOpts();
                             const menuCustomOpts = JSON.stringify({ ...c, menuBgColor: e.target.value });
-                            try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: menuCustomOpts }); } catch {}
+                            postDisplayOptions(dealerId, menuCustomOpts);
                             const _uq42 = (old: any) => old ? { ...old, displayOptions: menuCustomOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq42); qc.setQueryData([`/api/dealers/${dealerId}`], _uq42);
                             await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: menuCustomOpts }) }));
-                            qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                           }}
                           className="w-9 h-8 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent focus:outline-none" />
-                        {menuBg && <button type="button" onClick={async () => { const c = getLatestDispOpts(); const _o = JSON.stringify({ ...c, menuBgColor: '' }); const _updC = (old: any) => old ? { ...old, displayOptions: _o } : old; qc.setQueryData(['/api/dealers/my'], _updC); qc.setQueryData([`/api/dealers/${dealerId}`], _updC); try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: _o }); } catch {} await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: _o }) })); qc.invalidateQueries({ queryKey: ['/api/dealers/my'] }); qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] }); }} className="text-xs text-muted-foreground underline hover:text-foreground transition-colors">Réinitialiser</button>}
+                        {menuBg && <button type="button" onClick={async () => { const c = getLatestDispOpts(); const _o = JSON.stringify({ ...c, menuBgColor: '' }); const _updC = (old: any) => old ? { ...old, displayOptions: _o } : old; qc.setQueryData(['/api/dealers/my'], _updC); qc.setQueryData([`/api/dealers/${dealerId}`], _updC); postDisplayOptions(dealerId, _o); await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: _o }) })); }} className="text-xs text-muted-foreground underline hover:text-foreground transition-colors">Réinitialiser</button>}
                       </div>
                     </div>
                   </div>
@@ -13295,10 +13252,9 @@ export default function DealerDashboardPage() {
                           onBlur={async (e) => {
                             const cur = getLatestDispOpts();
                             const heroVidOpts = JSON.stringify({ ...cur, heroVideoUrl: e.target.value.trim() });
-                            try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: heroVidOpts }); } catch {}
+                            postDisplayOptions(dealerId, heroVidOpts);
                             const _uq43 = (old: any) => old ? { ...old, displayOptions: heroVidOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq43); qc.setQueryData([`/api/dealers/${dealerId}`], _uq43);
                             await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: heroVidOpts }) }));
-                            qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                           }}
                           className="flex-1 h-9 rounded-lg border border-border bg-background text-sm px-3 focus:outline-none focus:ring-1 focus:ring-accent"
                         />
@@ -13309,10 +13265,8 @@ export default function DealerDashboardPage() {
                             const _updC = (old: any) => old ? { ...old, displayOptions: _o } : old;
                             qc.setQueryData(['/api/dealers/my'], _updC);
                             qc.setQueryData([`/api/dealers/${dealerId}`], _updC);
-                            try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: _o }); } catch {}
+                            postDisplayOptions(dealerId, _o);
                             await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: _o }) }));
-                            qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
-                            qc.invalidateQueries({ queryKey: [`/api/dealers/${dealerId}`] });
                           }} className="text-xs text-muted-foreground hover:text-foreground underline px-2 transition-colors">Retirer</button>
                         )}
                       </div>
@@ -13354,9 +13308,8 @@ export default function DealerDashboardPage() {
                     const _updC = (old: any) => old ? { ...old, displayOptions: heroBgOpts } : old;
                     qc.setQueryData(['/api/dealers/my'], _updC);
                     qc.setQueryData([`/api/dealers/${dealerId}`], _updC);
-                    try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: heroBgOpts }); } catch {}
+                    postDisplayOptions(dealerId, heroBgOpts);
                     await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: heroBgOpts }) }));
-                    qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                   };
                   return (
                     <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
@@ -13701,10 +13654,9 @@ export default function DealerDashboardPage() {
                             onClick={async () => {
                               const cur = getLatestDispOpts();
                               const spacingOpts = JSON.stringify({ ...cur, sectionSpacing: val });
-                              try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: spacingOpts }); } catch {}
+                              postDisplayOptions(dealerId, spacingOpts);
                               const _uq44 = (old: any) => old ? { ...old, displayOptions: spacingOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq44); qc.setQueryData([`/api/dealers/${dealerId}`], _uq44);
                               await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: spacingOpts }) }));
-                              qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                             }}
                             className={`flex-1 h-9 text-xs font-medium rounded-lg border transition-colors focus:outline-none ${(getLatestDispOpts() as any).sectionSpacing === val || (!((getLatestDispOpts() as any).sectionSpacing) && val === 40) ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                             {label}
@@ -13734,10 +13686,9 @@ export default function DealerDashboardPage() {
                             const val = parseInt((e.target as HTMLInputElement).value, 10);
                             const cur = getLatestDispOpts();
                             const radiusOpts = JSON.stringify({ ...cur, cardRadius: val });
-                            try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: radiusOpts }); } catch {}
+                            postDisplayOptions(dealerId, radiusOpts);
                             const _uq45 = (old: any) => old ? { ...old, displayOptions: radiusOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq45); qc.setQueryData([`/api/dealers/${dealerId}`], _uq45);
                             await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: radiusOpts }) }));
-                            qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                           }}
                           className="flex-1 accent-accent cursor-pointer"
                         />
@@ -13749,10 +13700,9 @@ export default function DealerDashboardPage() {
                             onClick={async () => {
                               const cur = getLatestDispOpts();
                               const radiusPresetOpts = JSON.stringify({ ...cur, cardRadius: r });
-                              try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: radiusPresetOpts }); } catch {}
+                              postDisplayOptions(dealerId, radiusPresetOpts);
                               const _uq46 = (old: any) => old ? { ...old, displayOptions: radiusPresetOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq46); qc.setQueryData([`/api/dealers/${dealerId}`], _uq46);
                               await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: radiusPresetOpts }) }));
-                              qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                             }}
                             className={`flex-1 h-8 border text-xs font-medium transition-colors focus:outline-none ${(getLatestDispOpts() as any).cardRadius === r ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}
                             style={{ borderRadius: `${r}px` }}>
@@ -13993,7 +13943,6 @@ export default function DealerDashboardPage() {
                   const newOpts = JSON.stringify({ ...parsed, pinnedListingIds: ids });
                   const _uq47 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq47); qc.setQueryData([`/api/dealers/${dealerId}`], _uq47);
                   await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
-                  qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                 };
 
                 const toggle = async (id: number) => {
@@ -14115,10 +14064,9 @@ export default function DealerDashboardPage() {
                           const cur = getLatestDispOpts();
                           const next = (cur as any).dealerType === type ? '' : type;
                           const dtOpts = JSON.stringify({ ...cur, dealerType: next });
-                          try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: dtOpts }); } catch {}
+                          postDisplayOptions(dealerId, dtOpts);
                           const _uq48 = (old: any) => old ? { ...old, displayOptions: dtOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq48); qc.setQueryData([`/api/dealers/${dealerId}`], _uq48);
                           await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: dtOpts }) }));
-                          qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                         }}
                         className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors focus:outline-none ${(getLatestDispOpts() as any).dealerType === type ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                         {type}
@@ -14154,7 +14102,6 @@ export default function DealerDashboardPage() {
                             const next = active ? prev.filter(l => l !== lang) : [...prev, lang];
                             const _nq49 = JSON.stringify({ ...cur, languesParlees: JSON.stringify(next) }); const _uq49 = (old: any) => old ? { ...old, displayOptions: _nq49 } : old; qc.setQueryData(['/api/dealers/my'], _uq49); qc.setQueryData([`/api/dealers/${dealerId}`], _uq49);
                             await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: _nq49 }) }));
-                            qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                           }}
                           className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors focus:outline-none ${active ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
                           {lang}
@@ -14174,7 +14121,6 @@ export default function DealerDashboardPage() {
                       const cur = getLatestDispOpts();
                       const _nq50 = JSON.stringify({ ...cur, certifications: e.target.value.trim() }); const _uq50 = (old: any) => old ? { ...old, displayOptions: _nq50 } : old; qc.setQueryData(['/api/dealers/my'], _uq50); qc.setQueryData([`/api/dealers/${dealerId}`], _uq50);
                       await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: _nq50 }) }));
-                      qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                     }}
                     className="w-full h-9 rounded-lg border border-border bg-background text-sm px-3 focus:outline-none focus:ring-1 focus:ring-accent"
                   />
@@ -14225,7 +14171,6 @@ export default function DealerDashboardPage() {
                   const next = brands.filter(x => x !== b);
                   const _nq51 = JSON.stringify({ ...cur, representedBrands: next }); const _uq51 = (old: any) => old ? { ...old, displayOptions: _nq51 } : old; qc.setQueryData(['/api/dealers/my'], _uq51); qc.setQueryData([`/api/dealers/${dealerId}`], _uq51);
                   await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: _nq51 }) }));
-                  qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                 };
                 return (
                   <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
@@ -14259,11 +14204,10 @@ export default function DealerDashboardPage() {
                             if (!val || brands.includes(val)) return;
                             const next = [...brands, val];
                             const brandAddOpts = JSON.stringify({ ...getLatestDispOpts(), representedBrands: next });
-                            try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: brandAddOpts }); } catch {}
+                            postDisplayOptions(dealerId, brandAddOpts);
                             const _uq52 = (old: any) => old ? { ...old, displayOptions: brandAddOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq52); qc.setQueryData([`/api/dealers/${dealerId}`], _uq52);
                             await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: brandAddOpts }) }));
                             (e.target as HTMLInputElement).value = '';
-                            qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                           }
                         }}
                       />
@@ -14275,11 +14219,10 @@ export default function DealerDashboardPage() {
                           if (!val || brands.includes(val)) return;
                           const next = [...brands, val];
                           const brandBtnOpts = JSON.stringify({ ...getLatestDispOpts(), representedBrands: next });
-                          try { new BroadcastChannel('dealer-display-options').postMessage({ dealerId, displayOptions: brandBtnOpts }); } catch {}
+                          postDisplayOptions(dealerId, brandBtnOpts);
                           const _uq53 = (old: any) => old ? { ...old, displayOptions: brandBtnOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq53); qc.setQueryData([`/api/dealers/${dealerId}`], _uq53);
                           await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: brandBtnOpts }) }));
                           inp.value = '';
-                          qc.invalidateQueries({ queryKey: ['/api/dealers/my'] });
                         }}
                         className="px-3 h-8 rounded-lg bg-accent text-accent-foreground text-xs font-medium hover:bg-accent/90 transition-colors focus:outline-none">
                         <Plus className="w-3.5 h-3.5" />

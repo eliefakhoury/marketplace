@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { safeHref } from '@/lib/safeUrl';
 import { useParams, useSearch, useLocation } from 'wouter';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useGetDealer, useGetDealerListings, useGetDealerStats, customFetch, useStartConversation, useGetConversations, useGetConversationMessages, useSendMessage } from '@workspace/api-client-react';
@@ -462,7 +463,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                   <div className="flex flex-col justify-center p-6">
                     {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls}`} style={_h3St(card)}>{card.subtitleIcon ? <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span> : null}{card.subtitle}</h3>}
                     {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
-                    {card.cta && card.ctaUrl && <div className={`mt-4 flex ${{ center: 'justify-center', right: 'justify-end' }[(card as any).ctaAlign as string] ?? 'justify-start'}`}><a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors">{card.cta}</a></div>}
+                    {card.cta && card.ctaUrl && <div className={`mt-4 flex ${{ center: 'justify-center', right: 'justify-end' }[(card as any).ctaAlign as string] ?? 'justify-start'}`}><a href={safeHref(card.ctaUrl)} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors">{card.cta}</a></div>}
                   </div>
                 </div>
               </div>
@@ -482,7 +483,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                   <div className={`flex flex-col justify-center p-6 ${card.image ? 'w-3/5' : 'w-full'}`}>
                     {card.subtitle && <h3 className={`text-lg mb-3 tracking-wide ${_h3Cls}`} style={_h3St(card)}>{card.subtitleIcon ? <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span> : null}{card.subtitle}</h3>}
                     {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
-                    {card.cta && card.ctaUrl && <div className={`mt-4 flex ${{ center: 'justify-center', right: 'justify-end' }[(card as any).ctaAlign as string] ?? 'justify-start'}`}><a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors">{card.cta}</a></div>}
+                    {card.cta && card.ctaUrl && <div className={`mt-4 flex ${{ center: 'justify-center', right: 'justify-end' }[(card as any).ctaAlign as string] ?? 'justify-start'}`}><a href={safeHref(card.ctaUrl)} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors">{card.cta}</a></div>}
                   </div>
                 </div>
               </div>
@@ -515,7 +516,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                 {card.title && <h2 className={`text-xl ${card.titleCaps ? 'uppercase tracking-wide' : ''} drop-shadow-sm`} style={{ fontFamily: card.titleFont || undefined, fontStyle: (card as any).titleItalic ? 'italic' : undefined, ...((card as any).titleBold === false ? { fontWeight: 400 } : (card as any).titleBold === true ? { fontWeight: 700 } : {}), ...(card.titleSize ? { fontSize: _sM[card.titleSize] ?? undefined } : {}) }}>{card.title}</h2>}
                 {card.text && <p className="text-white/85 max-w-lg leading-relaxed" style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
                 {card.cta && card.ctaUrl && (
-                  <a href={card.ctaUrl} {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                  <a href={safeHref(card.ctaUrl)} {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                     className="mt-2 inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white text-foreground text-sm font-bold shadow hover:opacity-90 transition-opacity">
                     {card.cta}
                   </a>
@@ -556,7 +557,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
               <div className={`bg-card border border-border rounded-2xl p-5${card.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
                 {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${_h3Cls}`} style={_h3St(card)}>{card.subtitleIcon ? <span className={`mr-1.5 align-middle relative -top-px ${_H3C}`} style={_H3S}>{renderWhyIcon(card.subtitleIcon, _H3I)}</span> : null}{card.subtitle}</h3>}
                 {card.text && <p className={`${card.textSize ? `text-${card.textSize}` : ''} text-muted-foreground leading-relaxed`} style={{ fontFamily: card.textFont || undefined }}>{card.text}</p>}
-                {card.cta && card.ctaUrl && <div className={`mt-4 flex ${{ center: 'justify-center', right: 'justify-end' }[(card as any).ctaAlign as string] ?? 'justify-start'}`}><a href={card.ctaUrl} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors">{card.cta}</a></div>}
+                {card.cta && card.ctaUrl && <div className={`mt-4 flex ${{ center: 'justify-center', right: 'justify-end' }[(card as any).ctaAlign as string] ?? 'justify-start'}`}><a href={safeHref(card.ctaUrl)} data-dealer-cta {...(/^https?:\/\//.test(card.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors">{card.cta}</a></div>}
               </div>
             </div>
           );
@@ -668,7 +669,7 @@ function InfoPageBlocks({ content, icoH2BoxStyle, icoH3BoxStyle, icoH2IcnCls, ic
                 {block.title && <h3 className={`tracking-wide mb-1 text-center ${(block as any).titleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (block as any).titleFont || undefined, ...((block as any).titleSize ? { fontSize: _sM[(block as any).titleSize] ?? undefined } : {}), ...((block as any).titleBold === false ? { fontWeight: 400 } : { fontWeight: 700 }) }}>{block.title}</h3>}
                 {block.text && <p className="text-sm text-muted-foreground leading-relaxed">{block.text}</p>}
                 {(block as any).cta && (block as any).ctaUrl && (
-                  <a href={(block as any).ctaUrl} target="_blank" rel="noopener noreferrer"
+                  <a href={safeHref((block as any).ctaUrl)} target="_blank" rel="noopener noreferrer"
                     className="mt-2 self-start inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-accent text-accent-foreground text-sm font-medium hover:bg-accent/90 transition-colors">
                     {(block as any).cta}
                   </a>
@@ -4384,7 +4385,7 @@ export default function DealerPage() {
                           lineHeight: '1.65',
                         }}>{item.text}</p>}
                         {item.ctaUrl && item.ctaLabel && (
-                          <a href={item.ctaUrl} {...(/^https?:\/\//.test(item.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                          <a href={safeHref(item.ctaUrl)} {...(/^https?:\/\//.test(item.ctaUrl) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                             className="inline-flex items-center gap-1 mt-2 text-xs font-semibold transition-colors"
                             style={{ color: brandPrimary || 'hsl(var(--accent))' }}>
                             {item.ctaLabel} →
