@@ -3779,7 +3779,22 @@ function Parametres() {
       <div className="border-t pt-6 space-y-3">
         <p className="text-sm font-medium text-foreground">Espace professionnel</p>
 
-        {myDealer ? (
+        {myDealer && (myDealer as any).status !== 'approved' ? (
+          /* ── Pending / rejected application ── */
+          <div className="w-full flex items-center gap-3 p-4 bg-muted/40 border border-border rounded-xl">
+            <Building2 className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+            <div className="text-left">
+              <p className="text-sm font-medium text-foreground">
+                {(myDealer as any).status === 'rejected' ? 'Demande refusée' : "Demande en attente d'approbation"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {(myDealer as any).status === 'rejected'
+                  ? "Votre demande d'espace professionnel a été refusée."
+                  : "Votre espace professionnel sera accessible dès validation par notre équipe."}
+              </p>
+            </div>
+          </div>
+        ) : myDealer ? (
           /* ── Dealer shortcuts ── */
           <div className="space-y-2">
             {/* Dashboard link */}

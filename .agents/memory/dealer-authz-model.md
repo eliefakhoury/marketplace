@@ -18,4 +18,6 @@ Helpers live in the dealers route file: `getDealerAccess(userId, dealer)` → `{
 
 **How to apply:** any new dealer-scoped route must call `hasDealerSection` with the matching dashboard section id; never use a bare "is authenticated" or "is dealer owner" check when staff should have scoped access.
 
-Related: admin Pro grant/revoke endpoints (`/admin/users/:id/pro-access`) create/attach dealerships; self-service `POST /dealers` still exists (policy decision deferred to a follow-up task).
+**Approval gate:** `getDealerAccess` returns null unless `dealers.status === 'approved'` (fetches status if the caller's select omitted it). Self-service `POST /dealers` creates a *pending* dealer; pending/rejected dealers get no pro APIs, no dashboard (frontend shows an "en attente d'approbation" screen), and no "Espace pro" nav entry. Admin approval panel (`PATCH /admin/dealers/:id/status`) or admin pro-access grant (creates approved) unlocks it.
+
+Related: admin Pro grant/revoke endpoints (`/admin/users/:id/pro-access`) create/attach dealerships. Verified 2026-08 with a 24-check curl matrix (owner/manager/restricted-seller/outsider personas; dev OTP bypass `000000`).

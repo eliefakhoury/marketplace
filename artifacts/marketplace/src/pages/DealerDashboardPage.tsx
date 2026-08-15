@@ -12576,6 +12576,24 @@ export default function DealerDashboardPage() {
     );
   }
 
+  if (hasDealer && (dealer as any)?.status !== 'approved' && !isAdmin) {
+    const rejected = (dealer as any)?.status === 'rejected';
+    return (
+      <div className="container mx-auto px-4 py-16 text-center">
+        <Building2 className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+        <h2 className="text-xl font-semibold mb-2">
+          {rejected ? 'Demande refusée' : "Demande en attente d'approbation"}
+        </h2>
+        <p className="text-muted-foreground mb-6 max-w-md mx-auto">
+          {rejected
+            ? "Votre demande d'espace professionnel a été refusée. Contactez notre équipe pour plus d'informations."
+            : "Votre demande d'espace professionnel est en cours d'examen par notre équipe. Vous y aurez accès dès qu'elle sera approuvée."}
+        </p>
+        <Button variant="outline" onClick={() => setLocation('/account')}>Retour à mon compte</Button>
+      </div>
+    );
+  }
+
   if (!hasDealer && !isAdmin) {
     return (
       <div className="container mx-auto px-4 py-16 text-center">

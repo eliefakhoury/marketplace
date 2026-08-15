@@ -77,7 +77,14 @@ function slugify(str: string): string {
  * 'manager', 'seller', or null when the user has no link to this dealer.
  * Admins are handled by callers separately (user.role === 'admin').
  */
-async function getDealerAccess(userId: number, dealer: { id: number; userId: number }): Promise<{ role: 'owner' | 'manager' | 'seller'; permissions: string[] | null } | null> {
+async function getDealerAccess(userId: number, dealer: { id: number; userId: number; status?: string | null }): Promise<{ role: 'owner' | 'manager' | 'seller'; permissions: string[] | null } | null> {
+  // Pro access requires an approved dealership — pending/rejected dealers have no pro space yet.
+  let status = dealer.status;
+  if (status === undefined) {
+    const [row] = await db.select({ status: dealersTable.status }).from(dealersTable).where(eq(dealersTable.id, dealer.id)).limit(1);
+    status = row?.status ?? null;
+  }
+  if (status !== "approved") return null;
   if (dealer.userId === userId) return { role: 'owner', permissions: null };
   const [row] = await db.select({ role: dealerStaffTable.role, permissions: dealerStaffTable.permissions })
     .from(dealerStaffTable)
@@ -89,7 +96,7 @@ async function getDealerAccess(userId: number, dealer: { id: number; userId: num
   return { role: row.role as 'owner' | 'manager' | 'seller', permissions };
 }
 
-async function getDealerRole(userId: number, dealer: { id: number; userId: number }): Promise<'owner' | 'manager' | 'seller' | null> {
+async function getDealerRole(userId: number, dealer: { id: number; userId: number; status?: string | null }): Promise<'owner' | 'manager' | 'seller' | null> {
   return (await getDealerAccess(userId, dealer))?.role ?? null;
 }
 
@@ -98,7 +105,7 @@ async function getDealerRole(userId: number, dealer: { id: number; userId: numbe
  * Owners and managers have full access; sellers are limited to their stored
  * permissions list (null = all sections, mirroring the dashboard nav gating).
  */
-async function hasDealerSection(userId: number, dealer: { id: number; userId: number }, sections: string[]): Promise<boolean> {
+async function hasDealerSection(userId: number, dealer: { id: number; userId: number; status?: string | null }, sections: string[]): Promise<boolean> {
   const access = await getDealerAccess(userId, dealer);
   if (!access) return false;
   if (access.role === 'owner' || access.role === 'manager') return true;
@@ -644,7 +651,7 @@ router.post("/dealers/:dealerId/reviews", requireAuth, reviewRateLimit, async (r
   }
 
   const user = (req as AuthenticatedRequest).user;
-  const [dealer] = await db.select({ id: dealersTable.id, userId: dealersTable.userId }).from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  const [dealer] = await db.select({ id: dealersTable.id, userId: dealersTable.userId, status: dealersTable.status }).from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
   if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
   if (dealer.userId === user.id) { res.status(403).json({ error: "Dealers cannot review themselves" }); return; }
 
@@ -678,7 +685,7 @@ router.post("/dealers/:dealerId/reviews/:reviewId/reply", requireAuth, async (re
   if (isNaN(dealerId) || isNaN(reviewId)) { res.status(400).json({ error: "Invalid id" }); return; }
 
   const user = (req as AuthenticatedRequest).user;
-  const [dealer] = await db.select({ id: dealersTable.id, userId: dealersTable.userId }).from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  const [dealer] = await db.select({ id: dealersTable.id, userId: dealersTable.userId, status: dealersTable.status }).from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
   if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
   const _role = user.role === "admin" ? "owner" : await getDealerRole(user.id, dealer);
   if (_role !== "owner" && _role !== "manager") { res.status(403).json({ error: "Forbidden" }); return; }
@@ -783,7 +790,7 @@ router.get("/dealers/:dealerId/listings", async (req, res): Promise<void> => {
     if (u) {
       if (u.role === 'admin') isOwner = true;
       else {
-        const [dRow] = await db.select({ id: dealersTable.id, userId: dealersTable.userId }).from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+        const [dRow] = await db.select({ id: dealersTable.id, userId: dealersTable.userId, status: dealersTable.status }).from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
         if (dRow) isOwner = await hasDealerSection(u.id, dRow, ["annonces", "stats"]);
       }
     }
@@ -923,8 +930,9 @@ router.post("/dealers/:dealerId/staff", requireAuth, async (req, res): Promise<v
   const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
   if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
 
-  const isOwnerUser = dealer.userId === user.id;
   const isAdminUser = user.role === "admin";
+  if (!isAdminUser && dealer.status !== "approved") { res.status(403).json({ error: "Concession en attente d'approbation" }); return; }
+  const isOwnerUser = dealer.userId === user.id;
 
   // Managers may also invite sellers (but not other managers or owners)
   let isManagerUser = false;

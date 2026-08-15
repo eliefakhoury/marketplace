@@ -91,7 +91,7 @@ export default function Navbar() {
   });
   const { mutate: markAllRead } = useMarkAllNotificationsRead();
   const { data: myDealer } = useGetMyDealer({ query: { enabled: isAuthenticated } as any });
-  const isDealer = !!(myDealer as any)?.id;
+  const isDealer = !!(myDealer as any)?.id && (myDealer as any)?.status === 'approved';
   const { data: adminStats } = useAdminGetStats({ query: { enabled: user?.role === 'admin', refetchInterval: 60000 } as any });
   const adminPendingCount: number = (adminStats as any)?.pendingListings ?? 0;
   const unreadCount = (conversations as any[]).reduce((sum: number, c: any) => sum + (c.unreadCount ?? 0), 0);
