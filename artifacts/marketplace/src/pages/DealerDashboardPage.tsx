@@ -13977,9 +13977,10 @@ export default function DealerDashboardPage() {
                 <EditableField label="Site web" value={(d as any)?.websiteUrl ?? ''} placeholder="Ex : https://maconcession.ci" icon={ExternalLink} onSave={v => (save as any)('websiteUrl', v || null)} />
                 {/* Langues parlées */}
                 <div className="sm:col-span-2">
-                  <p className="text-xs text-muted-foreground font-medium mb-2 flex items-center gap-1.5"><Globe className="w-3.5 h-3.5" />Langues parlées</p>
+                  <p className="text-xs text-muted-foreground font-medium mb-2 flex items-center gap-1.5"><Globe className="w-3.5 h-3.5" />Langues de la vitrine (menu de traduction)</p>
+                  <p className="text-[11px] text-muted-foreground mb-2">Les langues sélectionnées apparaissent dans le sélecteur de langue en haut de votre vitrine. Le français est toujours inclus.</p>
                   <div className="flex flex-wrap gap-2">
-                    {(['Français', 'Anglais', 'Arabe', 'Dioula', 'Baoulé', 'Éwé', 'Haoussa', 'Wolof', 'Portugais', 'Espagnol', 'Allemand', 'Chinois'] as const).map(lang => {
+                    {(['Anglais', 'Espagnol', 'Portugais', 'Allemand', 'Chinois'] as const).map(lang => {
                       const langs: string[] = JSON.parse((getLatestDispOpts() as any).languesParlees || '[]');
                       const active = langs.includes(lang);
                       return (
