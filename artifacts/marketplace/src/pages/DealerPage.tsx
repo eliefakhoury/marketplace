@@ -3755,7 +3755,9 @@ export default function DealerPage() {
         // End-anchored colouring, same convention as other banded pages:
         // last band is muted/gray (when ≥2 bands), alternating upwards.
         const _ctBand = (i: number): { cls: string; style?: React.CSSProperties } => {
-          const base = 'w-full border-t border-border/40 py-12';
+          // First band matches the standard tab top padding (pt-8) so the gap
+          // under the hero is identical to the other tabs.
+          const base = `w-full border-t border-border/40 ${i === 0 ? 'pt-8' : 'pt-12'} pb-12`;
           const isWhite = _ctN === 1 ? true : ((_ctN - 1 - i) % 2 === 1);
           if (isWhite) return { cls: `${base} bg-white` };
           if (_pageBackground) return { cls: base, style: { backgroundColor: _pageBackground } };
