@@ -9,6 +9,9 @@ export const notificationTypeEnum = pgEnum("notification_type", [
   "boost_activated",
   "search_alert",
   "price_drop",
+  "listing_published",
+  "system",
+  "booking_request",
 ]);
 
 export const notificationsTable = pgTable("notifications", {

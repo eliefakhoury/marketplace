@@ -52,7 +52,7 @@ router.post("/search-alerts", requireAuth, async (req, res): Promise<void> => {
 // PATCH /search-alerts/:id — update an existing saved search alert
 router.patch("/search-alerts/:id", requireAuth, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
-  const alertId = parseInt(req.params.id, 10);
+  const alertId = parseInt(String(req.params.id), 10);
   if (isNaN(alertId)) { res.status(400).json({ error: "Invalid alert id" }); return; }
 
   const {
@@ -89,7 +89,7 @@ router.patch("/search-alerts/:id", requireAuth, async (req, res): Promise<void> 
 // DELETE /search-alerts/:id — delete a saved search alert
 router.delete("/search-alerts/:id", requireAuth, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
-  const alertId = parseInt(req.params.id, 10);
+  const alertId = parseInt(String(req.params.id), 10);
   if (isNaN(alertId)) { res.status(400).json({ error: "Invalid alert id" }); return; }
 
   const [deleted] = await db

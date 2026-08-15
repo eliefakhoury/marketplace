@@ -371,7 +371,7 @@ router.post("/payments/renewal/initiate", requireAuth, async (req, res): Promise
 
   if (originalPrice === 0) {
     // Free renewal — execute immediately without a payment record
-    const updated = await renewListingService(listing.id, user.id, false, dur, null);
+    const updated = await renewListingService(listing.id, user.id, false, dur, undefined);
     res.json({ free: true, listing: updated, discountApplied: false, discountPct: 0, originalPrice: 0, finalPrice: 0 });
     return;
   }
@@ -621,7 +621,7 @@ router.post("/payments/mobile-money/webhook", webhookRateLimiter, async (req, re
         const renewDays = parseInt((payment.reference ?? "").replace("renewal:", ""), 10);
         if (payment.listingId && !isNaN(renewDays)) {
           try {
-            await renewListingService(payment.listingId, payment.userId, true, renewDays, null);
+            await renewListingService(payment.listingId, payment.userId, true, renewDays, undefined);
             createNotification({
               userId: payment.userId,
               type: "listing_published",

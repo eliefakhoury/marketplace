@@ -459,7 +459,7 @@ router.post("/dealers", requireAuth, async (req, res): Promise<void> => {
   // Onboarding notification — fire-and-forget
   try {
     const { createNotification } = await import("../lib/notifications.js");
-    await createNotification(user.id, "Bienvenue sur AutoMoto Pro !", `Votre espace concessionnaire "${dealer.name}" a bien été créé. Commencez par ajouter vos annonces.`);
+    await createNotification({ userId: user.id, type: "system", title: "Bienvenue sur AutoMoto Pro !", body: `Votre espace concessionnaire "${dealer.name}" a bien été créé. Commencez par ajouter vos annonces.` });
   } catch { /* non-critical */ }
   res.status(201).json(formatDealer(dealer, 0));
 });
@@ -742,7 +742,7 @@ router.get("/dealers/:dealerId/listings", async (req, res): Promise<void> => {
   const effectiveStatus = isOwner ? statusFilter : "live";
   const statusCond = effectiveStatus === "all"
     ? eq(listingsTable.dealerId, dealerId)
-    : and(eq(listingsTable.dealerId, dealerId), eq(listingsTable.status, effectiveStatus));
+    : and(eq(listingsTable.dealerId, dealerId), eq(listingsTable.status, effectiveStatus as any));
 
   const VALID_VEHICLE_TYPES = ["car", "van", "motorbike", "ev"] as const;
   const rawVehicleType = String(req.query.vehicleType ?? "");
@@ -1031,7 +1031,7 @@ router.get("/dealers/:dealerId/pages", async (req, res): Promise<void> => {
 
 // GET /dealers/:dealerId/follow — check if following
 router.get('/dealers/:dealerId/follow', requireAuth, async (req, res): Promise<void> => {
-  const dealerId = parseInt(req.params.dealerId);
+  const dealerId = parseInt(String(req.params.dealerId), 10);
   const user = (req as AuthenticatedRequest).user;
   const row = await db.query.dealerFollowersTable.findFirst({
     where: and(eq(dealerFollowersTable.userId, user.id), eq(dealerFollowersTable.dealerId, dealerId)),
@@ -1043,7 +1043,7 @@ router.get('/dealers/:dealerId/follow', requireAuth, async (req, res): Promise<v
 
 // POST /dealers/:dealerId/follow
 router.post('/dealers/:dealerId/follow', requireAuth, async (req, res): Promise<void> => {
-  const dealerId = parseInt(req.params.dealerId);
+  const dealerId = parseInt(String(req.params.dealerId), 10);
   const user = (req as AuthenticatedRequest).user;
   await db.insert(dealerFollowersTable).values({ userId: user.id, dealerId }).onConflictDoNothing();
   res.json({ ok: true });
@@ -1051,7 +1051,7 @@ router.post('/dealers/:dealerId/follow', requireAuth, async (req, res): Promise<
 
 // DELETE /dealers/:dealerId/follow
 router.delete('/dealers/:dealerId/follow', requireAuth, async (req, res): Promise<void> => {
-  const dealerId = parseInt(req.params.dealerId);
+  const dealerId = parseInt(String(req.params.dealerId), 10);
   const user = (req as AuthenticatedRequest).user;
   await db.delete(dealerFollowersTable)
     .where(and(eq(dealerFollowersTable.userId, user.id), eq(dealerFollowersTable.dealerId, dealerId)));

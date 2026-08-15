@@ -787,8 +787,8 @@ router.get('/listings/:listingId/contact-phone', requireAuth, async (req, res): 
 });
 
 // POST /listings/:listingId/report
-router.post('/listings/:listingId/report', requireAuth, async (req, res) => {
-  const listingId = parseInt(req.params.listingId);
+router.post('/listings/:listingId/report', requireAuth, async (req, res): Promise<any> => {
+  const listingId = parseInt(String(req.params.listingId), 10);
   if (isNaN(listingId)) return res.status(400).json({ error: 'Invalid listing ID' });
   const { reason, details } = req.body as { reason: string; details?: string };
   if (!reason) return res.status(400).json({ error: 'reason required' });

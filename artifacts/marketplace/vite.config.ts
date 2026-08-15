@@ -8,7 +8,9 @@ import topLevelAwait from 'vite-plugin-top-level-await';
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
 import seoBotPlugin from './seo-bot-plugin';
 
-const rawPort = process.env.PORT;
+// `vite build` never binds a port; only dev/preview servers need PORT.
+const isBuild = process.argv.includes('build');
+const rawPort = process.env.PORT ?? (isBuild ? '5000' : undefined);
 
 if (!rawPort) {
   throw new Error(
@@ -22,7 +24,7 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-const basePath = process.env.BASE_PATH;
+const basePath = process.env.BASE_PATH ?? (isBuild ? '/' : undefined);
 
 if (!basePath) {
   throw new Error(

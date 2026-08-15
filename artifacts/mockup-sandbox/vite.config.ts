@@ -5,7 +5,10 @@ import path from "path";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 import { mockupPreviewPlugin } from "./mockupPreviewPlugin";
 
-const rawPort = process.env.PORT;
+// PORT is required by the dev server (Replit assigns it per-artifact); `vite build`
+// never binds a port, so fall back to a placeholder there instead of failing the build.
+const isBuild = process.argv.includes("build");
+const rawPort = process.env.PORT ?? (isBuild ? "5000" : undefined);
 
 if (!rawPort) {
   throw new Error(
@@ -19,7 +22,7 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-const basePath = process.env.BASE_PATH;
+const basePath = process.env.BASE_PATH ?? (isBuild ? "/mockup-sandbox/" : undefined);
 
 if (!basePath) {
   throw new Error(

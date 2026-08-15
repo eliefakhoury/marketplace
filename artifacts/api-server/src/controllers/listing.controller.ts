@@ -302,7 +302,9 @@ export async function handleDuplicateListing(req: Request, res: Response): Promi
 
   const originalListing = await findListingById(id);
   if (!originalListing) { res.status(404).json({ error: "Listing not found" }); return; }
-  if (originalListing.userId !== user.id && user.role !== "admin") {
+  // findListingById returns a wrapper { listing, seller, dealer, ... } — the row itself is .listing
+  const originalRow = originalListing.listing;
+  if (originalRow.userId !== user.id && user.role !== "admin") {
     res.status(403).json({ error: "Forbidden" }); return;
   }
 
@@ -313,7 +315,7 @@ export async function handleDuplicateListing(req: Request, res: Response): Promi
     rejectionReason: _rr, originalPrice: _op, priceReductionUsed: _pru,
     expiryWarningSent: _ew, availabilityCheckSentAt: _ac, managedByAdminId: _ma,
     ...copyFields
-  } = originalListing as any;
+  } = originalRow as any;
 
   const duplicate = await createNewListing(
     { ...copyFields, userId: user.id },
@@ -437,7 +439,7 @@ export async function handleUpdateListing(req: Request, res: Response): Promise<
   const { user } = req as AuthenticatedRequest;
 
   try {
-    const updated = await editListing(id, user.id, user.role === "admin", parsed.data, req.log);
+    const updated = await editListing(id, user.id, user.role === "admin", parsed.data as any, req.log);
     if (!updated) { res.status(404).json({ error: "Listing not found" }); return; }
     res.json(formatListing(updated));
   } catch (err: unknown) {

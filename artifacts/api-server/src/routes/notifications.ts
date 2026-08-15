@@ -1,10 +1,11 @@
 import { Router, type IRouter } from "express";
-import { eq, desc } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 import { db, notificationsTable, usersTable } from "@workspace/db";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 
 // ── Notification preference types ────────────────────────────────────────────
 // Re-exported from lib so background jobs can import without circular deps.
+import { parseNotifPrefs, type NotificationPrefs } from "../lib/notificationPrefs";
 export type { NotificationPrefs } from "../lib/notificationPrefs";
 export { parseNotifPrefs } from "../lib/notificationPrefs";
 
@@ -70,13 +71,13 @@ router.patch("/notifications/prefs", requireAuth, async (req, res): Promise<void
 // DELETE /notifications/:id — delete a single notification (own only)
 router.delete("/notifications/:id", requireAuth, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const [deleted] = await db
     .delete(notificationsTable)
-    .where(eq(notificationsTable.id, id))
+    .where(and(eq(notificationsTable.id, id), eq(notificationsTable.userId, user.id)))
     .returning();
-  if (!deleted || deleted.userId !== user.id) { res.status(404).json({ error: "Not found" }); return; }
+  if (!deleted) { res.status(404).json({ error: "Not found" }); return; }
   res.json({ success: true });
 });
 

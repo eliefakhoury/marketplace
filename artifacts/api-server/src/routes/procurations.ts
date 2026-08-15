@@ -107,7 +107,7 @@ router.post("/procurations/:id/send", requireAuth, async (req, res): Promise<voi
     return;
   }
 
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
   // Single join query — no N+1
@@ -159,7 +159,7 @@ router.post("/procurations/:id/send", requireAuth, async (req, res): Promise<voi
 // ── POST /procurations/:id/sign  — seller signs the procuration ───────────────
 router.post("/procurations/:id/sign", requireAuth, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
   const signedName = String(req.body?.signedName ?? "").trim();

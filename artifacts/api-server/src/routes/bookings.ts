@@ -151,12 +151,12 @@ router.patch("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
   try {
     const { createNotification } = await import("../lib/notifications.js");
     if (status === "confirmed" && booking.buyerId !== user.id) {
-      await createNotification(booking.buyerId, "Rendez-vous confirmé", "Votre rendez-vous a été confirmé par le vendeur.");
+      await createNotification({ userId: booking.buyerId, type: "booking_request", title: "Rendez-vous confirmé", body: "Votre rendez-vous a été confirmé par le vendeur." });
     } else if (status === "cancelled" && booking.sellerId !== user.id) {
-      await createNotification(booking.sellerId, "Rendez-vous annulé", "Un rendez-vous a été annulé par l'acheteur.");
+      await createNotification({ userId: booking.sellerId, type: "booking_request", title: "Rendez-vous annulé", body: "Un rendez-vous a été annulé par l'acheteur." });
     } else if (status === "cancelled" && booking.sellerId === user.id) {
       // Seller cancels — notify the buyer
-      await createNotification(booking.buyerId, "Rendez-vous annulé", "Le vendeur a annulé votre rendez-vous. Vous pouvez en planifier un nouveau.");
+      await createNotification({ userId: booking.buyerId, type: "booking_request", title: "Rendez-vous annulé", body: "Le vendeur a annulé votre rendez-vous. Vous pouvez en planifier un nouveau." });
     }
   } catch { /* non-critical — log silently */ }
 

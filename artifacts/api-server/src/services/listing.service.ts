@@ -456,7 +456,7 @@ async function purgeListingStorageImages(
         try {
           await objectStorage.deleteObjectEntity(url.replace("/api/storage", ""));
         } catch (err) {
-          log.warn({ err, url, listingId }, "Failed to delete listing image from storage on removal");
+          logger.warn({ err, url, listingId }, "Failed to delete listing image from storage on removal");
         }
       }),
   );
@@ -552,7 +552,7 @@ async function notifyDealerPriceDrop(
     ]);
 
     log.info(
-      { listingId: listing.id, sms: phones.length, push: userIds.length },
+      { listingId: listing.id, sms: phones.length, push: allUserIds.length },
       "Dealer price-drop notifications sent",
     );
   } catch (err) {

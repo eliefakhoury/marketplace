@@ -151,7 +151,7 @@ router.get("/users/blocked", requireAuth, handleGetBlockedUsers);
 
 /** GET /users/:userId — public user profile (name, member-since, listing count, trust score) */
 router.get("/users/:userId", async (req, res): Promise<void> => {
-  const userId = parseInt(req.params.userId, 10);
+  const userId = parseInt(String(req.params.userId), 10);
   if (isNaN(userId)) { res.status(400).json({ error: "Invalid userId" }); return; }
 
   const [user] = await db.select({
@@ -261,7 +261,7 @@ router.post("/users/:userId/report", requireAuth, handleReportUser);
 
 /** GET /users/:userId/response-time — compute average seller response time */
 router.get("/users/:userId/response-time", async (req, res): Promise<void> => {
-  const userId = parseInt(req.params.userId, 10);
+  const userId = parseInt(String(req.params.userId), 10);
   if (isNaN(userId)) { res.status(400).json({ error: "Invalid userId" }); return; }
 
   try {

@@ -33,7 +33,12 @@ const esc = (s: string) =>
 // safety). In production the site lives at the canonical domain; in dev the
 // local platform proxy fronts both the SPA and the API.
 const IS_PROD = process.env.NODE_ENV === 'production';
-const CANONICAL_ORIGIN = IS_PROD ? 'https://automoto.ci' : 'http://127.0.0.1:80';
+// In a Replit deployment, REPLIT_DOMAINS holds the production domain(s).
+// Resolved once at startup from the environment — never from request headers.
+const PROD_DOMAIN = (process.env.REPLIT_DOMAINS ?? '').split(',')[0]?.trim();
+const CANONICAL_ORIGIN = IS_PROD
+  ? (PROD_DOMAIN ? `https://${PROD_DOMAIN}` : 'https://automoto.ci')
+  : 'http://127.0.0.1:80';
 const API_ORIGIN = CANONICAL_ORIGIN;
 
 function absolutize(url: string | null | undefined, origin: string): string | undefined {

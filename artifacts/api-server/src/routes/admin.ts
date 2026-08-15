@@ -315,10 +315,10 @@ router.get("/admin/users", requireAdmin, async (req, res): Promise<void> => {
   const [users, [{ cnt }], listingCounts] = await Promise.all([
     db.select().from(usersTable).where(where).orderBy(desc(usersTable.createdAt)).limit(limit).offset(offset),
     db.select({ cnt: count() }).from(usersTable).where(where),
-    db.select({ userId: listingsTable.sellerId, cnt: count() })
+    db.select({ userId: listingsTable.userId, cnt: count() })
       .from(listingsTable)
       .where(eq(listingsTable.status, "live"))
-      .groupBy(listingsTable.sellerId),
+      .groupBy(listingsTable.userId),
   ]);
 
   const countByUser: Record<number, number> = {};
@@ -367,7 +367,7 @@ router.patch("/admin/users/:userId", requireAdmin, async (req, res): Promise<voi
   if (parsed.data.isBanned !== undefined) updates.isBanned = parsed.data.isBanned;
   if (parsed.data.name !== undefined) updates.name = parsed.data.name;
   if ((parsed.data as any).forceVerify === true) updates.identityVerifiedAt = new Date();
-  if (parsed.data.sellerTier !== undefined) updates.sellerTier = parsed.data.sellerTier;
+  if ((parsed.data as any).sellerTier !== undefined) updates.sellerTier = (parsed.data as any).sellerTier;
 
   const [updated] = await db.update(usersTable).set(updates).where(eq(usersTable.id, userId)).returning();
   if (!updated) { res.status(404).json({ error: "User not found" }); return; }
@@ -375,7 +375,7 @@ router.patch("/admin/users/:userId", requireAdmin, async (req, res): Promise<voi
   // When banning a user, deactivate all their live listings
   if (parsed.data.isBanned === true) {
     await db.update(listingsTable)
-      .set({ status: "rejected", updatedAt: new Date() })
+      .set({ status: "rejected" })
       .where(and(eq(listingsTable.userId, userId), eq(listingsTable.status, "live")));
   }
 
@@ -402,12 +402,12 @@ router.post("/admin/users/:userId/request-resubmit", requireAdmin, async (req, r
   const userId = parseInt(raw, 10);
   if (isNaN(userId)) { res.status(400).json({ error: "Invalid userId" }); return; }
 
-  await createNotification(
+  await createNotification({
     userId,
-    "system",
-    "Action requise — Vérification",
-    "Votre photo de carte grise n'a pas pu être lue automatiquement. Veuillez soumettre une photo plus nette depuis vos paramètres.",
-  );
+    type: "system",
+    title: "Action requise — Vérification",
+    body: "Votre photo de carte grise n'a pas pu être lue automatiquement. Veuillez soumettre une photo plus nette depuis vos paramètres.",
+  });
   await sendPushToUser(userId, {
     title: "Action requise — Vérification",
     body: "Votre photo de carte grise est illisible. Veuillez en soumettre une plus nette depuis Paramètres.",
@@ -488,7 +488,7 @@ router.patch("/admin/dealers/:dealerId/plan", requireAdmin, async (req, res): Pr
   if (!['basic', 'premium', 'enterprise'].includes(plan)) {
     res.status(400).json({ error: "plan must be basic, premium, or enterprise" }); return;
   }
-  const [updated] = await db.update(dealersTable).set({ plan, updatedAt: new Date() }).where(eq(dealersTable.id, dealerId)).returning();
+  const [updated] = await db.update(dealersTable).set({ plan }).where(eq(dealersTable.id, dealerId)).returning();
   if (!updated) { res.status(404).json({ error: "Dealer not found" }); return; }
   res.json({ id: updated.id, plan: updated.plan });
 });
@@ -723,7 +723,7 @@ router.get("/admin/reports", requireAdmin, async (req, res): Promise<void> => {
   const reporter = alias(usersTable, "reporter");
   const reported = alias(usersTable, "reported");
 
-  const where = status !== "all" ? eq(reportsTable.status, status) : undefined;
+  const where = status !== "all" ? eq(reportsTable.status, status as any) : undefined;
 
   const [rows, [{ cnt }]] = await Promise.all([
     db.select({
@@ -760,7 +760,7 @@ router.patch("/admin/reports/:id/status", requireAdmin, async (req, res): Promis
   if (!["pending", "reviewed", "dismissed"].includes(status)) {
     res.status(400).json({ error: "status must be pending | reviewed | dismissed" }); return;
   }
-  const [updated] = await db.update(reportsTable).set({ status }).where(eq(reportsTable.id, id)).returning();
+  const [updated] = await db.update(reportsTable).set({ status: status as any }).where(eq(reportsTable.id, id)).returning();
   if (!updated) { res.status(404).json({ error: "Report not found" }); return; }
 
   // Notify the reporter when the report is resolved or dismissed
@@ -1136,7 +1136,7 @@ router.get("/admin/dealer-reviews", requireAdmin, async (req, res): Promise<void
   const whereClause = search
     ? or(
         ilike(reviewerAlias.name, `%${search}%`),
-        ilike(dealerAlias.businessName, `%${search}%`),
+        ilike(dealerAlias.name, `%${search}%`),
       )
     : undefined;
 
@@ -1145,7 +1145,7 @@ router.get("/admin/dealer-reviews", requireAdmin, async (req, res): Promise<void
       .select({
         id: dealerReviewsTable.id,
         dealerId: dealerReviewsTable.dealerId,
-        dealerName: dealerAlias.businessName,
+        dealerName: dealerAlias.name,
         userId: dealerReviewsTable.userId,
         userName: reviewerAlias.name,
         rating: dealerReviewsTable.rating,
@@ -1225,7 +1225,7 @@ router.get("/admin/listing-reports", requireAdmin, async (req, res): Promise<voi
 
 // DELETE /admin/listing-reports/:id — dismiss/delete a specific report
 router.delete("/admin/listing-reports/:id", requireAdmin, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   await db.delete(listingReportsTable).where(eq(listingReportsTable.id, id));
   res.json({ ok: true });
@@ -1312,7 +1312,7 @@ router.get("/admin/disputes", requireAdmin, async (req, res): Promise<void> => {
 
 // PATCH /admin/disputes/:id — resolve or dismiss a dispute
 router.patch("/admin/disputes/:id", requireAdmin, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const { status, adminNote } = req.body ?? {};
   const validStatuses = ["open", "resolved", "dismissed"];
@@ -1343,7 +1343,7 @@ router.patch("/admin/disputes/:id", requireAdmin, async (req, res): Promise<void
 
 // DELETE /admin/announcement/:id — deactivate an announcement (admin only)
 router.delete("/admin/announcement/:id", requireAdmin, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
   const [updated] = await db.update(siteAnnouncementsTable)
@@ -1381,7 +1381,7 @@ router.get("/admin/inspection-requests", requireAdmin, async (req, res): Promise
 // PATCH /admin/inspection-requests/:id/accept — accept an inspection request
 // Body (optional): { date: "YYYY-MM-DD", timeSlot: "HH:MM" }
 router.patch("/admin/inspection-requests/:id/accept", requireAdmin, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
   const { date, timeSlot } = req.body ?? {};
@@ -1487,7 +1487,7 @@ router.post("/admin/makes", requireAdmin, async (req, res): Promise<void> => {
 
 // DELETE /admin/makes/:id (soft delete)
 router.delete("/admin/makes/:id", requireAdmin, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "invalid id" }); return; }
   await db.update(vehicleMakesTable).set({ isActive: false }).where(eq(vehicleMakesTable.id, id));
   res.json({ ok: true });
@@ -1495,7 +1495,7 @@ router.delete("/admin/makes/:id", requireAdmin, async (req, res): Promise<void> 
 
 // GET /admin/makes/:makeId/models
 router.get("/admin/makes/:makeId/models", requireAdmin, async (req, res): Promise<void> => {
-  const makeId = parseInt(req.params.makeId, 10);
+  const makeId = parseInt(String(req.params.makeId), 10);
   if (isNaN(makeId)) { res.status(400).json({ error: "invalid makeId" }); return; }
   const models = await db
     .select()
@@ -1507,7 +1507,7 @@ router.get("/admin/makes/:makeId/models", requireAdmin, async (req, res): Promis
 
 // POST /admin/makes/:makeId/models
 router.post("/admin/makes/:makeId/models", requireAdmin, async (req, res): Promise<void> => {
-  const makeId = parseInt(req.params.makeId, 10);
+  const makeId = parseInt(String(req.params.makeId), 10);
   if (isNaN(makeId)) { res.status(400).json({ error: "invalid makeId" }); return; }
   const { name } = req.body as { name?: string };
   if (!name?.trim()) { res.status(400).json({ error: "name is required" }); return; }
@@ -1520,7 +1520,7 @@ router.post("/admin/makes/:makeId/models", requireAdmin, async (req, res): Promi
 
 // DELETE /admin/models/:id (soft delete)
 router.delete("/admin/models/:id", requireAdmin, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "invalid id" }); return; }
   await db.update(vehicleModelsTable).set({ isActive: false }).where(eq(vehicleModelsTable.id, id));
   res.json({ ok: true });
@@ -1583,7 +1583,7 @@ router.post("/admin/campaigns", requireAdmin, async (req, res): Promise<void> =>
 
 // PATCH /admin/campaigns/:id — update isActive or endsAt
 router.patch("/admin/campaigns/:id", requireAdmin, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "id invalide" }); return; }
 
   const updates: Record<string, unknown> = {};
@@ -1616,7 +1616,7 @@ router.patch("/admin/campaigns/:id", requireAdmin, async (req, res): Promise<voi
 
 // DELETE /admin/campaigns/:id — delete
 router.delete("/admin/campaigns/:id", requireAdmin, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "id invalide" }); return; }
 
   await db.delete(discountCampaignsTable).where(eq(discountCampaignsTable.id, id));

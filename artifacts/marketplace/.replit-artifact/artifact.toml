@@ -16,12 +16,11 @@ run = "pnpm --filter @workspace/marketplace run dev"
 
 [services.production]
 build = [ "pnpm", "--filter", "@workspace/marketplace", "run", "build" ]
-serve = "static"
-publicDir = "artifacts/marketplace/dist/public"
+[services.production.run]
+args = [ "pnpm", "--filter", "@workspace/marketplace", "run", "serve" ]
 
-[[services.production.rewrites]]
-from = "/*"
-to = "/index.html"
+[services.production.run.env]
+NODE_ENV = "production"
 
 [services.env]
 PORT = "20787"
