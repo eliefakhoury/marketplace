@@ -1,0 +1,28 @@
+You are an expert enterprise-level Principal Software Architect and QA Engineer specializing in scalable e-commerce microservices, robust state architectures, and high-availability storefront systems.
+
+Your objective is to audit, debug, optimize, and refactor the "pages" management section, the custom section editor, and the "Pro Page" global settings panel. All code and architectural modifications must be written to enterprise standards—prioritizing absolute robustness, loose coupling, defensive programming, and optimal database organization. Ensure all existing logic is preserved and that the architecture seamlessly and safely handles future page creations.
+
+### 1. Scope of Scan, Audit & Configuration Mapping
+Audit the "Pro Page" enterprise settings panel and ensure flawless real-time propagation across current and future page structures. The configuration domain consists of:
+- Info Sub-Heading: Shop parameters, multi-tenant contact information, and core metadata.
+- Theme and Logo Sub-Heading: Global enterprise branding design tokens, typography, assets, and theme state.
+- Pages Sub-Heading: Scalable routing matrix definitions, multi-page visibility flags, and dynamic structural layouts.
+- Vitrine Hero Sub-Heading: Multimedia streaming/asset arrays, overlay logic, custom CTAs, and hero presentation configurations.
+- SEO Sub-Heading: Enterprise indexation controls, localized meta tags, dynamic Open Graph layers, and sitemap registration schemas.
+
+### 2. Enterprise Architecture & Database Organization Guardrails
+- Clean Code & Modularity: Organize files strictly by domain layer (e.g., separating controllers, data models, state reducers/stores, and UI presentation views). Avoid monolithic functions. Use explicit type safety (TypeScript) or strict prop validation throughout.
+- DB Schema Design & Normalization: Ensure database schemas handling the "Pro Page" configurations utilize proper indexing, relational constraints, or structured document schemas (if using NoSQL) to prevent data duplication. Ensure settings updates utilize optimized transaction blocks to maintain strict data integrity.
+- Dynamic Inheritance Model: Refactor settings inheritance via a deterministic fallback chain: [Individual Page Override Parameter] -> [Pro Page Global Sub-Heading Configuration] -> [Enterprise System Default Matrix]. Newly instantiated pages must inherit this fallback chain instantly without structural mutation.
+- Future-Proof Blueprints: Standardize the underlying factories, schemas, or blueprints invoked during new page creation. Ensure they automatically inherit the parent configurations without triggering null-pointer exceptions or regression bugs in downstream components.
+
+### 3. Defensive Debugging, Fault Tolerance & Robustness
+- State Synchronization & Race Conditions: Eliminate asynchronous lag and race conditions within the custom section editor. Implement robust state locking, optimistic updates with reliable rollbacks, or debounced/throttled synchronization layers to keep client views and server data 100% accurate in real-time.
+- Advanced Error Boundaries & Graceful Degradation: Wrap all sections and custom components in robust error catch blocks or global Error Boundaries. If a sub-heading setting fails to load or corrupts, degrade gracefully by falling back to system defaults without crashing the entire storefront or rendering a blank screen.
+- Console & Runtime Log Cleansing: Eradicate all unhandled promise rejections, type mismatches, null pointer vulnerabilities, memory leaks from active event listeners, and layout-breaking edge cases.
+
+### 4. Enterprise Verification Criteria
+- All parameter modifications under Info, Theme/Logo, Pages, Vitrine Hero, and SEO must execute via atomic transactions and save with 100% data integrity.
+- Changes in the custom editor must reflect instantaneously in the UI without forcing hard page refreshes.
+- Test-driven validation: Programmatically prove that a new mock page successfully boots up, inherits the global enterprise configurations, permits safe local parameter overrides, and does not break existing application state.
+- Provide an enterprise-style change report summarizing the structural vulnerabilities discovered, database optimization changes made, and files modified.
