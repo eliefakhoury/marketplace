@@ -3017,14 +3017,19 @@ export default function DealerPage() {
                 </button>
               ))}
             </nav>
-            {disp.showPhone && d.phone && (
-              <a href={`tel:${d.phone}`}
-                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-border hover:bg-muted transition-colors flex-shrink-0"
-                style={brandCta ? { borderColor: brandCta + '80', color: brandCta } : undefined}
-              >
-                <Phone className="w-3.5 h-3.5" /> {t('Appeler')}
-              </a>
-            )}
+            <button type="button"
+              onClick={() => {
+                setTab('contact');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                const url = new URL(window.location.href);
+                url.searchParams.set('tab', 'contact');
+                window.history.replaceState({}, '', url.toString());
+              }}
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-border hover:bg-muted transition-colors flex-shrink-0 focus:outline-none"
+              style={brandCta ? { borderColor: brandCta + '80', color: brandCta } : undefined}
+            >
+              <MessageCircle className="w-3.5 h-3.5" /> {t('Écrivez-nous')}
+            </button>
           </div>
         </div>
       )}
