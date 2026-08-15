@@ -6,6 +6,7 @@ import wasm from 'vite-plugin-wasm';
 import topLevelAwait from 'vite-plugin-top-level-await';
 
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
+import seoBotPlugin from './seo-bot-plugin';
 
 const rawPort = process.env.PORT;
 
@@ -32,6 +33,7 @@ if (!basePath) {
 export default defineConfig({
   base: basePath,
   plugins: [
+    seoBotPlugin(),
     wasm(),
     topLevelAwait(),
     react(),
