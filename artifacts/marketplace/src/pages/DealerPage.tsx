@@ -5203,6 +5203,13 @@ export default function DealerPage() {
           branches={branches}
           preselectedBranchId={selectedBranch || undefined}
           onClose={() => setShowBooking(false)}
+          brandPrimary={brandPrimary}
+          cardRad={_cardRad}
+          brandCta={brandCta}
+          brandCtaKind={brandCtaKind}
+          brandCtaRadius={brandCtaRadius}
+          brandCtaTextColor={brandCtaTextColor}
+          brandCtaHover={brandCtaHover}
         />
       )}
 

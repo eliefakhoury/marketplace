@@ -15,6 +15,14 @@ interface BookingModalProps {
   branches?: BookingBranch[];
   preselectedBranchId?: string;
   onClose: () => void;
+  /** Optional dealer brand theme (storefront) — falls back to marketplace defaults */
+  brandPrimary?: string | null;
+  cardRad?: number;
+  brandCta?: string | null;
+  brandCtaKind?: 'solid' | 'ghost' | 'modern';
+  brandCtaRadius?: string;
+  brandCtaTextColor?: string;
+  brandCtaHover?: string;
 }
 
 function todayStr() {
@@ -25,7 +33,20 @@ export default function BookingModal({
   listingId, dealerId, title,
   branches = [], preselectedBranchId,
   onClose,
+  brandPrimary = null, cardRad = 0,
+  brandCta = null, brandCtaKind = 'solid', brandCtaRadius, brandCtaTextColor = '#ffffff', brandCtaHover = 'lighten',
 }: BookingModalProps) {
+  // Brand-aware styles (undefined = default marketplace styling)
+  const modalRadStyle  = cardRad ? { borderRadius: `${cardRad}px` } : undefined;
+  const fieldStyle: React.CSSProperties | undefined = (brandPrimary || cardRad)
+    ? {
+        ...(cardRad ? { borderRadius: `${Math.min(cardRad, 14)}px` } : {}),
+        ...(brandPrimary ? { ['--tw-ring-color' as any]: brandPrimary + '66' } : {}),
+      }
+    : undefined;
+  const hoverCls = brandCtaHover === 'lift' ? 'hover:-translate-y-0.5 hover:shadow-lg transition-all duration-200'
+    : brandCtaHover === 'grow' ? 'hover:scale-[1.02] transition-transform duration-200'
+    : 'transition-colors hover:opacity-90';
   const { toast } = useToast();
   const qc = useQueryClient();
   const [date, setDate]     = useState('');
@@ -68,11 +89,11 @@ export default function BookingModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto" style={modalRadStyle}>
 
         <div className="flex items-center justify-between p-5 border-b border-border">
           <div className="flex items-center gap-2">
-            <CalendarCheck className="w-5 h-5 text-primary" />
+            <CalendarCheck className={`w-5 h-5 ${brandPrimary ? '' : 'text-primary'}`} style={brandPrimary ? { color: brandPrimary } : undefined} />
             <h2 className="font-bold text-base">Demander un rendez-vous</h2>
           </div>
           <button type="button" onClick={onClose}
@@ -97,16 +118,21 @@ export default function BookingModal({
                   <button key={b.id} type="button" onClick={() => setBranchId(b.id)}
                     className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border text-left transition-all focus:outline-none ${
                       branchId === b.id
-                        ? 'border-primary bg-primary/5'
+                        ? (brandPrimary ? '' : 'border-primary bg-primary/5')
                         : 'border-border hover:border-primary/40 hover:bg-muted/50'
-                    }`}>
+                    }`}
+                    style={{
+                      ...(cardRad ? { borderRadius: `${Math.min(cardRad, 14)}px` } : {}),
+                      ...(branchId === b.id && brandPrimary ? { borderColor: brandPrimary, backgroundColor: brandPrimary + '0d' } : {}),
+                    }}>
                     <div className="min-w-0">
                       <p className="font-medium text-sm text-foreground leading-tight truncate">{b.name}</p>
                       <p className="text-xs text-muted-foreground truncate">{b.city}{b.address ? ` · ${b.address}` : ''}</p>
                     </div>
                     <div className={`w-4 h-4 rounded-full border-2 flex-shrink-0 transition-all ${
-                      branchId === b.id ? 'border-primary bg-primary scale-110' : 'border-muted-foreground/30'
-                    }`} />
+                      branchId === b.id ? (brandPrimary ? 'scale-110' : 'border-primary bg-primary scale-110') : 'border-muted-foreground/30'
+                    }`}
+                      style={branchId === b.id && brandPrimary ? { borderColor: brandPrimary, backgroundColor: brandPrimary } : undefined} />
                   </button>
                 ))}
               </div>
@@ -119,13 +145,13 @@ export default function BookingModal({
           <div>
             <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Date</label>
             <input type="date" value={date} min={todayStr()} onChange={e => setDate(e.target.value)} required
-              className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
+              className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" style={fieldStyle} />
           </div>
 
           <div>
             <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Heure</label>
             <input type="time" value={time} onChange={e => setTime(e.target.value)} required
-              className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
+              className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" style={fieldStyle} />
           </div>
 
           <div>
@@ -133,15 +159,27 @@ export default function BookingModal({
             <textarea value={note} onChange={e => setNote(e.target.value)}
               placeholder="Ex : Je souhaite venir avec un mécanicien…"
               rows={3} maxLength={400}
-              className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40" />
+              className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40" style={fieldStyle} />
           </div>
 
           <div className="flex gap-3 pt-1">
-            <Button type="button" variant="outline" className="flex-1" onClick={onClose} disabled={saving}>Annuler</Button>
-            <Button type="submit" className="flex-1" disabled={!date || !time || needsBranch || saving}>
-              {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CalendarCheck className="w-4 h-4 mr-2" />}
-              Envoyer la demande
-            </Button>
+            <Button type="button" variant="outline" className="flex-1" onClick={onClose} disabled={saving}
+              style={brandCta ? { borderRadius: brandCtaRadius } : undefined}>Annuler</Button>
+            {brandCta ? (
+              <button type="submit" disabled={!date || !time || needsBranch || saving}
+                className={`flex-1 flex items-center justify-center text-sm font-semibold py-2.5 disabled:opacity-50 focus:outline-none ${hoverCls}`}
+                style={brandCtaKind === 'modern'
+                  ? { color: brandCta, border: `2px solid ${brandCta}`, backgroundColor: 'transparent', borderRadius: '9999px' }
+                  : { backgroundColor: brandCta, color: brandCtaTextColor, borderRadius: brandCtaRadius }}>
+                {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CalendarCheck className="w-4 h-4 mr-2" />}
+                Envoyer la demande
+              </button>
+            ) : (
+              <Button type="submit" className="flex-1" disabled={!date || !time || needsBranch || saving}>
+                {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CalendarCheck className="w-4 h-4 mr-2" />}
+                Envoyer la demande
+              </Button>
+            )}
           </div>
         </form>
       </div>
