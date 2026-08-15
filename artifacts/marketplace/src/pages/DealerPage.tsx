@@ -2030,6 +2030,7 @@ export default function DealerPage() {
   // sit DIRECTLY above the bottom sections (0 = content ends on page background).
   const _tabContentBands: number = (() => {
     if (tab === 'annonces') return 0; // homepage uses its own slot counter
+    if (tab === 'contact') return 2 + (branches.length > 0 ? 1 : 0); // contact renders its own alternating bands
     // Blog/Guide tabs early-return their empty state (no InfoPageBlocks) when
     // there are no posts — only count bands when the cards actually render.
     const _effBlog:  any[] = blogPosts.length  > 0 ? blogPosts  : (Array.isArray((disp as any).blogPosts)  ? (disp as any).blogPosts  : []);
@@ -3501,9 +3502,269 @@ export default function DealerPage() {
           />
         )}
 
-        {/* Contact */}
-        {tab === 'contact' && (
-          <div className="space-y-4">
+        {/* ── AVIS ── */}
+        {tab === 'avis' && (
+          <div className="space-y-6">
+            {((disp as any).reviewsPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'avis')?.label) && (
+              <h2
+                className={`flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls}`}
+                style={(() => {
+                  const _m: Record<string,string> = { sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem' };
+                  const _s  = (disp as any).reviewsTitleSize;
+                  const _b  = (disp as any).reviewsTitleBold;
+                  const _i  = (disp as any).reviewsTitleItalic;
+                  const _c  = (disp as any).reviewsTitleCaps;
+                  return {
+                    fontFamily:    (disp as any).reviewsTitleFont || (disp as any).globalFontFamily || undefined,
+                    fontSize:      _s ? (_m[_s] ?? undefined) : undefined,
+                    fontWeight:    _b != null ? (_b ? 700 : 400) : undefined,
+                    fontStyle:     _i ? 'italic' : undefined,
+                    textTransform: _c ? 'uppercase' : undefined,
+                    color:         ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined,
+                  };
+                })()}
+              >
+                {(disp as any).reviewsTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon((disp as any).reviewsTitleIcon as string, icoH2IcnCls)}</span> : null}{(disp as any).reviewsPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'avis')?.label}
+              </h2>
+            )}
+            {/* Submit form */}
+            {user ? (
+              <div className="bg-card border border-border rounded-2xl p-5" style={_cardRadStyle}>
+                <h3 className={`text-sm mb-3 flex items-center gap-1.5 ${(disp as any).reviewsFormTitleBold !== false ? 'font-semibold' : 'font-normal'} ${(disp as any).reviewsFormTitleCaps ? 'uppercase tracking-wide' : ''}`}>
+                  {(disp as any).reviewsFormTitleIcon ? <span className={`${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon((disp as any).reviewsFormTitleIcon as string, icoH3IcnCls)}</span> : null}{(disp as any).reviewsFormTitle || 'Laisser un avis'}
+                </h3>
+                <div className="flex items-center gap-1 mb-3">
+                  {[1,2,3,4,5].map(i => (
+                    <button
+                      key={i}
+                      onClick={() => setMyRating(i)}
+                      onMouseEnter={() => setHoverRating(i)}
+                      onMouseLeave={() => setHoverRating(0)}
+                      className="focus:outline-none"
+                    >
+                      <Star className={`w-7 h-7 transition-colors ${i <= (hoverRating || myRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/30'}`} />
+                    </button>
+                  ))}
+                  {myRating > 0 && <span className="ml-2 text-sm text-muted-foreground">{t(['','Mauvais','Moyen','Bien','Très bien','Excellent'][myRating])}</span>}
+                </div>
+                <textarea
+                  {...proseProps}
+                  value={myComment}
+                  onChange={e => setMyComment(e.target.value)}
+                  onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setMyComment(v); }}
+                  placeholder={t('Décrivez votre expérience avec ce concessionnaire (optionnel)…')}
+                  rows={3}
+                  maxLength={500}
+                  className="w-full text-sm border border-border rounded-xl px-3 py-2 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent mb-1"
+                />
+                <p className="text-[10px] text-muted-foreground text-right mb-2">{myComment.length}/500</p>
+                {isOwnDealer ? (
+                  <p className="text-xs text-muted-foreground italic">{t('Vous ne pouvez pas noter votre propre concessionnaire.')}</p>
+                ) : (
+                  <button
+                    onClick={() => {
+                      if (myRating === 0) return;
+                      if (myComment.trim().length > 0 && myComment.trim().length < 10) {
+                        toast({ title: t('Commentaire trop court'), description: t('Votre commentaire doit faire au moins 10 caractères.'), variant: 'destructive' });
+                        return;
+                      }
+                      submitReview.mutate({ rating: myRating, comment: myComment });
+                    }}
+                    disabled={myRating === 0 || submitReview.isPending}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-40 transition-colors focus:outline-none ${brandPrimary ? '' : 'bg-accent text-accent-foreground hover:bg-accent/90'}`}
+                    style={brandBtnStyle}
+                  >
+                    {submitReview.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                    {myRating > 0 && reviewsData?.items?.some((r: any) => r.userId === user?.id) ? t('Modifier mon avis') : t("Publier l'avis")}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="bg-muted/30 border border-dashed border-border p-6 text-center text-sm text-muted-foreground" style={_cardRadStyle}>
+                {t('Connectez-vous pour laisser un avis sur ce concessionnaire.')}{' '}
+                <a href="/auth" className="font-medium underline underline-offset-2" style={brandLinkStyle ?? { color: 'hsl(var(--accent))' }}>
+                  {t('Créer un compte')}
+                </a>
+              </div>
+            )}
+
+            {/* Rating distribution */}
+            {avgRating != null && reviewCount > 0 && (() => {
+              const serverDist: Record<number, number> = (reviewsData as any)?.ratingDist ?? {};
+              const counts = [5,4,3,2,1].map(star => ({
+                star,
+                count: serverDist[star] ?? 0,
+              }));
+              const max = Math.max(...counts.map(c => c.count), 1);
+              return (
+                <div className="bg-card border border-border rounded-2xl p-5" style={_cardRadStyle}>
+                  <div className="flex items-center gap-5">
+                    <div className="text-center shrink-0">
+                      <p className="text-4xl font-bold">{avgRating.toFixed(1)}</p>
+                      <div className="flex items-center justify-center gap-0.5 my-1">
+                        {[1,2,3,4,5].map(i => (
+                          <Star key={i} className={`w-4 h-4 ${i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/30'}`} />
+                        ))}
+                      </div>
+                      <p className="text-xs text-muted-foreground">{reviewCount} avis</p>
+                    </div>
+                    <div className="flex-1 space-y-1">
+                      {counts.map(({ star, count: c }) => (
+                        <div key={star} className="flex items-center gap-2 text-xs">
+                          <span className="w-5 text-right text-muted-foreground shrink-0">{star}★</span>
+                          <div className="flex-1 bg-muted rounded-full h-2 overflow-hidden">
+                            <div className="h-2 rounded-full bg-amber-400 transition-all" style={{ width: `${(c / max) * 100}%` }} />
+                          </div>
+                          <span className="w-4 text-muted-foreground shrink-0">{c}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Reviews list */}
+            {reviewsLoading ? (
+              <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="h-24 bg-muted animate-pulse" style={_cardRadStyle} />)}</div>
+            ) : (reviewsData as any)?.items?.length > 0 ? (
+              <ReviewsList reviewsData={reviewsData} dealerId={dealerId} isOwnDealer={isOwnDealer} cardRadius={_cardRad} t={t} />
+            ) : (
+              <div className="bg-muted/30 border border-dashed border-border p-8 text-center text-muted-foreground" style={_cardRadStyle}>
+                <Star className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                <p className="text-sm">Aucun avis pour le moment. Soyez le premier à en laisser un !</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── Blog tab ── */}
+        {tab === 'blog' && (
+          <DealerBlogTab
+            posts={blogPosts}
+            selectedPostId={selectedPostId}
+            setSelectedPostId={setSelectedPostId}
+            blogSearch={blogSearch}
+            setBlogSearch={setBlogSearch}
+            blogPage={blogPage}
+            setBlogPage={setBlogPage}
+            disp={disp as any}
+            brandPrimary={brandPrimary}
+            _cardRad={_cardRad}
+            h2AlignCls={h2AlignCls}
+            h2BoldCls={h2BoldCls}
+            h2CapsCls={h2CapsCls}
+            h2InlineStyle={h2InlineStyle}
+            _gh2Size={_gh2Size}
+            _gh2Bold={_gh2Bold}
+            _gh2Caps={_gh2Caps}
+            _gh2Italic={_gh2Italic}
+            _tabSeo={_tabSeo}
+            renderLinkedText={renderLinkedText}
+            stripLinks={stripLinks}
+            PostShareBar={PostShareBar}
+            InfoPageBlocks={InfoPageBlocks}
+            icoH2BoxStyle={icoH2BoxStyle}
+            icoH3BoxStyle={icoH3BoxStyle}
+            icoH2InlBoxStyle={icoH2InlBoxStyle}
+            icoH2IcnCls={icoH2IcnCls}
+            icoH3IcnCls={icoH3IcnCls}
+            icoH2Cls={icoH2Cls}
+            icoH3Cls={icoH3Cls}
+            renderWhyIcon={renderWhyIcon}
+            _h2a={_h2a}
+            _h3a={_h3a}
+            setTab={setTab}
+            t={t}
+          />
+        )}
+
+
+        {/* ── Guide tab ── */}
+        {tab === 'guide' && (
+          <DealerGuideTab
+            posts={guidePosts}
+            selectedPostId={selectedPostId}
+            setSelectedPostId={setSelectedPostId}
+            guideSearch={guideSearch}
+            setGuideSearch={setGuideSearch}
+            guidePage={guidePage}
+            setGuidePage={setGuidePage}
+            disp={disp as any}
+            brandPrimary={brandPrimary}
+            _cardRad={_cardRad}
+            h2AlignCls={h2AlignCls}
+            h2BoldCls={h2BoldCls}
+            h2CapsCls={h2CapsCls}
+            h2InlineStyle={h2InlineStyle}
+            _gh2Size={_gh2Size}
+            _gh2Bold={_gh2Bold}
+            _gh2Caps={_gh2Caps}
+            _gh2Italic={_gh2Italic}
+            _tabSeo={_tabSeo}
+            renderLinkedText={renderLinkedText}
+            stripLinks={stripLinks}
+            PostShareBar={PostShareBar}
+            InfoPageBlocks={InfoPageBlocks}
+            icoH2BoxStyle={icoH2BoxStyle}
+            icoH3BoxStyle={icoH3BoxStyle}
+            icoH2InlBoxStyle={icoH2InlBoxStyle}
+            icoH2IcnCls={icoH2IcnCls}
+            icoH3IcnCls={icoH3IcnCls}
+            icoH2Cls={icoH2Cls}
+            icoH3Cls={icoH3Cls}
+            renderWhyIcon={renderWhyIcon}
+            _h2a={_h2a}
+            _h3a={_h3a}
+            setTab={setTab}
+            t={t}
+          />
+        )}
+
+        {/* ── Custom pages ── */}
+        {(customPages as any[]).map(p => tab === p.slug && (
+          <div key={p.id} className="max-w-none text-foreground">
+            {(() => {
+              let tb: boolean | undefined, tc: boolean | undefined, isInfo = false;
+              try { const c = JSON.parse(p.content || '{}'); tb = c.titleBold !== undefined ? !!c.titleBold : undefined; tc = c.titleCaps !== undefined ? !!c.titleCaps : undefined; isInfo = c.__infoPage === true; } catch {}
+              if (isInfo) return null;
+              const _m: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
+              const _pgH2Sz = ((disp as any).h2Size || (disp as any).globalTitleSize || '') as string;
+              return (
+                <h2
+                  className={`text-xl mb-6 tracking-wide ${h2AlignCls}`}
+                  style={{
+                    fontFamily:    (disp as any).globalFontFamily || undefined,
+                    fontWeight:    tb != null ? (tb ? 700 : 400) : ((disp as any).h2Bold === false ? 400 : 700),
+                    fontStyle:     (disp as any).h2Italic ? 'italic' : undefined,
+                    textTransform: (tc ?? ((disp as any).h2Caps !== false)) ? 'uppercase' : undefined,
+                    color:         ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined,
+                    fontSize:      _pgH2Sz ? (_m[_pgH2Sz] ?? undefined) : undefined,
+                  }}
+                >{p.title}</h2>
+              );
+            })()}
+            <InfoPageBlocks content={p.content ?? null} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} cardRadius={_cardRad} sectionSpacing={(disp as any).sectionSpacing ?? 40} sectionH2Style={_dispSectionH2} sectionH3Style={_dispSectionH3} t={t} />
+          </div>
+        ))}
+      </div>
+
+      {/* Contact — full-width alternating section bands */}
+      {tab === 'contact' && (() => {
+        const _ctN = 2 + (branches.length > 0 ? 1 : 0);
+        // End-anchored colouring, same convention as other banded pages:
+        // last band is muted/gray (when ≥2 bands), alternating upwards.
+        const _ctBand = (i: number): { cls: string; style?: React.CSSProperties } => {
+          const base = 'w-full border-t border-border/40 py-12';
+          const isWhite = _ctN === 1 ? true : ((_ctN - 1 - i) % 2 === 1);
+          if (isWhite) return { cls: `${base} bg-white` };
+          if (_pageBackground) return { cls: base, style: { backgroundColor: _pageBackground } };
+          return { cls: `${base} bg-muted/30` };
+        };
+        return (
+          <div className="animate-tab-in">
+            <div className={_ctBand(0).cls} style={_ctBand(0).style}>
+              <div className="max-w-[1320px] mx-auto px-4 sm:px-6 space-y-4">
             {((disp as any).contactPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'contact')?.label) && (
               <h2
                 className={`flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls}`}
@@ -3766,6 +4027,10 @@ export default function DealerPage() {
             )}
             </div>
 
+              </div>
+            </div>
+            <div className={_ctBand(1).cls} style={_ctBand(1).style}>
+              <div className="max-w-[1320px] mx-auto px-4 sm:px-6 space-y-4">
             {/* ── Inline booking form — own section with divider heading ── */}
             <div className={`flex items-center gap-2 pt-4 pb-2 border-b border-border ${h2JustifyCls}`}>
               {(disp as any).contactBookingTitleIcon ? (
@@ -3931,9 +4196,11 @@ export default function DealerPage() {
               )}
             </div>
 
-            {/* ── Branch locations ── */}
+              </div>
+            </div>
             {branches.length > 0 && (
-              <div className="space-y-3">
+              <div className={_ctBand(2).cls} style={_ctBand(2).style}>
+                <div className="max-w-[1320px] mx-auto px-4 sm:px-6 space-y-3">
                 <div className={`flex items-center gap-2 ${h2JustifyCls}`}>
                   {(disp as any).contactBranchesTitleIcon ? (
                     <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon((disp as any).contactBranchesTitleIcon as string, icoH2IcnCls)}</span>
@@ -4047,257 +4314,12 @@ export default function DealerPage() {
                     );
                   })}
                 </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── AVIS ── */}
-        {tab === 'avis' && (
-          <div className="space-y-6">
-            {((disp as any).reviewsPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'avis')?.label) && (
-              <h2
-                className={`flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls}`}
-                style={(() => {
-                  const _m: Record<string,string> = { sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem' };
-                  const _s  = (disp as any).reviewsTitleSize;
-                  const _b  = (disp as any).reviewsTitleBold;
-                  const _i  = (disp as any).reviewsTitleItalic;
-                  const _c  = (disp as any).reviewsTitleCaps;
-                  return {
-                    fontFamily:    (disp as any).reviewsTitleFont || (disp as any).globalFontFamily || undefined,
-                    fontSize:      _s ? (_m[_s] ?? undefined) : undefined,
-                    fontWeight:    _b != null ? (_b ? 700 : 400) : undefined,
-                    fontStyle:     _i ? 'italic' : undefined,
-                    textTransform: _c ? 'uppercase' : undefined,
-                    color:         ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined,
-                  };
-                })()}
-              >
-                {(disp as any).reviewsTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyle}>{renderWhyIcon((disp as any).reviewsTitleIcon as string, icoH2IcnCls)}</span> : null}{(disp as any).reviewsPageTitle || _tabSeo.h1 || TABS.find(t => t.id === 'avis')?.label}
-              </h2>
-            )}
-            {/* Submit form */}
-            {user ? (
-              <div className="bg-card border border-border rounded-2xl p-5" style={_cardRadStyle}>
-                <h3 className={`text-sm mb-3 flex items-center gap-1.5 ${(disp as any).reviewsFormTitleBold !== false ? 'font-semibold' : 'font-normal'} ${(disp as any).reviewsFormTitleCaps ? 'uppercase tracking-wide' : ''}`}>
-                  {(disp as any).reviewsFormTitleIcon ? <span className={`${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon((disp as any).reviewsFormTitleIcon as string, icoH3IcnCls)}</span> : null}{(disp as any).reviewsFormTitle || 'Laisser un avis'}
-                </h3>
-                <div className="flex items-center gap-1 mb-3">
-                  {[1,2,3,4,5].map(i => (
-                    <button
-                      key={i}
-                      onClick={() => setMyRating(i)}
-                      onMouseEnter={() => setHoverRating(i)}
-                      onMouseLeave={() => setHoverRating(0)}
-                      className="focus:outline-none"
-                    >
-                      <Star className={`w-7 h-7 transition-colors ${i <= (hoverRating || myRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/30'}`} />
-                    </button>
-                  ))}
-                  {myRating > 0 && <span className="ml-2 text-sm text-muted-foreground">{t(['','Mauvais','Moyen','Bien','Très bien','Excellent'][myRating])}</span>}
                 </div>
-                <textarea
-                  {...proseProps}
-                  value={myComment}
-                  onChange={e => setMyComment(e.target.value)}
-                  onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setMyComment(v); }}
-                  placeholder={t('Décrivez votre expérience avec ce concessionnaire (optionnel)…')}
-                  rows={3}
-                  maxLength={500}
-                  className="w-full text-sm border border-border rounded-xl px-3 py-2 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent mb-1"
-                />
-                <p className="text-[10px] text-muted-foreground text-right mb-2">{myComment.length}/500</p>
-                {isOwnDealer ? (
-                  <p className="text-xs text-muted-foreground italic">{t('Vous ne pouvez pas noter votre propre concessionnaire.')}</p>
-                ) : (
-                  <button
-                    onClick={() => {
-                      if (myRating === 0) return;
-                      if (myComment.trim().length > 0 && myComment.trim().length < 10) {
-                        toast({ title: t('Commentaire trop court'), description: t('Votre commentaire doit faire au moins 10 caractères.'), variant: 'destructive' });
-                        return;
-                      }
-                      submitReview.mutate({ rating: myRating, comment: myComment });
-                    }}
-                    disabled={myRating === 0 || submitReview.isPending}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-40 transition-colors focus:outline-none ${brandPrimary ? '' : 'bg-accent text-accent-foreground hover:bg-accent/90'}`}
-                    style={brandBtnStyle}
-                  >
-                    {submitReview.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                    {myRating > 0 && reviewsData?.items?.some((r: any) => r.userId === user?.id) ? t('Modifier mon avis') : t("Publier l'avis")}
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="bg-muted/30 border border-dashed border-border p-6 text-center text-sm text-muted-foreground" style={_cardRadStyle}>
-                {t('Connectez-vous pour laisser un avis sur ce concessionnaire.')}{' '}
-                <a href="/auth" className="font-medium underline underline-offset-2" style={brandLinkStyle ?? { color: 'hsl(var(--accent))' }}>
-                  {t('Créer un compte')}
-                </a>
-              </div>
-            )}
-
-            {/* Rating distribution */}
-            {avgRating != null && reviewCount > 0 && (() => {
-              const serverDist: Record<number, number> = (reviewsData as any)?.ratingDist ?? {};
-              const counts = [5,4,3,2,1].map(star => ({
-                star,
-                count: serverDist[star] ?? 0,
-              }));
-              const max = Math.max(...counts.map(c => c.count), 1);
-              return (
-                <div className="bg-card border border-border rounded-2xl p-5" style={_cardRadStyle}>
-                  <div className="flex items-center gap-5">
-                    <div className="text-center shrink-0">
-                      <p className="text-4xl font-bold">{avgRating.toFixed(1)}</p>
-                      <div className="flex items-center justify-center gap-0.5 my-1">
-                        {[1,2,3,4,5].map(i => (
-                          <Star key={i} className={`w-4 h-4 ${i <= Math.round(avgRating) ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/30'}`} />
-                        ))}
-                      </div>
-                      <p className="text-xs text-muted-foreground">{reviewCount} avis</p>
-                    </div>
-                    <div className="flex-1 space-y-1">
-                      {counts.map(({ star, count: c }) => (
-                        <div key={star} className="flex items-center gap-2 text-xs">
-                          <span className="w-5 text-right text-muted-foreground shrink-0">{star}★</span>
-                          <div className="flex-1 bg-muted rounded-full h-2 overflow-hidden">
-                            <div className="h-2 rounded-full bg-amber-400 transition-all" style={{ width: `${(c / max) * 100}%` }} />
-                          </div>
-                          <span className="w-4 text-muted-foreground shrink-0">{c}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* Reviews list */}
-            {reviewsLoading ? (
-              <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="h-24 bg-muted animate-pulse" style={_cardRadStyle} />)}</div>
-            ) : (reviewsData as any)?.items?.length > 0 ? (
-              <ReviewsList reviewsData={reviewsData} dealerId={dealerId} isOwnDealer={isOwnDealer} cardRadius={_cardRad} t={t} />
-            ) : (
-              <div className="bg-muted/30 border border-dashed border-border p-8 text-center text-muted-foreground" style={_cardRadStyle}>
-                <Star className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                <p className="text-sm">Aucun avis pour le moment. Soyez le premier à en laisser un !</p>
               </div>
             )}
           </div>
-        )}
-
-        {/* ── Blog tab ── */}
-        {tab === 'blog' && (
-          <DealerBlogTab
-            posts={blogPosts}
-            selectedPostId={selectedPostId}
-            setSelectedPostId={setSelectedPostId}
-            blogSearch={blogSearch}
-            setBlogSearch={setBlogSearch}
-            blogPage={blogPage}
-            setBlogPage={setBlogPage}
-            disp={disp as any}
-            brandPrimary={brandPrimary}
-            _cardRad={_cardRad}
-            h2AlignCls={h2AlignCls}
-            h2BoldCls={h2BoldCls}
-            h2CapsCls={h2CapsCls}
-            h2InlineStyle={h2InlineStyle}
-            _gh2Size={_gh2Size}
-            _gh2Bold={_gh2Bold}
-            _gh2Caps={_gh2Caps}
-            _gh2Italic={_gh2Italic}
-            _tabSeo={_tabSeo}
-            renderLinkedText={renderLinkedText}
-            stripLinks={stripLinks}
-            PostShareBar={PostShareBar}
-            InfoPageBlocks={InfoPageBlocks}
-            icoH2BoxStyle={icoH2BoxStyle}
-            icoH3BoxStyle={icoH3BoxStyle}
-            icoH2InlBoxStyle={icoH2InlBoxStyle}
-            icoH2IcnCls={icoH2IcnCls}
-            icoH3IcnCls={icoH3IcnCls}
-            icoH2Cls={icoH2Cls}
-            icoH3Cls={icoH3Cls}
-            renderWhyIcon={renderWhyIcon}
-            _h2a={_h2a}
-            _h3a={_h3a}
-            setTab={setTab}
-            t={t}
-          />
-        )}
-
-
-        {/* ── Guide tab ── */}
-        {tab === 'guide' && (
-          <DealerGuideTab
-            posts={guidePosts}
-            selectedPostId={selectedPostId}
-            setSelectedPostId={setSelectedPostId}
-            guideSearch={guideSearch}
-            setGuideSearch={setGuideSearch}
-            guidePage={guidePage}
-            setGuidePage={setGuidePage}
-            disp={disp as any}
-            brandPrimary={brandPrimary}
-            _cardRad={_cardRad}
-            h2AlignCls={h2AlignCls}
-            h2BoldCls={h2BoldCls}
-            h2CapsCls={h2CapsCls}
-            h2InlineStyle={h2InlineStyle}
-            _gh2Size={_gh2Size}
-            _gh2Bold={_gh2Bold}
-            _gh2Caps={_gh2Caps}
-            _gh2Italic={_gh2Italic}
-            _tabSeo={_tabSeo}
-            renderLinkedText={renderLinkedText}
-            stripLinks={stripLinks}
-            PostShareBar={PostShareBar}
-            InfoPageBlocks={InfoPageBlocks}
-            icoH2BoxStyle={icoH2BoxStyle}
-            icoH3BoxStyle={icoH3BoxStyle}
-            icoH2InlBoxStyle={icoH2InlBoxStyle}
-            icoH2IcnCls={icoH2IcnCls}
-            icoH3IcnCls={icoH3IcnCls}
-            icoH2Cls={icoH2Cls}
-            icoH3Cls={icoH3Cls}
-            renderWhyIcon={renderWhyIcon}
-            _h2a={_h2a}
-            _h3a={_h3a}
-            setTab={setTab}
-            t={t}
-          />
-        )}
-
-        {/* ── Custom pages ── */}
-        {(customPages as any[]).map(p => tab === p.slug && (
-          <div key={p.id} className="max-w-none text-foreground">
-            {(() => {
-              let tb: boolean | undefined, tc: boolean | undefined, isInfo = false;
-              try { const c = JSON.parse(p.content || '{}'); tb = c.titleBold !== undefined ? !!c.titleBold : undefined; tc = c.titleCaps !== undefined ? !!c.titleCaps : undefined; isInfo = c.__infoPage === true; } catch {}
-              if (isInfo) return null;
-              const _m: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
-              const _pgH2Sz = ((disp as any).h2Size || (disp as any).globalTitleSize || '') as string;
-              return (
-                <h2
-                  className={`text-xl mb-6 tracking-wide ${h2AlignCls}`}
-                  style={{
-                    fontFamily:    (disp as any).globalFontFamily || undefined,
-                    fontWeight:    tb != null ? (tb ? 700 : 400) : ((disp as any).h2Bold === false ? 400 : 700),
-                    fontStyle:     (disp as any).h2Italic ? 'italic' : undefined,
-                    textTransform: (tc ?? ((disp as any).h2Caps !== false)) ? 'uppercase' : undefined,
-                    color:         ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined,
-                    fontSize:      _pgH2Sz ? (_m[_pgH2Sz] ?? undefined) : undefined,
-                  }}
-                >{p.title}</h2>
-              );
-            })()}
-            <InfoPageBlocks content={p.content ?? null} icoH2BoxStyle={icoH2BoxStyle} icoH3BoxStyle={icoH3BoxStyle} icoH2IcnCls={icoH2IcnCls} icoH3IcnCls={icoH3IcnCls} icoH2Cls={icoH2Cls} icoH3Cls={icoH3Cls} h2Align={_h2a} h3Align={_h3a} altSectionColor={brandPrimary} cardRadius={_cardRad} sectionSpacing={(disp as any).sectionSpacing ?? 40} sectionH2Style={_dispSectionH2} sectionH3Style={_dispSectionH3} t={t} />
-          </div>
-        ))}
-      </div>
+        );
+      })()}
 
       {/* ── Homepage middle sections — rendered in homeSectionOrder ── */}
       {tab === 'annonces' && (() => {
