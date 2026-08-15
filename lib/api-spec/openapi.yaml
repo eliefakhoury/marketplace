@@ -1696,25 +1696,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/SuccessResponse"
 
-  /conversations/{conversationId}/call:
-    post:
-      operationId: initiateCall
-      tags: [conversations]
-      summary: Initiate a masked VoIP call session via Twilio Proxy
-      parameters:
-        - name: conversationId
-          in: path
-          required: true
-          schema:
-            type: number
-      responses:
-        "200":
-          description: Masked call session details
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CallSessionResult"
-
   /notifications:
     get:
       operationId: getNotifications
@@ -2605,6 +2586,9 @@ components:
             createdAt:
               type: string
               format: date-time
+            avatarUrl:
+              type: string
+              nullable: true
         lastMessage:
           type: object
           nullable: true
@@ -2695,18 +2679,6 @@ components:
       required: [body]
       properties:
         body:
-          type: string
-
-    CallSessionResult:
-      type: object
-      required: [sessionSid, dialNumber, expiresAt]
-      properties:
-        sessionSid:
-          type: string
-        dialNumber:
-          type: string
-          description: The proxy number this user should dial — specific to the caller
-        expiresAt:
           type: string
 
     # ── PAYMENT SCHEMAS ───────────────────────────────────────────────────

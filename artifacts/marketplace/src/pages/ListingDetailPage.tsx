@@ -4,7 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import { useParams, useLocation } from 'wouter';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import SeoHead from '@/components/SeoHead';
-import { useGetListing, useIncrementListingView, useStartConversation, useInitiateCall, useGetDealer, useGetListings, useSendMessage, useGetConversations, customFetch } from '@workspace/api-client-react';
+import { useGetListing, useIncrementListingView, useStartConversation, useGetDealer, useGetListings, useSendMessage, useGetConversations, customFetch } from '@workspace/api-client-react';
 import { useAuth } from '@/hooks/useAuth';
 import PriceDisplay from '@/components/PriceDisplay';
 import { useCurrency } from '@/hooks/useCurrency';
@@ -618,8 +618,6 @@ export default function ListingDetailPage() {
   const incrementView = useIncrementListingView();
   const startConversation = useStartConversation();
   const sendMsgMutation = useSendMessage();
-  const initiateCall = useInitiateCall();
-  const [callingConvId, setCallingConvId] = useState<number | null>(null);
   const [activeIdx, setActiveIdx] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [showVerifGate, setShowVerifGate] = useState(false);
@@ -862,34 +860,6 @@ export default function ListingDetailPage() {
       toast({ title: 'Erreur', description: "Impossible d'envoyer l'offre", variant: 'destructive' });
     } finally {
       setOfferSending(false);
-    }
-  };
-
-  const handleCall = async () => {
-    if (!isAuthenticated) { setLocation('/login'); return; }
-    try {
-      const conv = await startConversation.mutateAsync({ data: { listingId: listing.id } });
-      setCallingConvId(conv.id);
-      initiateCall.mutate(
-        { conversationId: conv.id },
-        {
-          onSuccess: (data) => {
-            setCallingConvId(null);
-            toast({
-              title: 'Session d\'appel créée',
-              description: `Appelez le ${data.dialNumber} — votre numéro restera masqué.`,
-            });
-          },
-          onError: () => {
-            setCallingConvId(null);
-            toast({ title: 'Appel masqué indisponible en mode dev', description: 'Configurez TWILIO_PROXY_SERVICE_SID pour activer.' });
-          },
-        },
-      );
-    } catch (err: any) {
-      setCallingConvId(null);
-      if (err?.status === 403) { setShowVerifGate(true); return; }
-      toast({ title: 'Appel masqué', description: 'Service temporairement indisponible.' });
     }
   };
 
@@ -1901,7 +1871,7 @@ export default function ListingDetailPage() {
             {!isDealer && (
               <div className="mt-4 flex items-center justify-center gap-2 text-sm text-muted-foreground">
                 <ShieldCheck className="w-4 h-4 text-primary" />
-                Numéros masqués — votre vie privée est protégée
+                Échangez en toute sécurité via la messagerie interne
               </div>
             )}
 
@@ -1969,15 +1939,6 @@ export default function ListingDetailPage() {
             title={isSaved ? 'Retirer des favoris' : 'Ajouter aux favoris'}
           >
             <Heart className={`w-5 h-5 ${isSaved ? 'fill-red-500 text-red-500' : 'text-muted-foreground'}`} />
-          </Button>
-          <Button
-            variant="outline"
-            className="flex-1 h-11 text-sm"
-            onClick={handleCall}
-            disabled={callingConvId !== null}
-          >
-            {callingConvId !== null ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Phone className="w-4 h-4 mr-1" />}
-            Appel
           </Button>
         </div>
       )}

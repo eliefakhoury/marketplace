@@ -9,7 +9,6 @@ import { createNotification } from "../lib/notifications";
 import { sendPushToUser } from "../lib/pushNotifications";
 import { sendWebPushToUser } from "../lib/webPush";
 import { parseNotifPrefs } from "../lib/notificationPrefs";
-import { createCallSession } from "../lib/voipProxy";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { randomUUID } from "crypto";
 
@@ -408,39 +407,6 @@ router.put("/conversations/:id/read", requireAuth, async (req, res): Promise<voi
     ));
 
   res.json({ success: true });
-});
-
-// POST /conversations/:id/call  — initiate masked VoIP call
-router.post("/conversations/:id/call", requireAuth, async (req, res): Promise<void> => {
-  const user = (req as AuthenticatedRequest).user;
-  const convId = parseInt(String(req.params.id), 10);
-  if (isNaN(convId)) { res.status(400).json({ error: "Invalid id" }); return; }
-
-  const [conv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, convId)).limit(1);
-  if (!conv) { res.status(404).json({ error: "Conversation not found" }); return; }
-  if (conv.buyerId !== user.id && conv.sellerId !== user.id) {
-    res.status(403).json({ error: "Forbidden" }); return;
-  }
-
-  const [buyer]  = await db.select({ phone: usersTable.phone }).from(usersTable).where(eq(usersTable.id, conv.buyerId)).limit(1);
-  const [seller] = await db.select({ phone: usersTable.phone }).from(usersTable).where(eq(usersTable.id, conv.sellerId)).limit(1);
-
-  if (!buyer || !seller) { res.status(500).json({ error: "Could not find participants" }); return; }
-
-  if (!seller.phone) {
-    res.status(422).json({ error: "Le vendeur n'a pas encore renseigné son numéro de téléphone. Contactez-le par message." });
-    return;
-  }
-  if (!buyer.phone) {
-    res.status(422).json({ error: "Veuillez ajouter un numéro de téléphone à votre profil avant d'initier un appel." });
-    return;
-  }
-
-  const session = await createCallSession(convId, buyer.phone, seller.phone);
-
-  // Return only the dial-in number appropriate to the caller — never expose both
-  const dialNumber = user.id === conv.buyerId ? session.buyerNumber : session.sellerNumber;
-  res.json({ sessionSid: session.sessionSid, dialNumber, expiresAt: session.expiresAt });
 });
 
 // DELETE /conversations/:id — soft-delete for the requesting participant (hides it from their view)

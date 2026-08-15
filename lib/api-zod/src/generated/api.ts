@@ -79,13 +79,7 @@ export const LogoutResponse = zod.object({
 export const UpdateMeBody = zod.object({
   "name": zod.string().optional(),
   "email": zod.string().optional(),
-  "avatarUrl": zod.string().optional(),
-  "bio": zod.string().max(300).optional(),
-  "contactHours": zod.string().max(100).optional(),
-  "vacationMode": zod.boolean().optional(),
-  "vacationMessage": zod.string().max(300).optional(),
-  "autoReplyEnabled": zod.boolean().optional(),
-  "autoReplyMessage": zod.string().max(500).optional()
+  "avatarUrl": zod.string().optional()
 })
 
 export const UpdateMeResponse = zod.object({
@@ -229,8 +223,7 @@ export const GetListingsQueryParams = zod.object({
   "dealerId": zod.coerce.number().optional(),
   "page": zod.coerce.number().default(getListingsQueryPageDefault),
   "limit": zod.coerce.number().default(getListingsQueryLimitDefault),
-  "sort": zod.enum(['newest', 'price_asc', 'price_desc', 'mileage_asc']).optional(),
-  "bodyType": zod.coerce.string().optional()
+  "sort": zod.enum(['newest', 'price_asc', 'price_desc', 'mileage_asc']).optional()
 })
 
 export const GetListingsResponse = zod.object({
@@ -326,16 +319,7 @@ export const CreateListingBody = zod.object({
   "paymentMethods": zod.array(zod.string()).optional().describe('Payment methods accepted by the seller'),
   "dealerId": zod.number().optional(),
   "dealerRadiusKm": zod.number().int().min(createListingBodyDealerRadiusKmMin).nullish().describe('Dealer broadcast radius in km (25, 50, 100). Use 0 for national broadcast. Omit to not broadcast.'),
-  "storefrontTag": zod.string().nullish().describe('Dealer storefront display tag for catalog filtering (e.g. new-arrival, limited-edition, offer)'),
-  "hasWarranty": zod.boolean().optional().describe('True when the vehicle is still under warranty'),
-  "firstOwner": zod.boolean().optional().describe('True when the seller is the first and only owner'),
-  "wantsManagedService": zod.boolean().optional(),
-  "isNegotiable": zod.boolean().optional().describe('True when the seller is open to price negotiation'),
-  "isUrgent": zod.boolean().optional().describe('True when the seller wants to sell urgently'),
-  "bodyType": zod.string().nullish().describe('Body type of the vehicle (berline, suv, hatchback, break, cabriolet, coupe, monospace, pick-up, utilitaire)'),
-  "sellerTags": zod.array(zod.string().max(30)).max(5).optional().describe('Custom seller tags displayed on the listing (max 5)'),
-  "listingType": zod.enum(['sale', 'rental', 'both']).optional().describe('Type of listing: sale, rental, or both'),
-  "dailyRate": zod.number().int().positive().optional().describe('Daily rental rate in XOF CFA (required when listingType is rental or both)'),
+  "storefrontTag": zod.string().nullish().describe('Dealer storefront display tag for catalog filtering (e.g. new-arrival, limited-edition, offer)')
 })
 
 export const CreateListingResponse = zod.object({
@@ -680,13 +664,7 @@ export const UpdateListingBody = zod.object({
   "dealerRadiusKm": zod.number().int().min(updateListingBodyDealerRadiusKmMin).nullish().describe('Dealer broadcast radius in km (25, 50, 100). 0 = national. null = stop broadcasting.'),
   "storefrontTag": zod.string().nullish().describe('Dealer storefront display tag for catalog filtering (e.g. new-arrival, limited-edition, offer)'),
   "hasWarranty": zod.boolean().nullish().describe('Whether the vehicle is still under warranty'),
-  "firstOwner": zod.boolean().nullish().describe('Whether this is a first-owner vehicle'),
-  "isNegotiable": zod.boolean().nullish().describe('True when the seller is open to price negotiation'),
-  "isUrgent": zod.boolean().nullish().describe('True when the seller wants to sell urgently'),
-  "bodyType": zod.string().nullish().describe('Body type of the vehicle (berline, suv, hatchback, break, cabriolet, coupe, monospace, pick-up, utilitaire)'),
-  "sellerTags": zod.array(zod.string().max(30)).max(5).optional().describe('Custom seller tags displayed on the listing (max 5)'),
-  "listingType": zod.enum(['sale', 'rental', 'both']).optional().describe('Type of listing: sale, rental, or both'),
-  "dailyRate": zod.number().int().positive().nullish().describe('Daily rental rate in XOF CFA'),
+  "firstOwner": zod.boolean().nullish().describe('Whether this is a first-owner vehicle')
 })
 
 export const UpdateListingResponse = zod.object({
@@ -1120,12 +1098,10 @@ export const UpdateDealerBody = zod.object({
   "notifyNewListings": zod.boolean().optional(),
   "notifyRadiusKm": zod.number().nullish(),
   "branches": zod.string().nullish().describe('JSON-encoded array of Branch objects ({id, name, city, address?, phone?})'),
+  "displayOptions": zod.string().nullish().describe('JSON-encoded dealer display\/storefront configuration'),
   "acceptedPayments": zod.array(zod.string()).optional(),
-  "displayOptions": zod.string().nullish().describe('JSON-encoded dealer display/storefront configuration'),
   "foundingYear": zod.number().int().nullish().describe('Business founding year (e.g. 2018)'),
-  "whatsappNumber": zod.string().nullish().describe('WhatsApp number if different from phone'),
-  "websiteUrl": zod.string().nullish(),
-  "openingHours": zod.string().nullish().describe('JSON-encoded weekly opening hours'),
+  "whatsappNumber": zod.string().nullish().describe('WhatsApp number if different from phone')
 })
 
 export const UpdateDealerResponse = zod.object({
@@ -1846,9 +1822,8 @@ export const AdminUpdateListingStatusParams = zod.object({
 })
 
 export const AdminUpdateListingStatusBody = zod.object({
-  "status": zod.enum(['live', 'pending', 'rejected', 'sold', 'expired']).optional(),
-  "rejectionReason": zod.string().optional(),
-  "isFeatured": zod.boolean().optional(),
+  "status": zod.enum(['live', 'rejected']),
+  "rejectionReason": zod.string().optional()
 })
 
 export const AdminUpdateListingStatusResponse = zod.object({
@@ -1938,9 +1913,7 @@ export const AdminUpdateUserParams = zod.object({
 export const AdminUpdateUserBody = zod.object({
   "role": zod.enum(['user', 'admin']).optional(),
   "isBanned": zod.boolean().optional(),
-  "name": zod.string().optional(),
-  "forceVerify": zod.boolean().optional().describe('When true, sets identityVerifiedAt to now'),
-  "sellerTier": zod.enum(['free', 'basic', 'pro']).optional(),
+  "name": zod.string().optional()
 })
 
 export const AdminUpdateUserResponse = zod.object({
@@ -2251,7 +2224,8 @@ export const GetConversationsResponseItem = zod.object({
   "otherUser": zod.object({
   "id": zod.number().optional(),
   "name": zod.string().nullish(),
-  "createdAt": zod.coerce.date().optional()
+  "createdAt": zod.coerce.date().optional(),
+  "avatarUrl": zod.string().nullish()
 }).nullish(),
   "lastMessage": zod.object({
   "body": zod.string().optional(),
@@ -2311,20 +2285,6 @@ export const MarkConversationReadParams = zod.object({
 
 export const MarkConversationReadResponse = zod.object({
   "success": zod.boolean()
-})
-
-
-/**
- * @summary Initiate a masked VoIP call session via Twilio Proxy
- */
-export const InitiateCallParams = zod.object({
-  "conversationId": zod.coerce.number()
-})
-
-export const InitiateCallResponse = zod.object({
-  "sessionSid": zod.string(),
-  "dialNumber": zod.string().describe('The proxy number this user should dial — specific to the caller'),
-  "expiresAt": zod.string()
 })
 
 

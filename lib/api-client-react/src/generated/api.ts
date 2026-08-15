@@ -37,7 +37,6 @@ import type {
   AppNotification,
   AuthResult,
   BroadcastListingPage,
-  CallSessionResult,
   Conversation,
   ConversationListItem,
   CreateDealerOfferInput,
@@ -1425,7 +1424,7 @@ export function useGetMyListings<TData = Awaited<ReturnType<typeof getMyListings
 
 
 
-export const getGetListingUrl = (listingId: number | string,) => {
+export const getGetListingUrl = (listingId: number,) => {
 
 
 
@@ -1436,7 +1435,7 @@ export const getGetListingUrl = (listingId: number | string,) => {
 /**
  * @summary Get a single listing by ID
  */
-export const getListing = async (listingId: number | string, options?: Parameters<typeof customFetch>[1]): Promise<Listing> => {
+export const getListing = async (listingId: number, options?: Parameters<typeof customFetch>[1]): Promise<Listing> => {
 
   return customFetch<Listing>(getGetListingUrl(listingId),
   {
@@ -1451,14 +1450,14 @@ export const getListing = async (listingId: number | string, options?: Parameter
 
 
 
-export const getGetListingQueryKey = (listingId: number | string,) => {
+export const getGetListingQueryKey = (listingId: number,) => {
     return [
     `/api/listings/${listingId}`
     ] as const;
     }
 
 
-export const getGetListingQueryOptions = <TData = Awaited<ReturnType<typeof getListing>>, TError = ErrorType<ErrorResponse>>(listingId: number | string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getListing>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetListingQueryOptions = <TData = Awaited<ReturnType<typeof getListing>>, TError = ErrorType<ErrorResponse>>(listingId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getListing>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1485,7 +1484,7 @@ export type GetListingQueryError = ErrorType<ErrorResponse>
  */
 
 export function useGetListing<TData = Awaited<ReturnType<typeof getListing>>, TError = ErrorType<ErrorResponse>>(
- listingId: number | string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getListing>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ listingId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getListing>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
@@ -5616,77 +5615,6 @@ export const useMarkConversationRead = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getMarkConversationReadMutationOptions(options));
-    }
-
-export const getInitiateCallUrl = (conversationId: number,) => {
-
-
-
-
-  return `/api/conversations/${conversationId}/call`
-}
-
-/**
- * @summary Initiate a masked VoIP call session via Twilio Proxy
- */
-export const initiateCall = async (conversationId: number, options?: Parameters<typeof customFetch>[1]): Promise<CallSessionResult> => {
-
-  return customFetch<CallSessionResult>(getInitiateCallUrl(conversationId),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-
-
-export const getInitiateCallMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof initiateCall>>, TError,{conversationId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof initiateCall>>, TError,{conversationId: number}, TContext> => {
-
-const mutationKey = ['initiateCall'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof initiateCall>>, {conversationId: number}> = (props) => {
-          const {conversationId} = props ?? {};
-
-          return  initiateCall(conversationId,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type InitiateCallMutationResult = NonNullable<Awaited<ReturnType<typeof initiateCall>>>
-
-    export type InitiateCallMutationError = ErrorType<unknown>
-
-    /**
- * @summary Initiate a masked VoIP call session via Twilio Proxy
- */
-export const useInitiateCall = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof initiateCall>>, TError,{conversationId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
-        Awaited<ReturnType<typeof initiateCall>>,
-        TError,
-        {conversationId: number},
-        TContext
-      > => {
-      return useMutation(getInitiateCallMutationOptions(options));
     }
 
 export const getGetNotificationsUrl = () => {

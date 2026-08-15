@@ -271,7 +271,7 @@ export default function Navbar() {
             </DropdownMenu>
           )}
 
-          {/* Task: messaging-voip — visible messages icon with unread badge on desktop nav */}
+          {/* Visible messages icon with unread badge on desktop nav */}
           {isAuthenticated && !isAccountPage && (
             <Link href="/messages">
               <button

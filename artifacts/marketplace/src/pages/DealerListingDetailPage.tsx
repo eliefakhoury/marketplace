@@ -6,7 +6,6 @@ import {
   useGetListing,
   useIncrementListingView,
   useStartConversation,
-  useInitiateCall,
   customFetch,
 } from '@workspace/api-client-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -16,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import {
-  ArrowLeft, MapPin, Calendar, Gauge, MessageCircle, Phone,
+  ArrowLeft, MapPin, Calendar, Gauge, MessageCircle,
   ShieldCheck, Settings, Loader2, Lock, Fuel, Zap, CalendarCheck,
 } from 'lucide-react';
 
@@ -36,9 +35,7 @@ export default function DealerListingDetailPage() {
   const { data: listing, isLoading: listingLoading } = useGetListing(Number(listingId));
   const incrementView = useIncrementListingView();
   const startConversation = useStartConversation();
-  const initiateCall = useInitiateCall();
 
-  const [callingConvId, setCallingConvId] = useState<number | null>(null);
   const [activeIdx, setActiveIdx] = useState(0);
   const [showBooking, setShowBooking] = useState(false);
 
@@ -112,20 +109,6 @@ export default function DealerListingDetailPage() {
     } catch (err: any) {
       if (err?.status === 403) { setLocation(`/account?tab=parametres`); return; }
       toast({ title: 'Erreur', description: "Impossible d'ouvrir la conversation", variant: 'destructive' });
-    }
-  };
-
-  const handleCall = async () => {
-    if (!isAuthenticated) { setLocation('/login'); return; }
-    setCallingConvId(-1);
-    try {
-      const conv = await initiateCall.mutateAsync({ data: { listingId: listing.id } } as any);
-      setCallingConvId(null);
-      setLocation(`/messages/${(conv as any).id}`);
-    } catch (err: any) {
-      setCallingConvId(null);
-      if (err?.status === 403) { setLocation(`/account?tab=parametres`); return; }
-      toast({ title: 'Appel masqué', description: 'Service temporairement indisponible.' });
     }
   };
 
@@ -316,19 +299,6 @@ export default function DealerListingDetailPage() {
                   <Button
                     variant="outline"
                     className="w-full h-12 text-base"
-                    style={brandPrimary ? { borderColor: brandPrimary + '60', color: brandPrimary } : undefined}
-                    onClick={handleCall}
-                    disabled={callingConvId !== null}
-                  >
-                    {callingConvId !== null
-                      ? <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      : <Phone className="w-4 h-4 mr-2" />}
-                    Appel masqué
-                  </Button>
-
-                  <Button
-                    variant="outline"
-                    className="w-full h-12 text-base"
                     style={brandSecondary ? { borderColor: brandSecondary + '60', color: brandSecondary } : undefined}
                     onClick={() => setShowBooking(true)}
                   >
@@ -364,7 +334,7 @@ export default function DealerListingDetailPage() {
 
               <div className="mt-4 flex items-center justify-center gap-2 text-sm text-muted-foreground">
                 <ShieldCheck className="w-4 h-4" style={brandIcon ?? { color: 'var(--primary)' }} />
-                Numéros masqués — votre vie privée est protégée
+                Échangez en toute sécurité via la messagerie interne
               </div>
             </div>
           </div>

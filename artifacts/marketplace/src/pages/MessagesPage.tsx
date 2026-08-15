@@ -7,7 +7,6 @@ import {
   useGetConversationMessages,
   useSendMessage,
   useMarkConversationRead,
-  useInitiateCall,
   useBlockUser,
   useUnblockUser,
   useReportUser,
@@ -15,7 +14,7 @@ import {
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { MessageCircle, Phone, ChevronLeft, Send, Loader2, Ban, Flag, AlertTriangle, Search, CheckCheck, Trash2, ImagePlus, X } from 'lucide-react';
+import { MessageCircle, ChevronLeft, Send, Loader2, Ban, Flag, AlertTriangle, Search, CheckCheck, Trash2, ImagePlus, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 export default function MessagesPage() {
@@ -37,7 +36,6 @@ export default function MessagesPage() {
 
   const sendMessage  = useSendMessage();
   const markRead     = useMarkConversationRead();
-  const initiateCall = useInitiateCall();
   const blockUser    = useBlockUser();
   const unblockUser  = useUnblockUser();
   const reportUser   = useReportUser();
@@ -191,30 +189,6 @@ export default function MessagesPage() {
     } catch {
       toast({ title: 'Erreur', description: "Message non envoyé. Réessayez.", variant: 'destructive' });
     }
-  };
-
-  const handleCall = async (convId: number) => {
-    initiateCall.mutate(
-      { conversationId: convId },
-      {
-        onSuccess: (data) => {
-          toast({
-            title: 'Session d\'appel créée',
-            description: `Appelez le ${data.dialNumber} — votre numéro restera masqué.`,
-          });
-        },
-        onError: (err: any) => {
-          const msg = err?.data?.error ?? err?.message ?? null;
-          if (msg && err?.status === 422) {
-            toast({ title: 'Appel impossible', description: msg, variant: 'destructive' });
-          } else if (err?.status === 503 || msg?.includes('DEV')) {
-            toast({ title: 'Appel masqué indisponible en mode dev', description: 'Configurez TWILIO_PROXY_SERVICE_SID pour activer.' });
-          } else {
-            toast({ title: 'Impossible d\'initier l\'appel', description: msg ?? 'Réessayez plus tard.', variant: 'destructive' });
-          }
-        },
-      },
-    );
   };
 
   const handleBlock = () => {
@@ -434,7 +408,7 @@ export default function MessagesPage() {
 
                 {/* Avatar */}
                 <div className="w-10 h-10 rounded-full bg-primary/10 flex-shrink-0 overflow-hidden flex items-center justify-center">
-                  {(activeConv?.otherUser as any)?.avatarUrl
+                  {activeConv?.otherUser?.avatarUrl
                     ? <img src={(activeConv?.otherUser as any).avatarUrl} alt="" className="w-full h-full object-cover" />
                     : <span className="text-primary font-bold text-sm">
                         {(activeConv?.otherUser?.name ?? '?')
@@ -474,11 +448,6 @@ export default function MessagesPage() {
                 </div>
 
                 <div className="flex items-center gap-1.5 flex-shrink-0 mt-0.5">
-                  <Button size="sm" variant="outline" className="gap-1.5"
-                    onClick={() => handleCall(activeId)}>
-                    <Phone className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Appel masqué</span>
-                  </Button>
                   <Button
                     size="icon"
                     variant="ghost"

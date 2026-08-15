@@ -90,8 +90,6 @@ export interface UserUpdate {
   name?: string;
   email?: string;
   avatarUrl?: string;
-  bio?: string | null;
-  contactHours?: string | null;
 }
 
 export type AdminUserUpdateRole = typeof AdminUserUpdateRole[keyof typeof AdminUserUpdateRole];
@@ -253,8 +251,6 @@ export interface Listing {
      */
   storefrontTag?: string | null;
   createdAt: string;
-  /** @nullable */
-  slug?: string | null;
   seller?: ListingSeller;
   /** @nullable */
   dealer?: ListingDealer;
@@ -447,6 +443,10 @@ export interface ListingUpdate {
   dealerRadiusKm?: number | null;
   /** Dealer storefront display tag for catalog filtering (e.g. new-arrival, limited-edition, offer) */
   storefrontTag?: string | null;
+  /** Whether the vehicle is still under warranty */
+  hasWarranty?: boolean | null;
+  /** Whether this is a first-owner vehicle */
+  firstOwner?: boolean | null;
 }
 
 /**
@@ -561,8 +561,6 @@ export interface Dealer {
      */
   branches?: string | null;
   totalListings?: number;
-  /** @nullable */
-  certificationLevel?: string | null;
   createdAt: string;
 }
 
@@ -597,11 +595,13 @@ export interface DealerUpdate {
      * @nullable
      */
   branches?: string | null;
-  /**
-     * JSON-encoded weekly opening hours
-     * @nullable
-     */
-  openingHours?: string | null;
+  /** JSON-encoded dealer display/storefront configuration */
+  displayOptions?: string | null;
+  acceptedPayments?: string[];
+  /** Business founding year (e.g. 2018) */
+  foundingYear?: number | null;
+  /** WhatsApp number if different from phone */
+  whatsappNumber?: string | null;
 }
 
 export type MobileMoneyInitiateInputProvider = typeof MobileMoneyInitiateInputProvider[keyof typeof MobileMoneyInitiateInputProvider];
@@ -757,6 +757,7 @@ export type ConversationListItemOtherUser = {
   id?: number;
   name?: string | null;
   createdAt?: string;
+  avatarUrl?: string | null;
 } | null;
 
 export type ConversationListItemLastMessage = {
@@ -823,13 +824,6 @@ export interface StartConversationInput {
 
 export interface SendMessageInput {
   body: string;
-}
-
-export interface CallSessionResult {
-  sessionSid: string;
-  /** The proxy number this user should dial — specific to the caller */
-  dialNumber: string;
-  expiresAt: string;
 }
 
 export type PaymentType = typeof PaymentType[keyof typeof PaymentType];

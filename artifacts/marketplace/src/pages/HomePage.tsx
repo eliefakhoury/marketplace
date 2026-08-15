@@ -561,7 +561,7 @@ export default function HomePage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-3xl mx-auto">
             {[
               { step: '1', title: 'Cherchez', desc: 'Parcourez des milliers d\'annonces avec des filtres avancés : marque, budget, kilométrage, localisation.' },
-              { step: '2', title: 'Contactez', desc: 'Vérifiez votre identité, puis échangez directement avec le vendeur par messagerie sécurisée ou appel masqué.' },
+              { step: '2', title: 'Contactez', desc: 'Vérifiez votre identité, puis échangez directement avec le vendeur par messagerie sécurisée.' },
               { step: '3', title: 'Concluez', desc: 'Prenez rendez-vous pour voir le véhicule, négociez le prix, et finalisez l\'achat en toute confiance.' },
             ].map(item => (
               <div key={item.step} className="flex flex-col items-center text-center gap-3">
