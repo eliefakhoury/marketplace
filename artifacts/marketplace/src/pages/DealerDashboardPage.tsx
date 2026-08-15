@@ -11674,7 +11674,7 @@ function DealerAuctionCountdown({ endsAt }: { endsAt: string }) {
   );
 }
 
-function DealerAuctionsOverview({ rows, onMarkSold }: { rows: any[]; onMarkSold: (listingId: number) => void }) {
+function DealerAuctionsOverview({ rows, onMarkSold, onRelaunch }: { rows: any[]; onMarkSold: (listingId: number) => void; onRelaunch: (auctionId: number) => void }) {
   const [, setLocation] = useLocation();
   const relevant = rows;
   if (relevant.length === 0) {
@@ -11698,7 +11698,8 @@ function DealerAuctionsOverview({ rows, onMarkSold }: { rows: any[]; onMarkSold:
                   <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />En direct
                 </span>
               )}
-              {a.status === 'ended' && <span className="text-[10px] font-bold uppercase text-green-700 bg-green-50 border border-green-200 rounded-full px-2 py-0.5 shrink-0">🏆 Remportée</span>}
+              {a.status === 'ended' && a.winnerId != null && <span className="text-[10px] font-bold uppercase text-green-700 bg-green-50 border border-green-200 rounded-full px-2 py-0.5 shrink-0">🏆 Remportée</span>}
+              {a.status === 'ended' && a.winnerId == null && <span className="text-[10px] font-bold uppercase text-gray-600 bg-gray-100 border border-gray-200 rounded-full px-2 py-0.5 shrink-0">Sans suite</span>}
               <p className="text-sm font-medium truncate">{a.listingTitle}</p>
             </div>
             <div className="flex gap-1.5 shrink-0">
@@ -11710,6 +11711,12 @@ function DealerAuctionsOverview({ rows, onMarkSold }: { rows: any[]; onMarkSold:
                 <button onClick={() => onMarkSold(a.listingId)}
                   className="text-xs px-2.5 py-1.5 rounded-lg border border-green-300 text-green-700 hover:bg-green-50 transition-colors">
                   Marquer vendu
+                </button>
+              )}
+              {a.status === 'ended' && a.winnerId == null && (
+                <button onClick={() => { if (confirm('Relancer cette enchère aux mêmes conditions (prix de départ, réserve, durée) ?')) onRelaunch(a.id); }}
+                  className="text-xs px-2.5 py-1.5 rounded-lg border border-amber-400 text-amber-700 hover:bg-amber-50 transition-colors font-medium">
+                  🔄 Relancer
                 </button>
               )}
             </div>
@@ -11727,6 +11734,14 @@ function DealerAuctionsOverview({ rows, onMarkSold }: { rows: any[]; onMarkSold:
                 </span>
               )}
               {a.lastBidAt && <span>Dernière offre : {new Date(a.lastBidAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span>}
+            </div>
+          ) : a.winnerId == null ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <span className="text-amber-700 font-medium">Prix de réserve non atteint</span>
+              <span>Meilleure offre : <span className="font-semibold text-foreground">{a.currentBid != null ? fcfa(a.currentBid) : 'aucune'}</span></span>
+              {a.reservePrice != null && <span>Réserve : {fcfa(a.reservePrice)}</span>}
+              <span>{a.bidCount ?? 0} offre{(a.bidCount ?? 0) > 1 ? 's' : ''}</span>
+              <span>Fin : {new Date(a.endsAt).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}</span>
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -11770,7 +11785,20 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
     const iv = setInterval(load, 15_000);
     return () => { alive = false; clearInterval(iv); };
   }, [dealerId]);
-  const relevantAuctions = auctionRows.filter(a => a.status === 'live' || (a.status === 'ended' && a.winnerId != null && a.listingStatus !== 'sold'));
+  const relevantAuctions = auctionRows.filter(a =>
+    a.status === 'live' ||
+    (a.status === 'ended' && a.winnerId != null && a.listingStatus !== 'sold') ||
+    (a.status === 'ended' && a.winnerId == null && a.listingStatus === 'live'));
+  const relaunchAuction = async (auctionId: number) => {
+    try {
+      await customFetch(`/api/dealers/${dealerId}/auctions/${auctionId}/relaunch`, { method: 'POST' });
+      toast({ title: 'Enchère relancée ✓' });
+      const d: any = await customFetch(`/api/dealers/${dealerId}/auctions`);
+      setAuctionRows(Array.isArray(d) ? d : []);
+    } catch (e: any) {
+      toast({ title: e?.message || 'Relance impossible', variant: 'destructive' });
+    }
+  };
 
   // CSV import dialog state
   const [csvDialogOpen, setCsvDialogOpen] = useState(false);
@@ -12435,7 +12463,7 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
 
       {/* Auctions overview — displayed at the bottom when the Enchères link is active */}
       {auctionsView && (
-        <DealerAuctionsOverview rows={relevantAuctions} onMarkSold={async (listingId) => {
+        <DealerAuctionsOverview rows={relevantAuctions} onRelaunch={relaunchAuction} onMarkSold={async (listingId) => {
           if (!confirm('Marquer ce véhicule comme vendu ?')) return;
           try {
             await markSold.mutateAsync({ listingId });
@@ -12719,21 +12747,27 @@ export function DealerCallbackLeads({ dealerId }: { dealerId: number }) {
 // ── Dealer Leads (buyer inquiries) ────────────────────────────────────────────
 
 export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: number; onUnreadCountChange?: (count: number) => void }) {
-  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const qc = useQueryClient();
   const [filter, setFilter] = React.useState<'all' | 'unread' | 'replied'>('all');
+  const [openConvId, setOpenConvId] = React.useState<number | null>(null);
+  const [reply, setReply] = React.useState('');
+  const [sending, setSending] = React.useState(false);
 
   const { data: conversations, isLoading } = useQuery<any[]>({
-    queryKey: ['dealerLeads', dealerId],
-    queryFn: () => customFetch<any[]>('/api/conversations'),
-    staleTime: 30_000,
+    queryKey: ['dealerConversations', dealerId],
+    queryFn: () => customFetch<any[]>(`/api/dealers/${dealerId}/conversations`),
+    refetchInterval: 30_000,
   });
 
-  // Filter to only conversations where the dealer is the seller
-  const leads = React.useMemo(() => {
-    if (!Array.isArray(conversations)) return [];
-    return conversations.filter((c: any) => c.sellerId !== c.buyerId);
-  }, [conversations]);
+  const { data: thread = [], isLoading: threadLoading } = useQuery<any[]>({
+    queryKey: ['dealerConversationThread', dealerId, openConvId],
+    queryFn: () => customFetch<any[]>(`/api/dealers/${dealerId}/conversations/${openConvId}/messages`),
+    enabled: openConvId != null,
+    refetchInterval: openConvId != null ? 15_000 : false,
+  });
 
+  const leads = Array.isArray(conversations) ? conversations : [];
   const unreadCount = React.useMemo(() => leads.filter((c: any) => (c.unreadCount ?? 0) > 0).length, [leads]);
 
   React.useEffect(() => {
@@ -12742,16 +12776,38 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
 
   const filtered = React.useMemo(() => {
     if (filter === 'unread') return leads.filter((c: any) => (c.unreadCount ?? 0) > 0);
-    if (filter === 'replied') return leads.filter((c: any) => (c.unreadCount ?? 0) === 0 && c.lastMessage);
+    if (filter === 'replied') return leads.filter((c: any) => (c.unreadCount ?? 0) === 0 && c.lastMessageBody);
     return leads;
   }, [leads, filter]);
+
+  const openThread = (id: number) => {
+    setOpenConvId(prev => prev === id ? null : id);
+    setReply('');
+    // Opening marks buyer messages read server-side — refresh the list badge shortly after
+    setTimeout(() => qc.invalidateQueries({ queryKey: ['dealerConversations', dealerId] }), 800);
+  };
+
+  const sendReply = async () => {
+    const body = reply.trim();
+    if (!body || openConvId == null) return;
+    setSending(true);
+    try {
+      await customFetch(`/api/dealers/${dealerId}/conversations/${openConvId}/messages`, {
+        method: 'POST',
+        body: JSON.stringify({ body }),
+      });
+      setReply('');
+      qc.invalidateQueries({ queryKey: ['dealerConversationThread', dealerId, openConvId] });
+      qc.invalidateQueries({ queryKey: ['dealerConversations', dealerId] });
+    } catch {
+      toast({ title: "Impossible d'envoyer le message", variant: 'destructive' });
+    } finally { setSending(false); }
+  };
 
   const formatRelativeTime = (dateStr: string | null | undefined) => {
     if (!dateStr) return '';
     const d = new Date(dateStr);
-    const now = new Date();
-    const diffMs = now.getTime() - d.getTime();
-    const diffMin = Math.floor(diffMs / 60000);
+    const diffMin = Math.floor((Date.now() - d.getTime()) / 60000);
     if (diffMin < 1) return "À l'instant";
     if (diffMin < 60) return `Il y a ${diffMin} min`;
     const diffH = Math.floor(diffMin / 60);
@@ -12774,9 +12830,9 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
-          <MessageCircle className="w-4 h-4 text-accent" />Leads — Demandes acheteurs
+          <MessageCircle className="w-4 h-4 text-accent" />Messages — Demandes acheteurs
         </h2>
-        <p className="text-sm text-muted-foreground">Toutes les conversations initiées par des acheteurs sur vos annonces.</p>
+        <p className="text-sm text-muted-foreground">Toutes les conversations acheteurs sur les véhicules de la concession. Répondez directement ici, au nom de la concession.</p>
       </div>
 
       {/* Filter bar */}
@@ -12805,42 +12861,78 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
       ) : (
         <div className="bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border">
           {filtered.map((conv: any) => {
-            const buyerName = conv.otherUser?.name ?? 'Acheteur';
-            const listingTitle = conv.listing?.title ?? 'Annonce';
-            const lastMsg = conv.lastMessage?.body ?? '';
-            const lastTime = conv.lastMessage?.createdAt ?? conv.lastMessageAt;
+            const buyerName = conv.buyerName ?? 'Acheteur';
             const unread = (conv.unreadCount ?? 0) > 0;
+            const isOpen = openConvId === conv.id;
             return (
-              <div key={conv.id} className="flex items-start gap-4 p-4 hover:bg-muted/30 transition-colors">
-                {/* Avatar */}
-                <div className={`w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center text-sm font-bold ${unread ? 'bg-accent text-accent-foreground' : 'bg-primary/10 text-primary'}`}>
-                  {conv.otherUser?.avatarUrl
-                    ? <img src={conv.otherUser.avatarUrl} alt="" className="w-full h-full object-cover rounded-full" />
-                    : buyerName.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2) || '?'
-                  }
-                </div>
-                {/* Content */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2 mb-0.5">
-                    <span className={`text-sm font-semibold truncate ${unread ? 'text-foreground' : 'text-muted-foreground'}`}>{buyerName}</span>
-                    <span className="text-[10px] text-muted-foreground flex-shrink-0">{formatRelativeTime(lastTime)}</span>
+              <div key={conv.id}>
+                <button
+                  type="button"
+                  onClick={() => openThread(conv.id)}
+                  className="w-full text-left flex items-start gap-4 p-4 hover:bg-muted/30 transition-colors focus:outline-none"
+                >
+                  <div className={`w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center text-sm font-bold overflow-hidden ${unread ? 'bg-accent text-accent-foreground' : 'bg-primary/10 text-primary'}`}>
+                    {conv.buyerAvatarUrl
+                      ? <img src={conv.buyerAvatarUrl} alt="" className="w-full h-full object-cover rounded-full" />
+                      : buyerName.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2) || '?'
+                    }
                   </div>
-                  <p className="text-xs text-accent font-medium truncate mb-0.5">{listingTitle}</p>
-                  <p className={`text-xs truncate ${unread ? 'text-foreground font-medium' : 'text-muted-foreground'}`}>{lastMsg || 'Nouvelle conversation'}</p>
-                </div>
-                {/* Actions */}
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  {unread && (
-                    <span className="w-2 h-2 rounded-full bg-accent flex-shrink-0" />
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setLocation(`/messages/${conv.id}`)}
-                    className="text-xs px-3 py-1.5 rounded-lg bg-accent text-accent-foreground hover:bg-accent/90 transition-colors font-medium flex-shrink-0"
-                  >
-                    Répondre
-                  </button>
-                </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2 mb-0.5">
+                      <span className={`text-sm font-semibold truncate ${unread ? 'text-foreground' : 'text-muted-foreground'}`}>{buyerName}</span>
+                      <span className="text-[10px] text-muted-foreground flex-shrink-0">{formatRelativeTime(conv.lastMessageAt)}</span>
+                    </div>
+                    <p className="text-xs text-accent font-medium truncate mb-0.5">{conv.listingTitle ?? 'Annonce'}</p>
+                    <p className={`text-xs truncate ${unread ? 'text-foreground font-medium' : 'text-muted-foreground'}`}>{conv.lastMessageBody || 'Nouvelle conversation'}</p>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0 pt-1">
+                    {unread && <span className="w-2 h-2 rounded-full bg-accent" />}
+                    <span className="text-xs px-3 py-1.5 rounded-lg bg-accent text-accent-foreground font-medium">
+                      {isOpen ? 'Fermer' : 'Répondre'}
+                    </span>
+                  </div>
+                </button>
+
+                {/* Inline thread + reply */}
+                {isOpen && (
+                  <div className="border-t border-border bg-muted/20 px-4 py-3 space-y-3">
+                    {threadLoading ? (
+                      <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
+                    ) : (
+                      <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                        {thread.map((m: any) => (
+                          <div key={m.id} className={`flex ${m.fromBuyer ? 'justify-start' : 'justify-end'}`}>
+                            <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${m.fromBuyer ? 'bg-background border border-border' : 'bg-accent text-accent-foreground'}`}>
+                              {m.imageUrl && <img src={m.imageUrl} alt="" className="rounded-lg mb-1 max-h-48" />}
+                              <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                              <p className={`text-[10px] mt-0.5 ${m.fromBuyer ? 'text-muted-foreground' : 'text-accent-foreground/70'}`}>
+                                {new Date(m.createdAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                        {thread.length === 0 && <p className="text-xs text-muted-foreground text-center py-4">Aucun message.</p>}
+                      </div>
+                    )}
+                    <div className="flex gap-2">
+                      <input
+                        value={reply}
+                        onChange={e => setReply(e.target.value)}
+                        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendReply(); } }}
+                        placeholder="Répondre au nom de la concession…"
+                        className="flex-1 px-3 py-2 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
+                      />
+                      <button
+                        type="button"
+                        onClick={sendReply}
+                        disabled={sending || !reply.trim()}
+                        className="px-4 py-2 rounded-xl bg-accent text-accent-foreground text-sm font-medium disabled:opacity-50 hover:bg-accent/90 transition-colors"
+                      >
+                        {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Envoyer'}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -12849,6 +12941,7 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
     </div>
   );
 }
+
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 

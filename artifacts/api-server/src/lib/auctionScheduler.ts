@@ -71,7 +71,7 @@ async function closeLiveAuctions(): Promise<void> {
   }
 }
 
-async function closeAuction(auction: {
+export async function closeAuction(auction: {
   id: number;
   listingId: number;
   sellerId: number;

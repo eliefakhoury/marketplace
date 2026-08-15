@@ -1,11 +1,13 @@
 import { Router, type IRouter } from "express";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
-import { eq, and, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, lt } from "drizzle-orm";
-import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable } from "@workspace/db";
+import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, lt } from "drizzle-orm";
+import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 import { createNotification } from "../lib/notifications";
+import { sendPushToUser } from "../lib/pushNotifications";
+import { parseNotifPrefs } from "../lib/notificationPrefs";
 
 // Rate limit: max 3 leads per IP per hour
 const leadRateLimit = rateLimit({
@@ -1396,6 +1398,204 @@ router.get('/dealers/:dealerId/auctions', requireAuth, async (req, res): Promise
     .limit(50);
 
   res.json(rows);
+});
+
+// ── Pro-space messagerie: conversations on the dealership's listings ─────────
+
+async function loadDealerConversation(dealerId: number, convId: number) {
+  const [row] = await db
+    .select({ conv: conversationsTable, listingDealerId: listingsTable.dealerId })
+    .from(conversationsTable)
+    .innerJoin(listingsTable, eq(conversationsTable.listingId, listingsTable.id))
+    .where(eq(conversationsTable.id, convId))
+    .limit(1);
+  if (!row || row.listingDealerId !== dealerId) return null;
+  return row.conv;
+}
+
+// GET /dealers/:dealerId/conversations — buyer conversations on dealership listings
+router.get('/dealers/:dealerId/conversations', requireAuth, async (req, res): Promise<void> => {
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: 'Invalid dealer id' }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: 'Dealer not found' }); return; }
+  if (user.role !== 'admin' && !(await hasDealerSection(user.id, dealer, ['leads']))) {
+    res.status(403).json({ error: 'Forbidden' }); return;
+  }
+
+  const rows = await db
+    .select({
+      id: conversationsTable.id,
+      listingId: conversationsTable.listingId,
+      buyerId: conversationsTable.buyerId,
+      sellerId: conversationsTable.sellerId,
+      lastMessageAt: conversationsTable.lastMessageAt,
+      createdAt: conversationsTable.createdAt,
+      listingTitle: listingsTable.title,
+      listingImages: listingsTable.images,
+      buyerName: usersTable.name,
+      buyerAvatarUrl: usersTable.avatarUrl,
+      lastMessageBody: sql<string | null>`(SELECT m.body FROM messages m WHERE m.conversation_id = ${conversationsTable.id} ORDER BY m.created_at DESC LIMIT 1)`,
+      unreadCount: sql<number>`(SELECT count(*)::int FROM messages m WHERE m.conversation_id = ${conversationsTable.id} AND m.sender_id = ${conversationsTable.buyerId} AND m.read_at IS NULL)`,
+    })
+    .from(conversationsTable)
+    .innerJoin(listingsTable, eq(conversationsTable.listingId, listingsTable.id))
+    .innerJoin(usersTable, eq(conversationsTable.buyerId, usersTable.id))
+    .where(eq(listingsTable.dealerId, dealerId))
+    .orderBy(desc(conversationsTable.lastMessageAt))
+    .limit(100);
+
+  res.json(rows);
+});
+
+// GET /dealers/:dealerId/conversations/:convId/messages — thread (marks buyer messages read)
+router.get('/dealers/:dealerId/conversations/:convId/messages', requireAuth, async (req, res): Promise<void> => {
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  const convId = parseInt(String(req.params.convId), 10);
+  if (isNaN(dealerId) || isNaN(convId)) { res.status(400).json({ error: 'Invalid id' }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: 'Dealer not found' }); return; }
+  if (user.role !== 'admin' && !(await hasDealerSection(user.id, dealer, ['leads']))) {
+    res.status(403).json({ error: 'Forbidden' }); return;
+  }
+  const conv = await loadDealerConversation(dealerId, convId);
+  if (!conv) { res.status(404).json({ error: 'Conversation not found' }); return; }
+
+  const msgs = await db.select().from(messagesTable)
+    .where(eq(messagesTable.conversationId, convId))
+    .orderBy(asc(messagesTable.createdAt))
+    .limit(500);
+
+  // Mark buyer messages as read (the dealership has now seen them)
+  await db.update(messagesTable)
+    .set({ readAt: new Date() })
+    .where(and(
+      eq(messagesTable.conversationId, convId),
+      eq(messagesTable.senderId, conv.buyerId),
+      sql`${messagesTable.readAt} IS NULL`,
+    ));
+
+  res.json(msgs.map(m => ({ ...m, fromBuyer: m.senderId === conv.buyerId })));
+});
+
+// POST /dealers/:dealerId/conversations/:convId/messages — reply as the dealership
+router.post('/dealers/:dealerId/conversations/:convId/messages', requireAuth, async (req, res): Promise<void> => {
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  const convId = parseInt(String(req.params.convId), 10);
+  if (isNaN(dealerId) || isNaN(convId)) { res.status(400).json({ error: 'Invalid id' }); return; }
+  const body = String(req.body?.body ?? '').trim();
+  if (!body) { res.status(400).json({ error: 'body required' }); return; }
+  if (body.length > 2000) { res.status(400).json({ error: 'Message trop long (2000 caractères max)' }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: 'Dealer not found' }); return; }
+  if (user.role !== 'admin' && !(await hasDealerSection(user.id, dealer, ['leads']))) {
+    res.status(403).json({ error: 'Forbidden' }); return;
+  }
+  const conv = await loadDealerConversation(dealerId, convId);
+  if (!conv) { res.status(404).json({ error: 'Conversation not found' }); return; }
+
+  // Bilateral block check — same rule as the normal messaging endpoint: if
+  // either participant blocked the other, the dealership may not message.
+  const blocks = await db.select({ id: blocksTable.id }).from(blocksTable)
+    .where(or(
+      and(eq(blocksTable.blockerId, conv.buyerId), eq(blocksTable.blockedId, conv.sellerId)),
+      and(eq(blocksTable.blockerId, conv.sellerId), eq(blocksTable.blockedId, conv.buyerId)),
+    )).limit(1);
+  if (blocks.length > 0) { res.status(403).json({ error: 'Messaging is blocked' }); return; }
+
+  // The reply is sent in the dealership's voice: the conversation's seller
+  // participant (the listing owner), so the buyer sees one consistent contact.
+  const [message] = await db.insert(messagesTable)
+    .values({ conversationId: convId, senderId: conv.sellerId, body })
+    .returning();
+  await db.update(conversationsTable)
+    .set({ lastMessageAt: new Date() })
+    .where(eq(conversationsTable.id, convId));
+
+  // Notify the buyer (in-app + push, respecting their message preferences)
+  const notifTitle = '💬 Nouveau message';
+  const notifBody = body.length > 80 ? body.slice(0, 77) + '…' : body;
+  const notifUrl = `/messages/${convId}`;
+  await createNotification({ userId: conv.buyerId, type: 'message', title: notifTitle, body: notifBody, url: notifUrl });
+  ;(async () => {
+    try {
+      const [buyer] = await db.select({ notificationPrefs: usersTable.notificationPrefs })
+        .from(usersTable).where(eq(usersTable.id, conv.buyerId)).limit(1);
+      const prefs = parseNotifPrefs(buyer?.notificationPrefs);
+      if (!prefs.messages) return;
+      await sendPushToUser(conv.buyerId, { title: notifTitle, body: notifBody, url: notifUrl }).catch(() => {});
+    } catch { /* non-critical */ }
+  })();
+
+  res.status(201).json(message);
+});
+
+// POST /dealers/:dealerId/auctions/:auctionId/relaunch — re-run an ended auction with no winner
+router.post('/dealers/:dealerId/auctions/:auctionId/relaunch', requireAuth, async (req, res): Promise<void> => {
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  const auctionId = parseInt(String(req.params.auctionId), 10);
+  if (isNaN(dealerId) || isNaN(auctionId)) { res.status(400).json({ error: 'Invalid id' }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: 'Dealer not found' }); return; }
+  if (user.role !== 'admin' && !(await hasDealerSection(user.id, dealer, ['annonces']))) {
+    res.status(403).json({ error: 'Forbidden' }); return;
+  }
+
+  const [src] = await db
+    .select({ auction: auctionsTable, listingDealerId: listingsTable.dealerId, listingStatus: listingsTable.status })
+    .from(auctionsTable)
+    .innerJoin(listingsTable, eq(auctionsTable.listingId, listingsTable.id))
+    .where(eq(auctionsTable.id, auctionId))
+    .limit(1);
+  if (!src || src.listingDealerId !== dealerId) { res.status(404).json({ error: 'Enchère introuvable' }); return; }
+  if (src.auction.status !== 'ended' || src.auction.winnerId != null) {
+    res.status(400).json({ error: 'Seules les enchères terminées sans acquéreur peuvent être relancées' }); return;
+  }
+  if (src.listingStatus !== 'live') {
+    res.status(400).json({ error: "L'annonce n'est plus active" }); return;
+  }
+  // Same duration as the original run, clamped to 1–7 days
+  const origMs = new Date(src.auction.endsAt).getTime() - new Date(src.auction.startsAt).getTime();
+  const durationMs = Math.min(Math.max(origMs, 24 * 3600_000), 7 * 24 * 3600_000);
+  const now = new Date();
+
+  // Atomic duplicate check + insert: a per-listing advisory lock inside a
+  // transaction makes simultaneous relaunch requests mutually exclusive.
+  let created: typeof auctionsTable.$inferSelect | undefined;
+  try {
+    created = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(874001, ${src.auction.listingId})`);
+      const [existing] = await tx.select({ id: auctionsTable.id }).from(auctionsTable)
+        .where(and(
+          eq(auctionsTable.listingId, src.auction.listingId),
+          inArray(auctionsTable.status, ['live', 'scheduled']),
+        )).limit(1);
+      if (existing) throw new Error('DUPLICATE_AUCTION');
+      const [row] = await tx.insert(auctionsTable).values({
+        listingId: src.auction.listingId,
+        sellerId: src.auction.sellerId,
+        startingBid: src.auction.startingBid,
+        reservePrice: src.auction.reservePrice,
+        incrementMin: src.auction.incrementMin,
+        startsAt: now,
+        endsAt: new Date(now.getTime() + durationMs),
+        status: 'live',
+      }).returning();
+      return row;
+    });
+  } catch (err) {
+    if (err instanceof Error && err.message === 'DUPLICATE_AUCTION') {
+      res.status(409).json({ error: 'Une enchère est déjà en cours sur cette annonce' }); return;
+    }
+    throw err;
+  }
+
+  res.status(201).json(created);
 });
 
 // PATCH /dealers/:dealerId/listings/:listingId — internal edit from the pro dashboard.

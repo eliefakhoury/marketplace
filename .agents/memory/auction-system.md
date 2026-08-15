@@ -52,3 +52,9 @@ Reserve price bid identity is never exposed — bid history masks all bidders as
 - Bid: conditional UPDATE guarded by `status='live' AND ends_at>now() AND current_bid = <value read>` (isNull when no bid yet); no row → 409 "actualisez et réessayez". Insert the auction_bids row only AFTER the claim succeeds.
 - Winner conversation: participant/sender must be the LISTING owner (listings.user_id), not auctions.seller_id — a staff member may have created the auction and wouldn't be a participant of an existing (listing, buyer) conversation.
 - **Why:** duplicate scheduler instances double-send notifications; last-second bids can desync winner_id from current_bid.
+
+## Relaunch + dealer messagerie (2026-08-15)
+- Relaunch endpoint uses `pg_advisory_xact_lock(874001, listingId)` inside a transaction to make duplicate-check + insert atomic; concurrent relaunches → one 201, one 409.
+- Dealer pro-space replies (POST /dealers/:id/conversations/:convId/messages) must mirror the normal messaging endpoint: bilateral block check via blocksTable + buyer in-app notification (awaited) + push respecting prefs.messages. Sender is conversation.sellerId (dealership voice).
+- Bid endpoint returns 201 (not 200) on success — tests must expect 201.
+- Concurrency tests live in src/__tests__/auction-concurrency.test.ts (8 tests): bid races, duplicate closeAuction, close-vs-late-bid, blocked buyer, cross-dealer denial, concurrent relaunch.
