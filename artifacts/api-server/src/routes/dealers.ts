@@ -105,7 +105,7 @@ async function getDealerRole(userId: number, dealer: { id: number; userId: numbe
  * Owners and managers have full access; sellers are limited to their stored
  * permissions list (null = all sections, mirroring the dashboard nav gating).
  */
-async function hasDealerSection(userId: number, dealer: { id: number; userId: number; status?: string | null }, sections: string[]): Promise<boolean> {
+export async function hasDealerSection(userId: number, dealer: { id: number; userId: number; status?: string | null }, sections: string[]): Promise<boolean> {
   const access = await getDealerAccess(userId, dealer);
   if (!access) return false;
   if (access.role === 'owner' || access.role === 'manager') return true;

@@ -24,8 +24,10 @@ import {
   auctionWatchersTable,
   listingsTable,
   usersTable,
+  dealersTable,
 } from "@workspace/db";
 import { requireAuth, requireAdmin, type AuthenticatedRequest } from "../middlewares/auth";
+import { hasDealerSection } from "./dealers";
 import { logger } from "../lib/logger";
 import { createNotification } from "../lib/notifications";
 import { sendPushToUser } from "../lib/pushNotifications";
@@ -478,12 +480,22 @@ router.post("/auctions", requireAuth, async (req: Request, res: Response): Promi
   }
 
   const [listing] = await db
-    .select({ id: listingsTable.id, userId: listingsTable.userId, status: listingsTable.status })
+    .select({ id: listingsTable.id, userId: listingsTable.userId, status: listingsTable.status, dealerId: listingsTable.dealerId })
     .from(listingsTable)
-    .where(and(eq(listingsTable.id, Number(listingId)), eq(listingsTable.userId, user.id)))
+    .where(eq(listingsTable.id, Number(listingId)))
     .limit(1);
 
-  if (!listing) {
+  // Personal listing: only the owner. Dealership listing: any member with the
+  // 'annonces' permission (or admin) can auction it from the pro space.
+  let allowed = !!listing && listing.userId === user.id;
+  if (listing && !allowed && listing.dealerId != null) {
+    const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, listing.dealerId)).limit(1);
+    if (dealer && (user.role === "admin" || (await hasDealerSection(user.id, dealer, ["annonces"])))) {
+      allowed = true;
+    }
+  }
+
+  if (!listing || !allowed) {
     res.status(404).json({ error: "Annonce introuvable ou ne vous appartient pas" });
     return;
   }

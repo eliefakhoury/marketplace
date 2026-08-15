@@ -11502,6 +11502,90 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
   );
 }
 
+
+// ── Internal auction panel — put a dealership listing up for auction from the pro space ──
+function DealerAuctionPanel({ listing, onClose, onCreated }: { listing: any; onClose: () => void; onCreated: () => void }) {
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
+  const [startingBid, setStartingBid] = useState(String(listing.price ?? ''));
+  const [hasReserve, setHasReserve] = useState(false);
+  const [reservePrice, setReservePrice] = useState('');
+  const [durationDays, setDurationDays] = useState(3);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async () => {
+    const sb = parseInt(startingBid, 10);
+    if (isNaN(sb) || sb < 100000) {
+      toast({ title: 'Mise de départ invalide', description: 'Minimum 100 000 FCFA.', variant: 'destructive' });
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const now = new Date();
+      const auction: any = await customFetch('/api/auctions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          listingId: listing.id,
+          startingBid: sb,
+          ...(hasReserve && reservePrice ? { reservePrice: parseInt(reservePrice, 10) } : {}),
+          startsAt: now.toISOString(),
+          endsAt: new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString(),
+        }),
+      });
+      toast({ title: 'Enchère lancée ✓', description: 'Le véhicule est visible dans la section Enchères.' });
+      onCreated();
+      onClose();
+      if (auction?.id) setLocation(`/encheres/${auction.id}`);
+    } catch (err: any) {
+      toast({ title: 'Erreur', description: err?.data?.error ?? err?.message ?? "La création de l'enchère a échoué.", variant: 'destructive' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const inputCls = 'w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-accent/40';
+  return (
+    <div className="bg-card border border-amber-300 rounded-2xl">
+      <div className="flex items-center justify-between p-5 border-b border-border">
+        <div>
+          <h3 className="font-semibold text-base">Mettre aux enchères : {listing.title}</h3>
+          <p className="text-xs text-muted-foreground mt-0.5">Enchère au nom de la concession — les acheteurs enchérissent pendant la durée choisie.</p>
+        </div>
+        <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors"><X className="w-5 h-5" /></button>
+      </div>
+      <div className="p-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label className="text-xs font-medium text-muted-foreground">Mise de départ (FCFA) *</label>
+          <input className={inputCls} type="number" value={startingBid} onChange={e => setStartingBid(e.target.value)} placeholder="100000 min" />
+        </div>
+        <div>
+          <label className="text-xs font-medium text-muted-foreground">Durée</label>
+          <select className={inputCls} value={durationDays} onChange={e => setDurationDays(parseInt(e.target.value, 10))}>
+            <option value={1}>1 jour</option><option value={3}>3 jours</option>
+            <option value={5}>5 jours</option><option value={7}>7 jours</option>
+          </select>
+        </div>
+        <div>
+          <label className="text-xs font-medium text-muted-foreground flex items-center gap-2">
+            <input type="checkbox" checked={hasReserve} onChange={e => setHasReserve(e.target.checked)}
+              className="rounded border-border text-accent focus:ring-accent/40" />
+            Prix de réserve
+          </label>
+          <input className={inputCls} type="number" value={reservePrice} onChange={e => setReservePrice(e.target.value)}
+            placeholder="Prix minimum secret" disabled={!hasReserve} />
+        </div>
+      </div>
+      <div className="flex items-center justify-end gap-2 p-5 border-t border-border">
+        <Button variant="outline" onClick={onClose} disabled={submitting}>Annuler</Button>
+        <Button onClick={handleSubmit} disabled={submitting} className="bg-amber-500 text-white hover:bg-amber-600">
+          {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : null}Lancer l'enchère
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 // ── Dealer listings manager ────────────────────────────────────────────────────
 export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefrontUrl, allExportListings }: {
   dealerId: number; onSell: () => void; onMarketplace: () => void; storefrontUrl: string; allExportListings?: any[];
@@ -11517,6 +11601,7 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
   // Internal deposit dialog state
   const [depositOpen, setDepositOpen] = useState(false);
   const [editListing, setEditListing] = useState<any | null>(null);
+  const [auctionListing, setAuctionListing] = useState<any | null>(null);
 
   // CSV import dialog state
   const [csvDialogOpen, setCsvDialogOpen] = useState(false);
@@ -11693,6 +11778,12 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
       {/* Internal deposit form — inline within the page */}
       {depositOpen && !editListing && (
         <DealerDepositPanel dealerId={dealerId} onClose={() => setDepositOpen(false)} onCreated={() => refetch()} />
+      )}
+
+      {/* Internal auction form — inline within the page */}
+      {auctionListing && (
+        <DealerAuctionPanel key={auctionListing.id} listing={auctionListing}
+          onClose={() => setAuctionListing(null)} onCreated={() => refetch()} />
       )}
 
       {/* Internal edit form — pro listings only, inline within the page */}
@@ -12055,6 +12146,12 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
                     <button onClick={() => setLocation(`/sell/boost/${l.id}`)}
                       className="text-xs px-2.5 py-1.5 rounded-lg border border-accent text-accent hover:bg-accent/10 transition-colors">
                       Booster
+                    </button>
+                  )}
+                  {l.status === 'live' && (
+                    <button onClick={() => { setDepositOpen(false); setEditListing(null); setAuctionListing(l); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                      className="text-xs px-2.5 py-1.5 rounded-lg border border-amber-400 text-amber-600 hover:bg-amber-50 transition-colors">
+                      Enchère
                     </button>
                   )}
                   {l.status === 'live' && (
