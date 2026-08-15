@@ -330,7 +330,7 @@ export function DealerAboutTab({
     return (
       <div key={gi}>
         {card.title && <h2 className={`text-xl mb-4 tracking-wide ${h2AlignCls} ${card.titleCaps !== false ? 'uppercase' : ''}`} style={{ fontFamily: card.titleFont || _gh2Font || undefined, fontStyle: (card as any).titleItalic ? 'italic' : (_gh2Italic ? 'italic' : undefined), fontSize: card.titleSize ? (_gh2SzM[card.titleSize] ?? undefined) : (_gh2Size ? (_gh2SzM[_gh2Size] ?? undefined) : undefined), fontWeight: (card as any).titleBold === false ? 400 : (card as any).titleBold === true ? 700 : (_gh2Bold === false ? 400 : 700), color: (card as any).titleColor || _gh2Color || undefined }}>{card.title}</h2>}
-        <div className={`bg-card border border-border p-5 flex items-start gap-4${card.shadow ? ' shadow-md' : ''}`}>
+        <div className={`bg-card border border-border p-5 flex items-start gap-4${card.shadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
           {card.icon ? <div className={`rounded-xl ${icoH2Cls}`} style={icoH2BoxStyle}>{renderWhyIcon(card.icon, icoH2IcnCls)}</div> : null}
           <div>
             {card.subtitle && <h3 className={`text-lg mb-2 tracking-wide ${h3AlignCls} ${_h3CapsOn((card as any).subtitleCaps) ? 'uppercase' : ''}`} style={_h3St(card, 'subtitle')}>{card.subtitleIcon && <span className={`mr-1.5 align-middle relative -top-px ${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(card.subtitleIcon, icoH3IcnCls)}</span>}{card.subtitle}</h3>}
@@ -379,7 +379,7 @@ export function DealerAboutTab({
                   {disp.descriptionSubtitle && (
                     <h3 className={`${(disp as any).descriptionSubtitleSize ? `text-${(disp as any).descriptionSubtitleSize}` : 'text-lg'} mb-4 tracking-wide ${(disp as any).descriptionSubtitleAlign === 'center' ? 'text-center justify-center' : (disp as any).descriptionSubtitleAlign === 'right' ? 'text-right justify-end' : (disp as any).descriptionSubtitleAlign === 'left' ? 'text-left justify-start' : `${h3AlignCls} ${h3JustifyCls}`} flex items-center gap-1.5 ${disp.descriptionSubtitleBold !== false ? 'font-bold' : 'font-normal'} ${disp.descriptionSubtitleCaps ? 'uppercase' : ''}`} style={{ fontFamily: (disp as any).descriptionSubtitleFont || undefined, fontStyle: (disp as any).descriptionSubtitleItalic ? 'italic' : undefined, color: (disp as any).descriptionSubtitleColor || undefined }}>{disp.descriptionSubtitleIcon && <span className={`${icoH3Cls}`} style={icoH3BoxStyle}>{renderWhyIcon(disp.descriptionSubtitleIcon as string, icoH3IcnCls)}</span>}{disp.descriptionSubtitle as string}</h3>
                   )}
-                  <div className={`bg-card border border-border p-6${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
+                  <div className={`bg-card border border-border p-6${disp.descriptionCardShadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
                     {typeof (disp as any).dealerType === 'string' && (disp as any).dealerType.trim() !== '' && (
                       <span className="inline-flex items-center gap-1.5 bg-muted text-muted-foreground text-xs font-semibold px-2.5 py-1 rounded-full border border-border mb-4">
                         <Car className="w-3.5 h-3.5" />
@@ -557,7 +557,7 @@ export function DealerAboutTab({
           <h2 className={`text-xl ${h2BoldCls} mb-6 ${h2CapsCls} tracking-wide flex items-center ${h2JustifyCls} gap-2`} style={h2InlineStyle}>
             <BarChart2 className="w-5 h-5" />{t('Statistiques')}
           </h2>
-          <div className={`bg-card border border-border p-6${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
+          <div className={`bg-card border border-border p-6${disp.descriptionCardShadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
               <div>
                 <p className="text-2xl font-bold text-green-600">{liveCount}</p>
@@ -605,7 +605,7 @@ export function DealerAboutTab({
             <h2 className={`text-xl ${h2BoldCls} mb-6 ${h2CapsCls} tracking-wide flex items-center ${h2JustifyCls} gap-2`} style={h2InlineStyle}>
               <Clock className="w-5 h-5" />{t("Horaires d'ouverture")}
             </h2>
-            <div className={`bg-card border border-border p-6${(disp as any).descriptionCardShadow ? ' shadow-md' : ''}`}>
+            <div className={`bg-card border border-border p-6${(disp as any).descriptionCardShadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
               <div className="flex items-center gap-3 mb-4">
                 {todayRowAP && (
                   <span className={`text-sm px-3 py-1.5 rounded-full font-semibold ${isOpenNowAP ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
@@ -653,7 +653,7 @@ export function DealerAboutTab({
             <h2 className={`text-xl ${h2BoldCls} mb-4 ${h2CapsCls} tracking-wide flex items-center ${h2JustifyCls} gap-2`} style={h2InlineStyle}>
               <ShieldCheck className="w-5 h-5" />{t('Certifications')}
             </h2>
-            <div className={`bg-card border border-border p-5${disp.descriptionCardShadow ? ' shadow-md' : ''}`}>
+            <div className={`bg-card border border-border p-5${disp.descriptionCardShadow ? ' shadow-md' : ''}`} style={_cardRadStyle}>
               <p className="text-sm text-muted-foreground leading-relaxed">{(disp as any).certifications}</p>
             </div>
           </div>
