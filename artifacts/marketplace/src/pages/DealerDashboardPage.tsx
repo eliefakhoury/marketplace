@@ -14243,6 +14243,8 @@ function PortalThemeSection({ dealerId, displayOptions }: { dealerId: number; di
     { key: 'portalSecondary', label: 'Couleur secondaire',    hint: 'Dégradé de l\u2019élément actif',      fallback: '#fb923c' },
     { key: 'portalMenuBg',    label: 'Fond du menu',          hint: 'Arrière-plan de la barre latérale', fallback: '#061530' },
     { key: 'portalFontColor', label: 'Couleur de la police',  hint: 'Texte du menu',                    fallback: '#94a3b8' },
+    { key: 'portalCtaColor',     label: 'Couleur des boutons d\u2019action', hint: 'Boutons principaux du portail', fallback: '#f59e0b' },
+    { key: 'portalCtaTextColor', label: 'Texte des boutons d\u2019action',   hint: 'Couleur du texte des boutons',  fallback: '#1a1a1a' },
   ];
 
   const [local, setLocal] = React.useState<Record<string, string>>(() =>
@@ -14252,6 +14254,28 @@ function PortalThemeSection({ dealerId, displayOptions }: { dealerId: number; di
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [displayOptions]);
   const [saving, setSaving] = React.useState(false);
+  const [logoUploading, setLogoUploading] = React.useState(false);
+  const logoInputRef = React.useRef<HTMLInputElement>(null);
+  const portalLogoUrl: string = parsed.portalLogoUrl ?? '';
+
+  const handleLogoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { toast({ title: 'Fichier invalide', description: 'Sélectionnez une image.', variant: 'destructive' }); return; }
+    if (file.size > 5 * 1024 * 1024) { toast({ title: 'Fichier trop grand', description: 'Le logo doit faire moins de 5 Mo.', variant: 'destructive' }); return; }
+    setLogoUploading(true);
+    try {
+      const token = localStorage.getItem('automoto_token');
+      const crispFile = await sharpLogoFile(file).catch(() => file);
+      const url = await uploadImage(crispFile, token);
+      await save({ portalLogoUrl: url });
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible de mettre à jour le logo.', variant: 'destructive' });
+    } finally {
+      setLogoUploading(false);
+      if (logoInputRef.current) logoInputRef.current.value = '';
+    }
+  };
 
   const save = async (patch: Record<string, string>) => {
     setSaving(true);
@@ -14277,6 +14301,27 @@ function PortalThemeSection({ dealerId, displayOptions }: { dealerId: number; di
       <div>
         <h2 className="text-lg font-bold flex items-center gap-2"><Sparkles className="w-5 h-5 text-accent" />My Autolab</h2>
         <p className="text-sm text-muted-foreground mt-1">Personnalisez les couleurs de votre portail professionnel. Ces réglages ne changent que votre tableau de bord, pas votre vitrine publique.</p>
+      </div>
+
+      {/* ── Logo du portail ── */}
+      <div className="space-y-1.5">
+        <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Logo du portail</label>
+        <div className="flex items-center gap-3">
+          <div className="w-14 h-14 rounded-xl border border-border bg-muted overflow-hidden flex items-center justify-center flex-shrink-0">
+            {portalLogoUrl
+              ? <img src={portalLogoUrl} alt="Logo du portail" className="w-full h-full object-cover" />
+              : <Sparkles className="w-5 h-5 text-muted-foreground" />}
+          </div>
+          <input ref={logoInputRef} type="file" accept="image/*" className="hidden" onChange={handleLogoFile} />
+          <Button variant="outline" size="sm" disabled={logoUploading} onClick={() => logoInputRef.current?.click()}>
+            {logoUploading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+            {portalLogoUrl ? 'Changer le logo' : 'Ajouter un logo'}
+          </Button>
+          {portalLogoUrl && (
+            <Button variant="ghost" size="sm" disabled={logoUploading} onClick={() => save({ portalLogoUrl: '' })}>Supprimer</Button>
+          )}
+        </div>
+        <p className="text-[11px] text-muted-foreground">Affiché en haut du menu de votre portail professionnel.</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -14499,6 +14544,36 @@ export default function DealerDashboardPage() {
     : undefined;
   const portalInactiveStyle: React.CSSProperties | undefined = portalFontColor ? { color: portalFontColor } : undefined;
   const portalNavStyle = (active: boolean) => (active ? portalActiveStyle : portalInactiveStyle);
+  const portalLogoUrl: string = _portalDisp.portalLogoUrl ?? '';
+  const portalCtaColor: string = _portalDisp.portalCtaColor ?? '';
+  const portalCtaTextColor: string = _portalDisp.portalCtaTextColor ?? '';
+  // Convert hex to the "H S% L%" triple the CSS --accent variable expects
+  const hexToHslTriple = (hex: string): string | null => {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+    if (!m) return null;
+    const n = parseInt(m[1], 16);
+    const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    let h = 0, sat = 0;
+    if (max !== min) {
+      const dd = max - min;
+      sat = l > 0.5 ? dd / (2 - max - min) : dd / (max + min);
+      if (max === r) h = ((g - b) / dd + (g < b ? 6 : 0));
+      else if (max === g) h = (b - r) / dd + 2;
+      else h = (r - g) / dd + 4;
+      h *= 60;
+    }
+    return `${Math.round(h)} ${Math.round(sat * 100)}% ${Math.round(l * 100)}%`;
+  };
+  const portalRootStyle: React.CSSProperties | undefined = (() => {
+    const st: Record<string, string> = {};
+    const acc = portalCtaColor && hexToHslTriple(portalCtaColor);
+    const accFg = portalCtaTextColor && hexToHslTriple(portalCtaTextColor);
+    if (acc) st['--accent'] = acc;
+    if (accFg) st['--accent-foreground'] = accFg;
+    return Object.keys(st).length ? (st as React.CSSProperties) : undefined;
+  })();
   // Staff access: owner sees everything; staff sees only their permitted sections
   const isOwner: boolean = (d?.isOwner !== false); // true if isOwner field absent (old API) or explicitly true
   const staffRole: string | undefined = d?.staffRole;
@@ -14525,7 +14600,7 @@ export default function DealerDashboardPage() {
   const isSettingsActive      = SETTINGS_SECTIONS.includes(section);
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="min-h-screen bg-background flex flex-col" style={portalRootStyle}>
 
       {/* ── Body: sidebar + content ── */}
       <div className="flex flex-1 w-full">
@@ -14536,8 +14611,8 @@ export default function DealerDashboardPage() {
           <div className="px-4 pt-5 pb-4 border-b border-white/[0.07]">
             <div className="flex items-center gap-3">
               <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-white/15 to-white/5 ring-1 ring-white/20 overflow-hidden flex-shrink-0 flex items-center justify-center text-white font-bold text-sm shadow-lg">
-                {d?.logoUrl
-                  ? <img src={d.logoUrl} alt="" className="w-full h-full object-cover" />
+                {(portalLogoUrl || d?.logoUrl)
+                  ? <img src={portalLogoUrl || d.logoUrl} alt="" className="w-full h-full object-cover" />
                   : d?.name?.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2) ?? 'C'
                 }
               </div>
