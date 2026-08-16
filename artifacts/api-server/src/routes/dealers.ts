@@ -1259,7 +1259,7 @@ router.patch("/dealers/:dealerId/staff/:staffId", requireAuth, async (req, res):
   if (isNaN(dealerId) || isNaN(staffId)) { res.status(400).json({ error: "Invalid params" }); return; }
 
   const { role, permissions, photoUrl, branch } = req.body as { role?: string; permissions?: string[] | null; photoUrl?: string | null; branch?: string | null };
-  const ASSIGNABLE_ROLES = ["seller", "manager", "general", "admin", "forecourt"];
+  const ASSIGNABLE_ROLES = ["seller", "manager", "general", "admin", "forecourt", "demarcheur"];
   if (role !== undefined && !ASSIGNABLE_ROLES.includes(role)) {
     res.status(400).json({ error: "Invalid role" }); return; // owner role is not assignable via API
   }

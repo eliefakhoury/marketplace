@@ -9746,7 +9746,7 @@ function DealerDashboardStaffCard({ dealerId, onManage }: { dealerId: number; on
     enabled: !!dealerId,
   });
   const members: any[] = Array.isArray(staff) ? staff : [];
-  const ROLE_LABEL: Record<string, string> = { manager: 'Manager', seller: 'Commercial', vendeur: 'Commercial', editeur: 'Éditeur', general: 'Staff général', admin: 'Staff administratif', forecourt: 'Staff de parc' };
+  const ROLE_LABEL: Record<string, string> = { manager: 'Manager', seller: 'Commercial', vendeur: 'Commercial', editeur: 'Éditeur', general: 'Staff général', admin: 'Staff administratif', forecourt: 'Staff de parc', demarcheur: 'Démarcheur' };
   return (
     <div className="bg-card border border-border rounded-2xl shadow-sm p-5 space-y-3">
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -11456,7 +11456,7 @@ export function StaffManager({ dealerId, onChangePinClick }: { dealerId: number;
   const [staff, setStaff] = useState<any[]>([]);
   const [loadingStaff, setLoadingStaff] = useState(true);
   const [phone, setPhone] = useState('');
-  const [role, setRole] = useState<'seller' | 'manager' | 'general' | 'admin' | 'forecourt'>('seller');
+  const [role, setRole] = useState<'seller' | 'manager' | 'general' | 'admin' | 'forecourt' | 'demarcheur'>('seller');
   const [branch, setBranch] = useState('');
   const [otpStep, setOtpStep] = useState(false);   // true = code sent, waiting for OTP entry
   const [otpCode, setOtpCode] = useState('');
@@ -11743,6 +11743,7 @@ export function StaffManager({ dealerId, onChangePinClick }: { dealerId: number;
                       <option value="general">Staff général</option>
                       <option value="admin">Staff administratif</option>
                       <option value="forecourt">Staff de parc</option>
+                      <option value="demarcheur">Démarcheur</option>
                     </select>
                     {branches.length > 0 && (
                       <select
@@ -11907,6 +11908,7 @@ export function StaffManager({ dealerId, onChangePinClick }: { dealerId: number;
             <option value="general">Staff général</option>
             <option value="admin">Staff administratif</option>
             <option value="forecourt">Staff de parc</option>
+            <option value="demarcheur">Démarcheur</option>
           </select>
         </div>
         {branches.length > 0 && (
