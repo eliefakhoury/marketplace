@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import ContactModal from '@/components/ContactModal';
 import { useParams, useLocation } from 'wouter';
 import { useQuery } from '@tanstack/react-query';
 import SeoHead from '@/components/SeoHead';
@@ -35,6 +36,7 @@ export default function DealerListingDetailPage() {
   const { data: listing, isLoading: listingLoading } = useGetListing(Number(listingId));
   const incrementView = useIncrementListingView();
   const startConversation = useStartConversation();
+  const [showContactModal, setShowContactModal] = React.useState(false);
 
   const [activeIdx, setActiveIdx] = useState(0);
   const [showBooking, setShowBooking] = useState(false);
@@ -101,15 +103,9 @@ export default function DealerListingDetailPage() {
   };
 
   // ── Actions ────────────────────────────────────────────────────────────────
-  const handleContact = async () => {
+  const handleContact = () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
-    try {
-      const conv = await startConversation.mutateAsync({ data: { listingId: listing.id } });
-      setLocation(`/messages/${conv.id}`);
-    } catch (err: any) {
-      if (err?.status === 403) { setLocation(`/account?tab=parametres`); return; }
-      toast({ title: 'Erreur', description: "Impossible d'ouvrir la conversation", variant: 'destructive' });
-    }
+    setShowContactModal(true);
   };
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -347,6 +343,17 @@ export default function DealerListingDetailPage() {
           listingId={listing.id}
           title={listing.title}
           onClose={() => setShowBooking(false)}
+        />
+      )}
+      {showContactModal && listing && (
+        <ContactModal
+          listingId={listing.id}
+          title={listing.title}
+          logoUrl={logoUrl}
+          brandPrimary={brandPrimary}
+          brandCta={brandPrimary}
+          onClose={() => setShowContactModal(false)}
+          onVerificationRequired={() => setLocation('/account?tab=parametres')}
         />
       )}
     </div>

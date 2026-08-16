@@ -8,6 +8,7 @@ import { useGetListing, useIncrementListingView, useStartConversation, useGetDea
 import { useAuth } from '@/hooks/useAuth';
 import PriceDisplay from '@/components/PriceDisplay';
 import { useCurrency } from '@/hooks/useCurrency';
+import ContactModal from '@/components/ContactModal';
 import VerificationRequiredGate from '@/components/VerificationRequiredGate';
 import BookingModal from '@/components/BookingModal';
 import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Zap, Building2, ExternalLink, CalendarCheck, Flag, X, ChevronDown, ChevronLeft, ChevronRight, Share2, Copy, Check, Eye, Heart, Tag, AlertTriangle, CheckCircle2, ClipboardCheck, XCircle, AlertCircle, Gavel, Clock, Clock3, Link, Printer, QrCode, Code2, CalendarDays, TrendingDown, RefreshCw } from 'lucide-react';
@@ -621,6 +622,7 @@ export default function ListingDetailPage() {
   const [activeIdx, setActiveIdx] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [showVerifGate, setShowVerifGate] = useState(false);
+  const [showContactModal, setShowContactModal] = useState(false);
   const [showBooking, setShowBooking] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [showOffer, setShowOffer] = useState(false);
@@ -826,20 +828,9 @@ export default function ListingDetailPage() {
     return <VerificationRequiredGate onBack={() => { setShowVerifGate(false); window.history.back(); }} />;
   }
 
-  const handleContact = async () => {
+  const handleContact = () => {
     if (!isAuthenticated) { setLocation('/login'); return; }
-    try {
-      const conv = await startConversation.mutateAsync({ data: { listingId: listing.id } });
-      // Invalidate conversations cache so NavBar badge updates immediately
-      qc.invalidateQueries({ queryKey: ['/api/conversations'] });
-      // Pre-fill a greeting template the buyer can edit before sending
-      const template = `Bonjour, je suis intéressé(e) par votre annonce "${listing.title}". Pouvez-vous me donner plus d'informations ?`;
-      try { sessionStorage.setItem(`draft_conv_${conv.id}`, template); } catch {}
-      setLocation(`/messages/${conv.id}`);
-    } catch (err: any) {
-      if (err?.status === 403) { setShowVerifGate(true); return; }
-      toast({ title: 'Erreur', description: "Impossible d'ouvrir la conversation", variant: 'destructive' });
-    }
+    setShowContactModal(true);
   };
 
   const handleOffer = async () => {
@@ -2169,6 +2160,14 @@ export default function ListingDetailPage() {
             </div>
           </div>
         </div>
+      )}
+      {showContactModal && listing && (
+        <ContactModal
+          listingId={listing.id}
+          title={listing.title}
+          onClose={() => setShowContactModal(false)}
+          onVerificationRequired={() => setShowVerifGate(true)}
+        />
       )}
     </div>
 

@@ -10,6 +10,8 @@ interface ContactModalProps {
   listingId: number;
   /** Where to send the user if identity verification is required (listing detail page) */
   listingPath?: string;
+  /** Called instead of navigating when identity verification is required */
+  onVerificationRequired?: () => void;
   /** Vehicle / listing title shown under the header */
   title: string;
   onClose: () => void;
@@ -26,7 +28,7 @@ interface ContactModalProps {
 }
 
 export default function ContactModal({
-  listingId, title, onClose, logoUrl = null, listingPath,
+  listingId, title, onClose, logoUrl = null, listingPath, onVerificationRequired,
   brandPrimary = null, cardRad = 0,
   brandCta = null, brandCtaKind = 'solid', brandCtaRadius, brandCtaTextColor = '#ffffff', brandCtaHover = 'lighten',
 }: ContactModalProps) {
@@ -61,10 +63,11 @@ export default function ContactModal({
       setSentConvId(conv.id);
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 403) {
-        // Identity verification required — send the user to the listing page where the verification flow lives
+        // Identity verification required
         toast({ title: 'Vérification requise', description: 'Vérifiez votre identité pour contacter le vendeur.' });
         onClose();
-        setLocation(listingPath ?? `/listings/${listingId}`);
+        if (onVerificationRequired) onVerificationRequired();
+        else setLocation(listingPath ?? `/listings/${listingId}`);
         return;
       }
       toast({ title: 'Erreur', description: "Impossible d'envoyer le message.", variant: 'destructive' });
