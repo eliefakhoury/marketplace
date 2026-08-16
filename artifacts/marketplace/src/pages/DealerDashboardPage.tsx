@@ -9746,7 +9746,7 @@ function DealerDashboardStaffCard({ dealerId, onManage }: { dealerId: number; on
     enabled: !!dealerId,
   });
   const members: any[] = Array.isArray(staff) ? staff : [];
-  const ROLE_LABEL: Record<string, string> = { manager: 'Manager', vendeur: 'Vendeur', editeur: 'Éditeur' };
+  const ROLE_LABEL: Record<string, string> = { manager: 'Manager', seller: 'Commercial', vendeur: 'Commercial', editeur: 'Éditeur' };
   return (
     <div className="bg-card border border-border rounded-2xl shadow-sm p-5 space-y-3">
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -11116,7 +11116,7 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
                       }}
                       className="text-xs rounded-lg border border-border bg-background px-2 py-1 focus:outline-none disabled:opacity-50"
                     >
-                      <option value="seller">Vendeur</option>
+                      <option value="seller">Commercial</option>
                       <option value="manager">Manager</option>
                     </select>
                     <button
@@ -11234,7 +11234,7 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
             onChange={e => setRole(e.target.value as 'seller' | 'manager')}
             className="text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none"
           >
-            <option value="seller">Vendeur</option>
+            <option value="seller">Commercial</option>
             <option value="manager">Manager</option>
           </select>
         </div>
