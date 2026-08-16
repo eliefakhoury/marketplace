@@ -1,9 +1,9 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Response } from "express";
 import { scryptSync, randomBytes, timingSafeEqual } from "crypto";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
 import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, gt, lt, lte } from "drizzle-orm";
-import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable, dealerFinanceAuditTable } from "@workspace/db";
+import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable, dealerFinanceAuditTable, dealerInvoicesTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 import { generateOtp, sendWhatsAppOtp, twilioConfigured } from "../lib/twilio";
@@ -2819,21 +2819,23 @@ function parseDateRange(req: any, res: any): { start: string | null; end: string
   return { start, end };
 }
 
-/** Append an immutable audit-trail entry for the accounting section. Failures are logged, never fatal. */
-async function logFinanceAudit(dealerId: number, actor: { id: number; name?: string | null; phone?: string | null }, action: string, entity: string, entityId: number | null, details: string): Promise<void> {
-  try {
-    await db.insert(dealerFinanceAuditTable).values({
-      dealerId,
-      actorUserId: actor.id,
-      actorName: actor.name || actor.phone || `Utilisateur #${actor.id}`,
-      action,
-      entity,
-      entityId,
-      details: details.slice(0, 1000),
-    });
-  } catch (err) {
-    console.error("[finance-audit] failed to write entry:", err);
-  }
+type DbOrTx = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Append an immutable audit-trail entry for the accounting section.
+ * Runs on the given transaction so the financial mutation and its audit entry
+ * commit (or roll back) together — a mutation can never commit unlogged.
+ */
+async function logFinanceAudit(tx: DbOrTx, dealerId: number, actor: { id: number; name?: string | null; phone?: string | null }, action: string, entity: string, entityId: number | null, details: string): Promise<void> {
+  await tx.insert(dealerFinanceAuditTable).values({
+    dealerId,
+    actorUserId: actor.id,
+    actorName: actor.name || actor.phone || `Utilisateur #${actor.id}`,
+    action,
+    entity,
+    entityId,
+    details: details.slice(0, 1000),
+  });
 }
 
 // GET /dealers/:dealerId/accounting/expenses?startDate&endDate&category
@@ -2869,7 +2871,8 @@ router.post("/dealers/:dealerId/accounting/expenses", requireAuth, async (req, r
   if (!Number.isFinite(amt) || amt <= 0 || amt > 10_000_000_000) { res.status(400).json({ error: "Invalid amount" }); return; }
   if (typeof date !== "string" || !isValidIsoDate(date)) { res.status(400).json({ error: "Invalid date (YYYY-MM-DD)" }); return; }
   const user = (req as AuthenticatedRequest).user;
-  const [row] = await db.insert(dealerExpensesTable).values({
+  const row = await db.transaction(async (tx) => {
+  const [inserted] = await tx.insert(dealerExpensesTable).values({
     dealerId: dealer.id,
     category,
     label: label.trim().slice(0, 200),
@@ -2879,8 +2882,10 @@ router.post("/dealers/:dealerId/accounting/expenses", requireAuth, async (req, r
     receiptUrl: receiptVal ?? null,
     createdBy: user.id,
   }).returning();
-  await logFinanceAudit(dealer.id, user, "created", "expense", row.id,
-    `Dépense créée : ${row.label} — ${row.amount} XOF (${row.category}, ${row.date})`);
+  await logFinanceAudit(tx, dealer.id, user, "created", "expense", inserted.id,
+    `Dépense créée : ${inserted.label} — ${inserted.amount} XOF (${inserted.category}, ${inserted.date})`);
+  return inserted;
+  });
   res.status(201).json(row);
 });
 
@@ -2918,15 +2923,17 @@ router.patch("/dealers/:dealerId/accounting/expenses/:expenseId", requireAuth, a
   }
   if (note !== undefined) patch.note = typeof note === "string" && note.trim() ? note.trim().slice(0, 500) : null;
   if (!Object.keys(patch).length) { res.status(400).json({ error: "Nothing to update" }); return; }
-  const [before] = await db.select().from(dealerExpensesTable)
+  const user2 = (req as AuthenticatedRequest).user;
+  const row = await db.transaction(async (tx) => {
+  const [before] = await tx.select().from(dealerExpensesTable)
     .where(and(eq(dealerExpensesTable.id, expenseId), eq(dealerExpensesTable.dealerId, dealer.id))).limit(1);
-  const [row] = await db.update(dealerExpensesTable).set(patch)
+  if (!before) return null;
+  const [row] = await tx.update(dealerExpensesTable).set(patch)
     .where(and(eq(dealerExpensesTable.id, expenseId), eq(dealerExpensesTable.dealerId, dealer.id)))
     .returning();
-  if (!row) { res.status(404).json({ error: "Expense not found" }); return; }
-  const user2 = (req as AuthenticatedRequest).user;
+  if (!row) return null;
   const changes: string[] = [];
-  if (before) {
+  {
     if (patch.label !== undefined && before.label !== row.label) changes.push(`libellé « ${before.label} » → « ${row.label} »`);
     if (patch.amount !== undefined && before.amount !== row.amount) changes.push(`montant ${before.amount} → ${row.amount} XOF`);
     if (patch.category !== undefined && before.category !== row.category) changes.push(`catégorie ${before.category} → ${row.category}`);
@@ -2934,8 +2941,11 @@ router.patch("/dealers/:dealerId/accounting/expenses/:expenseId", requireAuth, a
     if (patch.note !== undefined && (before.note ?? "") !== (row.note ?? "")) changes.push("note modifiée");
     if (patch.receiptUrl !== undefined && (before.receiptUrl ?? "") !== (row.receiptUrl ?? "")) changes.push(row.receiptUrl ? "reçu joint" : "reçu retiré");
   }
-  await logFinanceAudit(dealer.id, user2, "updated", "expense", row.id,
+  await logFinanceAudit(tx, dealer.id, user2, "updated", "expense", row.id,
     `Dépense modifiée : ${row.label}${changes.length ? " — " + changes.join(", ") : ""}`);
+  return row;
+  });
+  if (!row) { res.status(404).json({ error: "Expense not found" }); return; }
   res.json(row);
 });
 
@@ -2945,13 +2955,17 @@ router.delete("/dealers/:dealerId/accounting/expenses/:expenseId", requireAuth, 
   if (!dealer) return;
   const expenseId = parseInt(String(req.params.expenseId), 10);
   if (isNaN(expenseId)) { res.status(400).json({ error: "Invalid expense id" }); return; }
-  const [row] = await db.delete(dealerExpensesTable)
-    .where(and(eq(dealerExpensesTable.id, expenseId), eq(dealerExpensesTable.dealerId, dealer.id)))
-    .returning();
-  if (!row) { res.status(404).json({ error: "Expense not found" }); return; }
   const user3 = (req as AuthenticatedRequest).user;
-  await logFinanceAudit(dealer.id, user3, "deleted", "expense", row.id,
-    `Dépense supprimée : ${row.label} — ${row.amount} XOF (${row.category}, ${row.date})`);
+  const row = await db.transaction(async (tx) => {
+    const [deleted] = await tx.delete(dealerExpensesTable)
+      .where(and(eq(dealerExpensesTable.id, expenseId), eq(dealerExpensesTable.dealerId, dealer.id)))
+      .returning();
+    if (!deleted) return null;
+    await logFinanceAudit(tx, dealer.id, user3, "deleted", "expense", deleted.id,
+      `Dépense supprimée : ${deleted.label} — ${deleted.amount} XOF (${deleted.category}, ${deleted.date})`);
+    return deleted;
+  });
+  if (!row) { res.status(404).json({ error: "Expense not found" }); return; }
   res.json({ ok: true });
 });
 
@@ -2972,6 +2986,162 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
     .where(and(...conds))
     .orderBy(desc(listingsTable.soldAt));
   res.json(rows);
+});
+
+// ─── Customer invoices (Facturation) ─────────────────────────────────────────
+
+function validateInvoiceBody(res: Response, b: Record<string, unknown>, partial: boolean): Record<string, unknown> | null {
+  const out: Record<string, unknown> = {};
+  const fail = (msg: string) => { res.status(400).json({ error: msg }); return null; };
+  if (!partial || b.customerName !== undefined) {
+    if (typeof b.customerName !== "string" || !b.customerName.trim()) return fail("customerName is required");
+    out.customerName = b.customerName.trim().slice(0, 200);
+  }
+  if (b.customerPhone !== undefined) {
+    out.customerPhone = typeof b.customerPhone === "string" && b.customerPhone.trim() ? b.customerPhone.trim().slice(0, 30) : null;
+  }
+  if (!partial || b.label !== undefined) {
+    if (typeof b.label !== "string" || !b.label.trim()) return fail("label is required");
+    out.label = b.label.trim().slice(0, 300);
+  }
+  if (!partial || b.amount !== undefined) {
+    const n = Number(b.amount);
+    if (!Number.isFinite(n) || n <= 0 || n > 10_000_000_000) return fail("Invalid amount");
+    out.amount = Math.round(n);
+  }
+  if (!partial || b.issueDate !== undefined) {
+    if (typeof b.issueDate !== "string" || !isValidIsoDate(b.issueDate)) return fail("Invalid issueDate");
+    out.issueDate = b.issueDate;
+  }
+  if (!partial || b.dueDate !== undefined) {
+    if (typeof b.dueDate !== "string" || !isValidIsoDate(b.dueDate)) return fail("Invalid dueDate");
+    out.dueDate = b.dueDate;
+  }
+  if (b.note !== undefined) {
+    out.note = typeof b.note === "string" && b.note.trim() ? b.note.trim().slice(0, 500) : null;
+  }
+  return out;
+}
+
+// GET /dealers/:dealerId/invoicing?startDate&endDate&status
+router.get("/dealers/:dealerId/invoicing", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const pr = parseDateRange(req, res);
+  if (!pr) return;
+  const { start, end } = pr;
+  const conds = [eq(dealerInvoicesTable.dealerId, dealer.id)];
+  if (start) conds.push(gte(dealerInvoicesTable.issueDate, start));
+  if (end)   conds.push(lte(dealerInvoicesTable.issueDate, end));
+  const status = req.query.status;
+  if (status === "pending" || status === "paid") conds.push(eq(dealerInvoicesTable.status, status));
+  const rows = await db.select().from(dealerInvoicesTable)
+    .where(and(...conds))
+    .orderBy(desc(dealerInvoicesTable.issueDate), desc(dealerInvoicesTable.id));
+  res.json(rows);
+});
+
+// POST /dealers/:dealerId/invoicing
+router.post("/dealers/:dealerId/invoicing", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const { user } = req as AuthenticatedRequest;
+  const body = validateInvoiceBody(res, req.body ?? {}, false);
+  if (!body) return;
+  if ((body.dueDate as string) < (body.issueDate as string)) { res.status(400).json({ error: "dueDate must be on or after issueDate" }); return; }
+
+  // Sequential per-dealer invoice number, allocated atomically:
+  // an advisory xact lock serializes concurrent creations for the same dealer,
+  // and UNIQUE(dealer_id, number) is the database-level backstop.
+  const year = (body.issueDate as string).slice(0, 4);
+  const row = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(853211, ${dealer.id})`);
+    const [{ count: existing }] = await tx.select({ count: sql<number>`count(*)::int` })
+      .from(dealerInvoicesTable)
+      .where(and(eq(dealerInvoicesTable.dealerId, dealer.id), sql`${dealerInvoicesTable.number} LIKE ${"FAC-" + year + "-%"}`));
+    const number = `FAC-${year}-${String(existing + 1).padStart(4, "0")}`;
+    const [inserted] = await tx.insert(dealerInvoicesTable).values({
+      dealerId: dealer.id,
+      number,
+      customerName: body.customerName as string,
+      customerPhone: (body.customerPhone as string | null) ?? null,
+      label: body.label as string,
+      amount: body.amount as number,
+      issueDate: body.issueDate as string,
+      dueDate: body.dueDate as string,
+      note: (body.note as string | null) ?? null,
+      createdBy: user.id,
+    }).returning();
+    await logFinanceAudit(tx, dealer.id, user, "created", "invoice", inserted.id,
+      `Facture ${inserted.number} créée : ${inserted.customerName} — ${inserted.amount} XOF (émise ${inserted.issueDate}, échéance ${inserted.dueDate})`);
+    return inserted;
+  });
+  res.status(201).json(row);
+});
+
+// PATCH /dealers/:dealerId/invoicing/:invoiceId — edit fields or mark paid/unpaid
+router.patch("/dealers/:dealerId/invoicing/:invoiceId", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const invoiceId = Number(req.params.invoiceId);
+  if (!Number.isInteger(invoiceId)) { res.status(400).json({ error: "Invalid invoiceId" }); return; }
+  const { user } = req as AuthenticatedRequest;
+
+  const [before] = await db.select().from(dealerInvoicesTable)
+    .where(and(eq(dealerInvoicesTable.id, invoiceId), eq(dealerInvoicesTable.dealerId, dealer.id))).limit(1);
+  if (!before) { res.status(404).json({ error: "Invoice not found" }); return; }
+
+  const patch = validateInvoiceBody(res, req.body ?? {}, true);
+  if (!patch) return;
+  const rawStatus = (req.body ?? {}).status;
+  if (rawStatus !== undefined) {
+    if (rawStatus !== "pending" && rawStatus !== "paid") { res.status(400).json({ error: "Invalid status" }); return; }
+    patch.status = rawStatus;
+    patch.paidAt = rawStatus === "paid" ? new Date() : null;
+  }
+  const issue = (patch.issueDate as string | undefined) ?? before.issueDate;
+  const due   = (patch.dueDate as string | undefined) ?? before.dueDate;
+  if (due < issue) { res.status(400).json({ error: "dueDate must be on or after issueDate" }); return; }
+  if (!Object.keys(patch).length) { res.status(400).json({ error: "Nothing to update" }); return; }
+
+  const row = await db.transaction(async (tx) => {
+  const [row] = await tx.update(dealerInvoicesTable).set(patch)
+    .where(and(eq(dealerInvoicesTable.id, invoiceId), eq(dealerInvoicesTable.dealerId, dealer.id)))
+    .returning();
+
+  const changes: string[] = [];
+  if (patch.status !== undefined && before.status !== row.status) changes.push(row.status === "paid" ? "marquée encaissée" : "repassée en attente");
+  if (patch.amount !== undefined && before.amount !== row.amount) changes.push(`montant ${before.amount} → ${row.amount} XOF`);
+  if (patch.customerName !== undefined && before.customerName !== row.customerName) changes.push(`client « ${before.customerName} » → « ${row.customerName} »`);
+  if (patch.dueDate !== undefined && before.dueDate !== row.dueDate) changes.push(`échéance ${before.dueDate} → ${row.dueDate}`);
+  if (patch.issueDate !== undefined && before.issueDate !== row.issueDate) changes.push(`émission ${before.issueDate} → ${row.issueDate}`);
+  if (patch.label !== undefined && before.label !== row.label) changes.push("objet modifié");
+  await logFinanceAudit(tx, dealer.id, user,
+    patch.status === "paid" ? "collected" : "updated", "invoice", row.id,
+    `Facture ${row.number} (${row.customerName})${changes.length ? " — " + changes.join(", ") : " modifiée"}`);
+  return row;
+  });
+  res.json(row);
+});
+
+// DELETE /dealers/:dealerId/invoicing/:invoiceId
+router.delete("/dealers/:dealerId/invoicing/:invoiceId", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const invoiceId = Number(req.params.invoiceId);
+  if (!Number.isInteger(invoiceId)) { res.status(400).json({ error: "Invalid invoiceId" }); return; }
+  const { user } = req as AuthenticatedRequest;
+  const row = await db.transaction(async (tx) => {
+    const [deleted] = await tx.delete(dealerInvoicesTable)
+      .where(and(eq(dealerInvoicesTable.id, invoiceId), eq(dealerInvoicesTable.dealerId, dealer.id)))
+      .returning();
+    if (!deleted) return null;
+    await logFinanceAudit(tx, dealer.id, user, "deleted", "invoice", deleted.id,
+      `Facture ${deleted.number} supprimée : ${deleted.customerName} — ${deleted.amount} XOF (statut ${deleted.status === "paid" ? "encaissée" : "en attente"})`);
+    return deleted;
+  });
+  if (!row) { res.status(404).json({ error: "Invoice not found" }); return; }
+  res.json({ ok: true });
 });
 
 // GET /dealers/:dealerId/accounting/audit?startDate&endDate

@@ -4,12 +4,17 @@ import { customFetch } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Download, Plus, Trash2, Pencil, Loader2, BookOpenCheck, ReceiptText, Search, Printer, Paperclip, X, ShieldCheck } from 'lucide-react';
+import { Download, Plus, Trash2, Pencil, Loader2, BookOpenCheck, ReceiptText, Search, Printer, Paperclip, X, ShieldCheck, FileText, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
 import {
   DateRangeBar, presetRange, fmtXof, downloadCsv,
   EXPENSE_CATEGORY_LABELS, PAYMENT_TYPE_LABELS, uploadReceiptImage,
   type RangePreset, type DateRange,
 } from './DealerFinanceShared';
+
+interface DealerInvoice {
+  id: number; number: string; customerName: string; customerPhone: string | null; label: string;
+  amount: number; issueDate: string; dueDate: string; status: 'pending' | 'paid'; paidAt: string | null; note: string | null;
+}
 
 interface AuditEntry {
   id: number; actorName: string | null; action: string; entity: string; entityId: number | null;
@@ -28,14 +33,20 @@ interface Invoice {
 }
 
 const AUDIT_ACTION_LABELS: Record<string, string> = {
-  created: 'Création', updated: 'Modification', deleted: 'Suppression', sold: 'Vente',
+  created: 'Création', updated: 'Modification', deleted: 'Suppression', sold: 'Vente', collected: 'Encaissement',
 };
 const AUDIT_ACTION_STYLES: Record<string, string> = {
   created: 'bg-green-100 text-green-700', updated: 'bg-amber-100 text-amber-700',
-  deleted: 'bg-red-100 text-red-700', sold: 'bg-blue-100 text-blue-700',
+  deleted: 'bg-red-100 text-red-700', sold: 'bg-blue-100 text-blue-700', collected: 'bg-emerald-100 text-emerald-700',
 };
 
 const emptyForm = { category: 'vehicles', label: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '', receiptUrl: '' };
+
+const emptyInvForm = () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const due = new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10);
+  return { customerName: '', customerPhone: '', label: '', amount: '', issueDate: today, dueDate: due, note: '' };
+};
 
 export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   const qc = useQueryClient();
@@ -43,7 +54,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
 
   const [preset, setPreset] = useState<RangePreset>('month');
   const [range, setRange] = useState<DateRange>(() => presetRange('month'));
-  const [tab, setTab] = useState<'sales' | 'expenses' | 'invoices' | 'audit'>('sales');
+  const [tab, setTab] = useState<'sales' | 'expenses' | 'invoices' | 'billing' | 'audit'>('sales');
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('all');
 
@@ -70,12 +81,63 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     queryFn: () => customFetch(`/api/dealers/${dealerId}/accounting/audit${qs}`),
     enabled: !!dealerId && tab === 'audit',
   });
+  const { data: billing = [], isLoading: billLoading, refetch: refetchBilling } = useQuery<DealerInvoice[]>({
+    queryKey: ['dealer-billing', dealerId, range.start, range.end],
+    queryFn: () => customFetch(`/api/dealers/${dealerId}/invoicing${qs}`),
+    enabled: !!dealerId,
+  });
 
   // ── Expense add/edit form ──
   const [form, setForm] = useState(emptyForm);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
+
+  // ── Invoice (Facturation) form ──
+  const [invForm, setInvForm] = useState(emptyInvForm());
+  const [showInvForm, setShowInvForm] = useState(false);
+  const [invEditingId, setInvEditingId] = useState<number | null>(null);
+  const [invSaving, setInvSaving] = useState(false);
+
+  const saveInvoice = async () => {
+    if (!invForm.customerName.trim() || !invForm.label.trim() || !invForm.amount || Number(invForm.amount) <= 0) {
+      toast({ title: 'Client, objet et montant sont requis', variant: 'destructive' }); return;
+    }
+    if (invForm.dueDate < invForm.issueDate) {
+      toast({ title: "L'échéance doit être après la date d'émission", variant: 'destructive' }); return;
+    }
+    setInvSaving(true);
+    try {
+      const body = JSON.stringify({ ...invForm, amount: Number(invForm.amount), customerPhone: invForm.customerPhone || null, note: invForm.note || null });
+      if (invEditingId != null) {
+        await customFetch(`/api/dealers/${dealerId}/invoicing/${invEditingId}`, { method: 'PATCH', body });
+        toast({ title: 'Facture modifiée ✓' });
+      } else {
+        await customFetch(`/api/dealers/${dealerId}/invoicing`, { method: 'POST', body });
+        toast({ title: 'Facture créée ✓' });
+      }
+      setInvForm(emptyInvForm()); setShowInvForm(false); setInvEditingId(null);
+      refetchBilling();
+    } catch { toast({ title: 'Erreur lors de l\u2019enregistrement', variant: 'destructive' }); }
+    setInvSaving(false);
+  };
+
+  const setInvoiceStatus = async (inv: DealerInvoice, status: 'pending' | 'paid') => {
+    try {
+      await customFetch(`/api/dealers/${dealerId}/invoicing/${inv.id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      toast({ title: status === 'paid' ? `Facture ${inv.number} encaissée ✓` : `Facture ${inv.number} repassée en attente` });
+      refetchBilling();
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+  };
+
+  const deleteInvoice = async (inv: DealerInvoice) => {
+    if (!confirm(`Supprimer la facture ${inv.number} (${inv.customerName}) ?`)) return;
+    try {
+      await customFetch(`/api/dealers/${dealerId}/invoicing/${inv.id}`, { method: 'DELETE' });
+      toast({ title: 'Facture supprimée' });
+      refetchBilling();
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+  };
 
   const closeForm = () => { setShowForm(false); setEditingId(null); setForm(emptyForm); };
 
@@ -119,6 +181,21 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     !q || (PAYMENT_TYPE_LABELS[i.type] ?? i.type).toLowerCase().includes(q) || (i.reference ?? '').toLowerCase().includes(q)
   ), [invoices, q]);
 
+  const today = new Date().toISOString().slice(0, 10);
+  const invStatus = (i: DealerInvoice) => i.status === 'paid' ? 'paid' : (i.dueDate < today ? 'overdue' : 'pending');
+  const filteredBilling = useMemo(() => billing.filter(i =>
+    !q || i.customerName.toLowerCase().includes(q) || i.label.toLowerCase().includes(q) || i.number.toLowerCase().includes(q)
+  ), [billing, q]);
+  const billTotals = useMemo(() => {
+    let paid = 0, pending = 0, overdue = 0;
+    for (const i of billing) {
+      if (i.status === 'paid') paid += i.amount;
+      else if (i.dueDate < today) overdue += i.amount;
+      else pending += i.amount;
+    }
+    return { paid, pending, overdue };
+  }, [billing, today]);
+
   const filteredAudit = useMemo(() => audit.filter(a =>
     !q || a.details.toLowerCase().includes(q) || (a.actorName ?? '').toLowerCase().includes(q)
   ), [audit, q]);
@@ -144,6 +221,12 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       downloadCsv(`depenses-${range.start}-${range.end}.csv`,
         ['Date', 'Catégorie', 'Libellé', 'Montant (XOF)', 'Note'],
         filteredExpenses.map(e => [e.date, EXPENSE_CATEGORY_LABELS[e.category] ?? e.category, e.label, e.amount, e.note]));
+    } else if (tab === 'billing') {
+      downloadCsv(`facturation-${range.start}-${range.end}.csv`,
+        ['N°', 'Client', 'Téléphone', 'Objet', 'Montant (XOF)', 'Émise le', 'Échéance', 'Statut', 'Encaissée le'],
+        filteredBilling.map(i => [i.number, i.customerName, i.customerPhone, i.label, i.amount, i.issueDate, i.dueDate,
+          invStatus(i) === 'paid' ? 'Encaissée' : invStatus(i) === 'overdue' ? 'En retard' : 'En attente',
+          i.paidAt ? new Date(i.paidAt).toLocaleDateString('fr-FR') : '']));
     } else if (tab === 'audit') {
       downloadCsv(`journal-${range.start}-${range.end}.csv`,
         ['Date et heure', 'Par', 'Action', 'Détails'],
@@ -155,7 +238,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     }
   };
 
-  const loading = tab === 'sales' ? salesLoading : tab === 'expenses' ? expLoading : tab === 'audit' ? auditLoading : invLoading;
+  const loading = tab === 'sales' ? salesLoading : tab === 'expenses' ? expLoading : tab === 'audit' ? auditLoading : tab === 'billing' ? billLoading : invLoading;
 
   return (
     <div className="space-y-5">
@@ -215,7 +298,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       {/* Tabs + search */}
       <div className="flex flex-wrap items-center gap-3 border-b border-border">
         <div className="flex gap-1.5">
-          {([['sales', 'Ventes'], ['expenses', 'Dépenses'], ['invoices', 'Factures automatiques'], ['audit', 'Journal']] as const).map(([id, label]) => (
+          {([['sales', 'Ventes'], ['expenses', 'Dépenses'], ['billing', 'Facturation'], ['invoices', 'Factures automatiques'], ['audit', 'Journal']] as const).map(([id, label]) => (
             <button key={id} onClick={() => setTab(id)}
               className={`px-4 py-2 text-sm font-semibold border-b-2 -mb-px transition-colors ${
                 tab === id ? 'border-accent text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -387,6 +470,137 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                     </td>
                   </tr>
                 ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {tab === 'billing' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="bg-card border border-border rounded-xl p-3.5">
+              <p className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-green-600" />Encaissé</p>
+              <p className="text-lg font-bold text-green-600 mt-1">{fmtXof(billTotals.paid)}</p>
+            </div>
+            <div className="bg-card border border-border rounded-xl p-3.5">
+              <p className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-amber-600" />En attente</p>
+              <p className="text-lg font-bold mt-1">{fmtXof(billTotals.pending)}</p>
+            </div>
+            <div className="bg-card border border-border rounded-xl p-3.5">
+              <p className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 text-red-600" />En retard</p>
+              <p className={`text-lg font-bold mt-1 ${billTotals.overdue > 0 ? 'text-red-600' : ''}`}>{fmtXof(billTotals.overdue)}</p>
+            </div>
+          </div>
+
+          <div className="flex justify-end print:hidden">
+            <Button size="sm" onClick={() => { setShowInvForm(v => !v); setInvEditingId(null); setInvForm(emptyInvForm()); }}>
+              <Plus className="w-4 h-4 mr-1.5" />Nouvelle facture
+            </Button>
+          </div>
+
+          {showInvForm && (
+            <div className="bg-card border border-border rounded-xl p-4 print:hidden">
+              <p className="text-sm font-semibold mb-3 flex items-center gap-2"><FileText className="w-4 h-4 text-accent" />{invEditingId != null ? 'Modifier la facture' : 'Nouvelle facture client'}</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-semibold text-muted-foreground">Client *</label>
+                  <Input value={invForm.customerName} onChange={e => setInvForm(f => ({ ...f, customerName: e.target.value }))} placeholder="Nom du client" className="mt-1" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-muted-foreground">Téléphone (facultatif)</label>
+                  <Input value={invForm.customerPhone} onChange={e => setInvForm(f => ({ ...f, customerPhone: e.target.value }))} placeholder="+225…" className="mt-1" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="text-[11px] font-semibold text-muted-foreground">Objet *</label>
+                  <Input value={invForm.label} onChange={e => setInvForm(f => ({ ...f, label: e.target.value }))} placeholder="Ex. : Acompte Toyota Corolla 2021" className="mt-1" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-muted-foreground">Montant (FCFA) *</label>
+                  <Input type="number" min={1} value={invForm.amount} onChange={e => setInvForm(f => ({ ...f, amount: e.target.value }))} placeholder="0" className="mt-1" />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[11px] font-semibold text-muted-foreground">Émise le</label>
+                    <Input type="date" value={invForm.issueDate} onChange={e => setInvForm(f => ({ ...f, issueDate: e.target.value }))} className="mt-1" />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-semibold text-muted-foreground">Échéance</label>
+                    <Input type="date" value={invForm.dueDate} onChange={e => setInvForm(f => ({ ...f, dueDate: e.target.value }))} className="mt-1" />
+                  </div>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="text-[11px] font-semibold text-muted-foreground">Note (facultatif)</label>
+                  <Input value={invForm.note} onChange={e => setInvForm(f => ({ ...f, note: e.target.value }))} placeholder="Conditions, référence…" className="mt-1" />
+                </div>
+              </div>
+              <div className="flex gap-2 mt-4">
+                <Button size="sm" onClick={saveInvoice} disabled={invSaving}>
+                  {invSaving ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : null}
+                  {invEditingId != null ? 'Enregistrer' : 'Créer la facture'}
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => { setShowInvForm(false); setInvEditingId(null); setInvForm(emptyInvForm()); }}>Annuler</Button>
+              </div>
+            </div>
+          )}
+
+          <div className="bg-card border border-border rounded-xl overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <th className="px-4 py-2.5">N°</th><th className="px-4 py-2.5">Client</th>
+                  <th className="px-4 py-2.5">Objet</th><th className="px-4 py-2.5 text-right">Montant</th>
+                  <th className="px-4 py-2.5">Émise</th><th className="px-4 py-2.5">Échéance</th>
+                  <th className="px-4 py-2.5">Statut</th><th className="px-4 py-2.5 text-right print:hidden">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {billLoading ? (
+                  <tr><td colSpan={8} className="px-4 py-8 text-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
+                ) : filteredBilling.length === 0 ? (
+                  <tr><td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">Aucune facture sur cette période. Créez votre première facture client.</td></tr>
+                ) : filteredBilling.map(inv => {
+                  const st = invStatus(inv);
+                  return (
+                    <tr key={inv.id} className="border-b border-border/50 last:border-0">
+                      <td className="px-4 py-2.5 whitespace-nowrap font-mono text-xs">{inv.number}</td>
+                      <td className="px-4 py-2.5">
+                        {inv.customerName}
+                        {inv.customerPhone && <span className="block text-xs text-muted-foreground">{inv.customerPhone}</span>}
+                      </td>
+                      <td className="px-4 py-2.5">{inv.label}{inv.note && <span className="block text-xs text-muted-foreground">{inv.note}</span>}</td>
+                      <td className="px-4 py-2.5 text-right font-semibold whitespace-nowrap">{fmtXof(inv.amount)}</td>
+                      <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">{inv.issueDate}</td>
+                      <td className={`px-4 py-2.5 whitespace-nowrap ${st === 'overdue' ? 'text-red-600 font-semibold' : 'text-muted-foreground'}`}>{inv.dueDate}</td>
+                      <td className="px-4 py-2.5 whitespace-nowrap">
+                        {st === 'paid' ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold rounded-full px-2 py-0.5 bg-green-100 text-green-700"><CheckCircle2 className="w-3 h-3" />Encaissée{inv.paidAt ? ` le ${new Date(inv.paidAt).toLocaleDateString('fr-FR')}` : ''}</span>
+                        ) : st === 'overdue' ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold rounded-full px-2 py-0.5 bg-red-100 text-red-700"><AlertTriangle className="w-3 h-3" />En retard</span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold rounded-full px-2 py-0.5 bg-amber-100 text-amber-700"><Clock className="w-3 h-3" />En attente</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5 text-right whitespace-nowrap print:hidden">
+                        {inv.status !== 'paid' ? (
+                          <button onClick={() => setInvoiceStatus(inv, 'paid')} title="Marquer encaissée"
+                            className="text-xs px-2 py-1 rounded-lg border border-green-600 text-green-700 hover:bg-green-50 transition-colors mr-1.5">
+                            Encaissée ✓
+                          </button>
+                        ) : (
+                          <button onClick={() => setInvoiceStatus(inv, 'pending')} title="Repasser en attente"
+                            className="text-xs px-2 py-1 rounded-lg border border-border text-muted-foreground hover:bg-muted transition-colors mr-1.5">
+                            Annuler l'encaissement
+                          </button>
+                        )}
+                        <button onClick={() => { setInvEditingId(inv.id); setInvForm({ customerName: inv.customerName, customerPhone: inv.customerPhone ?? '', label: inv.label, amount: String(inv.amount), issueDate: inv.issueDate, dueDate: inv.dueDate, note: inv.note ?? '' }); setShowInvForm(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                          className="text-muted-foreground hover:text-foreground p-1" aria-label="Modifier"><Pencil className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => deleteInvoice(inv)}
+                          className="text-muted-foreground hover:text-destructive p-1" aria-label="Supprimer"><Trash2 className="w-3.5 h-3.5" /></button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -288,3 +288,79 @@ describe("Immutable accounting audit trail", () => {
     // Cleanup happens via dealer cascade delete in afterEach (allowed by design).
   });
 });
+
+describe("Dealer invoicing (Facturation)", () => {
+  it("creates numbered invoices, enforces due dates, and tracks collection with audit entries", async () => {
+    const owner = await createUser();
+    userIds.push(owner.id);
+    const session = await createSession(owner.id);
+    const dealer = await createDealer(owner.id);
+    dealerIds.push(dealer.id);
+
+    // Reject dueDate before issueDate
+    const bad = await request(app)
+      .post(`/api/dealers/${dealer.id}/invoicing`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ customerName: "Client A", label: "Acompte", amount: 100_000, issueDate: "2026-06-10", dueDate: "2026-06-01" });
+    expect(bad.status).toBe(400);
+
+    // Create a valid invoice — gets a sequential number
+    const created = await request(app)
+      .post(`/api/dealers/${dealer.id}/invoicing`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ customerName: "Client A", label: "Acompte Corolla", amount: 500_000, issueDate: "2026-06-10", dueDate: "2026-07-10" });
+    expect(created.status).toBe(201);
+    expect(created.body.number).toBe("FAC-2026-0001");
+    expect(created.body.status).toBe("pending");
+
+    const second = await request(app)
+      .post(`/api/dealers/${dealer.id}/invoicing`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ customerName: "Client B", label: "Solde", amount: 1_000_000, issueDate: "2026-06-12", dueDate: "2026-06-20" });
+    expect(second.body.number).toBe("FAC-2026-0002");
+
+    // Mark collected — sets paidAt
+    const paid = await request(app)
+      .patch(`/api/dealers/${dealer.id}/invoicing/${created.body.id}`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ status: "paid" });
+    expect(paid.status).toBe(200);
+    expect(paid.body.status).toBe("paid");
+    expect(paid.body.paidAt).toBeTruthy();
+
+    // Listing endpoint returns both, scoped by issue date range
+    const list = await request(app)
+      .get(`/api/dealers/${dealer.id}/invoicing${RANGE}`)
+      .set("Authorization", `Bearer ${session.token}`);
+    expect(list.status).toBe(200);
+    expect(list.body).toHaveLength(2);
+
+    // Audit trail recorded creation and collection
+    const audit = await request(app)
+      .get(`/api/dealers/${dealer.id}/accounting/audit?startDate=2000-01-01&endDate=2099-12-31`)
+      .set("Authorization", `Bearer ${session.token}`);
+    const invoiceEntries = audit.body.filter((a: { entity: string }) => a.entity === "invoice");
+    expect(invoiceEntries.map((a: { action: string }) => a.action)).toEqual(expect.arrayContaining(["created", "collected"]));
+  });
+
+  it("allocates unique sequential numbers under concurrent creation", async () => {
+    const owner = await createUser();
+    userIds.push(owner.id);
+    const session = await createSession(owner.id);
+    const dealer = await createDealer(owner.id);
+    dealerIds.push(dealer.id);
+
+    const results = await Promise.all(
+      Array.from({ length: 5 }, (_, i) =>
+        request(app)
+          .post(`/api/dealers/${dealer.id}/invoicing`)
+          .set("Authorization", `Bearer ${session.token}`)
+          .send({ customerName: `Client ${i}`, label: `Facture ${i}`, amount: 10_000 * (i + 1), issueDate: "2026-06-15", dueDate: "2026-07-15" }),
+      ),
+    );
+    for (const r of results) expect(r.status).toBe(201);
+    const numbers = results.map(r => r.body.number).sort();
+    expect(new Set(numbers).size).toBe(5);
+    expect(numbers).toEqual(["FAC-2026-0001", "FAC-2026-0002", "FAC-2026-0003", "FAC-2026-0004", "FAC-2026-0005"]);
+  });
+});

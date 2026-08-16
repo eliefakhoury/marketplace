@@ -45,3 +45,23 @@ DROP TRIGGER IF EXISTS dealer_finance_audit_immutable ON dealer_finance_audit;
 CREATE TRIGGER dealer_finance_audit_immutable
   BEFORE UPDATE OR DELETE ON dealer_finance_audit
   FOR EACH ROW EXECUTE FUNCTION forbid_finance_audit_mutation();
+
+-- Customer invoices issued by a dealer (Comptes → Facturation)
+CREATE TABLE IF NOT EXISTS dealer_invoices (
+  id serial PRIMARY KEY,
+  dealer_id integer NOT NULL REFERENCES dealers(id) ON DELETE CASCADE,
+  number text NOT NULL,
+  customer_name text NOT NULL,
+  customer_phone text,
+  label text NOT NULL,
+  amount integer NOT NULL,
+  issue_date text NOT NULL,
+  due_date text NOT NULL,
+  status text NOT NULL DEFAULT 'pending',
+  paid_at timestamptz,
+  note text,
+  created_by integer,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_dealer_invoices_dealer_issue ON dealer_invoices (dealer_id, issue_date);
+CREATE UNIQUE INDEX IF NOT EXISTS dealer_invoices_dealer_number_unique ON dealer_invoices (dealer_id, number);

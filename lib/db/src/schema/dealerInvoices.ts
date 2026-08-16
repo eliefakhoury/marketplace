@@ -1,0 +1,28 @@
+import { pgTable, serial, integer, text, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { dealersTable } from "./dealers";
+
+/** Customer invoices issued by a dealer (Comptes → Facturation). */
+export const dealerInvoicesTable = pgTable("dealer_invoices", {
+  id:            serial("id").primaryKey(),
+  dealerId:      integer("dealer_id").notNull().references(() => dealersTable.id, { onDelete: "cascade" }),
+  /** Human-readable invoice number, e.g. FAC-2026-0001 (unique per dealer). */
+  number:        text("number").notNull(),
+  customerName:  text("customer_name").notNull(),
+  customerPhone: text("customer_phone"),
+  label:         text("label").notNull(),
+  /** Amount in whole XOF. */
+  amount:        integer("amount").notNull(),
+  issueDate:     text("issue_date").notNull(), // YYYY-MM-DD
+  dueDate:       text("due_date").notNull(),   // YYYY-MM-DD
+  status:        text("status").notNull().default("pending"), // pending | paid
+  paidAt:        timestamp("paid_at", { withTimezone: true }),
+  note:          text("note"),
+  createdBy:     integer("created_by"),
+  createdAt:     timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("idx_dealer_invoices_dealer_issue").on(t.dealerId, t.issueDate),
+  uniqueIndex("dealer_invoices_dealer_number_unique").on(t.dealerId, t.number),
+]);
+
+export type DealerInvoice = typeof dealerInvoicesTable.$inferSelect;
+export type InsertDealerInvoice = typeof dealerInvoicesTable.$inferInsert;
