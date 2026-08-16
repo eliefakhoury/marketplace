@@ -10908,6 +10908,120 @@ const STAFF_SECTIONS: { id: Section; label: string }[] = [
   { id: 'seo',         label: 'SEO' },
 ];
 
+// ── Staff tasks — assign tasks to an individual staff member ─────────────────
+function StaffTasksPanel({ dealerId, assigneeId, assigneeName }: { dealerId: number; assigneeId: number; assigneeName: string }) {
+  const { toast } = useToast();
+  const token = localStorage.getItem('automoto_token') ?? '';
+  const qc2 = useQueryClient();
+  const qk = [`/api/dealers/${dealerId}/tasks`, assigneeId];
+  const { data: tasks, isLoading } = useQuery<any[]>({
+    queryKey: qk,
+    queryFn: async () => {
+      const r = await fetch(`/api/dealers/${dealerId}/tasks?assigneeId=${assigneeId}`, { headers: { Authorization: `Bearer ${token}` } });
+      return r.ok ? r.json() : [];
+    },
+  });
+  const [title, setTitle] = useState('');
+  const [due, setDue] = useState('');
+  const [saving, setSaving] = useState(false);
+  const assign = async () => {
+    if (!title.trim()) return;
+    setSaving(true);
+    try {
+      const r = await fetch(`/api/dealers/${dealerId}/tasks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ assigneeId, title: title.trim(), dueDate: due || undefined }),
+      });
+      if (!r.ok) { const b = await r.json().catch(() => ({})); throw new Error(b.error ?? `Erreur ${r.status}`); }
+      setTitle(''); setDue('');
+      qc2.invalidateQueries({ queryKey: qk });
+      toast({ title: 'Tâche assignée ✓' });
+    } catch (e: any) { toast({ title: 'Erreur', description: e.message, variant: 'destructive' }); }
+    setSaving(false);
+  };
+  const toggle = async (t: any) => {
+    const newStatus = t.status === 'done' ? 'open' : 'done';
+    try {
+      const r = await fetch(`/api/dealers/${dealerId}/tasks/${t.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      if (!r.ok) throw new Error();
+      qc2.invalidateQueries({ queryKey: qk });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+  };
+  const remove = async (t: any) => {
+    try {
+      const r = await fetch(`/api/dealers/${dealerId}/tasks/${t.id}`, {
+        method: 'DELETE', headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!r.ok) throw new Error();
+      qc2.invalidateQueries({ queryKey: qk });
+      toast({ title: 'Tâche supprimée' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+  };
+  const list: any[] = Array.isArray(tasks) ? tasks : [];
+  return (
+    <div className="mt-2 rounded-xl border border-border/60 bg-muted/30 p-3 space-y-2.5">
+      <p className="text-xs font-semibold flex items-center gap-1.5">
+        <CheckCircle2 className="w-3.5 h-3.5 text-accent" />Tâches de {assigneeName}
+      </p>
+      <div className="flex gap-2 flex-wrap">
+        <input {...plainProps}
+          type="text"
+          value={title}
+          onChange={e => setTitle(e.target.value)}
+          placeholder="Nouvelle tâche (ex. : Préparer le parc pour samedi)"
+          className="flex-1 min-w-[180px] text-xs rounded-lg border border-border bg-background px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-accent/40"
+        />
+        <input
+          type="date"
+          value={due}
+          onChange={e => setDue(e.target.value)}
+          className="text-xs rounded-lg border border-border bg-background px-2.5 py-2 focus:outline-none"
+        />
+        <button
+          onClick={assign}
+          disabled={!title.trim() || saving}
+          className="text-xs px-3 py-2 rounded-lg bg-accent text-accent-foreground hover:bg-accent/90 transition-colors flex items-center gap-1 disabled:opacity-50"
+        >
+          {saving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />}Assigner
+        </button>
+      </div>
+      {isLoading ? (
+        <p className="text-[11px] text-muted-foreground">Chargement…</p>
+      ) : list.length === 0 ? (
+        <p className="text-[11px] text-muted-foreground italic">Aucune tâche assignée.</p>
+      ) : (
+        <div className="space-y-1.5">
+          {list.map((t: any) => (
+            <div key={t.id} className="flex items-center gap-2.5 rounded-lg bg-background border border-border/60 px-2.5 py-2">
+              <button onClick={() => toggle(t)} className="focus:outline-none flex-shrink-0" title={t.status === 'done' ? 'Rouvrir' : 'Marquer comme faite'}>
+                {t.status === 'done'
+                  ? <CheckCircle className="w-4 h-4 text-emerald-500" />
+                  : <div className="w-4 h-4 rounded-full border-2 border-muted-foreground/40" />}
+              </button>
+              <div className="min-w-0 flex-1">
+                <p className={`text-xs truncate ${t.status === 'done' ? 'line-through text-muted-foreground' : 'font-medium'}`}>{t.title}</p>
+                {t.dueDate && (
+                  <p className={`text-[10px] ${t.status !== 'done' && new Date(t.dueDate) < new Date() ? 'text-red-500 font-medium' : 'text-muted-foreground'}`}>
+                    Échéance : {new Date(t.dueDate).toLocaleDateString('fr-FR')}
+                  </p>
+                )}
+              </div>
+              <button onClick={() => remove(t)} className="text-muted-foreground hover:text-red-500 transition-colors focus:outline-none flex-shrink-0">
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function StaffManager({ dealerId }: { dealerId: number }) {
   const { toast } = useToast();
   const token = localStorage.getItem('automoto_token') ?? '';
@@ -10944,6 +11058,7 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [updatingRoleId, setUpdatingRoleId] = useState<number | null>(null);
   const [permEditing, setPermEditing] = useState<number | null>(null); // staffId being edited
+  const [tasksOpenFor, setTasksOpenFor] = useState<number | null>(null); // staffId whose tasks panel is open
   const [permDraft, setPermDraft] = useState<string[] | null>(null);   // null = full access
   const [savingPerms, setSavingPerms] = useState(false);
   const [uploadingStaffId, setUploadingStaffId] = useState<number | null>(null);
@@ -11204,6 +11319,12 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
                       <ShieldCheck className="w-3 h-3" />Droits
                     </button>
                     <button
+                      onClick={() => setTasksOpenFor(v => v === m.id ? null : m.id)}
+                      className={`text-xs px-2.5 py-1 rounded-lg border transition-colors focus:outline-none flex items-center gap-1 ${tasksOpenFor === m.id ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:text-foreground'}`}
+                    >
+                      <CheckCircle2 className="w-3 h-3" />Tâches
+                    </button>
+                    <button
                       onClick={() => removeStaff(m.id)}
                       disabled={removingId === m.id}
                       className="text-xs text-destructive hover:text-destructive/80 transition-colors flex items-center gap-1 disabled:opacity-50"
@@ -11265,6 +11386,11 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
                     </button>
                   </div>
                 </div>
+              )}
+
+              {/* Tasks panel */}
+              {!isOwnerRow && tasksOpenFor === m.id && (
+                <StaffTasksPanel dealerId={dealerId} assigneeId={m.userId} assigneeName={m.user?.name ?? m.user?.phone ?? `#${m.userId}`} />
               )}
 
               {/* Permissions summary badge — only for non-owner rows */}

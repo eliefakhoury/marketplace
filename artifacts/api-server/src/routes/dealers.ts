@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
 import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, lt } from "drizzle-orm";
-import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable } from "@workspace/db";
+import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 import { createNotification } from "../lib/notifications";
@@ -894,13 +894,18 @@ router.get("/dealers/:dealerId/staff", async (req, res): Promise<void> => {
   const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
   if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
 
-  // Determine if the requester is the owner or admin (optional auth)
+  // Determine if the requester is the owner/staff or admin (optional Bearer auth)
   let isOwner = false;
   try {
-    const sessionUser = (req as any).session?.user ?? (req as any).user;
-    if (sessionUser) {
-      isOwner = sessionUser.id === dealer.userId || sessionUser.role === 'admin'
-        || !!(await getDealerRole(sessionUser.id, dealer));
+    const authHeader = req.headers.authorization;
+    if (authHeader?.startsWith("Bearer ")) {
+      const { validateSession } = await import("../services/auth.service.js");
+      const row = await validateSession(authHeader.slice(7));
+      const sessionUser = row?.user;
+      if (sessionUser && !sessionUser.isBanned) {
+        isOwner = sessionUser.id === dealer.userId || sessionUser.role === 'admin'
+          || !!(await getDealerRole(sessionUser.id, dealer));
+      }
     }
   } catch {}
 
@@ -935,6 +940,17 @@ function phoneCandidates(input: string): string[] {
     else out.add(`+225${digits}`);          // local format e.g. 07809723397
   }
   return [...out];
+}
+
+/** Validate that a branch id belongs to the dealer's branches JSON. Returns true when valid or empty. */
+function isValidBranch(dealer: any, branch: unknown): boolean {
+  if (branch === undefined || branch === null || branch === "") return true;
+  if (typeof branch !== "string" || branch.length > 100) return false;
+  try {
+    const raw = dealer.branches;
+    const arr = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return Array.isArray(arr) && arr.some((b: any) => b && b.id === branch);
+  } catch { return false; }
 }
 
 /** Find a user by phone, tolerant of local vs international formats. */
@@ -1038,6 +1054,10 @@ router.post("/dealers/:dealerId/staff", requireAuth, async (req, res): Promise<v
   // Optional branch/location assignment (id from the dealer's branches JSON)
   const branchRaw = (req.body as any)?.branch;
   const branch = typeof branchRaw === 'string' && branchRaw.trim() ? branchRaw.trim() : null;
+  if (branch) {
+    const [dealerRow] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+    if (!isValidBranch(dealerRow, branch)) { res.status(400).json({ error: "Emplacement invalide" }); return; }
+  }
 
   const [staff] = await db.insert(dealerStaffTable).values({
     dealerId,
@@ -1083,7 +1103,11 @@ router.patch("/dealers/:dealerId/staff/:staffId", requireAuth, async (req, res):
   if (role !== undefined) patch.role = role;
   if (permissions !== undefined) patch.permissions = permissions === null ? null : JSON.stringify(permissions);
   if (photoUrl !== undefined) patch.photoUrl = photoUrl ?? null;
-  if (branch !== undefined) patch.branch = (typeof branch === 'string' && branch.trim()) ? branch.trim() : null;
+  if (branch !== undefined) {
+    const b = (typeof branch === 'string' && branch.trim()) ? branch.trim() : null;
+    if (!isValidBranch(dealer, b)) { res.status(400).json({ error: "Emplacement invalide" }); return; }
+    patch.branch = b;
+  }
 
   const [updated] = await db.update(dealerStaffTable).set(patch as any).where(and(eq(dealerStaffTable.id, staffId), eq(dealerStaffTable.dealerId, dealerId))).returning();
   if (!updated) { res.status(404).json({ error: "Staff member not found" }); return; }
@@ -2163,6 +2187,169 @@ router.patch("/dealers/:dealerId/leads/:leadId", requireAuth, async (req, res): 
 
   if (!updated) { res.status(404).json({ error: "Lead not found" }); return; }
   res.json(updated);
+});
+
+
+// ── Staff tasks — owner/manager assign tasks to individual staff members ─────
+
+/** Resolve requester's management rights on a dealer: 'owner' | 'manager' | 'staff' | null. */
+async function getTaskRole(userId: number, dealer: any): Promise<'owner' | 'manager' | 'staff' | null> {
+  if (dealer.userId === userId) return 'owner';
+  const [row] = await db.select({ role: dealerStaffTable.role }).from(dealerStaffTable)
+    .where(and(eq(dealerStaffTable.dealerId, dealer.id), eq(dealerStaffTable.userId, userId))).limit(1);
+  if (!row) return null;
+  if (row.role === 'owner') return 'owner';
+  if (row.role === 'manager') return 'manager';
+  return 'staff';
+}
+
+// GET /dealers/:id/tasks — owner/manager: all tasks (optionally ?assigneeId=); staff: own tasks only
+router.get("/dealers/:dealerId/tasks", requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const dealerId = parseInt(raw, 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+  const role = user.role === 'admin' ? 'owner' : await getTaskRole(user.id, dealer);
+  if (!role) { res.status(403).json({ error: "Forbidden" }); return; }
+
+  const conds = [eq(dealerTasksTable.dealerId, dealerId)];
+  if (role === 'staff') {
+    conds.push(eq(dealerTasksTable.assigneeId, user.id));
+  } else if (req.query.assigneeId) {
+    const aid = parseInt(String(req.query.assigneeId), 10);
+    if (!isNaN(aid)) conds.push(eq(dealerTasksTable.assigneeId, aid));
+  }
+  const rows = await db.select({
+      id: dealerTasksTable.id, dealerId: dealerTasksTable.dealerId, assigneeId: dealerTasksTable.assigneeId,
+      createdBy: dealerTasksTable.createdBy, title: dealerTasksTable.title, description: dealerTasksTable.description,
+      status: dealerTasksTable.status, dueDate: dealerTasksTable.dueDate, createdAt: dealerTasksTable.createdAt,
+      completedAt: dealerTasksTable.completedAt, assigneeName: usersTable.name, assigneePhone: usersTable.phone,
+    })
+    .from(dealerTasksTable)
+    .leftJoin(usersTable, eq(dealerTasksTable.assigneeId, usersTable.id))
+    .where(and(...conds))
+    .orderBy(asc(dealerTasksTable.status), desc(dealerTasksTable.createdAt));
+  res.json(rows);
+});
+
+// POST /dealers/:id/tasks — owner/manager only; assignee must be a staff member of the dealer
+router.post("/dealers/:dealerId/tasks", requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const dealerId = parseInt(raw, 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+  const role = user.role === 'admin' ? 'owner' : await getTaskRole(user.id, dealer);
+  if (role !== 'owner' && role !== 'manager') { res.status(403).json({ error: "Forbidden" }); return; }
+
+  const { assigneeId, title, description, dueDate } = req.body as { assigneeId?: number; title?: string; description?: string; dueDate?: string };
+  if (!Number.isInteger(assigneeId) || (assigneeId as number) <= 0) { res.status(400).json({ error: "assigneeId invalide" }); return; }
+  const aid = assigneeId as number;
+  if (typeof title !== 'string' || !title.trim() || title.trim().length > 300) { res.status(400).json({ error: "title requis (300 caractères max)" }); return; }
+  if (description !== undefined && (typeof description !== 'string' || description.length > 2000)) { res.status(400).json({ error: "description invalide (2000 caractères max)" }); return; }
+
+  // Assignee must belong to this dealership (staff row or the owner)
+  const [staffRow] = await db.select({ id: dealerStaffTable.id }).from(dealerStaffTable)
+    .where(and(eq(dealerStaffTable.dealerId, dealerId), eq(dealerStaffTable.userId, aid))).limit(1);
+  if (!staffRow && dealer.userId !== aid) { res.status(400).json({ error: "Cette personne ne fait pas partie de l'équipe" }); return; }
+
+  let due: Date | null = null;
+  if (dueDate !== undefined && dueDate !== null && dueDate !== '') {
+    if (typeof dueDate !== 'string') { res.status(400).json({ error: "dueDate invalide" }); return; }
+    const d = new Date(dueDate);
+    if (isNaN(d.getTime())) { res.status(400).json({ error: "dueDate invalide" }); return; }
+    due = d;
+  }
+
+  const [task] = await db.insert(dealerTasksTable).values({
+    dealerId, assigneeId: aid, createdBy: user.id,
+    title: String(title).trim(),
+    description: description ? String(description).trim() : null,
+    dueDate: due,
+  }).returning();
+
+  // Notify the assignee
+  try {
+    await createNotification({
+      userId: aid, type: 'system' as any, title: 'Nouvelle tâche assignée',
+      body: `${dealer.name} : ${task.title}`, url: `/dealer/dashboard?section=dashboard`,
+    });
+  } catch {}
+
+  res.status(201).json(task);
+});
+
+// PATCH /dealers/:id/tasks/:taskId — assignee can mark done/reopen; owner/manager can edit everything
+router.patch("/dealers/:dealerId/tasks/:taskId", requireAuth, async (req, res): Promise<void> => {
+  const rawD = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const rawT = Array.isArray(req.params.taskId) ? req.params.taskId[0] : req.params.taskId;
+  const dealerId = parseInt(rawD, 10); const taskId = parseInt(rawT, 10);
+  if (isNaN(dealerId) || isNaN(taskId)) { res.status(400).json({ error: "Invalid params" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+  const [task] = await db.select().from(dealerTasksTable)
+    .where(and(eq(dealerTasksTable.id, taskId), eq(dealerTasksTable.dealerId, dealerId))).limit(1);
+  if (!task) { res.status(404).json({ error: "Task not found" }); return; }
+
+  const role = user.role === 'admin' ? 'owner' : await getTaskRole(user.id, dealer);
+  const isManagerial = role === 'owner' || role === 'manager';
+  const isAssignee = task.assigneeId === user.id;
+  if (!isManagerial && !isAssignee) { res.status(403).json({ error: "Forbidden" }); return; }
+
+  const { status, title, description, dueDate } = req.body as { status?: string; title?: string; description?: string | null; dueDate?: string | null };
+  const patch: Record<string, any> = {};
+  if (status !== undefined) {
+    if (status !== 'open' && status !== 'done') { res.status(400).json({ error: "status must be 'open' or 'done'" }); return; }
+    patch.status = status;
+    patch.completedAt = status === 'done' ? new Date() : null;
+  }
+  if (isManagerial) {
+    if (title !== undefined) {
+      if (typeof title !== 'string' || !title.trim() || title.trim().length > 300) { res.status(400).json({ error: "title invalide (300 caractères max)" }); return; }
+      patch.title = title.trim();
+    }
+    if (description !== undefined) {
+      if (description !== null && (typeof description !== 'string' || description.length > 2000)) { res.status(400).json({ error: "description invalide (2000 caractères max)" }); return; }
+      patch.description = description ? description.trim() : null;
+    }
+    if (dueDate !== undefined) {
+      if (dueDate === null || dueDate === '') patch.dueDate = null;
+      else {
+        if (typeof dueDate !== 'string') { res.status(400).json({ error: "dueDate invalide" }); return; }
+        const d = new Date(dueDate);
+        if (isNaN(d.getTime())) { res.status(400).json({ error: "dueDate invalide" }); return; }
+        patch.dueDate = d;
+      }
+    }
+  } else if (title !== undefined || description !== undefined || dueDate !== undefined) {
+    res.status(403).json({ error: "Seul le statut peut être modifié par l'assigné" }); return;
+  }
+  if (Object.keys(patch).length === 0) { res.status(400).json({ error: "Nothing to update" }); return; }
+
+  const [updated] = await db.update(dealerTasksTable).set(patch)
+    .where(eq(dealerTasksTable.id, taskId)).returning();
+  res.json(updated);
+});
+
+// DELETE /dealers/:id/tasks/:taskId — owner/manager only
+router.delete("/dealers/:dealerId/tasks/:taskId", requireAuth, async (req, res): Promise<void> => {
+  const rawD = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const rawT = Array.isArray(req.params.taskId) ? req.params.taskId[0] : req.params.taskId;
+  const dealerId = parseInt(rawD, 10); const taskId = parseInt(rawT, 10);
+  if (isNaN(dealerId) || isNaN(taskId)) { res.status(400).json({ error: "Invalid params" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+  const role = user.role === 'admin' ? 'owner' : await getTaskRole(user.id, dealer);
+  if (role !== 'owner' && role !== 'manager') { res.status(403).json({ error: "Forbidden" }); return; }
+  const [deleted] = await db.delete(dealerTasksTable)
+    .where(and(eq(dealerTasksTable.id, taskId), eq(dealerTasksTable.dealerId, dealerId))).returning();
+  if (!deleted) { res.status(404).json({ error: "Task not found" }); return; }
+  res.json({ ok: true });
 });
 
 export default router;

@@ -8,3 +8,6 @@ description: Dealer staff onboarding flow (OTP consent), branch assignment, and 
 - staff_role enum: seller, manager, owner, general, admin, forecourt. **Why:** added via ALTER TYPE ADD VALUE in dev — must be applied to the production DB on deploy or inserts will fail.
 - Managers can add/manage any non-manager role; only owner assigns managers.
 - UI labels: seller=Commercial, general=Staff général, admin=Staff administratif, forecourt=Staff de parc.
+- Task assignment: dealer_tasks table; routes GET/POST/PATCH/DELETE /dealers/:id/tasks. Owner/manager assign & edit; assignee may only toggle status. StaffTasksPanel in DealerDashboardPage per staff row ("Tâches" button).
+- GET /dealers/:id/staff is public (storefront team display) with optional Bearer auth via validateSession — never rely on req.user being set there; permissions/phone only in the authenticated owner/staff view.
+- Branch ids are validated server-side against dealers.branches JSON on staff POST/PATCH.

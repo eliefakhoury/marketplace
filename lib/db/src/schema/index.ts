@@ -38,5 +38,6 @@ export * from "./referrals";
 export * from "./listingAvailabilitySlots";
 export * from "./carWantedAds";
 export * from "./dealerLeads";
+export * from "./dealerTasks";
 export * from "./discountCampaigns";
 export * from "./dealerPosts";
