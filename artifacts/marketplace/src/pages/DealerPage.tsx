@@ -3455,7 +3455,7 @@ export default function DealerPage() {
                     const totalPages = pageSize > 0 ? Math.ceil(allItems.length / pageSize) : 1;
                     const safePage  = Math.min(annoncesPage, Math.max(0, totalPages - 1));
                     const pageItems = allItems.slice(safePage * pageSize, (safePage + 1) * pageSize);
-                    const showAnnoncesSearch = (listings?.items?.length ?? 0) > 4;
+                    const showAnnoncesSearch = disp.annoncesSearchBar === true && (listings?.items?.length ?? 0) > 4;
                     return (
                       <>
                         {showAnnoncesSearch && (
@@ -3474,7 +3474,7 @@ export default function DealerPage() {
                             </select>
                           </div>
                         )}
-                        {availableMakes.length > 1 && (
+                        {disp.annoncesSearchBar === true && availableMakes.length > 1 && (
                           <div className="flex items-center gap-2 mb-4 flex-wrap">
                             <button
                               type="button"

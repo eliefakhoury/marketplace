@@ -5545,6 +5545,20 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setSavingLayout(false);
   };
+  const annoncesSearchBarSaved = (() => { try { return JSON.parse(getLatestDispOpts() ? JSON.stringify(getLatestDispOpts()) : '{}').annoncesSearchBar === true; } catch { return false; } })();
+  const [annoncesSearchBar, setAnnoncesSearchBar] = useState<boolean>(annoncesSearchBarSaved);
+  const saveAnnoncesSearchBar = async (on: boolean) => {
+    try {
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), annoncesSearchBar: on });
+      const _uq21 = (old: any) => old ? { ...old, displayOptions: newOpts } : old; qc.setQueryData(['/api/dealers/my'], _uq21); qc.setQueryData([`/api/dealers/${dealerId}`], _uq21);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
+      const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
+      qc.setQueryData(['/api/dealers/my'], _upd);
+      qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      postDisplayOptions(dealerId, newOpts);
+      toast({ title: 'Mise en page enregistrée ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+  };
   const saveAnnoncesShowBy = async (showBy: string, showTag: string) => {
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), annoncesShowBy: showBy, annoncesShowTag: showTag });
@@ -6520,6 +6534,22 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
                         ))}
                       </div>
                     )}
+                  </div>
+
+                  {/* Barre de recherche sur la vitrine */}
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-2">Barre de recherche et filtres</p>
+                    <div className="flex items-center justify-between gap-3 rounded-xl border-2 border-border bg-card px-4 py-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium">Afficher la recherche sur la vitrine</p>
+                        <p className="text-[11px] text-muted-foreground">Barre « Rechercher une annonce », tri et filtres par marque au-dessus de vos annonces (visible à partir de 5 annonces).</p>
+                      </div>
+                      <button type="button" role="switch" aria-checked={annoncesSearchBar}
+                        onClick={() => { const v = !annoncesSearchBar; setAnnoncesSearchBar(v); saveAnnoncesSearchBar(v); }}
+                        className={`relative shrink-0 w-11 h-6 rounded-full transition-colors focus:outline-none ${annoncesSearchBar ? 'bg-accent' : 'bg-muted-foreground/30'}`}>
+                        <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${annoncesSearchBar ? 'translate-x-5' : ''}`} />
+                      </button>
+                    </div>
                   </div>
 
                   {savingLayout && (
