@@ -29,6 +29,7 @@ interface Expense {
 interface Sale {
   id: number; title: string; model: string; vehicleType: string; price: number; askingPrice: number; soldPrice: number | null; soldAt: string | null;
   source: 'listing' | 'manual'; buyerName: string | null; note: string | null;
+  buyerIdType?: string | null; buyerIdNumber?: string | null;
 }
 interface Invoice {
   id: number; date: string; type: string; reference: string | null; provider: string | null;
@@ -144,6 +145,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     '',
     'Client : {{acheteur}}',
     'Téléphone : {{acheteur_tel}}',
+    'Pièce d\u2019identité : {{piece}}',
     '',
     kind === 'invoice' ? 'VÉHICULE VENDU' : 'VÉHICULE CONCERNÉ',
     'Désignation : {{vehicule}}',
@@ -181,7 +183,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
 
   // ── Per-sale document generation dialog ──
   const [docSale, setDocSale] = useState<Sale | null>(null);
-  const [docForm, setDocForm] = useState({ buyer: '', buyerPhone: '', price: '', conditions: '', genInvoice: true, genConsent: true, recordInvoice: true });
+  const [docForm, setDocForm] = useState({ buyer: '', buyerPhone: '', buyerIdType: '', buyerIdNumber: '', price: '', conditions: '', genInvoice: true, genConsent: true, recordInvoice: true });
   const [docGenerating, setDocGenerating] = useState(false);
   // Data pack keyed by sale id so a stale response can never leak into another sale's
   // dialog or documents (generation refuses a pack whose saleId doesn't match).
@@ -196,7 +198,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     const invSt = structOf('invoice');
     const initPrice = String(sl.soldPrice ?? sl.price);
     const initConditions = invSt?.conditions || 'Véhicule vendu en l\u2019état, essayé et accepté par l\u2019acheteur. Aucune reprise après signature.';
-    setDocForm({ buyer: '', buyerPhone: '', price: initPrice, conditions: initConditions, genInvoice: true, genConsent: true, recordInvoice: true });
+    setDocForm({ buyer: '', buyerPhone: '', buyerIdType: '', buyerIdNumber: '', price: initPrice, conditions: initConditions, genInvoice: true, genConsent: true, recordInvoice: true });
     // Pre-populate from the sale data pack: linked invoice (buyer, phone, price) and
     // the warranty/conditions entered when the vehicle was put up for sale.
     // Only untouched fields are filled — user edits are never overwritten.
@@ -229,6 +231,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     couleur: String(data.couleur || '________'),
     kilometrage: data.kilometrage ? new Intl.NumberFormat('fr-FR').format(Number(data.kilometrage)) : '________',
     prix: new Intl.NumberFormat('fr-FR').format(Number(docForm.price) || Number(data.prix) || 0),
+    piece: docForm.buyerIdNumber.trim() ? `${docForm.buyerIdType.trim() || 'Pièce'} n° ${docForm.buyerIdNumber.trim()}` : '____________________',
     conditions: docForm.conditions.trim() || 'Aucune condition particulière.',
   });
   const fillTpl = (tpl: string, vars: Record<string, string>) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? '________');
@@ -284,7 +287,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   };
 
   // ── Manual (direct) sale form ──
-  const emptyManualSale = () => ({ vehicle: '', buyerName: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '', stockId: '', listingId: '' });
+  const emptyManualSale = () => ({ vehicle: '', buyerName: '', buyerIdType: '', buyerIdNumber: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '', stockId: '', listingId: '' });
   interface LiveListing { id: number; title: string; price: number; }
   const { data: liveListingsRes } = useQuery<{ items: LiveListing[] }>({
     queryKey: ['dealer-live-listings', dealerId],
@@ -305,6 +308,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
           ? { listingId: Number(saleForm.listingId), amount: Number(saleForm.amount) || null }
           : {
               vehicle: saleForm.vehicle.trim(), buyerName: saleForm.buyerName.trim() || null,
+              buyerIdType: saleForm.buyerIdType || null, buyerIdNumber: saleForm.buyerIdNumber.trim() || null,
               amount: Number(saleForm.amount), date: saleForm.date, note: saleForm.note.trim() || null,
               stockId: saleForm.stockId ? Number(saleForm.stockId) : null,
             }
@@ -641,12 +645,24 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                 <label className="text-[11px] font-semibold text-muted-foreground">Véhicule *</label>
                 <Input value={saleForm.vehicle} disabled={!!saleForm.listingId} onChange={e => setSaleForm(f => ({ ...f, vehicle: e.target.value }))} placeholder="Ex : Toyota Corolla 2018" className="mt-1" />
               </div>
-              {!saleForm.listingId && (
+              {!saleForm.listingId && (<>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground">Acheteur</label>
                 <Input value={saleForm.buyerName} onChange={e => setSaleForm(f => ({ ...f, buyerName: e.target.value }))} placeholder="Nom de l'acheteur" className="mt-1" />
               </div>
-              )}
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Pièce d'identité de l'acheteur</label>
+                <select value={saleForm.buyerIdType} onChange={e => setSaleForm(f => ({ ...f, buyerIdType: e.target.value }))}
+                  className="w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background mt-1">
+                  <option value="">— Type de pièce —</option>
+                  {['CNI', 'Passeport', 'Permis de conduire', 'Carte consulaire', 'Autre'].map(t => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">N° de la pièce</label>
+                <Input value={saleForm.buyerIdNumber} onChange={e => setSaleForm(f => ({ ...f, buyerIdNumber: e.target.value }))} placeholder="Ex : CI00123456" className="mt-1" />
+              </div>
+              </>)}
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground">Montant (FCFA) *</label>
                 <Input type="number" min={1} value={saleForm.amount} onChange={e => setSaleForm(f => ({ ...f, amount: e.target.value }))} className="mt-1" />
@@ -694,8 +710,8 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                   <td className="px-4 py-2.5">
                     {sl.title}
                     {sl.source === 'manual' && <span className="ml-2 bg-muted rounded-full px-2 py-0.5 text-[10px] font-medium">vente directe</span>}
-                    {sl.source === 'manual' && (sl.buyerName || sl.note) && (
-                      <span className="block text-xs text-muted-foreground">{[sl.buyerName, sl.note].filter(Boolean).join(' — ')}</span>
+                    {sl.source === 'manual' && (sl.buyerName || sl.note || sl.buyerIdNumber) && (
+                      <span className="block text-xs text-muted-foreground">{[sl.buyerName, sl.buyerIdNumber ? `${sl.buyerIdType || 'Pièce'} n° ${sl.buyerIdNumber}` : null, sl.note].filter(Boolean).join(' — ')}</span>
                     )}
                   </td>
                   <td className="px-4 py-2.5 text-muted-foreground">{sl.source === 'manual' ? '' : sl.model}</td>
@@ -745,6 +761,18 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground">Téléphone</label>
                 <Input value={docForm.buyerPhone} onChange={e => setDocForm(f => ({ ...f, buyerPhone: e.target.value }))} placeholder="+225…" className="mt-1" />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Pièce d'identité</label>
+                <select value={docForm.buyerIdType} onChange={e => setDocForm(f => ({ ...f, buyerIdType: e.target.value }))}
+                  className="w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background mt-1">
+                  <option value="">— Type de pièce —</option>
+                  {['CNI', 'Passeport', 'Permis de conduire', 'Carte consulaire', 'Autre'].map(t => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">N° de la pièce</label>
+                <Input value={docForm.buyerIdNumber} onChange={e => setDocForm(f => ({ ...f, buyerIdNumber: e.target.value }))} placeholder="Ex : CI00123456" className="mt-1" />
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground">Prix de vente (FCFA)</label>

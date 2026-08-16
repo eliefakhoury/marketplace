@@ -3026,11 +3026,12 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
   if (end)   mConds.push(lte(dealerManualSalesTable.saleDate, end));
   const manual = await db.select().from(dealerManualSalesTable).where(and(...mConds)).orderBy(desc(dealerManualSalesTable.saleDate));
   const merged = [
-    ...rows.map(r => ({ ...r, source: "listing" as const, buyerName: null as string | null, note: null as string | null })),
+    ...rows.map(r => ({ ...r, source: "listing" as const, buyerName: null as string | null, note: null as string | null, buyerIdType: null as string | null, buyerIdNumber: null as string | null })),
     ...manual.map(m => ({
       id: m.id, title: m.vehicle, model: m.buyerName ?? "", vehicleType: "manual",
       price: m.amount, askingPrice: m.amount, soldPrice: m.amount,
       soldAt: m.saleDate, source: "manual" as const, buyerName: m.buyerName, note: m.note,
+      buyerIdType: m.buyerIdType, buyerIdNumber: m.buyerIdNumber,
     })),
   ].sort((a, b) => String(b.soldAt ?? "").localeCompare(String(a.soldAt ?? "")));
   res.json(merged);
@@ -3040,7 +3041,7 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
 router.post("/dealers/:dealerId/accounting/manual-sales", requireAuth, async (req, res): Promise<void> => {
   const dealer = await loadDealerForSection(req, res, ["compta"]);
   if (!dealer) return;
-  const { vehicle, buyerName, amount, date, note, stockId, listingId } = req.body ?? {};
+  const { vehicle, buyerName, buyerIdType, buyerIdNumber, amount, date, note, stockId, listingId } = req.body ?? {};
   // Selling a vehicle that is currently listed: mark the listing sold (same as the
   // seller-side flow) so it lands in the ledger as a listing sale, with documents available.
   if (listingId !== undefined && listingId !== null && listingId !== "") {
@@ -3078,6 +3079,8 @@ router.post("/dealers/:dealerId/accounting/manual-sales", requireAuth, async (re
       dealerId: dealer.id,
       vehicle: vehicle.trim().slice(0, 200),
       buyerName: typeof buyerName === "string" && buyerName.trim() ? buyerName.trim().slice(0, 200) : null,
+      buyerIdType: typeof buyerIdType === "string" && buyerIdType.trim() ? buyerIdType.trim().slice(0, 50) : null,
+      buyerIdNumber: typeof buyerIdNumber === "string" && buyerIdNumber.trim() ? buyerIdNumber.trim().slice(0, 100) : null,
       amount: Math.round(amt),
       saleDate: date,
       note: typeof note === "string" && note.trim() ? note.trim().slice(0, 1000) : null,

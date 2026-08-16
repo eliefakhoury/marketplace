@@ -133,3 +133,7 @@ CREATE TABLE IF NOT EXISTS dealer_manual_sales (
 
 -- Warranty / sale-conditions text entered when the vehicle is put up for sale
 ALTER TABLE listings ADD COLUMN IF NOT EXISTS warranty_text text;
+
+-- Buyer identity document captured on direct (manual) sales
+ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS buyer_id_type text;
+ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS buyer_id_number text;

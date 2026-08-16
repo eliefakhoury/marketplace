@@ -8,6 +8,9 @@ export const dealerManualSalesTable = pgTable("dealer_manual_sales", {
   dealerId:  integer("dealer_id").notNull().references(() => dealersTable.id, { onDelete: "cascade" }),
   vehicle:   text("vehicle").notNull(),
   buyerName: text("buyer_name"),
+  /** Identity document shown by the buyer (e.g. CNI, Passeport). */
+  buyerIdType: text("buyer_id_type"),
+  buyerIdNumber: text("buyer_id_number"),
   amount:    integer("amount").notNull(),
   saleDate:  date("sale_date").notNull(),
   note:      text("note"),
