@@ -9735,10 +9735,11 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis' | 'membres' | 'forfait' | 'marketplace';
+type Section = 'dashboard' | 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis' | 'membres' | 'forfait' | 'marketplace';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean; leadsBadge?: boolean }[] = [
   // Activité — operational sections
+  { id: 'dashboard',   label: 'Tableau de bord',  icon: LayoutDashboard },
   { id: 'annonces',    label: 'Annonces',         icon: Car },
   { id: 'stats',       label: 'Statistiques',     icon: BarChart2 },
   { id: 'rendez-vous', label: 'Rendez-vous',      icon: CalendarCheck, badge: true },
@@ -9762,7 +9763,7 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
 // Sections that belong under the "Vitrine" collapsible group
 const SETTINGS_SECTIONS: Section[] = ['profil', 'vitrine', 'logo', 'pages', 'content', 'domaine', 'seo'];
 // Operational sections shown under the "Activité" category
-const ACTIVITY_SECTIONS: Section[] = ['annonces', 'stats', 'rendez-vous', 'leads', 'avis', 'marketplace'];
+const ACTIVITY_SECTIONS: Section[] = ['dashboard', 'annonces', 'stats', 'rendez-vous', 'leads', 'avis', 'marketplace'];
 // Team / subscription categories
 const TEAM_SECTIONS: Section[] = ['membres'];
 const SUBSCRIPTION_SECTIONS: Section[] = ['forfait'];
@@ -13189,17 +13190,17 @@ export default function DealerDashboardPage() {
   // Read ?section= and ?page= from the URL so external links (e.g. Mon compte)
   // can deep-link directly into a specific section and page editor.
   const urlParams = React.useMemo(() => new URLSearchParams(search), [search]);
-  const initialSection = (urlParams.get('section') as Section | null) ?? 'vitrine';
+  const initialSection = (urlParams.get('section') as Section | null) ?? 'dashboard';
   const initialPage    = urlParams.get('page') ?? undefined;
 
   const [section, setSection] = useState<Section>(() =>
-    (['vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin','marketplace'] as Section[]).includes(initialSection as Section)
+    (['dashboard','vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin','marketplace'] as Section[]).includes(initialSection as Section)
       ? initialSection as Section
-      : 'vitrine'
+      : 'dashboard'
   );
   const [settingsOpen, setSettingsOpen] = useState<boolean>(() =>
     SETTINGS_SECTIONS.includes(
-      (['vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin','marketplace'] as Section[]).includes(initialSection as Section)
+      (['dashboard','vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin','marketplace'] as Section[]).includes(initialSection as Section)
         ? initialSection as Section
         : 'vitrine'
     )
@@ -13321,6 +13322,7 @@ export default function DealerDashboardPage() {
     if (n.adminOnly) return isAdmin;
     if (n.id === 'membres') return canManageMembers; // team management: owner/manager only
     if (n.id === 'forfait') return isOwner;          // subscription: owner only
+    if (n.id === 'dashboard') return true; // dashboard home visible to all staff
     if (n.id === 'marketplace') return isOwner || staffPermissions === null || staffPermissions.includes('annonces');
     if (isOwner) return true; // owner always has full access
     if (staffPermissions === null) return true; // null = all sections granted
@@ -15601,60 +15603,135 @@ export default function DealerDashboardPage() {
 
 
 
-          {/* ── ANNONCES ── */}
-          {section === 'annonces' && hasDealer && (() => {
+          {/* ── TABLEAU DE BORD ── */}
+          {section === 'dashboard' && hasDealer && (() => {
             const allItems: any[] = (allListingsForStats as any)?.items ?? [];
             const nLive = allItems.filter((l: any) => l.status === 'live').length;
             const nPending = allItems.filter((l: any) => l.status === 'pending').length;
             const nSold = allItems.filter((l: any) => l.status === 'sold').length;
-            const cells = [
+            const nRejected = allItems.filter((l: any) => l.status === 'rejected').length;
+            const nExpired = allItems.filter((l: any) => l.status === 'expired').length;
+            const kpis = [
               { icon: Car, label: 'Annonces en ligne', value: (stats as any)?.liveListings ?? nLive, tint: 'text-sky-600', bg: 'bg-sky-50 dark:bg-sky-950/30' },
-              { icon: Clock, label: 'En attente', value: nPending, tint: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-950/30' },
-              { icon: CheckCircle, label: 'Vendues', value: (stats as any)?.totalSold ?? nSold, tint: 'text-emerald-600', bg: 'bg-emerald-50 dark:bg-emerald-950/30' },
               { icon: Eye, label: 'Vues cumulées', value: (stats as any)?.totalViews ?? 0, tint: 'text-purple-600', bg: 'bg-purple-50 dark:bg-purple-950/30' },
               { icon: MessageCircle, label: 'Contacts (7 j)', value: (stats as any)?.conversationsLast7Days ?? 0, tint: 'text-teal-600', bg: 'bg-teal-50 dark:bg-teal-950/30' },
               { icon: Heart, label: 'Favoris', value: (stats as any)?.totalSaved ?? 0, tint: 'text-rose-600', bg: 'bg-rose-50 dark:bg-rose-950/30' },
+              { icon: CheckCircle, label: 'Vendues', value: (stats as any)?.totalSold ?? nSold, tint: 'text-emerald-600', bg: 'bg-emerald-50 dark:bg-emerald-950/30' },
+              { icon: Clock, label: 'En attente', value: nPending, tint: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-950/30' },
+            ];
+            const statusRows = [
+              { label: 'Actives', n: nLive, color: 'bg-emerald-500' },
+              { label: 'En attente', n: nPending, color: 'bg-amber-500' },
+              { label: 'Vendues', n: nSold, color: 'bg-sky-500' },
+              { label: 'Refusées', n: nRejected, color: 'bg-red-500' },
+              { label: 'Expirées', n: nExpired, color: 'bg-slate-400' },
+            ];
+            const totalListings = Math.max(1, allItems.length);
+            const topByViews = [...allItems].sort((a: any, b: any) => (b.views ?? 0) - (a.views ?? 0)).slice(0, 5);
+            const maxViews = Math.max(1, ...topByViews.map((l: any) => l.views ?? 0));
+            const quickActions = [
+              { label: 'Publier une annonce', icon: Car, action: () => setLocation('/sell/formulaire') },
+              { label: 'Voir mes annonces', icon: LayoutDashboard, action: () => setSection('annonces') },
+              { label: 'Statistiques détaillées', icon: BarChart2, action: () => setSection('stats') },
+              { label: 'Leads et messages', icon: MessageCircle, action: () => setSection('leads') },
+              { label: 'Rendez-vous', icon: CalendarCheck, action: () => setSection('rendez-vous') },
+              { label: 'Ma vitrine publique', icon: Globe, action: () => setLocation(`/dealers/${(d as any)?.slug ?? dealerId}/storefront`) },
             ];
             return (
             <div className="space-y-6">
-              {/* System dashboard — all stats in one card */}
-              <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
-                <div className="px-5 pt-4 pb-3 flex items-center justify-between gap-3 flex-wrap border-b border-border/60">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center">
-                      <BarChart2 className="w-4 h-4 text-accent" />
+              <div>
+                <h2 className="text-lg font-bold mb-1 flex items-center gap-2">
+                  <LayoutDashboard className="w-4 h-4 text-muted-foreground" />Tableau de bord
+                </h2>
+                <p className="text-sm text-muted-foreground">Vue d'ensemble de l'activité de {(d as any)?.name ?? 'votre concession'}.</p>
+              </div>
+
+              {/* KPI cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-4">
+                {kpis.map(({ icon: Ico, label, value, tint, bg }) => (
+                  <div key={label} className="bg-card border border-border rounded-2xl shadow-sm px-4 py-4 flex flex-col gap-2">
+                    <div className={`w-8 h-8 rounded-xl ${bg} flex items-center justify-center`}>
+                      <Ico className={`w-4 h-4 ${tint}`} />
                     </div>
-                    <div>
-                      <h2 className="text-sm font-bold leading-tight">Tableau de bord</h2>
-                      <p className="text-[11px] text-muted-foreground">Vue d'ensemble de votre activité</p>
-                    </div>
+                    <p className="text-2xl font-bold leading-none">{Number(value).toLocaleString('fr-FR')}</p>
+                    <p className="text-[11px] text-muted-foreground leading-tight">{label}</p>
                   </div>
-                  <button onClick={() => setSection('stats')}
-                    className="text-xs font-medium text-accent hover:underline focus:outline-none">
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                {/* Status breakdown */}
+                <div className="bg-card border border-border rounded-2xl shadow-sm p-5 space-y-3">
+                  <h3 className="text-sm font-bold flex items-center gap-2">
+                    <BarChart2 className="w-4 h-4 text-accent" />Répartition des annonces
+                  </h3>
+                  {statusRows.map(({ label, n, color }) => (
+                    <div key={label} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">{label}</span>
+                        <span className="font-semibold">{n}</span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                        <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.round((n / totalListings) * 100)}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                  <button onClick={() => setSection('annonces')} className="text-xs font-medium text-accent hover:underline focus:outline-none pt-1">
+                    Gérer mes annonces →
+                  </button>
+                </div>
+
+                {/* Top listings by views */}
+                <div className="bg-card border border-border rounded-2xl shadow-sm p-5 space-y-3">
+                  <h3 className="text-sm font-bold flex items-center gap-2">
+                    <Eye className="w-4 h-4 text-accent" />Annonces les plus vues
+                  </h3>
+                  {topByViews.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">Aucune annonce pour le moment.</p>
+                  ) : topByViews.map((l: any) => (
+                    <div key={l.id} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs gap-2">
+                        <span className="truncate">{l.title}</span>
+                        <span className="font-semibold shrink-0">{(l.views ?? 0).toLocaleString('fr-FR')}</span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                        <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round(((l.views ?? 0) / maxViews) * 100)}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                  <button onClick={() => setSection('stats')} className="text-xs font-medium text-accent hover:underline focus:outline-none pt-1">
                     Statistiques détaillées →
                   </button>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-x divide-y sm:divide-y-0 lg:divide-y-0 divide-border/50">
-                  {cells.map(({ icon: Ico, label, value, tint, bg }) => (
-                    <div key={label} className="px-4 py-4 flex flex-col gap-1.5">
-                      <div className={`w-7 h-7 rounded-lg ${bg} flex items-center justify-center`}>
-                        <Ico className={`w-3.5 h-3.5 ${tint}`} />
-                      </div>
-                      <p className="text-xl font-bold leading-none">{Number(value).toLocaleString('fr-FR')}</p>
-                      <p className="text-[11px] text-muted-foreground leading-tight">{label}</p>
-                    </div>
-                  ))}
+
+                {/* Quick actions */}
+                <div className="bg-card border border-border rounded-2xl shadow-sm p-5 space-y-3">
+                  <h3 className="text-sm font-bold flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-accent" />Actions rapides
+                  </h3>
+                  <div className="grid grid-cols-1 gap-2">
+                    {quickActions.map(({ label, icon: Ico, action }) => (
+                      <button key={label} onClick={action}
+                        className="flex items-center gap-2.5 text-xs font-medium px-3 py-2.5 rounded-xl border border-border/60 bg-muted/40 hover:bg-muted transition-colors text-left focus:outline-none">
+                        <Ico className="w-3.5 h-3.5 text-accent shrink-0" />{label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
+            </div>
+            );
+          })()}
+
+          {/* ── ANNONCES ── */}
+          {section === 'annonces' && hasDealer && (
             <DealerListingsManager
               dealerId={dealerId!}
               onSell={() => setLocation('/sell/formulaire')}
               onMarketplace={() => setSection('marketplace')}
               storefrontUrl={`/dealers/${(d as any)?.slug ?? dealerId}/storefront`}
             />
-            </div>
-            );
-          })()}
+          )}
 
           {/* ── STATISTIQUES ── */}
           {section === 'stats' && hasDealer && (
