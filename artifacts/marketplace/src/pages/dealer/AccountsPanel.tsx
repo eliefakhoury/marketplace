@@ -274,8 +274,8 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     docSaleIdRef.current = docKey(sl);
     setDocPreviewKind('invoice');
     const invSt = structOf('invoice');
-    // Dépôt-vente : les documents montrés au client utilisent le prix annoncé, jamais le montant réel
-    const initPrice = String(sl.consignmentStockId != null && sl.consignmentDeclaredPrice != null ? sl.consignmentDeclaredPrice : (sl.soldPrice ?? sl.price));
+    // Facture acheteur : toujours le montant réel payé (le prix annoncé ne concerne que le reversement au propriétaire)
+    const initPrice = String(sl.soldPrice ?? sl.price);
     const initConditions = invSt?.conditions || 'Véhicule vendu en l\u2019état, essayé et accepté par l\u2019acheteur. Aucune reprise après signature.';
     setDocForm({ buyer: '', buyerPhone: '', buyerIdType: '', buyerIdNumber: '', price: initPrice, conditions: initConditions, genInvoice: true, genConsent: true, recordInvoice: true, signMode: 'print' });
     setSignatures({ vendeur: null, acheteur: null });

@@ -3602,8 +3602,8 @@ router.get("/dealers/:dealerId/documents/sale/:listingId", requireAuth, async (r
   // Stock row linked to this listing, if any (plate lives there)
   const [stockRow] = await db.select({ plate: dealerStockTable.plate, color: dealerStockTable.color, mileage: dealerStockTable.mileage, ownership: dealerStockTable.ownership, clientDeclaredPrice: dealerStockTable.clientDeclaredPrice })
     .from(dealerStockTable).where(and(eq(dealerStockTable.listingId, listingId), eq(dealerStockTable.dealerId, dealer.id))).limit(1);
-  // Dépôt-vente: documents are client-facing — they carry the ANNOUNCED price, never the real amount
-  const consignDeclared = stockRow?.ownership === "client" && stockRow.clientDeclaredPrice != null ? stockRow.clientDeclaredPrice : null;
+  // Dépôt-vente: the BUYER's invoice shows the real amount paid; the announced price
+  // only drives the owner's payout (settle flow), never the buyer's documents.
   // Linked official invoice, if already recorded — lets the client pre-populate buyer & price
   const [linkedInvoice] = await db.select({
       number: dealerInvoicesTable.number,
@@ -3630,7 +3630,7 @@ router.get("/dealers/:dealerId/documents/sale/:listingId", requireAuth, async (r
     annee: listing.year ?? "",
     couleur: listing.color ?? stockRow?.color ?? "",
     kilometrage: listing.mileage ?? stockRow?.mileage ?? "",
-    prix: consignDeclared ?? (listing.soldPrice ?? listing.price),
+    prix: listing.soldPrice ?? listing.price,
     soldAt: listing.soldAt,
   });
 });
@@ -3766,9 +3766,9 @@ router.get("/dealers/:dealerId/documents/manual-sale/:saleId", requireAuth, asyn
     .where(and(eq(dealerInvoicesTable.dealerId, dealer.id), eq(dealerInvoicesTable.manualSaleId, sale.id))).limit(1);
   const vatRate = dealerRow?.vatRate ?? 18;
   // Documents always show the TTC price: HT-recorded amounts are grossed up.
-  const prixTtcReal = sale.amountTaxMode === "ht" ? Math.round(sale.amount * (1 + vatRate / 100)) : sale.amount;
-  // Dépôt-vente: client-facing documents show the ANNOUNCED price, never the real amount
-  const prixTtc = stockRow?.ownership === "client" && stockRow.clientDeclaredPrice != null ? stockRow.clientDeclaredPrice : prixTtcReal;
+  // Buyer documents always show the real TTC price paid: HT-recorded amounts are grossed up.
+  // (Dépôt-vente: the announced price only affects the owner's payout, not the buyer's invoice.)
+  const prixTtc = sale.amountTaxMode === "ht" ? Math.round(sale.amount * (1 + vatRate / 100)) : sale.amount;
   res.json({
     invoice: linkedInvoice ?? null,
     acheteur: sale.buyerName ?? "",
