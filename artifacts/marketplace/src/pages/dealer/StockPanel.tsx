@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Plus, Trash2, Pencil, Loader2, Search, Upload, Download, Car, KeyRound, Warehouse, Tag, CheckCircle2, ExternalLink, UserRound } from 'lucide-react';
 import { fmtXof, downloadCsv } from './DealerFinanceShared';
+import { MAKES, modelsForMake } from '@/data/vehicleData';
 
 interface StockItem {
   id: number; purpose: 'sale' | 'rental'; plate: string | null; vin: string | null;
@@ -253,11 +254,45 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
           </div>
           <div>
             <label className="text-[11px] font-semibold text-muted-foreground">Marque</label>
-            <Input value={form.make} onChange={e => setForm(f => ({ ...f, make: e.target.value }))} placeholder="Toyota" className="mt-1" />
+            <select value={MAKES.includes(form.make) ? form.make : (form.make ? '__autre__' : '')}
+              onChange={e => {
+                const v = e.target.value;
+                if (v === '__autre__') setForm(f => ({ ...f, make: f.make && !MAKES.includes(f.make) ? f.make : ' ', model: '' }));
+                else setForm(f => ({ ...f, make: v, model: '' }));
+              }}
+              className="mt-1 w-full h-10 rounded-lg border border-border bg-background px-2 text-sm">
+              <option value="">— Choisir la marque —</option>
+              {MAKES.filter(m => m !== 'Autre').map(m => <option key={m} value={m}>{m}</option>)}
+              <option value="__autre__">Autre…</option>
+            </select>
+            {form.make !== '' && !MAKES.includes(form.make) && (
+              <Input value={form.make.trim() === '' ? '' : form.make} onChange={e => setForm(f => ({ ...f, make: e.target.value || ' ' }))}
+                placeholder="Saisir la marque" className="mt-1" autoFocus />
+            )}
           </div>
           <div>
             <label className="text-[11px] font-semibold text-muted-foreground">Modèle</label>
-            <Input value={form.model} onChange={e => setForm(f => ({ ...f, model: e.target.value }))} placeholder="Corolla" className="mt-1" />
+            {MAKES.includes(form.make) && modelsForMake(form.make).length > 0 ? (
+              <>
+                <select value={modelsForMake(form.make).includes(form.model) ? form.model : (form.model ? '__autre__' : '')}
+                  onChange={e => {
+                    const v = e.target.value;
+                    if (v === '__autre__') setForm(f => ({ ...f, model: f.model && !modelsForMake(f.make).includes(f.model) ? f.model : ' ' }));
+                    else setForm(f => ({ ...f, model: v }));
+                  }}
+                  className="mt-1 w-full h-10 rounded-lg border border-border bg-background px-2 text-sm">
+                  <option value="">— Choisir le modèle —</option>
+                  {modelsForMake(form.make).map(m => <option key={m} value={m}>{m}</option>)}
+                  <option value="__autre__">Autre…</option>
+                </select>
+                {form.model !== '' && !modelsForMake(form.make).includes(form.model) && (
+                  <Input value={form.model.trim() === '' ? '' : form.model} onChange={e => setForm(f => ({ ...f, model: e.target.value || ' ' }))}
+                    placeholder="Saisir le modèle" className="mt-1" autoFocus />
+                )}
+              </>
+            ) : (
+              <Input value={form.model} onChange={e => setForm(f => ({ ...f, model: e.target.value }))} placeholder="Corolla" className="mt-1" />
+            )}
           </div>
           <div>
             <label className="text-[11px] font-semibold text-muted-foreground">Année</label>
