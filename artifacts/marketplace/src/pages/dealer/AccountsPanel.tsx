@@ -38,6 +38,7 @@ interface Sale {
   edited?: boolean; editedBy?: string | null; editedAt?: string | null;
   cancelledAt?: string | null; cancelledByName?: string | null; cancelReason?: string | null;
   sigStatus?: string; sigDocKind?: string; sigBuyerName?: string | null; sigCreatedAt?: string; sigSignedAt?: string | null;
+  consignmentStockId?: number; consignmentClient?: string | null; consignmentCommission?: number | null; consignmentSettledAt?: string | null;
 }
 interface Invoice {
   id: number; date: string; type: string; reference: string | null; provider: string | null;
@@ -102,8 +103,10 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     let ttc = 0, ht = 0;
     for (const sl of sales) {
       if (sl.cancelledAt) continue; // annulée: reste affichée barrée mais hors totaux
-      if (sl.amountTaxMode === 'ht') { ht += sl.price; ttc += Math.round(sl.price * (1 + r)); }
-      else { ttc += sl.price; ht += r > 0 ? Math.round(sl.price / (1 + r)) : sl.price; }
+      // Dépôt-vente : seule la commission de la concession est un revenu taxable du vendeur
+      const base = sl.consignmentStockId != null && sl.consignmentCommission != null ? sl.consignmentCommission : sl.price;
+      if (sl.amountTaxMode === 'ht') { ht += base; ttc += Math.round(base * (1 + r)); }
+      else { ttc += base; ht += r > 0 ? Math.round(base / (1 + r)) : base; }
     }
     return { ttc, ht, tva: ttc - ht };
   }, [sales, dealerVatRate]);
@@ -126,7 +129,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
 
   // ── Expense add/edit form ──
   const [form, setForm] = useState(emptyForm);
-  interface StockOption { id: number; plate: string | null; make: string | null; model: string | null; year: number | null; color: string | null; mileage: number | null; status: string; }
+  interface StockOption { id: number; plate: string | null; make: string | null; model: string | null; year: number | null; color: string | null; mileage: number | null; status: string; ownership?: 'dealer' | 'client'; clientName?: string | null; listingId?: number | null; }
   const { data: stockOptions = [] } = useQuery<StockOption[]>({
     queryKey: ['dealer-stock-options', dealerId],
     queryFn: () => customFetch(`/api/dealers/${dealerId}/stock/options`),
@@ -399,7 +402,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   };
 
   // ── Manual (direct) sale form ──
-  const emptyManualSale = () => ({ vehicle: '', buyerName: '', buyerIdType: '', buyerIdNumber: '', vehicleColor: '', vehicleMileage: '', amount: '', amountTaxMode: 'ttc' as 'ttc' | 'ht', date: new Date().toISOString().slice(0, 10), note: '', stockId: '', listingId: '', hasConditions: false, conditionsText: '', hasWarranty: false, warrantyText: '' });
+  const emptyManualSale = () => ({ vehicle: '', buyerName: '', buyerIdType: '', buyerIdNumber: '', vehicleColor: '', vehicleMileage: '', amount: '', amountTaxMode: 'ttc' as 'ttc' | 'ht', date: new Date().toISOString().slice(0, 10), note: '', stockId: '', listingId: '', commissionAmount: '', hasConditions: false, conditionsText: '', hasWarranty: false, warrantyText: '' });
   interface LiveListing { id: number; title: string; price: number; }
   const { data: liveListingsRes } = useQuery<{ items: LiveListing[] }>({
     queryKey: ['dealer-live-listings', dealerId],
@@ -409,13 +412,34 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   });
   const liveListings = liveListingsRes?.items ?? [];
   const [showSaleForm, setShowSaleForm] = useState(false);
+  // Dépôt-vente payout: one-way, journaled server-side
+  const settleConsignment = useMutation({
+    mutationFn: (stockId: number) => customFetch(`/api/dealers/${dealerId}/stock/${stockId}/settle-client`, { method: 'POST' }),
+    onSuccess: () => {
+      toast({ title: 'Reversement au client enregistré ✓', description: 'L\u2019opération a été inscrite au journal.' });
+      qc.invalidateQueries({ queryKey: ['dealer-sales', dealerId] });
+      qc.invalidateQueries({ queryKey: ['dealer-stock-options', dealerId] });
+    },
+    onError: (err) => toast({ title: err instanceof Error && err.message.length < 140 ? err.message : 'Échec de l\u2019enregistrement', variant: 'destructive' }),
+  });
   const [saleForm, setSaleForm] = useState(emptyManualSale());
+  // Dépôt-vente: the selected stock vehicle (direct) or the stock row married to the
+  // selected listing belongs to a client — a commission is then required.
+  const consignmentStock = useMemo(() => {
+    if (saleForm.listingId) return stockOptions.find(o => o.listingId === Number(saleForm.listingId) && o.ownership === 'client' && o.status !== 'sold') ?? null;
+    if (saleForm.stockId) { const o = stockById.get(Number(saleForm.stockId)); return o?.ownership === 'client' ? o : null; }
+    return null;
+  }, [saleForm.listingId, saleForm.stockId, stockOptions, stockById]);
+
   const [saleSaving, setSaleSaving] = useState(false);
   // Editing an existing sale (corrections are audit-logged server-side)
   const [saleEditingId, setSaleEditingId] = useState<number | null>(null);
   const [listingSaleEdit, setListingSaleEdit] = useState<{ id: number; title: string; price: string; date: string } | null>(null);
   const saveManualSale = async () => {
     if (!saleForm.listingId && (!saleForm.vehicle.trim() || !Number(saleForm.amount))) { toast({ title: 'Véhicule et montant sont requis', variant: 'destructive' }); return; }
+    if (saleEditingId == null && consignmentStock && (saleForm.commissionAmount === '' || !Number.isFinite(Number(saleForm.commissionAmount)))) {
+      toast({ title: 'Ce véhicule est en dépôt-vente : indiquez la commission de la concession', variant: 'destructive' }); return;
+    }
     setSaleSaving(true);
     try {
       if (saleEditingId != null) {
@@ -438,7 +462,8 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       await customFetch(`/api/dealers/${dealerId}/accounting/manual-sales`, { method: 'POST', body: JSON.stringify(
         saleForm.listingId
           ? { listingId: Number(saleForm.listingId), amount: Number(saleForm.amount) || null,
-              buyerName: saleForm.buyerName.trim() || null, buyerIdType: saleForm.buyerIdType || null, buyerIdNumber: saleForm.buyerIdNumber.trim() || null }
+              buyerName: saleForm.buyerName.trim() || null, buyerIdType: saleForm.buyerIdType || null, buyerIdNumber: saleForm.buyerIdNumber.trim() || null,
+              ...(consignmentStock ? { commissionAmount: Number(saleForm.commissionAmount) } : {}) }
           : {
               vehicle: saleForm.vehicle.trim(), buyerName: saleForm.buyerName.trim() || null,
               buyerIdType: saleForm.buyerIdType || null, buyerIdNumber: saleForm.buyerIdNumber.trim() || null,
@@ -449,6 +474,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
               warrantyText: saleForm.hasConditions && saleForm.hasWarranty && saleForm.warrantyText.trim() ? saleForm.warrantyText.trim() : null,
               amount: Number(saleForm.amount), date: saleForm.date, note: saleForm.note.trim() || null,
               stockId: saleForm.stockId ? Number(saleForm.stockId) : null,
+              ...(consignmentStock ? { commissionAmount: Number(saleForm.commissionAmount) } : {}),
             }
       ) });
       toast({ title: 'Vente enregistrée ✓' });
@@ -889,6 +915,26 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                 <Input type="number" min={0} value={saleForm.vehicleMileage} onChange={e => setSaleForm(f => ({ ...f, vehicleMileage: e.target.value }))} placeholder="Ex : 85000" className="mt-1" />
               </div>
               </>)}
+              {saleEditingId == null && consignmentStock && (
+                <div className="lg:col-span-3 bg-violet-50 border border-violet-200 rounded-lg p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="text-xs text-violet-800 sm:col-span-2">
+                    <span className="font-semibold">Véhicule en dépôt-vente</span>
+                    {consignmentStock.clientName ? <> — propriétaire : <span className="font-semibold">{consignmentStock.clientName}</span></> : null}.
+                    Seule votre commission compte comme revenu ; le reste est à reverser au client.
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-semibold text-violet-800">Commission concession (FCFA) *</label>
+                    <Input type="number" min={0} value={saleForm.commissionAmount}
+                      onChange={e => setSaleForm(f => ({ ...f, commissionAmount: e.target.value }))}
+                      placeholder="Ex : 500000" className="mt-1 bg-white" />
+                  </div>
+                  {Number(saleForm.amount) > 0 && saleForm.commissionAmount !== '' && Number(saleForm.commissionAmount) <= Number(saleForm.amount) && (
+                    <div className="text-xs text-violet-800 self-end pb-2">
+                      À reverser au client : <span className="font-semibold">{fmtXof(Number(saleForm.amount) - Number(saleForm.commissionAmount))}</span>
+                    </div>
+                  )}
+                </div>
+              )}
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground">Acheteur</label>
                 <Input value={saleForm.buyerName} onChange={e => setSaleForm(f => ({ ...f, buyerName: e.target.value }))} placeholder="Nom de l'acheteur" className="mt-1" />
@@ -1032,6 +1078,25 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                       );
                     })()}
                     {sl.source === 'manual' && <span className="ml-2 bg-muted rounded-full px-2 py-0.5 text-[10px] font-medium">vente directe</span>}
+                    {sl.consignmentStockId != null && (
+                      <span className="ml-2 bg-violet-100 text-violet-700 rounded-full px-2 py-0.5 text-[10px] font-medium no-underline [text-decoration:none] inline-block"
+                        title={`Véhicule en dépôt-vente${sl.consignmentClient ? ` — propriétaire : ${sl.consignmentClient}` : ''}`}>
+                        dépôt-vente{sl.consignmentClient ? ` · ${sl.consignmentClient}` : ''}
+                      </span>
+                    )}
+                    {sl.consignmentStockId != null && !sl.cancelledAt && sl.consignmentCommission != null && (
+                      sl.consignmentSettledAt ? (
+                        <span className="ml-2 bg-emerald-100 text-emerald-700 rounded-full px-2 py-0.5 text-[10px] font-medium"
+                          title={`Reversement au client enregistré le ${String(sl.consignmentSettledAt).slice(0, 10)} — commission conservée : ${fmtXof(sl.consignmentCommission)}`}>
+                          client reversé le {String(sl.consignmentSettledAt).slice(0, 10)}
+                        </span>
+                      ) : (
+                        <span className="ml-2 bg-amber-100 text-amber-700 rounded-full px-2 py-0.5 text-[10px] font-medium"
+                          title={`Commission concession : ${fmtXof(sl.consignmentCommission)} — reste à reverser au client`}>
+                          à reverser : {fmtXof(sl.price - sl.consignmentCommission)}
+                        </span>
+                      )
+                    )}
                     {sl.edited && (
                       <span className="ml-2 bg-amber-100 text-amber-700 rounded-full px-2 py-0.5 text-[10px] font-medium"
                         title={`Corrigée${sl.editedBy ? ` par ${sl.editedBy}` : ''}${sl.editedAt ? ` le ${String(sl.editedAt).slice(0, 10)}` : ''} — détail dans le Journal`}>
@@ -1066,6 +1131,9 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                       <span className="block text-[11px] text-muted-foreground line-through">{fmtXof(sl.askingPrice)}</span>
                     )}
                     <span className="font-semibold text-green-600">{fmtXof(sl.price)}</span>
+                    {sl.consignmentStockId != null && sl.consignmentCommission != null && !sl.cancelledAt && (
+                      <span className="block text-[10px] text-violet-700">commission : {fmtXof(sl.consignmentCommission)}</span>
+                    )}
                   </td>
                   <td className="px-2 py-2.5 print:hidden whitespace-nowrap text-right">
                     {saleCancelConfirmId === `${sl.source}-${sl.id}` ? (
@@ -1096,6 +1164,13 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                             className="text-muted-foreground hover:text-destructive p-1 mr-1"
                             title={sl.source === 'manual' ? 'Annuler cette vente (la ligne restera visible barrée)' : 'Annuler cette vente (l\u2019annonce sera remise en vente, la ligne restera barrée)'}>
                             <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {!sl.cancelledAt && sl.consignmentStockId != null && sl.consignmentCommission != null && !sl.consignmentSettledAt && (
+                          <button onClick={() => settleConsignment.mutate(sl.consignmentStockId!)} disabled={settleConsignment.isPending}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 hover:underline mr-2"
+                            title={`Enregistrer le reversement de ${fmtXof(sl.price - sl.consignmentCommission)} au client${sl.consignmentClient ? ` ${sl.consignmentClient}` : ''} (inscrit au journal)`}>
+                            {settleConsignment.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Marquer reversé'}
                           </button>
                         )}
                         {!sl.cancelledAt && (

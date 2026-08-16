@@ -3069,8 +3069,19 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
     const status = r.status === "pending" && Date.now() - new Date(r.createdAt).getTime() > SIGN_LINK_TTL_MS ? "expired" : r.status;
     return { sigStatus: status, sigDocKind: r.docKind, sigBuyerName: r.buyerName, sigCreatedAt: r.createdAt, sigSignedAt: r.signedAt };
   };
+  // Consignment (dépôt-vente): commission/settlement live on the client-owned stock row
+  const consignRows = await db.select({ id: dealerStockTable.id, listingId: dealerStockTable.listingId, clientName: dealerStockTable.clientName, saleCommission: dealerStockTable.saleCommission, clientSettledAt: dealerStockTable.clientSettledAt })
+    .from(dealerStockTable)
+    .where(and(eq(dealerStockTable.dealerId, dealer.id), eq(dealerStockTable.ownership, "client")));
+  const consignByListing = new Map(consignRows.filter(r2 => r2.listingId != null).map(r2 => [r2.listingId as number, r2]));
+  const consignByStock = new Map(consignRows.map(r2 => [r2.id, r2]));
+  const consignInfo = (row: { id: number; source: "listing" } | { stockId: number | null; source: "manual" }) => {
+    const c = row.source === "listing" ? consignByListing.get(row.id) : (row.stockId != null ? consignByStock.get(row.stockId) : undefined);
+    if (!c) return {};
+    return { consignmentStockId: c.id, consignmentClient: c.clientName, consignmentCommission: c.saleCommission, consignmentSettledAt: c.clientSettledAt };
+  };
   const merged = [
-    ...rows.map(r => ({ ...r, source: "listing" as const, buyerName: null as string | null, note: null as string | null, buyerIdType: null as string | null, buyerIdNumber: null as string | null, ...editInfo("listing", r.id), ...sigInfo("listing", r.id) })),
+    ...rows.map(r => ({ ...r, source: "listing" as const, buyerName: null as string | null, note: null as string | null, buyerIdType: null as string | null, buyerIdNumber: null as string | null, ...editInfo("listing", r.id), ...sigInfo("listing", r.id), ...consignInfo({ id: r.id, source: "listing" }) })),
     ...manual.map(m => ({
       id: m.id, title: m.vehicle, model: m.buyerName ?? "", vehicleType: "manual",
       price: m.amount, askingPrice: m.amount, soldPrice: m.amount,
@@ -3084,6 +3095,7 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
       cancelledByName: m.cancelledBy != null ? cancellerNames.get(m.cancelledBy) ?? null : null,
       ...editInfo("manual", m.id),
       ...sigInfo("manual", m.id),
+      ...consignInfo({ stockId: m.stockId, source: "manual" }),
     })),
   ].sort((a, b) => String(b.soldAt ?? "").localeCompare(String(a.soldAt ?? "")));
   const [vr] = await db.select({ vatRate: dealersTable.vatRate }).from(dealersTable).where(eq(dealersTable.id, dealer.id)).limit(1);
@@ -3116,13 +3128,21 @@ router.put("/dealers/:dealerId/accounting/settings", requireAuth, async (req, re
 router.post("/dealers/:dealerId/accounting/manual-sales", requireAuth, async (req, res): Promise<void> => {
   const dealer = await loadDealerForSection(req, res, ["compta"]);
   if (!dealer) return;
-  const { vehicle, buyerName, buyerIdType, buyerIdNumber, conditionsText, warrantyText, vehicleColor, vehicleMileage, amount, amountTaxMode, date, note, stockId, listingId } = req.body ?? {};
+  const { vehicle, buyerName, buyerIdType, buyerIdNumber, conditionsText, warrantyText, vehicleColor, vehicleMileage, amount, amountTaxMode, date, note, stockId, listingId, commissionAmount } = req.body ?? {};
+  // Consignment (dépôt-vente): selling a client-owned vehicle requires the dealer's
+  // commission so the ledger can carry the client payout (= sale amount − commission).
+  const parseCommission = (saleAmount: number): number | null | "invalid" => {
+    if (commissionAmount === undefined || commissionAmount === null || commissionAmount === "") return null;
+    const c = Number(commissionAmount);
+    if (!Number.isFinite(c) || c < 0 || c > saleAmount) return "invalid";
+    return Math.round(c);
+  };
   // Selling a vehicle that is currently listed: mark the listing sold (same as the
   // seller-side flow) so it lands in the ledger as a listing sale, with documents available.
   if (listingId !== undefined && listingId !== null && listingId !== "") {
     const lid = Number(listingId);
     if (!Number.isInteger(lid)) { res.status(400).json({ error: "Invalid listingId" }); return; }
-    const [lst] = await db.select({ id: listingsTable.id, status: listingsTable.status })
+    const [lst] = await db.select({ id: listingsTable.id, status: listingsTable.status, price: listingsTable.price })
       .from(listingsTable).where(and(eq(listingsTable.id, lid), eq(listingsTable.dealerId, dealer.id))).limit(1);
     if (!lst) { res.status(400).json({ error: "Cette annonce n'appartient pas à votre concession" }); return; }
     if (lst.status !== "live") { res.status(409).json({ error: "Seule une annonce en ligne peut être marquée vendue" }); return; }
@@ -3130,8 +3150,23 @@ router.post("/dealers/:dealerId/accounting/manual-sales", requireAuth, async (re
     if (amount !== undefined && amount !== null && amount !== "" && (!Number.isFinite(amtL) || amtL <= 0 || amtL > 10_000_000_000)) {
       res.status(400).json({ error: "Invalid amount" }); return;
     }
+    // Married-up consignment vehicle? Commission is mandatory before the sale is recorded.
+    const [marriedStock] = await db.select({ id: dealerStockTable.id, ownership: dealerStockTable.ownership, clientName: dealerStockTable.clientName, price: dealerStockTable.price })
+      .from(dealerStockTable)
+      .where(and(eq(dealerStockTable.dealerId, dealer.id), eq(dealerStockTable.listingId, lid), ne(dealerStockTable.status, "sold"))).limit(1);
+    let listingCommission: number | null = null;
+    if (marriedStock?.ownership === "client") {
+      // Effective sale amount: provided override, else the listing price used by markListingSold
+      const saleAmt = Number.isFinite(amtL) && amtL > 0 ? Math.round(amtL) : lst.price;
+      const c = parseCommission(saleAmt);
+      if (c === "invalid") { res.status(400).json({ error: "Commission invalide (entre 0 et le montant de la vente)" }); return; }
+      if (c === null) { res.status(400).json({ error: "Ce véhicule appartient à un client (dépôt-vente) — indiquez la commission de la concession" }); return; }
+      listingCommission = c;
+    }
     const sold = await markListingSold(lid, (req as AuthenticatedRequest).user.id,
       Number.isFinite(amtL) && amtL > 0 ? Math.round(amtL) : undefined, {
+      ...(marriedStock?.ownership === "client" && listingCommission != null
+        ? { consignment: { stockId: marriedStock.id, commission: listingCommission, clientName: marriedStock.clientName } } : {}),
         bypassOwnerCheck: true,
         // Buyer captured in the sale form pre-fills the sale documents
         buyer: {
@@ -3148,13 +3183,23 @@ router.post("/dealers/:dealerId/accounting/manual-sales", requireAuth, async (re
   if (!Number.isFinite(amt) || amt <= 0 || amt > 10_000_000_000) { res.status(400).json({ error: "Invalid amount" }); return; }
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { res.status(400).json({ error: "Invalid date" }); return; }
   let stockVal: number | null = null;
+  let manualCommission: number | null = null;
+  let consignmentClient: string | null = null;
   if (stockId !== undefined && stockId !== null && stockId !== "") {
     const sid = Number(stockId);
     if (!Number.isInteger(sid)) { res.status(400).json({ error: "Invalid stockId" }); return; }
-    const [st] = await db.select({ id: dealerStockTable.id }).from(dealerStockTable)
+    const [st] = await db.select({ id: dealerStockTable.id, ownership: dealerStockTable.ownership, clientName: dealerStockTable.clientName, status: dealerStockTable.status }).from(dealerStockTable)
       .where(and(eq(dealerStockTable.id, sid), eq(dealerStockTable.dealerId, dealer.id))).limit(1);
     if (!st) { res.status(400).json({ error: "Ce véhicule n'appartient pas à votre stock" }); return; }
+    if (st.status === "sold") { res.status(409).json({ error: "Ce véhicule est déjà marqué vendu dans le stock" }); return; }
     stockVal = sid;
+    if (st.ownership === "client") {
+      const c = parseCommission(Math.round(amt));
+      if (c === "invalid") { res.status(400).json({ error: "Commission invalide (entre 0 et le montant de la vente)" }); return; }
+      if (c === null) { res.status(400).json({ error: "Ce véhicule appartient à un client (dépôt-vente) — indiquez la commission de la concession" }); return; }
+      manualCommission = c;
+      consignmentClient = st.clientName;
+    }
   }
   const user = (req as AuthenticatedRequest).user;
   const row = await db.transaction(async (tx) => {
@@ -3176,11 +3221,11 @@ router.post("/dealers/:dealerId/accounting/manual-sales", requireAuth, async (re
       createdBy: user.id,
     }).returning();
     if (stockVal != null) {
-      await tx.update(dealerStockTable).set({ status: "sold", updatedAt: new Date() })
+      await tx.update(dealerStockTable).set({ status: "sold", updatedAt: new Date(), ...(manualCommission != null ? { saleCommission: manualCommission, clientSettledAt: null, clientSettledBy: null } : {}) })
         .where(and(eq(dealerStockTable.id, stockVal), eq(dealerStockTable.dealerId, dealer.id)));
     }
     await logFinanceAudit(tx, dealer.id, user, "created", "manualSale", inserted.id,
-      `Vente directe : ${inserted.vehicle} — ${inserted.amount} XOF (${inserted.saleDate})${stockVal != null ? ` — stock #${stockVal} marqué vendu` : ""}`);
+      `Vente directe : ${inserted.vehicle} — ${inserted.amount} XOF (${inserted.saleDate})${stockVal != null ? ` — stock #${stockVal} marqué vendu` : ""}${manualCommission != null ? ` — dépôt-vente : commission ${manualCommission} XOF, à reverser ${inserted.amount - manualCommission} XOF au client${consignmentClient ? ` ${consignmentClient}` : ""}` : ""}`);
     return inserted;
   });
   res.status(201).json(row);
@@ -3323,7 +3368,7 @@ router.post("/dealers/:dealerId/accounting/manual-sales/:saleId/cancel", require
     let stockNote = "";
     if (sale.stockId != null) {
       const [stk] = await tx.update(dealerStockTable)
-        .set({ status: "in_stock", updatedAt: new Date() })
+        .set({ status: "in_stock", saleCommission: null, clientSettledAt: null, clientSettledBy: null, updatedAt: new Date() })
         .where(and(eq(dealerStockTable.id, sale.stockId), eq(dealerStockTable.dealerId, dealer.id), eq(dealerStockTable.status, "sold")))
         .returning({ id: dealerStockTable.id });
       if (stk) stockNote = `, véhicule stock n°${sale.stockId} remis en stock`;
@@ -3383,7 +3428,7 @@ router.post("/dealers/:dealerId/accounting/sales/listing/:listingId/cancel", req
     // Marry-up mirror: markListingSold flips the linked stock row to 'sold';
     // cancelling the sale flips it back ('listed' if the listing is live again).
     const [stockBack] = await tx.update(dealerStockTable)
-      .set({ status: revertStatus === "live" ? "listed" : "in_stock", updatedAt: new Date() })
+      .set({ status: revertStatus === "live" ? "listed" : "in_stock", saleCommission: null, clientSettledAt: null, clientSettledBy: null, updatedAt: new Date() })
       .where(and(eq(dealerStockTable.listingId, listingId), eq(dealerStockTable.dealerId, dealer.id), eq(dealerStockTable.status, "sold")))
       .returning({ id: dealerStockTable.id });
     await logFinanceAudit(tx, dealer.id, user, "cancelled", "listingSale", listingId,
@@ -4091,9 +4136,16 @@ router.get("/dealers/:dealerId/reporting/summary", requireAuth, async (req, res)
   const saleConds = [eq(listingsTable.dealerId, dealer.id), eq(listingsTable.status, "sold" as const)];
   if (startTs) saleConds.push(gte(listingsTable.soldAt, startTs));
   if (endTs)   saleConds.push(lte(listingsTable.soldAt, endTs));
-  const sales = await db
+  const salesRaw = await db
     .select({ id: listingsTable.id, price: sql<number>`COALESCE(${listingsTable.soldPrice}, ${listingsTable.price})`, vehicleType: listingsTable.vehicleType, soldAt: listingsTable.soldAt })
     .from(listingsTable).where(and(...saleConds));
+  // Dépôt-vente: the gross amount belongs to the vehicle's owner — only the dealer's
+  // commission is revenue. (Commission missing = 0 revenue rather than overstating.)
+  const consignSold = await db.select({ listingId: dealerStockTable.listingId, saleCommission: dealerStockTable.saleCommission })
+    .from(dealerStockTable)
+    .where(and(eq(dealerStockTable.dealerId, dealer.id), eq(dealerStockTable.ownership, "client"), eq(dealerStockTable.status, "sold"), isNotNull(dealerStockTable.listingId)));
+  const commissionByListing = new Map(consignSold.map(c => [c.listingId as number, c.saleCommission ?? 0]));
+  const sales = salesRaw.map(sl => commissionByListing.has(sl.id) ? { ...sl, price: commissionByListing.get(sl.id)! } : sl);
 
   // Manual expenses in range
   const expConds = [eq(dealerExpensesTable.dealerId, dealer.id)];
@@ -4186,7 +4238,13 @@ router.get("/dealers/:dealerId/reporting/ai", requireAuth, async (req, res): Pro
   const saleConds2 = [eq(listingsTable.dealerId, dealer.id), eq(listingsTable.status, "sold" as const)];
   if (startTs) saleConds2.push(gte(listingsTable.soldAt, startTs));
   if (endTs)   saleConds2.push(lte(listingsTable.soldAt, endTs));
-  const sales = await db.select({ price: sql<number>`COALESCE(${listingsTable.soldPrice}, ${listingsTable.price})`, soldAt: listingsTable.soldAt }).from(listingsTable).where(and(...saleConds2));
+  const salesRaw2 = await db.select({ id: listingsTable.id, price: sql<number>`COALESCE(${listingsTable.soldPrice}, ${listingsTable.price})`, soldAt: listingsTable.soldAt }).from(listingsTable).where(and(...saleConds2));
+  // Dépôt-vente: only the dealer's commission is revenue (same rule as /reporting/summary)
+  const consignSold2 = await db.select({ listingId: dealerStockTable.listingId, saleCommission: dealerStockTable.saleCommission })
+    .from(dealerStockTable)
+    .where(and(eq(dealerStockTable.dealerId, dealer.id), eq(dealerStockTable.ownership, "client"), eq(dealerStockTable.status, "sold"), isNotNull(dealerStockTable.listingId)));
+  const commByListing2 = new Map(consignSold2.map(c => [c.listingId as number, c.saleCommission ?? 0]));
+  const sales = salesRaw2.map(sl => commByListing2.has(sl.id) ? { ...sl, price: commByListing2.get(sl.id)! } : sl);
   const expConds = [eq(dealerExpensesTable.dealerId, dealer.id)];
   if (start) expConds.push(gte(dealerExpensesTable.date, start));
   if (end)   expConds.push(lte(dealerExpensesTable.date, end));
@@ -4416,6 +4474,9 @@ router.get("/dealers/:dealerId/stock/options", requireAuth, async (req, res): Pr
     color: dealerStockTable.color,
     mileage: dealerStockTable.mileage,
     status: dealerStockTable.status,
+    ownership: dealerStockTable.ownership,
+    clientName: dealerStockTable.clientName,
+    listingId: dealerStockTable.listingId,
   }).from(dealerStockTable).where(eq(dealerStockTable.dealerId, dealer.id)).orderBy(desc(dealerStockTable.updatedAt)).limit(1000);
   res.json(rows);
 });
@@ -4545,6 +4606,17 @@ router.patch("/dealers/:dealerId/stock/:stockId", requireAuth, async (req, res):
     if (!current) { res.status(404).json({ error: "Stock item not found" }); return; }
     // clientName only makes sense on client-owned (dépôt-vente) rows
     const effectiveOwnership = (patch.ownership as string | undefined) ?? current.ownership;
+    // A completed consignment sale carries a payout obligation to the client —
+    // ownership cannot be reclassified until the sale is cancelled first.
+    if (patch.ownership !== undefined && patch.ownership !== current.ownership && current.ownership === "client") {
+      const [full] = await db.select({ status: dealerStockTable.status, saleCommission: dealerStockTable.saleCommission, clientSettledAt: dealerStockTable.clientSettledAt })
+        .from(dealerStockTable)
+        .where(and(eq(dealerStockTable.id, stockId), eq(dealerStockTable.dealerId, dealer.id))).limit(1);
+      if (full && (full.status === "sold" || full.saleCommission != null || full.clientSettledAt != null)) {
+        res.status(409).json({ error: "Ce véhicule en dépôt-vente a été vendu — annulez d'abord la vente avant de changer le propriétaire" });
+        return;
+      }
+    }
     if (effectiveOwnership !== "client") {
       if (patch.clientName != null) { res.status(400).json({ error: "Le nom du client n'est valable que pour un véhicule en dépôt-vente (ownership = client)" }); return; }
       if (patch.ownership === "dealer" || current.ownership !== "client") patch.clientName = patch.ownership !== undefined ? null : patch.clientName;
@@ -4566,6 +4638,34 @@ router.patch("/dealers/:dealerId/stock/:stockId", requireAuth, async (req, res):
     if (isUniquePlateViolation(err)) { res.status(409).json({ error: "Cette plaque est déjà utilisée par un autre véhicule du stock" }); return; }
     throw err;
   }
+});
+
+// POST /dealers/:dealerId/stock/:stockId/settle-client — mark the dépôt-vente payout as paid
+// to the vehicle's owner. Accounting operation: compta permission, journaled, one-way.
+router.post("/dealers/:dealerId/stock/:stockId/settle-client", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req as AuthenticatedRequest, res, ["compta"]);
+  if (!dealer) return;
+  const stockId = Number(req.params.stockId);
+  if (!Number.isInteger(stockId)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const result = await db.transaction(async (tx) => {
+    const [row] = await tx.select().from(dealerStockTable)
+      .where(and(eq(dealerStockTable.id, stockId), eq(dealerStockTable.dealerId, dealer.id)))
+      .limit(1).for("update");
+    if (!row) return { code: 404 as const };
+    if (row.ownership !== "client") return { code: 400 as const, msg: "Ce véhicule n'est pas en dépôt-vente" };
+    if (row.status !== "sold" || row.saleCommission == null) return { code: 409 as const, msg: "Le véhicule n'a pas encore été vendu avec une commission enregistrée" };
+    if (row.clientSettledAt) return { code: 409 as const, msg: "Le reversement au client a déjà été enregistré" };
+    const [updated] = await tx.update(dealerStockTable)
+      .set({ clientSettledAt: new Date(), clientSettledBy: user.id, updatedAt: new Date() })
+      .where(and(eq(dealerStockTable.id, stockId), eq(dealerStockTable.dealerId, dealer.id)))
+      .returning();
+    await logFinanceAudit(tx, dealer.id, user, "updated", "stock", stockId,
+      `Dépôt-vente réglé : reversement au client${row.clientName ? ` ${row.clientName}` : ""} enregistré (commission concession ${row.saleCommission} XOF conservée)`);
+    return { code: 200 as const, row: updated };
+  });
+  if (result.code !== 200) { res.status(result.code).json({ error: "msg" in result ? result.msg : "Stock item not found" }); return; }
+  res.json(result.row);
 });
 
 // POST /dealers/:dealerId/stock/:stockId/link — marry a stock row up to a listing.

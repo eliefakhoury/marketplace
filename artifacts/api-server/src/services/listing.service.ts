@@ -247,7 +247,9 @@ export async function markListingSold(
   listingId: number,
   userId:    number,
   soldPrice?: number,
-  opts?: { bypassOwnerCheck?: boolean; buyer?: { name?: string; phone?: string; idType?: string; idNumber?: string } },
+  opts?: { bypassOwnerCheck?: boolean; buyer?: { name?: string; phone?: string; idType?: string; idNumber?: string };
+    // Dépôt-vente: dealer commission on a client-owned stock row, committed atomically with the sale
+    consignment?: { stockId: number; commission: number; clientName?: string | null } },
 ): Promise<typeof listingsTable.$inferSelect | null> {
   const existing = await findListingRawById(listingId);
   if (!existing) return null;
@@ -289,10 +291,25 @@ export async function markListingSold(
         details: `Véhicule vendu : ${existing.title ?? "Annonce #" + listingId} — ${soldPrice ?? existing.price} XOF${soldPrice != null && soldPrice !== existing.price ? ` (prix affiché ${existing.price} XOF)` : ""}`,
       });
     }
-    // Marry-up: if this listing came from the dealer stock ledger, flip the stock row to sold
+    // Marry-up: if this listing came from the dealer stock ledger, flip the stock row to sold.
+    // For a dépôt-vente sale the commission is written in the same transaction so a sold
+    // client vehicle can never exist without its commission (and vice versa).
     await tx.update(dealerStockTable)
-      .set({ status: "sold", updatedAt: new Date() })
+      .set({ status: "sold", updatedAt: new Date(),
+        ...(opts?.consignment ? { saleCommission: opts.consignment.commission, clientSettledAt: null, clientSettledBy: null } : {}) })
       .where(eq(dealerStockTable.listingId, listingId));
+    if (opts?.consignment && existing.dealerId != null) {
+      const [actor2] = await tx.select({ name: usersTable.name, phone: usersTable.phone }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+      await tx.insert(dealerFinanceAuditTable).values({
+        dealerId: existing.dealerId,
+        actorUserId: userId,
+        actorName: actor2?.name || actor2?.phone || `Utilisateur #${userId}`,
+        action: "updated",
+        entity: "stock",
+        entityId: opts.consignment.stockId,
+        details: `Vente dépôt-vente (annonce n°${listingId}) — commission concession ${opts.consignment.commission} XOF, à reverser ${(soldPrice ?? existing.price) - opts.consignment.commission} XOF au client${opts.consignment.clientName ? ` ${opts.consignment.clientName}` : ""}`,
+      });
+    }
     return updated;
   });
 

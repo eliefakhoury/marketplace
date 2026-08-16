@@ -294,6 +294,99 @@ describe("dealer stock ledger", () => {
     expect(row.clientName).toBe("Mme Koné");
   });
 
+  it("handles consignment (dépôt-vente) sales: commission required, payout tracked, cancel resets", async () => {
+    const owner = await createUser();
+    userIds.push(owner.id);
+    const session = await createSession(owner.id);
+    const dealer = await createDealer(owner.id);
+    dealerIds.push(dealer.id);
+    const auth = { Authorization: `Bearer ${session.token}` };
+
+    const stock = await request(app).post(`/api/dealers/${dealer.id}/stock`).set(auth)
+      .send({ purpose: "sale", plate: "DV111AA", make: "Toyota", model: "RAV4", ownership: "client", clientName: "M. Diabaté", price: 9_000_000 });
+    expect(stock.status).toBe(201);
+
+    // Selling a client vehicle without a commission is refused
+    const noCom = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales`).set(auth)
+      .send({ vehicle: "Toyota RAV4", amount: 9_000_000, date: "2026-08-16", stockId: stock.body.id });
+    expect(noCom.status).toBe(400);
+
+    // Commission above the sale amount is refused
+    const badCom = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales`).set(auth)
+      .send({ vehicle: "Toyota RAV4", amount: 9_000_000, date: "2026-08-16", stockId: stock.body.id, commissionAmount: 10_000_000 });
+    expect(badCom.status).toBe(400);
+
+    const sale = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales`).set(auth)
+      .send({ vehicle: "Toyota RAV4", amount: 9_000_000, date: "2026-08-16", stockId: stock.body.id, commissionAmount: 700_000 });
+    expect(sale.status).toBe(201);
+
+    // Sales list carries the consignment info
+    const list = await request(app).get(`/api/dealers/${dealer.id}/accounting/sales`).set(auth);
+    const row = list.body.sales.find((x: any) => x.source === "manual" && x.id === sale.body.id);
+    expect(row.consignmentStockId).toBe(stock.body.id);
+    expect(row.consignmentClient).toBe("M. Diabaté");
+    expect(row.consignmentCommission).toBe(700_000);
+    expect(row.consignmentSettledAt).toBeNull();
+
+    // A sold consignment row cannot be reclassified as dealer stock (payout would be hidden)
+    expect((await request(app).patch(`/api/dealers/${dealer.id}/stock/${stock.body.id}`).set(auth)
+      .send({ ownership: "dealer" })).status).toBe(409);
+    // A sold stock row cannot be sold again (would overwrite commission/payout state)
+    expect((await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales`).set(auth)
+      .send({ vehicle: "Toyota RAV4", amount: 9_000_000, date: "2026-08-16", stockId: stock.body.id, commissionAmount: 700_000 })).status).toBe(409);
+
+    // Settle the payout; second settle is refused
+    const settle = await request(app).post(`/api/dealers/${dealer.id}/stock/${stock.body.id}/settle-client`).set(auth).send({});
+    expect(settle.status).toBe(200);
+    expect(settle.body.clientSettledAt).toBeTruthy();
+    expect((await request(app).post(`/api/dealers/${dealer.id}/stock/${stock.body.id}/settle-client`).set(auth).send({})).status).toBe(409);
+
+    // Cancelling the sale returns the vehicle and resets commission/settlement
+    const cancel = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales/${sale.body.id}/cancel`).set(auth)
+      .send({ reason: "Acheteur désisté" });
+    expect(cancel.status).toBe(200);
+    const [st] = await db.select().from(dealerStockTable).where(eq(dealerStockTable.id, stock.body.id));
+    expect(st.status).toBe("in_stock");
+    expect(st.saleCommission).toBeNull();
+    expect(st.clientSettledAt).toBeNull();
+
+    // Settling a non-consignment or unsold vehicle is refused
+    expect((await request(app).post(`/api/dealers/${dealer.id}/stock/${stock.body.id}/settle-client`).set(auth).send({})).status).toBe(409);
+
+    // ── Listed consignment vehicle: commission is validated against the effective sale amount ──
+    const [listing] = await db.insert(listingsTable).values({
+      userId: owner.id, dealerId: dealer.id, title: "Toyota RAV4 dépôt",
+      make: "Toyota", model: "RAV4", year: 2021, price: 8_000_000,
+      location: "Abidjan", vehicleType: "car", condition: "used",
+      status: "live", durationDays: 30,
+    }).returning();
+    listingIds.push(listing.id);
+    const link = await request(app).post(`/api/dealers/${dealer.id}/stock/${stock.body.id}/link`).set(auth).send({ listingId: listing.id });
+    expect(link.status).toBe(200);
+
+    // No amount provided → commission checked against the LISTING price, not MAX_SAFE_INTEGER
+    const overCom = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales`).set(auth)
+      .send({ listingId: listing.id, commissionAmount: 8_500_000 });
+    expect(overCom.status).toBe(400);
+    // Missing commission is refused too
+    expect((await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales`).set(auth)
+      .send({ listingId: listing.id })).status).toBe(400);
+
+    const okSale = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales`).set(auth)
+      .send({ listingId: listing.id, commissionAmount: 600_000 });
+    expect(okSale.status).toBe(200);
+    // Commission written atomically with the sale transition
+    const [afterListed] = await db.select().from(dealerStockTable).where(eq(dealerStockTable.id, stock.body.id));
+    expect(afterListed.status).toBe("sold");
+    expect(afterListed.saleCommission).toBe(600_000);
+    expect(afterListed.clientSettledAt).toBeNull();
+    // Settled/sold consignment stays immutable even after settlement
+    const settle2 = await request(app).post(`/api/dealers/${dealer.id}/stock/${stock.body.id}/settle-client`).set(auth).send({});
+    expect(settle2.status).toBe(200);
+    expect((await request(app).patch(`/api/dealers/${dealer.id}/stock/${stock.body.id}`).set(auth)
+      .send({ ownership: "dealer" })).status).toBe(409);
+  });
+
   it("attributes expenses to a stock vehicle and totals them in the stock list", async () => {
     const owner = await createUser();
     userIds.push(owner.id);

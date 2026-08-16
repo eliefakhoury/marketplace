@@ -31,6 +31,11 @@ export const dealerStockTable = pgTable("dealer_stock", {
   ownership: text("ownership").notNull().default("dealer"),
   /** Owner's name when ownership = 'client' */
   clientName: text("client_name"),
+  /** Dealer commission (XOF) captured when a client-owned vehicle is sold; payout = sale amount − commission */
+  saleCommission:  integer("sale_commission"),
+  /** When the payout was handed to the client owner */
+  clientSettledAt: timestamp("client_settled_at", { withTimezone: true }),
+  clientSettledBy: integer("client_settled_by"),
   /** in_stock | listed | sold */
   status:    text("status").notNull().default("in_stock"),
   listingId: integer("listing_id").references(() => listingsTable.id, { onDelete: "set null" }),

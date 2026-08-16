@@ -20,3 +20,12 @@ description: dealer_stock table, Excel import, marry-up to listings — design d
 - Sale-doc dialog prefill: data pack returns linked invoice + listing.warrantyText ("garantie"); prefill only untouched fields, key docPack by saleId and drop stale fetches (review caught wrong-sale document risk). markListingSold has atomic status='live' predicate (TOCTOU guard, 409 on double-sell).
 
 Update: 'sold' is no longer strictly terminal — cancelling a sale from Comptes reverts the stock row (manual sale w/ stockId → 'in_stock'; listing sale via marry-up listingId → 'listed' if listing back live, else 'in_stock'), guarded by status='sold' predicate.
+
+## Consignment (dépôt-vente) settlement
+- Commission + payout live on dealer_stock: sale_commission, client_settled_at/by. Works for both manual (stockId) and listing (marry-up via listingId) sales.
+- Selling a client-owned vehicle requires commissionAmount validated against the EFFECTIVE sale amount (provided amount || listing price — never MAX_SAFE_INTEGER).
+- Listing path: commission written inside markListingSold's transaction (opts.consignment) so sold-client-vehicle-without-commission can't exist; never write it in a second tx.
+- settle-client endpoint is one-way (409 re-settle), compta-gated, FOR UPDATE, journaled.
+- Cancel flows must reset saleCommission/clientSettledAt/By when the vehicle returns to stock.
+- Ownership is immutable once a client row is sold/has commission/settled (PATCH 409) — otherwise the payout obligation is silently hidden; sale must be cancelled first. Sold stock rows also can't be re-sold via manual-sales (409).
+- Revenue rule everywhere (reports summary, AI report, VAT aggregate in AccountsPanel): consignment sales count ONLY the commission as dealer revenue.

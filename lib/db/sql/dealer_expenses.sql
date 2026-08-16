@@ -199,3 +199,6 @@ ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS cancel_reason text;
 
 -- Client stock (dépôt-vente): who owns the vehicle
 ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS ownership text NOT NULL DEFAULT 'dealer', ADD COLUMN IF NOT EXISTS client_name text;
+
+-- Consignment settlement: dealer commission + payout tracking for client stock
+ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS sale_commission integer, ADD COLUMN IF NOT EXISTS client_settled_at timestamptz, ADD COLUMN IF NOT EXISTS client_settled_by integer;
