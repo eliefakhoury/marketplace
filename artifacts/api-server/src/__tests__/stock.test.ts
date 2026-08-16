@@ -259,10 +259,21 @@ describe("dealer stock ledger", () => {
 
     // Valid client-owned row
     const created = await request(app).post(`/api/dealers/${dealer.id}/stock`).set(auth)
-      .send({ purpose: "sale", plate: "CL222BB", make: "Renault", model: "Clio", ownership: "client", clientName: "M. Diallo" });
+      .send({ purpose: "sale", plate: "CL222BB", make: "Renault", model: "Clio", ownership: "client", clientName: "M. Diallo", clientPhone: "+2250700000000", commissionPercent: 12.5 });
     expect(created.status).toBe(201);
     expect(created.body.ownership).toBe("client");
     expect(created.body.clientName).toBe("M. Diallo");
+    expect(created.body.clientPhone).toBe("+2250700000000");
+    expect(created.body.commissionPercent).toBe(12.5);
+
+    // Commission percent outside 0..100 is rejected; client details on a dealer row too
+    expect((await request(app).post(`/api/dealers/${dealer.id}/stock`).set(auth)
+      .send({ purpose: "sale", plate: "CL666FF", ownership: "client", clientName: "X", commissionPercent: 150 })).status).toBe(400);
+    expect((await request(app).post(`/api/dealers/${dealer.id}/stock`).set(auth)
+      .send({ purpose: "sale", plate: "CL777GG", commissionPercent: 10 })).status).toBe(400);
+    // More than 2 decimals is rejected, not silently rounded
+    expect((await request(app).post(`/api/dealers/${dealer.id}/stock`).set(auth)
+      .send({ purpose: "sale", plate: "CL888HH", ownership: "client", clientName: "X", commissionPercent: 12.345 })).status).toBe(400);
 
     // Flipping back to dealer clears the client name
     const flipped = await request(app).patch(`/api/dealers/${dealer.id}/stock/${created.body.id}`).set(auth)
@@ -270,6 +281,8 @@ describe("dealer stock ledger", () => {
     expect(flipped.status).toBe(200);
     expect(flipped.body.ownership).toBe("dealer");
     expect(flipped.body.clientName).toBeNull();
+    expect(flipped.body.clientPhone).toBeNull();
+    expect(flipped.body.commissionPercent).toBeNull();
 
     // PATCHing a clientName onto a dealer-owned row is rejected
     const badPatch = await request(app).patch(`/api/dealers/${dealer.id}/stock/${created.body.id}`).set(auth)
@@ -278,8 +291,8 @@ describe("dealer stock ledger", () => {
 
     // Import round-trip: Propriétaire/Client columns are honored; unknown owner value errors
     const buf = xlsxBuffer([
-      ["Immatriculation", "Marque", "Propriétaire", "Client"],
-      ["CL333CC", "Toyota", "Client", "Mme Koné"],
+      ["Immatriculation", "Marque", "Propriétaire", "Client", "Téléphone client", "Commission %"],
+      ["CL333CC", "Toyota", "Client", "Mme Koné", "+2250101010101", "10"],
       ["CL444DD", "Honda", "Banque", ""],
       ["CL555EE", "Kia", "", "M. Traoré"],
     ]);
@@ -292,6 +305,8 @@ describe("dealer stock ledger", () => {
       .where(and(eq(dealerStockTable.dealerId, dealer.id), eq(dealerStockTable.plate, "CL333CC")));
     expect(row.ownership).toBe("client");
     expect(row.clientName).toBe("Mme Koné");
+    expect(row.clientPhone).toBe("+2250101010101");
+    expect(row.commissionPercent).toBe(10);
   });
 
   it("handles consignment (dépôt-vente) sales: commission required, payout tracked, cancel resets", async () => {

@@ -129,7 +129,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
 
   // ── Expense add/edit form ──
   const [form, setForm] = useState(emptyForm);
-  interface StockOption { id: number; plate: string | null; make: string | null; model: string | null; year: number | null; color: string | null; mileage: number | null; status: string; ownership?: 'dealer' | 'client'; clientName?: string | null; listingId?: number | null; }
+  interface StockOption { id: number; plate: string | null; make: string | null; model: string | null; year: number | null; color: string | null; mileage: number | null; status: string; ownership?: 'dealer' | 'client'; clientName?: string | null; commissionPercent?: number | null; listingId?: number | null; }
   const { data: stockOptions = [] } = useQuery<StockOption[]>({
     queryKey: ['dealer-stock-options', dealerId],
     queryFn: () => customFetch(`/api/dealers/${dealerId}/stock/options`),
@@ -423,6 +423,9 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     onError: (err) => toast({ title: err instanceof Error && err.message.length < 140 ? err.message : 'Échec de l\u2019enregistrement', variant: 'destructive' }),
   });
   const [saleForm, setSaleForm] = useState(emptyManualSale());
+  // Agreed margin: the commission is prefilled from commissionPercent unless the user
+  // has typed in the field themselves (override survives amount edits; resets with the form).
+  const [commissionTouched, setCommissionTouched] = useState(false);
   // Dépôt-vente: the selected stock vehicle (direct) or the stock row married to the
   // selected listing belongs to a client — a commission is then required.
   const consignmentStock = useMemo(() => {
@@ -430,6 +433,18 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     if (saleForm.stockId) { const o = stockById.get(Number(saleForm.stockId)); return o?.ownership === 'client' ? o : null; }
     return null;
   }, [saleForm.listingId, saleForm.stockId, stockOptions, stockById]);
+  // Switching vehicle (or closing the form) clears any stale commission and override flag
+  useEffect(() => {
+    setCommissionTouched(false);
+    setSaleForm(f => f.commissionAmount === '' ? f : { ...f, commissionAmount: '' });
+  }, [consignmentStock?.id, showSaleForm]);
+  useEffect(() => {
+    if (!showSaleForm || !consignmentStock || consignmentStock.commissionPercent == null || commissionTouched) return;
+    const amt = Number(saleForm.amount);
+    if (!(amt > 0)) return;
+    const next = String(Math.round(amt * consignmentStock.commissionPercent / 100));
+    setSaleForm(f => f.commissionAmount === next ? f : { ...f, commissionAmount: next });
+  }, [showSaleForm, consignmentStock, commissionTouched, saleForm.amount]);
 
   const [saleSaving, setSaleSaving] = useState(false);
   // Editing an existing sale (corrections are audit-logged server-side)
@@ -923,9 +938,9 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                     Seule votre commission compte comme revenu ; le reste est à reverser au client.
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold text-violet-800">Commission concession (FCFA) *</label>
+                    <label className="text-[11px] font-semibold text-violet-800">Commission concession (FCFA) *{consignmentStock.commissionPercent != null ? ` — ${consignmentStock.commissionPercent}% convenu` : ''}</label>
                     <Input type="number" min={0} value={saleForm.commissionAmount}
-                      onChange={e => setSaleForm(f => ({ ...f, commissionAmount: e.target.value }))}
+                      onChange={e => { setCommissionTouched(true); setSaleForm(f => ({ ...f, commissionAmount: e.target.value })); }}
                       placeholder="Ex : 500000" className="mt-1 bg-white" />
                   </div>
                   {Number(saleForm.amount) > 0 && saleForm.commissionAmount !== '' && Number(saleForm.commissionAmount) <= Number(saleForm.amount) && (

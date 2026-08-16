@@ -4354,6 +4354,8 @@ const STOCK_HEADER_MAP: Record<string, string> = {
   "note": "note", "notes": "note", "remarque": "note", "commentaire": "note",
   "proprietaire": "ownership", "propriétaire": "ownership", "ownership": "ownership",
   "client": "clientName", "nom du client": "clientName", "client name": "clientName",
+  "téléphone client": "clientPhone", "telephone client": "clientPhone", "tél client": "clientPhone", "tel client": "clientPhone", "client phone": "clientPhone",
+  "commission %": "commissionPercent", "commission%": "commissionPercent", "commission (%)": "commissionPercent", "marge %": "commissionPercent", "marge (%)": "commissionPercent", "commission percent": "commissionPercent",
 };
 
 function normOwnership(v: unknown): "dealer" | "client" | null {
@@ -4365,7 +4367,7 @@ function normOwnership(v: unknown): "dealer" | "client" | null {
   return null;
 }
 
-type StockRowInput = { plate: string | null; vin: string | null; make: string | null; model: string | null; year: number | null; color: string | null; condition: "new" | "used" | null; mileage: number | null; price: number | null; dailyRate: number | null; note: string | null; ownership: "dealer" | "client" | null; ownershipRaw: string | null; clientName: string | null };
+type StockRowInput = { plate: string | null; vin: string | null; make: string | null; model: string | null; year: number | null; color: string | null; condition: "new" | "used" | null; mileage: number | null; price: number | null; dailyRate: number | null; note: string | null; ownership: "dealer" | "client" | null; ownershipRaw: string | null; clientName: string | null; clientPhone: string | null; commissionPercent: number | null; commissionPercentRaw: string | null };
 
 function parseStockRow(raw: Record<string, unknown>): StockRowInput {
   const mapped: Record<string, unknown> = {};
@@ -4388,6 +4390,14 @@ function parseStockRow(raw: Record<string, unknown>): StockRowInput {
     ownership: normOwnership(mapped.ownership),
     ownershipRaw: typeof mapped.ownership === "string" && mapped.ownership.trim() ? mapped.ownership.trim() : null,
     clientName: normStr(mapped.clientName, 120),
+    clientPhone: normStr(mapped.clientPhone, 30),
+    commissionPercent: (() => {
+      if (mapped.commissionPercent === undefined || mapped.commissionPercent === null || mapped.commissionPercent === "") return null;
+      const pc = Number(String(mapped.commissionPercent).replace("%", "").replace(",", ".").trim());
+      // Same contract as the API: 0..100, at most 2 decimals (else treated as invalid → import error)
+      return Number.isFinite(pc) && pc >= 0 && pc <= 100 && Math.round(pc * 100) / 100 === pc ? pc : null;
+    })(),
+    commissionPercentRaw: mapped.commissionPercent !== undefined && mapped.commissionPercent !== null && String(mapped.commissionPercent).trim() !== "" ? String(mapped.commissionPercent).trim() : null,
   };
 }
 
@@ -4476,6 +4486,7 @@ router.get("/dealers/:dealerId/stock/options", requireAuth, async (req, res): Pr
     status: dealerStockTable.status,
     ownership: dealerStockTable.ownership,
     clientName: dealerStockTable.clientName,
+    commissionPercent: dealerStockTable.commissionPercent,
     listingId: dealerStockTable.listingId,
   }).from(dealerStockTable).where(eq(dealerStockTable.dealerId, dealer.id)).orderBy(desc(dealerStockTable.updatedAt)).limit(1000);
   res.json(rows);
@@ -4487,11 +4498,11 @@ router.get("/dealers/:dealerId/stock/template", requireAuth, async (req, res): P
   if (!dealer) return;
   const purpose = stockPurposeParam(req) ?? "sale";
   const headers = purpose === "rental"
-    ? ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Tarif journalier", "Propriétaire", "Client", "Note"]
-    : ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Prix", "Propriétaire", "Client", "Note"];
+    ? ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Tarif journalier", "Propriétaire", "Client", "Téléphone client", "Commission %", "Note"]
+    : ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Prix", "Propriétaire", "Client", "Téléphone client", "Commission %", "Note"];
   const example = purpose === "rental"
-    ? ["1234AB01", "VF1RFB00X12345678", "Toyota", "Corolla", 2021, "Blanc", "Occasion", 45000, 35000, "Concession", "", ""]
-    : ["5678CD01", "JTDBT923771234567", "Toyota", "Yaris", 2019, "Gris", "Occasion", 82000, 6500000, "Concession", "", ""];
+    ? ["1234AB01", "VF1RFB00X12345678", "Toyota", "Corolla", 2021, "Blanc", "Occasion", 45000, 35000, "Concession", "", "", "", ""]
+    : ["5678CD01", "JTDBT923771234567", "Toyota", "Yaris", 2019, "Gris", "Occasion", 82000, 6500000, "Concession", "", "", "", ""];
   const ws = XLSX.utils.aoa_to_sheet([headers, example]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, purpose === "rental" ? "Stock location" : "Stock vente");
@@ -4538,9 +4549,19 @@ function validateStockBody(res: Response, body: Record<string, unknown>, partial
   if (body.ownership !== undefined) {
     if (!["dealer", "client"].includes(body.ownership as string)) return fail("ownership invalide (dealer|client)");
     out.ownership = body.ownership;
-    if (body.ownership === "dealer") out.clientName = null;
+    if (body.ownership === "dealer") { out.clientName = null; out.clientPhone = null; out.commissionPercent = null; }
   }
   if (body.clientName !== undefined && out.clientName === undefined) out.clientName = normStr(body.clientName, 120);
+  if (body.clientPhone !== undefined && out.clientPhone === undefined) out.clientPhone = normStr(body.clientPhone, 30);
+  if (body.commissionPercent !== undefined && out.commissionPercent === undefined) {
+    if (body.commissionPercent === null || body.commissionPercent === "") out.commissionPercent = null;
+    else {
+      const pc = Number(body.commissionPercent);
+      if (!Number.isFinite(pc) || pc < 0 || pc > 100) return fail("Le pourcentage de commission doit etre entre 0 et 100");
+      if (Math.round(pc * 100) / 100 !== pc) return fail("Le pourcentage de commission accepte au plus 2 décimales");
+      out.commissionPercent = pc;
+    }
+  }
   if (body.status !== undefined) {
     if (!["in_stock", "listed", "sold"].includes(body.status as string)) return fail("Statut invalide");
     out.status = body.status;
@@ -4570,7 +4591,7 @@ router.post("/dealers/:dealerId/stock", requireAuth, async (req, res): Promise<v
   const body = validateStockBody(res, req.body ?? {}, false);
   if (!body) return;
   if (!body.make && !body.model && !body.plate && !body.vin) { res.status(400).json({ error: "Renseignez au moins la marque/modèle, la plaque ou le VIN" }); return; }
-  if (body.clientName != null && body.ownership !== "client") { res.status(400).json({ error: "Le nom du client n'est valable que pour un véhicule en dépôt-vente (ownership = client)" }); return; }
+  if ((body.clientName != null || body.clientPhone != null || (body.commissionPercent !== undefined && body.commissionPercent !== null && body.commissionPercent !== "")) && body.ownership !== "client") { res.status(400).json({ error: "Les informations client (nom, téléphone, commission) ne sont valables que pour un véhicule en dépôt-vente (ownership = client)" }); return; }
   try {
     const [row] = await db.insert(dealerStockTable).values({
       dealerId: dealer.id,
@@ -4618,8 +4639,10 @@ router.patch("/dealers/:dealerId/stock/:stockId", requireAuth, async (req, res):
       }
     }
     if (effectiveOwnership !== "client") {
-      if (patch.clientName != null) { res.status(400).json({ error: "Le nom du client n'est valable que pour un véhicule en dépôt-vente (ownership = client)" }); return; }
-      if (patch.ownership === "dealer" || current.ownership !== "client") patch.clientName = patch.ownership !== undefined ? null : patch.clientName;
+      if (patch.clientName != null || patch.clientPhone != null || patch.commissionPercent != null) { res.status(400).json({ error: "Les informations client (nom, téléphone, commission) ne sont valables que pour un véhicule en dépôt-vente (ownership = client)" }); return; }
+      if (patch.ownership === "dealer" || current.ownership !== "client") {
+        if (patch.ownership !== undefined) { patch.clientName = null; patch.clientPhone = null; patch.commissionPercent = null; }
+      }
     }
     // 'sold' is terminal while the linked listing is actually sold — prevents
     // un-selling the ledger out from under a completed sale.
@@ -4758,7 +4781,10 @@ router.post("/dealers/:dealerId/stock/import", requireAuth, async (req, res): Pr
         price: parsed.price, dailyRate: parsed.dailyRate, note: parsed.note,
         // Only touch ownership when the column is present in the file
         ...(parsed.ownershipRaw != null || parsed.clientName != null
-          ? { ownership: parsed.ownership ?? "dealer", clientName: parsed.ownership === "client" ? parsed.clientName : null }
+          ? { ownership: parsed.ownership ?? "dealer",
+              clientName: parsed.ownership === "client" ? parsed.clientName : null,
+              clientPhone: parsed.ownership === "client" ? parsed.clientPhone : null,
+              commissionPercent: parsed.ownership === "client" ? parsed.commissionPercent : null }
           : {}),
       };
       if (parsed.ownershipRaw != null && parsed.ownership == null) {
@@ -4766,8 +4792,13 @@ router.post("/dealers/:dealerId/stock/import", requireAuth, async (req, res): Pr
         skipped++;
         continue;
       }
-      if (parsed.clientName != null && parsed.ownership !== "client") {
-        errors.push(`Ligne ${line} : un nom de client est indiqué mais la colonne Propriétaire n'est pas « Client »`);
+      if ((parsed.clientName != null || parsed.clientPhone != null || parsed.commissionPercentRaw != null) && parsed.ownership !== "client") {
+        errors.push(`Ligne ${line} : des informations client (nom, téléphone ou commission) sont indiquées mais la colonne Propriétaire n'est pas « Client »`);
+        skipped++;
+        continue;
+      }
+      if (parsed.commissionPercentRaw != null && parsed.commissionPercent == null) {
+        errors.push(`Ligne ${line} : commission « ${parsed.commissionPercentRaw} » invalide (pourcentage entre 0 et 100)`);
         skipped++;
         continue;
       }

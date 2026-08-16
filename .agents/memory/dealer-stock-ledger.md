@@ -29,3 +29,5 @@ Update: 'sold' is no longer strictly terminal — cancelling a sale from Comptes
 - Cancel flows must reset saleCommission/clientSettledAt/By when the vehicle returns to stock.
 - Ownership is immutable once a client row is sold/has commission/settled (PATCH 409) — otherwise the payout obligation is silently hidden; sale must be cancelled first. Sold stock rows also can't be re-sold via manual-sales (409).
 - Revenue rule everywhere (reports summary, AI report, VAT aggregate in AccountsPanel): consignment sales count ONLY the commission as dealer revenue.
+- Client stock rows also carry client_phone + commission_percent (0..100, ≤2 decimals — reject, don't round); % prefills the sale commission in AccountsPanel via explicit user-override tracking (commissionTouched state reset on vehicle/form change — never key-match hacks).
+- StockPanel make/model dropdowns come from src/data/vehicleData with explicit makeCustom/modelCustom flags for "Autre…" (never whitespace sentinels in form state).

@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, text, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, real, text, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { dealersTable } from "./dealers";
 import { listingsTable } from "./listings";
 
@@ -31,6 +31,10 @@ export const dealerStockTable = pgTable("dealer_stock", {
   ownership: text("ownership").notNull().default("dealer"),
   /** Owner's name when ownership = 'client' */
   clientName: text("client_name"),
+  /** Owner phone when ownership = client */
+  clientPhone: text("client_phone"),
+  /** Agreed dealer margin (percent of sale price) for depot-vente; prefills the commission at sale time */
+  commissionPercent: real("commission_percent"),
   /** Dealer commission (XOF) captured when a client-owned vehicle is sold; payout = sale amount − commission */
   saleCommission:  integer("sale_commission"),
   /** When the payout was handed to the client owner */

@@ -202,3 +202,7 @@ ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS ownership text NOT NULL DEFAUL
 
 -- Consignment settlement: dealer commission + payout tracking for client stock
 ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS sale_commission integer, ADD COLUMN IF NOT EXISTS client_settled_at timestamptz, ADD COLUMN IF NOT EXISTS client_settled_by integer;
+
+-- Consignment client details + agreed dealer margin (percent of sale price)
+ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS client_phone text;
+ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS commission_percent real;
