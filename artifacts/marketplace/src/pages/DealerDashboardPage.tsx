@@ -9733,6 +9733,51 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
   );
 }
 
+// ── Dashboard staff card ─────────────────────────────────────────────────────
+function DealerDashboardStaffCard({ dealerId, onManage }: { dealerId: number; onManage: () => void }) {
+  const token = localStorage.getItem('automoto_token') ?? '';
+  const { data: staff } = useQuery<any[]>({
+    queryKey: [`/api/dealers/${dealerId}/staff`, 'dashboard'],
+    queryFn: async () => {
+      const r = await fetch(`/api/dealers/${dealerId}/staff`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) return [];
+      return r.json();
+    },
+    enabled: !!dealerId,
+  });
+  const members: any[] = Array.isArray(staff) ? staff : [];
+  const ROLE_LABEL: Record<string, string> = { manager: 'Manager', vendeur: 'Vendeur', editeur: 'Éditeur' };
+  return (
+    <div className="bg-card border border-border rounded-2xl shadow-sm p-5 space-y-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <h3 className="text-sm font-bold flex items-center gap-2">
+          <Users className="w-4 h-4 text-accent" />Équipe{members.length > 0 ? ` (${members.length})` : ''}
+        </h3>
+        <button onClick={onManage} className="text-xs font-medium text-accent hover:underline focus:outline-none">
+          Gérer les membres →
+        </button>
+      </div>
+      {members.length === 0 ? (
+        <p className="text-xs text-muted-foreground">Aucun membre pour le moment. Ajoutez des collaborateurs pour gérer votre vitrine à plusieurs.</p>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          {members.slice(0, 6).map((m: any) => (
+            <div key={m.id} className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-border/60 bg-muted/40">
+              <div className="w-8 h-8 rounded-full bg-accent/10 flex items-center justify-center flex-shrink-0">
+                <User className="w-4 h-4 text-accent" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold truncate">{m.name || m.phone || `Membre #${m.id}`}</p>
+                <p className="text-[11px] text-muted-foreground truncate">{ROLE_LABEL[m.role] ?? m.role ?? 'Membre'}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
 type Section = 'dashboard' | 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis' | 'membres' | 'forfait' | 'marketplace';
@@ -13380,27 +13425,6 @@ export default function DealerDashboardPage() {
             )}
           </div>
 
-          {/* Row 2: KPI cards */}
-          {d && stats != null && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mt-3">
-              {[
-                { icon: Car, label: 'Annonces en ligne', value: (stats as any).liveListings ?? 0, tint: 'text-sky-300', bg: 'from-sky-400/15' },
-                { icon: Eye, label: 'Vues cumulées', value: (stats as any).totalViews ?? 0, tint: 'text-emerald-300', bg: 'from-emerald-400/15' },
-                { icon: MessageCircle, label: 'Contacts (7 j)', value: (stats as any).conversationsLast7Days ?? 0, tint: 'text-amber-300', bg: 'from-amber-400/15' },
-                { icon: Heart, label: 'Favoris', value: (stats as any).totalSaved ?? 0, tint: 'text-rose-300', bg: 'from-rose-400/15' },
-              ].map(({ icon: KpiIcon, label, value, tint, bg }) => (
-                <div key={label} className={`flex items-center gap-2.5 rounded-2xl bg-gradient-to-br ${bg} to-white/[0.04] ring-1 ring-white/10 px-3 py-2.5 backdrop-blur-sm`}>
-                  <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center flex-shrink-0">
-                    <KpiIcon className={`w-4 h-4 ${tint}`} />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-base font-bold leading-tight tabular-nums">{Number(value).toLocaleString('fr-FR')}</p>
-                    <p className="text-[10px] text-white/55 leading-tight truncate">{label}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       </div>
 
@@ -15730,6 +15754,9 @@ export default function DealerDashboardPage() {
                   </div>
                 </div>
               </div>
+
+              {/* Staff card */}
+              <DealerDashboardStaffCard dealerId={dealerId!} onManage={() => setSection('membres')} />
             </div>
             );
           })()}
