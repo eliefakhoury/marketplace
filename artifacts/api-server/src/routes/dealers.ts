@@ -1,3 +1,4 @@
+import { markListingSold } from "../services/listing.service";
 import { Router, type IRouter, type Response } from "express";
 import { scryptSync, randomBytes, timingSafeEqual } from "crypto";
 import rateLimit from "express-rate-limit";
@@ -3039,7 +3040,25 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
 router.post("/dealers/:dealerId/accounting/manual-sales", requireAuth, async (req, res): Promise<void> => {
   const dealer = await loadDealerForSection(req, res, ["compta"]);
   if (!dealer) return;
-  const { vehicle, buyerName, amount, date, note, stockId } = req.body ?? {};
+  const { vehicle, buyerName, amount, date, note, stockId, listingId } = req.body ?? {};
+  // Selling a vehicle that is currently listed: mark the listing sold (same as the
+  // seller-side flow) so it lands in the ledger as a listing sale, with documents available.
+  if (listingId !== undefined && listingId !== null && listingId !== "") {
+    const lid = Number(listingId);
+    if (!Number.isInteger(lid)) { res.status(400).json({ error: "Invalid listingId" }); return; }
+    const [lst] = await db.select({ id: listingsTable.id, status: listingsTable.status })
+      .from(listingsTable).where(and(eq(listingsTable.id, lid), eq(listingsTable.dealerId, dealer.id))).limit(1);
+    if (!lst) { res.status(400).json({ error: "Cette annonce n'appartient pas à votre concession" }); return; }
+    if (lst.status !== "live") { res.status(409).json({ error: "Seule une annonce en ligne peut être marquée vendue" }); return; }
+    const amtL = Number(amount);
+    if (amount !== undefined && amount !== null && amount !== "" && (!Number.isFinite(amtL) || amtL <= 0 || amtL > 10_000_000_000)) {
+      res.status(400).json({ error: "Invalid amount" }); return;
+    }
+    const sold = await markListingSold(lid, (req as AuthenticatedRequest).user.id,
+      Number.isFinite(amtL) && amtL > 0 ? Math.round(amtL) : undefined, { bypassOwnerCheck: true });
+    res.status(200).json({ soldListing: sold?.id ?? lid });
+    return;
+  }
   if (typeof vehicle !== "string" || !vehicle.trim()) { res.status(400).json({ error: "vehicle is required" }); return; }
   const amt = Number(amount);
   if (!Number.isFinite(amt) || amt <= 0 || amt > 10_000_000_000) { res.status(400).json({ error: "Invalid amount" }); return; }

@@ -178,19 +178,31 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   };
 
   // ── Manual (direct) sale form ──
-  const emptyManualSale = () => ({ vehicle: '', buyerName: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '', stockId: '' });
+  const emptyManualSale = () => ({ vehicle: '', buyerName: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '', stockId: '', listingId: '' });
+  interface LiveListing { id: number; title: string; price: number; }
+  const { data: liveListingsRes } = useQuery<{ items: LiveListing[] }>({
+    queryKey: ['dealer-live-listings', dealerId],
+    queryFn: () => customFetch(`/api/dealers/${dealerId}/listings?status=live&limit=50`),
+    enabled: tab === 'sales',
+    staleTime: 60_000,
+  });
+  const liveListings = liveListingsRes?.items ?? [];
   const [showSaleForm, setShowSaleForm] = useState(false);
   const [saleForm, setSaleForm] = useState(emptyManualSale());
   const [saleSaving, setSaleSaving] = useState(false);
   const saveManualSale = async () => {
-    if (!saleForm.vehicle.trim() || !Number(saleForm.amount)) { toast({ title: 'Véhicule et montant sont requis', variant: 'destructive' }); return; }
+    if (!saleForm.listingId && (!saleForm.vehicle.trim() || !Number(saleForm.amount))) { toast({ title: 'Véhicule et montant sont requis', variant: 'destructive' }); return; }
     setSaleSaving(true);
     try {
-      await customFetch(`/api/dealers/${dealerId}/accounting/manual-sales`, { method: 'POST', body: JSON.stringify({
-        vehicle: saleForm.vehicle.trim(), buyerName: saleForm.buyerName.trim() || null,
-        amount: Number(saleForm.amount), date: saleForm.date, note: saleForm.note.trim() || null,
-        stockId: saleForm.stockId ? Number(saleForm.stockId) : null,
-      }) });
+      await customFetch(`/api/dealers/${dealerId}/accounting/manual-sales`, { method: 'POST', body: JSON.stringify(
+        saleForm.listingId
+          ? { listingId: Number(saleForm.listingId), amount: Number(saleForm.amount) || null }
+          : {
+              vehicle: saleForm.vehicle.trim(), buyerName: saleForm.buyerName.trim() || null,
+              amount: Number(saleForm.amount), date: saleForm.date, note: saleForm.note.trim() || null,
+              stockId: saleForm.stockId ? Number(saleForm.stockId) : null,
+            }
+      ) });
       toast({ title: 'Vente enregistrée ✓' });
       setShowSaleForm(false); setSaleForm(emptyManualSale());
       qc.invalidateQueries({ queryKey: ['dealer-sales', dealerId] });
@@ -506,8 +518,22 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
               onSubmit={e => { e.preventDefault(); saveManualSale(); }}>
               <div className="lg:col-span-3 text-sm font-semibold">Vente directe</div>
               <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Annonce en vente (facultatif)</label>
+                <select value={saleForm.listingId}
+                  onChange={e => {
+                    const v = e.target.value;
+                    const l = v ? liveListings.find(x => x.id === Number(v)) : undefined;
+                    setSaleForm(f => ({ ...f, listingId: v, stockId: v ? '' : f.stockId, vehicle: l ? l.title : (v ? f.vehicle : ''), amount: l ? String(l.price) : f.amount }));
+                  }}
+                  className="w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background mt-1">
+                  <option value="">— Pas d'annonce —</option>
+                  {liveListings.map(l => <option key={l.id} value={String(l.id)}>{l.title}</option>)}
+                </select>
+                <p className="text-[10px] text-muted-foreground mt-0.5">L'annonce sera marquée « vendue », comme depuis la page de l'annonce.</p>
+              </div>
+              <div>
                 <label className="text-[11px] font-semibold text-muted-foreground">Véhicule du stock (facultatif)</label>
-                <select value={saleForm.stockId}
+                <select value={saleForm.stockId} disabled={!!saleForm.listingId}
                   onChange={e => {
                     const v = e.target.value;
                     const o = v ? stockById.get(Number(v)) : undefined;
@@ -521,7 +547,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground">Véhicule *</label>
-                <Input value={saleForm.vehicle} onChange={e => setSaleForm(f => ({ ...f, vehicle: e.target.value }))} placeholder="Ex : Toyota Corolla 2018" className="mt-1" />
+                <Input value={saleForm.vehicle} disabled={!!saleForm.listingId} onChange={e => setSaleForm(f => ({ ...f, vehicle: e.target.value }))} placeholder="Ex : Toyota Corolla 2018" className="mt-1" />
               </div>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground">Acheteur</label>
@@ -540,7 +566,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                 <Input value={saleForm.note} onChange={e => setSaleForm(f => ({ ...f, note: e.target.value }))} placeholder="Mode de paiement, détail…" className="mt-1" />
               </div>
               <div className="flex gap-2 lg:col-span-3">
-                <Button type="submit" size="sm" disabled={saleSaving || !saleForm.vehicle.trim() || !Number(saleForm.amount)}>
+                <Button type="submit" size="sm" disabled={saleSaving || (!saleForm.listingId && (!saleForm.vehicle.trim() || !Number(saleForm.amount)))}>
                   {saleSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Enregistrer'}
                 </Button>
                 <Button type="button" size="sm" variant="ghost" onClick={() => { setShowSaleForm(false); setSaleForm(emptyManualSale()); }}>Annuler</Button>

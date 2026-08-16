@@ -247,10 +247,12 @@ export async function markListingSold(
   listingId: number,
   userId:    number,
   soldPrice?: number,
+  opts?: { bypassOwnerCheck?: boolean },
 ): Promise<typeof listingsTable.$inferSelect | null> {
   const existing = await findListingRawById(listingId);
   if (!existing) return null;
-  if (existing.userId !== userId) throw Object.assign(new Error("Forbidden"), { status: 403 });
+  // bypassOwnerCheck: caller already authorized (e.g. dealer accounting staff with 'compta')
+  if (!opts?.bypassOwnerCheck && existing.userId !== userId) throw Object.assign(new Error("Forbidden"), { status: 403 });
   if (existing.status !== "live") {
     throw Object.assign(new Error("Only live listings can be marked as sold"), { status: 400 });
   }
